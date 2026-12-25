@@ -2337,7 +2337,7 @@ test: buildalong-test
 test: flow-test
 # Building from the air (flyedit.h): the free camera's buttons as edits, against the real draft.
 FLYEDIT_SRC = flyedit_test.cpp flyedit.cpp creator.cpp kits.cpp jobeditor.cpp buildmerge.cpp scenejob.cpp scene.cpp commands.cpp jobaction.cpp jobs.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
-FLYEDIT_MUTANTS = SCENEJOB_ONLY_ONE FLYEDIT_HELD_COUNTS FLYEDIT_CLICK_DRAGS FLYEDIT_DRAG_OPEN
+FLYEDIT_MUTANTS = SCENEJOB_ONLY_ONE FLYEDIT_HELD_COUNTS FLYEDIT_CLICK_DRAGS FLYEDIT_DRAG_OPEN FLYEDIT_WHOLE_WAITS
 build/flyedit-test: $(FLYEDIT_SRC) creator.h icons.h overlay.h flyedit.h jobeditor.h scenejob.h scene.h jobs.h route.h | build
 	$(CXX) $(FLAGS) $(FLYEDIT_SRC) -o $@
 flyedit-test: build/flyedit-test
@@ -3147,7 +3147,7 @@ test: btworld-test
 # fake spawners; its kinds table against the spawners' own tables; one mutant per protection.
 # The ground under a point (groundz.h): the physics query's pick, the lab line.
 GROUNDZ_SRC = groundz_test.cpp groundz.cpp discovery.cpp
-GROUNDZ_MUTANTS = GROUNDZ_ABOVE GROUNDZ_LOWEST GROUNDZ_ANY_QUERY RAY_FARTHEST
+GROUNDZ_MUTANTS = GROUNDZ_ABOVE GROUNDZ_LOWEST GROUNDZ_ANY_QUERY RAY_FARTHEST GROUNDZ_ROOF GROUNDZ_IN_ROCK
 build/groundz-test: $(GROUNDZ_SRC) groundz.h fakexbox.h codepins.h discovery.h | build
 	$(CXX) $(FLAGS) $(GROUNDZ_SRC) -o $@
 groundz-test: build/groundz-test

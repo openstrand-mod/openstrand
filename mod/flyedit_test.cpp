@@ -213,6 +213,15 @@ int main(){
       Bench n;n.e.apply("put mule 100 10 0",{},1);n.e.dryChosen({0,10,0});CHECK(n.e.apply("dry",{},1).ok);}   // a draft that is not ready to play
      {Bench d;for(auto l:{"put mule 100 10 0","sel none"})d.e.apply(l,{},1);d.e.apply("sel "+d.e.draft().objects[0].id,{},1);Buttons go;go.play=go.add=true;auto s=d.seen();s.enemies=1;const auto o=d.hand.step(go,d.aim(0,0),s,1);CHECK(o.leave==flyedit::Leave::PlayChosen);
       CHECK(d.hand.text(d.aim(0,0),s,false).find("try only this")!=std::string::npos);}
+     // A ready job is played at once: off its card or out of the hand, where he looks. With something made already, plain Enter is still for that; pointing at the sky, nothing.
+     {Bench d;Buttons enter,both,none;enter.play=both.play=both.add=true;auto blank=d.seen();blank.blank=true;const auto on=d.aim(80,0);uint64_t t0=5000;
+      auto press=[&](const Buttons& b,const Aim& a,const flyedit::Seen& s){const auto o=d.hand.step(b,a,s,t0+=50);d.hand.step(none,a,s,t0+=50);return o;};
+      d.hand.hold("start:tar");CHECK(d.hand.whole()&&press(both,on,d.seen()).leave==flyedit::Leave::PlayWhole&&press(enter,on,blank).leave==flyedit::Leave::PlayWhole&&press(enter,on,d.seen()).leave==flyedit::Leave::Play);
+      {Aim sky;const auto o=press(both,sky,blank);CHECK(o.leave==flyedit::Leave::No&&!o.say.empty()&&d.hand.whole());}
+      CHECK(d.hand.text(on,blank,false).find("play it")!=std::string::npos);d.hand.placed();CHECK(!d.hand.whole()&&press(both,on,blank).leave==flyedit::Leave::PlayHere);
+      d.hand.open(true);d.hand.point(0,0);CHECK(d.hand.cards()[0]->id.rfind("start:",0)==0&&d.hand.text(on,blank,true).find("play it")!=std::string::npos);
+      CHECK(press(enter,on,blank).leave==flyedit::Leave::PlayWhole&&!d.hand.open()&&d.hand.whole());
+      d.hand.placed();d.hand.open(true);d.hand.point(1,0);CHECK(press(enter,on,blank).leave==flyedit::Leave::No&&d.hand.open());}   // another card: only the taking button takes it
      // Every key is on the card H opens; Esc closes that first, and the few that are always seen name it.
      {Bench d;Buttons h;h.help=true;d.step(h,d.aim(0,0));CHECK(d.hand.help());d.step({},d.aim(0,0));Buttons e;e.leave=true;d.step(e,d.aim(0,0));CHECK(!d.hand.help()&&d.left==flyedit::Leave::No);d.step({},d.aim(0,0));d.step(e,d.aim(0,0));CHECK(d.left==flyedit::Leave::ToSam);
       const auto few=d.hand.hints(d.aim(0,0),d.seen(),false).keys;bool all=false;for(auto& k:few)all|=k.first=="H";CHECK(all&&few.size()<=8);

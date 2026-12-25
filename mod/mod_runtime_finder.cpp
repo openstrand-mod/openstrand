@@ -68,7 +68,7 @@ void Runtime::tickFinderMove(uint64_t now){
     if(!finderMove.on||now<finderMove.at)return;
     if(!inWorldNow()){if(now>finderMove.until)finderMove.on=false;return;}
     finderMove.at=now+200;const auto& to=finderMove.to;
-    const auto g=groundUnder(to[0],to[1],to[2]);const bool ground=g.found&&std::fabs(g.z-to[2])<6;
+    const auto g=floorUnder(to[0],to[1],to[2]);const bool ground=g.found&&std::fabs(g.z-to[2])<6;
     mod::puppet::Transform t;t.position=to;t.rotation={1,0,0,0,1,0,0,0,1};t.position[2]=(ground?double(g.z):to[2])+(ground?0.3:1.0);
     const auto& at=cache.local.position;const bool there=std::hypot(at[0]-to[0],at[2]-to[1])<4;
     if(ground&&there&&now>=finderMove.from+1500){

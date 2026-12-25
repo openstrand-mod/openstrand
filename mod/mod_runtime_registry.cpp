@@ -514,6 +514,7 @@ namespace mod_runtime {
     mod::groundz::Ground Runtime::groundUnder(double x,double y,std::optional<double> hint){
         if(!regState->groundTried&&sampler){regState->groundTried=true;if(const auto r=rays())regState->groundCast=mod::groundz::placesOf(r,mod::groundz::MuleLayer);}
         return mod::groundz::groundAt(regState->groundCast,x,y,hint);}
+    mod::groundz::Ground Runtime::floorUnder(double x,double y,double z){groundUnder(x,y,z);return mod::groundz::floorAt(regState->groundCast,x,y,z);}
     mod::groundz::RayCast Runtime::rays(){
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
         if(!regState->rayTried&&sampler){regState->rayTried=true;try{regState->rayCast=mod::groundz::nativeRay(*sampler);}catch(const std::exception& e){note((std::string("GROUNDZ unavailable: ")+e.what()+"\n").c_str());}}

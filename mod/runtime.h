@@ -334,6 +334,7 @@ struct Runtime final {
     void spawnRegSetup();
     // The ground under a point (groundz.h), on the game thread: the physics query the MULE's ground projection makes.
     mod::groundz::Ground groundUnder(double x,double y,std::optional<double> hint);
+    mod::groundz::Ground floorUnder(double x,double y,double z);   // at a height that is known: not the roof over it (groundz.h floorAt)
     // The physics query for any ray (groundz.h RayCast), made once; empty when its code differs or off the game.
     mod::groundz::RayCast rays();
     // A placement point checked (spotcheck.h): the point, or the nearest clear standable point when it is under the ground
@@ -1633,7 +1634,7 @@ struct Runtime final {
     struct FlyShown{std::string wants,line;uint32_t tag=0;uint64_t since=0;};std::map<std::string,FlyShown> flyShown;uint32_t flyShownTag=0;void flyShow(uint64_t now,bool none=false);bool flyShowsAll() const {return flyEditing&&flyReturn==FlyReturn::No&&editor&&editor->active()&&editor->showsAll();}   // groups to look at while he builds
     mod::buildalong::Along along;std::vector<mod::jobclient::Building> alongOpen;uint64_t alongDraft=0,alongListAt=0,alongTold=0;void tickAlong(uint64_t now);void alongJoin(const std::string& id,uint64_t now);void alongAnswer(const mod::jobclient::Answer&,uint64_t now);
     std::vector<mod::creator::Deed> flyDeeds;std::vector<std::string> flySaved_;std::string flyThen;uint64_t flyShelfAt=0;std::pair<uint64_t,uint64_t> flyEarlierOf{};void flyShelf(bool read);void flyDeed(const std::string& id,uint64_t now);
-    void flyOpen();void flyEnd();void flyTick(uint64_t now);void flyBack(FlyReturn);std::string flyText() const;void flyDraw();void flyCamera(const mod::puppet::Transform&);bool flyOverlayNoted=false;
+    void flyOpen();void flyEnd();void flyTick(uint64_t now);void flyBack(FlyReturn);void flyNow(const mod::flyedit::Out&,uint64_t now);std::string flyText() const;void flyDraw();void flyCamera(const mod::puppet::Transform&);bool flyOverlayNoted=false;
     mod::pad::Gamepad flyPad(uint8_t* mouse=nullptr) const;
     std::unique_ptr<mod::arena::Painter> arenaPainter;uint64_t arenaCamera=0;std::array<double,3> arenaEye{};
     // What covers a place the overlay draws (mod_runtime_sight.cpp).

@@ -62,6 +62,9 @@ whether it can be played (top left), what is at hand (the bar at the bottom) and
 | The next thing, the one before: chosen and looked at | | PgDn, PgUp |
 | One step back: the choice, the rules, then to Sam | B | Esc (F6: to Sam at once) |
 
+- **A ready job is played at once** with Ctrl and Enter on its card or with it in the hand (on a controller Start, while the draft is empty): `Hand::begin`, `Runtime::flyNow`. An open draft that is ready to play is saved first and a new one begun;
+  one that is not is kept open and the ready job set into it.
+- **Under a roof** the floor counts: `groundz::floorAt` takes the surface at the height given when there is room for a man between it and what is above; a rock is solid all the way up, and there its top is the ground.
 - An empty draft opens the catalogue on **Begin with**: a delivery, a race, a team battle, a capture match, an ambush, a last stand, a heist, a way through BTs, a boss fight or one of the [wild ones](#wild), placed whole
   around the point you look at, each part on its own ground, as one step of undo.
 - **It comes** (an enemy linked with two or more): with each of them, or once all have happened (a trigger's `also`). **Comes once:** all, half or one of those before it is beaten.

@@ -27,8 +27,8 @@ On the main server (**Play online** in the launcher) and in **Play solo** this i
 
 1. In the world, press **F6**, or both sticks of a controller. Your view leaves Sam and you fly. Sam stays where he is; if he is hurt, you are back with him.
 2. An empty job opens the catalogue on **Begin with**: a whole delivery, race, team battle, capture match, ambush, last stand,
-   heist, way through BTs, boss fight or one of the [wild ones](#the-wild-things), or **Surprise me**: another job every time. Take one, or close it and
-   start with nothing.
+   heist, way through BTs, boss fight or one of the [wild ones](#the-wild-things), or **Surprise me**: another job every time. **Ctrl** and **Enter** on its card, and you play it.
+   **Enter** takes it in your hand, to be put where you want it and changed. Or close the catalogue and start with nothing.
 3. Look at the ground and place what is in your hand. Point at something to pick it up, move it, turn it or change its settings.
 4. **Enter** plays it at once. You come back to the same view afterwards.
 5. **P** publishes it.
@@ -54,6 +54,7 @@ On your first flights a small list, **First steps**, names five things to try an
 | Undo, redo | **Backspace**, **Ctrl+Y** | L3 |
 | Play it | **Enter** | Start |
 | Play it from where you look | **Ctrl** and **Enter** | |
+| Play a ready job at once | Its card under **Begin with** in the catalogue: **Ctrl** and **Enter**. It begins where you look; what was open is saved first | Start |
 | Try only the enemies you have chosen | **Ctrl** and **Enter** while they are chosen | |
 | End the try | **F6** | Both sticks pressed |
 | Publish, save, copy, open | **P** | Back, then the last shelf |
@@ -143,7 +144,7 @@ large, up to 20 **Wagons** behind it, and **Changes shape**: **M** (left stick p
 
 Its blow throws players who stand there and knocks out enemies. Where a player **is** the monster it costs the others blood too, and the bar at the top says to all of you how much of the monster is left. Give the others something to fight with: [arms and gear](#arms-and-gear).
 
-The shelf **Begin with** has a whole job for each: a sky race, the floor is tar, outrun the tar, ride the whale, one of you is the titan, one giant against all, cannonballs, the long train.
+The shelf **Begin with** has a whole job for each: a sky race, the floor is tar, outrun the tar, ride the whale, one of you is the titan, one giant against all, cannonballs, the long train. Choose one and press **Ctrl** and **Enter**: you are in it.
 
 ### Enemies: when, where and for whom
 
