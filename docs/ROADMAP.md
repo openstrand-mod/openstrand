@@ -41,12 +41,12 @@ Set on 2026-11-16, extended on 2026-11-23, 2026-11-28 and 2026-12-23. OpenStrand
 
 ## Where it stands
 
-As of 2026-12-25, v0.8.1, an alpha:
+As of 2026-12-25, v0.9.0, an alpha:
 
 - **A main server is open to everyone.** **Play online** in the launcher needs no invite. **F11** finds jobs and matches there and asks the others.
 - **The story together.** A group plays one story on its own server, from the launcher's **Host a game**. Bosses, cutscenes, orders and cargo are shared. It has been
   played live by test copies up to order 16; the rest of the story is being played through.
-- **Strandbox.** Anyone builds jobs from the air with the game's own scenery, enemies, bosses, vehicles, weather and songs, alone or together, and publishes them. In some of them the usual rules of the world do not hold: vehicles fly, players leap a kilometre, ride the monsters or are one.
+- **Strandbox.** Anyone builds jobs from the air with the game's own scenery, enemies, bosses, vehicles, weather and songs, alone or together, and publishes them. In some of them the usual rules of the world do not hold: vehicles fly, players leap a kilometre, ride the monsters or are one. Others tell a story, with people who talk and walk, or are matches with bases, crates and shots.
   The full list of what it should do, item by item, is [strandbox-dream.md](design/strandbox-dream.md).
 - **The normal game.** Two ways to stay on the publisher's own online service: with only the comfort switches chosen, and, for testers, in co-op with friends.
 - Steam and the Epic Games Store; the Xbox app copy is experimental and has no building from the air.
@@ -71,7 +71,7 @@ story missions). **Community jobs** are made by players in **Strandbox**, the in
 **dry run**, and published to the server's **job board**. A job is played alone, as a **convoy** (players completing
 it together) or as a **race** (against each other, timed and checked by the server). Route challenges become jobs
 with one stage; existing `DSR1-` strings keep working. **Hostile mode** (PvP) is opt-in per job, per server and per
-player; no blood or cargo damage between players until a fair way to apply a hit is researched. Design:
+player; only in a **shoot-out** does a hit cost blood, and cargo is never damaged by players. Design:
 [jobs.md](reference/features/jobs.md).
 
 The phases, each feature's state and its next step: [STATUS.md, post-story mode](../STATUS.md#post-story-mode).
