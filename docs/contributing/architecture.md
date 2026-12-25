@@ -55,7 +55,7 @@ before invoking its export. Driver/native API coverage limits from the redirect
 README still apply. No real-game compatibility or loader-lock proof is claimed.
 
 `build/identity.h` holds a SHA-256/128 manifest over every source of `mod.dll` (the
-Makefile's `SRC` and `HEADERS`, core included). `build_id.py` generates it at build time;
+Makefile's `SRC` and every file they include, core included). `build_id.py` generates it at build time;
 it is not committed, and is rewritten only when a source changed. The adapter
 puts this complete hash on wire and verifies it before translating to the core's
 unchanged hash. Checksum failures are preserved. Compiler flags are not in this

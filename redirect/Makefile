@@ -3,9 +3,9 @@ CXX = x86_64-w64-mingw32-g++
 # and a mutant build (-DMUTANT_X, -DMOD_MUTANT_X) only the files that mention its macro. OBJCACHE= compiles directly.
 OBJCACHE ?= python3 -B $(abspath ../tools/objcache.py)
 export OBJCACHE
-override CXX := $(strip $(OBJCACHE) $(CXX))
+override CXX := $(strip $(OBJCACHE) $(if $(OBJCACHE),--deps) $(CXX))
 # The host (Linux) tests through the launcher too.
-HOSTCXX := $(strip $(OBJCACHE) g++)
+HOSTCXX := $(strip $(OBJCACHE) $(if $(OBJCACHE),--deps) g++)
 FLAGS = -std=c++17 -O2 -Wall -Wextra -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
 ifeq ($(COOP_RELEASE),1)
 FLAGS += -DCOOP_RELEASE
@@ -237,3 +237,11 @@ build/thread_trace_probe_module.dll: thread_trace_probe_module.cpp | build
 
 build/pad_probe.exe: pad_probe.cpp | build
 	$(CXX) $(FLAGS) -municode $< -o $@
+
+# What each binary was really made of (tools/objcache.py --deps writes build/X.d beside build/X): an edited header makes every
+# binary old that read it, whether or not its rule above names it.
+DEPS := $(if $(OBJCACHE),$(wildcard build/*.d build/*/*.d))
+$(DEPS): ;
+# One without such a file tells nothing about its headers and is made again: once, or every time with OBJCACHE= (which writes none).
+$(filter-out $(DEPS:.d=) build/mutant-%,$(wildcard build/*-test build/*.dll build/*.so build/*.exe build/*.o)): FORCE
+-include $(DEPS)

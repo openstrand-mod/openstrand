@@ -134,7 +134,7 @@ part that holds a member, and its declaration in `runtime.h`. A feature's state 
 only, where a member of `Runtime` recompiles all eighteen. To bring a branch made before the split up to date, run
 `python3 tools/split_mod.py --source mod/mod.cpp --output mod` from the repository root. It reads that branch's
 class fragments too, preserves member bodies, and prints the member groups and line counts. Bring over the
-`SRC`/`HEADERS` additions in `Makefile`; the wire identity follows them.
+`SRC` additions in `Makefile`; the wire identity follows them.
 `--check` compares generated files with the output directory; its input must still be the unsplit source and
 fragments. `python3 -B tools/test_split_mod.py` checks extraction and reapplication to a member edit.
 

@@ -3,15 +3,16 @@
     python3 mod/build_id.py [--write]     write build/identity.h (only when it changes) and print adapter_build=HEX
     python3 mod/build_id.py --print       print adapter_build=HEX and the number of sources, write nothing
 
-The sources are the Makefile's `SRC` and `HEADERS` (every file mod.dll is built from), read from make, so a new source
-is in the identity as soon as it is in the build. Each one is hashed in sorted order as its name, a NUL byte, an 8-byte
-little-endian length and its bytes. The header is generated into build/ (not committed): two builds of the same
-sources always carry the same identity, and parallel branches no longer conflict on it. It is written only when its
+The sources are the Makefile's `SRC` and every file they include with quotes, however deep, so a new source or header is
+in the identity as soon as it is in the build and no list has to name it. Each one is hashed in sorted order as its name, a
+NUL byte, an 8-byte little-endian length and its bytes. The header is generated into build/ (not committed): two builds of
+the same sources always carry the same identity, and parallel branches no longer conflict on it. It is written only when its
 text changes, so only the files that include it (mod_runtime_presence.cpp, swarm.cpp, the launcher's net_win.h)
 recompile, and only when a source changed. `make -C mod build/identity.h` runs this.
 """
 import hashlib
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -20,15 +21,40 @@ root = Path(__file__).resolve().parent
 OUT = root / 'build' / 'identity.h'
 
 
+INCLUDE = re.compile(rb'^[ \t]*#[ \t]*include[ \t]*"([^"\n]+)"', re.M)
+
+
+def closure(names):
+    """NAMES and every file they include with quotes, however deep, each looked for beside the file that includes it (as the
+    compiler does; mod.dll's command names no other folder). What a build folder holds is generated from other sources, and not
+    there yet in a fresh clone: this header itself, the tables of the languages."""
+    seen, todo = set(), [os.path.normpath(n) for n in names]
+    while todo:
+        name = todo.pop()
+        if name in seen:
+            continue
+        seen.add(name)
+        for inc in INCLUDE.findall((root / name).read_bytes()):
+            path = os.path.relpath(root / os.path.dirname(name) / inc.decode(), root)   # one name for one file, also when it comes from ../mod/
+            if 'build' in Path(path).parts[:-1]:
+                continue
+            if not (root / path).is_file():
+                if name.startswith('../vendor/'):
+                    continue   # an optional header of its own (imgui_user.h)
+                sys.exit(f'build_id: {name} includes "{inc.decode()}", which is not there')
+            todo.append(path)
+    return sorted(seen)
+
+
 def sources():
-    """SRC and HEADERS from the Makefile, without the generated header itself."""
+    """SRC from the Makefile with everything it includes."""
     env = {k: v for k, v in os.environ.items() if k not in ('MAKEFLAGS', 'MFLAGS', 'MAKELEVEL', 'MAKEOVERRIDES', 'COOP_RELEASE')}  # one identity for lab and release builds
     out = subprocess.run(['make', '--no-print-directory', '-s', '-C', str(root), '-f', 'Makefile', '-f', '-', 'print-identity-sources'],
-                         input='print-identity-sources:\n\t@echo $(SRC) $(HEADERS)\n', capture_output=True, text=True, env=env)
-    names = sorted(set(out.stdout.split()) - {'build/identity.h', 'identity.h'})
+                         input='print-identity-sources:\n\t@echo $(SRC)\n', capture_output=True, text=True, env=env)
+    names = out.stdout.split()
     if out.returncode or not names:
-        sys.exit(f'build_id: could not read SRC and HEADERS from mod/Makefile: {out.stderr.strip()}')
-    return names
+        sys.exit(f'build_id: could not read SRC from mod/Makefile: {out.stderr.strip()}')
+    return closure(names)
 
 
 def identity(names):

@@ -12,13 +12,17 @@ header or source edit recompiles its users, that warnings come back when an obje
 binary equals the direct build's, a source that starts with the header (directly or through a header that starts with it)
 uses it and one that does not is left alone, an edit of a header only the precompiled copy holds rebuilds it and its
 users, a macro it mentions and other flags get a copy of their own, the compiler never refuses it. The trim leaves an object
-that a build took up while it looked. Seven mutants of the
+that a build took up while it looked. With --deps make knows what a binary read, the four Makefiles use it, and
+name in their rules what has to be generated first. Eleven mutants of the
 launcher must fail it: one that ignores header contents, one that ignores every -D macro, one that compiles every source of
 a mutant build at -O0, one whose objects do not list the precompiled header's headers, one that precompiles for a source
-whose first line is not the header, one that keys the precompiled header without the flags and one that trims what a build took up. A header that starts with
+whose first line is not the header, one that keys the precompiled header without the flags, four that write down too little and
+one that trims what a build took up. A header that starts with
 a long comment is read in a moment (a regular expression once backtracked on one for minutes)."""
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -196,6 +200,10 @@ MUTANTS = {
                                           "                i = data.find(b'\\n', i) + 1 or n; continue"),
     'precompiled header keyed without the flags': ("base = digest(json.dumps([CACHE_VERSION, 'pch', self.compiler_id, keep, folder, name]))",
                                                    "base = digest(json.dumps([CACHE_VERSION, 'pch', self.compiler_id, folder, name]))"),
+    'only the first source is written down': ("for s in sources for p in self.read_by.get(s, [s])", "for s in sources[:1] for p in self.read_by.get(s, [s])"),
+    'an object taken from the cache tells nothing': ("                self.read_by[source] = [p for p, _ in meta['deps']]\n", ""),
+    'a header that is gone stops make': ("{text}\\n{text}:\\n", "{text}\\n"),
+    'a command as it stands writes down its first source only': ("for line in said.stdout.replace('\\\\\\n', ' ').splitlines() for p in dep_list(line)", "for p in dep_list(said.stdout)"),
     'trims what a build took up': ("if os.stat(p).st_mtime != mtime: continue", "if False: continue"),
 }
 
@@ -216,6 +224,71 @@ def run_trim(launcher, work):
                    env=dict(os.environ, OBJCACHE_DIR=str(root), OBJCACHE_MAX_GB='0.000001'))
     check(not (root / 'o' / 'old' / 'x.o').exists(), 'the trim takes old objects')
     check((root / 'o' / 'taken' / 'x.o').exists(), 'the trim leaves what a build took up meanwhile')
+
+
+def run_deps(launcher, work, off=False):
+    """--deps: make knows every file a binary read, though its rule names only the source: an edited header, one included by a
+    header or by another source of it, makes it again; so does one that is gone; nothing else does. OFF: the launcher runs
+    the command as it stands (on Windows it always does)."""
+    project = work / 'd'; shutil.rmtree(project, ignore_errors=True); (project / 'build').mkdir(parents=True)
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('MAKE', 'OBJCACHE'))}; env['OBJCACHE_DIR'] = str(work / 'dcache')
+    if off: env['OBJCACHE_OFF'] = '1'
+    shutil.rmtree(work / 'dcache', ignore_errors=True)
+    files = {'a.cpp': '#include "one.h"\nint two();\nint main(){ return one() + two(); }\n', 'one.h': '#include "sub/deep.h"\ninline int one(){ return deep(); }\n',
+             'sub/deep.h': 'inline int deep(){ return 1; }\n', 'b.cpp': '#include "sub/../two.h"\nint two(){ return Two; }\n', 'two.h': 'enum { Two = 10 };\n', 'none.h': '\n',
+             'Makefile': f'CXX := {sys.executable} -B {launcher} --deps g++\nall: build/x build/y.o\nbuild/x: a.cpp b.cpp\n\t$(CXX) a.cpp b.cpp -o $@\nbuild/y.o: b.cpp\n\t$(CXX) -c b.cpp -o $@\n'
+                         'DEPS := $(wildcard build/*.d)\n$(DEPS): ;\n-include $(DEPS)\n'}
+    for name, text in files.items(): (project / name).parent.mkdir(exist_ok=True); (project / name).write_text(text); os.utime(project / name, (1, 1))
+
+    def make():
+        """What was made again."""
+        time.sleep(0.1); r = subprocess.run(['make', '--no-print-directory'], cwd=project, env=env, capture_output=True, text=True)
+        check(r.returncode == 0, f'make: {(r.stdout + r.stderr)[-500:]}')
+        return sorted(line.rsplit(' ', 1)[1] for line in r.stdout.splitlines() if ' -o ' in line)
+
+    def edit(name, text): (project / name).write_text(text)
+    x = lambda: subprocess.run(['./build/x'], cwd=project).returncode
+    check(make() == ['build/x', 'build/y.o'] and x() == 11, 'both are made')
+    check(make() == [], 'nothing is made twice')
+    edit('sub/deep.h', 'inline int deep(){ return 2; }\n'); check(make() == ['build/x'] and x() == 12, 'a header behind a header')
+    edit('two.h', 'enum { Two = 20 };\n'); check(make() == ['build/x', 'build/y.o'] and x() == 22, 'a header of the second source')
+    edit('none.h', '\n\n'); check(make() == [], 'a header nobody reads')
+    edit('one.h', 'inline int one(){ return 5; }\n'); (project / 'sub' / 'deep.h').unlink(); check(make() == ['build/x'] and x() == 25, 'a header that is gone')
+    check('deep.h' not in (project / 'build' / 'x.d').read_text(), 'and is forgotten')
+    for name in ('mod', 'world', 'launcher', 'redirect'):   # the Makefiles do as this one does
+        text = (ROOT / name / 'Makefile').read_text()
+        check(text.count('$(OBJCACHE) ') == text.count('$(OBJCACHE) $(if $(OBJCACHE),--deps) ') and text.rstrip().endswith('-include $(DEPS)'), f'{name}/Makefile includes what its binaries were made of')
+
+
+def run_generated():
+    """No header is named in a rule, but one that is generated has to be: whatever a binary's sources include (however deep) from a
+    build folder is a prerequisite of it, or it could not be made in a fresh clone."""
+    include, known, read = re.compile(r'^[ \t]*#[ \t]*include[ \t]*"([^"\n]+)"', re.M), {}, 0
+
+    def includes(path):
+        if path not in known:
+            text = Path(path).read_text(errors='replace') if os.path.isfile(path) else ''
+            known[path] = [os.path.normpath(os.path.join(os.path.dirname(path), i)) for i in include.findall(text)]
+        return known[path]
+
+    env = {k: v for k, v in os.environ.items() if not k.startswith('MAKE')}
+    for name in ('mod', 'world', 'launcher', 'redirect'):
+        rules = subprocess.run(['make', '-pnrR', 'FORCE'], cwd=ROOT / name, env=env, capture_output=True, text=True).stdout.split('\n\n')
+        for rule in rules:
+            m = re.search(r'^(build/\S+): *(?!=)(.*)((?:\n.*)*)', rule, re.M)
+            if not m or m.group(1).endswith('.d'): continue
+            named = {os.path.normpath(p) for p in m.group(2).split()}
+            commands = ' '.join(l for l in m.group(3).split('\n') if l.startswith('\t'))
+            todo, seen, made = [str(ROOT / name / s) for s in named | set(re.findall(r'[\w./+-]+\.(?:cpp|cc|c)\b', commands)) if s.endswith(('.cpp', '.cc', '.c'))], set(), set()
+            while todo:
+                path = os.path.normpath(todo.pop())
+                if path in seen: continue
+                seen.add(path)
+                if '/build/' in path: made.add(os.path.relpath(path, ROOT / name))
+                else: todo += includes(path)
+            read += bool(made)
+            check(made <= named, f'{name}/Makefile: {m.group(1)} reads {sorted(made - named)}, which its rule does not name')
+    check(read > 100, f'only {read} binaries read a generated file')
 
 
 def tree():
@@ -239,7 +312,7 @@ def tree():
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
         for d in dict.fromkeys(d for d, _ in targets):   # launched: one make per folder, 3 commands at a time
             check(make('launched', d, [t for e, t in targets if e == d]), f'{d}: launched targets build')
-        from concurrent.futures import ThreadPoolExecutor   # direct: 3 at a time (a direct mod build peaks near 2 GB)
+        # direct: 3 at a time (a direct mod build peaks near 2 GB)
         with ThreadPoolExecutor(3) as pool:
             built = list(pool.map(lambda item: make('direct', item[0], [item[1]], 'OBJCACHE='), targets))
         check(all(built), 'every tree target builds directly')
@@ -254,23 +327,23 @@ def main():
     if not shutil.which('g++'):
         print('test_objcache: no g++, skipped'); return 0
     with tempfile.TemporaryDirectory(prefix='objcache-test-') as tmp:
-        tmp = Path(tmp)
-        run_suite(LAUNCHER, tmp)
-        run_pch(LAUNCHER, tmp)
-        run_trim(LAUNCHER, tmp)
-        print('objcache: small project OK (with a precompiled header)')
-        for name, (old, new) in MUTANTS.items():
-            text = LAUNCHER.read_text()
-            assert text.count(old) == 1, name
-            mutant = tmp / 'mutant' / 'objcache.py'; mutant.parent.mkdir(exist_ok=True)
+        tmp = Path(tmp); parts = (run_suite, run_pch, run_trim, run_deps, lambda launcher, work: run_deps(launcher, work, off=True))
+
+        def killed(number, name, old, new):
+            """What the first part said that this mutant failed, or nothing."""
+            text = LAUNCHER.read_text(); assert text.count(old) == 1, name
+            mutant = tmp / f'mutant{number}' / 'objcache.py'; mutant.parent.mkdir()
             mutant.write_text(text.replace(old, new))
             try:
-                run_suite(mutant, tmp / 'm')
-                run_pch(mutant, tmp / 'm')
-                run_trim(mutant, tmp / 'm')
-            except Failed as e:
-                print(f'KILLED objcache mutant: {name} ({e})'); continue
-            print(f'SURVIVED objcache mutant: {name}'); return 1
+                for part in parts: part(mutant, mutant.parent / 'm')
+            except Failed as e: return e
+
+        with ThreadPoolExecutor(int(os.environ.get('MUTANT_JOBS') or max(2, min(6, (os.cpu_count() or 4) // 2)))) as pool:   # each in a folder of its own
+            for done in [pool.submit(part, LAUNCHER, tmp / f'part{i}') for i, part in enumerate(parts)] + [pool.submit(run_generated)]: done.result()
+            print('objcache: small project OK (with a precompiled header)')
+            for name, why in [(name, pool.submit(killed, i, name, *change)) for i, (name, change) in enumerate(MUTANTS.items())]:
+                if not why.result(): print(f'SURVIVED objcache mutant: {name}'); return 1
+                print(f'KILLED objcache mutant: {name} ({why.result()})')
     if '--tree' in sys.argv:
         tree()
     return 0

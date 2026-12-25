@@ -6,8 +6,8 @@ MINGW ?= $(shell command -v x86_64-w64-mingw32-g++-posix >/dev/null 2>&1 && echo
 # and a mutant build (-DMUTANT_X, -DMOD_MUTANT_X) only the files that mention its macro. OBJCACHE= compiles directly.
 OBJCACHE ?= python3 -B $(abspath ../tools/objcache.py)
 export OBJCACHE
-override CXX := $(strip $(OBJCACHE) $(CXX))
-override MINGW := $(strip $(OBJCACHE) $(MINGW))
+override CXX := $(strip $(OBJCACHE) $(if $(OBJCACHE),--deps) $(CXX))
+override MINGW := $(strip $(OBJCACHE) $(if $(OBJCACHE),--deps) $(MINGW))
 FLAGS := -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -pthread
 ifeq ($(COOP_RELEASE),1)
 FLAGS += -DCOOP_RELEASE
@@ -496,3 +496,11 @@ job-editor-test: build/jobs-test build/job_editor_vectors.json
 	@if command -v node >/dev/null 2>&1; then node test_job_editor.js build/job_editor_vectors.json; else echo "node not found: the job editor's page logic check skipped"; fi
 	python3 -B ../mod/mutants.py --sources "$(JOBS_TEST_SOURCES)" --prefix build/mutant-job-editor- JOB_DASH_ANY JOB_DASH_EXPIRED JOB_DASH_OFF JOB_DASH_POLICY && echo KILLED 4 job editor mutants
 .PHONY: job-editor-test
+
+# What each binary was really made of (tools/objcache.py --deps writes build/X.d beside build/X): an edited header makes every
+# binary old that read it, whether or not its rule above names it.
+DEPS := $(if $(OBJCACHE),$(wildcard build/*.d build/*/*.d))
+$(DEPS): ;
+# One without such a file tells nothing about its headers and is made again: once, or every time with OBJCACHE= (which writes none).
+$(filter-out $(DEPS:.d=) build/mutant-%,$(wildcard build/*-test build/*.dll build/*.so build/*.exe build/*.o)): FORCE
+-include $(DEPS)

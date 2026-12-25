@@ -6,8 +6,8 @@ MINGW ?= $(shell command -v x86_64-w64-mingw32-g++-posix >/dev/null 2>&1 && echo
 # and a mutant build (-DMUTANT_X, -DMOD_MUTANT_X) only the files that mention its macro. OBJCACHE= compiles directly.
 OBJCACHE ?= python3 -B $(abspath ../tools/objcache.py)
 export OBJCACHE
-override CXX := $(strip $(OBJCACHE) $(CXX))
-override MINGW := $(strip $(OBJCACHE) $(MINGW))
+override CXX := $(strip $(OBJCACHE) $(if $(OBJCACHE),--deps) $(CXX))
+override MINGW := $(strip $(OBJCACHE) $(if $(OBJCACHE),--deps) $(MINGW))
 # runtime_headers.h (every header runtime.h reads) precompiled once per flag set for the sources that start with it (the
 # runtime parts and mod.cpp): the launcher rebuilds it when any header it reads changes. OBJCACHE_PCH= compiles without it.
 OBJCACHE_PCH ?= runtime_headers.h
@@ -22,29 +22,19 @@ WINTESTFLAGS = $(filter-out -DMOD_IMAGE_STRICT,$(WINFLAGS))
 # spawners.cpp in parts (spawners_internal.h): the player part, and the lab-only verbs (spawners_lab.cpp) only in lab builds.
 SPAWNERS_PLAYER = spawners.cpp spawners_mule.cpp spawners_human.cpp spawners_higgs.cpp spawners_native.cpp
 SPAWNERS_PARTS = $(SPAWNERS_PLAYER) spawners_lab.cpp
+# Headers are named nowhere: build/X.d tells make which ones a binary read (the end of this file), and build_id.py follows the
+# includes. Only what has to be generated before the first compile is.
+GENERATED = build/identity.h ../common/build/tongue_tables.inc
 SRC = acting.cpp walking.cpp strolls.cpp cues.cpp mod_runtime_picks.cpp talkview.cpp film.cpp mod_runtime_film.cpp mod_runtime_returns.cpp mod_runtime_party.cpp mod_runtime_people.cpp raid.cpp picks.cpp mod_runtime_raid.cpp motion.cpp mod_runtime_movers.cpp gamefile.cpp higgsready.cpp setupwatch.cpp mod_runtime_setup.cpp beast.cpp giant.cpp mod_runtime_giant.cpp train.cpp rig.cpp field.cpp leap.cpp machine.cpp truckworks.cpp mod_runtime_wild.cpp mod_runtime_beast.cpp sight.cpp silhouette.cpp mod_runtime_sight.cpp keyplace.cpp overlay_words.cpp ../common/tongue.cpp daylight.cpp worldlight.cpp ambience.cpp lamps.cpp routeguard.cpp strandsay.cpp comfortstep.cpp cargolabels.cpp mod_runtime_labels.cpp scenery.cpp mod_runtime_scenery.cpp tour.cpp rival.cpp areachange.cpp buildalong.cpp flow.cpp music.cpp mod_runtime_sky.cpp arena.cpp cards.cpp mod_runtime_cards.cpp finder.cpp mod_runtime_finder.cpp stageset.cpp overlay.cpp overlay_ui.cpp creator.cpp flycam.cpp flyedit.cpp mod_runtime_flycam.cpp answerguard.cpp achievements.cpp eos_achievements.cpp xbl_achievements.cpp mod_runtime_achievements.cpp catchercopy.cpp enemyattack.cpp bossmirror.cpp bossmirror_hook.cpp bossmirror_glue.cpp damageapply.cpp enemyhit_apply.cpp casemarkers.cpp bodypool.cpp hotload.cpp hotload_host.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp bossfront.cpp bossplace.cpp trapsteer.cpp authority.cpp worldmules.cpp enemyanim.cpp muleengage.cpp enemyhit.cpp posehook.cpp mulehit.cpp enemypose.cpp animmsg.cpp groundz.cpp spotcheck.cpp moverclamp.cpp whaleclamp.cpp mulepool.cpp weaponslots.cpp spawnreg.cpp btareas.cpp muleat.cpp bossapi.cpp unitcensus.cpp godmode.cpp multiboss.cpp bosstrap.cpp humanload.cpp arenakinds.cpp arenaload.cpp arenaplan.cpp bossstate.cpp roomexit.cpp vehiclebody.cpp death_pose.cpp photo_mode.cpp quickchat.cpp colours.cpp carryplayer.cpp board.cpp roster.cpp together.cpp parked.cpp groupscan.cpp zipline_levels.cpp ziplines.cpp groupvoidouts.cpp travel.cpp spectate.cpp structure_social.cpp groupmarkers.cpp groupfootpaths.cpp groupsignals.cpp handover.cpp vehicleload.cpp lostcargo.cpp groupsupply.cpp groupwear.cpp groupsigns.cpp rescue.cpp bodylod.cpp groupreplay.cpp replayhooks.cpp grouporders.cpp storycases.cpp cutscenevote.cpp grouppings.cpp roadshare.cpp groupevents.cpp othervehicles.cpp recprobe.cpp livebuild.cpp serverworld.cpp mapicons.cpp hudmarkers.cpp reptrace.cpp repguard.cpp groupweather.cpp route.cpp jobs.cpp hostile.cpp jobaction.cpp jobrunner.cpp jobclient.cpp jobboard.cpp kits.cpp jobeditor.cpp buildmerge.cpp scenejob.cpp scene.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c testmode.cpp offer_strand.cpp received.cpp own_strand.cpp strand_notices.cpp others.cpp crowd.cpp fights.cpp storyboss.cpp ../core/broadcast_client.cpp mule_goal.cpp patrolpath.cpp enemy_poses.cpp enemypuppet.cpp enemypuppet_glue.cpp signals.cpp ui.cpp orderload.cpp carts.cpp labpins.cpp controls.cpp voidout.cpp passenger.cpp carry_place.cpp roads.cpp bts.cpp enemies.cpp orders.cpp ordernames.cpp story.cpp ../launcher/saves.cpp vitals.cpp online.cpp notice.cpp help.cpp dialog.cpp debugmenu.cpp commands.cpp serverinfo.cpp playerstats.cpp chat.cpp nametag.cpp likes.cpp cargo_stack.cpp weather.cpp ride.cpp environment.cpp join.cpp game_thread.cpp puppet.cpp double.cpp body.cpp gear.cpp pad.cpp cargo.cpp carry_visual.cpp marker.cpp structures.cpp vehicle.cpp discovery.cpp mod.cpp config.cpp providers.cpp pose.cpp ../core/core.cpp freebuild.cpp gestures.cpp writewatch.cpp mstate.cpp tarstructs.cpp labreads.cpp mod_runtime_spawn.cpp mod_runtime_registry.cpp mod_runtime_world.cpp mod_runtime_perceive.cpp perceive.cpp perceive_stim.cpp perceive_hook.cpp mod_runtime_presence.cpp mod_runtime_social.cpp mod_runtime_interface.cpp mod_runtime_events.cpp mod_runtime_replay.cpp mod_runtime_network.cpp mod_runtime_tick.cpp caseledger.cpp casecourier.cpp mod_runtime_cases.cpp pickuptarget.cpp $(SPAWNERS_PLAYER) actor_layout.cpp skeleton.cpp
-HEADERS = keytaps.h higgsready.h setupwatch.h tarsea.h beast.h changer.h train.h rig.h gate.h forcekinds.h forceart.h field.h leap.h machine.h truckworks.h wildpins.h sight.h silhouette.h arrivals.h welcome.h quietlist.h widelines.h keyplace.h firststeps.h ../common/tongue.h widefonts.h here.h hudcover.h comfortstep.h cargolabels.h scenery.h buildalong.h buildmerge.h flow.h music.h finder.h cards.h comeback.h creator.h icons.h overlay_ui.h stageset.h cargoset.h buildkinds.h cargokinds.h vehiclekinds.h skykinds.h overlay.h flycam.h flyedit.h scene.h scenejob.h ../common/crash_rules.h answerguard.h achievements.h eos_achievements.h xbl_achievements.h authority_camp.h enemypuppet.h enemypuppet_glue.h enemypuppet_rules.h enemypuppet_layout.h enemyrelay_rules.h enemyhit_apply.h catchercopy.h bossmirror.h bossmirror_rules.h bossmirror_hook.h bossmirror_glue.h damageapply.h boss_layout.h census.h tickcensus.h entityreg.h wrapguard.h bodypool.h hotload.h hotload_host.h hotload_name.h modfeat_abi.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h trapsteer.h worldmules.h enemyanim.h muleengage.h enemyhit.h posehook.h mulehit.h enemypose.h animmsg.h authority.h spotcheck.h moverclamp.h whaleclamp.h mulepool.h weaponslots.h spawnreg.h spawnkinds.h trapopts.h assets.h btareas.h muleat.h bossapi.h unitcensus.h godmode.h multiboss.h bosstrap.h humanload.h arenakinds.h arenaload.h arenaplan.h bossstate.h roomexit.h vehiclebody.h fast_timers.h death_pose.h photo_mode.h quickchat.h colours.h ../world/colours.h carryplayer.h board.h ../world/board.h roster.h together.h parked.h groupscan.h zipline_levels.h ziplines_fixture.h ziplines.h groupvoidouts.h ../world/voidouts.h travel.h spectate.h structure_social.h livebuild.h groupmarkers.h groupfootpaths.h groupsignals.h handover.h vehicleload.h lostcargo.h groupsupply.h groupwear.h groupsigns.h rescue.h bodylod.h groupreplay.h replayhooks.h groupevents.h storycases.h cutscenevote.h ../world/cutscenevote.h ../world/storycases.h grouporders.h grouppings.h serverworld.h ../world/idtag.h mapicons.h hudmarkers.h reptrace.h repguard.h groupweather.h testmode.h ../common/diag_log.h ../common/crash_handler.h bugmark.h route.h jobs.h storyjobs.inc hostile.h jobaction.h jobrunner.h jobclient.h jobboard.h jobeditor.h offer_strand.h received.h own_strand.h strand_notices.h ../world/json.h others.h crowd.h fights.h storyboss.h ../core/broadcast.h ../core/broadcast_client.h ../core/relay.h mule_goal.h spawners.h patrolpath.h enemy_poses.h signals.h ui.h orderload.h carts.h labpins.h controls.h guard_win.h voidout.h passenger.h carry_place.h roads.h bts.h enemies.h orders.h ordernames.h story.h ../launcher/saves.h vitals.h online.h notice.h help.h dialog.h debugmenu.h commands.h serverinfo.h playerstats.h chat.h nametag.h likes.h cargo_stack.h weather.h ride.h environment.h join.h game_thread.h puppet.h double.h body.h gear.h auto_continue.h pad.h cargo.h carry_visual.h marker.h structures.h vehicle.h pose.h fake_memory.h discovery_options.h discovery.h discovery_signatures.h timing.h mod.h config.h providers.h signature.h build/identity.h ../core/core.h ../core/build_id.h freebuild.h gestures.h writewatch.h mstate.h mstate_glue.inc tarstructs.h tarstructs_glue.inc labreads.h labreads_glue.inc runtime.h runtime_headers.h tickstages.h featurestate.h featureoff.h runtime_engage.h runtime_hits.h runtime_enemyanim.h runtime_storystate.h runtime_worldbts.h runtime_worldmules.h runtime_trapsteer.h runtime_spawners.h runtime_spawnreg.h runtime_arena.h runtime_cases.h runtime_others.h actor_layout.h spawners_internal.h labverbs.h othervehicles.h delivery.h shelfmove.h skeleton.h
 SRC += cargo_snapshot.cpp
 SRC += shotrules.cpp shotaim.cpp shothit.cpp shotsync.cpp samdamage.cpp detour.cpp hostiledmg.cpp mod_runtime_shots.cpp
-HEADERS += shotrules.h shotsync.h samdamage.h detour.h hostiledmg.h runtime_shots.h
-HEADERS += image.h builds.h buildmap_epic.h buildmap_xbox.h   # the build map: a change relinks mod.dll (objcache compiles what read them)
 SRC += soundrules.cpp soundsync.cpp mod_runtime_sound.cpp
-HEADERS += soundrules.h soundsync.h runtime_sound.h
-HEADERS += voidoutlost_rules.h cargo_snapshot.h ../common/test_support.h perceive.h perceive_stim.h perceive_hook.h runtime_perceive.h
-HEADERS += modlog.h safecopy.h safecopy.inc codepins.h gamelayout.h bt_layout.h localplayer.h
 SRC += codepatch.cpp
-HEADERS += codepatch.h enemy_key.h titanfight.h
 # What a test or module that patches code links (codepatch.h on the hot-reload patch table).
 CODEPATCH_LIB = codepatch.cpp hotload.cpp
-HEADERS += caseledger.h casecourier.h
 SRC += bt_identity.cpp bt_authority.cpp bt_snapshot.cpp btworld.cpp mod_runtime_bts.cpp
-HEADERS += bt_identity.h bt_authority.h bt_snapshot.h btworld.h
-# Headers mod.dll reads that no list above names (the wire identity, build_id.py, hashes SRC and HEADERS).
-HEADERS += ../common/fileio.h ../common/hash.h ../common/http.h ../common/http_client.h ../common/json.h ../common/random.h ../common/utf8.h ../common/win_include.h ../core/api.h ../core/netstats.h ../world/storysave_format.h
 SRC += storyfinish.cpp ownlook.cpp mod_runtime_ownlook.cpp groupcleared.cpp ownwear.cpp
 SRC += drivewire.cpp drivefollow.cpp drivenative.cpp mod_runtime_drive.cpp
-HEADERS += drivewire.h drivefollow.h drivenative.h drivepins.h
-HEADERS += storyfinish.h ../world/storyfinish_format.h
 HOSTFINISH_SRC = storyfinish_test.cpp storyfinish.cpp story.cpp ../launcher/saves.cpp orders.cpp discovery.cpp ../core/core.cpp
 HOSTFINISH_MUTANTS = HOSTFINISH_BASELINE HOSTFINISH_OWN HOSTFINISH_QUIET HOSTFINISH_TIMELINE HOSTFINISH_LOADING HOSTFINISH_STALE HOSTFINISH_SETTLE HOSTFINISH_WAIT HOSTFINISH_OFFER_INSTANCE HOSTFINISH_LOOK HOSTFINISH_CLEAR1 HOSTFINISH_COVERED HOSTFINISH_NORESTORE HOSTFINISH_RESTORE_ANY HOSTFINISH_PENDING_PLAYTHROUGH HOSTFINISH_INACTIVE HOSTFINISH_NEWER HOSTFINISH_NIGHT HOSTFINISH_ROOM HOSTFINISH_ROOM_OLD HOSTFINISH_ACCOUNT HOSTFINISH_PUBLISHED HOSTFINISH_ANNOUNCED
 build/hostfinish-test: $(HOSTFINISH_SRC) storyfinish.h story.h ../world/storyfinish_format.h | build
@@ -58,41 +48,24 @@ hostfinish-transfer-test:
 	$(MAKE) -C ../launcher hostfinish-test
 .PHONY: hostfinish-transfer-test
 SRC += cutscene.cpp cutscene_game.cpp cutscene_native.cpp mod_runtime_cutscene.cpp cutstate.cpp cutnames.cpp cutfollow.cpp cutwatch.cpp cutmove.cpp movefade.cpp missionsteps.cpp ordertimers.cpp mod_runtime_timers.cpp mod_runtime_follow.cpp storyfacts.cpp mod_runtime_facts.cpp
-HEADERS += cutfollow.h cutwatch.h cutmove.h movefade.h storyfacts.h ../world/storyfacts.h ../world/storyfacts_list.inc missionsteps.h ordertimers.h cutscene.h cutscene_game.h cutstate.h cutnames.h ../data/story/native/story_catalogue.hpp ../data/story/native/story_catalogue.inc
 SRC += handin_gate.cpp handin_native.cpp mod_runtime_handin.cpp
 SRC += delivery.cpp shelfmove.cpp
-HEADERS += handin_gate.h
 SRC += earlyfinish.cpp
 SRC += animpose.cpp charfit.cpp charpose.cpp
-HEADERS += animpose.h charfit.h charpose.h
-HEADERS += earlyfinish.h
 SRC += mod_runtime_storystate.cpp
-HEADERS += ../world/storystate.h
 SRC += btprobe.cpp
-HEADERS += btprobe.h
 SRC += corpse.cpp baggagegate.cpp throwrules.cpp throwprops.cpp throwsend.cpp warshell.cpp mod_runtime_throwsend.cpp mod_runtime_warshells.cpp
-HEADERS += corpse.h baggagegate.h throwrules.h throwprops.h throwsend.h warshell.h
 SRC += worldlab.cpp mod_runtime_worldlab.cpp crystals.cpp
 SRC += labverbs.cpp mod_runtime_lab.cpp
-HEADERS += worldlab.h crystals.h
 SRC += worldgen.cpp
-HEADERS += worldgen.h
 SRC += worldpost.cpp
-HEADERS += worldpost.h
 SRC += worldcargo.cpp
-HEADERS += worldcargo.h
 SRC += catchfeed.cpp
-HEADERS += catchfeed.h
 SRC += gazerhook.cpp
-HEADERS += gazerhook.h
 SRC += vehicletackle.cpp mod_runtime_vehicletackle.cpp
-HEADERS += vehicletackle.h runtime_vehicletackle.h
 SRC += vehicleextra.cpp
-HEADERS += vehicleextra.h
 SRC += huntertar.cpp
-HEADERS += huntertar.h
 SRC += mulecargo.cpp
-HEADERS += mulecargo.h retry.h ownlook.h enemysep.h groupcleared.h ../world/clearedareas.h ownwear.h
 MULECARGO_SRC = mulecargo_test.cpp mulecargo.cpp enemies.cpp discovery.cpp ../core/core.cpp
 MULECARGO_MUTANTS = MULECARGO_DROP_IGNORED MULECARGO_AMBIGUOUS MULECARGO_LOCAL_ID MULECARGO_ORIGIN_IGNORED MULECARGO_CARRIED_NAME MULECARGO_CARRIER_PTR_IGNORED MULECARGO_POSITION_FALLBACK_IGNORED
 MULECARGO_MUTANTS += MULECARGO_FIX_CLAIMED MULECARGO_FIX_AUTHORITY MULECARGO_FIX_SAME MULECARGO_FIX_DETACHED MULECARGO_REPLACE_DELETE_FIRST
@@ -115,7 +88,6 @@ orderload-test: build/orderload-test
 .PHONY: orderload-test
 test: orderload-test
 SRC += modstatus.cpp
-HEADERS += modstatus.h featuretext.h
 MODSTATUS_SRC = modstatus_test.cpp modstatus.cpp hudtext.cpp
 MODSTATUS_MUTANTS = MODSTATUS_NO_LOCK MODSTATUS_TITLE_FALLBACK MODSTATUS_NOTICE_ANY_CHANGE MODSTATUS_NOTICE_REPEATS MODSTATUS_WINDOW_FOREVER MODSTATUS_WINDOW_EDGE MODSTATUS_PARENT_IGNORED MODSTATUS_PARENT_FAILING_WAITS MODSTATUS_OFF_LAST MODSTATUS_FAILING_ONE MODSTATUS_WAITING_FIRST MODSTATUS_SINCE_ALWAYS MODSTATUS_HEADING_ORPHAN MODSTATUS_ROW_LIMIT MODSTATUS_NO_CONTINUED MODSTATUS_PAUSED_OK MODSTATUS_OPEN_LAST MODSTATUS_ESCAPE_IGNORED MODSTATUS_NO_CLOSE MODSTATUS_NO_YELLOW MODSTATUS_PING_ALWAYS MODSTATUS_REFUSE_OFF
 build/modstatus-test: $(MODSTATUS_SRC) modstatus.h featuretext.h hudtext.h | build
@@ -127,7 +99,6 @@ modstatus-test: build/modstatus-test
 test: modstatus-test
 # Other players' looks (looks.h): the outfit read, the wire event, the sender's hold and the dressing of a body.
 SRC += looks.cpp
-HEADERS += looks.h
 LOOKS_SRC = looks_test.cpp looks.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp
 LOOKS_MUTANTS = LOOKS_PORTER_ONLY LOOKS_FLAGS LOOKS_RANGE LOOKS_STABLE LOOKS_SETTLE LOOKS_COLOUR_FORGET LOOKS_COLOUR_LIMIT LOOKS_FORGET LOOKS_HASH_CACHE
 build/looks-test: $(LOOKS_SRC) looks.h gear.h puppet.h discovery.h | build
@@ -140,7 +111,6 @@ test: looks-test
 # Looks on character bodies (charlooks.h, docs/design/character-choice.md stage 8): the skeleton type and hood read, what a
 # body wears per fit row, the exo carrier's tree, parts and life, the name tag height; mod_runtime_charlooks.cpp drives them.
 SRC += charlooks.cpp mod_runtime_charlooks.cpp
-HEADERS += charlooks.h runtime_charlooks.h
 CHARLOOKS_SRC = charlooks_test.cpp charlooks.cpp looks.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp ../common/characters.cpp
 CHARLOOKS_MUTANTS = CHARLOOKS_CLASSIFY_LOOSE CHARLOOKS_HOOD_LOWERING CHARLOOKS_UNKNOWN_DROPS CHARLOOKS_COLOUR_KEPT CHARLOOKS_HOOD_SENT CHARLOOKS_HOOD_ANY CHARLOOKS_GLASSES_KEPT CHARLOOKS_TREE_LOOSE CHARLOOKS_HOOD_UNCHECKED CHARLOOKS_HEAVYSUB_LEFT CHARLOOKS_SIBLINGS_KEPT CHARLOOKS_REMOVE_POSED CHARLOOKS_NO_LINGER CHARLOOKS_SHOW_UNPOSED CHARLOOKS_TAG_ANY_HEAD CHARLOOKS_HEAD_LATEST CHARLOOKS_TAG_ON_SAM
 build/charlooks-test: $(CHARLOOKS_SRC) charlooks.h looks.h entityspawn.h gear.h puppet.h discovery.h ../common/characters.h ../common/test_support.h | build
@@ -152,7 +122,6 @@ charlooks-test: build/charlooks-test
 test: charlooks-test
 # Other players' bodies as solid as a person (collide.h), the passenger's camera (ridecam.h) and the passenger save guard (saveguard.h).
 SRC += collide.cpp ridecam.cpp saveguard.cpp rideprompt.cpp
-HEADERS += collide.h ridecam.h saveguard.h rideprompt.h
 COLLIDE_SRC = collide_test.cpp collide.cpp discovery.cpp
 COLLIDE_MUTANTS = COLLIDE_FORGET COLLIDE_FAR COLLIDE_JUMP COLLIDE_LADDER COLLIDE_VEHICLE COLLIDE_FAST COLLIDE_ABOVE COLLIDE_NEAR COLLIDE_OVERLAP COLLIDE_SEPARATED COLLIDE_CAP COLLIDE_GONE COLLIDE_PLACE_FIRST COLLIDE_RETRY COLLIDE_XBOX_PINNED COLLIDE_XBOX_DISABLE_STAYS COLLIDE_XBOX_ENABLE_ANY_OWNER COLLIDE_XBOX_KEEP_ABSENT
 build/collide-test: $(COLLIDE_SRC) collide.h discovery.h puppet.h gamelayout.h codepins.h codepatch.h fakexbox.h | build
@@ -182,18 +151,14 @@ saveguard-test: build/saveguard-test
 test: saveguard-test
 # What other players hold in their hands (held.h): the item table, the hand read, the wire event, the sender and the props.
 SRC += held.cpp entityspawn.cpp
-HEADERS += held.h entityspawn.h
 # Other players drawn as the characters they chose (charbody.h, docs/design/character-choice.md stage 3): the table, the
 # rules and the body lifecycle; mod_runtime_characters.cpp drives them from the presence tick.
 SRC += ../common/characters.cpp charbody.cpp charplan.cpp mod_runtime_characters.cpp
-HEADERS += ../common/characters.h character_rules.h charbody.h charplan.h runtime_characters.h
 # The self view (selfview.h, docs/design/character-choice.md stage 9): the player sees themself as their own character;
 # mod_runtime_selfview.cpp drives it after the other players' bodies.
 SRC += selfview.cpp mod_runtime_selfview.cpp
-HEADERS += selfview.h runtime_selfview.h glide.h
 # Other players who ride, in the seat of the vehicle drawn here in every frame (rideseat.h).
 SRC += rideseat.cpp
-HEADERS += rideseat.h
 HELD_SRC = held_test.cpp held.cpp looks.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp
 HELD_MUTANTS = HELD_GUID_ORDER HELD_PROJECTILE HELD_LEFT_HAND HELD_ANY_CHILD HELD_HIDDEN HELD_RESERVED HELD_RANGE HELD_STABLE HELD_GAP HELD_CHANGE HELD_ALIVE HELD_LEAVE HELD_MIX HELD_ASSET_PATH HELD_ASSET_STAMP
 build/held-test: $(HELD_SRC) held.h looks.h gear.h puppet.h discovery.h | build
@@ -209,7 +174,6 @@ held-test: build/held-test
 test: held-test
 # How the gear on other players' bodies looks (gearlook.h): ArtPartsVariations, shader variables and the BB's pod light.
 SRC += gearlook.cpp
-HEADERS += gearlook.h
 GEARLOOK_SRC = gearlook_test.cpp gearlook.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp
 GEARLOOK_MUTANTS = GEARLOOK_IDLE_BLIND GEARLOOK_OWNER GEARLOOK_REMOVED_ENTRY GEARLOOK_EXCLUDE GEARLOOK_TIER_HYST GEARLOOK_PCT_STEP GEARLOOK_CREEP GEARLOOK_EXACT_REST GEARLOOK_FIGHT_GAME GEARLOOK_POD_LIGHT GEARLOOK_POD_REFERENCE GEARLOOK_ROOM GEARLOOK_MARK GEARLOOK_DECODE_DUP GEARLOOK_DECODE_RANGE GEARLOOK_STABLE GEARLOOK_REMOVE_UNRESOLVED GEARLOOK_EMPTY_STRIP GEARLOOK_SETTLE GEARLOOK_ONE_STEP GEARLOOK_FORGET GEARLOOK_PART_RANGE GEARLOOK_PART_COUNT
 build/gearlook-test: $(GEARLOOK_SRC) gearlook.h gear.h puppet.h discovery.h ../common/hash.h | build
@@ -220,17 +184,13 @@ gearlook-test: build/gearlook-test
 .PHONY: gearlook-test
 test: gearlook-test
 SRC += promptlab.cpp hudrow.cpp handprompt.cpp
-HEADERS += promptlab.h hudrow.h handprompt.h
 # The game's UI calls the player build uses (ui_native.h); the native-UI lab on top of them (uiprobe.h) is lab only.
 SRC += ui_native.cpp
-HEADERS += ui_native.h uiprobe.h
 ifneq ($(COOP_RELEASE),1)
 SRC += uiprobe.cpp spawners_lab.cpp
 endif
 SRC += storydialog.cpp storydialog_native.cpp
-HEADERS += storydialog.h
 SRC += hudtext.cpp storypanel.cpp storycards.cpp mod_runtime_hudtext.cpp
-HEADERS += hudtext.h storypanel.h storycards.h
 EARLY_SRC = earlyfinish_test.cpp earlyfinish.cpp handin_gate.cpp
 EARLY_MUTANTS = EARLY_CAPTION EARLY_SUBSET EARLY_STORED EARLY_ARRIVED EARLY_UNKNOWN EARLY_STALE EARLY_REFUSED EARLY_NEEDED EARLY_WITHDRAW EARLY_SPAM EARLY_NONCE EARLY_PARTIAL EARLY_SCOPE EARLY_ALONE EARLY_TOKEN_EXPIRES EARLY_CONSUME EARLY_EPOCH EARLY_OWN EARLY_MALFORMED EARLY_REORDER_ASK EARLY_LONGER EARLY_REORDER_VOTE EARLY_ASK_LEASE EARLY_STRANGER EARLY_ONE_ANSWER EARLY_HOLD_EDGE EARLY_HOLD EARLY_VOTE_TARGET EARLY_VOTE_NONCE EARLY_RULE_CHANGE EARLY_ENDED EARLY_TOKEN_ENDED EARLY_TIMEOUT EARLY_SETTLE EARLY_IDLE EARLY_AGREE EARLY_REPEAT EARLY_DECLINE_PARSE EARLY_TAP EARLY_DECLINE_ENDS EARLY_DECLINE_ROW EARLY_WITHDRAW_KEY EARLY_LATER EARLY_WITHDRAW_ROW EARLY_DIALOG_BLOCKED EARLY_ANSWER_STALE
 build/earlyfinish-test: $(EARLY_SRC) earlyfinish.h handin_gate.h groupevents.h orders.h ../world/storycases.h | build
@@ -375,9 +335,7 @@ missionstart-test: build/missionstart-test
 	python3 -B mutants.py --sources "$(MISSIONSTART_SRC)" --prefix build/mutant-missionstart- $(MISSIONSTART_MUTANTS)
 test: missionstart-test
 SRC += mod_runtime_storysmall.cpp ordergate.cpp orderhide.cpp orderstrip.cpp loginticket.cpp titleflow.cpp settingsmatch.cpp subrelay.cpp
-HEADERS += ordergate.h orderhide.h titleflow.h settingsmatch.h subrelay.h ../world/orderflags.h
 SRC += missionstart.cpp
-HEADERS += missionstart.h
 ORDERGATE_SRC = ordergate_test.cpp ordergate.cpp discovery.cpp groupevents.cpp $(CODEPATCH_LIB)
 ORDERGATE_MUTANTS = ORDERGATE_OWN ORDERGATE_OFF ORDERGATE_STANDARD ORDERGATE_WIDE ORDERGATE_HELD ORDERGATE_MINE ORDERGATE_AGE ORDERGATE_RELEASE ORDERGATE_LOSER ORDERGATE_RENEW ORDERGATE_WIDE_ZERO ORDERGATE_WIDE_SUSPEND ORDERGATE_WIDE_EXTEND ORDERGATE_WIDE_CAP ORDERGATE_COUNT_STORY ORDERGATE_CLEAR ORDERGATE_REPEAT_ARGS ORDERGATE_REPEAT_MOVED ORDERGATE_REPEAT_HELD ORDERGATE_REPEAT_SETTLE ORDERFLAGS_STALE ORDERFLAGS_FIRST
 build/ordergate-test: $(ORDERGATE_SRC) ordergate.h codepins.h discovery.h groupevents.h codepatch.h ../world/orderflags.h | build
@@ -403,7 +361,7 @@ build/overlay_imgui.o: overlay_imgui.cpp $(wildcard ../vendor/imgui/*) | build
 	$(MINGW) $(WINFLAGS) -w -c overlay_imgui.cpp -o $@
 ../common/build/tongue_tables.inc: $(wildcard ../lang/*.tsv) ../tools/lang.py
 	python3 -B ../tools/lang.py embed $@
-build/mod.dll: $(SRC) $(HEADERS) ../common/build/tongue_tables.inc build/overlay_imgui.o | build
+build/mod.dll: $(SRC) $(GENERATED) build/overlay_imgui.o | build
 	$(MINGW) $(WINFLAGS) -shared $(SRC) build/overlay_imgui.o $(MOD_VERSION_RES) -o $@ -lws2_32 -lbcrypt -lwinmm -ldxguid
 # The reloadable feature module (modfeat.cpp; docs/design/hot-reload.md): lab only, never in the release archive
 # (tools/release.sh packs mod.dll by name). MODFEAT_BUILD=TEXT names the build in its `FEAT ... build TEXT` lines.
@@ -411,8 +369,7 @@ MODFEAT_FLAGS = -std=c++17 -O2 -Wall -Wextra -Wpedantic -fvisibility=hidden
 MODFEAT_WINFLAGS = $(MODFEAT_FLAGS) -DMOD_IMAGE_STRICT -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
 # The module holds the spawn registry while it is loaded (spawnfront.h) and runs the read-only unitcensus on its own reader.
 MODFEAT_SRC = modfeat.cpp areachange.cpp devact.cpp actorcensus.cpp bodypool.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp spawnreg.cpp bossfront.cpp bossplace.cpp bossapi.cpp $(SPAWNERS_PARTS) multiboss.cpp enemy_poses.cpp enemies.cpp unitcensus.cpp discovery.cpp ../core/core.cpp $(CODEPATCH_LIB)
-MODFEAT_HEADERS = areachange.h devact.h actorcensus.h codepins.h census.h modfeat_abi.h bodypool.h spawnfront.h spawnwire.h trapwants.h bossfront.h bossplace.h bossapi.h spawners.h spawners_internal.h multiboss.h spawnreg.h spawnkinds.h trapopts.h assets.h unitcensus.h discovery.h enemy_poses.h enemies.h gamelayout.h bt_layout.h codepatch.h
-build/modfeat.dll: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
+build/modfeat.dll: $(MODFEAT_SRC) | build
 	$(MINGW) $(MODFEAT_WINFLAGS) $(if $(MODFEAT_BUILD),'-DMODFEAT_BUILD="$(MODFEAT_BUILD)"') -shared $(MODFEAT_SRC) -o $@ -lbcrypt
 # Game-free tests: the resident core (hotload_test.cpp, its mutants), then the host loading, reloading and unloading
 # test builds of the module for real (hotload_host_test.cpp): with dlopen here, and as Windows DLLs through
@@ -424,21 +381,21 @@ MODFEAT_SO = $(CXX) $(MODFEAT_FLAGS) -fPIC -fno-gnu-unique -shared -DMODFEAT_TES
 MODFEAT_TEST_DLL = $(MINGW) $(MODFEAT_WINFLAGS) -shared -DMODFEAT_TEST
 build/hotload-test: $(HOTLOAD_SRC) hotload.h hotload_name.h | build
 	$(CXX) $(FLAGS) $(HOTLOAD_SRC) -o $@
-build/modfeat-test-a.so: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
+build/modfeat-test-a.so: $(MODFEAT_SRC) | build
 	$(MODFEAT_SO) '-DMODFEAT_BUILD="A"' $(MODFEAT_SRC) -o $@
-build/modfeat-test-b.so: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
+build/modfeat-test-b.so: $(MODFEAT_SRC) | build
 	$(MODFEAT_SO) '-DMODFEAT_BUILD="B"' $(MODFEAT_SRC) -o $@
-build/modfeat-test-badabi.so: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
+build/modfeat-test-badabi.so: $(MODFEAT_SRC) | build
 	$(MODFEAT_SO) -DMODFEAT_TEST_BAD_ABI $(MODFEAT_SRC) -o $@
-build/modfeat-test-noattach.so: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
+build/modfeat-test-noattach.so: $(MODFEAT_SRC) | build
 	$(MODFEAT_SO) -DMODFEAT_TEST_NOATTACH $(MODFEAT_SRC) -o $@
-build/modfeat-test-a.dll: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
+build/modfeat-test-a.dll: $(MODFEAT_SRC) | build
 	$(MODFEAT_TEST_DLL) '-DMODFEAT_BUILD="A"' $(MODFEAT_SRC) -o $@ -lbcrypt
-build/modfeat-test-b.dll: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
+build/modfeat-test-b.dll: $(MODFEAT_SRC) | build
 	$(MODFEAT_TEST_DLL) '-DMODFEAT_BUILD="B"' $(MODFEAT_SRC) -o $@ -lbcrypt
-build/modfeat-test-badabi.dll: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
+build/modfeat-test-badabi.dll: $(MODFEAT_SRC) | build
 	$(MODFEAT_TEST_DLL) -DMODFEAT_TEST_BAD_ABI $(MODFEAT_SRC) -o $@ -lbcrypt
-build/modfeat-test-noattach.dll: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
+build/modfeat-test-noattach.dll: $(MODFEAT_SRC) | build
 	$(MODFEAT_TEST_DLL) -DMODFEAT_TEST_NOATTACH $(MODFEAT_SRC) -o $@ -lbcrypt
 build/hotload-host-test: $(HOTLOAD_HOST_SRC) hotload.h hotload_host.h hotload_name.h modfeat_abi.h | build
 	$(CXX) $(FLAGS) $(HOTLOAD_HOST_SRC) -o $@ -ldl
@@ -450,21 +407,20 @@ HOTLOAD_DLL = build/modfeat-test-a.dll build/modfeat-test-b.dll build/modfeat-te
 # The spawn registry held by the module across real reloads (hotload_spawn_test.cpp), and a module build that does not
 # park the registry when it goes (MUTANT_MODFEAT_REGISTRY_NOT_PARKED: the test must fail on it).
 HOTLOAD_SPAWN_SRC = hotload_spawn_test.cpp hotload_host.cpp hotload.cpp codepatch.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp spawnreg.cpp bossfront.cpp bossplace.cpp bossapi.cpp $(SPAWNERS_PARTS) multiboss.cpp enemy_poses.cpp enemies.cpp discovery.cpp ../core/core.cpp bodypool.cpp
-HOTLOAD_SPAWN_HEADERS = hotload.h hotload_host.h hotload_name.h modfeat_abi.h spawnfront.h spawnwire.h trapwants.h spawnreg.h spawnkinds.h trapopts.h assets.h bossfront.h bossplace.h bossapi.h
 HOTLOAD_SPAWN_MUTANTS = HOTLOAD_NO_TAKEBACK SPAWNFRONT_STALE SPAWNFRONT_LEND_NOTHING BOSSFRONT_STALE BOSSFRONT_LEND_NOTHING
-build/hotload-spawn-test: $(HOTLOAD_SPAWN_SRC) $(HOTLOAD_SPAWN_HEADERS) | build
+build/hotload-spawn-test: $(HOTLOAD_SPAWN_SRC) | build
 	$(CXX) $(FLAGS) $(HOTLOAD_SPAWN_SRC) -o $@ -ldl
-build/hotload-spawn-test.exe: $(HOTLOAD_SPAWN_SRC) $(HOTLOAD_SPAWN_HEADERS) | build
+build/hotload-spawn-test.exe: $(HOTLOAD_SPAWN_SRC) | build
 	$(MINGW) $(WINFLAGS) $(HOTLOAD_SPAWN_SRC) -o $@ -lbcrypt
 NOTPARKED = build/mutant-modfeat-notparked
-$(NOTPARKED)/modfeat-test-a.so $(NOTPARKED)/modfeat-test-b.so $(NOTPARKED)/modfeat-test-noattach.so: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
+$(NOTPARKED)/modfeat-test-a.so $(NOTPARKED)/modfeat-test-b.so $(NOTPARKED)/modfeat-test-noattach.so: $(MODFEAT_SRC) | build
 	mkdir -p $(NOTPARKED)
 	$(MODFEAT_SO) -DMUTANT_MODFEAT_REGISTRY_NOT_PARKED $(if $(findstring noattach,$@),-DMODFEAT_TEST_NOATTACH,'-DMODFEAT_BUILD="$(if $(findstring -a.so,$@),A,B)"') $(MODFEAT_SRC) -o $@
 # The module's own address mapping (modfeat.cpp placeOf): a module that adds a typed RVA to the load address raw, and one that
 # accepts a place the build does not have; the host test must fail on each (only module a is rebuilt, the rest are copied).
 HOTLOAD_HOST_MUTANTS = HOTLOAD_KEEP_STAGED HOTLOAD_ZERO_BASE HOTLOAD_BUILD_STEAM
 MODFEAT_MAP_MUTANTS = RAW_RVA UNMAPPED_OK
-build/mutant-modfeat-RAW_RVA/modfeat-test-a.so build/mutant-modfeat-UNMAPPED_OK/modfeat-test-a.so: $(MODFEAT_SRC) $(MODFEAT_HEADERS) | build
+build/mutant-modfeat-RAW_RVA/modfeat-test-a.so build/mutant-modfeat-UNMAPPED_OK/modfeat-test-a.so: $(MODFEAT_SRC) | build
 	mkdir -p $(@D)
 	$(MODFEAT_SO) -DMUTANT_MODFEAT_$(patsubst build/mutant-modfeat-%/modfeat-test-a.so,%,$@) '-DMODFEAT_BUILD="A"' $(MODFEAT_SRC) -o $@
 hotload-test: build/hotload-test build/hotload-host-test $(HOTLOAD_SO) build/mutant-modfeat-RAW_RVA/modfeat-test-a.so build/mutant-modfeat-UNMAPPED_OK/modfeat-test-a.so build/modfeat.dll build/hotload-spawn-test $(NOTPARKED)/modfeat-test-a.so $(NOTPARKED)/modfeat-test-b.so $(NOTPARKED)/modfeat-test-noattach.so
@@ -529,200 +485,200 @@ bossfront-test: build/bossfront-test
 test: bossfront-test
 build/mod_probe.exe: mod_probe.cpp mod.h timing.h | build
 	$(MINGW) $(WINFLAGS) $< -o $@ -lwinmm
-build/mod.so: $(SRC) $(HEADERS) | build
+build/mod.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -fPIC -shared $(SRC) -o $@
 build/mod_probe: mod_probe.cpp mod.h timing.h | build
 	$(CXX) $(FLAGS) $< -o $@ -ldl
-build/fake.so: $(SRC) $(HEADERS) | build
+build/fake.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -fPIC -shared $(SRC) -o $@
-build/fake-others-undressed.so: $(SRC) $(HEADERS) | build
+build/fake-others-undressed.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_OTHERS_UNDRESSED -fPIC -shared $(SRC) -o $@
 # F2 in group play kept to the player's own log (test_bugmark_group.py must fail on it).
-build/fake-mark-group.so: $(SRC) $(HEADERS) | build
+build/fake-mark-group.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_MARK_GROUP -fPIC -shared $(SRC) -o $@
 # A gesture requested during a game event (test_gestures.py must fail on it).
-build/fake-gestures-event.so: $(SRC) $(HEADERS) | build
+build/fake-gestures-event.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_GESTURES_EVENT -fPIC -shared $(SRC) -o $@
 # The achievements rule that ignores a test copy (test_achievements_group.py must fail on it).
-build/fake-achievements-testcopy.so: $(SRC) $(HEADERS) | build
+build/fake-achievements-testcopy.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_ACH_TESTCOPY_IGNORED -fPIC -shared $(SRC) -o $@
 # Route challenges fed in the game's axes instead of the presence axes (test_route_world.py must fail on it).
-build/fake-route-axes.so: $(SRC) $(HEADERS) | build
+build/fake-route-axes.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_ROUTE_AXES -fPIC -shared $(SRC) -o $@
 # K at the start of a challenge asks for no start together (test_route_together.py must fail on it).
-build/fake-route-together.so: $(SRC) $(HEADERS) | build
+build/fake-route-together.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_ROUTE_TOGETHER -fPIC -shared $(SRC) -o $@
 # Signs at once read without the notice token (test_signs_group.py must fail on it).
-build/fake-signs-token.so: $(SRC) $(HEADERS) | build
+build/fake-signs-token.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_SIGNS_TOKEN -fPIC -shared $(SRC) -o $@
 # B in group play sends nothing (test_pings_group.py must fail on it).
-build/fake-pings-group.so: $(SRC) $(HEADERS) | build
+build/fake-pings-group.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_PINGS_GROUP -fPIC -shared $(SRC) -o $@
 # The others' presence flags never looked at in group play (test_signals_group.py must fail on it).
-build/fake-signals-group.so: $(SRC) $(HEADERS) | build
+build/fake-signals-group.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_SIGNALS_GROUP -fPIC -shared $(SRC) -o $@
 # A load onto another player's vehicle counted without reading the record back (test_vehicleload_group.py must fail on it).
-build/fake-vehicleload-group.so: $(SRC) $(HEADERS) | build
+build/fake-vehicleload-group.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_VEHICLELOAD_GROUP -fPIC -shared $(SRC) -o $@
 # H beside a vehicle gives a ledger case to the nearest player instead of loading it (test_vehicleload_group.py must fail on it).
-build/fake-vehicleload-precedence.so: $(SRC) $(HEADERS) | build
+build/fake-vehicleload-precedence.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_VEHICLELOAD_PRECEDENCE -fPIC -shared $(SRC) -o $@
 # H in group play never takes the item out of the giver's load (test_handover_group.py must fail on it).
-build/fake-handover-group.so: $(SRC) $(HEADERS) | build
+build/fake-handover-group.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_HANDOVER_GROUP -fPIC -shared $(SRC) -o $@
 # The group story state is published once and never again; this game's own announcement counted twice (test_story_state_group.py must fail on each).
 STORYSTATE_FAKES = build/fake-storystate-frozen.so build/fake-storystate-own-twice.so build/fake-storystate-order-as-player.so build/fake-storystate-no-by-name.so
-build/fake-storystate-frozen.so: $(SRC) $(HEADERS) | build
+build/fake-storystate-frozen.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYSTATE_FROZEN -fPIC -shared $(SRC) -o $@
-build/fake-storystate-own-twice.so: $(SRC) $(HEADERS) | build
+build/fake-storystate-own-twice.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYSTATE_OWN_TWICE -fPIC -shared $(SRC) -o $@
-build/fake-storystate-order-as-player.so: $(SRC) $(HEADERS) | build
+build/fake-storystate-order-as-player.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYSTATE_ORDER_AS_PLAYER -fPIC -shared $(SRC) -o $@
-build/fake-storystate-no-by-name.so: $(SRC) $(HEADERS) | build
+build/fake-storystate-no-by-name.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYSTATE_NO_BY_NAME -fPIC -shared $(SRC) -o $@
 # The group story display (test_storypanel_group.py must fail on each): text set at every HUD update, hidden rows never hidden, the
 # panel shown in a cutscene, the strip shown under the held panel, the hand-in card drawn with no terminal menu.
 STORYPANEL_FAKES = $(addprefix build/fake-storypanel-,diff.so hide.so facts.so strip-held.so cards.so)
-build/fake-storypanel-diff.so: $(SRC) $(HEADERS) | build
+build/fake-storypanel-diff.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_HUDTEXT_DIFF -fPIC -shared $(SRC) -o $@
-build/fake-storypanel-hide.so: $(SRC) $(HEADERS) | build
+build/fake-storypanel-hide.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_HUDTEXT_HIDE -fPIC -shared $(SRC) -o $@
-build/fake-storypanel-facts.so: $(SRC) $(HEADERS) | build
+build/fake-storypanel-facts.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYPANEL_FACTS -fPIC -shared $(SRC) -o $@
-build/fake-storypanel-strip-held.so: $(SRC) $(HEADERS) | build
+build/fake-storypanel-strip-held.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYPANEL_STRIP_HELD -fPIC -shared $(SRC) -o $@
-build/fake-storypanel-cards.so: $(SRC) $(HEADERS) | build
+build/fake-storypanel-cards.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYCARDS_SHOWN -fPIC -shared $(SRC) -o $@
 # The case ledger's Delete actions dropped: the loser's and the giver's copies stay (test_cases_group.py must fail on it).
-build/fake-cases-no-delete.so: $(SRC) $(HEADERS) | build
+build/fake-cases-no-delete.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_CASES_WIRE_NO_DELETE -fPIC -shared $(SRC) -o $@
 # The case ledger's Move actions dropped: a pushed copy stays where it was pushed (test_cases_group.py must fail on it).
-build/fake-cases-no-move.so: $(SRC) $(HEADERS) | build
+build/fake-cases-no-move.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_CASES_WIRE_NO_MOVE -fPIC -shared $(SRC) -o $@
 # The case ledger reserves a crate on approach again: a porter standing at it blocks the other (test_cases_group.py near must fail on it).
-build/fake-cases-reserve-near.so: $(SRC) $(HEADERS) | build
+build/fake-cases-reserve-near.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_CASELEDGER_RESERVE_NEAR -fPIC -shared $(SRC) -o $@
 # The case ledger never writes the received condition or the initial material amount into the new record.
-build/fake-cases-no-life.so: $(SRC) $(HEADERS) | build
+build/fake-cases-no-life.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_CASES_WIRE_NO_LIFE -fPIC -shared $(SRC) -o $@
-build/fake-cases-no-amount.so: $(SRC) $(HEADERS) | build
+build/fake-cases-no-amount.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_CASES_WIRE_NO_AMOUNT -fPIC -shared $(SRC) -o $@
 # The case ledger's hand-over never sends the give (H on a ledger case does nothing; test_cases_group.py must fail on it).
-build/fake-cases-no-give.so: $(SRC) $(HEADERS) | build
+build/fake-cases-no-give.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_CASES_WIRE_NO_GIVE -fPIC -shared $(SRC) -o $@
 # The case ledger is never told the game made a carried case lost cargo (it says gone; test_cases_group.py must fail on it).
-build/fake-cases-no-lose.so: $(SRC) $(HEADERS) | build
+build/fake-cases-no-lose.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_CASES_WIRE_NO_LOSE -fPIC -shared $(SRC) -o $@
 # A voidout of another player's crater (queued by the mod), any far crater, or no crater read at all (test_cases_group.py lose_voidout must fail on each).
-build/fake-cases-voidout-remote.so: $(SRC) $(HEADERS) | build
+build/fake-cases-voidout-remote.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_VOIDOUTLOST_REMOTE_COUNTS -fPIC -shared $(SRC) -o $@
-build/fake-cases-voidout-far.so: $(SRC) $(HEADERS) | build
+build/fake-cases-voidout-far.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_VOIDOUTLOST_FAR -fPIC -shared $(SRC) -o $@
-build/fake-cases-voidout-off.so: $(SRC) $(HEADERS) | build
+build/fake-cases-voidout-off.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_CASES_VOIDOUT_OFF -fPIC -shared $(SRC) -o $@
 # The case ledger's Arrive actions dropped: the group's delivered unit never shows at the other porter's destination (test_cases_group.py must fail on it).
-build/fake-cases-no-arrive.so: $(SRC) $(HEADERS) | build
+build/fake-cases-no-arrive.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_CASES_WIRE_NO_ARRIVE -fPIC -shared $(SRC) -o $@
 # A heard poke does not make the courier read the feed (test_cases_group.py poke must fail on it).
-build/fake-cases-poke-ignored.so: $(SRC) $(HEADERS) | build
+build/fake-cases-poke-ignored.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_CASES_POKE_IGNORED -fPIC -shared $(SRC) -o $@
 # A 200 answer sends no poke (test_cases_group.py poke must fail on it).
-build/fake-cases-poke-not-sent.so: $(SRC) $(HEADERS) | build
+build/fake-cases-poke-not-sent.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_CASES_POKE_NOT_SENT -fPIC -shared $(SRC) -o $@
 # A worn copy on the ground is written back up to the ledger's condition (test_cases_group.py must fail on it).
-build/fake-cases-ground-life-up.so: $(SRC) $(HEADERS) | build
+build/fake-cases-ground-life-up.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_CASELEDGER_GROUND_LIFE_UP -fPIC -shared $(SRC) -o $@
 # Generated lost cargo never shared (the core's world matching switched off: test_cases_group.py world must fail on it).
-build/fake-cases-world-off.so: $(SRC) $(HEADERS) | build
+build/fake-cases-world-off.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_CASELEDGER_WORLD_OFF -fPIC -shared $(SRC) -o $@
-build/fake-cases-map-no-tag.so: $(SRC) $(HEADERS) | build
+build/fake-cases-map-no-tag.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_CASES_MAP_NO_TAG -fPIC -shared $(SRC) -o $@
 # An untouched generated item is sent to the ledger as if taken (test_cases_group.py world must fail on it).
-build/fake-cases-world-untouched-sent.so: $(SRC) $(HEADERS) | build
+build/fake-cases-world-untouched-sent.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_CASELEDGER_WORLD_UNTOUCHED_SENT -fPIC -shared $(SRC) -o $@
-build/fake-cases-truck-porter.so: $(SRC) $(HEADERS) | build
+build/fake-cases-truck-porter.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_CASELEDGER_TRUCK_PORTER -fPIC -shared $(SRC) -o $@
 # Blood given in group play costs the helper nothing (test_rescue_group.py must fail on it).
-build/fake-rescue-group.so: $(SRC) $(HEADERS) | build
+build/fake-rescue-group.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_RESCUE_GROUP -fPIC -shared $(SRC) -o $@
 # A nearby helper's struggle assist acknowledges without changing progress.
-build/fake-pull-free-group.so: $(SRC) $(HEADERS) | build
+build/fake-pull-free-group.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_PULL_FREE_GROUP -fPIC -shared $(SRC) -o $@
 # Map markers shared: the partner path's fingerprinted pin is sent as the player's own (test_group_markers.py must fail on it).
-build/fake-groupmarkers-stamped.so: $(SRC) $(HEADERS) | build
+build/fake-groupmarkers-stamped.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_GROUPMARKERS_STAMPED -fPIC -shared $(SRC) -o $@
 # This porter's Odradek scan never sent in group play (test_scan_group.py must fail on it).
-build/fake-scan-group.so: $(SRC) $(HEADERS) | build
+build/fake-scan-group.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_SCAN_GROUP -fPIC -shared $(SRC) -o $@
 # A delivery made together never said to the server (test_together_group.py must fail on it).
-build/fake-together-group.so: $(SRC) $(HEADERS) | build
+build/fake-together-group.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_TOGETHER_GROUP -fPIC -shared $(SRC) -o $@
 # The player list never given the players near (test_roster_group.py must fail on it).
-build/fake-roster-group.so: $(SRC) $(HEADERS) | build
+build/fake-roster-group.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_ROSTER_GROUP -fPIC -shared $(SRC) -o $@
 # No carry message is ever answered in group play (test_carry_group.py must fail on it).
-build/fake-carry-group.so: $(SRC) $(HEADERS) | build
+build/fake-carry-group.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_CARRY_GROUP -fPIC -shared $(SRC) -o $@
 # H shared with the hand-over always goes to the hand-over: a down player is never carried (test_carry_group.py route must fail on it).
-build/fake-carry-route.so: $(SRC) $(HEADERS) | build
+build/fake-carry-route.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_CARRY_KEY_ROUTE -fPIC -shared $(SRC) -o $@
 # Every player looked up as the roster's first: a ping drawn in another player's colour (test_colours_group.py must fail on it).
-build/fake-colours-lookup.so: $(SRC) $(HEADERS) | build
+build/fake-colours-lookup.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_COLOURS_LOOKUP -fPIC -shared $(SRC) -o $@
 # Strand notices with one protection taken out (test_strand_notices.py): told again for every answer, lines only in test
 # mode, and reads by a game whose config does not ask for them.
-build/fake-strand-once.so: $(SRC) $(HEADERS) | build
+build/fake-strand-once.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STRAND_ONCE -fPIC -shared $(SRC) -o $@
-build/fake-strand-gate.so: $(SRC) $(HEADERS) | build
+build/fake-strand-gate.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_STRAND_GATE -fPIC -shared $(SRC) -o $@
-build/fake-strand-off.so: $(SRC) $(HEADERS) | build
+build/fake-strand-off.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_STRAND_OFF -fPIC -shared $(SRC) -o $@
 # Lost cargo notices (test_lostcargo.py): what was delivered before the game ran told as well.
-build/fake-lost-first.so: $(SRC) $(HEADERS) | build
+build/fake-lost-first.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_LOSTCARGO_FIRST -fPIC -shared $(SRC) -o $@
 # offer_strand without strand_notices: the token's reads tell the player nothing (the mutant tells their lines).
-build/fake-offer-lines.so: $(SRC) $(HEADERS) | build
+build/fake-offer-lines.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_OFFER_LINES -fPIC -shared $(SRC) -o $@
 # Fights with visitors with one protection taken out (test_fights.py): a visitor that announces the fight it shows, the
 # shown fight ended with a cleared sphere when the owner goes, and join_fights / host_fights ignored.
-build/fake-fight-visitor-hosts.so: $(SRC) $(HEADERS) | build
+build/fake-fight-visitor-hosts.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_FIGHT_VISITOR_HOSTS -fPIC -shared $(SRC) -o $@
-build/fake-fight-gone-clears.so: $(SRC) $(HEADERS) | build
+build/fake-fight-gone-clears.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_FIGHT_GONE_CLEARS -fPIC -shared $(SRC) -o $@
-build/fake-fight-settings.so: $(SRC) $(HEADERS) | build
+build/fake-fight-settings.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_FIGHT_SETTINGS -fPIC -shared $(SRC) -o $@
 # The shown fight left running in the visitor's game when the visit ends without a clear.
-build/fake-fight-copy-stays.so: $(SRC) $(HEADERS) | build
+build/fake-fight-copy-stays.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_FIGHT_COPY_STAYS -fPIC -shared $(SRC) -o $@
 FIGHT_FAKES = build/fake-fight-visitor-hosts.so build/fake-fight-gone-clears.so build/fake-fight-copy-stays.so build/fake-fight-settings.so
 # Story bosses together with one protection taken out (test_storyboss_group.py): group_bosses ignored, unknown boss
 # type allowed, and mirrored health echoed back as local damage.
-build/fake-storyboss-settings.so: $(SRC) $(HEADERS) | build
+build/fake-storyboss-settings.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_STORYBOSS_SETTINGS -fPIC -shared $(SRC) -o $@
-build/fake-storyboss-unknown.so: $(SRC) $(HEADERS) | build
+build/fake-storyboss-unknown.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYBOSS_UNKNOWN_ALLOW -fPIC -shared $(SRC) -o $@
-build/fake-storyboss-echo.so: $(SRC) $(HEADERS) | build
+build/fake-storyboss-echo.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STORYBOSS_ECHO -fPIC -shared $(SRC) -o $@
 STORYBOSS_FAKES = build/fake-storyboss-settings.so build/fake-storyboss-unknown.so build/fake-storyboss-echo.so
 # Test mode with one protection taken out (test_testmode.py): the gauges written in a game event, and no 5 s between sets.
-build/fake-testmode-event.so: $(SRC) $(HEADERS) | build
+build/fake-testmode-event.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_TESTMODE_EVENT -fPIC -shared $(SRC) -o $@
-build/fake-testmode-rate.so: $(SRC) $(HEADERS) | build
+build/fake-testmode-rate.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_TESTMODE_RATE -fPIC -shared $(SRC) -o $@
-build/fake-testmode-menu.so: $(SRC) $(HEADERS) | build
+build/fake-testmode-menu.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_TESTMODE_MENU_IGNORED -fPIC -shared $(SRC) -o $@
-build/fake-serverinfo-base.so: $(SRC) $(HEADERS) | build
+build/fake-serverinfo-base.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_SERVERINFO_BASE -fPIC -shared $(SRC) -o $@
-build/fake-chat-keys.so: $(SRC) $(HEADERS) | build
+build/fake-chat-keys.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_CHAT_KEYS -fPIC -shared $(SRC) -o $@
-build/fake-quickchat.so: $(SRC) $(HEADERS) | build
+build/fake-quickchat.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_QUICKCHAT_SIGNAL -fPIC -shared $(SRC) -o $@
 TESTMODE_FAKES = build/fake-testmode-event.so build/fake-testmode-rate.so build/fake-testmode-menu.so build/fake-serverinfo-base.so build/fake-chat-keys.so build/fake-quickchat.so
 # A failing feature costs that feature only (test_feature_faults.py must fail on each): its exception left to end the
 # tick, and a mod log write that throws.
-build/fake-feature-uncontained.so: $(SRC) $(HEADERS) | build
+build/fake-feature-uncontained.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_FEATURE_UNCONTAINED -fPIC -shared $(SRC) -o $@
-build/fake-log-throws.so: $(SRC) $(HEADERS) | build
+build/fake-log-throws.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_LOG_THROWS -fPIC -shared $(SRC) -o $@
 feature-faults-test: build/fake.so build/fake-feature-uncontained.so build/fake-log-throws.so
 	python3 -B test_feature_faults.py
@@ -730,11 +686,11 @@ feature-faults-test: build/fake.so build/fake-feature-uncontained.so build/fake-
 test: feature-faults-test
 # A part whose game functions do not match the build goes off alone, the core still refuses (test_feature_off.py must fail on each).
 FEATUREOFF_FAKES = build/fake-featureoff-no-core.so build/fake-featureoff-rows-run.so build/fake-featureoff-refuse-all.so
-build/fake-featureoff-no-core.so: $(SRC) $(HEADERS) | build
+build/fake-featureoff-no-core.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_FEATUREOFF_NO_CORE -fPIC -shared $(SRC) -o $@
-build/fake-featureoff-rows-run.so: $(SRC) $(HEADERS) | build
+build/fake-featureoff-rows-run.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_FEATUREOFF_ROWS_RUN -fPIC -shared $(SRC) -o $@
-build/fake-featureoff-refuse-all.so: $(SRC) $(HEADERS) | build
+build/fake-featureoff-refuse-all.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_FEATUREOFF_REFUSE_ALL -fPIC -shared $(SRC) -o $@
 feature-off-test: build/fake.so $(FEATUREOFF_FAKES)
 	python3 -B test_feature_off.py
@@ -807,80 +763,80 @@ codepins-test: build/codepins-test
 .PHONY: codepins-test
 test: codepins-test
 # Materials and repairs with the others' totals added instead of topped up (test_supply_group.py must fail on it).
-build/fake-supply-adds.so: $(SRC) $(HEADERS) | build
+build/fake-supply-adds.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_GROUPSUPPLY_ADDS -fPIC -shared $(SRC) -o $@
 # Other players' vehicles (test_vehicles_group.py must fail on each): the rider never given the game's riding pose, and
 # the others' vehicles not solid for a porter on foot.
-build/fake-rider-stands.so: $(SRC) $(HEADERS) | build
+build/fake-rider-stands.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_RIDER_STANDS -fPIC -shared $(SRC) -o $@
-build/fake-vehicles-ghosts.so: $(SRC) $(HEADERS) | build
+build/fake-vehicles-ghosts.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_OTHERS_VEHICLES_GHOSTS -fPIC -shared $(SRC) -o $@
-build/fake-save-off-ignored.so: $(SRC) $(HEADERS) | build
+build/fake-save-off-ignored.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_SAVE_OFF_IGNORED -fPIC -shared $(SRC) -o $@
-build/fake-ridecam-never.so: $(SRC) $(HEADERS) | build
+build/fake-ridecam-never.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_RIDECAM_NEVER -fPIC -shared $(SRC) -o $@
-build/fake-collision-never.so: $(SRC) $(HEADERS) | build
+build/fake-collision-never.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_COLLISION_NEVER -fPIC -shared $(SRC) -o $@
-build/fake-setdown-lifted.so: $(SRC) $(HEADERS) | build
+build/fake-setdown-lifted.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_SETDOWN_LIFTED -fPIC -shared $(SRC) -o $@
-build/fake-riders-one-place.so: $(SRC) $(HEADERS) | build
+build/fake-riders-one-place.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_PASSENGER_SEAT_SHARED -fPIC -shared $(SRC) -o $@
-build/fake-seat-stays-shared.so: $(SRC) $(HEADERS) | build
+build/fake-seat-stays-shared.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_SEAT_STAYS_SHARED -fPIC -shared $(SRC) -o $@
-build/fake-rider-rests.so: $(SRC) $(HEADERS) | build
+build/fake-rider-rests.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_PASSENGER_RISE_NEVER -fPIC -shared $(SRC) -o $@
 VEHICLE_FAKES = build/fake-rider-rests.so build/fake-riders-one-place.so build/fake-seat-stays-shared.so build/fake-rider-stands.so build/fake-setdown-lifted.so build/fake-vehicles-ghosts.so build/fake-save-off-ignored.so build/fake-ridecam-never.so build/fake-collision-never.so build/fake-pause-flag.so
 # Driven followers (test_drivefollow_group.py must fail on each): no body probe after spawn, dropping valid heard inputs
 # before Follower::push, and keeping a mismatched-kind ydrive copy instead of removing it.
-build/fake-drive-no-body-probe.so: $(SRC) $(HEADERS) | build
+build/fake-drive-no-body-probe.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_DRIVE_NO_BODY_PROBE -fPIC -shared $(SRC) -o $@
-build/fake-drive-drop-inputs.so: $(SRC) $(HEADERS) | build
+build/fake-drive-drop-inputs.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_DRIVE_DROP_INPUTS -fPIC -shared $(SRC) -o $@
-build/fake-drive-keep-mismatch.so: $(SRC) $(HEADERS) | build
+build/fake-drive-keep-mismatch.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_DRIVE_KEEP_MISMATCH -fPIC -shared $(SRC) -o $@
-build/fake-drive-vitals-debug-only.so: $(SRC) $(HEADERS) | build
+build/fake-drive-vitals-debug-only.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_VITALS_DEBUG_ONLY -fPIC -shared $(SRC) -o $@
 # The world's MULEs with a slept copy forgotten when it is no longer followed (test_mules_world.py must fail on it).
-build/fake-worldmules-forget.so: $(SRC) $(HEADERS) | build
+build/fake-worldmules-forget.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_WORLDMULES_FORGET_SLEPT -fPIC -shared $(SRC) -o $@
 # A returning copy refuses the still-active owner's unchanged epoch.
-build/fake-worldmules-epoch.so: $(SRC) $(HEADERS) | build
+build/fake-worldmules-epoch.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_AUTHORITY_UNOWNED_EPOCH -fPIC -shared $(SRC) -o $@
 # Timefall wear with any difference followed, not only one past the threshold (test_wear_group.py must fail on it).
-build/fake-wear-threshold.so: $(SRC) $(HEADERS) | build
+build/fake-wear-threshold.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_GROUPWEAR_THRESHOLD -fPIC -shared $(SRC) -o $@
 # Spectate mutants (test_spectate_group.py must fail on both): leaving the camera on a removed body, and leaving mod keys live while spectating.
-build/fake-spectate-gone.so: $(SRC) $(HEADERS) | build
+build/fake-spectate-gone.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_SPECTATE_GONE -fPIC -shared $(SRC) -o $@
-build/fake-spectate-keys.so: $(SRC) $(HEADERS) | build
+build/fake-spectate-keys.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_SPECTATE_KEYS -fPIC -shared $(SRC) -o $@
 # Death pose and Photo Mode mutants (test_death_photo_group.py must fail on both).
-build/fake-death-pose-off.so: $(SRC) $(HEADERS) | build
+build/fake-death-pose-off.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_DEATH_POSE_OFF -fPIC -shared $(SRC) -o $@
-build/fake-photo-hides.so: $(SRC) $(HEADERS) | build
+build/fake-photo-hides.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_PHOTO_HIDES -fPIC -shared $(SRC) -o $@
-build/fake-pause-flag.so: $(SRC) $(HEADERS) | build
+build/fake-pause-flag.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_PAUSE_FLAG -fPIC -shared $(SRC) -o $@
-build/fake-pause-cutscene.so: $(SRC) $(HEADERS) | build
+build/fake-pause-cutscene.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_PAUSE_CUTSCENE -fPIC -shared $(SRC) -o $@
 # The real server (Linux build) for the broadcast fake-world test.
 ../world/build/openstrand-server: FORCE
 	$(MAKE) -C ../world build/openstrand-server
 FORCE:
-build/unit: unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp $(HEADERS) | build
+build/unit: unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp | build
 	$(CXX) $(FLAGS) unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp -o $@
 host: identity build/mod.so build/mod_probe build/unit
 # Test targets that once ran only as prerequisites of the fake-world tests (each pytest-* now names its own inputs).
 test: board-test footpaths-test route-test environment-test join-test vehicle-test game-thread-test discovery-test pose-test host
 # The status screen (test_storypanel_group.py, property status, must fail on each): the strip left under it, a page after the last that does not close, Escape ignored, a warning without its colour.
 STATUS_FAKES = $(addprefix build/fake-status-,strip.so noclose.so escape.so yellow.so)
-build/fake-status-strip.so: $(SRC) $(HEADERS) | build
+build/fake-status-strip.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_STATUS_STRIP_SHOWN -fPIC -shared $(SRC) -o $@
-build/fake-status-noclose.so: $(SRC) $(HEADERS) | build
+build/fake-status-noclose.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_MODSTATUS_NO_CLOSE -fPIC -shared $(SRC) -o $@
-build/fake-status-escape.so: $(SRC) $(HEADERS) | build
+build/fake-status-escape.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_MODSTATUS_ESCAPE_IGNORED -fPIC -shared $(SRC) -o $@
-build/fake-status-yellow.so: $(SRC) $(HEADERS) | build
+build/fake-status-yellow.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_MODSTATUS_NO_YELLOW -fPIC -shared $(SRC) -o $@
 .PHONY: unit-test
 unit-test: build/unit
@@ -926,7 +882,7 @@ discovery-test: build/discovery-test
 	python3 -B test_discovery_mutants.py
 .PHONY: discovery-test
 
-build/pose-test: pose_test.cpp pose.cpp providers.cpp discovery.cpp ../core/core.cpp $(HEADERS) | build
+build/pose-test: pose_test.cpp pose.cpp providers.cpp discovery.cpp ../core/core.cpp | build
 	$(CXX) $(FLAGS) -DDS_TESTING pose_test.cpp pose.cpp providers.cpp discovery.cpp ../core/core.cpp -o $@
 pose-test: build/pose-test
 	./build/pose-test
@@ -1996,7 +1952,7 @@ join-test: build/join-test
 .PHONY: join-test
 
 # Read-only environment provider and opt-in setter guards, game-free.
-build/environment-test: environment_test.cpp environment.cpp discovery.cpp $(HEADERS) | build
+build/environment-test: environment_test.cpp environment.cpp discovery.cpp | build
 	$(CXX) $(FLAGS) environment_test.cpp environment.cpp discovery.cpp -o $@
 environment-test: build/environment-test
 	./build/environment-test
@@ -2058,7 +2014,7 @@ test: groupvoidouts-test
 # Delivery board: memory reader, on-change pacing, server response and its fake-world adapter.
 build/board-test: board_test.cpp board.cpp board.h discovery.cpp ../world/board.h ../world/json.h | build
 	$(CXX) $(FLAGS) board_test.cpp board.cpp discovery.cpp -o $@
-build/fake-board-base.so: $(SRC) $(HEADERS) | build
+build/fake-board-base.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMUTANT_BOARD_BASE -DMOD_FAKE_NETWORK -fPIC -shared $(SRC) -o $@
 board-test: build/board-test
 	./build/board-test
@@ -2076,7 +2032,7 @@ test: colours-test
 # The group fight fake-world mutants run side by side using mutants.parallel.
 FIGHT_GROUP_FAKES = build/fake-fight-double.so build/fake-fight-no-handoff.so build/fake-fight-two-owners.so build/fake-fight-area-zero.so
 $(FIGHT_GROUP_FAKES): build/fight-fakes.stamp
-build/fight-fakes.stamp: $(SRC) $(HEADERS) build_fight_fakes.py build/fake.so
+build/fight-fakes.stamp: $(SRC) $(GENERATED) build_fight_fakes.py build/fake.so
 	python3 -B build_fight_fakes.py
 	touch $@
 fights-group-test: build/fake.so $(FIGHT_GROUP_FAKES) ../world/build/openstrand-server
@@ -2114,7 +2070,7 @@ test: photo-mode-test
 # TEST-ONLY fast-timers mode (../docs/reference/fast-timers.md): default off, shrinks mod timers when enabled, refused
 # in COOP_RELEASE.
 FAST_TIMERS_SRC = fast_timers_test.cpp config.cpp strand_notices.cpp lostcargo.cpp serverworld.cpp chat.cpp serverinfo.cpp playerstats.cpp dialog.cpp mapicons.cpp colours.cpp board.cpp groupmarkers.cpp marker.cpp groupfootpaths.cpp groupevents.cpp groupsigns.cpp livebuild.cpp parked.cpp vehicleextra.cpp handover.cpp vehicleload.cpp together.cpp online.cpp offer_strand.cpp own_strand.cpp received.cpp structures.cpp groupwear.cpp groupsupply.cpp groupweather.cpp weather.cpp environment.cpp enemies.cpp fights.cpp bts.cpp storyboss.cpp ui.cpp groupreplay.cpp grouporders.cpp orders.cpp groupscan.cpp groupsignals.cpp signals.cpp rescue.cpp carryplayer.cpp testmode.cpp roster.cpp notice.cpp nametag.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp $(CODEPATCH_LIB)
-build/fast-timers-test: $(FAST_TIMERS_SRC) $(HEADERS) | build
+build/fast-timers-test: $(FAST_TIMERS_SRC) | build
 	$(CXX) $(FLAGS) $(FAST_TIMERS_SRC) -o $@
 fast-timers-test: build/fast-timers-test
 	./build/fast-timers-test
@@ -2328,7 +2284,7 @@ comfort-test: build/comfort-test
 .PHONY: comfort-test
 test: comfort-test
 COMFORT_SRC = comfort_main.cpp comfort.cpp comfortstep.cpp flow.cpp cargolabels.cpp areachange.cpp cutscene.cpp cutscene_game.cpp cutscene_native.cpp cutstate.cpp hudmarkers.cpp cargo.cpp cargo_snapshot.cpp mule_goal.cpp ui.cpp game_thread.cpp discovery.cpp $(CODEPATCH_LIB)
-build/comfort.dll: $(COMFORT_SRC) comfort.h comfort_audit.py $(HEADERS) | build
+build/comfort.dll: $(COMFORT_SRC) comfort.h comfort_audit.py | build
 	$(MINGW) $(WINFLAGS) -ffunction-sections -fdata-sections -Wl,--gc-sections -shared $(COMFORT_SRC) $(COMFORT_VERSION_RES) -o $@ -lbcrypt
 	python3 -B comfort_audit.py $@
 # Fewer labels over loaded cargo (cargolabels.h).
@@ -2400,17 +2356,17 @@ test: bosstrap-test
 # Jobs in the fake world through the real server (test_jobs_world.py), and its mutants: nothing of a job reaches the relay;
 # a convoy member's boss trap cleanup without a shown fight; that cleanup refused for the fight a visitor shows; a titan
 # trap's fight offered to visitors; a run ended by the boss's win taken for a give-back in this world.
-build/fake-job-signals.so: $(SRC) $(HEADERS) | build
+build/fake-job-signals.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_JOB_SIGNALS -fPIC -shared $(SRC) -o $@
-build/fake-job-visit-ungated.so: $(SRC) $(HEADERS) | build
+build/fake-job-visit-ungated.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_JOB_VISIT_UNGATED -fPIC -shared $(SRC) -o $@
-build/fake-job-visit-end-refused.so: $(SRC) $(HEADERS) | build
+build/fake-job-visit-end-refused.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_VISIT_END_REFUSED -fPIC -shared $(SRC) -o $@
-build/fake-arena-trap-offered.so: $(SRC) $(HEADERS) | build
+build/fake-arena-trap-offered.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_ARENA_TRAP_OFFERED -fPIC -shared $(SRC) -o $@
-build/fake-hostile-battery-stamina.so: $(SRC) $(HEADERS) | build
+build/fake-hostile-battery-stamina.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMUTANT_HOSTILE_BATTERY_STAMINA -fPIC -shared $(SRC) -o $@
-build/fake-arena-lost.so: $(SRC) $(HEADERS) | build
+build/fake-arena-lost.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_ARENA_LOST -fPIC -shared $(SRC) -o $@
 # One target per property and per mutant (jobs-world-PROPERTY, jobs-world-mutant-NAME), so a parallel run spreads the
 # ~7 minutes of the whole test; jobs-world-test is all of them.
@@ -2431,9 +2387,9 @@ hostile-world-test: build/fake.so build/fake-hostile-battery-stamina.so ../world
 .PHONY: hostile-world-test
 # Strandbox in the fake world through the real server (test_strandbox_world.py), and its mutants: the editor whatever the
 # config says; its key only beside the debug menu.
-build/fake-strandbox-ungated.so: $(SRC) $(HEADERS) | build
+build/fake-strandbox-ungated.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_STRANDBOX_UNGATED -fPIC -shared $(SRC) -o $@
-build/fake-strandbox-key-menu.so: $(SRC) $(HEADERS) | build
+build/fake-strandbox-key-menu.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_STRANDBOX_KEY_MENU -fPIC -shared $(SRC) -o $@
 strandbox-world-test: build/fake.so build/fake-strandbox-ungated.so build/fake-strandbox-key-menu.so ../world/build/openstrand-server
 	python3 -B test_strandbox_world.py ../world/build/openstrand-server
@@ -3053,7 +3009,6 @@ test: charpose-test
 # character body (its own helper, Sam's joint with Sam's matrix, or nowhere), the model read, which body wears the gear, and
 # gear.h's mirrors following the body that is shown.
 SRC += chargear.cpp mod_runtime_chargear.cpp
-HEADERS += chargear.h runtime_chargear.h
 CHARGEAR_SRC = chargear_test.cpp chargear.cpp gear.cpp ../common/characters.cpp puppet.cpp pose.cpp discovery.cpp
 CHARGEAR_MUTANTS = CHARGEAR_UNSOLID_SKIP CHARGEAR_UNSOLID_ONCE CHARGEAR_POD_HIDDEN CHARGEAR_SELF_STANDING_ONLY CHARGEAR_SELF_WAIT_SAME_BODY CHARGEAR_SELF_WAIT_AGAIN CHARGEAR_SELF_WAIT_FOREVER CHARGEAR_SELF_WAIT_UNWANTED CHARGEAR_SELF_NO_WAIT GEAR_PLANNED_ALWAYS CHARGEAR_SELF_PACK_ALWAYS CHARGEAR_SELF_NO_RESTORE CHARGEAR_SELF_RESTORE_ALL CHARGEAR_SELF_NO_REHIDE CHARGEAR_SELF_HIDE_UNWORN CHARGEAR_READ_UNCHECKED CHARGEAR_FIT_IGNORED CHARGEAR_OWN_ANY CHARGEAR_JOINT_INDEX CHARGEAR_NO_LOCAL CHARGEAR_SAM_WHILE_SHOWN CHARGEAR_LOADING_SAM CHARGEAR_NEAREST_FIRST CHAR_GEAR_FIT_IGNORED GEAR_PLACE_MISSING_MADE GEAR_PLACE_IGNORED GEAR_BODY_KEPT GEAR_JOINT_LOCAL_NEGATED CHARGEAR_SCALE_UNSET GEAR_OWN_RAW GEAR_OFFSET_SCALE
 build/chargear-test: $(CHARGEAR_SRC) chargear.h gear.h ../common/characters.h puppet.h discovery.h gamelayout.h ../common/test_support.h | build
@@ -3572,7 +3527,6 @@ test: ui-native-test
 
 # The joiner's question dialog (joinerask.h): the words, the safe answer last, each button to its answer, later and timeout.
 SRC += joinerask.cpp
-HEADERS += joinerask.h
 JOINERASK_SRC = joinerask_test.cpp joinerask.cpp caseledger.cpp worldpost.cpp discovery.cpp storydialog.cpp dialog.cpp
 JOINERASK_MUTANTS = JOINERASK_ROWS
 build/joinerask-test: $(JOINERASK_SRC) joinerask.h caseledger.h storydialog.h | build
@@ -3841,7 +3795,6 @@ test: rideseat-test
 
 # The character pick on the wire (charwire.h, docs/design/character-choice.md section 3.2): the event first in the Gear blob.
 SRC += charwire.cpp
-HEADERS += charwire.h
 CHARWIRE_SRC = charwire_test.cpp charwire.cpp ../common/characters.cpp gear.cpp looks.cpp held.cpp gearlook.cpp puppet.cpp pose.cpp discovery.cpp ../core/core.cpp
 CHARWIRE_MUTANTS = CHARWIRE_MARK_COLLIDES CHARWIRE_VERSION_ANY CHARWIRE_ID_RANGE
 build/charwire-test: $(CHARWIRE_SRC) charwire.h gear.h looks.h held.h gearlook.h ../common/characters.h ../common/test_support.h | build
@@ -3851,3 +3804,11 @@ charwire-test: build/charwire-test
 	python3 -B mutants.py --sources "$(CHARWIRE_SRC)" --prefix build/mutant-charwire- $(CHARWIRE_MUTANTS) && echo KILLED $(words $(CHARWIRE_MUTANTS)) charwire mutants
 .PHONY: charwire-test
 test: charwire-test
+
+# What each binary was really made of (tools/objcache.py --deps writes build/X.d beside build/X): an edited header makes every
+# binary old that read it, whether or not its rule above names it.
+DEPS := $(if $(OBJCACHE),$(wildcard build/*.d build/*/*.d))
+$(DEPS): ;
+# One without such a file tells nothing about its headers and is made again: once, or every time with OBJCACHE= (which writes none).
+$(filter-out $(DEPS:.d=) build/mutant-%,$(wildcard build/*-test build/*.dll build/*.so build/*.exe build/*.o)): FORCE
+-include $(DEPS)

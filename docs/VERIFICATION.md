@@ -2662,6 +2662,21 @@ launcher precompiles that header once per flag set (`OBJCACHE_PCH` in `mod/Makef
 it) and caches it the same way, so an edit of any header it holds rebuilds it, and the objects made with it list its
 headers as their own. The binaries are byte for byte the ones built without it (`mod.dll` and `fake.so` compared).
 
+The Makefiles of the mod, the server, the launcher and the proxy call it with `--deps`: beside each binary it writes `build/X.d`, a make rule with every file the objects
+read, and the Makefiles include those. An edited header, however deep, so makes every binary old that read it; a header
+that is gone does too. Rules name sources only. Before, 56 hand-kept lists said which binary read which headers, and an
+edit of a header no list had left an old binary that passed for a new one. What has to be generated first is still named
+in the rule, and `tools/test_objcache.py` finds a rule that forgets it. The launcher that runs the command as it stands
+(on Windows, or with `OBJCACHE_OFF=1`) writes the same file from the compiler's `-MM`; `OBJCACHE=` writes none, and every
+binary is then made again each time. The wire identity (`mod/build_id.py`) follows the includes as well: 885 sources,
+where the lists had 820.
+
+> **2026-12-26.** `tools/test_objcache.py`: a small make project (a header behind a header, one of a second source, one
+> that nobody reads, one that is gone) with the launcher and with the command as it stands, all eleven mutants killed,
+> four of them for this. A build from a fresh copy of the sources (`fake.so`, tests of the mod, the launcher and the
+> server); an edit of `scenerykinds.h` makes `lamps-test` and `arena-test` old and nothing after that. The commands of all
+> 495 units of the suite are the same in a tree with built files and in one without.
+
 > **2026-12-07, one PC under load (another full test run beside it).** One member added to `Runtime` (`runtime.h`,
 > 18 runtime parts recompiled): `fake.so` 168 s of compiles without the precompiled header, 120-126 s with it (wall
 > 24-33 s -> 22-30 s); `mod.dll` (MinGW) 214 s -> 166-184 s (wall 58-64 s -> 41 s). One runtime part edited

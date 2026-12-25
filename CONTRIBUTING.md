@@ -77,8 +77,11 @@ path: `make test HUB=/path/to/coop-anything`.
 Setup), `test-core`, `test-mod`, `test-launcher` and `test-world`. It compiles and runs many mutant builds side by
 side, one per CPU; on a machine with little memory, limit them with `MUTANT_JOBS=2`. A full run takes one to two hours
 on a desktop PC, most of it in the mod's tests. Run the groups you changed while you work; a maintainer runs the whole
-suite before merging. The Makefiles compile through `tools/objcache.py`, which keeps objects in `~/.cache` so a rebuild
-compiles only what changed (`make OBJCACHE= ...` compiles directly).
+suite before merging. The Makefiles of `mod/`, `world/`, `launcher/` and `redirect/` compile through `tools/objcache.py`,
+which keeps objects in `~/.cache` so a rebuild compiles only what changed, and notes beside each binary which files it
+was made of (`build/X.d`): an edited header makes every binary old that read it. A rule there names its sources and no
+headers, except one that is generated (`build/identity.h`, the tables of the languages). `make OBJCACHE= ...` compiles
+directly, and everything each time.
 
 Mutant runs have three more variables (details in `mod/mutants.py`). `MUTANT_OPT` is the optimisation flag of the
 mutant compiles that go through `MacroBuilds` (default `-O0`: faster to compile, and the mutants only have to fail; the
@@ -99,7 +102,7 @@ time there (`make -C world test`). Other compiler names can be set with `MINGW=.
   deliberately broken build (a macro named `MUTANT_*` or `MOD_MUTANT_*`) that its test must fail. A test that cannot
   fail proves nothing. Add new mutants to an existing runner or use `mod/mutants.py`, so they run side by side.
 - **`make test` stays green**, and `make all` builds without warnings (the Makefiles use `-Werror`).
-- **Wire identity.** Every source of `mod.dll` (the `SRC` and `HEADERS` of `mod/Makefile`) defines the identity two
+- **Wire identity.** Every source of `mod.dll` (the `SRC` of `mod/Makefile` and all they include) defines the identity two
   games compare. The build generates it into `mod/build/identity.h` (`mod/build_id.py`); it is not committed.
 - **Network policy.** A co-op game does not contact the publisher's online service. Do not weaken
   `redirect/network_policy.h` or its defaults. The normal game with only the comfort switches is a start of its own

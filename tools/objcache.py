@@ -2,7 +2,7 @@
 """objcache: a compiler launcher that compiles each source of a command on its own, keeps the objects in a cache
 and links them, so a build only compiles what changed.
 
-    objcache.py COMPILER ARG..      (the Makefiles put it in front of $(CXX) and $(MINGW); OBJCACHE= turns it off)
+    objcache.py [--deps] COMPILER ARG..   (the Makefiles put it in front of $(CXX) and $(MINGW); OBJCACHE= turns it off)
 
 A command such as `g++ FLAGS a.cpp b.cpp -o x.so -lfoo` becomes one `g++ FLAGS -c` per source (side by side, the
 biggest first) and one link of the objects in the same order. An object is reused when the compiler, the flags, the
@@ -11,6 +11,10 @@ given with -D only count when the source or one of its own headers mentions them
 recompiles only the files that test that macro and links the rest from the objects of the normal build, and the
 module's test builds (`-DMODFEAT_BUILD="A"`) recompile only modfeat.cpp. The binaries are the ones the single command
 makes (the compiler driver compiles each source on its own anyway); warnings are replayed on reuse.
+
+--deps writes OUTPUT.d beside what it made: a make rule with every file its objects read. The Makefiles pass it and include
+those files, so an edited header makes every binary old that read it, whether or not the binary's rule names it. The
+mutant drivers call the launcher without it.
 
 Every compile on the machine takes one of OBJCACHE_SLOTS slots (default half the CPUs) and a source over 512 KB one of
 OBJCACHE_BIG_SLOTS (default 3) as well (mod.cpp: near 2 GB of compiler memory; spawners.cpp, 320 KB, under 0.5 GB), so
@@ -84,10 +88,18 @@ def first_include(data):
 CACHE_VERSION = 2
 
 
-def run_unchanged(argv):
-    if os.name == 'posix':
+def run_unchanged(argv, deps=False):
+    """The command as it stands. With DEPS its OUTPUT.d is written all the same, from what the compiler itself says it reads."""
+    if not deps and os.name == 'posix':
         os.execvp(argv[0], argv)
-    sys.exit(subprocess.call(argv))
+    code = subprocess.call(argv)
+    parsed = parse(argv[1:]) if deps and not code else None
+    if parsed:
+        sources, keep, droppable, output, _ = parsed
+        said = subprocess.run([argv[0], *keep, *droppable.values(), '-MM', *sources], capture_output=True, text=True)
+        if not said.returncode:
+            write_rule(output, [p for line in said.stdout.replace('\\\n', ' ').splitlines() for p in dep_list(line)])
+    sys.exit(code)
 
 
 def cache_dir():
@@ -208,9 +220,17 @@ def dep_list(text):
     return out
 
 
+def write_rule(output, read):
+    """OUTPUT.d: OUTPUT's rule with every file it was made of. Each of them is a target without a recipe as well, so one
+    that is gone makes OUTPUT old instead of stopping make (as the compiler's -MP does)."""
+    read = sorted({os.path.normpath(p).replace('\\', '/') for p in read})
+    text = ' '.join(p.replace('$', '$$').replace('#', '\\#').replace(' ', '\\ ') for p in read)
+    write_atomic(output + '.d', f'{output}: {text}\n{text}:\n'.encode())
+
+
 class Builder:
-    def __init__(self, compiler, args):
-        self.compiler, self.args = compiler, args
+    def __init__(self, compiler, args, deps=False):
+        self.compiler, self.args, self.deps, self.read_by = compiler, args, deps, {}
         self.root = os.path.abspath(cache_dir())
         self.files = Files()
         self.pch_names = set((os.environ.get('OBJCACHE_PCH') or '').split())
@@ -307,6 +327,7 @@ class Builder:
                 if meta.get('stderr'):
                     with self.out_lock: sys.stderr.write(meta['stderr']); sys.stderr.flush()
                 self.note(source, 'hit', 0)
+                self.read_by[source] = [p for p, _ in meta['deps']]
                 return obj, 0
             made = self.precompile(pch[0], pch[1], keep, droppable) if pch else None
             os.makedirs(folder, exist_ok=True)
@@ -338,6 +359,7 @@ class Builder:
                 try: changed |= os.stat(p).st_mtime > started - 0.05
                 except OSError: changed = True
             read = [(p, self.files.read(p, fresh=True)) for p in deps]
+            self.read_by[source] = deps
             if made:   # a header edited after its precompiled copy was made: this object saw the old one
                 then = dict(made[1])
                 changed |= any(p in then and h != then[p] for p, (h, _) in read)
@@ -360,6 +382,9 @@ class Builder:
             return final, 0
         finally:
             guard.close()
+
+    def write_deps(self, output, sources):
+        write_rule(output, [p for s in sources for p in self.read_by.get(s, [s])])
 
     def in_cache(self, path):
         return os.path.abspath(path).startswith(self.root + os.sep)
@@ -555,12 +580,12 @@ class Builder:
     def run(self):
         parsed = parse(self.args)
         if parsed is None:
-            run_unchanged([self.compiler] + self.args)
+            run_unchanged([self.compiler] + self.args, self.deps)
         sources, keep, droppable, output, compile_c = parsed
         order = sorted(dict.fromkeys(sources), key=lambda s: -os.path.getsize(s) if os.path.exists(s) else 0)
         missing = [s for s in order if not os.path.exists(s)]
         if missing:
-            run_unchanged([self.compiler] + self.args)
+            run_unchanged([self.compiler] + self.args, self.deps)
         try:
             return self.build(sources, keep, droppable, output, compile_c, order)
         finally:
@@ -576,28 +601,32 @@ class Builder:
         if compile_c:
             tmp = output + '.objcache-tmp'
             shutil.copyfile(objects[sources[0]], tmp); os.replace(tmp, output)
+            if self.deps: self.write_deps(output, sources)
             return 0
         link = [self.compiler]
         for a in self.args:
             if a == '-c': continue
             link.append(objects[a] if a in objects else a)
-        return subprocess.run(link).returncode
+        code = subprocess.run(link).returncode
+        if not code and self.deps: self.write_deps(output, sources)
+        return code
 
 
 def main():
-    argv = sys.argv[1:]
-    while argv and os.path.basename(argv[0]) in ('objcache.py', 'objcache'):
-        argv = argv[1:]   # wrapped twice (a sub-make that wraps again)
-    if argv and argv[0] in ('python3', 'python') and len(argv) > 1 and argv[1] == '-B' and argv[2:3] and argv[2].endswith('objcache.py'):
-        argv = argv[3:]
+    argv, deps = sys.argv[1:], False
+    while argv:   # wrapped twice when a sub-make wraps again
+        if argv[0] == '--deps': deps, argv = True, argv[1:]
+        elif os.path.basename(argv[0]) in ('objcache.py', 'objcache'): argv = argv[1:]
+        elif argv[0] in ('python3', 'python') and argv[1:2] == ['-B'] and argv[2:3] and argv[2].endswith('objcache.py'): argv = argv[3:]
+        else: break
     if not argv:
         sys.exit(__doc__)
     if os.name != 'posix' or os.environ.get('OBJCACHE_OFF'):
-        run_unchanged(argv)
+        run_unchanged(argv, deps)
     try:
-        builder = Builder(argv[0], argv[1:])
+        builder = Builder(argv[0], argv[1:], deps)
     except (FileNotFoundError, OSError):
-        run_unchanged(argv)
+        run_unchanged(argv, deps)
     sys.exit(builder.run())
 
 

@@ -3,24 +3,18 @@ CXX = x86_64-w64-mingw32-g++
 # and a mutant build (-DMUTANT_X, -DMOD_MUTANT_X) only the files that mention its macro. OBJCACHE= compiles directly.
 OBJCACHE ?= python3 -B $(abspath ../tools/objcache.py)
 export OBJCACHE
-override CXX := $(strip $(OBJCACHE) $(CXX))
+override CXX := $(strip $(OBJCACHE) $(if $(OBJCACHE),--deps) $(CXX))
 # The host (Linux) tests through the launcher too.
-HOSTCXX := $(strip $(OBJCACHE) g++)
+HOSTCXX := $(strip $(OBJCACHE) $(if $(OBJCACHE),--deps) g++)
 # MSYS2 ships the resource compiler as plain windres.
 WINDRES ?= $(shell command -v x86_64-w64-mingw32-windres >/dev/null 2>&1 && echo x86_64-w64-mingw32-windres || echo windres)
 FLAGS = -std=c++17 -O2 -Wall -Wextra -D_WIN32_WINNT=0x0602 -static-libgcc -static-libstdc++ -static -Wl,--no-insert-timestamp
 # -static: MSYS2's toolchain otherwise links libwinpthread-1.dll dynamically and the binaries fail to start (0xC000007B).
 # Players' keys: ../world/identity.* on the vendored Monocypher (../vendor/monocypher).
 SRC = update.cpp publiclist.cpp jobs.cpp ../mod/jobs.cpp ../mod/raid.cpp ../mod/picks.cpp ../mod/route.cpp core.cpp group_features.cpp install.cpp strand.cpp owner.cpp saves.cpp testsaves.cpp ../mod/config.cpp ../redirect/path_map.cpp ../world/identity.cpp ../world/collection.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
-HEADERS = theme.h theme_win.h padnav.h padnav_win.h update.h publiclist.h publiclist_win.h jobs.h ../mod/jobs.h ../mod/storyjobs.inc ../mod/route.h group_features.h ../world/colours.h ../world/collection.h ../common/diag_log.h ../common/crash_handler.h ../common/crash_rules.h core.h install.h ../dist/sha256.h strand.h owner.h testsaves.h testsaves_repairs.inc ../common/json.h ../world/identity.h ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h saves.h net_win.h adapters_win.h launch_win.h ../mod/config.h ../mod/build/identity.h ../redirect/startup_policy.h vendor/coop_invite.h
-HEADERS += ../common/http.h ../common/http_client.h ../common/fileio.h ../common/utf8.h ../common/random.h ../common/win_include.h ../core/api.h ../core/netstats.h
 SRC += storysave.cpp advice.cpp ../common/characters.cpp
-HEADERS += ../common/characters.h storysave.h advice.h ../world/storysave_format.h
 SRC += playthroughs.cpp playflow.cpp
-HEADERS += playthroughs.h playflow.h
 SRC += whatsnew.cpp finishflow.cpp settings.cpp diagnose.cpp crashcard.cpp backups.cpp ../mod/comfort.cpp ../mod/flow.cpp ../mod/cargolabels.cpp
-HEADERS += update_stage.h
-HEADERS += finishflow.h ../world/storyfinish_format.h settings.h diagnose.h swallow.h crashcard.h startwatch.h backups.h
 # The release version (tools/release.sh passes the tag): the About page and the VERSIONINFO resource.
 VERSION ?= 0.1.0-dev
 all: build/openstrand.exe build/net-fixture.exe
@@ -31,7 +25,6 @@ build/version.rc: FORCE | build
 PORTMAP_SRC = portmap.cpp
 OPTIONS_SRC = options_text.cpp owner_rules.cpp
 VOICE_SRC = voice.cpp voice_client.cpp
-VOICE_HEADERS = voice.h voice_wire.h voice_client.h voice_wasapi_win.h ../vendor/g711/g711.h
 # The drawn face: Dear ImGui as one unit, its window, and what it draws (face.h). face-shot: its screens as pictures, without Windows.
 FACE_FLAGS = -std=c++17 -O2 -w -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 -DNOMINMAX
 build/face_imgui.o: face_imgui.cpp $(wildcard ../vendor/imgui/*) | build
@@ -49,24 +42,24 @@ build/face.o: face.cpp face.h ../mod/widefonts.h ../mod/widelines.h ../common/to
 FACE_OBJ = build/face.o build/face_win.o build/face_imgui.o build/face_words.o build/tongue.o
 build/face-shot: face_shot.cpp face.cpp face_words.cpp face.h startwatch.h ../mod/overlay_shot.h ../common/tongue.cpp ../common/build/tongue_tables.inc | build
 	$(HOSTCXX) -std=c++17 -O2 -w face_shot.cpp face.cpp face_words.cpp ../common/tongue.cpp ../vendor/imgui/imgui.cpp ../vendor/imgui/imgui_draw.cpp ../vendor/imgui/imgui_tables.cpp ../vendor/imgui/imgui_widgets.cpp -o $@
-build/openstrand.exe: $(FACE_OBJ) face_win.h face.h main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) options_text.h portmap.h portmap_win.h voice_wasapi_win.cpp challenges.h ../mod/route.h $(HEADERS) $(VOICE_HEADERS) launcher.rc launcher.manifest assets/openstrand.ico ../docs/assets/openstrand-logo-white.png ../docs/assets/openstrand-logo-dark.png build/version.rc ../dist/diag.ps1 ../dist/diag-rules.json | build
+build/openstrand.exe: $(FACE_OBJ) face_win.h face.h main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) options_text.h portmap.h portmap_win.h voice_wasapi_win.cpp challenges.h ../mod/route.h launcher.rc launcher.manifest assets/openstrand.ico ../docs/assets/openstrand-logo-white.png ../docs/assets/openstrand-logo-dark.png build/version.rc ../dist/diag.ps1 ../dist/diag-rules.json ../mod/build/identity.h | build
 	$(WINDRES) launcher.rc -o build/launcher-res.o
 	$(CXX) $(FLAGS) -DCOOP_VERSION='"$(VERSION)"' -municode -mwindows main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) voice_wasapi_win.cpp $(FACE_OBJ) build/launcher-res.o -o $@ -ld3d11 -ldxgi -ld3dcompiler_47 -ldwmapi -limm32 -lcomctl32 -lgdiplus -lcomdlg32 -lshell32 -lole32 -loleaut32 -luuid -lws2_32 -liphlpapi -lbcrypt -lwinhttp
-build/core-test: core_test.cpp $(SRC) $(HEADERS) ../world/signatures.cpp ../world/signatures.h | build
+build/core-test: core_test.cpp $(SRC) ../world/signatures.cpp ../world/signatures.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror core_test.cpp $(SRC) ../world/signatures.cpp -o $@
 # The install core shared with Setup (install.h), in fake folders.
 build/install-test: install_test.cpp install.cpp install.h ../dist/sha256.h ../common/json.h ../common/fileio.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror install_test.cpp install.cpp -o $@
 build/invite-test: vendor/tests/coop_invite_test.c vendor/coop_invite.h | build
 	cc -std=c99 -O1 -g -Wall -Wextra -Ivendor $< -o $@
-build/saves-test: saves_test.cpp saves_vectors.h $(SRC) $(HEADERS) | build
+build/saves-test: saves_test.cpp saves_vectors.h $(SRC) | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror saves_test.cpp $(SRC) -o $@
-build/testsaves-test: testsaves_test.cpp saves_vectors.h $(SRC) $(HEADERS) | build
+build/testsaves-test: testsaves_test.cpp saves_vectors.h $(SRC) | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror testsaves_test.cpp $(SRC) -o $@
 # The Challenges tab without its window (challenges.h, ../docs/reference/features/route-challenges.md "Launcher
 # integration"), with the mod's route core.
 CHALLENGE_SRC = challenges.cpp
-build/challenges-test: challenges_test.cpp challenges.h $(CHALLENGE_SRC) ../mod/route.h $(SRC) $(HEADERS) | build
+build/challenges-test: challenges_test.cpp challenges.h $(CHALLENGE_SRC) ../mod/route.h $(SRC) | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror challenges_test.cpp $(CHALLENGE_SRC) $(SRC) ../world/signatures.cpp -o $@
 challenges-test: build/challenges-test
 	./build/challenges-test
@@ -74,7 +67,7 @@ challenges-test: build/challenges-test
 .PHONY: challenges-test
 # Job publishing credentials: opt-in host/join preparation, generated config and diagnostics, without a game.
 JOBS_TEST_SRC = jobs_test.cpp $(SRC) ../world/signatures.cpp
-build/jobs-test: $(JOBS_TEST_SRC) $(HEADERS) | build
+build/jobs-test: $(JOBS_TEST_SRC) | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(JOBS_TEST_SRC) -o $@
 jobs-test: build/jobs-test
 	./build/jobs-test
@@ -118,7 +111,7 @@ test: $(LAUNCHER_PARTS) $(LAUNCHER_MUTANT_PARTS)
 .PHONY: all test FORCE $(LAUNCHER_PARTS) $(LAUNCHER_MUTANT_PARTS) launcher-mutants-test
 
 STORYSAVE_SRC = storysave_test.cpp $(SRC) ../world/front.cpp ../world/dashboard.cpp ../world/travel.cpp ../world/api.cpp ../world/link_events.cpp ../world/link.cpp ../world/world.cpp ../world/stats.cpp ../world/collections.cpp ../world/signatures.cpp
-build/storysave-test: $(STORYSAVE_SRC) $(HEADERS) ../world/storysave.h ../world/front.h ../world/world.h saves_vectors.h | build
+build/storysave-test: $(STORYSAVE_SRC) ../world/storysave.h ../world/front.h ../world/world.h saves_vectors.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror -pthread $(STORYSAVE_SRC) -o $@
 storysave-test: build/storysave-test
 	./build/storysave-test
@@ -133,7 +126,7 @@ storysave-socket-test: build/storysave-test ../world/build/openstrand-server
 .PHONY: storysave-test storysave-mutants storysave-socket-test
 test: storysave-test storysave-mutants storysave-socket-test
 
-build/net-fixture.exe: net_fixture.cpp net_win.h adapters_win.h $(SRC) $(HEADERS) | build
+build/net-fixture.exe: net_fixture.cpp net_win.h adapters_win.h $(SRC) ../mod/build/identity.h | build
 	$(CXX) $(FLAGS) net_fixture.cpp $(SRC) -o $@ -lws2_32 -liphlpapi -lbcrypt
 
 # Proximity voice: pure codec, PTT/VAD, anti-aliased resampler, clock sync, bounded jitter/mixing,
@@ -159,7 +152,7 @@ test: voice-test
 
 # Jobs tab: shared DSJ1 reader, signed/token server calls, policy and queue protections.
 JOBBOARD_TEST_SRC = jobboard_test.cpp $(SRC) ../world/signatures.cpp
-build/jobboard-test: $(JOBBOARD_TEST_SRC) $(HEADERS) | build
+build/jobboard-test: $(JOBBOARD_TEST_SRC) | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(JOBBOARD_TEST_SRC) -o $@
 jobboard-unit-test: build/jobboard-test
 	./build/jobboard-test
@@ -239,7 +232,7 @@ test: portmap-test
 # Public servers list: the directory address, the list and its validation (checked against the directory's own check),
 # the ping, the order and the join, without a window; then over real sockets against a running directory and server.
 PUBLIST_TEST_SRC = publiclist_test.cpp $(SRC) ../world/signatures.cpp ../directory/protocol.cpp
-build/publiclist-test: $(PUBLIST_TEST_SRC) $(HEADERS) ../directory/protocol.h | build
+build/publiclist-test: $(PUBLIST_TEST_SRC) ../directory/protocol.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror -pthread $(PUBLIST_TEST_SRC) -o $@
 publiclist-unit-test: build/publiclist-test
 	./build/publiclist-test
@@ -256,7 +249,7 @@ test: publiclist-test
 # (options_text.h, ../docs/reference/launcher-options.md), read from main.cpp as text, and the explanations follow the
 # documentation style.
 OPTIONS_TEST_SRC = options_text_test.cpp options_text.cpp voice_client.cpp voice.cpp challenges.cpp $(SRC) ../world/signatures.cpp
-build/options-text-test: $(OPTIONS_TEST_SRC) options_text.h group_features.h main.cpp $(HEADERS) $(VOICE_HEADERS) | build
+build/options-text-test: $(OPTIONS_TEST_SRC) options_text.h group_features.h main.cpp ../mod/build/identity.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(OPTIONS_TEST_SRC) -o $@
 options-text-test: build/options-text-test
 	./build/options-text-test main.cpp
@@ -266,7 +259,7 @@ test: options-text-test
 
 # The recommendations (advice.h): play styles, recommended values and the consequence of every value.
 ADVICE_TEST_SRC = advice_test.cpp options_text.cpp $(SRC) ../world/signatures.cpp
-build/advice-test: $(ADVICE_TEST_SRC) advice.h options_text.h group_features.h $(HEADERS) | build
+build/advice-test: $(ADVICE_TEST_SRC) advice.h options_text.h group_features.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(ADVICE_TEST_SRC) -o $@
 advice-test: build/advice-test
 	./build/advice-test
@@ -291,7 +284,7 @@ test: playthroughs-test
 # the host shares (against the server's own code), without a window.
 PLAYFLOW_TEST_SRC = playflow_test.cpp $(SRC) ../world/front.cpp ../world/dashboard.cpp ../world/travel.cpp ../world/api.cpp ../world/link_events.cpp ../world/link.cpp ../world/world.cpp ../world/stats.cpp ../world/collections.cpp ../world/signatures.cpp
 PLAYFLOW_MUTANTS = PLAYFLOW_SERVICE_AGAIN PLAYFLOW_SERVICE_STAYS PLAYFLOW_JOINER_SERVER PLAYFLOW_JOINER_MINE PLAYFLOW_SHARED PLAYFLOW_AHEAD PLAYFLOW_RULE PLAYFLOW_OFFER PLAYFLOW_RULE_OFF PLAYFLOW_SERVER PLAYFLOW_BLOCKER PLAYFLOW_PLAYING PLAYFLOW_NOSAVE PLAYFLOW_NAME_USED PLAYFLOW_SPOOF PLAYFLOW_SPOOF_FIND STORYCLIENT_INTERVAL PLAYFLOW_HOST_COVERAGE PLAYFLOW_HOST_OLD PLAYFLOW_NEWTOGETHER PLAYFLOW_TOGETHER_KEPT
-build/playflow-test: $(PLAYFLOW_TEST_SRC) $(HEADERS) ../world/storysave.h ../world/front.h ../world/world.h saves_vectors.h | build
+build/playflow-test: $(PLAYFLOW_TEST_SRC) ../world/storysave.h ../world/front.h ../world/world.h saves_vectors.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror -pthread $(PLAYFLOW_TEST_SRC) -o $@
 playflow-test: build/playflow-test
 	./build/playflow-test
@@ -319,7 +312,7 @@ test: whatsnew-test
 # swallow.h), moved out of main.cpp so they run without a window.
 SETTINGS_TEST_SRC = settings_test.cpp $(SRC) ../world/signatures.cpp
 SETTINGS_MUTANTS = SETTINGS_LINEBREAK SETTINGS_UNREADABLE DIAG_QUOTE_SLASHES DIAG_HEADER_RUNNING DIAG_NO_GAMEDIR SWALLOW_REPEAT SWALLOW_NO_CLEAR
-build/settings-test: $(SETTINGS_TEST_SRC) $(HEADERS) | build
+build/settings-test: $(SETTINGS_TEST_SRC) | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(SETTINGS_TEST_SRC) -o $@
 settings-test: build/settings-test
 	./build/settings-test
@@ -347,3 +340,11 @@ backups-test: build/backups-test
 	python3 -B ../mod/mutants.py --sources "$(BACKUPS_TEST_SRC)" --prefix build/mutant-backups- BACKUPS_SEQ BACKUPS_UNMARKED BACKUPS_LINK BACKUPS_CLOCK BACKUPS_KEEP_FLOOR BACKUPS_KEEP_OFF BACKUPS_NO_RENAME BACKUPS_KEEP_PARTIAL BACKUPS_EPIC_TREE
 test: backups-test
 .PHONY: backups-test
+
+# What each binary was really made of (tools/objcache.py --deps writes build/X.d beside build/X): an edited header makes every
+# binary old that read it, whether or not its rule above names it.
+DEPS := $(if $(OBJCACHE),$(wildcard build/*.d build/*/*.d))
+$(DEPS): ;
+# One without such a file tells nothing about its headers and is made again: once, or every time with OBJCACHE= (which writes none).
+$(filter-out $(DEPS:.d=) build/mutant-%,$(wildcard build/*-test build/*.dll build/*.so build/*.exe build/*.o)): FORCE
+-include $(DEPS)
