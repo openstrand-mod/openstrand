@@ -137,7 +137,7 @@ namespace mod_runtime {
         if(!config.jobs)return;
         jobGlue=std::make_unique<mod::jobrunner::Glue>(config.playerId);jobGlue->selfName(config.nickname);
         // Ahead of a runner the way may climb: when nothing is found from a little above his height, from further up.
-        jobGlue->floor([this](const mod::jobs::Point& p)->std::optional<double>{for(double up:{0.,100.,250.}){const auto g=groundUnder(p.x,p.z,p.y+up);if(g.found)return double(g.z);}return std::nullopt;});
+        jobGlue->floor([this](const mod::jobs::Point& p)->std::optional<double>{for(double up:{0.,100.,250.}){const auto g=up==0?floorUnder(p.x,p.z,p.y):groundUnder(p.x,p.z,p.y+up);if(g.found)return double(g.z);}return std::nullopt;});
         if(!modFolder.empty())jobCommand=modFolder/"puppet.job";
         note(("JOBS on: actions up to "+config.jobActions+(config.jobSaves?", save-writing actions allowed":"")+(config.jobArenaFallback?", the private-room fallback on":"")+"\n").c_str());
         if(!config.job.empty()&&!jobLoad(config.job,config.jobMode))throw std::runtime_error("job: the job in the config was not loaded (the log says why)");

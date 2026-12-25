@@ -51,7 +51,7 @@ void Runtime::peopleWant(const mod::jobs::Job* job){
     // On the ground as it is here, or on what moves: looked at again now and then, for what they stand on may come later than they do.
     const uint64_t now=mod::nowMs();for(auto& [id,o]:v.all){
         const auto& p=o.place.position;if(o.asked!=p){o.asked=p;o.groundAt=0;o.ground.reset();o.on.clear();}
-        if(now>=o.groundAt){o.groundAt=now+(o.ground?2500:std::hypot(p[0]-(flyEditing?flycamView.at[0]:cache.local.position[0]),p[1]-(flyEditing?flycamView.at[1]:cache.local.position[2]))>KeptMetres?4000:700);const auto g=groundUnder(p[0],p[1],p[2]);if(!o.lifted&&g.found&&std::fabs(g.z-p[2])<4&&o.on.empty())o.ground=double(g.z);
+        if(now>=o.groundAt){o.groundAt=now+(o.ground?2500:std::hypot(p[0]-(flyEditing?flycamView.at[0]:cache.local.position[0]),p[1]-(flyEditing?flycamView.at[1]:cache.local.position[2]))>KeptMetres?4000:700);const auto g=floorUnder(p[0],p[1],p[2]);if(!o.lifted&&g.found&&std::fabs(g.z-p[2])<4&&o.on.empty())o.ground=double(g.z);
             if(o.on.empty()&&g.found){auto at=o.place;if(o.ground)at.position[2]=*o.ground;if(const auto piece=moversUnder(at.position);!piece.empty())if(const auto* is=moversIs(piece)){o.on=piece;o.rel=mod::motion::on(*is,at);}}}
         o.at=o.place;if(o.ground)o.at.position[2]=*o.ground;
         if(!o.on.empty()){if(const auto* is=moversIs(o.on))o.at=mod::motion::from(*is,o.rel);else o.on.clear();}}}

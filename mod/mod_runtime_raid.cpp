@@ -29,7 +29,7 @@ std::optional<mod::scenery::Want> Runtime::crateAt(unsigned side){
         if(body&&sampler)if(const auto p=mod::puppet::readEntityPose(*sampler,body);p.available&&p.coherent)at={p.position[0],p.position[1],p.position[2]};
         at[2]+=Over*(body?std::max(.5,double(bodySize(body))):1.);}
     else{
-        auto& s=raids->spots[side];if(!s.looked||s.at!=c.at){const auto g=groundUnder(at[0],at[1],at[2]+1);s={c.at,g.found&&std::fabs(g.z-at[2])<8?double(g.z):at[2],true};}
+        auto& s=raids->spots[side];if(!s.looked||s.at!=c.at){const auto g=floorUnder(at[0],at[1],at[2]+.5);s={c.at,g.found&&std::fabs(g.z-at[2])<8?double(g.z):at[2],true};}
         at[2]=s.ground+Floats+.08*std::sin(t*2+side);}
     auto w=mod::scenery::want("crate/"+std::to_string(side),*kind,at,0,0,0,true);
     auto mid=mod::scenery::placed({at[0],at[1],at[2]+kind->h*.05*double(Scale)},float(std::fmod(t*DegreesPerSecond+side*90,360.)));w.at=mod::rig::origin(mid,kind->x,kind->y,-double(kind->up),kind->h,Scale);return w;}

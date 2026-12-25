@@ -540,7 +540,8 @@ namespace mod_runtime {
         for(auto& at:points)at=spotNudged(at,"spawn "+p.kind+" member");
         return points;}
     std::function<std::optional<double>(double,double,double)> Runtime::groundFn(){
-        return [this](double x,double y,double hint)->std::optional<double>{const auto g=groundUnder(x,y,hint);if(g.found)return g.z;return std::nullopt;};}
+        // At the height that is known: whoever is placed under a roof stands under it, not on it.
+        return [this](double x,double y,double hint)->std::optional<double>{const auto g=std::isfinite(hint)?floorUnder(x,y,hint):groundUnder(x,y,std::nullopt);if(g.found)return g.z;return std::nullopt;};}
     std::optional<float> Runtime::bossLifeOf(uint32_t key){
 #ifdef MOD_FAKE_NETWORK
         (void)key;return std::nullopt;
@@ -2150,7 +2151,7 @@ namespace mod_runtime {
             if(!p.zGiven){note(("SPAWNREG spawn "+p.kind+" refused: ground=keep needs a height\n").c_str());news("ground=keep needs a height");return;}
             note(("SPAWNREG "+p.kind+" at "+std::to_string(p.at[0])+" "+std::to_string(p.at[1])+": the given height "+std::to_string(p.at[2])+" kept (ground=keep)\n").c_str());
             spotNudged({p.at[0],p.at[1],p.at[2]},"spawn "+p.kind,true);}
-        else{const auto g=groundUnder(p.at[0],p.at[1],p.zGiven?std::optional<double>(p.at[2]):std::nullopt);
+        else{const auto g=p.zGiven&&std::isfinite(p.at[2])?floorUnder(p.at[0],p.at[1],p.at[2]):groundUnder(p.at[0],p.at[1],std::nullopt);   // under a roof: its floor
          if(g.found){note(("SPAWNREG "+p.kind+" at "+std::to_string(p.at[0])+" "+std::to_string(p.at[1])+": ground "+std::to_string(g.z)+(p.zGiven?" (given "+std::to_string(p.at[2])+")":std::string())+", "+g.source+"\n").c_str());p.at[2]=g.z;}
          else if(!p.zGiven){note(("SPAWNREG spawn "+p.kind+" refused: no height given and "+g.source+"\n").c_str());news("no ground under the point");return;}
          else note(("SPAWNREG "+p.kind+" at "+std::to_string(p.at[0])+" "+std::to_string(p.at[1])+": the given height "+std::to_string(p.at[2])+" kept, "+g.source+"\n").c_str());
