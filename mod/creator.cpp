@@ -588,14 +588,14 @@ std::vector<Part> bare(const std::string& id){
         for(int i=0;i<4;++i)put(Stone,84.6+i*4.9,0,0,top,{"set moves slide","set moveon 0","set moveup -60","set movefor 2","set moverest 3","set moveafter "+std::to_string(i)});
         put(Road,112,0,0,top);for(int i=0;i<2;++i)put(Beam,108+i*.1,0,0,top+95,{"set moves mill","set movefor 12","set moveafter "+std::to_string(i*3)});gate(121);
         l.push_back({"",0,0,{"sel none","set mode race","set falls 4"}});return l;}
-    if(id=="start:strands"){   // each piece of road sixty metres on from the last, the gates where one swings through between them
-        std::vector<Part> l{{"start",0,0,{}}};auto road=[&](double ahead,double aside,int up){l.push_back({std::string(scenerykinds::Prefix)+Road,ahead,aside,{},0,up*10,true});};auto gate=[&](double ahead,double aside,int up){l.push_back({scene::Gate,ahead,aside,{"set size 13"},0,up*10,true});};
-        road(45,0,58);gate(78,0,24);road(108,14,66);gate(140,8,32);road(170,-14,70);gate(203,-8,36);road(234,6,66);gate(268,4,28);
-        l.push_back({"finish",325,0,{"set size 18"}});l.push_back({"",0,0,{"sel none","set mode race","set strand 120","set leap 40"}});return l;}
+    if(id=="start:strands"){   // each piece of road some fifty metres on from the last, the gates where whoever lets go on the way up flies through between them (flyedit_test.cpp swings through it: 15 seconds for the quickest)
+        std::vector<Part> l{{"start",0,0,{}}};auto road=[&](double ahead,double aside,int up){l.push_back({std::string(scenerykinds::Prefix)+Road,ahead,aside,{},0,up*10,true});};auto gate=[&](double ahead,double aside,int up){l.push_back({scene::Gate,ahead,aside,{"set size 20"},0,up*10,true});};
+        road(45,0,46);gate(74,0,21);road(101,6,50);gate(130,3,23);road(157,-6,50);gate(186,-3,27);road(213,0,50);gate(242,0,31);
+        l.push_back({"finish",303,0,{"set size 20"}});l.push_back({"",0,0,{"sel none","set mode race","set strand 90","set leap 40"}});return l;}
     if(id=="start:portals"){   // up on to a piece of road, over its edge into the one below, and out of the third as from a cannon
-        std::vector<Part> l{{"start",0,0,{}}};auto door=[&](double ahead,double aside,int turn,int lift,std::vector<std::string> then){l.push_back({"portal",ahead,aside,std::move(then),turn,lift,true});};
-        door(14,0,180,0,{});l.push_back({std::string(scenerykinds::Prefix)+Road,96,-60,{},0,300,true});door(89,-60,0,306,{"set size 3"});                  // 1; 2 the road; 3 on it, facing on
-        door(113,-60,0,0,{"set tilt 90","set size 6"});door(24,45,0,10,{"set size 4","set tilt 38","set strength 130"});                                   // 4 at the foot of its edge; 5
+        std::vector<Part> l{{"start",0,0,{}}};auto door=[&](double ahead,double aside,int turn,int lift,std::vector<std::string> then,bool level=false){l.push_back({"portal",ahead,aside,std::move(then),turn,lift,level});};
+        door(14,0,180,0,{});l.push_back({std::string(scenerykinds::Prefix)+Road,96,-60,{},0,300,true});door(89,-60,0,306,{"set size 3"},true);              // 1; 2 the road; 3 on it, facing on
+        door(116,-60,0,10,{"set tilt 90","set size 10"});door(24,45,0,10,{"set size 4","set tilt 38","set strength 130"});                                 // 4 where one lands who runs over its edge, a metre up; 5
         l.push_back({scene::Gate,70,45,{"set size 10"},0,220,true});l.push_back({"finish",122,45,{"set size 20"}});
         l.push_back({"",0,0,{"sel none","set mode race"}});return l;}
     if(id=="start:sumo"){

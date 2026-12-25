@@ -285,7 +285,7 @@ large, up to 20 **Wagons** behind it, and **Changes shape**: **M** (left stick p
 |---|---|
 | Leaps | Hold the jump button, look where you want to go and let go: you leap up to 1,000 m. The arc shows where you land. Nobody is hurt by a fall. Pressed again as you land, you bound on, further each time |
 | Leaps in the air, Gliding | So many more leaps before you land; the jump button held on the way down glides |
-| Strand | Press the jump button once more in the air and hold it: a strand holds on to what you look at, as far away as you set, and pulls you there. A small ring shows where it would hold. From something over your head you swing; **W** and **S** take you up and down it. Let go, and you fly on |
+| Strand | Press the jump button once more in the air and hold it: a strand holds on to what you look at, as far away as you set, and pulls you there. A small ring shows where it would hold: where you look, or what hangs over your way. From something over your head you swing, never so low that the ground would stop you; hold **W** for more of it and let go on the way up. Hanging still, **W** and **S** take you up and down. Let go, and you fly on |
 | Shoving | Everyone can throw whoever stands before them as far as you set, with the key for a blow (**V**, Y on a controller). It hurts nobody |
 | Everyone's size | Tiny, small, large or giant, with a view and steps to match |
 | One of them is a giant | Whoever starts the job, three, five or eight times as large. Anyone under those feet is thrown, and loses blood in a race |

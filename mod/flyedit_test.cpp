@@ -7,6 +7,8 @@
 #include "kits.h"
 #include "scene.h"
 #include "scenejob.h"
+#include "gate.h"
+#include "strandbot.h"
 #include "../common/test_support.h"
 #include "icons.h"
 #include <cmath>
@@ -409,6 +411,21 @@ int main(){
      t.e.apply("set teams 2",{},1);CHECK(creator::ideas(t.e,W::Job)[0].find(" battle")!=std::string::npos);Bench c;c.e.apply("put resins 9 10 0",{},1);c.e.apply("sel none",{},1);CHECK(creator::ideas(c.e,W::Job)[0].find(" delivery")!=std::string::npos);
      for(auto w:{W::Job,W::Thing,W::Own,W::Message}){auto all=creator::ideas(t.e,w);CHECK(std::set<std::string>(all.begin(),all.end()).size()==all.size()&&all.size()>=8);for(auto& x:all)CHECK(x.size()<=(w==W::Own?kits::NameMax:w==W::Message?jobs::MessageMax:jobs::NameMax));}
      for(auto& x:creator::ideas(t.e,W::Job))CHECK(t.e.apply("write "+x,{},1).ok&&t.e.draft().name==x);}
+    // "On a strand" can be done: whoever leaps, holds on to what hangs over the way and lets go at the right moment gets through every gate without touching the ground.
+    {using V=leap::Vec3;std::vector<std::array<V,2>> slabs;std::vector<std::pair<V,double>> gates;V end{};double wide=0;leap::Tune can;can.metres=0;
+     for(auto& part:creator::parts("start:strands")){const auto on=creator::spot(part,{0,0,0},0);const auto size=[&](const char* k){for(auto& l:part.then)if(l.rfind(k,0)==0)return std::atof(l.c_str()+std::strlen(k));return 0.;};
+        if(const auto* k=scenerykinds::find(part.what))slabs.push_back({V{on.x-k->w*.05,on.z-k->d*.05,part.lift*.1},V{on.x+k->w*.05,on.z+k->d*.05,part.lift*.1+k->h*.1}});
+        else if(part.what==scene::Gate)gates.push_back({V{on.x,on.z,part.lift*.1},size("set size ")});else if(part.what=="finish"){end={on.x,on.z,0};wide=size("set size ");}else if(part.what.empty()){can.strand+=size("set strand ");can.metres+=size("set leap ");}}
+     CHECK(slabs.size()==4&&gates.size()==4&&wide>0&&can.strand>0&&can.metres>0);leap::World w;
+     w.hit=[&](const V& a,const V& b)->std::optional<V>{double best=b[2]<0&&a[2]>=0?a[2]/(a[2]-b[2]):2;for(auto& s:slabs){double in=0,out=1;for(size_t k=0;k<3;++k){const double d=b[k]-a[k]+1e-12;double u=(s[0][k]-a[k])/d,v=(s[1][k]-a[k])/d;if(u>v)std::swap(u,v);in=std::max(in,u);out=std::min(out,v);}if(in<=out)best=std::min(best,in);}
+        if(best>1)return std::nullopt;return V{a[0]+(b[0]-a[0])*best,a[1]+(b[1]-a[1])*best,a[2]+(b[2]-a[2])*best};};
+     w.ground=[&](double x,double y,double z)->std::optional<double>{double g=0;for(auto& s:slabs)if(x>s[0][0]&&x<s[1][0]&&y>s[0][1]&&y<s[1][1]&&s[1][2]<=z)g=std::max(g,s[1][2]);return g;};
+     for(double letGo:{20.,27.,34.})for(double fps:{40.,60.,120.}){leap::Leaper l;strandbot::Bot he;he.letGo=letGo;V at{};size_t next=0,missed=0;int lands=0;double secs=0,low=99;bool home=false;
+        for(;secs<60&&!home;secs+=1/fps){const V was=at,to=next<gates.size()?gates[next].first:end;const auto in=he.step(l,at,to,can,w,1/fps);const auto r=l.step(1/fps,at,in,can,w);at=l.at();lands+=r.landed;if(l.strand()&&l.swings())low=std::min(low,at[2]);
+            if(next<gates.size()){gate::Gate g;g.on=true;g.yaw=0;g.up=unsigned(to[2]);if(gate::through({to[0],0,to[1]},gates[next].second,g,{was[0],was[2],was[1]},{at[0],at[2],at[1]},uint64_t(1000/fps)+1))++next;else missed+=was[1]<to[1]&&at[1]>=to[1];}
+            else home=std::hypot(at[0]-end[0],at[1]-end[1])<wide;}
+        if(!home||missed>1||lands)std::printf("strands let go %.0f at %.0f fps: %s in %.1f s, %zu missed, %d landings\n",letGo,fps,home?"home":"lost",secs,missed,lands);
+        CHECK(home&&missed<=1&&lands==0&&secs<45&&low>1.5);}}
     // Y on a thing that can be linked links it instead of copying onto it.
     {flyedit::Hand h({{"area","Area","The job"}});Buttons none,y;y.copy=true;Aim a;a.found=true;a.thing="o1";flyedit::Seen s;s.chosen=1;h.step(none,a,s,0);
      a.link=flyedit::Link::On;auto o=h.step(y,a,s,10);CHECK(o.lines.size()==1&&o.lines[0]=="link o1");h.step(none,a,s,20);

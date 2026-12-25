@@ -1,4 +1,4 @@
-// Portals (portals.h): who goes through one, and where and how they come out of the other. MUTANT_PORTALS_* builds must fail.
+// Portals (portals.h): who goes through one, and where and how they come out of the other; one mutant for the feet, one for the rim.
 #include "portals.h"
 #include "../common/test_support.h"
 #include <cmath>
@@ -20,6 +20,12 @@ int main(){
     {std::vector<portals::Portal> q{{"a",{0,0,0},3,0,90,1,1},{"b",{100,0,30},3,90,0,1,0}};const auto o=portals::through(q,{.5,.5,.4},{.5,.5,-.3},{0,1,-40},0);
      CHECK(o&&o->speed[0]>39.9&&std::fabs(o->speed[2])<1.1&&std::fabs(std::remainder(o->yaw-90,360))<3&&o->at[0]>100.6&&std::fabs(o->at[2]-30)<1);
      const auto r=portals::through(q,{100.2,0,30},{99.8,0,30},{-9,0,0},270);CHECK(r&&r->speed[2]>8.9&&r->at[2]>.6);}
+    // One that lies on the ground is touched with the feet: from above, or over its rim; whoever stands in it stays. One that hangs over him is touched with the head, and nobody falls up into it from below its rim.
+    {std::vector<portals::Portal> q{{"a",{0,0,.3},3,0,90,1,1},{"b",{100,0,30},3,90,0,1,0}};const auto o=portals::through(q,{.5,.5,2},{.5,.5,1.2},{0,0,-20},0,1);CHECK(o&&o->in==0&&o->speed[0]>19.9&&o->at[0]>=100+portals::ClearM-1e-9);
+     CHECK(!portals::through(q,{.5,.5,2},{.5,.5,1.2},{0,0,-20},0)&&!portals::through(q,{.5,.5,1},{.6,.5,1},{1,0,0},90,1)&&!portals::through(q,{2.9,0,1},{3.1,0,1},{3,0,0},90,1));
+     const auto r=portals::through(q,{3.1,0,1},{2.9,0,1},{-3,0,0},270,1);CHECK(r&&r->speed[0]>=portals::LeastOut-1e-9&&std::fabs(r->at[1])>2.8);
+     CHECK(!portals::through(q,{3.1,0,2.2},{2.9,0,2.2},{-3,0,0},270,1)&&!portals::through(q,{3.1,0,-.3},{2.9,0,-.3},{-3,0,0},270,1));
+     auto over=q;over[0].at[2]=2.6;over[0].tilt=-90;CHECK(!portals::through(over,{3.1,0,1},{2.9,0,1},{-3,0,0},270,1));const auto h=portals::through(over,{0,0,1},{0,0,1.7},{0,0,6},0,1);CHECK(h&&h->speed[0]>5.9);}
     // Whoever hardly moves comes out all the same, and far enough in front of it not to stand in it; some send him on quicker.
     {const auto o=portals::through(p,{0,49.99,2},{0,50.001,2},{0,.1,0},0);CHECK(o&&o->speed[0]>=portals::LeastOut-1e-9&&o->at[0]>=300+portals::ClearM-1e-9);p[0].quick=3;const auto f=portals::through(p,{0,49.9,2},{0,50.1,2},{0,10,0},0);CHECK(f&&std::fabs(f->speed[0]-30)<1e-6);p[0].quick=1;}
     // Different sizes: the edge of the one is the edge of the other.

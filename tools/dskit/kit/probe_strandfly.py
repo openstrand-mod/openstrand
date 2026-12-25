@@ -896,18 +896,19 @@ def party(p):
     fly = lambda what, *line, expect=r'^FLYCAM ': p.command(what, 'puppet.flycam', [str(v) for v in line], expect, capture=show, kind='native', stop=False)
     job = lambda what, *line, expect=r'^STRANDBOX ': p.command(what, 'puppet.job', ['edit', *[str(v) for v in line]], expect, capture=show, kind='native', stop=False)
     at_ground = lambda east, north, yaw: (p.ride('goto', f'{east:.2f}', f'{north:.2f}', f'{float(ground(p, round(east, 2), round(north, 2))) + .4:.2f}', yaw), fly('the camera that way', 'behind', yaw), p.sleep(1))   # he runs where it looks
-    grab = lambda ms, yaw, pitch: p.command('a strand', 'puppet.wild', ['grab', str(ms), str(yaw), str(pitch)], r'^WILD grab', capture=show, kind='native', stop=False)
 
     def made(what, view):
-        p.ride('goto', *OUTDOORS); job('a new draft', 'new'); at = p.mark(); p.pad('F6', 'key F6 250', 'wait 2500', 'press B 120', 'wait 500', expect=r'^STRANDBOX flying', capture=show, stop=True); fly('east', 'look', 90, 10)
+        p.ride('goto', *OUTDOORS); job('a new draft', 'new'); at = p.mark(); p.pad('F6', 'key F6 250', 'wait 2500', 'press B 350', 'wait 500', expect=r'^STRANDBOX flying', capture=show, stop=True); fly('east', 'look', 90, 10)
         fly('made', 'make', what, x, y, z, expect=r'^FLYCAM made'); p.sleep(7); log = p.log()[at:]; fly('all of it', 'goto', *view); p.sleep(4); p.shot('party-' + what[6:] + '-air')
         p.pad('played', 'press START 150', 'wait 16000', expect=r'^JOB state held -> running', capture=show, stop=True); p.shot('party-' + what[6:] + '-start'); return log
     p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False)
     log = made('start:portals', (x + 40, y + 70, z + 34, 160, 14)); doors = [tuple(float(v) for v in m) for m in re.findall(r'STRANDBOX put portal (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)', log)]; p.check('five doors less one', len(doors) == 4, str(doors)) if hasattr(p, 'check') else None
-    at_ground(doors[0][0] - 5, doors[0][2], 90); p.sleep(1.5); p.shot('party-portal-before'); at = p.mark(); p.pad('into the first', 'key W 1300', 'wait 60', expect=r'^PARTY through portal', capture=show, stop=True); p.shot('party-portal-out')
-    p.sleep(2); p.pad('over the edge', 'key W 3600', 'wait 60'); p.shot('party-portal-fall'); p.observe('out of the last one', 8, show, until=r'^PARTY through portal \S+ out of \S+, \d\d+ km/h', offset=at); p.sleep(.8); p.shot('party-portal-shot'); p.sleep(4); p.shot('party-portal-down')
+    at_ground(doors[0][0] - 5, doors[0][2], 90); p.sleep(1.5); p.shot('party-portal-before'); at = p.mark(); p.pad('into the first', 'key W 2600', 'wait 60', expect=r'^PARTY through portal', capture=show, stop=True); p.shot('party-portal-out')
+    p.sleep(2); p.pad('over the edge', 'key W 6500', 'wait 60'); p.shot('party-portal-fall'); p.observe('out of the last one', 8, show, until=r'^PARTY through portal \S+ out of \S+, \d\d+ km/h', offset=at); p.sleep(.8); p.shot('party-portal-shot'); p.sleep(4); p.shot('party-portal-down')
     job('stopped', 'back'); job('closed', 'close')
-    made('start:strands', (x + 120, y - 120, z + 60, 0, 18)); p.sleep(1); grab(2600, 90, 52); p.sleep(.7); p.shot('party-strand-1'); p.sleep(1.1); p.shot('party-strand-2'); p.sleep(.5); grab(2400, 90, 48); p.sleep(.8); p.shot('party-strand-3'); p.sleep(1.2); grab(2400, 90, 45); p.sleep(.8); p.shot('party-strand-4'); p.sleep(6); p.shot('party-strand-down')
+    made('start:strands', (x + 120, y - 120, z + 30, 0, 12)); at_ground(x, y, 90); p.command('he swings by himself', 'puppet.wild', ['swing', '70'], r'^WILD swing', capture=show, kind='native', stop=False)   # strandbot.h
+    for k in range(9): p.sleep(1.6); p.shot(f'party-strand-{k}')
+    p.observe('through every gate and home', 60, show, until=r'^JOB state running -> finished', bad=r'^WILD he was put')
     job('stopped', 'back'); job('closed', 'close')
     made('start:sumo', (x + 10, y - 40, z + 26, 40, 24)); p.ride('goto', f'{x + 44:.1f}', f'{y:.1f}', f'{z + 4:.1f}', '90'); p.sleep(20); p.shot('party-sumo'); job('stopped', 'back'); job('closed', 'close')
     made('start:hide', (x - 40, y - 30, z + 40, 60, 22)); p.shot('party-blind'); p.sleep(30); p.shot('party-seeks'); job('stopped', 'back'); job('closed', 'close')

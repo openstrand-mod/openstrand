@@ -12,12 +12,22 @@ Vec3 on(const Vec3& a,const Vec3& v,double k){return {a[0]+v[0]*k,a[1]+v[1]*k,a[
 std::optional<Vec3> Leaper::aim(const Vec3& sam,const In& in,const Tune& t,const World& w){
     if(t.strand<=0||!w.hit)return std::nullopt;
     const Vec3 body{sam[0],sam[1],sam[2]+Body};
-    // A little beside it counts as well: a tower far off is thin. What stands between the camera and him is not meant.
-    for(const auto& [aside,over]:{std::array<double,2>{0,0},{0,3},{0,-3},{3,0},{-3,0},{0,7},{5,5},{-5,5}}){
+    // What stands between the camera and him is not meant.
+    const auto holds=[&](double aside,double over)->std::optional<Vec3>{
         const auto h=field::heading(in.yaw+aside,std::clamp(in.pitch+over,-89.,89.));const Vec3 eye=in.eye?*in.eye:body,a=on(eye,h,std::max(0.,dot(from(eye,body),h)));
-        const auto p=w.hit(a,on(a,h,t.strand));if(!p)continue;
-        if(const double far=len(from(body,*p));far>=StrandLeast&&far<=t.strand+2)return p;}
-    return std::nullopt;}
+        const auto p=w.hit(a,on(a,h,t.strand));if(!p)return std::nullopt;
+        const double far=len(from(body,*p));return far>=StrandLeast&&far<=t.strand+2?p:std::nullopt;};
+    // Where he looks. A little beside it counts as well: a tower far off is thin.
+    std::optional<Vec3> low;
+    for(const auto& [aside,over]:{std::array<double,2>{0,0},{0,3},{0,-3},{3,0},{-3,0},{0,7},{5,5},{-5,5}})if(const auto p=holds(aside,over)){if((*p)[2]>=body[2]-1)return p;if(!low)low=p;}
+#ifndef MUTANT_LEAP_LOOK_UP
+    // Nothing there, or only ground: what hangs over his way, so that he can look where he goes and swings all the same.
+    // (There has to be a way under it: on the face of a wall he would only swing against it.)
+    for(const auto& round:{std::array<double,5>{0,12,-12,26,-26},{42,-42,60,-60,60}})for(double up:{24.,34.,44.,54.,64.,74.})for(double aside:round)if(const auto p=holds(aside,up-in.pitch)){
+        const auto d=from(body,*p);if(d[2]<=len(d)*std::sin(Over*Rad))continue;
+        const double r=std::hypot(d[0],d[1]);const auto h=field::heading(in.yaw,0);const Vec3 way=r>.5?Vec3{d[0]/r,d[1]/r,0}:h;if(!w.hit(body,on(body,way,r+8)))return p;}
+#endif
+    return low;}
 double pitchOf(const In& in){return std::clamp(42+in.pitch*.8,18.,82.);}
 Vec3 Leaper::launch(const In& in,const Tune& t,double part) const {
     // From a tenth of the way with a short press to all of it; bounding on makes it longer.
@@ -52,13 +62,23 @@ std::vector<Vec3> Leaper::arc(const Vec3& sam,const In& in,const Tune& t,const W
     return out;}
 // On the strand. To something ahead it pulls him in, quicker and quicker; from something over his head he hangs, and swings, and forward takes him up along it, back lets him down. The ground does not hold him
 // meanwhile. He lets go, or it does: right before what it holds on to, with a hop over its edge.
+// Forward pushes whoever has a strand on, less and less the quicker he is: from strand to strand he does not get quicker without end. Back brakes.
+double Leaper::push(const In& in,const Vec3& ahead,const Tune&) const {const double way=in.forward>0?v_[0]*ahead[0]+v_[1]*ahead[1]:0;return in.forward>0||!swings_||phase_!=Phase::Strand?in.forward*std::clamp(1-way/SwingMost,0.,1.):0;}
 void Leaper::hang(double dt,const In& in,const Tune& t,const World& w,const field::Pull& pull,Out& out){
     const auto loose=[&](const Vec3& v){phase_=Phase::Air;v_=v;air_=loose_=0;weight_=1;down_=1e9;out.loose=true;};
     since2_+=dt;const Vec3 body{at_[0],at_[1],at_[2]+Body},d=from(body,anchor_);const double far=std::max(len(d),1e-6);const Vec3 n{d[0]/far,d[1]/far,d[2]/far};
     if(!in.strand||t.strand<=0){auto v=v_;v[2]+=2.2;loose(v);return;}
     if(far<NearM||stuck_>StuckS){const double l=std::max(.1,std::hypot(n[0],n[1]));loose({n[0]/l*3.2,n[1]/l*3.2,std::max(6.4,v_[2]*.3)});return;}
-    const auto ahead=field::heading(in.yaw,0),side=field::heading(in.yaw+90,0);const double on_=swings_?std::max(0.,in.forward)*.5:in.forward;const Vec3 steer{ahead[0]*on_+side[0]*in.right,ahead[1]*on_+side[1]*in.right,0};   // (back only lets him down)
-    if(swings_){reel_=since2_<.35?std::max(reel_*std::exp(-dt*4),std::min(8.,rope_*.7)):ReelHand*in.forward;rope_=std::clamp(rope_-reel_*dt,NearM*.9,std::max(t.strand,far));v_=on(v_,steer,t.steer*dt);v_[2]-=field::G*1.1*pull.weight*dt;}
+    const auto ahead=field::heading(in.yaw,0),side=field::heading(in.yaw+90,0);
+    // Whoever swings holds forward for the way. Pressed once he has hung about still for a moment it takes him up the strand; back always lets him down.
+    calm_=n[2]>.93&&len(on(v_,n,-dot(v_,n)))<2.5?calm_+dt:0;const bool asks=in.forward>.3;if(asks&&!asks_)climbs_=calm_>CalmS;climbs_&=asks;asks_=asks;const double on_=!swings_?in.forward:climbs_?0:push(in,ahead,t)*.6;const Vec3 steer{ahead[0]*on_+side[0]*in.right,ahead[1]*on_+side[1]*in.right,0};   // (back only lets him down)
+    if(swings_){reel_=since2_<.35?std::max(reel_*std::exp(-dt*4),std::min(8.,rope_*.7)):climbs_||in.forward<0?ReelHand*in.forward:0;
+#ifndef MUTANT_LEAP_DRAGS
+        // It is never so long that he would be dragged along the ground: shorter by itself on the way down, unless he lets himself down.
+        if(w.ground&&in.forward>-.2){double floor=-1e9;for(const Vec3& q:{at_,Vec3{anchor_[0],anchor_[1],at_[2]},on(at_,v_,.7)})if(const auto z=w.ground(q[0],q[1],std::max(at_[2],q[2])+.5))floor=std::max(floor,*z);
+            if(const double most=std::max(LeastSwing,anchor_[2]-floor-Body-ClearSwing);floor>-1e8&&rope_>most)reel_=std::max(reel_,std::min(ReelMost*.6,2+(rope_-most)*2.5));}
+#endif
+        rope_=std::clamp(rope_-reel_*dt,NearM*.9,std::max(t.strand,far));v_=on(v_,steer,t.steer*dt);v_[2]-=field::G*1.1*pull.weight*dt;}
     else{reel_=std::min(ReelMost,reel_+ReelGain*dt);rope_=std::max(0.,std::min(rope_,far)-reel_*dt);const double along=dot(v_,n),k=std::exp(-dt*2.2);for(size_t i=0;i<3;++i)v_[i]=n[i]*along+(v_[i]-n[i]*along)*k;v_=on(v_,steer,t.steer*dt);v_[2]-=field::G*.35*pull.weight*dt;}
     Vec3 next=on(at_,v_,dt);
 #ifndef MUTANT_LEAP_LONG_STRAND
@@ -86,7 +106,7 @@ Out Leaper::step(double dt,const Vec3& sam,const In& in,const Tune& t,const Worl
         out.phase=phase_;return out;}
     if(grab)if(const auto a=aim(flying()?at_:sam,in,t,w)){                                     // it has hold of something: off he goes, from the ground too
         if(!flying()){held_=0;leave({0,0,3.2},1);}
-        const auto d=from({at_[0],at_[1],at_[2]+Body},*a);phase_=Phase::Strand;anchor_=*a;rope_=len(d);swings_=std::asin(std::clamp(d[2]/rope_,-1.,1.))/Rad>Over;reel_=std::clamp(dot(v_,d)/rope_,0.,ReelMost);stuck_=since2_=0;shot_=false;left_=t.again;out.caught=true;}
+        const auto d=from({at_[0],at_[1],at_[2]+Body},*a);phase_=Phase::Strand;anchor_=*a;rope_=len(d);swings_=std::asin(std::clamp(d[2]/rope_,-1.,1.))/Rad>Over;reel_=std::clamp(dot(v_,d)/rope_,0.,ReelMost);stuck_=since2_=calm_=0;climbs_=false;asks_=true;shot_=false;left_=t.again;out.caught=true;}
     if(phase_==Phase::Strand)hang(dt,in,t,w,pull,out);
     if(phase_==Phase::Strand){out.phase=phase_;return out;}
     if(!flying()){
@@ -110,7 +130,7 @@ Out Leaper::step(double dt,const Vec3& sam,const In& in,const Tune& t,const Worl
     const auto ahead=field::heading(in.yaw,0),side=field::heading(in.yaw+90,0);if(pull.thrown&&padAt_>1.2){padAt_=0;v_=*pull.thrown;weight_=1;shot_=false;}
     const double g=field::G*weight_*(loose_>0?1:pull.weight);
     phase_=t.glide&&in.jump&&v_[2]<0&&air_>.4?Phase::Glide:Phase::Air;
-    for(size_t i=0;i<2;++i)v_[i]+=(ahead[i]*in.forward+side[i]*in.right)*t.steer*dt;
+    {const double f=t.strand>0?push(in,ahead,t):in.forward;for(size_t i=0;i<2;++i)v_[i]+=(ahead[i]*f+side[i]*in.right)*t.steer*dt;}
     if(phase_!=Phase::Glide)v_[2]-=g*dt;
     else{const double k=1-std::exp(-dt*3);v_[2]+=(-GlideSink-v_[2])*k;const double s=std::hypot(v_[0],v_[1]);const auto h=field::heading(yaw_,0);
         if(s<GlideSpeed)for(size_t i=0;i<2;++i)v_[i]+=(h[i]*GlideSpeed-v_[i])*k*.6;}

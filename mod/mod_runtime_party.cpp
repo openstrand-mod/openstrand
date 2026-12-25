@@ -99,7 +99,7 @@ void Runtime::partyFrame(uint64_t now){
     for(size_t i=0;i<3;++i)p.speed[i]+=(speed[i]-p.speed[i])*std::min(1.,dt*20);                // (a frame is no measure: a stretch of them)
     p.was=at;p.wasAt=now;if(now<p.restsUntil||p.car)return;
     if(const auto f=drives?std::nullopt:wildFlight())p.speed=f->speed;
-    const auto o=mod::portals::through(p.doors.all,was,at,p.speed,std::atan2(rows[3],rows[4])*Deg);if(!o)return;
+    const auto o=mod::portals::through(p.doors.all,was,at,p.speed,std::atan2(rows[3],rows[4])*Deg,drives?CarMiddle:Middle);if(!o)return;
     ++p.passed;p.restsUntil=now+RestMs;p.was.reset();p.flashAt=now;p.flash=p.doors.tints[o->out];cardsAt=0;
     if(drives){const auto r=mod::portals::turned(*o,rows);mod::drivenative::Transform t;for(size_t i=0;i<9;++i)t.rotation[i]=float(r[i]);for(size_t i=0;i<3;++i)t.position[i]=o->at[i]-r[6+i]*CarMiddle;
         if(!driveApi->teleport||!driveApi->teleport(who,t)){note("PARTY the vehicle could not go through\n");return;}

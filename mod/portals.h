@@ -12,7 +12,7 @@
 namespace mod::portals {
 using Vec3=std::array<double,3>;
 struct Portal { std::string id;Vec3 at{};double radius=3,yaw=0,tilt=0,quick=1;int to=-1; };   // at: its middle; tilt: how far its front looks up, 0 a ring that stands, 90 one that lies; quick: so many times the speed one had; to: which of them it leads to, -1 none (it is shut)
-constexpr double LeastOut=3,ClearM=.7,JumpM=60;                      // nobody comes out slower than this, and nearer to it; a longer way than this in one step was no way through anything
+constexpr double LeastOut=3,ClearM=.7,JumpM=60,StepM=.6;                      // nobody comes out slower than this, and nearer to it; a longer way than this in one step was no way through anything; so far may one that lies be under his feet when he steps in
 struct Frame { Vec3 ahead{},side{},top{}; };                          // out of its front, to its right as one looks out of it, up along it
 inline double dot(const Vec3& a,const Vec3& b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
 inline Frame frame(const Portal& p){
@@ -22,16 +22,28 @@ inline Frame frame(const Portal& p){
 inline Vec3 across(const Frame& a,const Frame& b,const Vec3& v,double wide=1){
     const double n=-dot(v,a.ahead),r=-dot(v,a.side)*wide,u=dot(v,a.top)*wide;return {b.ahead[0]*n+b.side[0]*r+b.top[0]*u,b.ahead[1]*n+b.side[1]*r+b.top[1]*u,b.ahead[2]*n+b.side[2]*r+b.top[2]*u};}
 struct Passed { size_t in=0,out=0;Vec3 at{},speed{};double yaw=0;Frame from,to; };   // at: his middle on the other side; yaw: the way he faces there
-// Whether the way from `was` to `is` (the middle of somebody, or of a vehicle) led through one, and where to. faces: the way he looks now, degrees.
-inline std::optional<Passed> through(const std::vector<Portal>& all,const Vec3& was,const Vec3& is,const Vec3& speed,double faces){
+// Whether the way from `was` to `is` (the middle of somebody, or of a vehicle) led through one, and where to. faces: the way he looks now, degrees. half: how far his feet are under his middle, and
+// his head over it: what lies on the ground or hangs over him is touched with those first, and whoever steps over the rim of one that lies falls in.
+inline std::optional<Passed> through(const std::vector<Portal>& all,const Vec3& was,const Vec3& is,const Vec3& speed,double faces,double half=0){
     if(std::hypot(is[0]-was[0],is[1]-was[1],is[2]-was[2])>JumpM)return std::nullopt;
     std::optional<Passed> best;double first=2;
     for(size_t i=0;i<all.size();++i){const auto& p=all[i];if(p.to<0||size_t(p.to)>=all.size()||size_t(p.to)==i)continue;
         const auto f=frame(p);const Vec3 a{was[0]-p.at[0],was[1]-p.at[1],was[2]-p.at[2]},b{is[0]-p.at[0],is[1]-p.at[1],is[2]-p.at[2]};const double x=dot(a,f.ahead),y=dot(b,f.ahead);
-        if((x>0)==(y>0)||x==y)continue;                                // all of it on one side
-        const double u=x/(x-y);const Vec3 m{a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u};if(std::sqrt(dot(m,m))>p.radius||u>=first)continue;
+#ifndef MUTANT_PORTALS_FEET
+        const double reach=half*std::fabs(f.ahead[2]);
+#else
+        const double reach=0;
+#endif
+        const auto off=[&](const Vec3& v){return std::hypot(dot(v,f.side),dot(v,f.top));};   // from its middle, in the ring
+        double way=0,u=1;                                              // way: 1 into its front, -1 into its back; 0 not at all
+        if(x>reach&&y<=reach){way=1;u=(x-reach)/(x-y);}else if(x<=-reach&&y>-reach){way=-1;u=(x+reach)/(x-y);}
+        if(way&&off({a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u})>p.radius)way=0;
+#ifndef MUTANT_PORTALS_RIM
+        if(const double up=f.ahead[2]>0?y:-y;!way&&half>0&&std::fabs(f.ahead[2])>.7&&up>=0&&up<=reach+StepM&&off(a)>p.radius&&off(b)<=p.radius){way=f.ahead[2]>0?1:-1;u=1;}
+#endif
+        if(way==0||u>=first)continue;
         const auto& q=all[size_t(p.to)];const auto g=frame(q);Passed o;o.in=i;o.out=size_t(p.to);o.from=f;o.to=g;first=u;
-        auto rest=across(f,g,b,q.radius/std::max(.1,p.radius));const double way=x>0?1:-1,far=dot(rest,g.ahead)*way;   // way: out of its front, or its back for whoever went into the back of the first
+        auto rest=across(f,g,b,q.radius/std::max(.1,p.radius));const double far=dot(rest,g.ahead)*way;   // out of its front, or its back for whoever went into the back of the first
         if(far<ClearM)for(size_t k=0;k<3;++k)rest[k]+=g.ahead[k]*way*(ClearM-far);
         for(size_t k=0;k<3;++k)o.at[k]=q.at[k]+rest[k];
         o.speed=across(f,g,speed);for(double& v:o.speed)v*=p.quick;

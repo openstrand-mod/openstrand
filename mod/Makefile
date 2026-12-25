@@ -2206,10 +2206,11 @@ build/portals-test: portals_test.cpp portals.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) portals_test.cpp -o $@
 portals-test: build/portals-test
 	./build/portals-test
+	python3 -B mutants.py --sources "portals_test.cpp" --prefix build/mutant-portals- PORTALS_FEET PORTALS_RIM && echo KILLED 2 portal mutants
 .PHONY: portals-test
 test: portals-test
 LEAP_SRC = leap_test.cpp leap.cpp field.cpp
-LEAP_MUTANTS = LEAP_LONG_STRAND
+LEAP_MUTANTS = LEAP_LONG_STRAND LEAP_LOOK_UP LEAP_DRAGS
 build/leap-test: $(LEAP_SRC) leap.h field.h shove.h | build
 	$(CXX) $(FLAGS) $(LEAP_SRC) -o $@
 leap-test: build/leap-test
@@ -2359,9 +2360,9 @@ test: buildalong-test
 .PHONY: flow-test
 test: flow-test
 # Building from the air (flyedit.h): the free camera's buttons as edits, against the real draft.
-FLYEDIT_SRC = flyedit_test.cpp flyedit.cpp creator.cpp kits.cpp jobeditor.cpp buildmerge.cpp scenejob.cpp scene.cpp commands.cpp jobaction.cpp jobs.cpp raid.cpp picks.cpp ../common/characters.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
+FLYEDIT_SRC = flyedit_test.cpp leap.cpp field.cpp flyedit.cpp creator.cpp kits.cpp jobeditor.cpp buildmerge.cpp scenejob.cpp scene.cpp commands.cpp jobaction.cpp jobs.cpp raid.cpp picks.cpp ../common/characters.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
 FLYEDIT_MUTANTS = SCENEJOB_ONLY_ONE FLYEDIT_HELD_COUNTS FLYEDIT_CLICK_DRAGS FLYEDIT_DRAG_OPEN FLYEDIT_WHOLE_WAITS
-build/flyedit-test: $(FLYEDIT_SRC) creator.h icons.h overlay.h flyedit.h jobeditor.h scenejob.h scene.h jobs.h route.h | build
+build/flyedit-test: $(FLYEDIT_SRC) leap.h strandbot.h creator.h icons.h overlay.h flyedit.h jobeditor.h scenejob.h scene.h jobs.h route.h | build
 	$(CXX) $(FLAGS) $(FLYEDIT_SRC) -o $@
 flyedit-test: build/flyedit-test
 	./build/flyedit-test
