@@ -103,6 +103,9 @@ namespace {
 Point hangs(const Air& a){return {a.at.x,a.at.y+a.up,a.at.z};}
 double apart(const Point& a,const Point& b){return std::sqrt((a.x-b.x)*(a.x-b.x)+(a.y-b.y)*(a.y-b.y)+(a.z-b.z)*(a.z-b.z));}
 }
+Out Hand::begin(const Aim& aim){
+    Out out;if(!aim.found){out.say="Point at the ground to play from there.";return out;}
+    out.lines=stop();out.leave=Leave::PlayWhole;return out;}
 // ---- The buttons ----
 Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now){
     Buttons b=given;
@@ -119,6 +122,7 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
         if(b.left&&!w.left)key(Key::ShelfBefore);
         {const auto l=cards();if(card_>=l.size()||l[card_]->id!=doomed_)doomed_.clear();}
         if(b.act&&!w.act)key(Key::Take);
+        else if(b.play&&!w.play&&card_<cards().size()&&cards()[card_]->id.rfind("start:",0)==0){key(Key::Take);return begin(aim);}
         else if(b.remove&&!w.remove){const auto l=cards();if(card_<l.size()&&ownFile(l[card_]->id)){const std::string id=l[card_]->id;if(doomed_==id){doomed_.clear();out.lines.push_back("forget "+id);}else doomed_=id;}}   // twice: the first press asks
         else if((b.leave&&!w.leave)||(b.open&&!w.open))open(false);
         if(!open_)stop();
@@ -138,6 +142,9 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
     if(b.play&&!w.play){
         if(b.add&&seen.enemies){out.lines=stop();out.leave=Leave::PlayChosen;return out;}
         if(b.add&&!aim.found){out.say="Point at the ground to play from there.";return out;}
+#ifndef MUTANT_FLYEDIT_WHOLE_WAITS
+        if(whole()&&(b.add||seen.blank))return begin(aim);
+#endif
         out.lines=stop();out.leave=b.add?Leave::PlayHere:Leave::Play;return out;}
     // ---- The one button: place, or pick up and drag ----
     if(b.act&&!w.act){
@@ -147,7 +154,7 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
         else if(aim.air.on&&!item().empty())out.lines.push_back("put "+held()+" "+place(aim.air.at)+" "+std::to_string(aim.air.yaw)+" "+std::to_string(aim.air.tilt)+" "+std::to_string(aim.air.up));   // before him, in the air
         else if(!aim.found)out.say="Point at the ground to place it.";
         else if(!item().empty()){const auto* i=itemOf(item());out.lines.push_back("put "+held()+" "+place(aim.at)+(i&&!i->looks.empty()?" "+std::to_string(facing(aim)):std::string()));
-            if(once(item())){if(!before_.empty())bar_[slot_]=before_;}   // a whole job: placed once, and not dragged
+            if(once(item()))placed();   // a whole job: placed once, and not dragged
             else if(item().rfind("scene:",0)!=0){holding_=true;floats_=false;grabbed_=last_=aim.at;}}   // held on: it follows the aim
     }else if(b.act&&holding_&&(floats_?aim.air.on:aim.found)){
         const Point to=floats_?hangs(aim.air):aim.at;const double from=floats_?apart(to,dragging_?last_:grabbed_):route::ground(to,dragging_?last_:grabbed_);
@@ -206,7 +213,8 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
 }
 Hand::Hints Hand::hints(const Aim& aim,const Seen& seen,bool pad) const {
     Hints h;auto key=[&](const char* p,const char* k,const std::string& what){if(*(pad?p:k))h.keys.push_back({pad?p:k,what});};
-    if(open_){{const auto l=cards();if(card_<l.size()&&ownFile(l[card_]->id)){key("A","Enter","take it");key("X","Delete",doomed_==l[card_]->id?"once more: it is deleted":"delete it");if(l[card_]->shelf==Share)key("LB RB","Tab","shelf");key("B","Esc","close");return h;}}key("A","Enter","take it");key("LB RB","Tab","shelf");key("","A-Z","search");key("B","Esc","close");return h;}
+    if(open_){{const auto l=cards();if(card_<l.size()&&ownFile(l[card_]->id)){key("A","Enter","take it");key("X","Delete",doomed_==l[card_]->id?"once more: it is deleted":"delete it");if(l[card_]->shelf==Share)key("LB RB","Tab","shelf");key("B","Esc","close");return h;}
+        key("A","Enter","take it");if(card_<l.size()&&l[card_]->id.rfind("start:",0)==0)key("Start","Ctrl Enter","play it");}key("LB RB","Tab","shelf");key("","A-Z","search");key("B","Esc","close");return h;}
     const auto* i=itemOf(item());
     if(dragging_){h.action="Let go to leave it here";h.able=true;return h;}
     if(i&&i->id==shotkinds::Asset){h.action="Place it here: it sees what you see";h.able=true;}
@@ -219,7 +227,8 @@ Hand::Hints Hand::hints(const Aim& aim,const Seen& seen,bool pad) const {
         key("X","Right click","delete");if(seen.words!="name")key("","N",seen.words);if(seen.enemies)key("","Ctrl Enter",seen.enemies>1?"try only these":"try only this");if(seen.chosen>1)key("","J",seen.grouped?"take apart":"join");if(seen.row&&aim.thing.empty())key("Y held","Ctrl click","a row to here");key("L3","","undo");key("","H","all keys");key("B","Esc","done");return h;}
     if(job_){key("D-pad","Arrows","change the rules");key("B","Esc","done");return h;}
     if(i&&i->looks.size()>1)key("D-pad","Arrows","another one");
-    key("Back","Tab","catalogue");key("LB RB","1-9","at hand");key("D-pad up","","rules");key("R3","","from above");key("L3","Backspace","undo");key("Start","Enter","play");key("","P","publish, save");key("","H","all keys");key("B","Esc","back to Sam");
+    if(whole())key(seen.blank?"Start":"","Ctrl Enter","play it");
+    key("Back","Tab","catalogue");key("LB RB","1-9","at hand");key("D-pad up","","rules");key("R3","","from above");key("L3","Backspace","undo");if(!whole()||!seen.blank)key("Start","Enter","play");key("","P","publish, save");key("","H","all keys");key("B","Esc","back to Sam");
     return h;
 }
 std::vector<Hand::Sheet> Hand::sheets(){

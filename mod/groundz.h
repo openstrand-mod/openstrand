@@ -55,7 +55,13 @@ std::optional<std::vector<Ray>> parseRay(const std::string&,const std::string& s
 std::string rayRow(size_t i,const Ray&,const std::optional<std::vector<Hit>>&);
 struct Ground {double z=0;bool found=false;size_t hits=0;std::string source;};
 // hint: the height given with the point, or nullopt.
-Ground groundAt(const Cast&,double x,double y,std::optional<double> hint);
+Ground groundAt(const Cast&,double x,double y,std::optional<double> hint,double over=TopM);   // over: how far above the hint the ray starts
+// The floor at a height that is known: where someone stood, what he pointed at, a place he chose. groundAt takes the highest surface within
+// TopM of the hint, which under a roof is the roof. Here a surface at the height given counts when there is air for a man between it and what
+// is above. The query reports a face from both sides, so a roof has an underside and a rock none: from inside a rock the first thing above is
+// its top (live 2026-12-25: a distribution centre's gate, floor 154.44, underside 161.02, top 168.34; rocks beside it).
+constexpr double HeadM=2.2,StepM=1.5;
+Ground floorAt(const Cast&,double x,double y,double z);
 // The highest hit at or below `top` (nullopt for none); the pure part of groundAt.
 std::optional<double> highest(const std::vector<Vec3>& hits,double top);
 // `groundz X Y [Z]` or `groundz X1 Y1 [Z1];X2 Y2 [Z2];...` STAMP: the points (Z NaN when not given); nullopt: not this line.

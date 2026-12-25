@@ -47,11 +47,12 @@ struct Aim { bool found=false;Point at,from;std::string thing;Link link=Link::No
         // moves: one of the two is a piece of scenery that moves, and would do so when the other says
       // thing: the id of what is pointed at, "" none
 struct Setting { std::string less,more,write={}; };   // the edit lines one step down and up ("" at the end of the range)
-struct Seen { size_t chosen=0;std::string first;std::vector<Setting> settings;std::string words="name";bool grouped=false;size_t enemies=0;bool row=false; };   // what is chosen now, its first thing and its settings; words: what N writes; row: one thing, or a row, that can go on to a point
+struct Seen { size_t chosen=0;std::string first;std::vector<Setting> settings;std::string words="name";bool grouped=false;size_t enemies=0;bool row=false,blank=false; };   // what is chosen now, its first thing and its settings; words: what N writes; row: one thing, or a row, that can go on to a point
+// blank: nothing is made yet but the start.
 // What `put` takes, its name for the player, its shelf, a line about it. looks: a card with several of its kind has them here
 // (what `put` takes then), and `shown` is the one in the hand first.
 struct Item { std::string id,name,shelf,text;std::vector<std::string> looks={};size_t shown=0; };
-enum class Leave : uint8_t { No, ToSam, Play, PlayHere, PlayChosen };   // PlayHere: from the point aimed at; PlayChosen: only the chosen enemies
+enum class Leave : uint8_t { No, ToSam, Play, PlayHere, PlayChosen, PlayWhole };   // PlayHere: from the point aimed at; PlayChosen: only the chosen enemies; PlayWhole: the ready job in the hand, begun anew there
 struct Out { std::vector<std::string> lines;Leave leave=Leave::No;std::string say;bool write=false,keep=false;int size=0;enum class Look : uint8_t { No, Map, Chosen } look=Look::No; };   // keep: ask for the name of a new thing of his own
 // A key while the catalogue is open.
 enum class Key : uint8_t { Up, Down, Left, Right, ShelfNext, ShelfBefore, Take, Close, Erase };
@@ -86,7 +87,11 @@ public:
     static constexpr const char* Placed="In this job";
     void share(std::vector<Item> items);
     std::string taken(){return std::exchange(taken_,std::string());}
-    // A whole job ("start:...") is placed once: what was in its place before comes back.
+    // A whole job ("start:...") is placed once: what was in its place before comes back. With Ctrl and Enter (Start, while nothing is made yet) it is
+    // begun where he looks and played at once, out of the hand or straight off its card.
+    bool whole() const {return item().rfind("start:",0)==0;}
+    void placed(){if(!before_.empty())bar_[slot_]=before_;}
+    Out begin(const Aim&);
     void hold(const std::string& id);          // to it when it is on the bar, else in the place of what is in the hand
     // ---- The catalogue: shelves of cards, or what the search finds on all of them ----------------------------------------
     bool open() const {return open_;}

@@ -46,7 +46,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
   [How to use them](docs/players/strandbox.md#cameras).
 - **An opening for your job.** Cameras that nothing is linked with are shown to whoever comes to its start for the first time.
 
-## Unreleased
+## v0.8.0 (2026-12-25, alpha)
 
 Everyone in a group needs this version, and a server of your own has to be updated too. Every entry was seen in the running game on one PC; the ones with more than one player only where it says so.
 
@@ -73,6 +73,8 @@ Jobs where the usual rules of the world do not hold: [how to build them](docs/pl
 
 ### Better
 
+- **Larger jobs open again.** A job of more than about thirty things that you had built or saved could not be opened after the game was started anew, and then Strandbox and the jobs stood still until the next start. Nothing was lost: the files are still there, and they open now.
+- **A ready job starts at once.** Choose its card under **Begin with** and press **Ctrl** and **Enter** (Start on a controller): it begins where you look, and you are in it. What you had open is saved first.
 - **The launcher says when a start went wrong:** the store has not started the game, the game started too late, or it runs without OpenStrand, and what to do about it.
 - **Jobs start lighter.** A job loads only the enemies it has, not all there are: 0.1 GB instead of 1.4 GB in the one measured.
 - **How a race ended reads better.** Whoever did not reach the end "did not finish" instead of "gave up", and places are said in your language too.
@@ -80,6 +82,8 @@ Jobs where the usual rules of the world do not hold: [how to build them](docs/pl
 
 ### Fixed
 
+- **Under a roof** building took the roof for the ground, in every version since v0.5.0. A job whose start stood under one did not begin ("the start of the job did not load"), Sam stood still for twenty seconds after each flight, and ready jobs, rows and the rings of a job stood on top
+  of the roof. The gate of a distribution center is such a place. Going to a player or a job under a roof sets you down on the floor at once too.
 - After a job the old line about it no longer comes back over the game's own gauges once its card is gone.
 - Braking hard in a truck or on a trike no longer interrupts what the others see of it: for as long as the brake was held, how it is driven was not sent to them.
 - A round from another player's game that yours has no data for is left out. A changed game could stop yours with an error that way.

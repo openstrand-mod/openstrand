@@ -19,6 +19,14 @@ int main(){
     {Cast none=[](const Vec3&,const Vec3&)->std::optional<std::vector<Vec3>>{return std::vector<Vec3>{};};
      auto g=groundAt(none,1,2,77.0);CHECK(!g.found&&g.z==77&&g.source.find("given")==0);}
     {auto g=groundAt(nullptr,1,2,std::nullopt);CHECK(!g.found&&g.source.find("none")==0);}
+    // The floor under a roof: a gate as measured (floor, underside, top), a rock on the land, a pile of rocks, open land, a slope beside the place.
+    {const auto world=[](std::vector<double> faces)->Cast{return [faces](const Vec3& a,const Vec3& b)->std::optional<std::vector<Vec3>>{std::vector<Vec3> h;for(double z:faces)if(z<=std::max(a[2],b[2])&&z>=std::min(a[2],b[2]))h.push_back({a[0],a[1],z});return h;};};
+     const auto gate=world({168.34,161.02,154.44,151.2});
+     CHECK(groundAt(gate,0,0,154.44).z==168.34&&floorAt(gate,0,0,154.44).z==154.44&&floorAt(gate,0,0,154.5).z==154.44&&floorAt(gate,0,0,153.6).z==154.44);
+     CHECK(floorAt(gate,0,0,168.3).z==168.34&&floorAt(gate,0,0,120).z==168.34);                       // on the roof; no floor at that height
+     CHECK(floorAt(world({163.41,157.9,154.2}),0,0,157.8).z==163.41);                                 // a rock on the land: from inside it only its top is above
+     CHECK(floorAt(world({158.97,158.81,158.23,156.98}),0,0,156.9).z==158.97&&floorAt(world({162.,157.5,156.98}),0,0,156.9).z==162.);   // faces close over it: no room for a man
+     CHECK(floorAt(world({150}),0,0,152).z==150&&floorAt(world({170}),0,0,152).z==170&&!floorAt(world({}),0,0,152).found&&floorAt(world({156,150}),0,0,150).z==156&&!floorAt(nullptr,1,2,3).found);}
     {auto p=parse("groundz 1 2 run","run");CHECK(p&&p->size()==1&&std::isnan((*p)[0][2]));
      p=parse("groundz 1 2 3;4.5 6 ; 7 8 9 run","run");CHECK(p&&p->size()==3&&(*p)[1][0]==4.5&&(*p)[2][2]==9);
      CHECK(!parse("groundz 1 run","run")&&!parse("groundz 1 2 x run","run")&&!parse("groundz 1 2","run")&&!parse("groundz run","run"));}

@@ -26,18 +26,34 @@ std::optional<double> highest(const std::vector<Vec3>& hits,double top){
     }
     return best;
 }
-Ground groundAt(const Cast& cast,double x,double y,std::optional<double> hint){
+Ground groundAt(const Cast& cast,double x,double y,std::optional<double> hint,double over){
     Ground g;
     const bool given=hint&&std::isfinite(*hint);
     if(given)g.z=*hint;
     if(!cast||!std::isfinite(x)||!std::isfinite(y)||std::fabs(x)>Limit||std::fabs(y)>Limit){g.source=given?"given (no ground query)":"none (no ground query)";return g;}
-    const double top=given?*hint+TopM:SkyZ,bottom=given?*hint-DownM:FloorZ;
+    const double top=given?*hint+over:SkyZ,bottom=given?*hint-DownM:FloorZ;
     const auto hits=cast({x,y,top},{x,y,bottom});
     if(!hits){g.source=given?"given (the ground query did not run)":"none (the ground query did not run)";return g;}
     g.hits=hits->size();
     if(const auto z=highest(*hits,top)){g.z=*z;g.found=true;g.source="ground ("+std::to_string(hits->size())+" hit(s) of a ray from "+std::to_string(int(top))+" to "+std::to_string(int(bottom))+")";return g;}
     g.source=given?"given (no ground under the point: not streamed in?)":"none (no ground under the point: not streamed in?)";
     return g;
+}
+Ground floorAt(const Cast& cast,double x,double y,double z){
+    const auto top=groundAt(cast,x,y,z);
+    if(!top.found||top.z-z<HeadM)return top;
+    const auto low=groundAt(cast,x,y,z,StepM);
+    if(!low.found||std::fabs(low.z-z)>2)return top;                                    // no floor at that height
+    const auto up=cast({x,y,low.z+0.1},{x,y,top.z+0.5});if(!up)return top;
+    std::optional<double> over;for(const auto& h:*up)if(std::isfinite(h[2])&&(!over||h[2]<*over))over=h[2];
+#ifndef MUTANT_GROUNDZ_IN_ROCK
+    if(!over||*over-low.z<HeadM||*over>top.z-0.1)return top;                           // solid all the way up: a rock, and its top is the ground
+#endif
+#ifndef MUTANT_GROUNDZ_ROOF
+    return low;
+#else
+    return top;
+#endif
 }
 Cast placesOf(const RayCast& ray,uint32_t layer){
     if(!ray)return nullptr;

@@ -10,7 +10,7 @@ bool Runtime::placesPaint(mod::overlay::Scene& scene){
     using St=mod::jobs::State;const auto* run=jobGlue?jobGlue->runner():nullptr;
     if(!run||(run->state()!=St::Running&&run->state()!=St::Ready)){arenaCamera=0;arenaPainter.reset();return false;}
     placesLook();if(!arenaCamera)return false;
-    if(!arenaPainter)arenaPainter=std::make_unique<mod::arena::Painter>([this](double x,double y,double z){const auto g=groundUnder(x,y,z);return g.found&&std::fabs(g.z-z)<60?double(g.z):z;});
+    if(!arenaPainter)arenaPainter=std::make_unique<mod::arena::Painter>([this](double x,double y,double z){const auto g=floorUnder(x,y,z);return g.found&&std::fabs(g.z-z)<60?double(g.z):z;});
     mod::arena::Facts f;f.job=&run->job();f.ready=run->state()==St::Ready;f.zones=run->zones();f.next=run->target();f.then=run->afterNext();f.tour=tourAt!=0;f.eye=arenaEye;f.base=run->base();f.crates=raidSeen();
     if(f.next&&mod::jobs::peopleOf(*f.job))for(auto& o:f.job->objects)if(!o.person.empty()&&mod::route::ground(o.spawn.at,f.next->second)<.1&&f.next->first==mod::jobs::callName(o))f.nextTalks=true;
     if(f.next){if(const auto* c=mod::jobs::checkpointAt(*f.job,f.next->second))f.nextRadius=c->radius;else if(f.job->finish&&mod::route::ground(f.job->finish->at,f.next->second)<1)f.nextRadius=f.job->finish->radius;}
