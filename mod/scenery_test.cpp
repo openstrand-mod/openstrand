@@ -36,6 +36,10 @@ int main(){
     {const auto& k=*mod::scenerykinds::find("scenery:ruin_buld_p005");const auto x=want("o1",k,{100,200,5},90,15,0);CHECK(x.location=="ds/models/compound_blocks/ruin/building/ruin_buld_p005/base/ruin_buld_p005"&&x.uuid[0]==0xf5);
      CHECK(std::fabs(x.at.position[0]-(100-k.y*.1))<1e-6&&std::fabs(x.at.position[1]-(200+k.x*.1))<1e-6&&std::fabs(x.at.position[2]-6.5-k.up*.1)<1e-6);   // turned east: its front to +x
      {const auto o=placed({10,20,3},90),i=placed({1,2,.5},90),c=compose(o,i);CHECK(std::fabs(c.position[0]-12)<1e-5&&std::fabs(c.position[1]-19)<1e-5&&std::fabs(c.position[2]-3.5)<1e-5&&std::fabs(c.rotation[0]+1)<1e-5&&identity(placed({0,0,0},0))&&!identity(o));}
+     // A figure out of the game's files, drawn large: its foot is where it is put, whatever its size.
+     {const auto& f=*mod::scenerykinds::find("scenery:figure_higgs");CHECK(f.file&&!f.solid()&&f.h==25&&mod::scenerykinds::location(f)=="ds/models/characters/hgs_higgs/core/hgs_grfg_def_low/model/model");
+      for(unsigned size:{100u,1000u,40u}){const auto big=mod::scenerykinds::grown(f,size);const auto w=want("f",big,{100,200,5},0);CHECK(std::fabs(scaleOf(w.at)-f.scale*size/100)<.01&&std::fabs(w.at.position[0]-(100-big.x*.1))<1e-6&&std::fabs(w.at.position[2]-(5+big.up*.1))<1e-6&&w.location==mod::scenerykinds::location(f));}
+      CHECK(mod::scenerykinds::grown(f,1000).h==250&&mod::scenerykinds::sizeMost(f)==3000&&mod::scenerykinds::sizeMost(*mod::scenerykinds::find("scenery:helicopter"))<700);}
      const auto r=placed({0,0,0},0,90);CHECK(std::fabs(r.rotation[5]-1)<1e-6&&std::fabs(r.rotation[7]+1)<1e-6);}   // its front straight up
     g.live.clear();for(int i=0;i<6;++i)run(8);CHECK(s.standing()==1&&g.live.size()==1&&g.open.size()==1);   // another world: built again from the same file
     g.live.clear();for(int i=0;i<6;++i)run(8);CHECK(s.standing()==1&&g.live.size()==1);                  // it went by itself: built again

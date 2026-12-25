@@ -34,7 +34,7 @@ std::optional<mod::scenery::Want> Runtime::crateAt(unsigned side){
     auto w=mod::scenery::want("crate/"+std::to_string(side),*kind,at,0,0,0,true);
     auto mid=mod::scenery::placed({at[0],at[1],at[2]+kind->h*.05*double(Scale)},float(std::fmod(t*DegreesPerSecond+side*90,360.)));w.at=mod::rig::origin(mid,kind->x,kind->y,-double(kind->up),kind->h,Scale);return w;}
 void Runtime::raidWant(std::vector<mod::scenery::Want>& wants,std::vector<Shining>& shining){
-    for(unsigned s=0;s<mod::raid::SidesMost;++s)if(auto w=crateAt(s)){w->moving=true;shining.push_back({w->id,mod::scenerykinds::find(Piece),Light[s],w->at});wants.push_back(std::move(*w));}}
+    for(unsigned s=0;s<mod::raid::SidesMost;++s)if(auto w=crateAt(s)){w->moving=true;shining.push_back({w->id,*mod::scenerykinds::find(Piece),Light[s],w->at});wants.push_back(std::move(*w));}}
 void Runtime::raidFrame(){
     if(!scenerySet||!raids||!jobGlue||!jobGlue->runner()||!jobGlue->runner()->raid().on())return;
     const uint64_t now=mod::nowMs();const bool settle=now>=raids->settled+20000;if(settle)raids->settled=now;

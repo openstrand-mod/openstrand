@@ -26,9 +26,9 @@ bool identity(const puppet::Transform& t){
     return true;}
 Want want(const std::string& id,const scenerykinds::Kind& k,const std::array<double,3>& at,float yaw,int lift,int tilt,bool soft){
     // A job asks for the same few hundred files again and again: their names are put together once.
-    static std::unordered_map<const scenerykinds::Kind*,std::pair<std::string,Uuid>> files;auto& f=files[&k];if(f.first.empty()){f.first=scenerykinds::location(k);parseUuid(k.uuid,f.second);}
+    static std::unordered_map<const char*,std::pair<std::string,Uuid>> files;auto& f=files[k.name];if(f.first.empty()){f.first=scenerykinds::location(k);parseUuid(k.uuid,f.second);}
     Want w;w.id=id;w.location=f.first;w.uuid=f.second;w.soft=soft;
-    w.at=placed({at[0],at[1],at[2]+lift*.1},yaw,float(tilt),{k.x*.1,k.y*.1,-k.up*.1});
+    w.at=placed({at[0],at[1],at[2]+lift*.1},yaw,float(tilt),{k.x*.1,k.y*.1,-k.up*.1});if(k.scale!=1)for(auto& v:w.at.rotation)v*=k.scale;
     // Its box in the world: the turned foot, and up and down as far as it is high (some reach into the ground), more when it is tilted.
     const double a=yaw*3.14159265358979/180,b=std::fabs(tilt)*3.14159265358979/180,c=std::fabs(std::cos(a)),s=std::fabs(std::sin(a)),x=k.w*.05,h=k.h*.1,y=k.d*.05+h*std::sin(b),up=h+k.d*.05*std::sin(b),z=at[2]+lift*.1;
     w.box={at[0]-x*c-y*s,at[1]-x*s-y*c,z-up,at[0]+x*c+y*s,at[1]+x*s+y*c,z+up};return w;}

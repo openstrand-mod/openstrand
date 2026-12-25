@@ -1131,6 +1131,10 @@ static void coopTraps(){
      {const std::string ruin="\"objects\":[{\"id\":\"ruin\",\"asset\":\"scenery:ruin_buld_p005\",\"at\":[5,0,3],\"yaw\":45,\"shine\":\"red\"}],\"stages\":";const std::string lit=replaceOnce(t,"\"stages\":",ruin);const Job q=must(lit);
       CHECK(q.objects.size()==4&&q.objects[0].shine=="red"&&lights(q)&&formatOf(q)==Format&&canonical(must(canonical(q)))==canonical(q)&&canonical(q).find("\"yaw\":45,\"shine\":\"red\"}")!=std::string::npos);
       CHECK(must(replaceOnce(lit,"\"red\"","\"a-colour-to-come\"")).objects[0].shine=="a-colour-to-come"&&!refusal(replaceOnce(lit,"\"red\"","\"Bright red\"")).empty()&&!refusal(replaceOnce(lit,"\"red\"","7")).empty()&&!refusal(replaceOnce(lit,"scenery:ruin_buld_p005","shelter")).empty());}
+     // A single mesh of the game's at another size: only what nothing touches, and at most 100 m.
+     {const std::string one="\"objects\":[{\"id\":\"ruin\",\"asset\":\"scenery:figure_amelie\",\"at\":[5,0,3],\"yaw\":45,\"size\":900}],\"stages\":";const std::string big=replaceOnce(t,"\"stages\":",one);const Job q=must(big);
+      CHECK(q.objects[0].size==900&&formatOf(q)==Format&&canonical(must(canonical(q)))==canonical(q)&&canonical(q).find("\"yaw\":45,\"size\":900}")!=std::string::npos&&canonical(must(replaceOnce(big,",\"size\":900",",\"size\":100"))).find("size")==std::string::npos);
+      CHECK(!refusal(replaceOnce(big,"figure_amelie","ruin_buld_p005")).empty()&&!refusal(replaceOnce(big,"\"size\":900","\"size\":4")).empty()&&!refusal(replaceOnce(big,"figure_amelie","helicopter")).empty()&&!refusal(replaceOnce(big,"\"size\":900","\"size\":\"big\"")).empty());}
      // A light: for whoever comes, or for all of them; a job with one is of the newest format, and it says how long the change takes.
      {std::string dark=replaceOnce(p,three,"{\"light\":{\"to\":\"night\"}}");dark=replaceOnce(dark,"\"pick\":true,","");const Job q=must(dark);
       CHECK(canonical(q).find("{\"light\":{\"to\":\"night\",\"seconds\":4},\"where\":\"self\"}")!=std::string::npos&&canonical(must(canonical(q)))==canonical(q)&&formatOf(q)==Format&&lights(q)&&actionName(ActionKind::Light)==std::string("light"));

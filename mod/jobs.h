@@ -174,7 +174,7 @@ struct Machine { unsigned jets=0,wheels=forcekinds::WheelsOwn;bool wings=false,h
 // Something to pick up (pickkinds.h, `pick` "pick:crystal") floats `lift` decimetres over its place once the run is under way, and is there again `back` seconds after it was taken (0: never). A crystal has a colour (`tint`)
 // and is worth so many points in a match (`worth`). In a race everyone has his own, but of what is only for whoever is `first`.
 // A piece of scenery may shine (lampkinds.h): `shine` is a colour by name, "off", or "" for what it does by itself. And it may move (movekinds.h).
-struct Object { std::string id,name,group;Action spawn;std::string structure,cargo,vehicle,weather,force,shine;unsigned yaw=0,strength=0,back=0;int lift=0,tilt=0;Machine machine;movekinds::Moves moves;std::string person,pose;bool camera=false;shotkinds::Shot shot;bool looks=true;personkinds::Talk talk;std::string pick,tint;unsigned worth=0;bool first=false;
+struct Object { std::string id,name,group;Action spawn;std::string structure,cargo,vehicle,weather,force,shine;unsigned yaw=0,strength=0,back=0;int lift=0,tilt=0;unsigned size=100;Machine machine;movekinds::Moves moves;std::string person,pose;bool camera=false;shotkinds::Shot shot;bool looks=true;personkinds::Talk talk;std::string pick,tint;unsigned worth=0;bool first=false;
     bool fixed() const {return !structure.empty()||!cargo.empty()||!vehicle.empty()||!weather.empty()||!force.empty()||!person.empty()||camera||!pick.empty();} };
 // What stands by itself: a building or a piece of scenery this build knows, and about its size on the ground.
 inline bool standing(const std::string& asset){return buildkinds::find(asset)||scenerykinds::find(asset);}

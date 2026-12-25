@@ -160,7 +160,7 @@ std::shared_ptr<const overlay::Plan> planOf(const jobs::Job& j){
         add(c,r,a.capture?Amber:Grey,true);}
     for(auto& o:j.objects){const auto& s=o.spawn;
         if(!o.weather.empty())continue;
-        if(const auto* k=scenerykinds::find(o.structure)){   // its real foot, turned as it stands; the smallest things are only clutter on a map
+        if(const auto* kind=scenerykinds::find(o.structure)){const auto grown=scenerykinds::grown(*kind,o.size);const auto* k=&grown;   // its real foot, turned as it stands; the smallest things are only clutter on a map
             if(std::max(k->w,k->d)<20)continue;
             const double a=o.yaw*3.14159265358979/180,c=std::cos(a),n=std::sin(a),w=k->w*.05,d=k->d*.05;std::array<std::array<double,2>,4> f;size_t i=0;
             for(auto [x,y]:{std::pair{-w,-d},{w,-d},{w,d},{-w,d}})f[i++]={s.at.x+x*c+y*n,s.at.z-x*n+y*c};

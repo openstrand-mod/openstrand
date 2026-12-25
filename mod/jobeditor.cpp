@@ -975,8 +975,8 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
             const std::string first=keep.front();std::vector<std::string> others(keep.begin()+1,keep.end()),ids{first};
             if(draft_.objects.size()-others.size()+size_t(*num)-1>jobs::ObjectsMax)return refuse("at most 1000 things");
             if(!others.empty())s.remove(others);
-            s.change({first},"",[](scene::Object& o){o.group.clear();});const scene::Object one=*s.find(first);const auto* piece=scenerykinds::find(one.asset);if(!piece)return refuse("this build has no such piece of scenery");
-            const bool sits=sunk_.count(first)&&sunk_[first]==one.lift;const double a=one.yaw*3.14159265358979/180,wide=piece->w*.099;
+            s.change({first},"",[](scene::Object& o){o.group.clear();});const scene::Object one=*s.find(first);const auto* kind=scenerykinds::find(one.asset);if(!kind)return refuse("this build has no such piece of scenery");const auto piece=scenerykinds::grown(*kind,scene::sizeOf(one));
+            const bool sits=sunk_.count(first)&&sunk_[first]==one.lift;const double a=one.yaw*3.14159265358979/180,wide=piece.w*.099;
             for(int64_t i=1;i<*num;++i){auto o=one;o.at.x+=double(i)*wide*std::cos(a);o.at.z-=double(i)*wide*std::sin(a);if(ground_)if(const auto y=ground_(o.at.x,o.at.z,o.at.y))o.at.y=*y;
                 if(sits)o.lift=sunk(o.asset,o.at,o.yaw);
                 const auto id=s.place(o);if(sits)sunk_[id]=o.lift;ids.push_back(id);}
@@ -1020,11 +1020,17 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
                 if(o.asset==scene::Gate){if(k=="lift")o.lift=int(std::clamp<int64_t>(*num,0,int64_t(gate::UpMax)*10));else if(k=="tilt")o.tilt=int(std::clamp<int64_t>(*num,0,gate::TiltMax));return;}
                 if(o.kind==K::Person&&k=="lift"){o.lift=int(std::clamp<int64_t>(*num,scenerykinds::LiftMin,scenerykinds::LiftMax));return;}
                 if(o.kind!=K::Structure||!scenerykinds::is(o.asset))return;
-                if(k=="look"){o.asset=value;o.radius=jobs::standingRadius(value);}else if(k=="lift")o.lift=int(std::clamp<int64_t>(*num,scenerykinds::LiftMin,scenerykinds::LiftMax));else o.tilt=int(std::clamp<int64_t>(*num,-scenerykinds::TiltMax,scenerykinds::TiltMax));}))return done("nothing to change");
+                if(k=="look"){o.asset=value;const auto* piece=scenerykinds::find(value);if(piece->solid()||scene::sizeOf(o)>scenerykinds::sizeMost(*piece))o.options.erase("scale");o.radius=scenerykinds::grown(*piece,scene::sizeOf(o)).radius();}else if(k=="lift")o.lift=int(std::clamp<int64_t>(*num,scenerykinds::LiftMin,scenerykinds::LiftMax));else o.tilt=int(std::clamp<int64_t>(*num,-scenerykinds::TiltMax,scenerykinds::TiltMax));}))return done("nothing to change");
             if(k=="look")for(auto& id:keep)if(const auto* o=s.find(id);o&&scenerykinds::is(o->asset)&&sunk_.count(id)&&sunk_[id]==o->lift){const int to=sunk(o->asset,o->at,o->yaw);s.change({id},"",[&](scene::Object& x){x.lift=to;});sunk_[id]=to;}
             // Stepped through quickly it is one step of undo.
             std::string mark=k;for(auto& id:keep)mark+=" "+id;if(!(mark==setKey_&&now&&now<setAt_+1500&&!undo_.empty()))remember();setKey_=mark;setAt_=now;
             draft_=scenejob::compose(draft_,s.objects());const auto held=selected_;changed();selected_=held;return done(k=="look"?"another one":k=="lift"?"raised by "+value+" dm":"tilted by "+value);}
+        if(k=="scale"){   // a piece that nothing touches: percent of its own size
+            if(!num||*num<int64_t(scenerykinds::SizeMin)||*num>int64_t(scenerykinds::SizeMax))return refuse("set scale PERCENT, 5 to 3000");
+            if(!s.change(keep,"",[&](scene::Object& o){const auto* piece=o.kind==K::Structure?scenerykinds::find(o.asset):nullptr;if(!piece||piece->solid())return;
+                const unsigned to=std::min(unsigned(*num),scenerykinds::sizeMost(*piece));if(to==scenerykinds::SizeOwn)o.options.erase(k);else o.options[k]=std::to_string(to);o.radius=scenerykinds::grown(*piece,to).radius();}))return done("nothing to change");
+            std::string mark=k;for(auto& id:keep)mark+=" "+id;if(!(mark==setKey_&&now&&now<setAt_+1500&&!undo_.empty()))remember();setKey_=mark;setAt_=now;
+            draft_=scenejob::compose(draft_,s.objects());const auto held=selected_;changed();selected_=held;return done(*num==int64_t(scenerykinds::SizeOwn)?"as large as it is by itself":value+"% of its size");}
         if(k=="shine"){   // a piece of scenery: the light it gives, "own" for what it does by itself
             if(value!="own"&&value!=lampkinds::Off&&!lampkinds::colour(value))return refuse("set shine COLOUR, off or own");
             if(!s.change(keep,"",[&](scene::Object& o){if(o.kind!=K::Structure||!scenerykinds::is(o.asset))return;if(value=="own")o.options.erase(k);else o.options[k]=value;}))return done("nothing to change");

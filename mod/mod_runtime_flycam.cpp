@@ -627,7 +627,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         mod::scene::Scene s;s.load(editor->things());flyAim.thing=s.pick(flyAim.from,beyond,2);
         // A large piece of scenery is pointed at through its middle, not only at its foot; around that, things are placed on it.
         if(flyAim.thing.empty()){double best=0;for(auto& o:s.objects())if(const auto* k=mod::scenerykinds::find(o.asset)){
-            const double x=o.at.x-flyAim.from.x,y=o.at.y+o.lift*.1+k->h*.05-flyAim.from.y,z=o.at.z-flyAim.from.z,along=x*look[0]+z*look[1]+y*look[2],off=std::sqrt(std::max(0.,x*x+y*y+z*z-along*along));
+            const double x=o.at.x-flyAim.from.x,y=o.at.y+o.lift*.1+mod::scenerykinds::grown(*k,mod::scene::sizeOf(o)).h*.05-flyAim.from.y,z=o.at.z-flyAim.from.z,along=x*look[0]+z*look[1]+y*look[2],off=std::sqrt(std::max(0.,x*x+y*y+z*z-along*along));
             if(along>0&&off<=std::clamp(o.radius*.3,1.5,4.)&&(flyAim.thing.empty()||along<best)){best=along;flyAim.thing=o.id;}}}
         // A gate is pointed at through its ring.
         if(flyAim.thing.empty()){double best=0;for(auto& o:s.objects())if(o.asset==mod::scene::Gate){
