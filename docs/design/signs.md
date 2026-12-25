@@ -1,6 +1,6 @@
 # Signs
 
-Words that stand in the world, written by whoever builds a job. For contributors. Status: In development, not in a release.
+Words that stand in the world, written by whoever builds a job. For contributors. Status: Experimental, since v0.9.0; what was seen of it: [VERIFICATION](../VERIFICATION.md#signs-in-a-job).
 
 ## What it is for whoever builds
 

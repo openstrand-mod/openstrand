@@ -1,6 +1,6 @@
 # Steal the crate
 
-Two to four sides, a base each, and in every base a crate that the others want. For contributors. Status: In development, not in a release.
+Two to four sides, a base each, and in every base a crate that the others want. For contributors. Status: Experimental, since v0.9.0; what was seen of it: [VERIFICATION](../VERIFICATION.md#crates).
 
 ## What it is for the player
 

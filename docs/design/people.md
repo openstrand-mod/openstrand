@@ -1,6 +1,6 @@
 # People in a job
 
-Somebody who stands there, calls out to you, tells you what happened and asks you something. What you answer can open a gate, bring enemies, change the light or end the job. For contributors. Status: In development, not in a release.
+Somebody who stands there, calls out to you, tells you what happened and asks you something. What you answer can open a gate, bring enemies, change the light or end the job. For contributors. Status: Experimental, since v0.9.0; what was seen of it: [VERIFICATION](../VERIFICATION.md#people).
 
 ## What it is for the player
 

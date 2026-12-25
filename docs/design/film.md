@@ -1,6 +1,6 @@
 # A camera in a job
 
-The camp from above before one goes in, the gate that opens far away, the boss as it comes: for some seconds the picture is what the builder saw, with words under it. For contributors. Status: In development, not in a release.
+The camp from above before one goes in, the gate that opens far away, the boss as it comes: for some seconds the picture is what the builder saw, with words under it. For contributors. Status: Experimental, since v0.9.0; what was seen of it: [VERIFICATION](../VERIFICATION.md#cameras).
 
 ## What it is for whoever builds
 

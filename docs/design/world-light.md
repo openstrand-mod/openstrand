@@ -1,6 +1,6 @@
 # The light of a job
 
-A job that plays at night, in the red of an alarm, in the gold of an evening, and lamps that shine in it: how it is made, and what is known about it. For contributors. Status: In development, not in a release. Seen in the running game 2026-12-25.
+A job that plays at night, in the red of an alarm, in the gold of an evening, and lamps that shine in it: how it is made, and what is known about it. For contributors. Status: Experimental, since v0.9.0; what was seen of it: [VERIFICATION](../VERIFICATION.md#night). In v0.9.0 the lamps that stand in a job stayed dark; they shine from v0.10.0 on.
 
 ## What it is for the player
 

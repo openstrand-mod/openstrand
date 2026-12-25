@@ -1,6 +1,6 @@
 # The wild things
 
-Powers for Sam, parts for vehicles, places that pull another way, and games built on them. For contributors. Status: In development, not in a release. Nothing here counts for the story, and none of it is on unless a job or the
+Powers for Sam, parts for vehicles, places that pull another way, and games built on them. For contributors. Status: Experimental, since v0.8.0; what was seen of it: [VERIFICATION](../VERIFICATION.md#wild). Nothing here counts for the story, and none of it is on unless a job or the
 owner of a server turns it on.
 
 ## What it is for the player

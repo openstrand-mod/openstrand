@@ -333,12 +333,17 @@ def events():
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'unload')
 
 
+def zones(said):
+    """The match with one zone, set down in flight. By its name: which card is where under "Begin with" changes with every game that is added."""
+    ds(0, 'pad', 'key F6 250', 'wait 3000', 'press B 120', 'wait 300', 'key E 2500', 'wait 500'); live.require('flies', said(r'^STRANDBOX flying', 20))
+    ds(0, 'cmd', 'puppet.flycam', 'make', 'start:capture', str(X), str(Y), str(Z)); live.require('built', said(r'^STRANDBOX set minutes 10', 25)); time.sleep(1)
+
+
 def trial():
     until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2); goto(0, 0, 0); goto(1, -200, 0, 40); time.sleep(8); m = [len(log(s)) for s in (0, 1)]
     said = lambda rx, seconds, s=0: bool(until(lambda: re.search(rx, log(s)[m[s]:], re.M), seconds))
     ds(0, 'cmd', 'puppet.job', 'edit', 'new'); time.sleep(1); ds(0, 'cmd', 'puppet.job', 'edit', 'write', 'Ridge'); time.sleep(1)
-    ds(0, 'pad', 'key F6 250', 'wait 3000', 'press RIGHT 120', 'wait 200', 'press RIGHT 120', 'wait 300', 'press A 150', 'wait 600', 'key E 2500', 'look 0 -1 330', 'wait 1000', 'press A 150', 'wait 3000')
-    live.require('built', said(r'^STRANDBOX set minutes 10', 25))
+    zones(said)
     ds(0, 'pad', 'key P 120', 'wait 800', 'press RIGHT 120', 'wait 500'); time.sleep(2); live.pictures('trial-shelf'); ds(0, 'pad', 'press A 150', 'wait 800')
     live.require('sent', said(r'^STRANDBOX the draft is tried with others', 15)); live.require('at_its_start', said(r'^JOB state loaded -> ready', 40))
     live.require('other_is_asked', bool(until(lambda: 'and wants to try it' in state(1), 60, 5))); report['trial_ask'] = state(1); live.pictures('trial-ask')
@@ -448,7 +453,7 @@ def under():
     for _ in range(5):
         if 'shelf Right now' in state(1): break
         ds(1, 'cmd', 'puppet.job', 'find', 'key', 'pgup'); time.sleep(1)
-    live.require('it_is_listed', bool(until(lambda: '(Join)' in state(1), 40, 3))); report['under_state'] = state(1); live.pictures('under-list')
+    live.require('it_is_listed', bool(until(lambda: '(Join' in state(1), 40, 3))); report['under_state'] = state(1); live.pictures('under-list')
     ds(1, 'cmd', 'puppet.job', 'find', 'key', 'enter'); live.require('in_it_again', ran(2)); in_it('has_them_again')
     check('both_finished', bool(both(r'^JOB state running -> finished', 240, m))); report['under_ends'] = [re.findall(r'^JOB (?:result|Smoke match).*$', log(s)[m[s]:], re.M)[-3:] for s in (0, 1)]
 
@@ -486,9 +491,9 @@ def change():
 
 def late():
     m = begin('late', 'coop'); made = lambda s: len(re.findall(r'^SPAWNREG group \d+ mule ready in', log(s)[m[s]:], re.M))
-    goto(1, 0, -150); time.sleep(8); goto(0, 0, 185)
+    goto(1, 0, -150); time.sleep(8); goto(0, 0, 185, 62)   # (a hillside, 50 m above the start: any lower and he is put into it, and dies)
     live.require('there_for_s0', bool(until(lambda: made(0) == 1, 60))); live.require('told_but_far', bool(until(lambda: re.search(r'^JOB trap spawn .*not made here', log(1)[m[1]:], re.M), 20)))
-    time.sleep(20); check('none_while_far', made(1) == 0); goto(1, 4, 180)
+    time.sleep(20); check('none_while_far', made(1) == 0); goto(1, 4, 180, 62)
     check('there_once_near', bool(until(lambda: made(1) == 1, 60))); time.sleep(10); check('only_one', made(1) == 1 and made(0) == 1); live.pictures('late')
     report['late_lines'] = re.findall(r'^JOB trap spawn.*$', log(1)[m[1]:], re.M)
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
@@ -521,8 +526,7 @@ def publish():
     until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2); goto(0, 0, 0); time.sleep(8); m = [len(log(s)) for s in (0, 1)]
     said = lambda rx, seconds, s=0: bool(until(lambda: re.search(rx, log(s)[m[s]:], re.M), seconds))
     ds(0, 'cmd', 'puppet.job', 'edit', 'new'); time.sleep(1)
-    ds(0, 'pad', 'key F6 250', 'wait 3000', 'press RIGHT 120', 'wait 200', 'press RIGHT 120', 'wait 300', 'press A 150', 'wait 600', 'key E 2500', 'look 0 -1 330', 'wait 1000', 'press A 150', 'wait 3000')
-    live.require('built', said(r'^STRANDBOX set minutes 10', 25))
+    zones(said)
     ds(0, 'pad', 'key P 120', 'wait 800'); time.sleep(3); live.pictures('publish-shelf')
     ds(0, 'pad', 'press A 150', 'wait 800'); live.require('its_name_is_asked', said(r'^STRANDBOX writing: Name of the job', 10)); live.pictures('publish-name')
     os.environ['DS_REAL_KEYS'] = '1'
@@ -684,7 +688,7 @@ def arms():
 def night():
     """Dark for both, dawn for whoever gets there, and day again: each game has the light of its own player."""
     m = begin('night', 'coop'); check('night_for_both', bool(both(r'^LIGHT .*the job: night', 12, m))); check('its_lamps_shine', bool(both(r'^LAMP 5 shining', 20, [0, 0]))); time.sleep(3); live.pictures('night-both')
-    goto(1, 0, 60, 4); check('dawn_for_who_came', bool(until(lambda: re.search(r'^LIGHT .*the job: dawn', log(1)[m[1]:], re.M), 20)) and not re.search(r'^LIGHT .*the job: dawn', log(0)[m[0]:], re.M)); time.sleep(4); live.pictures('night-dawn')
+    stand(1, 0, 60); check('dawn_for_who_came', bool(until(lambda: re.search(r'^LIGHT .*the job: dawn', log(1)[m[1]:], re.M), 20)) and not re.search(r'^LIGHT .*the job: dawn', log(0)[m[0]:], re.M)); time.sleep(4); live.pictures('night-dawn')
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
     check('day_again', bool(both(r'^LIGHT stops 0 day 1 .*the run is over', 15, m)) and bool(both(r'^LAMP 0 shining', 15, m))); time.sleep(5); live.pictures('night-over')
     report['night'] = [re.findall(r'^(?:LIGHT|LAMP).*$', log(s)[m[s]:], re.M)[-10:] for s in (0, 1)]
@@ -970,12 +974,26 @@ def teams():
     check('the_mates_won', side(a, m[a])[1] >= 55 and side(foe, m[foe])[2] >= 55 and side(foe, m[foe])[1] == 0)
 
 
+def tidy():
+    """After a part that stopped in the middle: nobody flies or looks into a list, nothing is loaded, the pads are let go."""
+    if not live.alive(): raise SystemExit('a game is gone')
+    for s in ALL:
+        ds(s, 'cmd', 'puppet.job', 'abandon'); ds(s, 'cmd', 'puppet.job', 'edit', 'close'); ds(s, 'cmd', 'puppet.flycam', 'off')
+        if state(s).startswith('open'): ds(s, 'cmd', 'puppet.job', 'find', 'key', 'back')
+        ds(s, 'cmd', 'puppet.job', 'unload'); goto(s, 4 * s, 4 * s)
+    time.sleep(8)
+
+
 try:
     on = lambda rule, *parts: ('--policy-set', rule) if set(parts) & AS else ()
     live.setup(configure, (*on('hostile=on', 'shoot', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best'), *on('job_events=2', 'events'), *on('powers=on', 'powers')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, trikes=trikes, giant=giant, boss=boss, tar=tar, night=night, moves=moves, people=people, walkers=walkers, opening=opening, picks=picks, raid=raid, party=party, escort=escort, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
+    for part in PARTS:
+        try: dict(match=match, delivery=delivery, online=online, wild=wild, trikes=trikes, giant=giant, boss=boss, tar=tar, night=night, moves=moves, people=people, walkers=walkers, opening=opening, picks=picks, raid=raid, party=party, escort=escort, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
+        except RuntimeError as e:   # a check this part could not go on without (it counts as failed): the others are run all the same
+            report.setdefault('stopped', {})[part] = str(e); live.pictures('stopped-' + part); tidy()
+        for s in ALL: check(f'{part}_s{s}_lives', bool(until(lambda: re.findall(r'^VITALS known=1 dead=(\d)', log(s), re.M)[-1:] != ['1'], 40)))   # whoever lies dead spoils the next part
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False

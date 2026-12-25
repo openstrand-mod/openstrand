@@ -1,6 +1,6 @@
 # Shoot-outs
 
-Players who shoot each other in a match: two sides, a base each, weapons that lie there for everyone, and points for whoever knocks somebody out. For contributors. Status: In development, not in a release. Nobody can be hurt by another player outside a
+Players who shoot each other in a match: two sides, a base each, weapons that lie there for everyone, and points for whoever knocks somebody out. For contributors. Status: Experimental, since v0.9.0; what was seen of it: [VERIFICATION](../VERIFICATION.md#shootout). Nobody can be hurt by another player outside a
 job that says so, and nobody is in such a job without having been told first.
 
 ## What it is for the player

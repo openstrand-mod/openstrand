@@ -1815,6 +1815,10 @@ void Runner::objectives(const Sample& s,Out& out){
     // The stage: all its objectives, or one with "any".
     unsigned n=0;for(unsigned oi=0;oi<st.objectives.size();++oi)if(objectiveDone(stage_,oi))++n;
     if(st.any?n>0:n==st.objectives.size()){
+#ifndef MUTANT_JOB_LAST_UNSAID
+        // Goals are looked at in every step, triggers ten times a second: what hangs on the very thing that ends the run comes before the end, or it never would (live pq4: somebody was home, and one of two was not told).
+        if(stage_+1==job_.stages.size()&&triggerAt_!=s.ms){const unsigned at=stage_;triggerAt_=s.ms;triggers(s,out);if(state_!=State::Running||armedNow()||stage_!=at)return;}
+#endif
         send(EventKind::StageDone,uint16_t(stage_),out);++stage_;stageMs_=s.ms;
         std::fill(holdSince_.begin(),holdSince_.end(),0);std::fill(surviveSince_.begin(),surviveSince_.end(),0);
         if(stage_>=job_.stages.size()){end(State::Finished,"",s.ms,out);return;}

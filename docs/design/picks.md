@@ -1,6 +1,6 @@
 # Things to pick up
 
-Crystals to collect, and things that make whoever goes through them quicker, larger or unhurt for a while. For contributors. Status: In development, not in a release.
+Crystals to collect, and things that make whoever goes through them quicker, larger or unhurt for a while. For contributors. Status: Experimental, since v0.9.0; what was seen of it: [VERIFICATION](../VERIFICATION.md#pick-ups).
 
 ## What it is for whoever builds
 

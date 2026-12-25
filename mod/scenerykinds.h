@@ -32,15 +32,24 @@ inline Kind grown(Kind k,unsigned size){
     const double q=size/100.;const auto u=[&](uint16_t v){return uint16_t(std::clamp(std::lround(v*q),1L,65535L));};const auto s=[&](int16_t v){return int16_t(std::clamp(std::lround(v*q),-32767L,32767L));};
     k.w=u(k.w);k.d=u(k.d);k.h=u(k.h);k.x=s(k.x);k.y=s(k.y);k.up=s(k.up);k.scale=float(k.scale*q);return k;}
 inline bool is(const std::string& asset){return asset.rfind(Prefix,0)==0;}
-// By its asset name in a job, "scenery:ruin_buld_p005".
-inline const Kind* find(const std::string& asset){
+inline const Kind* named(std::string_view name){
     static const std::unordered_map<std::string_view,const Kind*> all=[]{std::unordered_map<std::string_view,const Kind*> m;for(auto& k:Kinds)m[k.name]=&k;return m;}();
-    if(!is(asset))return nullptr;
-    const auto i=all.find(std::string_view(asset).substr(std::string_view(Prefix).size()));return i==all.end()?nullptr:i->second;}
+    const auto i=all.find(name);return i==all.end()?nullptr:i->second;}
+// By its asset name in a job, "scenery:ruin_buld_p005".
+inline const Kind* find(const std::string& asset){return is(asset)?named(std::string_view(asset).substr(std::string_view(Prefix).size())):nullptr;}
 inline std::string asset(const Kind& k){return std::string(Prefix)+k.name;}
-inline const Family& familyOf(const Kind& k){const size_t at=size_t(&k-Kinds);for(auto& f:Families)if(at>=f.first&&at<size_t(f.first)+f.count)return f;return Families[0];}
+// Which line of the table a piece is. What stands in a job is a copy of its line, at its own size (grown): the name says which one, not where the copy lies
+// (live 2026-12-26: no lamp of a job was taken for a lamp, and all of them stayed dark).
+inline size_t lineOf(const Kind& k){
+#ifdef MUTANT_SCENERY_COPY_LOST
+    return size_t(&k-Kinds);
+#else
+    const Kind* own=named(k.name);return own?size_t(own-Kinds):0;
+#endif
+}
+inline const Family& familyOf(const Kind& k){const size_t at=lineOf(k);for(auto& f:Families)if(at>=f.first&&at<size_t(f.first)+f.count)return f;return Families[0];}
 inline const Family* family(const std::string& id){for(auto& f:Families)if(id==f.id)return &f;return nullptr;}
-inline size_t lookOf(const Kind& k){return size_t(&k-Kinds)-familyOf(k).first;}       // which of its card's, from 0
+inline size_t lookOf(const Kind& k){return lineOf(k)-familyOf(k).first;}             // which of its card's, from 0
 // The file's Location, as the game names it.
 inline std::string location(const Kind& k){
     if(k.file)return std::string("ds/models/")+k.file;

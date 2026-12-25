@@ -41,7 +41,11 @@ int main(){
         {const auto* tube=scenerykinds::find("scenery:mnmd_lght_p014");CHECK(tube&&lk::lights(*tube,"")[0].rgb==lk::colour("white")->rgb&&lk::lights(*tube,"warm")[0].rgb==lk::Colours[0].rgb&&lk::lights(*tube,"a-colour-to-come")[0].rgb==lk::colour("white")->rgb);}   // its glass glows white
         CHECK(lk::lights(*mast,"off").empty()&&lk::lights(*ruin,"").empty()&&lk::lights(*ruin,"off").empty());                   // a ruin is dark until the job says so
         const auto r=lk::lights(*ruin,"blue");CHECK(r.size()==1&&r[0].reach>=6&&r[0].reach<=60&&r[0].at[2]>0&&r[0].at[2]<=3.1&&lk::lights(*ruin,"a-colour-to-come").size()==1);
-        for(auto& k:scenerykinds::Kinds)for(auto& l:lk::lights(k,"warm")){Lamp q{l.at,l.rgb,l.strength,l.reach};if(!sound(q)){CHECK(false);break;}}}
+        for(auto& k:scenerykinds::Kinds)for(auto& l:lk::lights(k,"warm")){Lamp q{l.at,l.rgb,l.strength,l.reach};if(!sound(q)){CHECK(false);break;}}
+        // What stands in a job is a copy of its line in the table: every piece of it is what the line is, a lamp too.
+        size_t other=0,lamps=0;for(auto& k:scenerykinds::Kinds){const auto copy=scenerykinds::grown(k,scenerykinds::SizeOwn);const auto x=lk::lights(k,""),y=lk::lights(copy,"");lamps+=!y.empty();
+            other+=scenerykinds::lineOf(copy)!=size_t(&k-scenerykinds::Kinds)||&scenerykinds::familyOf(copy)!=&scenerykinds::familyOf(k)||scenerykinds::lookOf(copy)!=scenerykinds::lookOf(k)||x.size()!=y.size()||&lk::own(copy)!=&lk::own(k);}
+        CHECK(other==0&&lamps>=20&&lk::lights(scenerykinds::grown(*two,100),"").size()==2&&lk::lights(scenerykinds::grown(*one,100),"red")[0].at==a[0].at);}
     if(failures)return 1;
     std::puts("PASS: lamps, as many as are wanted");return 0;
 }

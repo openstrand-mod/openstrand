@@ -2009,6 +2009,14 @@ void walkers(){
             Out o;r[0].welcome(o);CHECK(o.send.size()==1&&o.send[0].kind==EventKind::Lead&&o.send[0].arg>>7==5);late.remote(o.send[0],y);CHECK(late.walked("p3")>=9900&&late.walked("p3")<12200&&late.leader("p3")==31u);const auto was=r[1].setOut("p3");Out z;r[1].remote(o.send[0],z);CHECK(r[1].setOut("p3")==was);Out n;r[1].welcome(n);CHECK(n.send.empty());}
         arrive(0,"p3");arrive(0,"p3");step(3);CHECK(std::count(heard[0].begin(),heard[0].end(),std::string("There it is."))==1&&r[0].state()==State::Finished);CHECK(std::count(heard[0].begin(),heard[0].end(),std::string("Once."))==1&&!std::count(heard[1].begin(),heard[1].end(),std::string("Once.")));CHECK(coop?r[1].state()==State::Finished&&std::count(heard[1].begin(),heard[1].end(),std::string("There it is."))==1:r[1].state()==State::Running);
         lead(0,"p1",true);arrive(0,"nobody");}
+    // What is said of the very thing a job ends with is heard, however it falls between two looks at the triggers (live pq4: one of two never heard that they were home).
+    {const auto home=must(with(R"([{"bring":"p1","to":"finish"},{"bring":"p3","to":"c1"}])",R"([{"bring":"p3","to":"c1"}])"));
+     const auto told=must(replaceOnce(with(R"([{"bring":"p1","to":"finish"},{"bring":"p3","to":"c1"}])",R"([{"reach":["c1"]}])"),R"({"id":"t1","when":{"arrived":"p3"})",R"({"id":"t1","when":{"checkpoint":"c1"})"));
+     for(const Mode mode:{Mode::Coop,Mode::Race})for(const bool person:{true,false})for(uint64_t late:{10u,30u,70u,99u,100u}){Runner r(person?home:told,31,mode);r.hold(500,77);std::vector<std::string> heard;uint64_t ms=1000;double x=0,z=0;
+        const auto feed=[&]{Sample s;s.ms=ms;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={x,10,z};Out o;r.feed(s,o);for(auto& n:o.notes)heard.push_back(n.text);};
+        const auto said=[&]{return std::count(heard.begin(),heard.end(),std::string("There it is."));};
+        for(int i=0;i<6;++i){feed();ms+=100;}Out o;r.talked("p3",0,o);for(int i=0;i<150;++i){x=60*i/149.;z=30*i/149.;feed();ms+=100;}CHECK(r.state()==State::Running&&!said());
+        ms+=late-100;if(person){Out a;r.arrived("p3",a);}else z=33;feed();CHECK(r.state()==State::Finished&&said()==1);ms+=100;feed();CHECK(said()==1);}}
 }
 // A guide (strolls.h Guide): the time of their way stands still while they wait; the others hear of it when it adds up, and who comes later has them where they are. And a light with them.
 void guides(){
