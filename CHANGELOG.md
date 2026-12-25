@@ -35,7 +35,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 
 ### New: people in your jobs
 
-- **Somebody to talk to.** Preppers, porters, doctors, soldiers and the people of the story stand, sit, lean or wave where you put them, turn their head to whoever comes near and call out to them. You write what they say, and up to three answers.
+- **Somebody to talk to.** Preppers, porters, doctors, soldiers and the people of the story stand, sit, lean or wave where you put them, turn their head to whoever comes near and call out to them. You write what they say, and up to three answers. With enemies close by they duck, and near a BT they hold a hand over their mouth.
   [How to use them](docs/players/strandbox.md#people).
 - **The answer decides.** Enemies, gates, the light, a song or the end of the job can follow from having heard somebody out, or from one answer.
 - **A favour** is a new ready job: somebody sits by a broken truck and needs help, and there are two ways to do it.

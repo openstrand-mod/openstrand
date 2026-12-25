@@ -199,7 +199,7 @@ Somebody who stands there, calls out to you, says what happened and asks you som
 
 Whoever plays walks up to them and presses **J** (Y on a controller): the picture goes to whoever speaks, and the answers stand under the words. In a convoy it is enough that one of you talks to them, and all of you get what follows; in a race everyone does it for themselves.
 
-**A favour** on the shelf **Begin with** is a whole job of this kind, with two ways through it. Nobody can hurt the people of a job, and enemies pay no attention to them.
+**A favour** on the shelf **Begin with** is a whole job of this kind, with two ways through it. Nobody can hurt the people of a job, and enemies pay no attention to them. They are afraid all the same: with enemies close by they duck with their hands over their head, all but guards and soldiers, and near a BT they crouch and hold a hand over their mouth.
 
 #### People who walk
 

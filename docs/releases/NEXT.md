@@ -24,7 +24,7 @@ keys are kept. Everyone in a group needs this version, and a server of your own 
 
 All of it is built with **F6**. For each there is a ready job in the catalogue under **Begin with**: choose one, press **Ctrl** and **Enter**, and you are in it.
 
-- **Somebody to talk to.** Preppers, porters, soldiers and the people of the story stand, sit or wave where you put them, turn to whoever comes and call out. You write what they say, and up to three answers. Enemies, a gate or the end of the job can depend on the answer. Ready job: **A favour**.
+- **Somebody to talk to.** Preppers, porters, soldiers and the people of the story stand, sit or wave where you put them, turn to whoever comes and call out. You write what they say, and up to three answers. Enemies, a gate or the end of the job can depend on the answer. When enemies come close they duck, and near a BT they hold a hand over their mouth. Ready job: **A favour**.
 - **People who walk.** They stroll about, walk a route you draw, or come along with whoever talked to them: guides who lead the way with a lantern and wait for you, and people you bring home. The job can be done only once they are there. Ready jobs: **Bring them home** and **Follow the light**.
 - **Scenes like in a film.** Place a camera where you fly, and everybody sees what you saw: the camp before one goes in, a gate that opens far away, the boss as it comes. With words under it, seven ways to move and three lenses. A job can have an opening too.
 - **Night.** Dawn, evening, a blue night, pitch dark, the red of an alarm, frost. Street lamps and floodlights light what stands near them, and any ruin can glow from within. Ready job: **Night delivery**.

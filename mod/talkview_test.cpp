@@ -33,6 +33,12 @@ int main(){
         const auto wall=[](const Vec3&,const Vec3& to){return to[0]>-.2;};const auto v=shot({0,0,1.6},{0,2,1.6},1.6,wall);CHECK(v&&v->at[0]>-.2);
         const auto near=[](const Vec3& a,const Vec3& b){return std::hypot(a[0]-b[0],a[1]-b[1])<1.7;};const auto w=shot({0,0,1.6},{0,2,1.6},1.6,near);CHECK(w&&std::hypot(w->at[0],w->at[1])<1.7);
         CHECK(!shot({0,0,1.6},{0,2,1.6},1.6,[](const Vec3&,const Vec3&){return false;}));}
+    // Somebody who sits behind a ledge all around: over it, so that more than the eyes is seen; under a ceiling from closer by, and as well as it can be where neither helps.
+    {   double ceiling=9,ledge=.7;const auto rock=[&](const Vec3& a,const Vec3& b){const double d=std::hypot(b[0],b[1]),u=d>.7?.7/d:1;return (d<=.7||a[2]+(b[2]-a[2])*u>ledge)&&b[2]<ceiling;};
+        const Vec3 face{0,0,.75},his{0,2,1.62},chest{0,0,.45};const auto apart=[](const flycam::View& v){return std::hypot(v.at[0],v.at[1]);};
+        const auto flat=shot(face,his,.75,open),over=shot(face,his,.75,rock);CHECK(flat&&over&&flat->at[2]<1.1&&over->at[2]>1.2&&over->pitch>flat->pitch&&!rock(chest,flat->at)&&rock(chest,over->at)&&apart(*over)>2);
+        ceiling=1.1;const auto low=shot(face,his,.75,rock);CHECK(low&&low->at[2]<1.1&&rock(chest,low->at)&&apart(*low)<1.3);
+        ledge=.74;ceiling=1;const auto eyes=shot(face,his,.75,rock);CHECK(eyes&&!rock(chest,eyes->at)&&rock(face,eyes->at));}
     {   const auto v=*shot({0,0,1.6},{0,2,1.6},1.6,open);const auto d=drift(v,{0,0,1.6},20000);const double a=std::hypot(v.at[0],v.at[1]),b=std::hypot(d.at[0],d.at[1]);CHECK(b<a&&b>a*.9);
         const auto l=lens(70,0,2),m=lens(70,1,2);CHECK(l.across==70&&l.softFar==0&&std::fabs(m.across-Across)<1e-4&&m.softFar==1&&m.nearSharp<2&&m.farSharp>2&&m.farFuzzy>m.farSharp);}
     if(failures)return 1;

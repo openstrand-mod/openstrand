@@ -38,7 +38,8 @@ private:
 constexpr double Metres=2.05,CloseMetres=1.15,Across=42;         // from the face; at least; the lens, degrees
 constexpr uint64_t InMs=750,OutMs=600,NodMs=650;                 // to its place, back again, and how long it stays after an answer
 using Free=std::function<bool(const Vec3& from,const Vec3& to)>;   // nothing solid between them
-// Where it stands: beside the line from the face to his head, so that he is not in the way; higher for somebody who sits or lies.
+// Where it stands: beside the line from the face to his head, so that he is not in the way; higher for somebody who sits or lies, and
+// where something in front of them would hide all but their eyes.
 // `high`: the face over the ground they are on. nullopt: there is no room for it.
 std::optional<flycam::View> shot(const Vec3& face,const Vec3& his,double high,const Free&);
 // The same `ms` later: slowly nearer.

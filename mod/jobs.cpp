@@ -2091,7 +2091,7 @@ std::optional<std::pair<std::string,Point>> Runner::target(unsigned* which) cons
         case ObjectiveKind::Talk:if(const auto* p=personOf(job_,o.to))return std::make_pair(callName(*p),folkAt(*p));
             break;
         case ObjectiveKind::Bring:if(const auto* p=personOf(job_,o.to)){Point at;unsigned radius=0;   // to them, until they are on the way; then to where they have to get
-            if(!setOut(o.to)||(p->walks.as=="along"&&!leader(o.to)))return std::make_pair(callName(*p),folkAt(*p));   // (or where they were left)
+            if(toFetch(*p))return std::make_pair(callName(*p),folkAt(*p));   // (or where they were left)
             if(placeOf(job_,o.area,at,radius)){std::string name=o.area=="finish"?std::string("Finish"):o.area;for(auto& c:job_.checkpoints)if(c.id==o.area&&!c.name.empty())name=c.name;return std::make_pair(name,at);}}
             break;
         case ObjectiveKind::Collect:return std::nullopt;   // to be found: how far the nearest is, not where (objectiveLine)
@@ -2103,6 +2103,11 @@ std::optional<std::pair<std::string,Point>> Runner::target(unsigned* which) cons
     if(job_.finish)return std::make_pair(std::string("Finish"),job_.finish->at);
     return std::nullopt;
 }
+bool Runner::toFetch(const Object& p) const {return !setOut(p.id)||(p.walks.as=="along"&&!leader(p.id));}
+const Object* Runner::seeks() const {
+    unsigned which=~0u;if(!target(&which)||which==~0u)return nullptr;
+    const auto& o=job_.stages[stage_].objectives[which];if(o.kind!=ObjectiveKind::Talk&&o.kind!=ObjectiveKind::Bring)return nullptr;
+    const auto* p=personOf(job_,o.to);return p&&(o.kind==ObjectiveKind::Talk||toFetch(*p))?p:nullptr;}
 std::string Runner::objectiveLine(const Point& here) const {
     unsigned which=~0u;const auto t=target(&which);
     if(state_==State::Suspended)return arena_.trigger==StoryTrigger&&arena_.step==1?std::string("To the private room..."):arena_.trigger==StoryTrigger?std::string("Beat the boss."):std::string("Trap: beat the boss.");
@@ -2136,7 +2141,7 @@ std::string Runner::objectiveLine(const Point& here) const {
     if(t->first=="Enemies")return "Beat the enemies: "+metres(d);
     if(stage_<job_.stages.size()&&which<job_.stages[stage_].objectives.size()){const auto& o=job_.stages[stage_].objectives[which];
         if(o.kind==ObjectiveKind::Talk)return "Talk to "+t->first+": "+metres(d);
-        if(o.kind==ObjectiveKind::Bring)if(const auto* p=personOf(job_,o.to))return t->first==callName(*p)?(setOut(o.to)?"Fetch ":"Talk to ")+t->first+": "+metres(d):"Bring "+callName(*p)+" to "+(o.area=="finish"?std::string("the finish"):t->first)+": "+metres(d);
+        if(o.kind==ObjectiveKind::Bring)if(const auto* p=personOf(job_,o.to))return toFetch(*p)?(setOut(o.to)?"Fetch ":"Talk to ")+t->first+": "+metres(d):"Bring "+callName(*p)+" to "+(o.area=="finish"?std::string("the finish"):t->first)+": "+metres(d);
         if(o.kind==ObjectiveKind::Deliver)return "Deliver "+std::to_string(o.cases)+(o.cases==1?" case to ":" cases to ")+t->first+": "+metres(d);
         if(o.kind==ObjectiveKind::Hold)return "Hold "+t->first+": "+metres(d);
         if(o.kind==ObjectiveKind::Survive)return "Survive";}

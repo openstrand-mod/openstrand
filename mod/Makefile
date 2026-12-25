@@ -2644,7 +2644,7 @@ worldlight-test: build/worldlight-test
 test: worldlight-test
 # How people of a job stand and gesture (acting.h, docs/design/people.md).
 ACTING_SRC = acting_test.cpp acting.cpp
-ACTING_MUTANTS = ACTING_STIFF ACTING_FEET_SLIDE ACTING_LOOKS_BEHIND ACTING_TWO_RIGHT_HANDS
+ACTING_MUTANTS = ACTING_STIFF ACTING_FEET_SLIDE ACTING_LOOKS_BEHIND ACTING_TWO_RIGHT_HANDS ACTING_STANDS_TALL
 build/acting-test: $(ACTING_SRC) acting.h personkinds.h charfit.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(ACTING_SRC) -o $@
 acting-test: build/acting-test
@@ -2673,7 +2673,7 @@ strolls-test: build/strolls-test
 test: strolls-test
 # A conversation with one of them: what is written when, the answers, where the camera stands (talkview.h).
 TALKVIEW_SRC = talkview_test.cpp talkview.cpp flycam.cpp
-TALKVIEW_MUTANTS = TALKVIEW_DEAF TALKVIEW_HURRY TALKVIEW_IN_THE_WAY
+TALKVIEW_MUTANTS = TALKVIEW_DEAF TALKVIEW_HURRY TALKVIEW_IN_THE_WAY TALKVIEW_BEHIND_A_ROCK
 build/talkview-test: $(TALKVIEW_SRC) talkview.h flycam.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(TALKVIEW_SRC) -o $@
 talkview-test: build/talkview-test

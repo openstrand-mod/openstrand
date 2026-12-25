@@ -27,6 +27,7 @@ These bodies have no movements of their own, and none of the game's may be in th
 - On top of it everybody breathes, shifts their weight and moves their head a little, each in their own time (`seed`).
 - **They look at you:** eyes, then neck, then a little of the back, no further than a neck goes, no quicker than a head turns. Not at somebody behind them.
 - While they speak to you they use their hands.
+- **They are afraid** (`Runtime::peopleFears`, `Gait::duck`): with an enemy who is up within 13 m, or a boss within 45 m, they go down on bent knees with their hands on their head; with a BT within 11 m they crouch and hold a hand over their mouth. Whoever walks goes on in a crouch, whoever sits or kneels stays as they are and moves only their arms. Their eyes are on what they are afraid of. Soldiers, Demens, Cliff and Higgs do not mind, guards only BTs (`personkinds::brave`). Every game decides it by what it sees: it is about how they stand, never where. To talk they come up.
 
 A pose is about thirty numbers in `ask()`. A new one is a new line in `personkinds.h` and a new case there.
 
@@ -34,7 +35,7 @@ A pose is about thirty numbers in `ask()`. A new one is a new line in `personkin
 
 The nearest one who has something to say, within 2.6 m. The rules are in `mod/talkview.h` (pure):
 
-- **The camera** of the mod's own (the one of the flights, `flycam.h`) goes in three quarters of a second from the game's view to a place beside the line from the face to Sam's head: about 2 m away, never with him in between or with something solid before it, higher for somebody who sits or lies. It has a longer lens (42 degrees across) and the ground far behind the face is not sharp
+- **The camera** of the mod's own (the one of the flights, `flycam.h`) goes in three quarters of a second from the game's view to a place beside the line from the face to Sam's head: about 2 m away, never with him in between or with something solid before it, higher for somebody who sits or lies, and over a rock or a crate that would hide all but their eyes. It has a longer lens (42 degrees across) and the ground far behind the face is not sharp
   (`CameraEntity` FOV and its near and far distances, written to the mod's own camera only). While they speak it comes a little nearer. If there is no room for it, or the overlay does not draw, the game's own dialogue (`mod/dialog.h`) is used instead.
 - **The words** are written 46 letters a second (19 of Japanese, Chinese or Korean), with a short rest after a comma and a longer one after a sentence. The key writes all of it at once, and again goes on. The answers appear when the question is there.
 - **Keys:** Enter, Space, the talk key, the left mouse button or A go on and answer; Up and Down or the stick choose, 1 to 3 answer at once; Esc, Backspace, the right button or B walk away, which is no answer. Meanwhile the game hears none of them, and Sam stands still.

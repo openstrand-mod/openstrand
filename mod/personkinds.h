@@ -35,6 +35,10 @@ inline constexpr Folk Folks[]={
     {"cliff","Cliff","A soldier who is looking for somebody.","cliff cliff_fbk cliff_vietnam cliff_tar"},{"higgs","Higgs","The man in the golden mask.","higgs higgs_porter higgs_tar higgs_amelie"}};
 inline std::vector<std::string> bodies(const Folk& f){std::vector<std::string> v;std::string s=f.keys;for(size_t at=0;at<s.size();){const size_t e=std::min(s.find(' ',at),s.size());v.push_back(std::string(Prefix)+s.substr(at,e-at));at=e+1;}return v;}
 inline const Folk* folk(const std::string& asset){for(auto& f:Folks)for(auto& b:bodies(f))if(b==asset)return &f;return nullptr;}   // of whom that body is one
+// Who does not duck when enemies are near: those who fight themselves. `dead`: BTs, whom everybody else is afraid of.
+inline bool brave(const std::string& asset,bool dead){
+    const auto* f=folk(asset);const std::string id=f?f->id:"";if(id=="terrorist"||id=="trooper"||id=="cliff"||id=="higgs")return true;
+    return !dead&&(id=="security"||key(asset).rfind("sam_mule",0)==0);}
 constexpr size_t PeopleMax=40,LinesMax=8,LineMax=240,AnswersMax=3,AnswerMax=48,CallMax=60;     // in a job; what one says, one after another; what one can say back; what they call out to whoever comes near
 constexpr unsigned There=unsigned(AnswersMax)+1;                                            // beside their answers, for what follows: once they have come to where the job wants them, or to the end of their way
 constexpr double TalkMetres=2.6,CallMetres=14;                                             // so near one can talk to them; so near they call

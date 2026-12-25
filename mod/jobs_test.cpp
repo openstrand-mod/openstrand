@@ -1852,7 +1852,7 @@ void people(){namespace personkinds=mod::personkinds;
         auto step=[&](int n){for(int i=0;i<n;++i){ms+=100;std::vector<Out> o(2);for(int k=0;k<2;++k){Sample s;s.ms=ms;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={0,10,0};r[size_t(k)].feed(s,o[size_t(k)]);}
             for(int k=0;k<2;++k){for(auto& e:o[size_t(k)].send){Out x;r[size_t(1-k)].remote(e,x);r[size_t(1-k)].remote(e,x);for(auto& n:x.notes)heard[1-k].push_back(n.text);}for(auto& n:o[size_t(k)].notes)heard[k].push_back(n.text);}}};
         auto talk=[&](int k,const char* who,unsigned a){Out o;r[size_t(k)].talked(who,a,o);for(auto& e:o.send){Out x;r[size_t(1-k)].remote(e,x);}step(3);};auto times=[&](int k,const char* t){return std::count(heard[k].begin(),heard[k].end(),std::string(t));};
-        step(5);CHECK(r[0].target()&&r[0].target()->first=="Old Marta"&&r[0].objectiveLine({0,10,0})=="Talk to Old Marta: 3 m"&&!r[0].heardOut("p1"));
+        step(5);CHECK(r[0].target()&&r[0].target()->first=="Old Marta"&&r[0].objectiveLine({0,10,0})=="Talk to Old Marta: 3 m"&&r[0].seeks()&&r[0].seeks()->id=="p1"&&!r[0].heardOut("p1"));
         talk(0,"p1",2);CHECK(r[0].heardOut("p1")&&times(0,"Not today, then.")==1&&times(0,"Heard.")==1&&times(0,"Off you go.")==0);CHECK(r[1].heardOut("p1")==(mode==Mode::Coop));
         CHECK(r[0].target()->first!="Old Marta"&&(r[1].target()->first=="Old Marta")==(mode==Mode::Race));
         step(110);talk(0,"p1",2);CHECK(times(0,"Not today, then.")==2&&times(0,"Heard.")==1);talk(0,"p1",1);CHECK(times(0,"Off you go.")==1);talk(0,"nobody",1);talk(0,"p2",0);CHECK(times(0,"Heard.")==1);
@@ -1920,12 +1920,12 @@ void walkers(){
         const auto step=[&](int n){for(int i=0;i<n;++i){ms+=100;std::vector<Out> o(2);for(int k=0;k<2;++k){Sample s;s.ms=ms;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={x[k],10,0};r[size_t(k)].feed(s,o[size_t(k)]);}for(int k=0;k<2;++k)pass(k,o[size_t(k)]);}};
         const auto talk=[&](int k,const char* who,unsigned a){Out o;r[size_t(k)].talked(who,a,o);pass(k,o);};const auto lead=[&](int k,const char* who,bool comes){Out o;r[size_t(k)].lead(who,comes,o);pass(k,o);};const auto arrive=[&](int k,const char* who){Out o;r[size_t(k)].arrived(who,o);pass(k,o);};
         CHECK(!r[0].setOut("p2"));step(5);const auto began=r[0].setOut("p2");CHECK(began>0&&began<=ms&&!r[0].setOut("p1")&&!r[0].setOut("p3")&&!r[0].setOut("p9")&&!r[0].leader("p1"));
-        CHECK(r[0].target()->first=="Old Marta"&&r[0].objectiveLine({0,10,0})=="Talk to Old Marta: 3 m");
+        CHECK(r[0].target()->first=="Old Marta"&&r[0].seeks()&&r[0].seeks()->id=="p1"&&r[0].objectiveLine({0,10,0})=="Talk to Old Marta: 3 m");
         // The wrong answer, and nobody goes; the right one, and he leads them, for everybody in the convoy.
         talk(0,"p1",2);step(2);CHECK(!r[0].setOut("p1"));lead(0,"p1",true);CHECK(!r[0].setOut("p1"));talk(0,"p1",1);step(2);CHECK(r[0].setOut("p1")==ms-200&&r[0].leader("p1")==31&&!r[0].waits("p1")&&(r[1].leader("p1")==31)==coop&&(r[1].setOut("p1")>0)==coop);
-        CHECK(r[0].target()->first=="Finish"&&r[0].objectiveLine({0,10,0})=="Bring Old Marta to the finish: 200 m");
+        CHECK(r[0].target()->first=="Finish"&&!r[0].seeks()&&r[0].objectiveLine({0,10,0})=="Bring Old Marta to the finish: 200 m");
         // Told to wait they are to be fetched where they are by now; the other one takes them on.
-        r[0].whereabouts("p1",{40,10,0});lead(0,"p1",false);step(1);CHECK(!r[0].leader("p1")&&r[0].waits("p1")&&r[1].waits("p1")==coop&&r[0].objectiveLine({0,10,0})=="Fetch Old Marta: 40 m"&&r[0].setOut("p1")==ms-300);
+        r[0].whereabouts("p1",{40,10,0});lead(0,"p1",false);step(1);CHECK(!r[0].leader("p1")&&r[0].waits("p1")&&r[1].waits("p1")==coop&&r[0].objectiveLine({0,10,0})=="Fetch Old Marta: 40 m"&&r[0].seeks()&&r[0].seeks()->id=="p1"&&r[0].setOut("p1")==ms-300);
         if(coop){lead(1,"p1",true);CHECK(r[0].leader("p1")==32&&r[1].leader("p1")==32&&!r[0].waits("p1"));}else{lead(0,"p1",true);CHECK(r[0].leader("p1")==31&&!r[1].leader("p1"));talk(1,"p1",1);CHECK(r[1].leader("p1")==32&&r[0].leader("p1")==31);}
         // Home. Then the guide: heard out they go, to the gate; what follows is told once.
         arrive(0,"p1");step(3);CHECK(r[0].hasArrived("p1")&&r[1].hasArrived("p1")==coop&&r[0].state()==State::Running&&r[0].target()->first=="Guide");talk(0,"p3",0);step(100);const auto off=r[0].setOut("p3");CHECK(off&&off==ms-10000&&r[0].leader("p3")==31&&r[0].objectiveLine({0,10,0}).rfind("Bring Guide to The gate: ",0)==0);

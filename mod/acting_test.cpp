@@ -57,5 +57,15 @@ int main(){
     CHECK(rises(personkinds::Pose::Stand)==0&&rises(personkinds::Pose::Folded)==0);
     // Feet that step while the rest of them stands: they are where the walker has them, and the arms stay as the pose has them.
     {Gait g;g.steps=1;g.foot[0].ankle={-.2,.15,.085};g.foot[1].ankle={.05,-.1,.12};const auto a=place(b,act(b,personkinds::Pose::Folded,3,7,{},0,&g)).at,s=place(b,act(b,personkinds::Pose::Folded,3,7)).at;double feet=0,hands=0;for(int i=0;i<2;++i){double least=9;const V3 want{g.foot[i].ankle[0]*(i?-1:1),g.foot[i].ankle[1],g.foot[i].ankle[2]};for(unsigned j=1;j<Joints;++j)least=std::min(least,dist(a[j],want));feet=std::max(feet,least);}for(unsigned j=1;j<Joints;++j)if(s[j][2]>1.1)hands=std::max(hands,std::hypot(a[j][0]-s[j][0],a[j][1]-s[j][1]));CHECK(feet<.03&&hands<.12);}
+    // Enemies are near: lower by a good deal, the hands on top of the head, the face as it looked; with BTs a hand before the mouth, also of somebody who sits. The feet stay on the ground, and on the way they go on walking.
+    for(const P pose:{P::Stand,P::Folded,P::Cheer,P::Sit,P::Kneel})for(const bool quiet:{false,true}){
+        Gait g;g.up=0;const bool low=rises(pose)>0;const auto was=place(b,act(b,pose,3,7,{},0,&g));g.duck=1;g.quiet=quiet;const auto is=place(b,act(b,pose,3,7,{},0,&g));const V3 head=is.at[Head];
+        CHECK(low?head[2]<was.at[Head][2]+.01:head[2]<was.at[Head][2]-.25&&head[2]>.95);CHECK(is.at[RToe][2]>-.02&&is.at[LToe][2]>-.02&&is.at[RFoot][2]<.25&&is.at[LFoot][2]<.25&&is.axes[Head][1][2]>.93);
+        const V3 mouth{head[0],head[1]+.11,head[2]+.01};const auto middle=[&](unsigned wrist,unsigned finger){V3 m{};for(size_t i=0;i<3;++i)m[i]=(is.at[wrist][i]+is.at[finger][i])/2;return m;};
+        if(quiet)CHECK(dist(middle(RHand,16),mouth)<.07&&is.at[LHand][2]<head[2]-.25);else for(const auto& m:{middle(RHand,16),middle(LHand,45)})CHECK(m[2]>head[2]+.1&&std::hypot(m[0]-head[0],m[1]-head[1])<.16);}
+    {Gait g;g.go=1;g.speed=1.2;g.foot[0].ankle={-.1,.25,.085};g.foot[1].ankle={.1,-.3,.12};const auto was=place(b,act(b,P::Stand,3,7,{},0,&g)).at;g.duck=1;const auto is=place(b,act(b,P::Stand,3,7,{},0,&g)).at;
+     CHECK(is[Head][2]<was[Head][2]-.2&&dist(is[RFoot],was[RFoot])<.03&&dist(is[LFoot],was[LFoot])<.03&&is[RHand][2]<1.1);
+     const auto step=[&](double d){g.duck=d;return place(b,act(b,P::Stand,3,7,{},0,&g)).at;};double most=0;auto last=step(0);for(int i=1;i<=27;++i){const auto at=step(i/27.);for(unsigned j=1;j<Joints;++j)most=std::max(most,dist(at[j],last[j])*60);last=at;}CHECK(most<4);}
+    CHECK(personkinds::brave("person:demens",true)&&personkinds::brave("person:guard",false)&&!personkinds::brave("person:guard",true)&&!personkinds::brave("person:porter",false)&&personkinds::brave("person:sam_mule",false)&&!personkinds::brave("person:sam_wear",false));
     if(failures)return 1;
     std::puts("PASS: how people of a job stand, sit and gesture");return 0;}

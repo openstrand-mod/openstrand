@@ -40,19 +40,29 @@ Talk::End Talk::press(Key k,uint64_t now){
     return {true,true,answers_.empty()?0:chosen_+1};}
 std::optional<flycam::View> shot(const Vec3& face,const Vec3& his,double high,const Free& free){
     double x=his[0]-face[0],y=his[1]-face[1];double far=std::hypot(x,y);if(far<.05){x=0;y=1;far=1;}x/=far;y/=far;
-    const double up=std::clamp((1.5-high)*.35,.04,.6);
-    for(double metres:{Metres,1.6,CloseMetres})for(double side:{24.,-24.,40.,-40.,62.,-62.,85.,-85.}){
-        const double a=side*3.14159265358979/180,s=std::sin(a),c=std::cos(a);
+    const double up=std::clamp((1.5-high)*.35,.04,.6);const Vec3 chest{face[0],face[1],face[2]-std::clamp(high-.2,0.,.3)};
+    // The nicest first: as far as it likes to stand, little to the side of him, and no higher than it has to be.
+    struct Place { double cost,metres,side,lift; };std::vector<Place> all;
+    for(double metres:{Metres,1.6,CloseMetres})for(double lift:{0.,.35,.75})for(double side:{24.,-24.,40.,-40.,62.,-62.,85.,-85.})all.push_back({std::fabs(side)/85+lift*.9+(Metres-metres)*.8,metres,side,lift});
+    std::stable_sort(all.begin(),all.end(),[](const Place& a,const Place& b){return a.cost<b.cost;});
+    std::optional<flycam::View> least;
+    for(auto& p:all){
+        const double a=p.side*3.14159265358979/180,s=std::sin(a),c=std::cos(a),metres=p.metres;
         // He stands between, or the camera in his back: another side.
 #ifndef MUTANT_TALKVIEW_IN_THE_WAY
         if(far*std::cos(a)<metres+.45&&far*std::fabs(s)<std::min(.5,far*.85))continue;
 #endif
-        const Vec3 at{face[0]+(x*c-y*s)*metres,face[1]+(x*s+y*c)*metres,face[2]+up*metres/Metres};
+        const Vec3 at{face[0]+(x*c-y*s)*metres,face[1]+(x*s+y*c)*metres,face[2]+(up+p.lift)*metres/Metres};
         if(free&&(!free(face,at)||!free(face,{at[0],at[1],at[2]-.2})))continue;
         // The face a little over the middle and to the side he stands on.
         flycam::View v;v.at=at;const double dx=face[0]-at[0],dy=face[1]-at[1],dz=face[2]-.16*metres/Metres-at[2];
-        v.yaw=std::atan2(dx,dy)+(side>0?-1:1)*.05;v.pitch=std::atan2(-dz,std::hypot(dx,dy));return v;}
-    return std::nullopt;}
+        v.yaw=std::atan2(dx,dy)+(p.side>0?-1:1)*.05;v.pitch=std::atan2(-dz,std::hypot(dx,dy));
+        // Somebody who sits behind a rock: over it, not only their eyes above its edge (live wk6).
+#ifndef MUTANT_TALKVIEW_BEHIND_A_ROCK
+        if(free&&!free(chest,at)){if(!least)least=v;continue;}
+#endif
+        return v;}
+    return least;}
 flycam::View drift(const flycam::View& v,const Vec3& face,double ms){
     const double u=.07*(1-std::exp(-std::max(0.,ms)/7000));flycam::View o=v;for(size_t i=0;i<3;++i)o.at[i]+=(face[i]-v.at[i])*u;return o;}
 flycam::Lens lens(double from,double u,double metres){
