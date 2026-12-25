@@ -1160,7 +1160,7 @@ Runner::Runner(Job j,uint64_t self,Mode mode):doc_(j),job_(std::move(j)),digest_
     digest_=digestHex(job_);   // the mutant: the digest of the runner's copy, with the rules the mode added (live jb4)
 #endif
     episode_.assign(job_.restrictions.size(),0);broken_.assign(job_.restrictions.size(),false);
-    lastFired_.assign(job_.triggers.size(),0);movedOnce_.clear();walkers_.clear();folk_.clear();arrived_.clear();arrivedNow_.clear();arrivedHeard_.clear();condition_.assign(job_.triggers.size(),false);met_.assign(job_.triggers.size(),0);fallen_.clear();everIn_.assign(job_.triggers.size(),false);
+    lastFired_.assign(job_.triggers.size(),0);movedOnce_.clear();walkers_.clear();folk_.clear();arrived_.clear();arrivedNow_.clear();condition_.assign(job_.triggers.size(),false);met_.assign(job_.triggers.size(),0);fallen_.clear();everIn_.assign(job_.triggers.size(),false);
     areaIn_.assign(job_.areas.size(),false);holdSince_.assign(ObjectivesMax,0);surviveSince_.assign(ObjectivesMax,0);
     for(unsigned a=0;a<job_.areas.size();++a){
         const Area& r=job_.areas[a];double x0,x1,z0,z1;
@@ -1784,9 +1784,7 @@ void Runner::triggers(const Sample& s,Out& out){
         case WhenKind::Cleared:now=isBeaten(w);break;
         case WhenKind::Talk:for(auto& x:talkNow_)now|=int(x.first)==personIndex(job_,w.ref)&&(!w.answer||x.second==w.answer);break;
         case WhenKind::Picked:for(auto i:pickNow_)now|=int(i)==pickIndex(job_,w.ref);break;
-        case WhenKind::Arrived:for(auto i:arrivedNow_)now|=int(i)==personIndex(job_,w.ref);
-            if(g.who==Who::Each){for(auto i:arrivedHeard_)now|=int(i)==personIndex(job_,w.ref);}   // seen by another: what is for each is for him too, the rest that one tells
-            break;
+        case WhenKind::Arrived:for(auto i:arrivedNow_)now|=int(i)==personIndex(job_,w.ref);break;
         case WhenKind::Crystals:now=picks_.done(pickkinds::tint(w.ref),w.cases);break;
 #ifndef MUTANT_JOB_NEAR_ANYWHERE
         case WhenKind::Near:if(s.inWorld)for(auto& a:g.actions)if(a.kind==ActionKind::Spawn&&route::ground(a.at,s.at)<=double(w.metres))now=true;
@@ -1821,9 +1819,9 @@ void Runner::triggers(const Sample& s,Out& out){
 #endif
         }else if(lastFired_[t]&&s.ms<lastFired_[t]+uint64_t(g.every)*1000)continue;
         fire(t,out);
-        if(state_!=State::Running||armedNow()){talkNow_.clear();pickNow_.clear();arrivedNow_.clear();arrivedHeard_.clear();return;}
+        if(state_!=State::Running||armedNow()){talkNow_.clear();pickNow_.clear();arrivedNow_.clear();return;}
     }
-    talkNow_.clear();pickNow_.clear();arrivedNow_.clear();arrivedHeard_.clear();
+    talkNow_.clear();pickNow_.clear();arrivedNow_.clear();
 }
 bool Runner::heardOut(const std::string& id) const {const int n=personIndex(job_,id);return n>=0&&convoy_.talked(unsigned(n));}
 // Where a job sets back whoever falls: from A to B at once, and B is at the start or at a checkpoint he had already. A track of a run tells no more than that.
@@ -1988,7 +1986,11 @@ void Runner::remote(const TeamEvent& e,Out& out){
             const int64_t ago=int64_t(e.arg>>7)*2000,here=w.out?int64_t(walked(o->id)):-100000;
             if(std::llabs(here-ago)>4000){if(!w.since)w.since=std::max<uint64_t>(startMs_,1);w.paused=int64_t(lastMs_)-int64_t(w.since)-ago;}w.out=true;if(!w.with)w.with=e.player;return;}
         w.waits=!(e.arg&64u);if(!w.waits)w.with=e.player;w.out=true;return;}
-    if(e.kind==EventKind::Arrived){if(arrived_.insert(e.arg&63u).second&&state_==State::Running)arrivedHeard_.insert(e.arg&63u);return;}
+    if(e.kind==EventKind::Arrived){
+        if(!arrived_.insert(e.arg&63u).second||state_!=State::Running)return;
+        // Seen by another: what is for each is for him too, at once, for with their arrival the job may be over (live wm2: one of two heard the message); the rest that other one tells.
+        for(unsigned t=0;t<job_.triggers.size()&&state_==State::Running;++t){const auto& g=job_.triggers[t];if(g.who==Who::Each&&g.also.empty()&&g.when.kind==WhenKind::Arrived&&personIndex(job_,g.when.ref)==int(e.arg&63u)&&!(g.once&&convoy_.firedBy(t,self_)))fire(t,out);}
+        return;}
 #ifndef MUTANT_JOB_PICK_BEFORE
     if(e.kind==EventKind::Pick)for(auto& t:picks_.heard(e.player,e.seq,e.arg,lastMs_))out.picks.push_back(t);
 #endif

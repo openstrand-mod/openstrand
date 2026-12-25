@@ -729,24 +729,30 @@ def walkers():
 def picks():
     """Things to pick up (docs/design/picks.md): for both in a convoy, each their own in a race, for whoever is there in a match."""
     said = lambda s, rx, seconds, at0: until(lambda: re.search(rx, log(s)[at0:], re.M), seconds); marks = lambda: [len(log(s)) for s in (0, 1)]; has = lambda n, of, all_: rf'^PICKS he has {n} \(pick:\w+\), {of} of {all_} crystals'
-    other = lambda n, of, all_: rf'^PICKS player \d+ has {n} \(pick:\w+\), {of} of {all_} crystals'; clear = lambda: [goto(0, -14, -20), goto(1, -14, -24), time.sleep(5)]
-    m = begin('picks', 'coop'); clear(); at_ = marks(); goto(0, -10, -11); check('s0_takes_one', bool(said(0, has(0, 1, 4), 10, at_[0]))); check('gone_for_both', bool(said(1, other(0, 1, 4), 4, at_[1]))); time.sleep(3)
-    at_ = marks(); goto(1, -6.5, -11); check('s1_takes_one', bool(said(1, has(1, 2, 4), 10, at_[1])) and bool(said(0, other(1, 2, 4), 4, at_[0]))); time.sleep(3); look_at(1, X - 3, Y - 11, 'picks-lie', 7, 2)
-    at_ = marks(); goto(1, -10, -11); time.sleep(5); check('not_twice', not re.search(r'^PICKS he has 0 ', log(1)[at_[1]:], re.M)); goto(0, -3, -11)
+    other = lambda n, of, all_: rf'^PICKS player \d+ has {n} \(pick:\w+\), {of} of {all_} crystals'; at_now = {0: (0, 0), 1: (4, 4)}
+    def hop(s, *way):   # not in one jump: that would be fast travel in a race, and it would take whatever lies between
+        for x, y in way:
+            x0, y0 = at_now[s]; n = max(1, math.ceil(math.hypot(x - x0, y - y0) / 10))
+            for i in range(1, n + 1): goto(s, x0 + (x - x0) * i / n, y0 + (y - y0) * i / n); time.sleep(.7)
+            at_now[s] = (x, y)
+    clear = lambda: [at_now.update({0: (0, 0), 1: (4, 4)}), hop(0, (-20, 0), (-20, -20), (-14, -20)), hop(1, (4, 6), (-24, 6), (-24, -26), (-14, -26)), time.sleep(3)]
+    m = begin('picks', 'coop'); clear(); at_ = marks(); hop(0, (-10, -11)); check('s0_takes_one', bool(said(0, has(0, 1, 4), 10, at_[0]))); check('gone_for_both', bool(said(1, other(0, 1, 4), 4, at_[1]))); time.sleep(3)
+    at_ = marks(); hop(1, (-6.5, -11)); check('s1_takes_one', bool(said(1, has(1, 2, 4), 10, at_[1])) and bool(said(0, other(1, 2, 4), 4, at_[0]))); time.sleep(3); look_at(1, X - 3, Y - 11, 'picks-lie', 7, 2)
+    at_ = marks(); hop(1, (-10, -11)); time.sleep(5); check('not_twice', not re.search(r'^PICKS he has 0 ', log(1)[at_[1]:], re.M)); hop(0, (-3, -11))
     check('red_for_both', all(bool(said(s, r'^JOB All the red ones', 12, at_[s])) for s in (0, 1))); time.sleep(3)
-    at_ = marks(); goto(0, 7.5, -11); check('s0_is_a_giant', bool(said(0, r'^PICKS he has 5 \(pick:giant\)', 10, at_[0])) and bool(said(1, r'^JOB .* is a giant for 12 s', 5, at_[1]))); time.sleep(1.2); look_at(1, X + 7.5, Y - 11, 'picks-giant', 11, 2)
-    time.sleep(12); at_ = marks(); goto(1, .5, -11); check('picks_done_in_both', bool(both(r'^JOB state running -> finished', 15, m))); time.sleep(2); live.pictures('picks-done')
+    at_ = marks(); hop(0, (-3, -17), (7.5, -17), (7.5, -11)); check('s0_is_a_giant', bool(said(0, r'^PICKS he has 5 \(pick:giant\)', 10, at_[0])) and bool(said(1, r'^JOB .* is a giant for 12 s', 5, at_[1]))); time.sleep(1.2); look_at(1, X + 7.5, Y - 11, 'picks-giant', 11, 2)
+    time.sleep(12); at_ = marks(); hop(1, (.5, -11)); check('picks_done_in_both', bool(both(r'^JOB state running -> finished', 15, m))); time.sleep(2); live.pictures('picks-done')
     report['picks'] = [re.findall(r'^(?:PICKS|CUE|JOB (?:state|result|All|Visiting|Host|Big|Giant)).*$', log(s)[m[s]:], re.M)[-30:] for s in (0, 1)]
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
     # Each their own, but for one.
-    m = begin('picksrace', 'race'); clear(); at_ = marks(); goto(0, -10, -11); said(0, has(0, 1, 2), 10, at_[0]); goto(0, 4, -11); check('first_has_it', bool(said(0, r'^PICKS he has 2 \(pick:shield\)', 10, at_[0]))); time.sleep(3)
-    goto(1, 4, -11); time.sleep(6); check('second_has_not', not re.search(r'^PICKS he has 2 ', log(1)[at_[1]:], re.M)); goto(1, -10, -11); check('each_their_own', bool(said(1, has(0, 1, 2), 10, at_[1])))
-    goto(0, -3, -11); check('s0_done', bool(said(0, r'^JOB state running -> finished', 12, m[0]))); check('s1_goes_on', not re.search(r'^JOB state running -> finished', log(1)[m[1]:], re.M)); time.sleep(3); goto(1, -3, -11); check('s1_done', bool(said(1, r'^JOB state running -> finished', 12, m[1])))
+    m = begin('picksrace', 'race'); clear(); at_ = marks(); hop(0, (-10, -11)); said(0, has(0, 1, 2), 10, at_[0]); hop(0, (-10, -17), (4, -17), (4, -11)); check('first_has_it', bool(said(0, r'^PICKS he has 2 \(pick:shield\)', 10, at_[0]))); time.sleep(3)
+    hop(1, (4, -11)); time.sleep(6); check('second_has_not', not re.search(r'^PICKS he has 2 ', log(1)[at_[1]:], re.M)); hop(1, (4, -17), (-10, -17), (-10, -11)); check('each_their_own', bool(said(1, has(0, 1, 2), 10, at_[1])))
+    hop(0, (-3, -11)); check('s0_done', bool(said(0, r'^JOB state running -> finished', 12, m[0]))); check('s1_goes_on', not re.search(r'^JOB state running -> finished', log(1)[m[1]:], re.M)); time.sleep(3); hop(1, (-3, -11)); check('s1_done', bool(said(1, r'^JOB state running -> finished', 12, m[1])))
     report['picksrace'] = [re.findall(r'^(?:PICKS|JOB (?:state|result)).*$', log(s)[m[s]:], re.M)[-20:] for s in (0, 1)]
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
     # For their points.
-    m = begin('pickspoints', 'race'); clear(); goto(0, -10, -11); time.sleep(5); goto(1, -10, -11); time.sleep(1.5); a = [list(points(s, m[s])) for s in (0, 1)]; report['picks_points'] = [a]; check('points_to_the_taker', a == [[25, 0], [0, 25]])
-    check('back_again', bool(until(lambda: points(1, m[1])[0] == 25, 14))); goto(0, -3, -11); time.sleep(5); live.pictures('picks-points'); goto(0, 4, -11); check('won_by_points', bool(both(r'^JOB state running -> finished', 20, m)))
+    m = begin('pickspoints', 'race'); clear(); hop(0, (-10, -11)); time.sleep(5); hop(1, (-10, -11)); time.sleep(1.5); a = [list(points(s, m[s])) for s in (0, 1)]; report['picks_points'] = [a]; check('points_to_the_taker', a == [[25, 0], [0, 25]])
+    check('back_again', bool(until(lambda: points(1, m[1])[0] == 25, 14))); hop(0, (-3, -11)); time.sleep(5); live.pictures('picks-points'); hop(0, (4, -11)); check('won_by_points', bool(both(r'^JOB state running -> finished', 20, m)))
     report['picks_points'].append([points(s, m[s]) for s in (0, 1)]); time.sleep(2); live.pictures('picks-won')
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
 

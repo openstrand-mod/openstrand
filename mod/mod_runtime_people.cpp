@@ -312,9 +312,9 @@ void Runtime::peopleTalk(uint64_t now){
         else note(("PEOPLE he walked away from "+v.with+"\n").c_str());
         end();return;}
     const auto me=anchorNow();if(!runs||!me.pose.available||!inWorldNow()||(localVehicle.riding&&localVehicle.at+1500>now)||beastSits()||wildHeld()||jobBack.left(now))return;
-    // The nearest who has something to say. Whoever goes with him already is always near: they are asked only when he looks at them, and when nobody else is there.
+    // The nearest who has something to say. Whoever goes with him already is always near: they are asked only when he stands still or looks at them, and when nobody else is there.
     double least=1e9;for(auto& [id,o]:v.all)if(run->says(id).any()&&v.bodies&&v.bodies->shownEntity(o.key)){const double x=o.at.position[0]-me.pose.position[0],y=o.at.position[1]-me.pose.position[1],d=std::hypot(x,y);if(d>=mod::personkinds::TalkMetres||std::fabs(o.at.position[2]-me.pose.position[2])>=2.2)continue;
-        const bool his=peopleComes(id)&&run->leader(id)==jobGlue->self();if(his&&arenaCamera&&x*arenaAhead[0]+y*arenaAhead[1]<.35*d*std::hypot(arenaAhead[0],arenaAhead[1]))continue;
+        const bool his=peopleComes(id)&&run->leader(id)==jobGlue->self();if(his&&o.trail.quick()>.35&&arenaCamera&&x*arenaAhead[0]+y*arenaAhead[1]<.35*d*std::hypot(arenaAhead[0],arenaAhead[1]))continue;
         const double rank=d+(his?100:0);if(rank<least){least=rank;v.near=id;}}
     if(!v.near.empty())dialogReady();                                                         // the first look at the game's dialogue takes a moment
     if(flyPad().buttons)v.padAt=now;
