@@ -46,7 +46,7 @@ As of 2026-12-25, v0.9.0, an alpha:
 - **A main server is open to everyone.** **Play online** in the launcher needs no invite. **F11** finds jobs and matches there and asks the others.
 - **The story together.** A group plays one story on its own server, from the launcher's **Host a game**. Bosses, cutscenes, orders and cargo are shared. It has been
   played live by test copies up to order 16; the rest of the story is being played through.
-- **Strandbox.** Anyone builds jobs from the air with the game's own scenery, enemies, bosses, vehicles, weather and songs, alone or together, and publishes them. In some of them the usual rules of the world do not hold: vehicles fly, players leap a kilometre, ride the monsters or are one. Others tell a story, with people who talk and walk, or are matches with bases, crates and shots.
+- **Strandbox.** Anyone builds jobs from the air with the game's own scenery, enemies, bosses, vehicles, weather and songs, alone or together, and publishes them. In some of them the usual rules of the world do not hold: vehicles fly, players leap a kilometre, swing on strands, step through portals, ride the monsters or are one, and ships sail through the sky. Others tell a story, with people who talk and walk, or are matches with bases, crates and shots, or games of catch.
   The full list of what it should do, item by item, is [strandbox-dream.md](design/strandbox-dream.md).
 - **The normal game.** Two ways to stay on the publisher's own online service: with only the comfort switches chosen, and, for testers, in co-op with friends.
 - Steam and the Epic Games Store; the Xbox app copy is experimental and has no building from the air.
