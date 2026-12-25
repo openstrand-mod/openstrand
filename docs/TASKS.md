@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 110 | 0 | 0 | 0 | 0 | 110 |
+| [New — please test](#new--please-test) | 112 | 0 | 0 | 0 | 0 | 112 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 56 | 3 | 12 | 6 | 1 | 78 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 177 | 3 | 12 | 6 | 2 | 200 |
+| All | 179 | 3 | 12 | 6 | 2 | 202 |
 
 ## New — please test
 
@@ -100,6 +100,12 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Things to pick up: crystals to collect, and leaps, speed, a shield, blood or size for a while (`jobs`, `overlay`)** (id `job-picks`): Experimental; needs two PCs. [status](../STATUS.md#job-picks) · [record](VERIFICATION.md#pick-ups)
   - Task: Play Crystal rush with three players or more: does everyone's count agree at the end?
   - Test: Setup: two players or more on one server. Do: take **Crystal rush** from **Begin with** and play it for five minutes. Expect: whoever goes through a crystal has its points and it is gone for everyone until it comes back; leaps, speed, shield and size last as long as the sign under the picture says; the points agree on every PC.
+- **Signs in a job: words that stand in the world, as letters of light, on a board or with an arrow (`jobs`, `overlay`)** (id `job-signs`): Experimental; needs two PCs. [status](../STATUS.md#job-signs) · [record](VERIFICATION.md#signs-in-a-job)
+  - Task: Write a sign in your own language and read it in the other player's game
+  - Test: Setup: two players on one server, best with two languages. Do: one places a **Sign** from the shelf **The job**, writes something with letters of that language, publishes the job, and both play it. Expect: the same words at the same place, turned to each of you, hidden behind a hill or a house, and read from as far as their size says. Report: letters that are missing or cut off, words that shine through a wall.
+- **Statues: 73 single meshes of the game as pieces of a job, and a size for every piece that nothing touches (`jobs`)** (id `job-statues`): Experimental; needs two PCs. [status](../STATUS.md#job-statues) · [record](VERIFICATION.md#statues)
+  - Task: Place something as high as a tower and look at it from another player's game
+  - Test: Setup: two players on one server. Do: one takes a figure from the shelf **Statues**, sets **Size** to a hundred metres, publishes the job, and both play it. Expect: it stands at the same place and size in both games and is seen from a kilometre away. Report: a figure that is tiny, dark or gone when you come nearer or go away, and how fast the game still is with ten of them.
 - **I have played this before: no camera swing at BTs, the pages after a delivery, loading screens and cutscenes go by themselves, fewer labels on loaded cargo (`skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`, `cargo_labels`)** (id `veteran`): Experimental; needs the game. [status](../STATUS.md#veteran) · [record](VERIFICATION.md#veteran)
   - Task: Play an hour with all of it on: every delivery gives its likes and grade, and no scene leaves the picture black or a menu open.
   - Test: Setup: turn the switches on under **Group settings**, **I have played this before**. Do: walk into a BT area, hand in two orders, rest in a private room and leave it. Expect: the camera stays where you look; after each hand-in you can walk on without a key; the likes and the grade are the same as without it; the packages on a loaded truck have no names over them.

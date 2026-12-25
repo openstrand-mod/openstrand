@@ -876,6 +876,36 @@ needs = "two-pcs"
 priority = 2
 
 [[feature]]
+id = "job-signs"
+name = "Signs in a job: words that stand in the world, as letters of light, on a board or with an arrow"
+pillar = "post-story"
+area = "strandbox"
+keys = ["jobs", "overlay"]
+status = "Experimental"
+verified = "2026-12-25"
+record = "docs/VERIFICATION.md#signs-in-a-job"
+next = "live-test"
+task = "Write a sign in your own language and read it in the other player's game"
+test = "Setup: two players on one server, best with two languages. Do: one places a **Sign** from the shelf **The job**, writes something with letters of that language, publishes the job, and both play it. Expect: the same words at the same place, turned to each of you, hidden behind a hill or a house, and read from as far as their size says. Report: letters that are missing or cut off, words that shine through a wall."
+needs = "two-pcs"
+priority = 2
+
+[[feature]]
+id = "job-statues"
+name = "Statues: 73 single meshes of the game as pieces of a job, and a size for every piece that nothing touches"
+pillar = "post-story"
+area = "strandbox"
+keys = ["jobs"]
+status = "Experimental"
+verified = "2026-12-25"
+record = "docs/VERIFICATION.md#statues"
+next = "live-test"
+task = "Place something as high as a tower and look at it from another player's game"
+test = "Setup: two players on one server. Do: one takes a figure from the shelf **Statues**, sets **Size** to a hundred metres, publishes the job, and both play it. Expect: it stands at the same place and size in both games and is seen from a kilometre away. Report: a figure that is tiny, dark or gone when you come nearer or go away, and how fast the game still is with ten of them."
+needs = "two-pcs"
+priority = 2
+
+[[feature]]
 id = "strandbox-key"
 name = "Building from the air: **F6** opens Strandbox in the world, with a catalogue, a clear view and every key on **H**"
 pillar = "post-story"
