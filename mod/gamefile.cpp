@@ -31,7 +31,7 @@ Files native(const discovery::Sampler& s){
     f.open=[sp,stream,blocks,reference](const std::string& location,const Uuid& uuid,std::string& why)->uint64_t{
         const uint64_t M=al::streamingManager(*sp,why);if(!M)return 0;
         if(!goodLocation(location)){why="not a file's Location";return 0;}
-        auto& b=(*blocks)[location];
+        auto& b=(*blocks)[location+'#'+std::string(reinterpret_cast<const char*>(uuid.data()),uuid.size())];   // several of one file: each its own reference (live pk1: only the first of three sounds came)
         if(!b){b=new Block{};b->string.count=0x10000000;b->string.hash=0xffffffff;b->string.length=uint32_t(location.size());b->string.capacity=uint32_t(MaxLocation);
             std::memcpy(b->string.text,location.data(),location.size());b->key.text=b->string.text;b->key.hash=0xffffffff;b->cell=reinterpret_cast<uint64_t>(&b->handle[0]);}
         if(b->used){why="its file is asked for already";return 0;}

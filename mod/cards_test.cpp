@@ -39,6 +39,7 @@ int main(){
     {RunFacts g;g.monster=true;g.now=RunFacts::Now::Done;g.ms=192000;CHECK(run(g).big=="Brought down"&&run(g).small=="You lasted 3:12.0");g.now=RunFacts::Now::Failed;g.reason="out of time";CHECK(run(g).big=="You win"&&run(g).small=="They did not bring you down");
      g.monster=false;g.hunt=true;g.now=RunFacts::Now::Done;CHECK(run(g).big=="3:12.0"&&run(g).small=="You brought it down");g.best=180000;g.bestName="Ann";CHECK(run(g).small=="You brought it down. 12.0 s behind Ann");}
     // How much is left of the boss: said while it stands, and by its name only when it is alone.
+    {RunFacts g;g.now=RunFacts::Now::Running;g.objective="Collect the crystals (red): 1 of 8, the nearest 12 m away";CHECK(run(g).step=="Collect the crystals (red)"&&run(g).sub=="1 of 8, the nearest 12 m away");}
     {RunFacts g;g.now=RunFacts::Now::Running;g.objective="Beat the enemies: 38 m";g.enemies=true;CHECK(run(g).life<0&&run(g).step=="Beat the enemies");g.life=64;auto e=run(g);CHECK(e.life>.63f&&e.life<.65f&&e.step=="Beat the enemies"&&e.sub=="38 m");
      g.lone=true;CHECK(run(g).step=="Bring it down"&&run(g).sub=="38 m");g.monster=true;g.objective="Do not let them bring you down";CHECK(run(g).step=="Do not let them bring you down"&&run(g).life>.6f);g.now=RunFacts::Now::Done;CHECK(run(g).life<0);}
     // By another clock the one who stood last may have been in it for less than who went out before.
