@@ -78,6 +78,7 @@ function objective(v,w){
  if(has(v,'story')){only(v,w,['story']);if(v.story!==true)bad(w+'.story must be true');return {kind:'story'};}
  if(has(v,'outlast')){only(v,w,['outlast']);if(v.outlast!==true)bad(w+'.outlast must be true');return {kind:'outlast'};}
  if(has(v,'talk')){only(v,w,['talk']);return {kind:'talk',to:ident(v.talk,w+'.talk')};}
+ if(has(v,'collect')){only(v,w,['collect','count']);const to=ident(v.collect,w+'.collect');if(!isTint(to))bad(w+'.collect: a colour of crystals, or any');return {kind:'collect',to,count:wholeKey(v,'count',w,0,10000,0)};}
  if(has(v,'hold')){only(v,w,['hold']);const d=v.hold;only(d,w+'.hold',['area','players','seconds']);if(!has(d,'area')||!has(d,'seconds'))bad(w+'.hold needs area and seconds');
   const area=ident(d.area,w+'.hold.area'),players=wholeKey(d,'players',w+'.hold',1,L.TeamMax,1);return {kind:'hold',area,players,seconds:whole(d.seconds,w+'.hold.seconds',1,L.SecondsMax)};}
  if(has(v,'points')){only(v,w,['points']);const d=v.points;only(d,w+'.points',['to','seconds','teams','back','crate']);if(!has(d,'to'))bad(w+'.points needs to');
@@ -98,6 +99,8 @@ function when(v,w){
  if(has(v,'cleared')){only(v,w,['cleared','beaten']);const c={kind:'cleared',ref:ident(v.cleared,w+'.cleared')};if(has(v,'beaten'))c.beaten=whole(v.beaten,w+'.beaten',1,L.CountMax);return c;}
  if(has(v,'near')){only(v,w,['near']);return {kind:'near',metres:whole(v.near,w+'.near',L.NearMin,L.NearMax)};}
  if(has(v,'talk')){only(v,w,['talk','answer']);return {kind:'talk',ref:ident(v.talk,w+'.talk'),answer:has(v,'answer')?whole(v.answer,w+'.answer',1,3):0};}
+ if(has(v,'picked')){only(v,w,['picked']);return {kind:'picked',ref:ident(v.picked,w+'.picked')};}
+ if(has(v,'crystals')){only(v,w,['crystals','count']);const ref=ident(v.crystals,w+'.crystals');if(!isTint(ref))bad(w+'.crystals: a colour of crystals, or any');return {kind:'crystals',ref,count:wholeKey(v,'count',w,0,10000,0)};}
  if(has(v,'damage_above'))bad(w+': damage_above is not checkable in this build');
  bad(w+': unknown condition "'+Object.keys(v)[0]+'"');}
 const findKind=name=>SPAWN_KINDS.find(k=>k.name===name);
@@ -107,6 +110,11 @@ const POSES=[['stand','Stands'],['hips','Hands on hips'],['folded','Arms folded'
 // A camera (mod/shotkinds.h).
 const GLIDES=[['nearer','Slowly nearer'],['still','Stands still'],['back','Slowly back'],['left','To the left'],['right','To the right'],['up','Up'],['round','Round it']];
 const LENSES=[['wide','Wide'],['normal','Normal'],['long','Long']];
+// Things to pick up (mod/pickkinds.h): title, and seconds until one is there again (0 never).
+const PICKS={'pick:crystal':['Crystal',0],'pick:leap':['Big leaps',20],'pick:speed':['Fast feet',20],'pick:shield':['Shield',30],'pick:blood':['Blood',30],'pick:giant':['Giant',45],'pick:surprise':['Surprise',20]};
+const TINTS=[['gold','Gold'],['blue','Blue'],['green','Green'],['red','Red'],['violet','Violet'],['white','White']];
+const isTint=t=>t==='any'||TINTS.some(x=>x[0]===t);
+const crystalsOf=(j,tint)=>j.objects.filter(o=>o.pick&&o.tint&&(tint==='any'||o.tint===tint));
 function talkOf(v,at){only(v,at,['lines','answers','call']);const list=(k,most,longest)=>{if(!has(v,k))return [];if(!Array.isArray(v[k])||v[k].length>most)bad(at+'.'+k+': at most '+most);return v[k].map(x=>text(x,at+'.'+k,longest,false));};
  const t={lines:list('lines',8,240),answers:list('answers',3,48),call:textKey(v,'call',at,60,true,'')};if(t.answers.length&&!t.lines.length)bad(at+': answers need something to answer');return t;}
 // How a piece of scenery moves (mod/movekinds.h, mod/jobs.cpp moves).
@@ -251,6 +259,11 @@ function parseValue(v){
     o={id,name:'',group:'',camera:true,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0),tilt:signedKey(x,'tilt',w,-89,89),seconds:wholeKey(x,'seconds',w,2,20,5),move:'nearer',lens:'normal',text:textKey(x,'text',w,160,true,'')};
     if(has(x,'move')){if(!GLIDES.some(p=>p[0]===x.move))bad(w+'.move: this build knows no such one');o.move=x.move;}
     if(has(x,'lens')){if(!LENSES.some(p=>p[0]===x.lens))bad(w+'.lens is wide, normal or long');o.lens=x.lens;}}
+   else if(typeof x.asset==='string'&&x.asset.startsWith('pick:')){   // something to pick up (docs/design/picks.md)
+    if(!Object.prototype.hasOwnProperty.call(PICKS,x.asset))bad(w+': this build has no '+x.asset);const crystal=x.asset==='pick:crystal';
+    only(x,w,crystal?['id','asset','at','lift','back','worth','tint','name','group']:['id','asset','at','lift','back','first','name','group']);if(!has(x,'at'))bad(w+' needs at');
+    o={id,name:'',group:'',pick:x.asset,at:point(x.at,w+'.at'),lift:wholeKey(x,'lift',w,0,2000,11),back:wholeKey(x,'back',w,0,600,PICKS[x.asset][1])};if(o.back&&o.back<5)bad(w+'.back is 0 or 5 to 600 seconds');
+    if(crystal){o.worth=wholeKey(x,'worth',w,1,100,5);o.tint='gold';if(has(x,'tint')){if(!TINTS.some(t=>t[0]===x.tint))bad(w+'.tint: this build knows no such colour');o.tint=x.tint;}}else o.first=flag(x,'first',w,false);}
    else if(typeof x.asset==='string'&&x.asset.startsWith('scenery:')){   // the game's own scenery (mod/scenerykinds.h): the server knows which pieces there are
     only(x,w,['id','asset','at','yaw','lift','tilt','shine','moves','name','group']);if(!has(x,'at'))bad(w+' needs at');if(!/^scenery:[a-z0-9_]{3,40}$/.test(x.asset))bad(w+': this build has no '+x.asset);
     o={id,name:'',group:'',structure:x.asset,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0),lift:signedKey(x,'lift',w,-500,2000),tilt:signedKey(x,'tilt',w,-90,90)};if(has(x,'shine'))o.shine=ident(x.shine,w+'.shine');if(has(x,'moves'))o.moves=moves(x.moves,w+'.moves');}
@@ -294,9 +307,9 @@ function parseValue(v){
    t.once=flag(x,'once',w,true);t.every=has(x,'every')?whole(x.every,w+'.every',0,3600):0;
    if(t.once&&t.every)bad(w+': every is for once: false');
    if(!t.once&&!t.every)bad(w+': once: false needs every (10 to 3600 s)');
-   if(has(x,'also')){const a=x.also,can=k=>['enter','checkpoint','stage_start','stage_end','after','cleared'].includes(k);if(!Array.isArray(a)||!a.length||a.length>7)bad(w+'.also: 1 to 7 conditions');
+   if(has(x,'also')){const a=x.also,can=k=>['enter','checkpoint','stage_start','stage_end','after','cleared','talk','picked','crystals'].includes(k);if(!Array.isArray(a)||!a.length||a.length>7)bad(w+'.also: 1 to 7 conditions');
     t.also=a.map(y=>when(y,w+'.also'));if(!t.once)bad(w+': also is for once: true');
-    if(!can(t.when.kind))bad(w+': also goes with enter, checkpoint, stage, after or cleared');if(!t.also.every(y=>can(y.kind)))bad(w+'.also: enter, checkpoint, stage, after or cleared');}
+    if(!can(t.when.kind))bad(w+': also goes with enter, checkpoint, stage, after, cleared, talk, picked or crystals');if(!t.also.every(y=>can(y.kind)))bad(w+'.also: enter, checkpoint, stage, after, cleared, talk, picked or crystals');}
    const d=x.do;if(!Array.isArray(d)||d.length===0||d.length>L.ActionsMax)bad(w+'.do: 1 to 8 actions');
    for(const y of d){
     if(isObj(y)&&has(y,'move')){only(y,w+'.do',['move','where']);const l=y.move;if(!Array.isArray(l)||l.length===0)bad(w+'.do.move lists pieces of scenery');if(has(y,'where'))pick(y.where,w+'.do.where',WHERE);const once=new Set();
@@ -316,6 +329,7 @@ function parseValue(v){
      if(o.force)bad(w+': '+id+' is a force: it is there without a trigger');
      if(o.person)bad(w+': '+id+' stands there without a trigger');
      if(o.camera)bad(w+': '+id+' is a camera: show it');
+     if(o.pick)bad(w+': '+id+' lies there without a trigger');
      if(o.cargo)bad(w+': '+id+' is cargo: it lies there without a trigger');
      t.actions.push(Object.assign({kind:'spawn',where,object:id},placement(o)));}}
    if(t.every&&t.every<L.EveryMin&&!t.actions.every(a=>a.kind==='move'||a.kind==='back'))bad(w+'.every must be 0 or 10 to 3600');   // a lift may be called again after a second
@@ -327,6 +341,8 @@ function parseValue(v){
  const stage=(id,w)=>{if(!has1(j.stages,id))bad(w+': stage '+id+' does not exist');};
  if(j.objects.filter(o=>o.person).length>40)bad('at most 40 people');
  if(j.objects.filter(o=>o.camera).length>40)bad('objects: at most 40 cameras');
+ if(j.objects.filter(o=>o.pick).length>300)bad('objects: at most 300 things to pick up');
+ const crystals=(tint,count,w)=>{const l=crystalsOf(j,tint);if(!l.length)bad(w+': there are no '+(tint==='any'?'':tint+' ')+'crystals');if(!l.some(o=>o.back)&&count>l.length)bad(w+': there are only '+l.length+' crystals to collect');};
  const person=(id,answer,w)=>{const o=j.objects.find(k=>k.person&&k.id===id);if(!o)bad(w+': there is nobody called '+id);if(!o.talk.lines.length)bad(w+': '+id+' has nothing to say yet');if(answer>o.talk.answers.length)bad(w+': '+id+' takes no answer '+answer);};
  for(const st of j.stages)for(const o of st.objectives){const w='stage '+st.id;
   if(o.kind==='reach')for(const c of o.checkpoints)cp(c,w);
@@ -334,9 +350,10 @@ function parseValue(v){
   if(o.kind==='deliver'){if(o.to==='finish'){if(!j.finish)bad(w+': deliver to the finish needs a finish');}else cp(o.to,w);}
   if(o.kind==='survive'&&o.area)area(o.area,w);
   if(o.crate)for(let n=1;n<=o.teams;++n)if(!j.areas.some(a=>a.side===n))bad(w+': crates to steal need a base for every side');
-  if(o.kind==='points'&&!o.crate&&!j.checkpoints.length&&!shoots(j)&&!j.areas.some(a=>a.capture)&&!j.triggers.some(t=>t.actions.some(a=>a.kind==='spawn'||a.kind==='boss_trap'||a.kind==='arena')))bad(w+': nothing gives points: add a capture zone, a checkpoint or enemies');
+  if(o.kind==='points'&&!o.crate&&!j.checkpoints.length&&!shoots(j)&&!crystalsOf(j,'any').length&&!j.areas.some(a=>a.capture)&&!j.triggers.some(t=>t.actions.some(a=>a.kind==='spawn'||a.kind==='boss_trap'||a.kind==='arena')))bad(w+': nothing gives points: add a capture zone, a checkpoint, crystals or enemies');
   if(o.kind==='hold'){area(o.area,w);if(o.players>j.teamMax)bad(w+': hold needs more players than the team may have');}
   if(o.kind==='talk')person(o.to,0,w);
+  if(o.kind==='collect')crystals(o.to,o.count,w);
   if(o.kind==='story')bad(w+': the story objective is for a story job');
   if(o.kind==='defeat'){let ok=false,spawn=false;
    for(const t of j.triggers)if(t.id===o.trigger)for(const a of t.actions){if(a.kind==='boss_trap'||a.kind==='arena')ok=true;if(a.kind==='spawn')spawn=true;}
@@ -345,6 +362,8 @@ function parseValue(v){
   for(const c of [t.when,...(t.also||[])]){if(c.kind==='enter'||c.kind==='leave')area(c.ref,w);
    if(c.kind==='checkpoint')cp(c.ref,w);
    if(c.kind==='talk')person(c.ref,c.answer,w);
+   if(c.kind==='picked'&&!j.objects.some(o=>o.pick&&o.id===c.ref))bad(w+': '+c.ref+' is nothing to pick up');
+   if(c.kind==='crystals')crystals(c.ref,c.count,w);
    if(c.kind==='stage_start'||c.kind==='stage_end')stage(c.ref,w);}
   if(k==='near'&&!t.actions.some(a=>a.kind==='spawn'))bad(w+': near needs something it places');
   for(const c of [t.when,...(t.also||[])])if(c.kind==='cleared'){let spawn=false;if(c.ref===t.id)bad(w+': cleared names its own trigger');
@@ -382,6 +401,7 @@ function objectiveJson(o){
  case 'points':return '{"points":{"to":'+o.to+',"seconds":'+o.seconds+',"teams":'+o.teams+',"back":'+o.back+(o.crate?',"crate":'+o.crate:'')+'}}';
  case 'outlast':return '{"outlast":true}';
  case 'talk':return '{"talk":'+q(o.to)+'}';
+ case 'collect':return '{"collect":'+q(o.to)+',"count":'+o.count+'}';
  case 'story':return '{"story":true}';}
  return '{}';}
 function whenJson(w){
@@ -396,6 +416,8 @@ function whenJson(w){
  case 'caught':return '{"caught":true}';
  case 'talk':return '{"talk":'+q(w.ref)+(w.answer?',"answer":'+w.answer:'')+'}';
  case 'near':return '{"near":'+w.metres+'}';
+ case 'picked':return '{"picked":'+q(w.ref)+'}';
+ case 'crystals':return '{"crystals":'+q(w.ref)+',"count":'+w.count+'}';
  case 'cases_below':return '{"cases_below":'+w.cases+'}';
  case 'cleared':return '{"cleared":'+q(w.ref)+(w.beaten?',"beaten":'+w.beaten:'')+'}';}
  return '{}';}
@@ -422,11 +444,12 @@ const led=o=>!!o&&!!o.options&&(o.options.lead==='ride'||o.options.lead==='boss'
 const isWild=j=>powered(j)||!!j.tar||j.objects.some(led)||j.triggers.some(t=>t.actions.some(led))||j.stages.some(s=>s.objectives.some(o=>o.kind==='outlast'))||j.checkpoints.some(c=>c.gate)||j.objects.some(o=>o.force||!plainMachine(o.machine));   // mod/jobs.cpp wild: only such a job is of format 5
 const shoots=j=>!!(j.pvp&&j.pvp.shoot);
 const lights=j=>j.objects.some(o=>o.shine)||j.triggers.some(t=>t.actions.some(a=>a.kind==='light'));
-const formatOf=j=>shoots(j)||lights(j)||j.objects.some(o=>o.moves)||j.areas.some(a=>a.side)||j.stages.some(s=>s.objectives.some(o=>o.crate))||j.objects.some(o=>o.person||o.camera)||j.falls||j.triggers.some(t=>t.actions.some(a=>a.kind==='back'))?L.Format:isWild(j)||hasArms(j)?L.FormatWild:L.FormatPlain;   // mod/jobs.cpp formatOf
+const formatOf=j=>shoots(j)||lights(j)||j.objects.some(o=>o.moves)||j.areas.some(a=>a.side)||j.stages.some(s=>s.objectives.some(o=>o.crate))||j.objects.some(o=>o.person||o.camera||o.pick)||j.falls||j.triggers.some(t=>t.actions.some(a=>a.kind==='back'))?L.Format:isWild(j)||hasArms(j)?L.FormatWild:L.FormatPlain;   // mod/jobs.cpp formatOf
 const machineJson=m=>plainMachine(m)?'':',"machine":{'+[m.jets?'"jets":'+m.jets:'',m.wings?'"wings":true':'',m.hover?'"hover":true':'',m.wheels!==10?'"wheels":'+m.wheels:'',m.train?'"train":'+m.train:'',m.changes?'"changes":true':''].filter(Boolean).join(',')+'}';
 const namesJson=(o,rules)=>rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):'');
 const talkJson=t=>!t.lines.length&&!t.call?'':',"talk":{"lines":['+t.lines.map(q).join(',')+'],"answers":['+t.answers.map(q).join(',')+'],"call":'+q(t.call)+'}';
-const objectJson=(o,rules)=>o.camera?'{"id":'+q(o.id)+',"asset":"camera","at":'+pt(o.at)+',"yaw":'+o.yaw+(o.tilt?',"tilt":'+o.tilt:'')+',"seconds":'+o.seconds+(o.move==='nearer'?'':',"move":'+q(o.move))+(o.lens==='normal'?'':',"lens":'+q(o.lens))+(o.text?',"text":'+q(o.text):'')+namesJson(o,rules)+'}':o.person?'{"id":'+q(o.id)+',"asset":'+q(o.person)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.pose?',"pose":'+q(o.pose):'')+(o.looks?'':',"looks":false')+talkJson(o.talk)+namesJson(o,rules)+'}':o.force?'{"id":'+q(o.id)+',"asset":'+q(o.force)+',"at":'+pt(o.at)+',"radius":'+o.radius+',"strength":'+o.strength+(FORCES[o.force][4]?',"yaw":'+o.yaw:'')+(FORCES[o.force][5]?',"tilt":'+o.tilt:'')+namesJson(o,rules)+'}':o.weather?'{"id":'+q(o.id)+',"asset":'+q(o.weather)+',"at":'+pt(o.at)+',"radius":'+o.radius+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.cargo?'{"id":'+q(o.id)+',"asset":'+q(o.cargo)+',"at":'+pt(o.at)+(ARMS.includes(o.cargo)?(o.count!==1?',"count":'+o.count:'')+(o.back?',"back":'+o.back:''):'')+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.structure||o.vehicle?'{"id":'+q(o.id)+',"asset":'+q(o.structure||o.vehicle)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.tilt?',"tilt":'+o.tilt:'')+(o.shine?',"shine":'+q(o.shine):'')+movesJson(o.moves)+machineJson(o.machine)+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':'{"id":'+q(o.id)+',"asset":'+q(o.spawn)+',"count":'+o.count+',"at":'+pt(o.at)+',"behaviour":"'+o.behaviour+'","spread":'+o.spread
+const pickJson=(o,rules)=>'{"id":'+q(o.id)+',"asset":'+q(o.pick)+',"at":'+pt(o.at)+(o.lift!==11?',"lift":'+o.lift:'')+(o.back!==PICKS[o.pick][1]?',"back":'+o.back:'')+(o.tint?(o.worth!==5?',"worth":'+o.worth:'')+(o.tint!=='gold'?',"tint":'+q(o.tint):''):o.first?',"first":true':'')+namesJson(o,rules)+'}';
+const objectJson=(o,rules)=>o.pick?pickJson(o,rules):o.camera?'{"id":'+q(o.id)+',"asset":"camera","at":'+pt(o.at)+',"yaw":'+o.yaw+(o.tilt?',"tilt":'+o.tilt:'')+',"seconds":'+o.seconds+(o.move==='nearer'?'':',"move":'+q(o.move))+(o.lens==='normal'?'':',"lens":'+q(o.lens))+(o.text?',"text":'+q(o.text):'')+namesJson(o,rules)+'}':o.person?'{"id":'+q(o.id)+',"asset":'+q(o.person)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.pose?',"pose":'+q(o.pose):'')+(o.looks?'':',"looks":false')+talkJson(o.talk)+namesJson(o,rules)+'}':o.force?'{"id":'+q(o.id)+',"asset":'+q(o.force)+',"at":'+pt(o.at)+',"radius":'+o.radius+',"strength":'+o.strength+(FORCES[o.force][4]?',"yaw":'+o.yaw:'')+(FORCES[o.force][5]?',"tilt":'+o.tilt:'')+namesJson(o,rules)+'}':o.weather?'{"id":'+q(o.id)+',"asset":'+q(o.weather)+',"at":'+pt(o.at)+',"radius":'+o.radius+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.cargo?'{"id":'+q(o.id)+',"asset":'+q(o.cargo)+',"at":'+pt(o.at)+(ARMS.includes(o.cargo)?(o.count!==1?',"count":'+o.count:'')+(o.back?',"back":'+o.back:''):'')+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.structure||o.vehicle?'{"id":'+q(o.id)+',"asset":'+q(o.structure||o.vehicle)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.tilt?',"tilt":'+o.tilt:'')+(o.shine?',"shine":'+q(o.shine):'')+movesJson(o.moves)+machineJson(o.machine)+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':'{"id":'+q(o.id)+',"asset":'+q(o.spawn)+',"count":'+o.count+',"at":'+pt(o.at)+',"behaviour":"'+o.behaviour+'","spread":'+o.spread
   +(o.options&&Object.keys(o.options).length?',"options":'+JSON.stringify(o.options):'')
   +(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}';
 // Objects placed one after another, by the same games, are one action; an object placed again begins another.
@@ -639,6 +662,7 @@ function prune(j){
     if(o.kind==='hold')return ar(o.area);
     if(o.kind==='defeat')return tr(o.trigger);
     if(o.kind==='talk')return says(o.to,0);
+    if(o.kind==='collect'){const l=crystalsOf(j,o.to);if(!l.some(k=>k.back)&&o.count>=l.length)o.count=0;return l.length>0;}
     return true;});
    if(s.objectives.length!==n){say('objectives of stage '+s.id);again=true;}}
   const empty=j.stages.filter(s=>!s.objectives.length);
@@ -647,7 +671,7 @@ function prune(j){
    t.actions=t.actions.filter(a=>(a.kind!=='stage'||st(a.stage))&&(a.kind!=='move'||j.objects.some(o=>o.id===a.object&&o.moves))&&(a.kind!=='show'||j.objects.some(o=>o.id===a.object&&o.camera)));
    if(t.actions.length!==n)say('actions of trigger '+t.id);
    const lost=w=>((w.kind==='enter'||w.kind==='leave')&&!ar(w.ref))||(w.kind==='checkpoint'&&!cp(w.ref))||((w.kind==='stage_start'||w.kind==='stage_end')&&!st(w.ref))
-    ||(w.kind==='talk'&&!says(w.ref,w.answer))||(w.kind==='cleared'&&!j.triggers.some(x=>x.id===w.ref&&x.actions.some(a=>a.kind==='spawn')));
+    ||(w.kind==='talk'&&!says(w.ref,w.answer))||(w.kind==='picked'&&!j.objects.some(o=>o.pick&&o.id===w.ref))||(w.kind==='crystals'&&!crystalsOf(j,w.ref).length)||(w.kind==='cleared'&&!j.triggers.some(x=>x.id===w.ref&&x.actions.some(a=>a.kind==='spawn')));
    if(t.also){t.also=t.also.filter(w=>!lost(w));if(lost(t.when)&&t.also.length)t.when=t.also.shift();if(!t.also.length)delete t.also;}
    if(t.pick&&t.actions.filter(a=>a.kind==='spawn').length<2)delete t.pick;
    const dead=!t.actions.length||lost(t.when);
@@ -702,7 +726,7 @@ class Draft{
   return out;}
  // Deletes a checkpoint, area, stage or trigger and what cannot stand without it; says what went.
  remove(kind,id){return this.edit(j=>{
-  const list={checkpoint:j.checkpoints,area:j.areas,stage:j.stages,trigger:j.triggers,person:j.objects,camera:j.objects}[kind];if(!list)return {error:'unknown item'};
+  const list={checkpoint:j.checkpoints,area:j.areas,stage:j.stages,trigger:j.triggers,person:j.objects,camera:j.objects,pick:j.objects}[kind];if(!list)return {error:'unknown item'};
   const at=list.findIndex(x=>x.id===id);if(at<0)return {error:'no such item'};list.splice(at,1);return {removed:prune(j)};});}
  clearFinish(){return this.edit(j=>{j.finish=null;return {removed:prune(j)};});}
  move(kind,id,x,z,index){return this.edit(j=>{
@@ -712,7 +736,7 @@ class Draft{
   if(kind==='circle'){const a=j.areas.find(k=>k.id===id);if(!a||!a.circle)return {error:'no such circle'};a.at=[x,a.at[1],z];return {};}
   if(kind==='corner'){const a=j.areas.find(k=>k.id===id);if(!a||a.circle||!a.corners[index])return {error:'no such corner'};a.corners[index]=[x,z];return {};}
   if(kind==='route'){if(!j.route||!j.route.decoded[index])return {error:'no such route point'};const pts=j.route.decoded.map(p=>p.slice());pts[index]=[x,pts[index][1],z];return setRoute(j,pts);}
-  if(kind==='person'||kind==='camera'){const o=j.objects.find(k=>k[kind]&&k.id===id);if(!o)return {error:kind==='person'?'nobody of that name':'no such camera'};o.at=[x,o.at[1],z];return {};}
+  if(kind==='person'||kind==='camera'||kind==='pick'){const o=j.objects.find(k=>k[kind]&&k.id===id);if(!o)return {error:kind==='person'?'nobody of that name':kind==='camera'?'no such camera':'nothing like that to pick up'};o.at=[x,o.at[1],z];return {};}
   if(kind==='trap'){const t=j.triggers.find(k=>k.id===id);const a=t&&t.actions[index];if(!a||!a.at)return {error:'no such place'};a.at=[x,a.at[1],z];return {};}
   return {error:'unknown item'};});}
  // The stage Strandbox derives: reach every checkpoint in order, then follow the route.
@@ -754,7 +778,7 @@ function placesOf(j){const out=[[j.start.at[0],j.start.at[2]]];
  if(j.finish)out.push([j.finish.at[0],j.finish.at[2]]);
  if(j.route)for(const p of j.route.decoded)out.push([p[0],p[2]]);
  return out;}
-return {tierOf,writesSave,usesFallback,policyProblem,TIERS,L,MODES,WHO,ON,WHERE,BOSSES,ITEMS,PATH_MODES,RULES,SPAWN_KINDS,BEHAVIOURS,PEOPLE,POSES,GLIDES,LENSES,parse,parseValue,canonical,rulesText,localId,crc32,base32,unbase32,dsr1Encode,dsr1Decode,
+return {tierOf,writesSave,usesFallback,policyProblem,TIERS,L,MODES,WHO,ON,WHERE,BOSSES,ITEMS,PATH_MODES,RULES,SPAWN_KINDS,BEHAVIOURS,PEOPLE,POSES,GLIDES,LENSES,PICKS,TINTS,crystalsOf,parse,parseValue,canonical,rulesText,localId,crc32,base32,unbase32,dsr1Encode,dsr1Decode,
  compress,decompress,encodePaste,decodePaste,blank,check,document,freshId,polygonArea,polygonProblems,segmentsCross,inPolygon,Draft,View,placesOf,clone};
 })();
 )JS";}
@@ -826,6 +850,8 @@ const WHENS={
  down:{label:'a runner is down',make:()=>({})},caught:{label:'a runner is caught by BTs',make:()=>({})},
  cases_below:{label:'the cases carried fall below',make:()=>({cases:1})},near:{label:'a runner is near what it places',make:()=>({metres:200})},
  talk:{label:'somebody was heard out',make:j=>({ref:(j.objects.find(o=>o.person&&o.talk.lines.length)||{id:''}).id,answer:0}),ref:'person'},
+ crystals:{label:'crystals are collected',make:()=>({ref:'any',count:0}),ref:'tint'},
+ picked:{label:'somebody picks a thing up',make:j=>({ref:(j.objects.find(o=>o.pick)||{id:''}).id}),ref:'pick'},
  cleared:{label:'a spawn trap is cleared',make:j=>({ref:(j.triggers.find(t=>t.actions.some(a=>a.kind==='spawn'))||{id:''}).id}),ref:'spawn'}};
 const OBJECTIVES={
  reach:{label:'Reach checkpoints',make:j=>({checkpoints:j.checkpoints.slice(0,1).map(c=>c.id),order:true,all:false})},
@@ -835,6 +861,7 @@ const OBJECTIVES={
  survive:{label:'Survive',make:()=>({seconds:60,area:''})},
  outlast:{label:'Be the last one standing',make:()=>({})},
  talk:{label:'Talk to somebody',make:j=>({to:(j.objects.find(o=>o.person&&o.talk.lines.length)||{id:''}).id})},
+ collect:{label:'Collect crystals',make:()=>({to:'any',count:0})},
  points:{label:'Score points',make:()=>({to:100,seconds:600,teams:0,back:8})},
  hold:{label:'Hold an area',make:j=>({area:j.areas.length?j.areas[0].id:'',players:1,seconds:30})}};
 function actionForm(j,t,a,i){
@@ -859,6 +886,7 @@ function actionForm(j,t,a,i){
  parts.push(btn('Remove',()=>done(draft.removeAction(t.id,i))));
  return h('div',{class:'jeitem'},...parts);}
 const whoTalks=j=>j.objects.filter(o=>o.person&&o.talk.lines.length).map(o=>[o.id,o.name||o.person.slice(7)]);
+const tintsOf=j=>[['any','of any colour ('+E.crystalsOf(j,'any').length+')']].concat(E.TINTS.filter(t=>E.crystalsOf(j,t[0]).length).map(t=>[t[0],t[1]+' ('+E.crystalsOf(j,t[0]).length+')']));
 function whenForm(j,t){
  const w=t.when,spec=WHENS[w.kind],set=fn=>edit(jj=>{fn(jj.triggers.find(x=>x.id===t.id).when);});
  const parts=[sel(Object.keys(WHENS).map(k=>[k,WHENS[k].label]),w.kind,v=>edit(jj=>{jj.triggers.find(x=>x.id===t.id).when=Object.assign({kind:v},WHENS[v].make(jj));}))];
@@ -866,6 +894,8 @@ function whenForm(j,t){
  if(spec.ref==='checkpoint')parts.push(sel(ids(j.checkpoints),w.ref,v=>set(x=>{x.ref=v;})));
  if(spec.ref==='stage')parts.push(sel(ids(j.stages),w.ref,v=>set(x=>{x.ref=v;})));
  if(spec.ref==='person'){const p=j.objects.find(o=>o.id===w.ref);parts.push(sel(whoTalks(j),w.ref,v=>set(x=>{x.ref=v;x.answer=0;})),h('span',{},' and answered '),sel([['0','anything'],...(p&&p.talk?p.talk.answers.map((a,i)=>[String(i+1),a]):[])],String(w.answer),v=>set(x=>{x.answer=Number(v);})));}
+ if(spec.ref==='pick')parts.push(sel(j.objects.filter(o=>o.pick).map(o=>[o.id,o.id+' '+(o.name||E.PICKS[o.pick][0])]),w.ref,v=>set(x=>{x.ref=v;})));
+ if(spec.ref==='tint')parts.push(sel(tintsOf(j),w.ref,v=>set(x=>{x.ref=v;})),h('span',{},' so many (0: all of them) '),num(w.count,0,10000,v=>set(x=>{x.count=v;})));
  if(spec.ref==='spawn')parts.push(sel(ids(j.triggers.filter(x=>x.id!==t.id&&x.actions.some(a=>a.kind==='spawn'))),w.ref,v=>set(x=>{x.ref=v;})));
  if(w.kind==='after'){parts.push(num(w.seconds,0,L.SecondsMax,v=>set(x=>{x.seconds=v;})),sel([['start','s since the start'],['stage','s since the stage began']],w.sinceStage?'stage':'start',v=>set(x=>{x.sinceStage=v==='stage';})));}
  if(w.kind==='near')parts.push(num(w.metres,L.NearMin,L.NearMax,v=>set(x=>{x.metres=v;})),h('span',{},' m'));
@@ -878,6 +908,7 @@ function objectiveForm(j,st,o,i){
   parts.push(chk(o.order,on=>set(x=>{x.order=on;}),'in order'),sel([['any','any runner'],['all','every runner']],o.all?'all':'any',v=>set(x=>{x.all=v==='all';})));}
  if(o.kind==='deliver')parts.push(num(o.cases,1,L.CasesMax,v=>set(x=>{x.cases=v;})),h('span',{},' cases to '),sel([['finish','the finish']].concat(ids(j.checkpoints)),o.to,v=>set(x=>{x.to=v;})));
  if(o.kind==='talk')parts.push(sel(whoTalks(j),o.to,v=>set(x=>{x.to=v;})));
+ if(o.kind==='collect')parts.push(num(o.count,0,10000,v=>set(x=>{x.count=v;})),h('span',{},' of them (0: all) '),sel(tintsOf(j),o.to,v=>set(x=>{x.to=v;})));
  if(o.kind==='defeat')parts.push(sel(ids(j.triggers.filter(t=>t.actions.some(a=>a.kind==='boss_trap'||a.kind==='arena'||a.kind==='spawn'))),o.trigger,v=>set(x=>{x.trigger=v;})));
  if(o.kind==='survive')parts.push(num(o.seconds,1,L.SecondsMax,v=>set(x=>{x.seconds=v;})),h('span',{},' s in '),sel(ids(j.areas,'anywhere'),o.area,v=>set(x=>{x.area=v;})));
  if(o.kind==='hold')parts.push(sel(ids(j.areas),o.area,v=>set(x=>{x.area=v;})),h('span',{},' players '),num(o.players,1,L.TeamMax,v=>set(x=>{x.players=v;})),h('span',{},' for s '),num(o.seconds,1,L.SecondsMax,v=>set(x=>{x.seconds=v;})));
@@ -912,7 +943,7 @@ function renderMap(){
  j.checkpoints.forEach((c,i)=>{const [px,py]=at(c.at[0],c.at[2]);map.append(s('circle',{cx:px,cy:py,r:c.radius*v.scale,class:'jezone'}),s('text',{x:px+6,y:py-6,class:'jelabel'},c.id+' '+c.name),handle('checkpoint',c.id,i,c.at[0],c.at[2],5,'jecp',c.id+' '+c.name));});
  {const [px,py]=at(j.start.at[0],j.start.at[2]);map.append(s('circle',{cx:px,cy:py,r:j.start.radius*v.scale,class:'jezone'}),handle('start','',0,j.start.at[0],j.start.at[2],7,'jestart','Start'),s('text',{x:px+9,y:py+4,class:'jelabel'},'Start'));}
  if(j.finish){const [px,py]=at(j.finish.at[0],j.finish.at[2]);map.append(s('circle',{cx:px,cy:py,r:j.finish.radius*v.scale,class:'jezone'}),handle('finish','',0,j.finish.at[0],j.finish.at[2],7,'jefinish','Finish'),s('text',{x:px+9,y:py+4,class:'jelabel'},'Finish'));}
- for(const o of j.objects)if(o.person)map.append(handle('person',o.id,0,o.at[0],o.at[2],5,'jestart',o.name||o.id));else if(o.camera)map.append(handle('camera',o.id,0,o.at[0],o.at[2],5,'jefinish',o.name||'Camera '+o.id));
+ for(const o of j.objects)if(o.person)map.append(handle('person',o.id,0,o.at[0],o.at[2],5,'jestart',o.name||o.id));else if(o.camera)map.append(handle('camera',o.id,0,o.at[0],o.at[2],5,'jefinish',o.name||'Camera '+o.id));else if(o.pick)map.append(handle('pick',o.id,0,o.at[0],o.at[2],4,o.tint?'jecp':'jehandle',o.name||E.PICKS[o.pick][0]+(o.tint?' '+o.tint:'')));
  for(const t of j.triggers)t.actions.forEach((a,i)=>{if(a.at)map.append(handle('trap',t.id,i,a.at[0],a.at[2],5,'jetrap',t.id+': '+a.kind+(a.spawn?' '+a.spawn:'')+(a.boss?' '+a.boss:'')),
   s('text',{x:at(a.at[0],a.at[2])[0]+7,y:at(a.at[0],a.at[2])[1]+3,class:'jelabel'},t.id+' '+a.kind));});
  map.append(s('text',{x:990,y:592,class:'jelabel','text-anchor':'end'},'scale bar: '+step+' m grid'));}
@@ -1048,6 +1079,14 @@ function camerasPanel(j){   // placed best in the game, where one sees what they
   p.push(h('div',{class:'jeitem'},h('strong',{},o.id+' '),h('span',{},by.length?'shown by '+by.join(', '):'part of the opening'),place(o.at,v=>set(x=>{x.at=v;})),h('span',{},' looks to '),num(o.yaw,0,359,v=>set(x=>{x.yaw=v;})),h('span',{},'°, up '),num(o.tilt,-89,89,v=>set(x=>{x.tilt=v;})),h('span',{},'°'),
    row('Words',h('textarea',{rows:2,maxlength:160,value:o.text,on:{change:ev=>set(x=>{x.text=ev.target.value.replace(/\s+/g,' ').trim();})}})),num(o.seconds,2,20,v=>set(x=>{x.seconds=v;})),h('span',{},' s '),sel(E.GLIDES,o.move,v=>set(x=>{x.move=v;})),h('span',{},' lens '),sel(E.LENSES,o.lens,v=>set(x=>{x.lens=v;})),btn('Delete',()=>done(draft.remove('camera',o.id)))));});
  return section('cameras','Cameras ('+j.objects.filter(o=>o.camera).length+')',...p);}
+function picksPanel(j){   // placed best in the game, where one flies along them
+ const p=[h('p',{class:'hint'},'Whoever goes, drives or flies through one has it. Crystals of one colour belong together: an objective or a trigger can ask for them. Drag them on the map.')];
+ j.objects.forEach((o,i)=>{if(!o.pick)return;const set=fn=>edit(x=>{fn(x.objects[i]);return {removed:E.prune(x)};});
+  p.push(h('div',{class:'jeitem'},h('strong',{},o.id+' '),sel(Object.keys(E.PICKS).map(k=>[k,E.PICKS[k][0]]),o.pick,v=>set(x=>{x.pick=v;x.back=E.PICKS[v][1];if(v==='pick:crystal'){x.tint=x.tint||'gold';x.worth=x.worth||5;delete x.first;}else{delete x.tint;delete x.worth;x.first=false;}})),
+   o.tint?h('span',{},sel(E.TINTS,o.tint,v=>set(x=>{x.tint=v;})),' worth ',num(o.worth,1,100,v=>set(x=>{x.worth=v;})),' points'):chk(!!o.first,on=>set(x=>{x.first=on;}),'in a race only for whoever is first'),
+   place(o.at,v=>set(x=>{x.at=v;})),h('span',{},' floats '),num(o.lift/10,0,200,v=>set(x=>{x.lift=Math.round(v*10);}),0.1),h('span',{},' m over it, there again after '),num(o.back,0,600,v=>set(x=>{x.back=v?Math.max(5,v):0;})),h('span',{},' s (0: never) '),btn('Delete',()=>done(draft.remove('pick',o.id)))));});
+ p.push(btn('A crystal at the start',()=>edit(x=>{if(x.objects.filter(o=>o.pick).length>=300)return {error:'at most 300 things to pick up'};x.objects.push({id:E.freshId(x,'x'),name:'',group:'',pick:'pick:crystal',at:[x.start.at[0]+5,x.start.at[1],x.start.at[2]],lift:11,back:0,worth:5,tint:'gold'});})));
+ return section('picks','Things to pick up ('+j.objects.filter(o=>o.pick).length+')',...p);}
 function stagesPanel(j){
  const p=[btn('One stage: reach the checkpoints',()=>{const r=draft.deriveStage();state.message=r.error||'';render();}),h('span',{class:'hint'},' reach every checkpoint in order, then follow the route (replaces stage s1)')];
  for(const st of j.stages){const parts=[h('strong',{},'Stage '+st.id+' '),chk(st.any,on=>edit(x=>{x.stages.find(k=>k.id===st.id).any=on;}),'done when any one objective is done')];
@@ -1109,7 +1148,7 @@ function render(){
    h('span',{class:'hint'},(pp.errors.concat(pp.warnings))[0]||'')]));}
  const problemText=problem(),issue=policyIssue();
  statusLine.replaceChildren(...some([h('span',{},problemText?'! '+problemText:('"'+j.name+'" reads correctly.')+(issue?' This server would refuse it: '+issue+'.':'')),state.message?h('span',{class:'hint'},' '+state.message):null]));
- panels.replaceChildren(jobPanel(j),placesPanel(j),areasPanel(j),peoplePanel(j),camerasPanel(j),stagesPanel(j),triggersPanel(j),rulesPanel(j),sharePanel(j));
+ panels.replaceChildren(jobPanel(j),placesPanel(j),areasPanel(j),peoplePanel(j),camerasPanel(j),picksPanel(j),stagesPanel(j),triggersPanel(j),rulesPanel(j),sharePanel(j));
  renderMap();}
 root.append(h('p',{class:'hint'},'Draw a job on the map and publish it to this server. Click to place with the chosen tool, drag to pan, scroll to zoom; with Select, drag a place or corner to move it. X is east and N north, as on the world map; the job is checked with the same rules the server applies.'),
  toolbar,polygonBar,map,statusLine,panels);
