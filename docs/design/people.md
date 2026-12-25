@@ -58,3 +58,25 @@ Whoever heard somebody out tells the others (job event 19, `talk`: the low six b
 - A trigger's `{"talk": "p1"}` comes true when somebody has heard them out, `{"talk": "p1", "answer": 2}` when they gave that answer. It may be one of several conditions.
 - An objective `{"talk": "p1"}` is done when they have been heard out.
 - Up to 8 lines of 240 characters, 3 answers of 48, a call of 60. Such a job is format 6.
+
+## Walking
+
+Three ways, `walks` in the document (`mod/walkkinds.h`):
+
+```json
+{"id": "p1", "...": "...", "walks": {"as": "about", "within": 8}}
+{"id": "p2", "...": "...", "walks": {"as": "route", "path": "r1", "pace": "hurry", "wait": 5, "told": true, "answer": 1}}
+{"id": "p3", "...": "...", "walks": {"as": "along", "answer": 1}}
+```
+
+- **`about`**: around their place, no further than `within` metres (2 to 60). **`route`**: along one of the job's `paths`, as its `mode` says (round again, back, or once), with `wait` seconds of rest at each end. **`along`**: with whoever talked to them.
+- `pace` is `walk` (1.35 m/s), `hurry` (2.1) or `run` (3.9). With `told` they set out only once they were heard out, with `answer` only with that one. Whoever comes along is always told.
+- The objective `{"bring": "p3", "to": "finish"}` (or a checkpoint) is done once they are there. The condition `{"arrived": "p2"}` comes true then too, or, for somebody the job wants nowhere, at the end of a route that is walked once. A job is refused if their way never comes to that place.
+
+**Where they are** is `mod/strolls.h`. On the first two ways it goes by the time since they set out and by nothing else, so every game has them at the same place without a word on the wire: a ghost goes along the way at an even pace, and they go after it, a little quicker when they are late.
+Whoever comes along follows the trail the player left, never the straight line, so not through a wall he went round. The quicker he is, the more room they leave. If he flew, drove or leapt where nobody can walk, they wait until he takes his time again and then come from where he does not look (`Left`).
+
+**How it looks** is `mod/walking.h`, by rules like the poses. A foot that is down stays where it is on the ground until it is lifted; where it comes down next is worked out from where the body will be by then, and the ground there is asked for once per step. The pelvis goes up and down, the arms swing against the legs, heels are lifted before the toes, and with more speed it becomes a run with both feet off the ground.
+They turn before they go, slow down before they stop, and take the last steps to stand as they should. Over an edge they fall, no quicker than anybody; up to 4 m they climb.
+
+**Who says that somebody is there:** the game of the player who leads them, or of the first of those who play; the others only when that one says nothing for three seconds. Three events tell the rest: `talk` (whoever is told goes), `lead` (21: with whom somebody goes from now on, or that they wait) and `arrived` (22). Whoever joins later hears them all, and for how long somebody has been on the way.

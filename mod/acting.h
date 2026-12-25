@@ -18,9 +18,10 @@ Bones standard();
 struct Look { double yaw=0,pitch=0; };                               // where the eyes go: radians to the right and up from straight ahead
 struct Act { std::vector<Quat> q;Vec3f hips{}; };                    // every joint's rotation in its parent's axes, and where the hips are
 // Somebody on the way (walking.h): where the feet are, in the body's axes, and at which moment of a stride they are. phase: 0 to 1, the right foot comes down at 0, the left one at .5.
-struct Gait { double go=0,speed=0,phase=0;struct Foot { V3 ankle{};double toe=0,heel=0,air=-1; } foot[2]; };   // go: 0 standing in the pose, 1 on the way; toe: turned outwards; heel: raised (less than 0: the toes), degrees; air: how far on its way through the air, 0 to 1, -1 down
+struct Gait { double go=0,steps=0,up=1,speed=0,phase=0;struct Foot { V3 ankle{};double toe=0,heel=0,air=-1; } foot[2]; };   // go: 0 standing in the pose, 1 on the way; steps: the same for the feet alone, which step as they turn too; up: 0 as the pose has them, 1 on their feet, for a pose that is none of standing (low); toe: turned outwards; heel: raised (less than 0: the toes), degrees; air: how far on its way through the air, 0 to 1, -1 down
 // seconds: the clock both games share; seed: so that two in the same pose do not breathe as one. talks: how much they talk now, 0 to 1.
 Act act(const Bones&,personkinds::Pose,double seconds,uint32_t seed,const Look& look={},double talks=0,const Gait* gait=nullptr);
+double rises(personkinds::Pose);                                          // seconds it takes to get up from it, 0: they stand
 // Where every joint is, and how it is turned, in the body's axes: for tests and for whoever draws it.
 struct Placed { std::vector<V3> at;std::vector<std::array<V3,3>> axes; };
 Placed place(const Bones&,const Act&);

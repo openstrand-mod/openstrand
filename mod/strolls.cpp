@@ -51,7 +51,30 @@ std::optional<V3> Trail::back(double metres) const {
     if(!known_)return std::nullopt;
     V3 at=leader_;for(size_t i=crumbs_.size();i-->0;){const double d=flat(at,crumbs_[i]);if(d>=metres&&d>0){V3 p;for(size_t n=0;n<3;++n)p[n]=at[n]+(crumbs_[i][n]-at[n])*metres/d;return p;}metres-=d;at=crumbs_[i];}
     return at;}
+void Trail::shorten(const V3& is,const Free& free){
+    if(crumbs_.size()<4||!free)return;
+    std::vector<double> way(crumbs_.size());way[0]=flat(is,crumbs_[0]);for(size_t i=1;i<crumbs_.size();++i)way[i]=way[i-1]+flat(crumbs_[i-1],crumbs_[i]);
+    int looks=0;for(size_t i=crumbs_.size();i-->3&&looks<3;){const auto& c=crumbs_[i];const double d=flat(is,c);if(d>6||std::fabs(c[2]-is[2])>1.5||way[i]<d*1.25+1)continue;
+        ++looks;if(d<.3||free(is,std::atan2(c[0]-is[0],c[1]-is[1]),d)){crumbs_.erase(crumbs_.begin(),crumbs_.begin()+long(i));return;}
+        i-=std::min<size_t>(i-3,4);}}
 void Trail::cut(double metres){V3 at=leader_;for(size_t i=crumbs_.size();i-->0;){metres-=flat(at,crumbs_[i]);at=crumbs_[i];if(metres<=0){crumbs_.erase(crumbs_.begin(),crumbs_.begin()+long(i));return;}}}
+V3 Detour::to(const V3& is,const V3& to,const Free& free,uint64_t now){
+    const double dx=to[0]-is[0],dy=to[1]-is[1],far=std::hypot(dx,dy),way=std::atan2(dx,dy);if(far<.6||!free){off_=0;return to;}
+    if(now>=looked_+LookMs||now<looked_){looked_=now;const double m=std::min(LookM,far);
+#ifndef MUTANT_STROLLS_STRAIGHT_ON
+        if(now<through_)off_=0;
+        else if(free(is,way,m)){off_=0;if(!clear_)clear_=now;if(now>=clear_+1500){blocked_=0;side_=0;}}
+        else{
+            clear_=0;if(!blocked_)blocked_=now;bool found=false;
+            // On the side they are on already first, however far round; whoever comes to it takes the one with less of a way.
+            for(const int turn:{0,1})for(const double angle:{25.,50.,75.,100.,130.}){if(found)break;const double a=angle*Pi/180;
+                if(side_){const int s=turn?-side_:side_;if(free(is,way+s*a,std::min(m,LookM*.8))){off_=s*a;side_=s;found=true;}}
+                else if(!turn)for(const int s:{1,-1})if(!found&&free(is,way+s*a,m)){off_=s*a;side_=s;found=true;}}
+            if(!found||now>=blocked_+TriesMs){off_=0;through_=now+ThroughMs;blocked_=0;side_=0;}}
+#endif
+    }
+    if(off_==0)return to;
+    const double y=way+off_;return {is[0]+1.6*std::sin(y),is[1]+1.6*std::cos(y),is[2]};}
 Left::Come Left::at(double far,double up,double quick,uint64_t now){
     const bool left=far>FarM||(std::fabs(up)>HighM&&far<FarM);if(!left){since_=slow_=0;return Come::No;}
     if(!since_)since_=now;

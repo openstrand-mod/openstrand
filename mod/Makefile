@@ -2663,7 +2663,7 @@ walking-test: build/walking-test
 .PHONY: walking-test
 test: walking-test
 STROLLS_SRC = strolls_test.cpp strolls.cpp walking.cpp acting.cpp
-STROLLS_MUTANTS = STROLLS_THROUGH_WALLS STROLLS_DRIFT
+STROLLS_MUTANTS = STROLLS_THROUGH_WALLS STROLLS_DRIFT STROLLS_STRAIGHT_ON
 build/strolls-test: $(STROLLS_SRC) strolls.h walkkinds.h walking.h acting.h personkinds.h charfit.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(STROLLS_SRC) -o $@
 strolls-test: build/strolls-test

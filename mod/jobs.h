@@ -496,8 +496,8 @@ public:
     const picks::Picks& picks() const {return picks_;}   // what lies about to be picked up (Job objects with `pick`, in their order), and who has what of it
     uint64_t now() const {return lastMs_;}                 // the clock these go by
     const raid::Raid& raid() const {return raid_;}   // the crates of the sides, where they are and who has them (Objective::crate)
-    // Those who walk (strolls.h): since when, on this game's clock (0: not yet); with whom (0: nobody, or they wait for him). lead: this player takes one along, or lets them wait. arrived: they are where the job wants them.
-    uint64_t setOut(const std::string& person) const;uint64_t leader(const std::string& person) const;bool waits(const std::string& person) const;
+    // Those who walk (strolls.h): since when, on this game's clock (0: not yet); with whom (nullopt: nobody, or they wait for him). lead: this player takes one along, or lets them wait. arrived: they are where the job wants them.
+    uint64_t setOut(const std::string& person) const;std::optional<uint64_t> leader(const std::string& person) const;bool waits(const std::string& person) const;
     void lead(const std::string& person,bool comes,Out&);void arrived(const std::string& person,Out&);bool hasArrived(const std::string& person) const;
     void whereabouts(const std::string& person,const Point& at);   // where somebody who walks is by now: only for what is said of them
     void welcome(Out&);                                            // somebody new is in the run: since when those are on their way whom this player has sent
@@ -563,7 +563,7 @@ private:
     std::vector<bool> broken_;                          // per restriction: this episode already acted on
     std::vector<uint64_t> through_;bool swift_=false;    // per checkpoint: when he last went through it (a gate; 0 never); forces, machines or powers
     uint64_t tarIn_=0;                                  // since when the tar is over his head, 0 not
-    struct Walker { bool out=false,waits=false;uint64_t since=0,with=0; };std::map<unsigned,Walker> walkers_;std::map<unsigned,Point> folk_;std::set<unsigned> arrived_,arrivedNow_,arrivedHeard_;Point folkAt(const Object& person) const;void walksOn(unsigned person,unsigned answer,uint64_t player);
+    struct Walker { bool out=false,waits=false;uint64_t since=0;std::optional<uint64_t> with; };std::map<unsigned,Walker> walkers_;std::map<unsigned,Point> folk_;std::set<unsigned> arrived_,arrivedNow_,arrivedHeard_;Point folkAt(const Object& person) const;void walksOn(unsigned person,unsigned answer,uint64_t player);
     std::vector<uint64_t> lastFired_;std::set<unsigned> movedOnce_;std::vector<bool> condition_,areaIn_;std::vector<uint8_t> met_;std::map<unsigned,unsigned> fallen_;std::vector<uint64_t> holdSince_,surviveSince_;
     std::map<std::pair<unsigned,unsigned>,unsigned> deliveredSaid_;
     std::map<std::pair<int,int>,std::vector<unsigned>> grid_;std::vector<unsigned> wide_;   // areas by grid cell, and those too big for it

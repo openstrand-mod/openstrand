@@ -356,7 +356,6 @@ Clear sky	Céu limpo
 Holds the rain back here.	Segura a chuva aqui.
 Enemies	Inimigos
 Patrol point	Ponto de patrulha
-Choose an enemy, then place where it should walk.	Escolha um inimigo e depois marque por onde ele deve andar.
 MULE	MULA
 Wants your cargo, and throws spears to get it.	Quer a sua carga e atira lanças para pegá-la.
 Homo Demens	Homo Demens
@@ -1130,7 +1129,6 @@ at most {1} characters that show	no máximo {1} caracteres visíveis
 choose something to keep first: enemies, structures, zones, cargo	escolha primeiro o que guardar: inimigos, estruturas, áreas, carga
 at most 200 things in one	no máximo 200 coisas em uma
 choose enemies; a job has room for eight goals	escolha inimigos; um trabalho tem lugar para oito objetivos
-choose an enemy first, then point at where it should walk	escolha primeiro um inimigo e depois aponte para onde ele deve andar
 at most 16 patrol routes	no máximo 16 rotas de patrulha
 this one cannot walk a route: MULEs, Demens and soldiers can	este não pode seguir uma rota: MULAs, Homo Demens e soldados podem
 too near: point further away	perto demais: aponte mais longe
@@ -1688,6 +1686,75 @@ give them something to say first	dê primeiro algo para ela dizer
 the job is done only once they were heard out	o trabalho só termina quando a pessoa é ouvida até o fim
 nobody has to talk to them	ninguém precisa falar com ela
 with answer {1}	com a resposta {1}
+Bring them home	De volta para casa
+Somebody has been sitting out there for days. Lead them home, past a camp that hears you coming.	Alguém está sentado lá fora há dias. Leve essa pessoa para casa, passando por um acampamento que ouve você chegar.
+Choose an enemy or a person, then place where they should walk.	Escolha um inimigo ou uma pessoa e marque por onde devem andar.
+choose an enemy or a person first, then point at where they should walk	escolha primeiro um inimigo ou uma pessoa e depois aponte para onde devem andar
+Somebody has to get to a place their way never comes to: move their points, or let them come along	Alguém precisa chegar a um lugar por onde o caminho não passa: mova os pontos ou deixe a pessoa vir junto
+Something happens once somebody is there, but their way has no end: let them stay at the end of it, or choose where they have to get to	Algo acontece quando alguém chega, mas o caminho não tem fim: deixe a pessoa ficar no final ou escolha aonde ela precisa chegar
+You came. I had stopped counting the days.	Você veio. Eu já tinha parado de contar os dias.
+My legs will carry me. But not alone, and not past their camp.	Minhas pernas ainda aguentam. Mas não sozinho, e não passando pelo acampamento deles.
+Will you take me home?	Você me leva para casa?
+Stay close behind me	Fique logo atrás de mim
+Rest a little longer	Descanse mais um pouco
+Is somebody there?	Tem alguém aí?
+They have heard you. Keep together.	Eles ouviram vocês. Fiquem juntos.
+Home. Both of you.	Em casa. Vocês dois.
+You brought them back. We had left the light on every night.	Você o trouxe de volta. Nós deixávamos a luz acesa toda noite.
+Somebody is out there, and the day is nearly over.	Tem alguém lá fora, e o dia está quase no fim.
+Home. It is not far, for whoever does not walk alone.	A casa. Não é longe para quem não anda sozinho.
+Stays here	Fica aqui
+Walks	Anda
+They can walk about, walk a route, or come along with you.	Pode passear, seguir uma rota ou vir com você.
+They can walk about, or walk a route. With something to say they can come along with you too.	Pode passear ou seguir uma rota. Se tiver algo a dizer, também pode vir com você.
+Walks about	Passeia
+Here and there around their place, with a rest now and then.	De um lado para outro perto do seu lugar, com uma pausa de vez em quando.
+Walks a route	Segue uma rota
+From one of their points to the next. Place them with Patrol point.	De um ponto ao seguinte. Coloque-os com “Ponto de patrulha”.
+Comes along	Vem junto
+With whoever talked to them, wherever they go.	Com quem falou com ela, aonde quer que vá.
+How far	Até onde
+No further than this from their place.	Não se afasta mais do que isso do seu lugar.
+How quick	Com que pressa
+As somebody on a stroll, as somebody who is late, or as somebody who runs for it.	Como num passeio, como quem está atrasado ou correndo.
+Hurries	Com pressa
+Runs	Corre
+What they do when they have walked the whole route.	O que faz depois de percorrer a rota toda.
+Rests there	Descansa lá
+At each end of it, in the pose they have.	Em cada ponta, na pose escolhida.
+Sets out	Parte
+Once they were heard out	Quando a ouviram até o fim
+With this they come along, with whoever said it. Later the same key tells them to wait, or to come on.	Com isso, acompanha quem disse. Depois, a mesma tecla pede para esperar ou para continuar.
+When they begin to walk: from the start of the job, or once somebody has talked to them.	Quando começa a andar: desde o início do trabalho ou depois que alguém falou com ela.
+Nowhere	Nenhum lugar
+The delivery point	Ao ponto de entrega
+Has to get to	Precisa chegar
+The job is done only once they are there.	O trabalho só termina quando a pessoa chega lá.
+They are there	Ao chegar
+To everybody.	Para todos.
+It begins for everybody.	Começa para todos.
+they stay where they are	ela fica onde está
+once they are there	quando chegar lá
+they stay here	ela fica aqui
+they walk about	ela passeia
+they walk to that point and back: move it, or place more	ela vai até esse ponto e volta: mova-o ou coloque mais
+they come along with whoever talked to them	ela acompanha quem falou com ela
+they are as quick as you	ela anda tão rápido quanto você
+no further than {1}	não mais longe que {1}
+they rest there for {1}	ela descansa lá por {1}
+they do not rest	ela não descansa
+they are on the way from the start	ela já começa andando
+they set out with answer {1}	ela parte com a resposta {1}
+they set out once they were heard out	ela parte quando a ouviram até o fim
+there is no such place in the job, or it has eight goals	esse lugar não existe no trabalho, ou ele já tem oito objetivos
+they need not get anywhere	ela não precisa chegar a lugar nenhum
+the job is done only once they are there	o trabalho só termina quando ela chega lá
+it comes once they are there	acontece quando ela chega
+Fetch {1}	Buscar {1}
+Bring {1} to {2}	Levar {1}: {2}
+Bring {1} to the finish	Levar {1} até a chegada
+Waits here	Espera aqui
+Come along	Venha comigo
 when they were heard out	quando a pessoa for ouvida até o fim
 at most 500 things happen in a job	no máximo 500 coisas acontecem em um trabalho
 the job is done with that	com isso o trabalho termina
@@ -2967,7 +3034,7 @@ The group's server did not answer. Ask the host to start it, check the invite an
 
 # ==== Launcher: keys of the group features (notes about a key that clashes)
 Insert	Insert
-Home	Home
+Home	Casa
 End	End
 the guide	o guia
 marking a bug	marcar um bug

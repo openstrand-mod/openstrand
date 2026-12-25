@@ -164,6 +164,7 @@ std::vector<Kind>& table(){
             {"start:teams","Team battle","Two teams, three zones. Hold more of them than the others.","Compete",People,Ice,"Begin with"},
             {"start:shootout","Shoot-out","Two sides, a base for each, weapons in both and cover between them. Whoever knocks somebody out has the points.","New",Rifle,Ice,"Begin with"},
             {"start:favour","A favour","Somebody sits by a broken truck and asks you for something. What you answer decides what waits for you.","New",Person,Ice,"Begin with"},
+            {"start:home","Bring them home","Somebody has been sitting out there for days. Lead them home, past a camp that hears you coming.","New",Person,Ice,"Begin with"},
             {"start:raid","Steal the crate","Each side has a crate in its base. Take theirs, bring it home on foot, and do not lose yours.","New",Crate,Ice,"Begin with"},
             {"start:rush","Crystal rush","Crystals everywhere, the best ones high up, and things that make you quicker, larger or unhurt. Five minutes, the most points win.","New",Crystal,Ice,"Begin with"},
             {"start:hunt","Treasure hunt","Five blue crystals are hidden in the ruins. Once you have them all, a gate opens to the last ones.","New",Crystal,Ice,"Begin with"},
@@ -385,6 +386,7 @@ void dress(std::vector<Part>& v,const std::string& id){
     else if(id=="start:hunt")says("KEEP OUT",99.6,0,75,9,{"set look board","set tint red","set stands 1"},180,true);
     else if(id=="start:cannon")says("Climb in|and take aim",9,6,25,4);
     else if(id=="start:night")says("Stay in the light",-14,4,25,4,{"set tint gold"});
+    else if(id=="start:home")says("Home",124,-6,22,5,{"set look arrow","set tint gold"},0);
     auto put=[&](const char* piece,double ahead,double aside,int turn){v.push_back({std::string(scenerykinds::Prefix)+piece,ahead,aside,{},turn});};
     if(id=="start:delivery"){put("assh_vhcl_p018",36,9,70);put("assh_vhcl_p022",48,-7,160);put("mnmd_tent_p025",68,-26,60);put("mnmd_tent_p028",82,26,250);put("mnmd_antn_b002_c001",76,12,0);}
     else if(id=="start:race"){put("assh_vhcl_p018",92,-3,45);put("assh_vhcl_p021",152,6,120);put("assh_vhcl_p023",208,12,20);}
@@ -403,6 +405,9 @@ void dress(std::vector<Part>& v,const std::string& id){
     else if(id=="start:waves")ring(v,0,0,20,8);
     else if(id=="start:heist")around(v,"camp",112,0);
     else if(id=="start:favour"){put("assh_vhcl_p007",-4.5,10,250);put("assh_lght_b101_c001",-13,8,160);around(v,"camp",112,0);put("mnmd_tent_p025",222,-11,200);put("mnmd_lght_p004",207,-26,0);put("assh_cntn_b101_c004",223,-28,90);}
+    else if(id=="start:home"){   // lamps where somebody waits for them, a wreck and a wall where they sit, the camp between
+        put("mnmd_lght_p004",-13,14,0);put("mnmd_lght_p004",-1,15,180);put("assh_cntn_b101_c001",-20,12,90);around(v,"camp",84,-26);
+        put("assh_vhcl_p021",172,9,110);put("ruin_wall_p002",176,2,250);put("mnmd_rbbl_b104_c001",163,13,40);put("assh_vhcl_p018",128,6,60);}
     else if(id=="start:dead")around(v,"street",55,0);
     else if(id=="start:dusk"){   // a light at every checkpoint, and street lamps through the darkest part
         for(auto [a,b]:{std::pair{150,44},{300,-39},{450,44},{550,-24}})put("assh_lght_b101_c001",a,b,b>0?200:20);
@@ -535,6 +540,12 @@ std::vector<Part> bare(const std::string& id){
             "set field answer1","write I'll go in right now","set field answer2","write I'll wait until it is dark","set field call","write Over here!","set goal 1","set heed 1","link @4","link @5","link @7","set field then","write They have seen you coming. Be quick.","set heed 2","link @6","link @8","set light night","set lightover 15","set field then","write Night falls, and most of them sleep. Stay low.","sel none"},225},
         {"person:doctor_f",211,-13,{"set pose hips","set field say1","write You have them? Put them down right here.","set field say2","write Tonight nobody has to go without medicine. Thank you.","set field call","write This way!","sel none"},250},
         {"camera",-40,15,{"set tilt -7","set seconds 6","set field words","write A truck, and somebody beside it. Nobody else for miles.","sel none"},347,55},{"camera",-13,-4,{"set tilt -4","set seconds 5","set glides right","set field words","write Nothing has come this way since the rain began.","sel none"},62,16},{"",0,0,{"sel none"}}};
+    if(id=="start:home")return {{"start",-24,0,{}},{"finish",-7,8,{"set size 9"}},{"mule",80,-18,{"set count 3","set size 10"}},{"mule",58,14,{"set count 2","set size 8"}},{"bola_gun",-19,4,{}},{"stun_bombs",-19,6,{"set count 2"}},   // the camp and those before it come for the noise of the two
+        {"person:porter_plain",167,5,{"set pose ground","set field say1","write You came. I had stopped counting the days.","set field say2","write My legs will carry me. But not alone, and not past their camp.","set field say3","write Will you take me home?","set field answer1","write Stay close behind me","set field answer2","write Rest a little longer","set field call","write Is somebody there?",
+            "set walks along","set setsout 1","set bring finish","set heed 1","link @2","link @3","set light evening","set lightover 25","set field then","write They have heard you. Keep together.","set heed 4","set field then","write Home. Both of you.","sel none"},190},
+        {"person:doctor_f",-10,11,{"set pose wave","set field say1","write You brought them back. We had left the light on every night.","set field call","write Over here!","sel none"},0},
+        {"person:guard",-16,-6,{}},{"patrol",-16,18,{}},{"patrol",4,18,{}},{"patrol",4,-6,{"sel none"}},                                         // round the house, all night
+        {"camera",150,-7,{"set tilt -13","set seconds 6","set glides round","set field words","write Somebody is out there, and the day is nearly over.","sel none"},35,60},{"camera",-38,-6,{"set tilt -8","set seconds 5","set field words","write Home. It is not far, for whoever does not walk alone.","sel none"},27,50},{"",0,0,{"sel none"}}};
     if(id=="start:dead")return {{"start",-20,0,{}},{"resins_small",-14,3,{}},{"hematic_grenades",-14,-3,{"set count 3"}},{"blood_bag",-17,-6,{"set count 2"}},{"btarea",90,0,{"set size 70"}},{"storm",90,0,{"set size 120"}},{"shelter",10,-14,{}},{"finish",190,0,{"set size 15"}},{"soldier",140,30,{"set count 4","set size 25","set comes caught","set opt.near 0"}},{"",0,0,{"sel none"}}};   // whoever BTs catch finds them around him
     if(id=="start:dusk")return {{"start",0,0,{}},{"trike",5,-6,{}},{"trike",5,-2,{}},{"trike",5,2,{}},{"trike",5,6,{}},{"checkpoint",140,30,{"set size 14","set light night","set lightover 25"}},{"mule",215,0,{"set count 3","set size 12"}},{"checkpoint",290,-25,{"set size 14","set light dark","set lightover 20"}},{"btarea",365,0,{"set size 50"}},
         {"checkpoint",440,30,{"set size 14","set light night","set lightover 15"}},{"checkpoint",540,-10,{"set size 14","set light dawn","set lightover 25"}},{"finish",600,0,{"set size 18"}},{"",0,0,{"sel none","set light evening"}}};
@@ -737,13 +748,13 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         const auto& t=p->talk;
         // Whether they walk, how, from when on, and where they have to get.
         {const auto& g=p->walks;std::vector<std::pair<std::string,std::string>> v{{"no","Stays here"}};for(auto& x:walkkinds::Kinds)if(t.any()||std::string(x.id)!="along")v.push_back({x.id,x.title});const int k=walkkinds::kind(g.as);
-         r.choice("Walks","walks",g.any()?g.as:"no",v,k<0?t.any()?"Or they walk about, walk a route, or come along with you.":"Or they walk about, or walk a route. With something to say they can come along with you.":walkkinds::Kinds[k].what,g.any());
-         if(g.as=="about")r.number("How far","within",int(g.within),int(walkkinds::WithinMin),int(walkkinds::WithinMax)," m","So far from their place, no further.",g.within>=20?5:2,g.within!=walkkinds::WithinDefault);
+         r.choice("Walks","walks",g.any()?g.as:"no",v,k<0?t.any()?"They can walk about, walk a route, or come along with you.":"They can walk about, or walk a route. With something to say they can come along with you too.":walkkinds::Kinds[k].what,g.any());
+         if(g.as=="about")r.number("How far","within",int(g.within),int(walkkinds::WithinMin),int(walkkinds::WithinMax)," m","No further than this from their place.",g.within>=20?5:2,g.within!=walkkinds::WithinDefault);
          if(g.any()&&g.as!="along"){std::vector<std::pair<std::string,std::string>> q;for(auto& x:walkkinds::Paces)q.push_back({x.id,x.title});r.choice("How quick","pace",g.pace,q,"As somebody on a stroll, as somebody who is late, or as somebody who runs for it.",g.pace!="walk");}
          if(g.as=="route"){std::string mode="loop";for(auto& x:j.paths)if(x.id==g.path)mode=jobs::pathModeName(x.mode);r.choice("At the end of it","route",mode,{{"loop","Round again"},{"pingpong","Back the same way"},{"once","Stays there"}},"What they do when they have walked the whole route.",mode!="loop");
              r.number("Rests there","rest",int(g.wait),0,int(walkkinds::WaitMax)," s","At each end of it, in the pose they have.",g.wait>=60?30:g.wait>=20?10:5,g.wait>0);if(!g.wait)r.v.back().look.value="Not at all";}
          if(g.any()&&t.any()){std::vector<std::pair<std::string,std::string>> q;if(g.as!="along")q.push_back({"-1","At the start"});q.push_back({"0","Once they were heard out"});for(size_t i=0;i<t.answers.size();++i)q.push_back({std::to_string(i+1),t.answers[i]});
-             r.choice("Sets out","setsout",g.told||g.as=="along"?std::to_string(g.answer):"-1",q,g.as=="along"?"With this they come along, with whoever said it. Talk to them again, and they wait.":"When they begin to walk: from the start of the job, or once somebody has talked to them.",g.told||g.answer);}
+             r.choice("Sets out","setsout",g.told||g.as=="along"?std::to_string(g.answer):"-1",q,g.as=="along"?"With this they come along, with whoever said it. Later the same key tells them to wait, or to come on.":"When they begin to walk: from the start of the job, or once somebody has talked to them.",g.told||g.answer);}
          if(g.any()&&j.modes.front()!=M::Hostile&&!jobs::pointsOf(j)&&(j.finish||!j.checkpoints.empty())){std::vector<std::pair<std::string,std::string>> q{{"none","Nowhere"}};if(j.finish)q.push_back({"finish","The delivery point"});for(size_t i=0;i<j.checkpoints.size()&&i<24;++i)q.push_back({j.checkpoints[i].id,j.checkpoints[i].name.empty()||j.checkpoints[i].name.rfind("CP ",0)==0?"Checkpoint "+std::to_string(i+1):j.checkpoints[i].name});
              const auto to=scenejob::mustGet(j,o->id);r.choice("Has to get to","bring",to.empty()?"none":to,q,"The job is done only once they are there.",!to.empty());}}
         for(size_t i=0;i<t.lines.size();++i)words(i?"Then":"Says","say"+std::to_string(i+1),t.lines[i],"");

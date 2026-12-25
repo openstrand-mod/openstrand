@@ -1860,7 +1860,7 @@ uint64_t Runner::setOut(const std::string& id) const {
     const auto* o=personOf(job_,id);if(!o||!o->walks.any()||(state_!=State::Running&&state_!=State::Suspended))return 0;
     if(o->walks.as!="along"&&!o->walks.told)return std::max<uint64_t>(startMs_,1);
     const auto i=walkers_.find(unsigned(personIndex(job_,id)));return i==walkers_.end()||!i->second.out?0:std::max<uint64_t>(i->second.since?i->second.since:startMs_,1);}
-uint64_t Runner::leader(const std::string& id) const {const auto i=walkers_.find(unsigned(personIndex(job_,id)));return i==walkers_.end()||i->second.waits?0:i->second.with;}
+std::optional<uint64_t> Runner::leader(const std::string& id) const {const auto i=walkers_.find(unsigned(personIndex(job_,id)));return i==walkers_.end()||i->second.waits?std::nullopt:i->second.with;}
 bool Runner::waits(const std::string& id) const {const auto i=walkers_.find(unsigned(personIndex(job_,id)));return i!=walkers_.end()&&i->second.waits;}
 void Runner::lead(const std::string& id,bool comes,Out& out){
     const int n=personIndex(job_,id);if(n<0||n>63||state_!=State::Running||trust_)return;
@@ -2125,7 +2125,7 @@ std::string Runner::objectiveLine(const Point& here) const {
     if(t->first=="Enemies")return "Beat the enemies: "+metres(d);
     if(stage_<job_.stages.size()&&which<job_.stages[stage_].objectives.size()){const auto& o=job_.stages[stage_].objectives[which];
         if(o.kind==ObjectiveKind::Talk)return "Talk to "+t->first+": "+metres(d);
-        if(o.kind==ObjectiveKind::Bring)if(const auto* p=personOf(job_,o.to))return t->first==callName(*p)?(setOut(o.to)?"Fetch ":"Talk to ")+t->first+": "+metres(d):"Bring "+callName(*p)+" to "+t->first+": "+metres(d);
+        if(o.kind==ObjectiveKind::Bring)if(const auto* p=personOf(job_,o.to))return t->first==callName(*p)?(setOut(o.to)?"Fetch ":"Talk to ")+t->first+": "+metres(d):"Bring "+callName(*p)+" to "+(o.area=="finish"?std::string("the finish"):t->first)+": "+metres(d);
         if(o.kind==ObjectiveKind::Deliver)return "Deliver "+std::to_string(o.cases)+(o.cases==1?" case to ":" cases to ")+t->first+": "+metres(d);
         if(o.kind==ObjectiveKind::Hold)return "Hold "+t->first+": "+metres(d);
         if(o.kind==ObjectiveKind::Survive)return "Survive";}

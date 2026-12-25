@@ -29,8 +29,8 @@ double apart(const std::array<double,3>& a,const std::array<double,3>& b){return
 struct Runtime::People {
     struct One { uint64_t key=0;uint8_t body=0;mod::personkinds::Pose pose=mod::personkinds::Pose::Stand;bool looks=true,hand=false,made=false,measured=false;std::string name;mod::personkinds::Talk talk;
         mod::puppet::Transform at,place;double height=0;uint64_t groundAt=0,eyesAt=0;bool lifted=false;std::array<double,3> asked{};std::optional<double> ground;std::string on;mod::puppet::Transform rel;uint32_t seed=0;mod::acting::Bones bones=mod::acting::standard();float ratio=1;mod::acting::Look look;mod::acting::V3 eyes{0,.1,1.6};double talks=0;uint64_t entity=0,rate=0;
-        // Whoever walks: how, along which points, since when (0: they stand at their place); and where they are by now.
-        mod::walkkinds::Walks walks;std::vector<mod::strolls::V3> route;mod::strolls::Ends ends=mod::strolls::Ends::Loop;mod::strolls::Way way;mod::strolls::Trail trail;mod::walking::Walker walker;bool strolls=false,there=false,far=false;uint64_t since=0,thereAt=0,comesAt=0,nodAt=0;mod::strolls::Left left;
+        // Whoever walks: how, along which points, since when (0: they stand at their place); and where they are by now. stirs: one who stands there, but turns to him or steps aside.
+        mod::walkkinds::Walks walks;std::vector<mod::strolls::V3> route;mod::strolls::Ends ends=mod::strolls::Ends::Loop;mod::strolls::Way way;mod::strolls::Trail trail;mod::strolls::Detour detour;mod::walking::Walker walker;bool strolls=false,there=false,far=false,stirs=false;double up=1;uint64_t since=0,thereAt=0,comesAt=0,shortAt=0,nodAt=0;mod::strolls::Left left;
         struct Step { double x=0,y=0,z=0,near=0;uint64_t at=0;bool known=false; };std::array<Step,8> steps;size_t step=0; };
     std::map<std::string,One> all;uint64_t nextKey=1;
     std::unique_ptr<mod::charbody::Bodies> bodies;bool tried=false;std::unique_ptr<mod::charpose::Poser> poser;
@@ -113,55 +113,93 @@ void Runtime::tickPeople(uint64_t now){
     if(auto* h=mod::animpose::hook())h->tick(now,!loading,config.characterForceMs);
     const std::string say=std::to_string(shown)+" of "+std::to_string(v.all.size())+" shown";if(say!=v.noted&&now>=v.notedAt+1500){v.noted=say;v.notedAt=now;note(("PEOPLE "+say+"\n").c_str());}
 }
-// Where whoever walks is now. In a run from when they set out, by the run's own clock, so that all games agree; while somebody builds only the one who is chosen, to show it.
+// Where whoever walks is now. In a run from when they set out, by the run's own clock, so that all games agree; while somebody builds only the one who is chosen, to show it. Whoever stands there turns to him
+// who talks to them, and steps aside for a player who comes too close.
 void Runtime::peopleWalk(double dt){
-    auto& v=*people;namespace st=mod::strolls;using S=mod::jobs::State;using V3=std::array<double,3>;const uint64_t now=mod::nowMs();
+    auto& v=*people;namespace st=mod::strolls;using S=mod::jobs::State;using V3=std::array<double,3>;const uint64_t now=mod::nowMs();constexpr double Round=6.283185307179586;
     const bool building=flyEditing&&editor&&editor->active();const auto* run=!building&&jobGlue?jobGlue->runner():nullptr;const bool runs=run&&(run->state()==S::Running||run->state()==S::Suspended);
     const auto me=anchorNow();const auto eye=flyEditing?flycamView.at:me.pose.position;const uint64_t self=jobGlue?jobGlue->self():0;std::map<uint64_t,unsigned> behind;   // how many already go with whom
     const auto put=[&](People::One& o,V3 p,double yaw,double most){const auto g=floorUnder(p[0],p[1],p[2]);if(g.found&&std::fabs(g.z-p[2])<most)p[2]=g.z;o.walker.stand(p,yaw,o.bones.height);};
     const auto sight=[&](const V3& p){const V3 d{p[0]-arenaEye[0],p[1]-arenaEye[1],p[2]-arenaEye[2]};const double n=std::hypot(d[0],d[1],d[2]);return arenaCamera&&n<150&&(d[0]*arenaAhead[0]+d[1]*arenaAhead[1]+d[2]*arenaAhead[2])>.6*n;};
+    std::vector<V3> players;if(!building){if(me.pose.available)players.push_back(me.pose.position);for(auto& x:othersShown)if(x.visible)players.push_back(mod::puppet::fromState(x.render.state.position,x.render.state.yaw).position);}
+    // How far a man could go that way: over steps and slopes, but not up a wall, not over an edge and not into anything solid.
+    const auto ray=rays();const st::Free free=[&](const V3& from,double yaw,double metres){
+        if(!ray)return true;
+        V3 at=from;const int n=std::max(1,int(std::ceil(metres/.7)));const double e=std::sin(yaw),k=std::cos(yaw);
+        for(int i=1;i<=n;++i){V3 p{from[0]+e*metres*i/n,from[1]+k*metres*i/n,at[2]};const auto g=floorUnder(p[0],p[1],p[2]);if(!g.found)return true;
+            if(g.z-at[2]>.75||g.z-at[2]<-1.3)return false;
+            p[2]=g.z;for(const double side:{-.22,.22})for(const double up:{.6,1.4}){const auto hits=ray({at[0]+k*side,at[1]-e*side,at[2]+up},{p[0]+k*side,p[1]-e*side,p[2]+up},mod::groundz::WalkLayer);if(hits&&!hits->empty())return false;}
+            at=p;}
+        return true;};
     for(auto& [id,o]:v.all){
+        const auto ground=[&](double x,double y,double z)->std::optional<double>{             // a look at the ground is dear: once for each place a foot comes down
+            if(o.lifted&&!o.walks.any())return std::nullopt;
+            for(auto& q:o.steps)if(q.at&&now<q.at+2500&&std::hypot(q.x-x,q.y-y)<.13&&std::fabs(q.near-z)<1.2){if(q.known)return q.z;return std::nullopt;}
+            const auto g=floorUnder(x,y,z);auto& q=o.steps[o.step++%o.steps.size()];q={x,y,g.z,z,now,g.found};if(g.found)return double(g.z);return std::nullopt;};
+        const bool stands=mod::acting::rises(o.pose)<=0||o.up>=1,talks=v.with==id&&me.pose.available;
+        const auto towards=[&](const V3& p){return std::atan2(p[0]-o.at.position[0],p[1]-o.at.position[1]);};
+        // Somebody walks into them: a step aside, as one does.
+        const auto aside=[&]{double x=0,y=0;if(o.on.empty()&&(!talks))for(auto& p:players){const double dx=o.at.position[0]-p[0],dy=o.at.position[1]-p[1],d=std::hypot(dx,dy);if(d<.62&&std::fabs(p[2]-o.at.position[2])<1.4){const double k=std::min(1.1*dt,.62-d)/std::max(d,.05);x+=dx*k;y+=dy*k;}}
+            if(x!=0||y!=0)o.walker.shift(x,y);return x!=0||y!=0;};
+        const auto show=[&]{o.at=mod::scenery::placed(o.walker.at(),float(o.walker.yaw()*360/Round));if(v.bodies)v.bodies->follow(o.key,o.at);};
         const bool along=o.walks.as=="along";uint64_t since=0;double t=0;bool chosen=false;
         if(building&&o.walks.any()&&!along&&editor->selected().size()==1&&editor->selected().front()==id&&!editor->dragging()){chosen=true;if(!o.since)o.since=now;since=o.since;t=double(now-since)/1000;}
         else if(runs&&o.walks.any()){since=run->setOut(id);const uint64_t at=run->now();t=since&&at>since?double(at-since)/1000:0;}
-        if(!since){if(o.strolls){o.strolls=false;o.asked={};}o.since=0;o.there=false;continue;}   // (peopleWant puts them back to their place)
+        if(!since){                                                                           // they stay at their place (peopleWant)
+            const double set=std::atan2(double(o.place.rotation[3]),double(o.place.rotation[4]));const auto home=V3{o.place.position[0],o.place.position[1],o.at.position[2]};
+            if(o.strolls&&!o.stirs){o.strolls=false;o.asked={};}
+            o.since=0;o.there=false;if(!stands||building||o.hand){if(o.stirs){o.stirs=o.strolls=false;o.asked={};}continue;}
+            const double to=talks&&o.looks?towards(me.pose.position):set;
+            if(!o.stirs){bool close=false;for(auto& p:players)close|=std::hypot(p[0]-home[0],p[1]-home[1])<.6&&std::fabs(p[2]-home[2])<1.4;
+                if(!o.on.empty()||!(close||std::fabs(std::remainder(to-set,Round))>.6))continue;
+                o.stirs=o.strolls=true;o.up=1;o.walker.stand(o.at.position,set,o.bones.height);}
+            const bool pushed=aside();o.walker.step(dt,pushed?o.walker.at():home,.9,to,ground);show();
+            if(!pushed&&!talks&&o.walker.there()&&!o.walker.steps()){o.stirs=o.strolls=false;o.asked={};}
+            continue;}
+        if(o.stirs)o.stirs=o.strolls=false;
         // Where the job wants them to get, if it does.
         const auto* goal=run?mod::jobs::bringOf(run->job(),id):nullptr;mod::jobs::Point to;unsigned round=0;const bool place=goal&&mod::jobs::placeOf(run->job(),goal->area,to,round),there=run&&run->hasArrived(id);
         if(!o.strolls||(!chosen&&o.since!=since)){                                            // they set out; or he comes to them later
-            o.strolls=true;o.since=since;o.there=o.far=false;o.thereAt=o.comesAt=0;const double yaw=std::atan2(double(o.at.rotation[3]),double(o.at.rotation[4]));
+            o.strolls=true;o.since=since;o.there=o.far=false;o.thereAt=o.comesAt=0;o.up=mod::acting::rises(o.pose)>0?0:1;const double yaw=std::atan2(double(o.at.rotation[3]),double(o.at.rotation[4]));
             auto points=o.route;if(points.empty())points={{o.place.position[0],o.place.position[1],o.at.position[2]}};
             uint32_t seed=2166136261u;for(char c:id)seed=(seed^uint8_t(c))*16777619u;
-            o.way=st::Way(o.walks,points,o.ends,yaw,seed);o.trail.clear();o.left={};o.walker.stand(o.at.position,yaw,o.bones.height);
+            o.way=st::Way(o.walks,points,o.ends,yaw,seed);o.trail.clear();o.left={};o.detour={};o.walker.stand(o.at.position,yaw,o.bones.height);
             if(there&&along&&place)put(o,{to.x+std::min(1.8,round*.5)*std::sin(seed%628*.01),to.z+std::min(1.8,round*.5)*std::cos(seed%628*.01),to.y},yaw,20);
-            else if(t>3&&o.way.any())put(o,o.way.place(t),yaw,20);}
-        const auto ground=[&](double x,double y,double z)->std::optional<double>{             // a look at the ground is dear: once for each place a foot comes down
-            for(auto& q:o.steps)if(q.at&&now<q.at+2500&&std::hypot(q.x-x,q.y-y)<.13&&std::fabs(q.near-z)<1.2){if(q.known)return q.z;return std::nullopt;}
-            const auto g=floorUnder(x,y,z);auto& q=o.steps[o.step++%o.steps.size()];q={x,y,g.z,z,now,g.found};if(g.found)return double(g.z);return std::nullopt;};
-        st::Aim a;a.to=o.walker.at();
+            else if(t>3&&o.way.any())put(o,o.way.place(t),yaw,20);
+            if(t>3)o.up=1;}
+        st::Aim a;a.to=o.walker.at();const auto is=o.walker.at();
         if(along){
-            const uint64_t who=run->leader(id);std::optional<V3> he;
+            const auto who=run->leader(id);std::optional<V3> he;
             if(who==self){if(me.pose.available)he=me.pose.position;}
-            else if(who)for(auto& x:othersShown)if(x.id==who&&x.visible)he=mod::puppet::fromState(x.render.state.position,x.render.state.yaw).position;
+            else if(who)for(auto& x:othersShown)if(x.id==*who&&x.visible)he=mod::puppet::fromState(x.render.state.position,x.render.state.yaw).position;
             if(he)o.trail.at(*he,dt);else o.trail.clear();
             if(he&&!there){
-                a=o.trail.aim(o.walker.at(),st::Keep+.95*behind[who]++);
-                const auto& is=o.walker.at();const auto come=o.left.at(std::hypot((*he)[0]-is[0],(*he)[1]-is[1]),(*he)[2]-is[2],o.trail.quick(),now);
+                if(now>=o.shortAt+240){o.shortAt=now;o.trail.shorten(is,free);}
+                a=o.trail.aim(is,st::Keep+.95*behind[*who]++);
+                const auto come=o.left.at(std::hypot((*he)[0]-is[0],(*he)[1]-is[1]),(*he)[2]-is[2],o.trail.quick(),now);
                 if(come!=st::Left::Come::No&&now>=o.comesAt){o.comesAt=now+400;
-                    for(const double m:{25.,16.,9.,4.}){const auto p=o.trail.back(m);if(!p)break;const auto g=floorUnder((*p)[0],(*p)[1],(*p)[2]);if(!g.found||std::fabs(g.z-(*p)[2])>1.6||(come==st::Left::Come::Unseen&&sight(*p)))continue;
-                        o.walker.stand({(*p)[0],(*p)[1],double(g.z)},std::atan2((*he)[0]-(*p)[0],(*he)[1]-(*p)[1]),o.bones.height);o.trail.cut(m);o.left={};note(("PEOPLE "+id+" comes after him\n").c_str());break;}}}}
-        else if(o.way.any())a=o.way.aim(t,o.walker.at());
-        if(v.with==id){a={};a.to=o.walker.at();if(me.pose.available)a.facing=std::atan2(me.pose.position[0]-a.to[0],me.pose.position[1]-a.to[1]);}   // they stand still for whoever talks to them
-        const bool far=o.way.any()&&apart(o.walker.at(),eye)>260;                              // nobody sees them there: only where they should be
-        if(far)o.walker.stand(o.way.place(t),o.walker.yaw(),o.bones.height);else if(o.far)put(o,o.way.place(t),o.walker.yaw(),60);else o.walker.step(dt,a.to,a.pace,a.facing,ground,a.passes);
-        o.far=far;o.at=mod::scenery::placed(o.walker.at(),float(o.walker.yaw()*180/3.14159265358979));if(v.bodies)v.bodies->follow(o.key,o.at);
-        if(!run)continue;
+                    // On the way he came, the further back the better; if he was put there, somewhere around him, first of all behind him.
+                    std::vector<std::pair<V3,double>> spots;for(const double m:{25.,16.,9.,4.})if(const auto p=o.trail.back(m);p&&std::hypot((*p)[0]-(*he)[0],(*p)[1]-(*he)[1])>3)spots.push_back({*p,m});
+                    const double back=std::atan2(-arenaAhead[0],-arenaAhead[1]);for(const double r:{6.,4.})for(const double turn:{0.,45.,-45.,90.,-90.,135.,-135.,180.})spots.push_back({{(*he)[0]+r*std::sin(back+turn/57.29577951),(*he)[1]+r*std::cos(back+turn/57.29577951),(*he)[2]},0});
+                    for(auto& [p,m]:spots){const auto g=floorUnder(p[0],p[1],p[2]);const V3 on{p[0],p[1],double(g.z)};if(!g.found||std::fabs(g.z-p[2])>1.6||(come==st::Left::Come::Unseen&&sight(on)))continue;
+                        const double to=std::atan2((*he)[0]-p[0],(*he)[1]-p[1]);if(m==0&&!free(on,to,std::hypot((*he)[0]-p[0],(*he)[1]-p[1])-1))continue;
+                        o.walker.stand(on,to,o.bones.height);o.up=1;if(m>0)o.trail.cut(m);else o.trail.clear();o.left={};note(("PEOPLE "+id+" comes after him\n").c_str());break;}}}}
+        else if(o.way.any()){a=o.way.aim(t,is);if(apart(is,eye)<70){const auto by=o.detour.to(is,a.to,free,now);if(o.detour.round()){a.to=by;a.passes=true;}}}
+        if(talks){a={};a.to=is;a.facing=towards(me.pose.position);}                             // they stand still for whoever talks to them
+        // From where they sit, kneel or lie they get up first, and there they sit down again when they rest: at their own place, or at the end of a route. Whoever comes along stays on their feet.
+        if(const double takes=mod::acting::rises(o.pose);takes>0){
+            const bool goes=std::hypot(a.to[0]-is[0],a.to[1]-is[1])>.35,rests=!along&&a.rests&&!goes&&!o.walker.moves()&&(o.walks.as!="about"||std::hypot(is[0]-o.place.position[0],is[1]-o.place.position[1])<.6);
+            o.up=std::clamp(o.up+(goes||along?dt:rests?-dt:0)/takes,0.,1.);if(o.up<1){a.to=is;a.pace=0;a.facing.reset();}}
+        const bool far=o.way.any()&&apart(is,eye)>260;                                          // nobody sees them there: only where they should be
+        if(far)o.walker.stand(o.way.place(t),o.walker.yaw(),o.bones.height);else if(o.far)put(o,o.way.place(t),o.walker.yaw(),60);else{if(stands)aside();o.walker.step(dt,a.to,a.pace,a.facing,ground,a.passes);}
+        o.far=far;show();if(!run)continue;
         const auto& p=o.walker.at();jobGlue->whereabouts(id,{p[0],p[2],p[1]});
         // Are they there? The one they went with says so, or the first of those who play; the others only when he does not.
         if(there||o.there||run->state()!=S::Running)continue;
-        const bool is=goal?place&&std::hypot(to.x-p[0],to.z-p[1])<=double(round)+.5:o.walks.as=="route"&&o.way.over(t)&&!o.walker.moves();
-        if(!is){o.thereAt=0;continue;}
+        const bool arrived=goal?place&&std::hypot(to.x-p[0],to.z-p[1])<=double(round)+.5:o.walks.as=="route"&&o.way.over(t)&&!o.walker.moves();
+        if(!arrived){o.thereAt=0;continue;}
         if(!o.thereAt)o.thereAt=now;
-        const auto& all=run->convoy().active();const uint64_t who=run->leader(id);const bool his=who?who==self:mod::jobs::racing(run->mode())||all.empty()||*all.begin()==self;
+        const auto& all=run->convoy().active();const auto who=run->leader(id);const bool his=who?*who==self:mod::jobs::racing(run->mode())||all.empty()||*all.begin()==self;
         if(his||now>o.thereAt+3000){o.there=true;jobGlue->arrived(id);note(("PEOPLE "+id+" is there\n").c_str());}}}
 // In every frame: how each stands now, and where they look.
 void Runtime::peopleFrame(){
@@ -181,7 +219,7 @@ void Runtime::peopleFrame(){
         o.look=mod::acting::follow(o.look,want,dt);const bool his=v.with==id;const double talks=his&&(v.view?!v.view->over&&mod::nowMs()>=v.view->talk.from()&&v.view->talk.speaks(mod::nowMs()):v.up)?1:0;o.talks+=(talks-o.talks)*(1-std::exp(-dt*3));
         auto look=o.look;if(his&&v.view&&v.view->nods&&v.view->over){const double u=1-(double(v.view->over)-double(mod::nowMs()))/double(mod::talkview::NodMs);if(u>0&&u<1)look.pitch-=.2*std::pow(std::sin(u*3.14159265358979),2);}   // a nod for his answer
         if(const double u=(double(mod::nowMs())-double(o.nodAt))/double(mod::talkview::NodMs);o.nodAt&&u<1)look.pitch-=.2*std::pow(std::sin(u*3.14159265358979),2);
-        const auto gait=o.walker.gait();const auto a=mod::acting::act(o.bones,o.pose,t,o.seed,look,o.talks,o.strolls?&gait:nullptr);
+        auto gait=o.walker.gait();gait.up=o.up;const auto a=mod::acting::act(o.bones,o.pose,t,o.seed,look,o.talks,o.strolls?&gait:nullptr);
         mod::enemypose::Snapshot s;s.entity=e;s.joints=uint16_t(mod::acting::Joints);s.hipsJoint=1;s.weight=1;for(size_t i=0;i<3;++i)s.hips[i]=a.hips[i]/o.ratio;for(unsigned j=1;j<mod::acting::Joints;++j)s.set(j,a.q[j]);
         characterPoseBoard().publish(e,s);
         if(o.entity&&mod::nowMs()>=o.eyesAt){o.eyesAt=mod::nowMs()+400;const auto at=mod::acting::place(o.bones,a);o.eyes=at.at[31];o.eyes[2]+=.08;o.height=at.at[31][2]+.25;}}

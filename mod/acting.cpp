@@ -47,7 +47,7 @@ Two reach(const V3& a,const V3& end,double l1,double l2,const V3& pole){
 // ---- What a pose asks for. To the side is outwards, the same for both arms and both legs.
 struct ArmAt { V3 wrist{.09,.05,-.505},elbow{.45,-1,0},fingers{.02,.22,-1},palm{-1,.1,0};double curl=22,index=22; };   // from the shoulder's joint, in the axes of the chest; curl: each joint of a finger, degrees
 struct LegAt { V3 ankle{.105,0,.085};V3 knee{.18,1,0};double toe=9,heel=0;bool free=false;double loose=0; };                          // on the ground, in the body's axes; toe: turned outwards; heel: raised, degrees; free: it hangs in the air, sole down as it is; loose: the hips need not come down so far for it to be reached, metres
-struct Ask { double hipsUp=0,hipsAhead=0,hipsSide=0;double lean=2,side=0,twist=0,back=0;double nod=0;double shrug=0;ArmAt arm[2];LegAt leg[2];bool lies=false;double soft=0,bounce=0; };   // hipsUp: over the ground, 0 as the legs let them; lean: of the hips ahead; back: of the spine over the hips; degrees; soft: so much lower than straight legs would let them; bounce: up and down with every step
+struct Ask { double hipsUp=0,hipsAhead=0,hipsSide=0;double lean=2,side=0,twist=0,back=0;double nod=0;double shrug=0;ArmAt arm[2];LegAt leg[2];bool lies=false;double soft=0,bounce=0,raised=0; };   // hipsUp: over the ground, 0 as the legs let them; lean: of the hips ahead; back: of the spine over the hips; degrees; raised: how far from there, where hipsUp has them, to standing; soft: so much lower than straight legs would let them; bounce: up and down with every step
 double wave(double s,double period,double phase=0){return std::sin(2*Pi*(s/period+phase));}
 double ease(double x){x=std::clamp(x,0.,1.);return x*x*(3-2*x);}
 double now(double s,double every,double lasts,double phase){const double x=std::fmod(s/every+phase,1.)*every;return x<lasts?ease(std::min(x/.6,1.))*ease(std::min((lasts-x)/.6,1.)):0;}   // for a while, and then not for a while
@@ -89,7 +89,9 @@ namespace {
 template<class T> T mix(const T& a,const T& b,double k){return a+(b-a)*k;}
 void mixed(ArmAt& a,const ArmAt& b,double k){a.wrist=mix(a.wrist,b.wrist,k);a.elbow=mix(a.elbow,b.elbow,k);a.fingers=mix(a.fingers,b.fingers,k);a.palm=mix(a.palm,b.palm,k);a.curl=mix(a.curl,b.curl,k);a.index=mix(a.index,b.index,k);}
 void onTheWay(Ask& a,const Gait& g,double tall,bool speaks){
-    const double k=std::clamp(g.go,0.,1.),v=std::max(0.,g.speed),run=ease((v-1.7)/1.4),walk=std::min(1.,v/1.2),p=2*Pi*g.phase;if(k<=0)return;
+    const double k=std::clamp(g.go,0.,1.),v=std::max(0.,g.speed),run=ease((v-1.7)/1.4),walk=std::min(1.,v/1.2),p=2*Pi*g.phase,feet=std::max(k,std::clamp(g.steps,0.,1.));
+    if(feet>0)for(int i=0;i<2;++i){auto& l=a.leg[i];l.ankle=mix(l.ankle,g.foot[i].ankle*(1/tall),feet);l.toe=mix(l.toe,g.foot[i].toe,feet);l.heel=mix(l.heel,g.foot[i].heel,feet);l.knee=mix(l.knee,V3{.06,1,.15},feet);l.loose=g.foot[i].air>=0?.22*k*std::pow(std::sin(Pi*std::min(1.,g.foot[i].air)),2):0;}
+    if(k<=0)return;
     const double fore=std::cos(p);                                                     // the right foot is ahead at 0
     a.lean=mix(a.lean,2+2.2*walk+7*run,k);a.back=mix(a.back,-1+3*run,k);a.nod=mix(a.nod,0.,k);a.side=mix(a.side,1.6*walk*std::sin(p),k);a.twist=mix(a.twist,(6*walk+5*run)*fore,k);
     a.hipsSide=mix(a.hipsSide,.020*walk*std::sin(p)*(1-.5*run),k);a.hipsAhead=mix(a.hipsAhead,0.,k);a.soft=k*((.044+.048*(.5+.5*std::cos(2*(p-2*Pi*.04))))*walk*(1-run)+.092*run);   // lowest as a foot comes down, highest over the one that stands
@@ -98,9 +100,14 @@ void onTheWay(Ask& a,const Gait& g,double tall,bool speaks){
     for(int i=0;i<2;++i){const double s=(i?1:-1)*std::cos(p-.35),big=.17*walk+.05*std::min(v,2.2);    // s: 1 this arm is ahead
         ArmAt h;h.wrist={.085,.045+big*s,-.505+.040*std::fabs(s)+.025*walk*std::max(0.,s)};h.elbow={.4,-1,0};h.fingers={-.03,.25+.35*std::max(0.,s),-1};h.palm={-1,.05,0};h.curl=26;h.index=22;
         ArmAt q;q.wrist={.015-.05*std::max(0.,s),.235+.17*s,-.275+.115*s};q.elbow={.45,-1,-.45};q.fingers={-.15,1,.12+.35*s};q.palm={-1,.05,0};q.curl=62;q.index=55;
-        mixed(h,q,run);if(!(speaks&&i==0))mixed(a.arm[i],h,k);
-        auto& l=a.leg[i];l.ankle=mix(l.ankle,g.foot[i].ankle*(1/tall),k);l.toe=mix(l.toe,g.foot[i].toe,k);l.heel=mix(l.heel,g.foot[i].heel,k);l.knee=mix(l.knee,V3{.06,1,.15},k);l.loose=g.foot[i].air>=0?.22*k*std::pow(std::sin(Pi*std::min(1.,g.foot[i].air)),2):0;}}
+        mixed(h,q,run);if(!(speaks&&i==0))mixed(a.arm[i],h,k);}}
+// ---- From a seat, the ground or a knee to their feet: a little ahead first, as one gets up.
+void gotUp(Ask& a,const Ask& b,double u){
+    const double k=ease(u),over=std::sin(Pi*u);a.raised=k;
+    a.lean=mix(a.lean,b.lean,k)+(a.hipsUp>0?30*over:0);a.back=mix(a.back,b.back,k);a.nod=mix(a.nod,b.nod,k)-(a.hipsUp>0?12*over:0);a.side=mix(a.side,b.side,k);a.twist=mix(a.twist,b.twist,k);a.shrug=mix(a.shrug,b.shrug,k);a.hipsSide=mix(a.hipsSide,b.hipsSide,k);a.hipsAhead=mix(a.hipsAhead,b.hipsAhead,k);
+    for(int i=0;i<2;++i){mixed(a.arm[i],b.arm[i],k);auto& l=a.leg[i];const auto& m=b.leg[i];l.ankle=mix(l.ankle,m.ankle,k);l.knee=mix(l.knee,m.knee,k);l.toe=mix(l.toe,m.toe,k);l.heel=mix(l.heel,m.heel,k);}}
 }
+double rises(personkinds::Pose p){using P=personkinds::Pose;return p==P::Sit?1:p==P::Ground?1.5:p==P::Kneel?1:p==P::Lie?2.8:p==P::Lean?.6:0;}
 int parentOf(unsigned j){return j<Joints?Parents[j]:-1;}
 Bones standard(){
     Bones b;b.t.assign(Joints,{0,0,0});b.ok=true;auto& t=b.t;t[Hips]={0,0,1};t[2]={0,.03,0};t[3]=t[4]=t[5]={0,.07,0};t[Neck0]={0,.215,0};t[Neck1]={0,.06,0};t[Head]={0,.085,0};
@@ -113,7 +120,14 @@ Bones bones(const charfit::Frame& f){
     for(unsigned j=2;j<Joints;++j){V3 v{f[j].t[0],f[j].t[1],f[j].t[2]};bool good=true;for(double c:v)good&=std::isfinite(c)&&std::fabs(c)<1.5;if(good&&(len(b.t[j])<.02||(len(v)>.4*len(b.t[j])&&len(v)<2.5*len(b.t[j]))))b.t[j]=v;}   // one that is nowhere near a grown body's is not believed
     b.height=(len(b.t[Sides[0].shin])+len(b.t[Sides[0].foot]))/.83;return b;}
 Act act(const Bones& b,personkinds::Pose pose,double seconds,uint32_t seed,const Look& look,double talks,const Gait* gait){
+    using P=personkinds::Pose;double risen=gait&&rises(pose)>0?std::clamp(gait->up,0.,1.):0;
+    if(pose==P::Lie&&risen>0){   // first to sit up, then to their feet
+        constexpr double Sat=.45;Gait g=*gait;g.up=std::max(0.,(risen-Sat)/(1-Sat));const auto sits=act(b,P::Ground,seconds,seed,look,talks,&g);if(risen>=Sat)return sits;
+        auto lies=act(b,P::Lie,seconds,seed,look,talks);const double k=ease(risen/Sat);for(size_t i=0;i<3;++i)lies.hips[i]=float(lies.hips[i]+(sits.hips[i]-lies.hips[i])*k);
+        for(unsigned j=1;j<Joints;++j){double d=0,n=0;for(size_t c=0;c<4;++c)d+=double(lies.q[j][c])*sits.q[j][c];for(size_t c=0;c<4;++c){lies.q[j][c]=float(lies.q[j][c]*(1-k)+(d<0?-1:1)*sits.q[j][c]*k);n+=double(lies.q[j][c])*lies.q[j][c];}for(float& c:lies.q[j])c=float(c/std::sqrt(std::max(n,1e-9)));}
+        return lies;}
     const double own=double((seed*2654435761u)>>8&0xffff)/65536.;Ask a=ask(pose,std::isfinite(seconds)?std::fmod(seconds,36000.):0,own,std::clamp(talks,0.,1.));const double k=b.height;
+    if(risen>0)gotUp(a,ask(P::Stand,std::isfinite(seconds)?std::fmod(seconds,36000.):0,own,std::clamp(talks,0.,1.)),risen);
     if(gait&&!a.lies)onTheWay(a,*gait,k,talks>.3);
     std::vector<Axes> r(Joints,Upright);std::vector<V3> at(Joints,V3{0,0,0});std::vector<char> has(Joints,0);std::vector<Quat> q(Joints,Quat{0,0,0,1});
     const auto put=[&](unsigned j,const Axes& x){r[j]=x;has[j]=1;const int p=Parents[j];at[j]=p==int(Root)&&j==Hips?at[j]:at[size_t(p)]+on(r[size_t(p)],b.t[j]);};
@@ -122,7 +136,7 @@ Act act(const Bones& b,personkinds::Pose pose,double seconds,uint32_t seed,const
     double low=1e9,most=0;for(int i=0;i<2;++i){const auto& s=Sides[i];const double leg=len(b.t[s.shin])+len(b.t[s.foot]);V3 foot=a.leg[i].ankle;for(double& c:foot)c*=k;foot[0]*=s.out;
         const double x=foot[0]-(-b.t[s.thigh][0]+a.hipsSide*k),y=foot[1]-a.hipsAhead*k,l=leg*.992;low=std::min(low,foot[2]+std::sqrt(std::max(.04,l*l-x*x-y*y))-b.t[s.thigh][1]+a.leg[i].loose*k);most=.085*k+l-b.t[s.thigh][1];}
     if(a.soft>0){const double top=most-a.soft*k,d=low-top,r0=std::min(.03,.6*a.soft)*k;low=top-.5*(std::sqrt(d*d+r0*r0)-d);}   // never on straight legs while they walk: what goes up and down is a hand's breadth less, and has no corners
-    at[Hips]={a.hipsSide*k,a.hipsAhead*k,(a.hipsUp>0?a.hipsUp*k:low+a.hipsUp*k)+a.bounce*k};
+    at[Hips]={a.hipsSide*k,a.hipsAhead*k,(a.hipsUp>0?a.hipsUp*k+(low-a.hipsUp*k)*a.raised:low+a.hipsUp*k)+a.bounce*k};
     const V3 right{1,0,0},ahead{0,1,0},up{0,0,1};
     Axes h=Upright;h=turned(h,right,-a.lean*Deg);h=turned(h,ahead,a.side*.5*Deg);h=turned(h,up,-a.twist*.4*Deg);if(a.lies)h=turned(h,right,90*Deg);
     put(Hips,h);

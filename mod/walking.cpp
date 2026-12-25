@@ -14,7 +14,7 @@ double level(const Ground& g,double x,double y,double z){if(g)if(const auto h=g(
 }
 V3 Walker::home(int i,const V3& body,double yaw) const {const auto p=along(body,right(yaw),(i?-1:1)*Beside*k_);return along(p,ahead(yaw),(i?-.02:.02)*k_);}
 void Walker::stand(const V3& at,double yaw,double height){
-    k_=std::clamp(height,.5,1.6);at_=at;yaw_=wrap(yaw);speed_=phase_=go_=turn_=fall_=0;there_=true;strides_=false;
+    k_=std::clamp(height,.5,1.6);at_=at;yaw_=wrap(yaw);speed_=phase_=go_=turn_=fall_=steps_=0;there_=true;strides_=false;
     for(int i=0;i<2;++i){feet_[size_t(i)]={};feet_[size_t(i)].at=home(i,at,yaw_);feet_[size_t(i)].yaw=yaw_;}}
 // How long both steps take, and for which part of that a foot is down: longer steps the quicker, and off the ground when running.
 double Walker::period() const {const double v=std::max(speed_,.75);return 2*k_*(v<2.4?.34+.25*v:.94+.26*(v-2.4))/v;}
@@ -60,6 +60,7 @@ void Walker::step(double dt,const V3& to,double pace,std::optional<double> facin
             for(size_t n=0;n<3;++n){f.at[n]=f.from[n]+(h[n]-f.from[n])*e;}
             f.at[2]+=.05*k_*std::pow(std::sin(Pi*f.air),2);f.yaw=lerpAngle(f.fromYaw,yaw_,e);if(f.air>=1){f.at=h;f.air=-1;}}
         settled=feet_[0].air<0&&feet_[1].air<0&&next<0;go_=std::max(0.,go_-dt*(settled?3.5:1.2));}
+    steps_=settled?std::max(0.,steps_-dt*3.5):std::min(1.,steps_+dt*9);
     there_=arrived&&settled&&std::fabs(wrap(wants-yaw_))<.04;
     // How far the heels are raised: it rolls from the heel to the toes; never from one moment to the next.
     {const double run=ease((speed_-1.7)/1.4),off=34+22*run,land=-(13-9*run);
@@ -75,7 +76,7 @@ void Walker::step(double dt,const V3& to,double pace,std::optional<double> facin
     // Over an edge it falls, as anybody does.
     const double up=low/all-at_[2];if(up<-1.1||(fall_>0&&up<-.02)){fall_+=9.8*dt;at_[2]+=std::max(up,-fall_*dt);}else{fall_=0;at_[2]+=std::min(up*(1-std::exp(-dt*9)),6*dt);}}
 acting::Gait Walker::gait() const {
-    acting::Gait g;g.go=ease(go_);g.speed=speed_;g.phase=phase_;const V3 d=ahead(yaw_),r=right(yaw_);const double run=ease((speed_-1.7)/1.4);
+    acting::Gait g;g.go=ease(go_);g.steps=ease(steps_);g.speed=speed_;g.phase=phase_;const V3 d=ahead(yaw_),r=right(yaw_);const double run=ease((speed_-1.7)/1.4);
     for(int i=0;i<2;++i){const auto& f=feet_[size_t(i)];const double x=f.at[0]-at_[0],y=f.at[1]-at_[1];auto& o=g.foot[i];const double heel=f.heel;
         // The ankle goes up and ahead as the heel is raised over the ball of the foot.
         const double e=std::max(0.,heel)*Pi/180;double fore=x*d[0]+y*d[1],side=x*r[0]+y*r[1],up=f.at[2]-at_[2]+Sole*k_;

@@ -4,6 +4,7 @@
 #include "walkkinds.h"
 #include <array>
 #include <deque>
+#include <functional>
 #include <optional>
 #include <vector>
 namespace mod::strolls {
@@ -24,6 +25,7 @@ private:
     V3 stop(unsigned n) const;double rest(unsigned n) const;
     std::vector<V3> points_;Ends ends_=Ends::Loop;double yaw_=0,pace_=1.35,wait_=0,within_=0;uint32_t seed_=0;unsigned n_=0;Leg leg_;
 };
+using Free=std::function<bool(const V3& from,double yaw,double metres)>;              // so far that way nobody runs into something, falls or has to climb
 // With somebody: along the way he went himself, so never through a wall he went round.
 class Trail {
 public:
@@ -31,6 +33,7 @@ public:
     Aim aim(const V3& is,double keep);                                                // keep: how far behind him they stay
     double behind(const V3& is) const;                                                // metres along his way
     std::optional<V3> back(double metres) const;                                      // so far behind him on the way he went, as far back as it is known
+    void shorten(const V3& is,const Free&);                                          // he came back past them, or went to and fro: straight to where he was later, if nothing is between
     void cut(double metres);                                                          // what lies further back is no longer their way: they are there now
     double quick() const {return quick_;}                                             // metres a second he goes
     void clear(){crumbs_.clear();quick_=0;known_=false;}
@@ -46,5 +49,14 @@ private:
     uint64_t since_=0,slow_=0;
 };
 constexpr double FarM=70,HighM=6;
+// Round what is in the way: a crate, a wall, a rock, the edge of a cliff. Along it on one side until the straight way is free again; whoever finds no way round goes through, for the time goes on and they have to be somewhere.
+class Detour {
+public:
+    V3 to(const V3& is,const V3& to,const Free&,uint64_t now);                        // where to go now
+    bool round() const {return off_!=0;}
+private:
+    uint64_t looked_=0,blocked_=0,clear_=0,through_=0;double off_=0;int side_=0;
+};
+constexpr double LookM=1.9;constexpr uint64_t LookMs=220,TriesMs=14000,ThroughMs=3000;
 constexpr double Quickest=5.2,Keep=1.9;                                               // metres a second when they have to catch up; metres behind him
 }

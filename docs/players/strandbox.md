@@ -201,6 +201,19 @@ Whoever plays walks up to them and presses **J** (Y on a controller): the pictur
 
 **A favour** on the shelf **Begin with** is a whole job of this kind, with two ways through it. Nobody can hurt the people of a job, and enemies pay no attention to them.
 
+#### People who walk
+
+Under **Walks** you choose what somebody does with their legs. While they are chosen you see them do it.
+
+- **Walks about**: here and there around their place, no further than **How far** says, with a rest now and then.
+- **Walks a route**: from point to point. Choosing it sets a first point ahead of them; move it, and add more with **Patrol point** from the shelf **Enemies** while they are chosen. **At the end of it** they go round again, back the same way, or stay there.
+- **Comes along**: with whoever talked to them, so they need something to say. They go where that player went, round the same corners. Turn round to them and press **J** (Y on a controller) and they wait there; press it again and they come on. Another player can take them over.
+- **Sets out** says when it begins: at the start, once somebody has heard them out, or with one of the answers. So a guide leads the way once you have said that you are ready.
+- **Has to get to** makes it part of the job: it is done only once they are at the delivery point, or at the checkpoint you choose. The marker shows where that is, and leads back to whoever was left behind.
+- **When**: with **They are there**, what you link them with happens once they have come to that place, or to the end of their route.
+
+They keep to the ground, but they go through walls and rocks on a route: draw it around them. Drive, fly or leap away from somebody who comes along, and they catch up once you take your time again.
+
 ### Cameras
 
 The camp from above before one goes in, a gate that opens far away, the boss as it comes: for some seconds everybody sees what you saw, like a scene of a film.

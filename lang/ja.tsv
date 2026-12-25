@@ -359,7 +359,6 @@ Clear sky	晴れ空
 Holds the rain back here.	ここでは雨を寄せつけない。
 Enemies	敵
 Patrol point	巡回ポイント
-Choose an enemy, then place where it should walk.	敵を選び、歩かせたい場所に置く。
 MULE	ミュール
 Wants your cargo, and throws spears to get it.	荷物を狙い、槍を投げて奪おうとする。
 Homo Demens	ホモ・デメンス
@@ -1133,7 +1132,6 @@ at most {1} characters that show	表示できる文字で最大{1}文字です
 choose something to keep first: enemies, structures, zones, cargo	先に残すものを選んでください：敵、建設物、エリア、荷物
 at most 200 things in one	1つに最大200個
 choose enemies; a job has room for eight goals	敵を選んでください。目標は1つのジョブに8個までです
-choose an enemy first, then point at where it should walk	先に敵を選び、歩かせる先を指してください
 at most 16 patrol routes	巡回ルートは最大16本
 this one cannot walk a route: MULEs, Demens and soldiers can	これはルートを歩けません：ミュール、ホモ・デメンス、兵士なら歩けます
 too near: point further away	近すぎます：もっと遠くを指してください
@@ -1486,7 +1484,7 @@ The host starts a new game	ホストがニューゲームを始める
 Choose it now to start together.	いま選ぶと一緒に始められる。
 You joined {1}	{1}に参加した
 You joined a friend	友だちに参加した
-Wait here	ここで待つ
+Wait here	ここで待って
 When {1} chooses Continue, your game loads too. Continue does nothing until then.	{1}が「つづきから」を選ぶと、あなたのゲームもロードされる。それまで「つづきから」は何も起きない。
 Go in now. {1} is not on this screen any more.	先に進もう。{1}はもうこの画面にいない。
 Go in now. You meet the others in the world.	先に進もう。ワールドで仲間と会う。
@@ -1691,6 +1689,75 @@ give them something to say first	先に話す内容を決めよう
 the job is done only once they were heard out	話を聞き終えるとジョブ完了
 nobody has to talk to them	話しかけなくてもよくした
 with answer {1}	返答{1}について
+Bring them home	家まで送り届けろ
+Somebody has been sitting out there for days. Lead them home, past a camp that hears you coming.	何日も外に座り込んでいる人がいる。足音に気づくキャンプの前を通って、家まで連れて帰ろう。
+Choose an enemy or a person, then place where they should walk.	敵か人を選んで、歩く場所を置く。
+choose an enemy or a person first, then point at where they should walk	先に敵か人を選んでから、歩く場所を指そう
+Somebody has to get to a place their way never comes to: move their points, or let them come along	目的地を通らないルートの人がいる。ポイントを動かすか、ついて来るようにしよう
+Something happens once somebody is there, but their way has no end: let them stay at the end of it, or choose where they have to get to	到着すると何かが起こるのに、道に終わりがない。終点にとどまるようにするか、行き先を選ぼう
+You came. I had stopped counting the days.	来てくれたんですね。もう日にちを数えるのもやめていました。
+My legs will carry me. But not alone, and not past their camp.	足はまだ動きます。でも一人では無理です。あの連中のキャンプの前を通るなんて。
+Will you take me home?	家まで連れて帰ってくれますか？
+Stay close behind me	すぐ後ろをついて来て
+Rest a little longer	もう少し休んでいて
+Is somebody there?	誰かいますか？
+They have heard you. Keep together.	気づかれました。離れないで。
+Home. Both of you.	家に着きました。二人とも。
+You brought them back. We had left the light on every night.	連れて帰ってくれたんですね。毎晩、明かりをつけて待っていました。
+Somebody is out there, and the day is nearly over.	あそこに誰かいる。もうすぐ日が暮れる。
+Home. It is not far, for whoever does not walk alone.	家。一人で歩くのでなければ、遠くはない。
+Stays here	ここにいる
+Walks	歩く
+They can walk about, walk a route, or come along with you.	歩き回る、ルートを歩く、ついて来る、から選べる。
+They can walk about, or walk a route. With something to say they can come along with you too.	歩き回るか、ルートを歩く。話すことがあれば、ついて来ることもできる。
+Walks about	歩き回る
+Here and there around their place, with a rest now and then.	元の場所のまわりをあちこち、ときどき休みながら。
+Walks a route	ルートを歩く
+From one of their points to the next. Place them with Patrol point.	ポイントからポイントへ。「巡回ポイント」で置く。
+Comes along	ついて来る
+With whoever talked to them, wherever they go.	話しかけた人に、どこへでも。
+How far	範囲
+No further than this from their place.	元の場所からこれ以上は離れない。
+How quick	速さ
+As somebody on a stroll, as somebody who is late, or as somebody who runs for it.	散歩のように、急いでいるように、または走って。
+Hurries	急ぐ
+Runs	走る
+What they do when they have walked the whole route.	ルートを歩き終えた後にすること。
+Rests there	そこで休む
+At each end of it, in the pose they have.	両端で、選んだポーズのまま。
+Sets out	出発
+Once they were heard out	話を聞き終えたら
+With this they come along, with whoever said it. Later the same key tells them to wait, or to come on.	これを言った人について来る。その後は同じキーで、待つか来るかを伝える。
+When they begin to walk: from the start of the job, or once somebody has talked to them.	いつ歩き出すか。ジョブの開始時か、誰かが話しかけた後か。
+Nowhere	なし
+The delivery point	配達先
+Has to get to	行き先
+The job is done only once they are there.	その人が到着すると、ジョブが完了する。
+They are there	到着した
+To everybody.	全員に。
+It begins for everybody.	全員に対して始まる。
+they stay where they are	今いる場所にとどまる
+once they are there	到着したら
+they stay here	ここにいる
+they walk about	歩き回る
+they walk to that point and back: move it, or place more	そのポイントまで往復する。動かすか、さらに置こう
+they come along with whoever talked to them	話しかけた人について来る
+they are as quick as you	あなたと同じ速さで歩く
+no further than {1}	{1}より遠くへは行かない
+they rest there for {1}	そこで{1}休む
+they do not rest	休まない
+they are on the way from the start	最初から歩いている
+they set out with answer {1}	返事{1}で出発する
+they set out once they were heard out	話を聞き終えると出発する
+there is no such place in the job, or it has eight goals	ジョブにその場所がないか、目標がすでに8つある
+they need not get anywhere	どこかへ行く必要はない
+the job is done only once they are there	その人が到着するとジョブが完了する
+it comes once they are there	到着すると起こる
+Fetch {1}	{1}を迎えに行く
+Bring {1} to {2}	{1}を連れて行く：{2}
+Bring {1} to the finish	{1}をゴールまで連れて行く
+Waits here	ここで待っている
+Come along	ついて来て
 when they were heard out	話を聞き終えたとき
 at most 500 things happen in a job	ジョブで起こせるのは最大500個
 the job is done with that	これでジョブ完了
@@ -2970,7 +3037,7 @@ The group's server did not answer. Ask the host to start it, check the invite an
 
 # ==== Launcher: keys of the group features (notes about a key that clashes)
 Insert	Insert
-Home	Home
+Home	家
 End	End
 the guide	ガイド
 marking a bug	バグの記録

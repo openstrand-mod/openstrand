@@ -704,6 +704,29 @@ def talk(p):
     p.pad('to the end', 'key ENTER 120', 'wait 2400', 'key ENTER 120', 'wait 2400', expect=r'^PEOPLE \S+ was heard out', capture=show); p.shot('talk-doctor-done')
     p.command('stopped', 'puppet.job', ['edit', 'back'], r'^STRANDBOX ', capture=show, kind='native'); p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX ', capture=show, kind='native')
 
+def walks(p):
+    """"Bring them home", made and played: somebody sits out there, gets up with the first answer and comes along; told to wait and to come on; left behind and there again; home, and the job is done."""
+    import re
+    show = r'^(STRANDBOX|PEOPLE|LIGHT|JOB|SPAWNREG|FLYCAM made|GODMODE) '; x, y, z = 1150, 240, 149
+    fly = lambda what, *line, expect=r'^FLYCAM ': p.command(what, 'puppet.flycam', [str(v) for v in line], expect, capture=show, kind='native', stop=False)
+    p.ride('goto', *OUTDOORS); p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False)
+    p.command('a new draft', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=show, kind='native')
+    at = p.mark(); p.pad('F6', 'key F6 250', 'wait 2500', 'press B 120', 'wait 500', expect=r'^STRANDBOX flying', capture=show, stop=True); fly('north', 'look', 0, 10); fly('made', 'make', 'start:home', x, y, z, expect=r'^FLYCAM made'); p.sleep(6)
+    log = p.log()[at:]; spot = lambda what: tuple(float(v) for v in re.findall(rf'STRANDBOX put {what} (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)', log)[-1]); ids = dict(re.findall(r'placed (person:\w+) \((\w+)\)', log))
+    lx, lz, ly = spot('person:porter_plain'); hx, hz, hy = spot('finish'); gx, gz, gy = spot('person:guard')
+    p.command('the guard chosen: he goes his round', 'puppet.job', ['edit', 'sel', ids['person:guard']], r'^STRANDBOX sel', capture=show, kind='native', stop=False); fly('the house', 'goto', gx + 8, gy - 13, gz + 4, 335, 12)
+    for n in range(4): p.sleep(1.6); p.shot(f'walks-guard{n}')
+    p.command('nobody chosen', 'puppet.job', ['edit', 'sel', 'none'], r'^STRANDBOX sel', capture=show, kind='native', stop=False); fly('who waits out there', 'goto', lx - 5, ly - 6, lz + 2.2, 40, 10); p.sleep(3); p.shot('walks-lost')
+    p.pad('played', 'press START 150', 'wait 16000', expect=r'^JOB state held -> running', capture=show, stop=True); p.shot('walks-start')
+    p.ride('goto', f'{lx - .4:.2f}', f'{ly - 1.7:.2f}', f'{lz + .3:.2f}', 15); p.sleep(3); p.shot('walks-near'); p.pad('J: they talk', 'key J 150', 'wait 1900', expect=r'^PEOPLE he talks to', capture=show, stop=True); p.shot('walks-line')
+    for n in (2, 3): p.pad(f'line {n}', 'wait 2600', 'key ENTER 120', 'wait 1500')
+    p.shot('walks-asks'); at = p.mark(); p.pad('the first answer', 'wait 800', 'key 1 120', 'wait 200', expect=r'^PEOPLE \S+ was heard out, answer 1', capture=show, stop=True)
+    for n in range(6): p.sleep(.35); p.shot(f'walks-up{n}')
+    p.ride('goto', f'{lx - .4:.2f}', f'{ly - 2.2:.2f}', f'{lz + .3:.2f}', 180); p.pad('he goes, they come along', 'stick 0 .5 7000', 'wait 100'); p.shot('walks-behind'); p.pad('he looks round', 'look 1 0 1150', 'wait 500'); p.shot('walks-along')
+    p.pad('J: wait here', 'key J 150', 'wait 700', expect=r'^PEOPLE \S+ waits here', capture=show); p.shot('walks-wait')
+    at = p.mark(); p.ride('goto', f'{hx + 3:.2f}', f'{hy + 60:.2f}', f'{hz + 1:.2f}', 0); p.sleep(4); p.shot('walks-fetch')
+    p.ride('goto', f'{lx - .4:.2f}', f'{ly - 8:.2f}', f'{lz + .5:.2f}', 0); p.sleep(2); p.shot('walks-back')
+
 def film(p):
     """The cameras of "A favour": seen while it is built, shown from there, the opening, and what follows the first answer when it is played."""
     import re
@@ -1174,6 +1197,7 @@ STEPS = [('clear', 'native', 'the game\'s HUD gone while he builds, its notices 
          ('course', 'native', 'the obstacle course: placed, seen moving from the air, and played: he rides up with the lift', course),
          ('whole', 'native', 'a ready job as a whole (STRANDFLY_JOB, start:raid unless said), from the air, from one end and from its middle', whole),
          ('talk', 'native', 'a favour: somebody asks, he answers, and what waits for him is another thing with every answer', talk),
+         ('walks', 'native', 'somebody to bring home: they get up, come along, wait, and are there', walks),
          ('film', 'native', 'cameras of a job: while it is built, shown from there, and told by an answer', film),
          ('moving', 'native', 'everything on the shelf Moving, each looked at twice', moving),
          ('buildings', 'native', 'every kind of building, each on its ground, looked at and taken down', buildings),

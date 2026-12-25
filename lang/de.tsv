@@ -356,7 +356,6 @@ Clear sky	Klarer Himmel
 Holds the rain back here.	Hält hier den Regen zurück.
 Enemies	Gegner
 Patrol point	Patrouillenpunkt
-Choose an enemy, then place where it should walk.	Wähle einen Gegner und setze dann, wohin er laufen soll.
 MULE	MULE
 Wants your cargo, and throws spears to get it.	Will deine Fracht und wirft Speere, um sie zu bekommen.
 Homo Demens	Homo Demens
@@ -1130,7 +1129,6 @@ at most {1} characters that show	höchstens {1} sichtbare Zeichen
 choose something to keep first: enemies, structures, zones, cargo	wähle zuerst etwas zum Behalten: Gegner, Konstruktionen, Bereiche, Fracht
 at most 200 things in one	höchstens 200 Dinge in einem
 choose enemies; a job has room for eight goals	wähle Gegner; ein Job hat Platz für acht Ziele
-choose an enemy first, then point at where it should walk	wähle zuerst einen Gegner und zeig dann, wohin er gehen soll
 at most 16 patrol routes	höchstens 16 Patrouillenwege
 this one cannot walk a route: MULEs, Demens and soldiers can	dieser kann keinen Weg gehen: MULEs, Homo Demens und Soldaten können es
 too near: point further away	zu nah: zeig weiter weg
@@ -1483,7 +1481,7 @@ The host starts a new game	Der Host startet ein neues Spiel
 Choose it now to start together.	Wähle es jetzt, um gemeinsam zu starten.
 You joined {1}	Du bist {1} beigetreten
 You joined a friend	Du bist einem Freund beigetreten
-Wait here	Hier warten
+Wait here	Warte hier
 When {1} chooses Continue, your game loads too. Continue does nothing until then.	Wenn {1} Fortsetzen wählt, lädt auch dein Spiel. Bis dahin tut Fortsetzen nichts.
 Go in now. {1} is not on this screen any more.	Geh jetzt hinein. {1} ist nicht mehr auf diesem Bildschirm.
 Go in now. You meet the others in the world.	Geh jetzt hinein. Die anderen triffst du in der Welt.
@@ -1688,6 +1686,75 @@ give them something to say first	gib der Person erst etwas zu sagen
 the job is done only once they were heard out	der Job ist erst geschafft, wenn sie angehört wurde
 nobody has to talk to them	niemand muss mit ihr reden
 with answer {1}	mit Antwort {1}
+Bring them home	Nach Hause bringen
+Somebody has been sitting out there for days. Lead them home, past a camp that hears you coming.	Seit Tagen sitzt da draußen jemand. Führe die Person nach Hause, vorbei an einem Lager, das euch kommen hört.
+Choose an enemy or a person, then place where they should walk.	Wähle einen Gegner oder eine Person und setze dann, wohin sie gehen sollen.
+choose an enemy or a person first, then point at where they should walk	wähle zuerst einen Gegner oder eine Person und zeige dann, wohin sie gehen sollen
+Somebody has to get to a place their way never comes to: move their points, or let them come along	Jemand muss an einen Ort, an dem der Weg nie vorbeiführt: Verschiebe die Punkte oder lass die Person mitkommen
+Something happens once somebody is there, but their way has no end: let them stay at the end of it, or choose where they have to get to	Etwas geschieht, sobald jemand da ist, aber der Weg hat kein Ende: Lass die Person am Ende bleiben oder wähle, wohin sie muss
+You came. I had stopped counting the days.	Du bist gekommen. Ich hatte aufgehört, die Tage zu zählen.
+My legs will carry me. But not alone, and not past their camp.	Meine Beine tragen mich noch. Aber nicht allein, und nicht an ihrem Lager vorbei.
+Will you take me home?	Bringst du mich nach Hause?
+Stay close behind me	Bleib dicht hinter mir
+Rest a little longer	Ruh dich noch etwas aus
+Is somebody there?	Ist da jemand?
+They have heard you. Keep together.	Sie haben euch gehört. Bleibt zusammen.
+Home. Both of you.	Zu Hause. Alle beide.
+You brought them back. We had left the light on every night.	Du hast ihn zurückgebracht. Wir haben jede Nacht das Licht angelassen.
+Somebody is out there, and the day is nearly over.	Da draußen ist jemand, und der Tag ist fast vorbei.
+Home. It is not far, for whoever does not walk alone.	Zu Hause. Es ist nicht weit, wenn man nicht allein geht.
+Stays here	Bleibt hier
+Walks	Geht
+They can walk about, walk a route, or come along with you.	Sie können umhergehen, einen Weg abgehen oder mit dir kommen.
+They can walk about, or walk a route. With something to say they can come along with you too.	Sie können umhergehen oder einen Weg abgehen. Wer etwas zu sagen hat, kann auch mit dir kommen.
+Walks about	Geht umher
+Here and there around their place, with a rest now and then.	Mal hier, mal dort um ihren Platz herum, mit einer Rast ab und zu.
+Walks a route	Geht einen Weg ab
+From one of their points to the next. Place them with Patrol point.	Von einem Punkt zum nächsten. Setze sie mit „Patrouillenpunkt“.
+Comes along	Kommt mit
+With whoever talked to them, wherever they go.	Mit dem, der sie angesprochen hat, wohin er auch geht.
+How far	Wie weit
+No further than this from their place.	Nicht weiter als so von ihrem Platz.
+How quick	Wie schnell
+As somebody on a stroll, as somebody who is late, or as somebody who runs for it.	Wie beim Spaziergang, wie jemand, der spät dran ist, oder im Laufschritt.
+Hurries	Eilt
+Runs	Rennt
+What they do when they have walked the whole route.	Was sie tun, wenn sie den ganzen Weg gegangen sind.
+Rests there	Rastet dort
+At each end of it, in the pose they have.	An jedem Ende, in ihrer Haltung.
+Sets out	Bricht auf
+Once they were heard out	Wenn jemand sie angehört hat
+With this they come along, with whoever said it. Later the same key tells them to wait, or to come on.	Damit kommen sie mit, und zwar mit dem, der es gesagt hat. Später sagt ihnen dieselbe Taste, ob sie warten oder weitergehen.
+When they begin to walk: from the start of the job, or once somebody has talked to them.	Wann sie losgehen: gleich zu Beginn des Jobs oder sobald jemand mit ihnen gesprochen hat.
+Nowhere	Nirgendwohin
+The delivery point	Zum Lieferpunkt
+Has to get to	Muss ankommen
+The job is done only once they are there.	Der Job ist erst geschafft, wenn die Person dort ist.
+They are there	Angekommen
+To everybody.	An alle.
+It begins for everybody.	Beginnt für alle.
+they stay where they are	die Person bleibt, wo sie ist
+once they are there	sobald die Person da ist
+they stay here	die Person bleibt hier
+they walk about	die Person geht umher
+they walk to that point and back: move it, or place more	die Person geht zu diesem Punkt und zurück: Verschiebe ihn oder setze weitere
+they come along with whoever talked to them	die Person kommt mit dem mit, der sie angesprochen hat
+they are as quick as you	die Person ist so schnell wie du
+no further than {1}	nicht weiter als {1}
+they rest there for {1}	sie rastet dort {1}
+they do not rest	sie rastet nicht
+they are on the way from the start	sie ist von Anfang an unterwegs
+they set out with answer {1}	sie bricht mit Antwort {1} auf
+they set out once they were heard out	sie bricht auf, wenn jemand sie angehört hat
+there is no such place in the job, or it has eight goals	diesen Ort gibt es im Job nicht, oder er hat schon acht Ziele
+they need not get anywhere	sie muss nirgends ankommen
+the job is done only once they are there	der Job ist erst geschafft, wenn sie dort ist
+it comes once they are there	es kommt, sobald sie da ist
+Fetch {1}	{1} abholen
+Bring {1} to {2}	{1} hinbringen: {2}
+Bring {1} to the finish	{1} zum Ziel bringen
+Waits here	Wartet hier
+Come along	Komm mit
 when they were heard out	wenn sie angehört wurde
 at most 500 things happen in a job	höchstens 500 Dinge pro Job
 the job is done with that	damit ist der Job geschafft
@@ -2967,7 +3034,7 @@ The group's server did not answer. Ask the host to start it, check the invite an
 
 # ==== Launcher: keys of the group features (notes about a key that clashes)
 Insert	Einfg
-Home	Pos1
+Home	Nach Hause
 End	Ende
 the guide	die Anleitung
 marking a bug	einen Fehler markieren

@@ -356,7 +356,6 @@ Clear sky	Ciel dégagé
 Holds the rain back here.	Retient la pluie ici.
 Enemies	Ennemis
 Patrol point	Point de patrouille
-Choose an enemy, then place where it should walk.	Choisissez un ennemi, puis placez où il doit marcher.
 MULE	MULE
 Wants your cargo, and throws spears to get it.	Veut votre marchandise et la prend à coups de lance.
 Homo Demens	Homo Demens
@@ -1130,7 +1129,6 @@ at most {1} characters that show	{1} caractères visibles au maximum
 choose something to keep first: enemies, structures, zones, cargo	choisissez d’abord quoi garder : ennemis, structures, secteurs, cargaison
 at most 200 things in one	200 éléments au maximum en un seul
 choose enemies; a job has room for eight goals	choisissez des ennemis ; une mission a de la place pour huit objectifs
-choose an enemy first, then point at where it should walk	choisissez d’abord un ennemi, puis pointez où il doit marcher
 at most 16 patrol routes	16 itinéraires de patrouille au maximum
 this one cannot walk a route: MULEs, Demens and soldiers can	celui-ci ne peut pas suivre un itinéraire : les MULEs, les Homo Demens et les soldats le peuvent
 too near: point further away	trop près : pointez plus loin
@@ -1688,6 +1686,75 @@ give them something to say first	donnez-lui d’abord quelque chose à dire
 the job is done only once they were heard out	la mission n’est accomplie qu’une fois la personne écoutée
 nobody has to talk to them	personne n’a à lui parler
 with answer {1}	avec la réponse {1}
+Bring them home	Ramener quelqu’un chez lui
+Somebody has been sitting out there for days. Lead them home, past a camp that hears you coming.	Quelqu’un attend là-bas depuis des jours. Ramenez cette personne chez elle, en passant devant un camp qui vous entend venir.
+Choose an enemy or a person, then place where they should walk.	Choisissez un ennemi ou une personne, puis placez les points où ils doivent marcher.
+choose an enemy or a person first, then point at where they should walk	choisissez d’abord un ennemi ou une personne, puis visez l’endroit où ils doivent aller
+Somebody has to get to a place their way never comes to: move their points, or let them come along	Quelqu’un doit atteindre un endroit où son chemin ne passe pas : déplacez les points, ou laissez cette personne vous accompagner
+Something happens once somebody is there, but their way has no end: let them stay at the end of it, or choose where they have to get to	Quelque chose se produit quand quelqu’un arrive, mais son chemin n’a pas de fin : laissez cette personne au bout, ou choisissez où elle doit aller
+You came. I had stopped counting the days.	Vous êtes venu. J’avais cessé de compter les jours.
+My legs will carry me. But not alone, and not past their camp.	Mes jambes me portent encore. Mais pas tout seul, et pas devant leur camp.
+Will you take me home?	Vous me ramenez chez moi ?
+Stay close behind me	Restez juste derrière moi
+Rest a little longer	Reposez-vous encore un peu
+Is somebody there?	Il y a quelqu’un ?
+They have heard you. Keep together.	Ils vous ont entendus. Restez ensemble.
+Home. Both of you.	À la maison. Tous les deux.
+You brought them back. We had left the light on every night.	Vous l’avez ramené. Nous laissions la lumière allumée chaque nuit.
+Somebody is out there, and the day is nearly over.	Quelqu’un est là-bas, et la journée touche à sa fin.
+Home. It is not far, for whoever does not walk alone.	La maison. Ce n’est pas loin, quand on ne marche pas seul.
+Stays here	Reste ici
+Walks	Marche
+They can walk about, walk a route, or come along with you.	Cette personne peut flâner, suivre un trajet ou vous accompagner.
+They can walk about, or walk a route. With something to say they can come along with you too.	Cette personne peut flâner ou suivre un trajet. Si elle a quelque chose à dire, elle peut aussi vous accompagner.
+Walks about	Flâne
+Here and there around their place, with a rest now and then.	Çà et là autour de sa place, avec une pause de temps en temps.
+Walks a route	Suit un trajet
+From one of their points to the next. Place them with Patrol point.	D’un point au suivant. Placez-les avec « Point de patrouille ».
+Comes along	Vous accompagne
+With whoever talked to them, wherever they go.	Avec qui lui a parlé, où qu’il aille.
+How far	Jusqu’où
+No further than this from their place.	Pas plus loin que cela de sa place.
+How quick	À quelle allure
+As somebody on a stroll, as somebody who is late, or as somebody who runs for it.	Comme en promenade, comme quelqu’un en retard, ou au pas de course.
+Hurries	Se dépêche
+Runs	Court
+What they do when they have walked the whole route.	Ce que fait la personne au bout du trajet.
+Rests there	S’y repose
+At each end of it, in the pose they have.	À chaque bout, dans la pose choisie.
+Sets out	Se met en route
+Once they were heard out	Une fois écoutée
+With this they come along, with whoever said it. Later the same key tells them to wait, or to come on.	Avec cela, la personne accompagne qui l’a dit. Ensuite, la même touche lui dit d’attendre ou de reprendre la route.
+When they begin to walk: from the start of the job, or once somebody has talked to them.	Quand la personne se met à marcher : dès le début de la mission, ou une fois qu’on lui a parlé.
+Nowhere	Nulle part
+The delivery point	Au point de livraison
+Has to get to	Doit arriver
+The job is done only once they are there.	La mission n’est accomplie que lorsque la personne est arrivée.
+They are there	À l’arrivée
+To everybody.	À tout le monde.
+It begins for everybody.	Commence pour tout le monde.
+they stay where they are	la personne reste où elle est
+once they are there	une fois la personne arrivée
+they stay here	la personne reste ici
+they walk about	la personne flâne
+they walk to that point and back: move it, or place more	la personne va jusqu’à ce point et revient : déplacez-le, ou placez-en d’autres
+they come along with whoever talked to them	la personne accompagne qui lui a parlé
+they are as quick as you	la personne va aussi vite que vous
+no further than {1}	pas plus loin que {1}
+they rest there for {1}	elle s’y repose {1}
+they do not rest	elle ne se repose pas
+they are on the way from the start	elle est en route dès le début
+they set out with answer {1}	elle se met en route avec la réponse {1}
+they set out once they were heard out	elle se met en route une fois écoutée
+there is no such place in the job, or it has eight goals	cet endroit n’existe pas dans la mission, ou elle a déjà huit objectifs
+they need not get anywhere	elle n’a pas à arriver quelque part
+the job is done only once they are there	la mission n’est accomplie qu’à son arrivée
+it comes once they are there	cela arrive une fois la personne là
+Fetch {1}	Aller chercher {1}
+Bring {1} to {2}	Amener {1} : {2}
+Bring {1} to the finish	Amener {1} à l’arrivée
+Waits here	Attend ici
+Come along	Venez avec moi
 when they were heard out	une fois la personne écoutée
 at most 500 things happen in a job	500 événements au maximum dans une mission
 the job is done with that	la mission est accomplie avec cela
@@ -2967,7 +3034,7 @@ The group's server did not answer. Ask the host to start it, check the invite an
 
 # ==== Launcher: keys of the group features (notes about a key that clashes)
 Insert	Inser
-Home	Origine
+Home	Maison
 End	Fin
 the guide	le guide
 marking a bug	le marquage d’un bogue

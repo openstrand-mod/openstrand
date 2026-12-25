@@ -33,9 +33,22 @@ int main(){
     {strolls::Trail t;walking::Walker x;x.stand({0,-2,0},0);V3 he{0,0,0};double quick=0;for(int i=0;i<60*60;++i){if(i<60*8)he[1]+=20/60.;t.at(he,1/60.);const auto a=t.aim(x.at(),strolls::Keep);x.step(1/60.,a.to,a.pace,a.facing,Level,a.passes);quick=std::max(quick,x.speed());}CHECK(quick>4.8&&quick<=strolls::Quickest+1e-9&&flat(x.at(),he)<3);}
     // Behind him on the way he went; put somewhere else at once he left no way.
     {strolls::Trail t;CHECK(!t.back(5));for(int i=0;i<=600;++i)t.at(i<300?V3{0,i*.1,0}:V3{(i-300)*.1,30,0},1/60.);const auto b=t.back(10),c=t.back(40),d=t.back(500);CHECK(b&&flat(*b,{20,30,0})<.01&&c&&flat(*c,{0,20,0})<.5&&d&&flat(*d,{0,0,0})<.5);t.at({500,30,0},1/60.);CHECK(flat(*t.back(10),{500,30,0})<.01&&!t.quick());}
+    // He turns round and comes back past them: they turn round too, and do not walk to where he turned first; but not through a wall between the way there and the way back.
+    for(const bool wall:{false,true}){strolls::Trail t;walking::Walker x;x.stand({0,-9,0},0);double most=-9,cut=99;const strolls::Free free=[&](const V3& p,double yaw,double m){const double q=p[0]+m*std::sin(yaw);return !wall||(p[0]<.75)==(q<.75)||p[1]+(.75-p[0])/(q-p[0])*m*std::cos(yaw)>12.5;};
+        for(int i=0;i<60*16;++i){const double m=i*4.5/60;const V3 he=m<14?V3{0,m,0}:m<15.5?V3{m-14,14,0}:V3{1.5,std::max(-6.,29.5-m),0};t.at(he,1/60.);if(i%15==0)t.shorten(x.at(),free);const auto a=t.aim(x.at(),strolls::Keep);const double was=x.at()[0];x.step(1/60.,a.to,a.pace,a.facing,Level,a.passes);most=std::max(most,x.at()[1]);if((was<.75)!=(x.at()[0]<.75))cut=std::min(cut,x.at()[1]);}
+        if(wall?!(most>12.5&&cut>10):!(most<11))std::printf("wall %d: as far as %.2f, over at %.2f\n",int(wall),most,cut);
+        CHECK(wall?most>12.5&&cut>10:most<11);CHECK(t.behind(x.at())<3.2);}   // (at a run nobody turns on the spot)
     // Left behind: not while he goes on, not at once; first only where he does not look.
     {using C=strolls::Left::Come;strolls::Left l;uint64_t t=1000;CHECK(l.at(5,0,1,t)==C::No&&l.at(80,0,20,t)==C::No&&l.at(300,0,20,t+=9000)==C::No&&l.at(300,0,1,t+=100)==C::No&&l.at(300,0,1,t+=900)==C::Unseen&&l.at(300,0,1,t+=5500)==C::Anyhow&&l.at(9,0,1,t+=50)==C::No&&l.at(80,0,0,t+=50)==C::No);
      strolls::Left h;CHECK(h.at(4,9,0,1000)==C::No&&h.at(4,9,0,3000)==C::No&&h.at(4,9,0,3600)==C::Unseen&&h.at(4,3,0,3700)==C::No);}
+    // Round a wall and a crate, not through them, and not over a cliff; out of a room without a door through its wall, for the time goes on.
+    {struct Wall { double x0,y0,x1,y1; };const auto crosses=[](const Wall& w,double ax,double ay,double bx,double by){const auto o=[](double px,double py,double qx,double qy,double rx,double ry){return (qx-px)*(ry-py)-(qy-py)*(rx-px);};return o(ax,ay,bx,by,w.x0,w.y0)*o(ax,ay,bx,by,w.x1,w.y1)<0&&o(w.x0,w.y0,w.x1,w.y1,ax,ay)*o(w.x0,w.y0,w.x1,w.y1,bx,by)<0;};
+     const auto run=[&](const std::vector<Wall>& walls,V3 from,V3 goal,double most,double& through,double& took){const strolls::Free free=[&](const V3& p,double yaw,double m){for(const double s:{-.22,0.,.22}){const double x=p[0]+s*std::cos(yaw),y=p[1]-s*std::sin(yaw);for(auto& w:walls)if(crosses(w,x,y,x+m*std::sin(yaw),y+m*std::cos(yaw)))return false;}return true;};
+        strolls::Detour d;walking::Walker x;x.stand(from,0);through=0;took=0;for(int i=0;i<int(most*60);++i){const auto was=x.at();const auto to=d.to(was,goal,free,uint64_t(1000+i*1000/60));x.step(1/60.,to,1.35,{},Level,d.round());took=i/60.;for(auto& w:walls)if(crosses(w,was[0],was[1],x.at()[0],x.at()[1]))through=1;if(flat(x.at(),goal)<.4)return true;}return false;};
+     double through=0,took=0;CHECK(run({},{0,0,0},{0,12,0},30,through,took)&&took<11);CHECK(run({{-4,6,5,6}},{0,0,0},{0,12,0},40,through,took)&&!through&&took<20);                                // a wall of 9 m
+     CHECK(run({{-1,5,1,5},{1,5,1,7},{1,7,-1,7},{-1,7,-1,5}},{0,0,0},{.1,12,0},30,through,took)&&!through&&took<15);                                                                                       // a crate
+     CHECK(run({{-3,6,3,6},{3,6,3,1},{-3,6,-3,1}},{0,3,0},{0,12,0},60,through,took));                                                                                                                  // a bay, open behind him: out of it, or through
+     CHECK(run({{-2,2,2,2},{2,2,2,-2},{2,-2,-2,-2},{-2,-2,-2,2}},{0,0,0},{0,9,0},60,through,took)&&through);}
     if(!failures)std::puts("PASS: they are where they should be, in every game");
     return failures?1:0;
 }

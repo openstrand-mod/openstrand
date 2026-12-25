@@ -46,5 +46,16 @@ int main(){
     {charfit::Frame f(Joints);for(unsigned j=1;j<Joints;++j)for(size_t i=0;i<3;++i)f[j].t[i]=float(b.t[j][i]*.85);auto s=bones(f);CHECK(s.ok&&std::fabs(s.height-.85)<.02);const auto q=place(s,act(s,P::Stand,1,0));CHECK(q.at[RFoot][2]>.05&&q.at[RFoot][2]<.1&&q.at[Hips][2]>.75&&q.at[Hips][2]<.88);
      f[8].t={0,5,0};f[62].t={0,.001f,0};s=bones(f);CHECK(std::fabs(s.t[8][1]-.28)<1e-6&&std::fabs(s.t[62][1]-.44)<1e-6);CHECK(!bones(charfit::Frame(12)).ok);}
     CHECK(act(b,P::Stand,std::nan(""),0).q.size()==Joints);
+    // From a seat, the ground, a knee or their back they come to their feet: it begins as the pose has them and ends as whoever stands, no part of them jumps, and nothing sinks into the ground.
+    for(const auto pose:{personkinds::Pose::Sit,personkinds::Pose::Ground,personkinds::Pose::Kneel,personkinds::Pose::Lie,personkinds::Pose::Lean}){
+        const double takes=rises(pose);CHECK(takes>.4&&takes<4);Gait g;g.foot[0].ankle={-.095,.02,.085};g.foot[1].ankle={.095,-.02,.085};std::vector<V3> was;double most=0,low=9;const int n=int(takes*60);
+        const auto at=[&](double up){g.up=up;return place(b,act(b,pose,3,7,{},0,&g)).at;};const auto far=[](const std::vector<V3>& x,const std::vector<V3>& y){double d=0;for(unsigned j=1;j<Joints;++j)d=std::max(d,dist(x[j],y[j]));return d;};
+        CHECK(far(at(0),place(b,act(b,pose,3,7)).at)<1e-6&&far(at(1),place(b,act(b,personkinds::Pose::Stand,3,7)).at)<.06);
+        for(int i=0;i<=n;++i){const auto p=at(double(i)/n);if(!was.empty())most=std::max(most,far(p,was)*60);was=p;for(unsigned j=1;j<Joints;++j)low=std::min(low,p[j][2]);}
+        if(most>=3.2||low<=-.06)std::printf("pose %d most %.2f low %.3f\n",int(pose),most,low);
+        CHECK(most<3.2&&low>-.06);}
+    CHECK(rises(personkinds::Pose::Stand)==0&&rises(personkinds::Pose::Folded)==0);
+    // Feet that step while the rest of them stands: they are where the walker has them, and the arms stay as the pose has them.
+    {Gait g;g.steps=1;g.foot[0].ankle={-.2,.15,.085};g.foot[1].ankle={.05,-.1,.12};const auto a=place(b,act(b,personkinds::Pose::Folded,3,7,{},0,&g)).at,s=place(b,act(b,personkinds::Pose::Folded,3,7)).at;double feet=0,hands=0;for(int i=0;i<2;++i){double least=9;const V3 want{g.foot[i].ankle[0]*(i?-1:1),g.foot[i].ankle[1],g.foot[i].ankle[2]};for(unsigned j=1;j<Joints;++j)least=std::min(least,dist(a[j],want));feet=std::max(feet,least);}for(unsigned j=1;j<Joints;++j)if(s[j][2]>1.1)hands=std::max(hands,std::hypot(a[j][0]-s[j][0],a[j][1]-s[j][1]));CHECK(feet<.03&&hands<.12);}
     if(failures)return 1;
     std::puts("PASS: how people of a job stand, sit and gesture");return 0;}

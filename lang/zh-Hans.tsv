@@ -359,7 +359,6 @@ Clear sky	晴空
 Holds the rain back here.	在这里把雨挡住。
 Enemies	敌人
 Patrol point	巡逻点
-Choose an enemy, then place where it should walk.	先选一个敌人，再放置它要走的路线。
 MULE	米尔人
 Wants your cargo, and throws spears to get it.	想要你的货物，还会投掷长矛来抢。
 Homo Demens	极端狂人
@@ -1133,7 +1132,6 @@ at most {1} characters that show	最多{1}个可见字符
 choose something to keep first: enemies, structures, zones, cargo	先选择要保留的东西：敌人、建筑、区域、货物
 at most 200 things in one	一个里最多200个东西
 choose enemies; a job has room for eight goals	选择敌人；一个任务最多八个目标
-choose an enemy first, then point at where it should walk	先选择一个敌人，再指向它要走去的地方
 at most 16 patrol routes	最多16条巡逻路线
 this one cannot walk a route: MULEs, Demens and soldiers can	它不能走路线：米尔人、极端狂人和士兵可以
 too near: point further away	太近了：指向更远处
@@ -1486,7 +1484,7 @@ The host starts a new game	主机开始新游戏
 Choose it now to start together.	现在就选它，一起开始。
 You joined {1}	你加入了{1}
 You joined a friend	你加入了一位好友
-Wait here	在这里等待
+Wait here	在这里等
 When {1} chooses Continue, your game loads too. Continue does nothing until then.	当{1}选择“继续”时，你的游戏也会载入。在那之前“继续”不起作用。
 Go in now. {1} is not on this screen any more.	现在进去吧。{1}已不在这个界面了。
 Go in now. You meet the others in the world.	现在进去吧。你们会在世界里相遇。
@@ -1691,6 +1689,75 @@ give them something to say first	先写些要说的话
 the job is done only once they were heard out	听完这些话，任务才算完成
 nobody has to talk to them	不必再与此人交谈
 with answer {1}	针对回答 {1}
+Bring them home	带人回家
+Somebody has been sitting out there for days. Lead them home, past a camp that hears you coming.	有人已经在外面坐了好几天。带他回家，途中要经过一个会听到你动静的营地。
+Choose an enemy or a person, then place where they should walk.	先选一个敌人或人物，再放置他们要走到的地方。
+choose an enemy or a person first, then point at where they should walk	先选一个敌人或人物，再指向他们要走去的地方
+Somebody has to get to a place their way never comes to: move their points, or let them come along	有人要去的地方不在他的路线上：移动路线点，或让他跟着你走
+Something happens once somebody is there, but their way has no end: let them stay at the end of it, or choose where they have to get to	有人到达后会发生某事，但他的路线没有终点：让他停在终点，或选择他要到的地方
+You came. I had stopped counting the days.	你来了。我早就不数日子了。
+My legs will carry me. But not alone, and not past their camp.	我的腿还走得动。但一个人不行，更别说从他们的营地旁边过。
+Will you take me home?	你能带我回家吗？
+Stay close behind me	紧跟在我身后
+Rest a little longer	再休息一会儿
+Is somebody there?	有人吗？
+They have heard you. Keep together.	他们听到你们了。别走散。
+Home. Both of you.	到家了。你们两个都到了。
+You brought them back. We had left the light on every night.	你把他带回来了。我们每晚都亮着灯。
+Somebody is out there, and the day is nearly over.	外面有人，而天快黑了。
+Home. It is not far, for whoever does not walk alone.	家。不是独自一人走，就不算远。
+Stays here	留在这里
+Walks	走动
+They can walk about, walk a route, or come along with you.	可以四处走动、沿路线行走，或跟着你走。
+They can walk about, or walk a route. With something to say they can come along with you too.	可以四处走动或沿路线行走。有话要说的人还可以跟着你走。
+Walks about	四处走动
+Here and there around their place, with a rest now and then.	在原地附近到处走走，时不时休息一下。
+Walks a route	沿路线行走
+From one of their points to the next. Place them with Patrol point.	从一个点走到下一个点。用“巡逻点”放置。
+Comes along	跟着走
+With whoever talked to them, wherever they go.	跟着与其交谈的人，走到哪跟到哪。
+How far	多远
+No further than this from their place.	离原地不超过这个距离。
+How quick	多快
+As somebody on a stroll, as somebody who is late, or as somebody who runs for it.	像散步、像赶时间，或像奔跑。
+Hurries	赶路
+Runs	奔跑
+What they do when they have walked the whole route.	走完整条路线后做什么。
+Rests there	在那里休息
+At each end of it, in the pose they have.	在路线两端，保持所选姿势。
+Sets out	出发
+Once they were heard out	听完话之后
+With this they come along, with whoever said it. Later the same key tells them to wait, or to come on.	选了这句话，就会跟着说话的人走。之后按同一个键可以让他等待或继续跟上。
+When they begin to walk: from the start of the job, or once somebody has talked to them.	什么时候开始走：任务一开始，或有人与其交谈之后。
+Nowhere	无
+The delivery point	配送点
+Has to get to	必须到达
+The job is done only once they are there.	要等此人到达，任务才算完成。
+They are there	到达之后
+To everybody.	给所有人。
+It begins for everybody.	对所有人开始。
+they stay where they are	留在原地
+once they are there	到达之后
+they stay here	留在这里
+they walk about	四处走动
+they walk to that point and back: move it, or place more	走到那个点再回来：移动它，或放置更多
+they come along with whoever talked to them	跟着与其交谈的人走
+they are as quick as you	和你一样快
+no further than {1}	不超过 {1}
+they rest there for {1}	在那里休息 {1}
+they do not rest	不休息
+they are on the way from the start	从一开始就在路上
+they set out with answer {1}	选回答 {1} 后出发
+they set out once they were heard out	听完话之后出发
+there is no such place in the job, or it has eight goals	任务中没有这个地方，或者已有八个目标
+they need not get anywhere	不必到达任何地方
+the job is done only once they are there	到达后任务才算完成
+it comes once they are there	到达之后发生
+Fetch {1}	去接{1}
+Bring {1} to {2}	把{1}带到：{2}
+Bring {1} to the finish	把{1}带到终点
+Waits here	在这里等着
+Come along	跟我来
 when they were heard out	听完之后
 at most 500 things happen in a job	一个任务里最多发生500件事
 the job is done with that	这样任务就完成了
@@ -2970,7 +3037,7 @@ The group's server did not answer. Ask the host to start it, check the invite an
 
 # ==== Launcher: keys of the group features (notes about a key that clashes)
 Insert	Insert
-Home	Home
+Home	家
 End	End
 the guide	指南
 marking a bug	标记错误

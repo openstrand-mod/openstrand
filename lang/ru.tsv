@@ -356,7 +356,6 @@ Clear sky	Ясное небо
 Holds the rain back here.	Не пускает здесь дождь.
 Enemies	Враги
 Patrol point	Точка патруля
-Choose an enemy, then place where it should walk.	Выберите врага, затем отметьте, где ему ходить.
 MULE	МУЛ
 Wants your cargo, and throws spears to get it.	Хочет ваш груз и мечет копья, чтобы его отнять.
 Homo Demens	Хомо Деменс
@@ -1130,7 +1129,6 @@ at most {1} characters that show	не более {1} видимых символ
 choose something to keep first: enemies, structures, zones, cargo	сначала выберите, что сохранить: врагов, постройки, зоны, груз
 at most 200 things in one	не более 200 предметов в одном
 choose enemies; a job has room for eight goals	выберите врагов; в задании место для восьми целей
-choose an enemy first, then point at where it should walk	сначала выберите врага, затем укажите, куда ему идти
 at most 16 patrol routes	не более 16 маршрутов патруля
 this one cannot walk a route: MULEs, Demens and soldiers can	этот не может ходить по маршруту: могут МУЛы, Хомо Деменс и солдаты
 too near: point further away	слишком близко: укажите дальше
@@ -1483,7 +1481,7 @@ The host starts a new game	Хозяин начинает новую игру
 Choose it now to start together.	Выберите её сейчас, чтобы начать вместе.
 You joined {1}	Вы присоединились к {1}
 You joined a friend	Вы присоединились к другу
-Wait here	Подождите здесь
+Wait here	Ждите здесь
 When {1} chooses Continue, your game loads too. Continue does nothing until then.	Когда {1} выберет «Продолжить», загрузится и ваша игра. До этого «Продолжить» ничего не делает.
 Go in now. {1} is not on this screen any more.	Заходите. {1} уже не на этом экране.
 Go in now. You meet the others in the world.	Заходите. Остальных вы встретите в мире.
@@ -1688,6 +1686,75 @@ give them something to say first	сначала дайте ей что сказ�
 the job is done only once they were heard out	задание выполнено, только когда её выслушают
 nobody has to talk to them	говорить с ней не обязательно
 with answer {1}	для ответа {1}
+Bring them home	Проводите домой
+Somebody has been sitting out there for days. Lead them home, past a camp that hears you coming.	Кто-то сидит там уже несколько дней. Проводите человека домой мимо лагеря, где вас услышат.
+Choose an enemy or a person, then place where they should walk.	Выберите врага или человека, затем отметьте, куда им идти.
+choose an enemy or a person first, then point at where they should walk	сначала выберите врага или человека, затем укажите, куда им идти
+Somebody has to get to a place their way never comes to: move their points, or let them come along	Кому-то нужно туда, куда его путь не ведёт: передвиньте точки или пусть идёт с вами
+Something happens once somebody is there, but their way has no end: let them stay at the end of it, or choose where they have to get to	Что-то случится, когда кто-то дойдёт, но его путь не кончается: пусть остаётся в конце или выберите, куда ему нужно
+You came. I had stopped counting the days.	Вы пришли. Я уже и дни считать перестал.
+My legs will carry me. But not alone, and not past their camp.	Ноги меня ещё держат. Но не в одиночку и не мимо их лагеря.
+Will you take me home?	Отведёте меня домой?
+Stay close behind me	Держитесь за мной
+Rest a little longer	Отдохните ещё немного
+Is somebody there?	Там кто-нибудь есть?
+They have heard you. Keep together.	Вас услышали. Держитесь вместе.
+Home. Both of you.	Дома. Оба.
+You brought them back. We had left the light on every night.	Вы привели его. Мы каждую ночь оставляли свет.
+Somebody is out there, and the day is nearly over.	Там кто-то есть, а день почти кончился.
+Home. It is not far, for whoever does not walk alone.	Дом. Он недалеко, если идти не одному.
+Stays here	Остаётся здесь
+Walks	Ходьба
+They can walk about, walk a route, or come along with you.	Можно прогуливаться, ходить по маршруту или идти с вами.
+They can walk about, or walk a route. With something to say they can come along with you too.	Можно прогуливаться или ходить по маршруту. Если есть что сказать, можно и пойти с вами.
+Walks about	Прогуливается
+Here and there around their place, with a rest now and then.	Туда-сюда вокруг своего места, иногда отдыхая.
+Walks a route	Идёт по маршруту
+From one of their points to the next. Place them with Patrol point.	От точки к точке. Ставьте их с помощью «Точки патруля».
+Comes along	Идёт с вами
+With whoever talked to them, wherever they go.	С тем, кто заговорил, куда бы он ни шёл.
+How far	Как далеко
+No further than this from their place.	Не дальше этого от своего места.
+How quick	Как быстро
+As somebody on a stroll, as somebody who is late, or as somebody who runs for it.	Как на прогулке, как опаздывающий или бегом.
+Hurries	Спешит
+Runs	Бежит
+What they do when they have walked the whole route.	Что делать, когда весь маршрут пройден.
+Rests there	Отдыхает там
+At each end of it, in the pose they have.	На каждом конце, в выбранной позе.
+Sets out	Отправляется
+Once they were heard out	Когда её выслушали
+With this they come along, with whoever said it. Later the same key tells them to wait, or to come on.	С этим ответом идёт с тем, кто его дал. Потом та же клавиша велит ждать или идти дальше.
+When they begin to walk: from the start of the job, or once somebody has talked to them.	Когда отправиться: с начала задания или после разговора с кем-нибудь.
+Nowhere	Никуда
+The delivery point	До пункта доставки
+Has to get to	Нужно дойти
+The job is done only once they are there.	Задание выполнено, только когда человек дойдёт.
+They are there	Когда дойдёт
+To everybody.	Всем.
+It begins for everybody.	Начинается для всех.
+they stay where they are	человек остаётся на месте
+once they are there	когда дойдёт
+they stay here	человек остаётся здесь
+they walk about	человек прогуливается
+they walk to that point and back: move it, or place more	идёт до этой точки и обратно: передвиньте её или поставьте ещё
+they come along with whoever talked to them	идёт с тем, кто заговорил
+they are as quick as you	идёт так же быстро, как вы
+no further than {1}	не дальше {1}
+they rest there for {1}	отдыхает там {1}
+they do not rest	не отдыхает
+they are on the way from the start	в пути с самого начала
+they set out with answer {1}	отправляется после ответа {1}
+they set out once they were heard out	отправляется, когда её выслушали
+there is no such place in the job, or it has eight goals	такого места в задании нет, или целей уже восемь
+they need not get anywhere	никуда идти не нужно
+the job is done only once they are there	задание выполнено, только когда дойдёт
+it comes once they are there	это случится, когда дойдёт
+Fetch {1}	Вернуться за {1}
+Bring {1} to {2}	Привести {1}: {2}
+Bring {1} to the finish	Привести {1} на финиш
+Waits here	Ждёт здесь
+Come along	Идёмте со мной
 when they were heard out	когда её выслушают
 at most 500 things happen in a job	не более 500 событий в задании
 the job is done with that	этим задание выполняется
@@ -2967,7 +3034,7 @@ The group's server did not answer. Ask the host to start it, check the invite an
 
 # ==== Launcher: keys of the group features (notes about a key that clashes)
 Insert	Insert
-Home	Home
+Home	Домой
 End	End
 the guide	руководство
 marking a bug	отметка ошибки

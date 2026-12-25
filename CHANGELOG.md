@@ -66,6 +66,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - **Scenes like in a film.** Place a camera where you fly, and for some seconds everybody sees what you saw: the camp before one goes in, a gate that opens far away, the boss as it comes. With words under the picture, seven ways to move, three lenses, and several one after the other.
   [How to use them](docs/players/strandbox.md#cameras).
 - **An opening for your job.** Cameras that nothing is linked with are shown to whoever comes to its start for the first time.
+
 ## v0.8.1 (2026-12-25, alpha)
 
 ### Privacy

@@ -356,7 +356,6 @@ Clear sky	맑은 하늘
 Holds the rain back here.	이곳에서 비를 막아줘요.
 Enemies	적
 Patrol point	순찰 지점
-Choose an enemy, then place where it should walk.	적을 고른 다음, 걸어갈 곳을 놓아요.
 MULE	뮬
 Wants your cargo, and throws spears to get it.	화물을 노리고 창을 던져요.
 Homo Demens	호모 데멘스
@@ -1130,7 +1129,6 @@ at most {1} characters that show	보이는 글자로 최대 {1}자
 choose something to keep first: enemies, structures, zones, cargo	먼저 보관할 것을 고르세요: 적, 구조물, 지역, 화물
 at most 200 things in one	하나에 최대 200개
 choose enemies; a job has room for eight goals	적을 고르세요. 한 임무에는 목표가 여덟 개까지예요
-choose an enemy first, then point at where it should walk	먼저 적을 고른 다음 걸어갈 곳을 가리키세요
 at most 16 patrol routes	순찰 경로는 최대 16개
 this one cannot walk a route: MULEs, Demens and soldiers can	이 적은 경로를 걸을 수 없어요: 뮬, 호모 데멘스, 병사는 걸을 수 있어요
 too near: point further away	너무 가까워요: 더 먼 곳을 가리키세요
@@ -1688,6 +1686,75 @@ give them something to say first	먼저 할 말을 정해 주세요
 the job is done only once they were heard out	끝까지 들어야 임무가 끝남
 nobody has to talk to them	아무도 말을 걸 필요 없음
 with answer {1}	답변 {1}에 대해
+Bring them home	집으로 데려다주기
+Somebody has been sitting out there for days. Lead them home, past a camp that hears you coming.	며칠째 저 밖에 앉아 있는 사람이 있어요. 발소리를 듣는 캠프를 지나 집까지 데려다주세요.
+Choose an enemy or a person, then place where they should walk.	적이나 사람을 고른 다음, 걸어갈 곳을 놓으세요.
+choose an enemy or a person first, then point at where they should walk	먼저 적이나 사람을 고른 뒤, 걸어갈 곳을 가리켜 주세요
+Somebody has to get to a place their way never comes to: move their points, or let them come along	가야 할 곳을 지나지 않는 사람이 있어요: 지점을 옮기거나 따라오게 하세요
+Something happens once somebody is there, but their way has no end: let them stay at the end of it, or choose where they have to get to	도착하면 일어날 일이 있는데 길에 끝이 없어요: 끝에 머물게 하거나, 가야 할 곳을 고르세요
+You came. I had stopped counting the days.	와 주셨군요. 날짜 세는 것도 그만두었는데.
+My legs will carry me. But not alone, and not past their camp.	다리는 아직 버텨요. 하지만 혼자서는 안 돼요, 저들의 캠프 앞은 더더욱.
+Will you take me home?	집까지 데려다줄래요?
+Stay close behind me	내 뒤에 바짝 붙어요
+Rest a little longer	조금 더 쉬고 있어요
+Is somebody there?	거기 누구 있어요?
+They have heard you. Keep together.	들켰어요. 서로 떨어지지 마세요.
+Home. Both of you.	집이에요. 두 사람 모두.
+You brought them back. We had left the light on every night.	데려와 주셨군요. 매일 밤 불을 켜 두고 기다렸어요.
+Somebody is out there, and the day is nearly over.	저 밖에 누군가 있어요. 날은 거의 저물었고요.
+Home. It is not far, for whoever does not walk alone.	집. 혼자 걷지 않는다면 멀지 않아요.
+Stays here	여기 머묾
+Walks	걷기
+They can walk about, walk a route, or come along with you.	돌아다니거나, 경로를 걷거나, 따라올 수 있어요.
+They can walk about, or walk a route. With something to say they can come along with you too.	돌아다니거나 경로를 걸을 수 있어요. 할 말이 있으면 따라올 수도 있어요.
+Walks about	돌아다님
+Here and there around their place, with a rest now and then.	제자리 주변을 이리저리, 가끔 쉬면서.
+Walks a route	경로를 걸음
+From one of their points to the next. Place them with Patrol point.	한 지점에서 다음 지점으로. ‘순찰 지점’으로 놓으세요.
+Comes along	따라옴
+With whoever talked to them, wherever they go.	말을 건 사람을 따라 어디로든.
+How far	얼마나 멀리
+No further than this from their place.	제자리에서 이보다 멀리 가지 않아요.
+How quick	얼마나 빨리
+As somebody on a stroll, as somebody who is late, or as somebody who runs for it.	산책하듯, 늦은 사람처럼, 아니면 달려서.
+Hurries	서두름
+Runs	달림
+What they do when they have walked the whole route.	경로를 다 걷고 나서 하는 일.
+Rests there	거기서 쉼
+At each end of it, in the pose they have.	양 끝에서, 정해진 자세로.
+Sets out	출발
+Once they were heard out	끝까지 들은 뒤
+With this they come along, with whoever said it. Later the same key tells them to wait, or to come on.	이 말을 한 사람을 따라가요. 그다음엔 같은 키로 기다리게 하거나 다시 오게 해요.
+When they begin to walk: from the start of the job, or once somebody has talked to them.	언제 걷기 시작하는지: 임무 시작부터, 아니면 누군가 말을 건 뒤부터.
+Nowhere	없음
+The delivery point	배달 지점
+Has to get to	가야 할 곳
+The job is done only once they are there.	그 사람이 도착해야 임무가 끝나요.
+They are there	도착함
+To everybody.	모두에게.
+It begins for everybody.	모두에게 시작돼요.
+they stay where they are	지금 있는 곳에 머묾
+once they are there	도착하면
+they stay here	여기 머묾
+they walk about	돌아다님
+they walk to that point and back: move it, or place more	그 지점까지 갔다가 돌아와요: 옮기거나 더 놓으세요
+they come along with whoever talked to them	말을 건 사람을 따라감
+they are as quick as you	당신과 같은 속도로 걸어요
+no further than {1}	{1}보다 멀리 가지 않음
+they rest there for {1}	거기서 {1} 쉼
+they do not rest	쉬지 않음
+they are on the way from the start	처음부터 걷고 있음
+they set out with answer {1}	대답 {1}에 출발함
+they set out once they were heard out	끝까지 들으면 출발함
+there is no such place in the job, or it has eight goals	임무에 그런 곳이 없거나, 목표가 이미 여덟 개예요
+they need not get anywhere	어디에도 갈 필요 없음
+the job is done only once they are there	그 사람이 도착해야 임무가 끝남
+it comes once they are there	도착하면 일어남
+Fetch {1}	{1} 데리러 가기
+Bring {1} to {2}	{1} 데려가기: {2}
+Bring {1} to the finish	{1} 도착 지점까지 데려가기
+Waits here	여기서 기다림
+Come along	따라와요
 when they were heard out	끝까지 들었을 때
 at most 500 things happen in a job	임무에서는 최대 500개까지 일어나요
 the job is done with that	이걸로 임무 완료
@@ -2967,7 +3034,7 @@ The group's server did not answer. Ask the host to start it, check the invite an
 
 # ==== Launcher: keys of the group features (notes about a key that clashes)
 Insert	Insert
-Home	Home
+Home	집
 End	End
 the guide	안내
 marking a bug	버그 표시

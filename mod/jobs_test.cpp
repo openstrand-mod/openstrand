@@ -1923,7 +1923,7 @@ void walkers(){
         CHECK(r[0].target()->first=="Old Marta"&&r[0].objectiveLine({0,10,0})=="Talk to Old Marta: 3 m");
         // The wrong answer, and nobody goes; the right one, and he leads them, for everybody in the convoy.
         talk(0,"p1",2);step(2);CHECK(!r[0].setOut("p1"));lead(0,"p1",true);CHECK(!r[0].setOut("p1"));talk(0,"p1",1);step(2);CHECK(r[0].setOut("p1")==ms-200&&r[0].leader("p1")==31&&!r[0].waits("p1")&&(r[1].leader("p1")==31)==coop&&(r[1].setOut("p1")>0)==coop);
-        CHECK(r[0].target()->first=="Finish"&&r[0].objectiveLine({0,10,0})=="Bring Old Marta to Finish: 200 m");
+        CHECK(r[0].target()->first=="Finish"&&r[0].objectiveLine({0,10,0})=="Bring Old Marta to the finish: 200 m");
         // Told to wait they are to be fetched where they are by now; the other one takes them on.
         r[0].whereabouts("p1",{40,10,0});lead(0,"p1",false);step(1);CHECK(!r[0].leader("p1")&&r[0].waits("p1")&&r[1].waits("p1")==coop&&r[0].objectiveLine({0,10,0})=="Fetch Old Marta: 40 m"&&r[0].setOut("p1")==ms-300);
         if(coop){lead(1,"p1",true);CHECK(r[0].leader("p1")==32&&r[1].leader("p1")==32&&!r[0].waits("p1"));}else{lead(0,"p1",true);CHECK(r[0].leader("p1")==31&&!r[1].leader("p1"));talk(1,"p1",1);CHECK(r[1].leader("p1")==32&&r[0].leader("p1")==31);}

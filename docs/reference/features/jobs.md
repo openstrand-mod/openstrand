@@ -1361,6 +1361,10 @@ match allows dying and fast travel unless its rules say otherwise. Who is dead o
 `{"talk": "ID", "answer": 1..3}` (without `answer`: with any, or when there is none to give) and the objective `{"talk": "ID"}` refer to them; both need somebody with at least one line. Whoever heard them out tells the others (event 19, `talk`: the low six bits which of
 the job's people, the next two the answer). How it works: [people.md](../../design/people.md). Code: `mod/personkinds.h`, `mod/acting.h` (pure), `Runner::talked`, `mod/mod_runtime_people.cpp`.
 
+**People who walk.** `"walks": {"as": "about", "within": 2..60 (8)}`, `{"as": "route", "path": "PATH", "wait": 0..600}` or `{"as": "along"}` on a person, with `"pace": "walk" | "hurry" | "run"`, `"told": true` (only once they were heard out; whoever comes along always is) and `"answer": 1..3`. The objective `{"bring": "ID", "to": "finish" | "CHECKPOINT"}` and
+the condition `{"arrived": "ID"}` refer to them; a job is refused when their way never comes to that place, or has no end. Events 21 `lead` (the low six bits which of the people, bit 6 whether they come with the sender; for somebody who was sent off the high nine bits are how long ago, in twos of seconds) and 22 `arrived`. How it works: [people.md](../../design/people.md#walking).
+Code: `mod/walkkinds.h`, `mod/strolls.h`, `mod/walking.h` (pure), `Runner::lead`, `Runner::arrived`, `getsThere`, `Runtime::peopleWalk`.
+
 **Back at the last checkpoint.** `"falls": 3..50` (metres, 0 or left out: not) sets whoever drops that far below where they stood last back to the last checkpoint they reached themselves, or to the start; the action `{"back": true}` does it to whoever sets it off (it may come again every second). Format 6. The place is where they
 first stood firmly after reaching it, on a moving piece too. Such a jump is no fast travel (`Runner::returned`, for the replay of a track as well). Code: `mod/returns.h` (pure), `mod/mod_runtime_returns.cpp`.
 
