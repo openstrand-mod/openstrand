@@ -11,10 +11,11 @@ header or source edit recompiles its users, that warnings come back when an obje
 (-O0 by default) changes only the sources a mutant macro reaches. With OBJCACHE_PCH it checks the precompiled header: the
 binary equals the direct build's, a source that starts with the header (directly or through a header that starts with it)
 uses it and one that does not is left alone, an edit of a header only the precompiled copy holds rebuilds it and its
-users, a macro it mentions and other flags get a copy of their own, the compiler never refuses it. Six mutants of the
+users, a macro it mentions and other flags get a copy of their own, the compiler never refuses it. The trim leaves an object
+that a build took up while it looked. Seven mutants of the
 launcher must fail it: one that ignores header contents, one that ignores every -D macro, one that compiles every source of
 a mutant build at -O0, one whose objects do not list the precompiled header's headers, one that precompiles for a source
-whose first line is not the header and one that keys the precompiled header without the flags. A header that starts with
+whose first line is not the header, one that keys the precompiled header without the flags and one that trims what a build took up. A header that starts with
 a long comment is read in a moment (a regular expression once backtracked on one for minutes)."""
 from pathlib import Path
 import os
@@ -195,7 +196,26 @@ MUTANTS = {
                                           "                i = data.find(b'\\n', i) + 1 or n; continue"),
     'precompiled header keyed without the flags': ("base = digest(json.dumps([CACHE_VERSION, 'pch', self.compiler_id, keep, folder, name]))",
                                                    "base = digest(json.dumps([CACHE_VERSION, 'pch', self.compiler_id, folder, name]))"),
+    'trims what a build took up': ("if os.stat(p).st_mtime != mtime: continue", "if False: continue"),
 }
+
+
+def run_trim(launcher, work):
+    """The trim takes the oldest objects, but none that a build has taken up since the trim's walk (its link would miss it)."""
+    root = work / 'tcache'
+    shutil.rmtree(root, ignore_errors=True)
+    for name in ('old', 'taken'):
+        folder = root / 'o' / name; folder.mkdir(parents=True)
+        for end in ('.json', '.o'):
+            (folder / ('x' + end)).write_text('0' * 1000); os.utime(folder / ('x' + end), (1, 1))
+    code = ("import builtins, importlib.util, os, sys\n"
+            "spec = importlib.util.spec_from_file_location('launcher', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)\n"
+            "m.sorted = lambda entries: (os.utime(sys.argv[2]), builtins.sorted(entries))[1]\n"
+            "m.Builder('g++', []).trim()\n")
+    subprocess.run([sys.executable, '-B', '-c', code, str(launcher), str(root / 'o' / 'taken' / 'x.json')], check=True,
+                   env=dict(os.environ, OBJCACHE_DIR=str(root), OBJCACHE_MAX_GB='0.000001'))
+    check(not (root / 'o' / 'old' / 'x.o').exists(), 'the trim takes old objects')
+    check((root / 'o' / 'taken' / 'x.o').exists(), 'the trim leaves what a build took up meanwhile')
 
 
 def tree():
@@ -237,6 +257,7 @@ def main():
         tmp = Path(tmp)
         run_suite(LAUNCHER, tmp)
         run_pch(LAUNCHER, tmp)
+        run_trim(LAUNCHER, tmp)
         print('objcache: small project OK (with a precompiled header)')
         for name, (old, new) in MUTANTS.items():
             text = LAUNCHER.read_text()
@@ -246,6 +267,7 @@ def main():
             try:
                 run_suite(mutant, tmp / 'm')
                 run_pch(mutant, tmp / 'm')
+                run_trim(mutant, tmp / 'm')
             except Failed as e:
                 print(f'KILLED objcache mutant: {name} ({e})'); continue
             print(f'SURVIVED objcache mutant: {name}'); return 1

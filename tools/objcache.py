@@ -544,6 +544,9 @@ class Builder:
         if total <= limit: f.close(); return
         for mtime, p in sorted(entries):
             if total <= 0.8 * limit or time.time() - mtime < 3600: break
+            try:
+                if os.stat(p).st_mtime != mtime: continue   # used since the walk: a build may be linking it right now
+            except OSError: continue
             for q in (p, p[:-5] + '.o'):
                 try: total -= os.stat(q).st_size; os.remove(q)
                 except OSError: pass
