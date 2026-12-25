@@ -37,6 +37,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - Back from trying your own job you are where you were before it, not wherever the job left you.
 - Whoever is brought back to a checkpoint or to a friend has gone through no portal on the way.
 - In a talk with somebody who sits against a wall the camera showed their back.
+- At the end of a match your screen could show a point less for somebody else than theirs did. Everybody reads the same result now.
 
 ## v0.9.0 (2026-12-25, alpha)
 

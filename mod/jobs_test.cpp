@@ -121,7 +121,10 @@ static void partyThings(){
         const unsigned was=c.pointsMine();CHECK(was&&!a.pointsMine()&&(b.pointsMine()>0)==!spread);
         if(!spread){feed(25);CHECK(b.chaseNow().it==std::set<uint64_t>{31});at[31]={39,0,0};feed(5);CHECK(c.chaseNow().it==std::set<uint64_t>{33}&&a.chaseNow().free==2);   // not back at once to the one who had him
             Out w;c.welcome(w);CHECK(w.send.size()==1&&w.send[0].arg==playerTag(33));all.push_back(&late);late.hold(500,team);late.late(1500);Out q;for(auto* r:{&a,&b,&c}){Out n;TeamEvent e;e.player=r->self();e.seq=900;e.kind=EventKind::Started;late.remote(e,n);}late.remote(w.send[0],q);feed(3);CHECK(late.chaseNow().it==std::set<uint64_t>{33}&&late.chaseNow().free==3);}
-        else{at[31]={39,0,0};feed(25);for(auto* r:all)CHECK(r->state()==State::Finished);CHECK(c.pointsMine()>was&&c.pointsMine()>a.pointsMine());}                                    // nobody is left: it is over, and who was free longest has won
+        else{   // caught within a second of the last points he told of
+            feed(30);const auto step=[&](unsigned by){ms=ms+by-100;feed(1);};for(const unsigned p=c.pointsMine();c.pointsMine()==p;)feed(1);step(960);step(100);step(940);at[31]={39,0,0};step(50);
+            for(auto* r:all)CHECK(r->state()==State::Finished);CHECK(c.pointsMine()>was&&c.pointsMine()>a.pointsMine());                                    // nobody is left: it is over, and who was free longest has won
+            for(auto* r:all)for(auto& x:r->scores())CHECK(x.player!=33||x.points==c.pointsMine());}                                                        // by as much in every game
     }
     for(const char* bad:{R"("catch":"all","seconds":60)",R"("catch":"tag")",R"("catch":"tag","seconds":60,"teams":2)",R"("hide":true,"seconds":60)",R"("lead":5,"seconds":60)",R"("catch":"tag","seconds":60,"lead":121)",R"("catch":"tag","seconds":29)"})CHECK(!refusal(replaceOnce(alone,R"({"reach":["c1"]})",std::string(R"({"points":{"to":10000,)")+bad+"}}")).empty());
     CHECK(must(replaceOnce(alone,R"({"reach":["c1"]})",R"({"points":{"to":100,"seconds":60,"catch":"spread","hide":true}})")).stages[0].objectives[0].lead==mod::chase::HideDefault);

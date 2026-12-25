@@ -887,7 +887,7 @@ def party():
     at_ = marks(); exact(1, -8, -13.2, 0); check('s1_catches_in_both', in_both(r'^PARTY \d+ caught \d+', 12, at_)); check('the_other_way_round', bool(one) and pair(0, at_[0]) == one[::-1] == pair(1, at_[1])); time.sleep(1); exact(1, 30, -6, 0); time.sleep(3)
     # Through a portal, seen from where it ends; and on a strand.
     exact(1, 38, 14, 200); time.sleep(1); check('set_down_is_no_passage', seen(1)['party']['passed'] == 0); exact(0, -10, 0, 270); time.sleep(2); at_ = marks(); ds(0, 'pad', 'key W 2600', 'wait 60'); check('s0_through_the_portal', bool(said(0, r'^PARTY through portal in out of out', 8, at_[0]))); time.sleep(.5); live.pictures('party-portal')
-    time.sleep(3); exact(0, 0, 14, 0); exact(1, 16, 26, 272); time.sleep(3); ds(0, 'cmd', 'puppet.wild', 'grab', '5000', '0', '58'); check('s0_hangs', bool(said(0, r'^WILD a strand of', 5, at_[0]))); time.sleep(1.2); report['party_strands'] = [seen(s).get('party') for s in (0, 1)]; live.pictures('party-strand')
+    time.sleep(3); exact(0, 0, 14, 0); exact(1, 16, 26, 243); time.sleep(3); ds(0, 'cmd', 'puppet.wild', 'grab', '5000', '0', '58'); check('s0_hangs', bool(said(0, r'^WILD a strand of', 5, at_[0]))); time.sleep(1.2); report['party_strands'] = [seen(s).get('party') for s in (0, 1)]; live.pictures('party-strand')
     check('s1_sees_the_strand', report['party_strands'][1] and report['party_strands'][1]['strands'] == 1); time.sleep(5); check('and_that_it_is_gone', seen(1)['party']['strands'] == 0)
     report['party'] = [re.findall(r'^(?:PARTY|JOB (?:state|result|You|.*caught|points)).*$', log(s)[m[s]:], re.M)[-40:] for s in (0, 1)]
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')

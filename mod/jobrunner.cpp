@@ -95,7 +95,7 @@ bool Glue::load(const std::string& text,const std::string& mode,const jobaction:
     ++serial_;
 #endif
     runner_=std::make_unique<jobs::Runner>(*j,self_,m);gate_=jobaction::Gate();marks_.clear();joiners_.clear();coming_.clear();joined_.clear();history_.clear();again_.clear();told_.clear();shoved_.clear();strands_.clear();catches_.clear();againAt_=0;rivalSaid_=0;countdown_=route::Countdown();
-    posted_.clear();refused_.clear();notMade_.clear();left_=false;askedAt_=0;sideSaid_={99,0,0};lastState_=jobs::State::Loaded;own_.clear();verdict_.clear();
+    posted_.clear();refused_.clear();notMade_.clear();left_=false;askedAt_=0;sideSaid_={99,0,0};outcomeAt_=0;lastState_=jobs::State::Loaded;own_.clear();verdict_.clear();
     bossOwn_=bossTotal_=0;bossKnown_=bossPrimed_=false;
 #ifndef MUTANT_HOSTILE_SCORE_RESET
     shoves_=landedOut_=hitsIn_=hitsLanded_=hitsRefused_=0;shoveAt_=0;shoveSeq_=0;
@@ -619,7 +619,8 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
         log_.push_back(b);
         if(runner_->mode()==jobs::Mode::Hostile){log_.push_back("JOB hostile score "+scoreJson()+"\n");say("Hostile result: "+std::to_string(landedOut_)+" hits landed, "+std::to_string(hitsLanded_)+" taken.");}}
     if(st!=lastState_&&st==jobs::State::Finished&&!mine_.finished&&!jobs::pointsOf(runner_->job())){mine_.finished=true;mine_.finishedAt=beganAt_?beganAt_+runner_->result():now;}
-    if(st!=lastState_&&st==jobs::State::Finished&&jobs::pointsOf(runner_->job()))say(outcome());
+    if(st!=lastState_&&st==jobs::State::Finished&&jobs::pointsOf(runner_->job()))outcomeAt_=now+(standings_.empty()?0:LastWordMs);   // what the others had in their last second is on its way
+    if(outcomeAt_&&now>=outcomeAt_){outcomeAt_=0;if(st==jobs::State::Finished)say(outcome());}
     if(st!=lastState_&&(st==jobs::State::Failed||st==jobs::State::Abandoned)){mine_.out=true;mine_.outAt=now;}
     if(st==jobs::State::Running&&lastState_!=jobs::State::Running&&lastState_!=jobs::State::Suspended)beganAt_=now-std::min(now,runner_->elapsed());
     if(st!=lastState_){log_.push_back(std::string("JOB state ")+jobs::stateName(lastState_)+" -> "+jobs::stateName(st)+"\n");lastState_=st;}

@@ -294,7 +294,7 @@ private:
     std::vector<std::pair<jobs::TeamEvent,uint64_t>> own_;std::string verdict_;
     std::optional<LastRun> last_run_;bool dry_=false,started_=false;
     void keepEnd(uint64_t now);   // the run's end recorded once (last_run_), after a tick or an abandon
-    std::array<unsigned,3> sideSaid_{};jobs::State lastState_=jobs::State::Idle;std::vector<jobs::Out> pending_;   // a convoy's events' effects, handled at the next tick
+    std::array<unsigned,3> sideSaid_{};static constexpr uint64_t LastWordMs=1000;uint64_t outcomeAt_=0;jobs::State lastState_=jobs::State::Idle;std::vector<jobs::Out> pending_;   // a convoy's events' effects, handled at the next tick
     OrderWatch order_;std::string orderTold_="-";
     // Hostile mode and a race's places.
     void hostileSignal(const SignalIn&,uint64_t now);

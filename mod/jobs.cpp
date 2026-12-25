@@ -1279,8 +1279,11 @@ void Runner::end(State s,const std::string& why,uint64_t ms,Out& out){
     const bool started=state_==State::Running||state_==State::Suspended;
     state_=s;reason_=why;endMs_=ms;
     if(started){if(prev_)keep(*prev_,true);}
-    if(s==State::Finished){result_=(endMs_>startMs_?endMs_-startMs_:0)+penaltyMs_;send(EventKind::Finished,uint16_t(std::min<uint64_t>(65534,result_/100)),out);   // his time goes with it: the others need not guess it from when they hear of it
-        
+    if(s==State::Finished){result_=(endMs_>startMs_?endMs_-startMs_:0)+penaltyMs_;
+#ifndef MUTANT_JOB_POINTS_LAST
+        if(!trust_&&pointsOf(job_)&&points_!=pointsSent_){pointsSent_=points_;send(EventKind::Points,uint16_t(points_),out);}   // his last second as well, whatever ended it (live pc3: 7 to 0 in the one game, 8 to 0 in the other)
+#endif
+        send(EventKind::Finished,uint16_t(std::min<uint64_t>(65534,result_/100)),out);   // his time goes with it: the others need not guess it from when they hear of it
         if(!pointsOf(job_))out.notes.push_back({job_.name+" finished in "+route::clock(result_)+(penaltyMs_?" ("+route::clock(penaltyMs_)+" of penalties)":"")+".",false,true});}
     else if(s==State::Failed){result_=endMs_>startMs_?endMs_-startMs_:0;
         if(started)send(EventKind::Failed,failedRule_,out);
