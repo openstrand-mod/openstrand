@@ -641,7 +641,7 @@ namespace mod_runtime {
             if(!strandboxToggle())strandboxEdit(open,now);   // the fake world has no camera: the menu
 #endif
         }
-        if(editor->shown()&&(!inWorldNow()||(chatBox&&chatBox->typing())||spectating()))editor->hide();   // a game event or another caption: hidden
+        if(editor->shown()&&(!inWorldNow()||flyEditing||(chatBox&&chatBox->typing())||spectating()))editor->hide();   // a game event, another caption, or he flies and builds there: hidden, or the buttons would be its too
         if(editor->recording())editor->sample(here,now);
         strandboxAutosave(now);
         // The dry run: back to the editor a few seconds after it ends.

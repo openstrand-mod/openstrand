@@ -1052,6 +1052,7 @@ The server said no
 Some of it could not be placed here
 {1} placed: turn it, move it, or place another
 {1} placed: change anything, or press play
+{1} placed: it is steep here, and flatter ground suits it better
 Going there to play it
 Going to the start of the job
 Back to Sam

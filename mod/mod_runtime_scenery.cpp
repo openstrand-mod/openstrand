@@ -54,10 +54,14 @@ constexpr double LetDownMetres=2.5;              // from here on a floor that go
                 for(auto& x:editor->kits())if("kit:"+x.id==flyHand->item())for(auto& o:x.things)if(const auto* kind=mod::scenerykinds::find(o.asset)){const auto k=mod::scenerykinds::grown(*kind,mod::scene::sizeOf(o));
                     wants.push_back(mod::scenery::want("in the hand/"+std::to_string(n++),k,{flyAim.at.x+o.at.x,flyAim.at.z+o.at.z,flyAim.at.y+o.at.y},o.yaw,o.lift,o.tilt,true));const auto i=o.options.find("shine");shines(k,i==o.options.end()?std::string():i->second);}}
             if(shows&&(mod::creator::together(flyHand->item())||mod::creator::whole(flyHand->item()))){   // a whole scene or job: the scenery in it
-                const auto look=mod::flycam::forward(flycamView);const double h=std::atan2(double(look[0]),double(look[1]))*180/3.14159265358979;size_t n=0;
-                if(now>=sceneryRaise.first+400)sceneryRaise={now,flyRaise(flyHand->item(),flyAim.at,h)};
+                const auto look=mod::flycam::forward(flycamView);const double looks=std::atan2(double(look[0]),double(look[1]))*180/3.14159265358979;size_t n=0;auto& lies=sceneryLie;
+                if(const auto& item=flyHand->item();lies.of!=item||(lies.room.done()&&now>=lies.at+400)){if(lies.of!=item){lies.turn=lies.up=0;lies.apart.reset();}
+                    lies.of=item;lies.at=now;lies.looks=looks;lies.on=flyAim.at;lies.room.begin(mod::creator::parts(item),flyAim.at,looks,mod::creator::whole(item));}
+                if(const uint64_t from=mod::nowUs();!lies.room.done()&&lies.room.step(flyGround(lies.on.y),[&]{return mod::nowUs()-from<2500;})){   // no longer a step than that: he sees every one of them
+                    const auto& l=lies.room.found();lies.turn=l.heading-lies.looks;lies.up=std::min(l.up,8.);lies.apart.reset();if(l.apart)lies.apart=*l.apart-lies.on.y;}
+                const double h=looks+lies.turn;
                 for(auto& part:mod::creator::parts(flyHand->item()))if(const auto* k=mod::scenerykinds::find(part.what)){auto on=mod::creator::spot(part,flyAim.at,h);
-                    auto& low=sceneryLows[n];if(now>=low.first+200||!low.first){const auto g=part.level?mod::groundz::Ground{}:floorUnder(on.x,on.z,on.y);low={now,g.found?double(g.z)-flyAim.at.y:part.level?sceneryRaise.second:0};}
+                    auto& low=sceneryLows[n];if(now>=low.first+200||!low.first){const bool apart=part.apart&&lies.apart;const auto g=part.level||apart?mod::groundz::Ground{}:floorNear(on.x,on.z,on.y);low={now,g.found?double(g.z)-flyAim.at.y:part.level?lies.up:apart?*lies.apart:0};}
                     wants.push_back(mod::scenery::want("in the hand/"+std::to_string(n++),*k,{on.x,on.z,flyAim.at.y+low.second},float(mod::creator::facing(part,h)),part.lift,0,true));shines(*k,"");}}
             if(shows)if(const auto* k=mod::scenerykinds::find(flyHand->held())){
                 const auto& p=flyAim.at;const float yaw=float(mod::flyedit::Hand::facing(flyAim));

@@ -73,6 +73,9 @@ whether it can be played (top left), what is at hand (the bar at the bottom) and
 - **On a hillside** only the place you look at has a known height. For everything around it (the parts of a ready job, a row, the edge of a ring) the height is a guess, and `groundz::floorOn` then lets nothing under the land count:
   rocks buried in the hill have faces too, and the space between two of them passed for a room. Whoever builds from inside a tunnel or a cellar (`Runtime::insideHill`) keeps the rule for a known height. A flat portal ring is also
   raised over the highest land under it (`creator::overLand`), or whoever drops towards it falls past it.
+- **A ready job finds its room.** What is level in it (platforms, gates in the air, a ship's route) needs land that does not rise into it or fall away from its lowest step. `creator::room` keeps the way the camera looks where that fits,
+  else turns the whole job in steps of 15 degrees to the nearest way that does, in the hand as well as where it is put down (`Runtime::flyLies`). Where none fits it takes the best one and says that flatter ground suits it better.
+  What is level only with itself (the strongroom of the treasure hunt) stands on the lowest ground under it (a part's `apart`).
 - An empty draft opens the catalogue on **Begin with**: a delivery, a race, a team battle, a capture match, an ambush, a last stand, a heist, a way through BTs, a boss fight or one of the [wild ones](#wild), placed whole
   around the point you look at, each part on its own ground, as one step of undo.
 - **It comes** (an enemy linked with two or more): with each of them, or once all have happened (a trigger's `also`). **Comes once:** all, half or one of those before it is beaten.

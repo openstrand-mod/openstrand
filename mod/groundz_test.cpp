@@ -35,6 +35,7 @@ int main(){
      const auto bridge=world({{160,15},{158.9,15},{150,1}});CHECK(floorOn(bridge,MuleLayer,0,0,152).z==150&&floorOn(bridge,MuleLayer,0,0,140).z==150&&floorOn(bridge,MuleLayer,0,0,159.8).z==160);
      CHECK(floorOn(world({{166,15},{163,1},{162.5,15}}),MuleLayer,0,0,153).z==166);                      // a rock that stands on the hill: its top
      CHECK(floorOn(world({{453,1},{150,15}}),MuleLayer,0,0,152).z==453&&floorOn(world({{40,1}}),MuleLayer,0,0,152).z==40);   // far up the mountain, far down
+     {unsigned looks=0;const RayCast once=[&](const Vec3& a,const Vec3& b,uint32_t l){++looks;return bridge(a,b,l);};CHECK(floorOn(once,MuleLayer,0,0,152).z==150&&looks==1);}   // one look for all of it
      CHECK(inHill(hill,MuleLayer,{0,0,155})&&!inHill(hill,MuleLayer,{0,0,163.2})&&!inHill(hill,MuleLayer,{0,0,162.5})&&!inHill(gate,MuleLayer,{0,0,154.44}));
      const auto unread=world({{163.14,NoLayer},{156.73,NoLayer},{153.36,NoLayer}});CHECK(!landAt(unread,MuleLayer,0,0,153.75)&&!inHill(unread,MuleLayer,{0,0,155})&&floorOn(unread,MuleLayer,0,0,153.75).z==153.36);   // no layers: as before
      CHECK(!floorOn(nullptr,MuleLayer,1,2,3).found&&!landAt(nullptr,MuleLayer,1,2,3)&&!floorOn(world({}),MuleLayer,1,2,3).found);}

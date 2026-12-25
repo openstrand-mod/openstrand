@@ -457,6 +457,23 @@ int main(){
      using L=std::optional<double>;const auto on=[](double height,auto land){return creator::overLand(0,0,height,10,[&](double x,double z)->L{return land(x,z);});};
      CHECK(on(1,[](double,double){return L(0);})==0&&on(1,[](double,double){return L();})==0&&on(0,[](double,double){return L(500);})==12);
      const double up=on(1,[](double x,double){return L(x*.5);});CHECK(up>3.9&&up<4.1);}
+    {   // a ready job turns to where it has room for what is level in it: not at all on flat ground, along a slope and not up it, away from a wall; and it says when there is none
+     using L=std::optional<double>;const jobs::Point at{100,50,200};unsigned jobs_=0,level=0;creator::deal(7);
+     for(auto& k:creator::items())if(creator::whole(k.id)){const auto v=creator::parts(k.id);++jobs_;for(auto& p:v)if(p.level){++level;break;}
+         const auto l=creator::room(v,at,33,[](double,double){return L(50);});if(l.steep()>0||l.heading!=33)std::printf("%s: turned to %.0f, steep %.2f\n",k.id.c_str(),l.heading,l.steep());CHECK(l.steep()==0&&l.heading==33&&l.up==0);
+         const auto none=creator::room(v,at,33,[](double,double){return L();});CHECK(none.heading==33&&none.steep()==0);}
+     CHECK(jobs_>=30&&level>=5);
+     const auto slope=[&](double x,double){return L(50+(x-at.x)*.3);};const auto wall=[&](double,double z){return L(z>at.z+30?120:50);};const auto bowl=[&](double x,double z){return L(50+std::max(0.,std::hypot(x-at.x,z-at.z)-8)*.9);};
+     for(const char* id:{"start:sumo","start:strands","start:portals","start:course"}){const auto v=creator::parts(id);
+         const auto up=creator::lie(v,at,90,slope);CHECK(up.steep()>0);const auto a=creator::room(v,at,90,slope);if(a.steep()>0)std::printf("%s on a slope: %.0f, steep %.2f\n",id,a.heading,a.steep());CHECK(a.steep()==0&&a.heading!=90&&std::fabs(a.heading-90)<=180);
+         {creator::Room r;r.begin(v,at,90);unsigned waits=0;while(!r.step(slope,[]{return false;}))++waits;CHECK(waits>0&&r.done()&&r.found().heading==a.heading);r.begin(v,at,90,false);CHECK(r.step(slope,[]{return false;})&&r.found().heading==90&&r.found().up==up.up);}   // a try at a time; and a scene is not turned
+         const auto b=creator::room(v,at,0,wall);CHECK(b.steep()==0&&b.heading!=0);
+         for(int by=15;by<std::fabs(b.heading);by+=15)for(int s:{-1,1})CHECK(creator::lie(v,at,s*by,wall).steep()>0);                              // no more than it takes
+         const auto c=creator::room(v,at,0,bowl);CHECK(c.steep()>0);for(int h=0;h<360;h+=15)CHECK(creator::lie(v,at,h,bowl).steep()>=c.steep()-.02);}      // the best there is
+     const auto hunt=creator::parts("start:hunt");unsigned walls=0;double low=1e9;for(auto& p:hunt)if(p.apart){++walls;const auto on=creator::spot(p,at,90);low=std::min(low,*slope(on.x,on.z));}
+     const auto h=creator::room(hunt,at,90,slope);CHECK(walls==5&&h.heading==90&&h.apart&&std::fabs(*h.apart-low)<1e-9&&low>75&&h.up==0&&h.rise>1&&h.rise<=2);
+     const auto cliff=[&](double x,double z){const double d=x-at.x;return L(50+(std::fabs(z-at.z)<30&&d>95?(d-95)*2:0));};const auto k=creator::room(hunt,at,90,cliff);CHECK(creator::lie(hunt,at,90,cliff).steep()>0&&k.steep()==0&&k.heading!=90);   // where one would step over its walls it does not stand
+     const auto ship=creator::parts("start:ship");const auto hills=[&](double x,double z){return L(x<at.x-60&&std::fabs(z-at.z)<150?95:50);};CHECK(creator::lie(ship,at,0,hills).in>5&&creator::room(ship,at,0,hills).steep()==0);}   // nor does it begin with its hull in the mountain
     if(!failures)std::puts("flyedit: place, choose, drag as one undo, settings, the bar, the catalogue and its search, every thing and every setting of it, whole jobs, the picture, play and leave");
     return failures?1:0;
 }

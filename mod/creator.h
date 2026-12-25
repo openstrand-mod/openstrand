@@ -28,7 +28,7 @@ std::vector<std::string> bar();                         // the nine at hand in t
 // A whole job to begin with ("start:race"): its parts around the point aimed at, `ahead` metres the way the camera looks and `aside`
 // to its right. what "": only the lines of `then`; they follow the part, which is the chosen one then.
 // turn: the way it stands, degrees clockwise from the way the camera looks, -1 as anything placed.
-struct Part { std::string what;double ahead=0,aside=0;std::vector<std::string> then={};int turn=-1,lift=0;bool level=false; };   // lift: scenery on top of other scenery, decimetres; level: over the ground at the place he points at, not over its own
+struct Part { std::string what;double ahead=0,aside=0;std::vector<std::string> then={};int turn=-1,lift=0;bool level=false,apart=false; };   // lift: scenery on top of other scenery, decimetres; level: over the ground at the place he points at, not over its own; apart: level with the others that are, on the lowest ground under any of them (a room further along)
 std::vector<Part> parts(const std::string& id);
 // "start:surprise": another whole job for every number, for someone who has no idea yet: what it is about, where things are, who is in the way, the
 // weather and a song. Only what this build and this game have.
@@ -42,7 +42,26 @@ jobs::Point spot(const Part&,const jobs::Point& at,double heading);
 int facing(const Part&,double heading);
 std::vector<std::string> lines(const Part&,const jobs::Point& on,double heading);
 // How much higher a ring that lies flat has to hang, or the land would stick out of it: on a slope the highest under it counts. 0: none does.
-double overLand(double x,double z,double height,double radius,const std::function<std::optional<double>(double x,double z)>& ground);
+using Land=std::function<std::optional<double>(double x,double z)>;   // the ground there; nothing where it is not loaded
+double overLand(double x,double z,double height,double radius,const Land& ground);
+// How a ready job or a scene lies on this land, the way it is turned (metres). up: how far what is level has to be raised, or the land sticks out of its floors; in: how far what hangs high up, and every gate, ring and route
+// that is level, is in the land; step: how much lower the land is beside its lowest floor than it was made for; apart: where what is level by itself stands, and how much higher the land is on its other side (rise).
+struct Lie { double heading=0,up=0,in=0,step=0,rise=0;std::optional<double> apart;
+    static constexpr double Bears=.8,Wall=2;            // more than that he sees, or cannot get up on it; and with more he steps over the walls of a strongroom
+    double steep() const {return std::max(0.,up-Bears)+3*std::max(0.,in-up)+2*std::max(0.,step+up-Bears)+std::max(0.,rise-Wall);} };   // 0: it has room there
+Lie lie(const std::vector<Part>&,const jobs::Point& at,double heading,const Land&,double most=1e18);                // most: no need to go on once it is steeper than that
+// Turned as little as it takes for a job that is level (up in the air, on platforms) to have room; where it has none, the best there is.
+Lie room(const std::vector<Part>&,const jobs::Point& at,double heading,const Land&);
+// The same a little at a time, for what is in the hand: `more` tells whether there is time for another try. turns: false for a scene, which stands the way he looks.
+class Room {
+public:
+    void begin(std::vector<Part>,const jobs::Point& at,double heading,bool turns=true);
+    bool step(const Land&,const std::function<bool()>& more);   // true once it is found
+    bool done() const {return try_<0;}
+    const Lie& found() const {return best_;}
+private:
+    std::vector<Part> parts_;jobs::Point at_{};double heading_=0,least_=0;int try_=-1;bool turns_=true;Lie best_;
+};
 // The settings of what is chosen, else the job's own.
 struct Setting { overlay::Row look;std::string help,less,more,write; };   // write: it is words: this one is written then (`set field ...`)
 std::vector<Setting> settings(const jobeditor::Editor&);
@@ -66,7 +85,7 @@ std::vector<std::string> ideas(const jobeditor::Editor&,Words,bool whole=false);
 struct View {
     std::vector<Deed> deeds;
     const jobeditor::Editor* editor=nullptr;const flyedit::Hand* hand=nullptr;flyedit::Aim aim;flyedit::Seen seen;bool pad=false;
-    overlay::Vec3 eye{};double heading=0;               // the camera, game axes; heading: the way it looks, degrees, 0 north
+    overlay::Vec3 eye{};double heading=0,turn=0;        // the camera, game axes; heading: the way it looks, degrees, 0 north; turn: how far from there the job in the hand is turned to have room
     struct Builder { std::string name;overlay::Vec3 at{};double heading=0;std::vector<std::string> chosen; };
     std::vector<Builder> builders;                      // who builds along: where they look from and what they have chosen
     std::string say;bool good=false;uint64_t saidAt=0;std::string asks,typed,waiting;bool cursor=false;float cx=0,cy=0;overlay::Steps steps;

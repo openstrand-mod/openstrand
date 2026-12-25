@@ -401,7 +401,7 @@ void dress(std::vector<Part>& v,const std::string& id){
     if(id=="start:course"){says("Up with the lift|and do not look down",11,8,30,4);says("Jump!",83,0,100,6,{"set tint gold"},-1,true);}
     else if(id=="start:tar")says("Do not touch|the ground",12,-8,30,6,{"set tint violet"});
     else if(id=="start:rush")says("Crystal rush",0,0,150,28,{"set tint gold"});
-    else if(id=="start:hunt")says("KEEP OUT",99.6,0,75,9,{"set look board","set tint red","set stands 1"},180,true);
+    else if(id=="start:hunt"){says("KEEP OUT",99.6,0,75,9,{"set look board","set tint red","set stands 1"},180);v.back().apart=true;}
     else if(id=="start:cannon")says("Climb in|and take aim",9,6,25,4);
     else if(id=="start:ship")says("Look up! Climb in|and land on deck",12,6,25,4);
     else if(id=="start:sumo")says("Get up here",44,0,50,9,{"set tint violet"});
@@ -500,10 +500,40 @@ void deal(uint32_t number){dealt=number;}
 jobs::Point spot(const Part& p,const jobs::Point& at,double heading){
     const double h=heading*3.14159265358979/180;return {at.x+p.ahead*std::sin(h)+p.aside*std::cos(h),at.y,at.z+p.ahead*std::cos(h)-p.aside*std::sin(h)};}
 int facing(const Part& p,double heading){const int d=int(std::lround(heading))+std::max(0,p.turn);return (d%360+360)%360;}
-double overLand(double x,double z,double height,double radius,const std::function<std::optional<double>(double,double)>& ground){
+double overLand(double x,double z,double height,double radius,const Land& ground){
     double up=0;
     for(int i=0;i<=8;++i){const double a=i*3.14159265358979/4,r=i<8?radius*.9:0;if(const auto g=ground(x+r*std::sin(a),z+r*std::cos(a)))up=std::max(up,*g+.5-height);}
     return std::min(up,12.);}
+Lie lie(const std::vector<Part>& parts,const jobs::Point& at,double heading,const Land& land,double most){
+    Lie l;l.heading=heading;double ride=0,near=-1e18,high=-1e18;bool low=false;
+    for(auto& p:parts){
+        if(!p.level&&!p.apart)continue;
+        const auto on=spot(p,at,heading);const auto* k=scenerykinds::find(p.what);
+        if(p.apart){if(const auto g=land(on.x,on.z)){l.apart=l.apart?std::min(*l.apart,*g):*g;high=std::max(high,*g);}continue;}
+        if(!k){if(const auto g=land(on.x,on.z))l.in=std::max(l.in,*g-at.y-(p.what=="patrol"?ride:p.lift*.1));continue;}   // a route is as high as what goes along it
+        ride=p.lift*.1;const double a=facing(p,heading)*3.14159265358979/180,c=std::cos(a),s=std::sin(a),top=at.y+p.lift*.1+k->h*.1;
+        for(int i=0;i<5;++i){const double x=i<4?(i&1?.45:-.45)*k->w*.1:0,z=i<4?(i&2?.45:-.45)*k->d*.1:0;const auto g=land(on.x+x*c+z*s,on.z-x*s+z*c);
+            if(g&&p.lift>=100)l.in=std::max(l.in,*g-at.y-ride);
+            else if(g){l.up=std::max(l.up,*g+.25-top);if(p.lift<=10){low=true;near=std::max(near,*g);}}}
+        if(l.up-Lie::Bears>most)return l;}
+    if(low)l.step=std::max(0.,at.y-near);
+    if(l.apart)l.rise=high-*l.apart;
+    return l;}
+void Room::begin(std::vector<Part> parts,const jobs::Point& at,double heading,bool turns){
+    parts_=std::move(parts);at_=at;heading_=heading;try_=0;turns_=false;
+#ifndef MUTANT_FLYEDIT_ROOM_NONE
+    if(turns)for(auto& p:parts_)turns_|=p.level||p.apart;
+#endif
+}
+bool Room::step(const Land& land,const std::function<bool()>& more){
+    constexpr int Tries=24,Turn=15;
+    while(try_>=0){
+        const int by=(try_+1)/2*Turn*(try_&1?1:-1);const auto l=lie(parts_,at_,heading_+by,land,try_?least_:1e18);const double steep=l.steep();
+        if(!try_||steep<=0||steep<least_-.01){best_=l;least_=steep;}
+        if(steep<=0||!turns_||++try_==Tries)try_=-1;
+        else if(!more())return false;}
+    return true;}
+Lie room(const std::vector<Part>& parts,const jobs::Point& at,double heading,const Land& land){Room r;r.begin(parts,at,heading);r.step(land,[]{return true;});return r.found();}
 std::vector<std::string> lines(const Part& p,const jobs::Point& on,double heading){
     char b[200];std::snprintf(b,sizeof b,"put %s %.2f %.2f %.2f",p.what.c_str(),on.x,on.y,on.z);std::vector<std::string> v{b};
     if(p.what==shotkinds::Asset){std::snprintf(b,sizeof b,"put camera %.2f %.2f %.2f %d",on.x,on.y+p.lift*.1,on.z,facing(p,heading));return {b};}   // its height is its own
@@ -545,8 +575,8 @@ std::vector<Part> bare(const std::string& id){
         std::vector<Part> l{{"start",-12,0,{}}};
         const std::pair<double,double> in[]={{15,-19},{30,22},{44,-13},{63,12},{70,-24}};for(auto& p:in)l.push_back({"pick:crystal",p.first,p.second,{"set tint blue"}});   // 1 to 5
         l.push_back({"mule",44,4,{"set count 3","set size 14"}});l.push_back({"mule",92,-2,{"set count 3","set size 10"}});                                                      // 6, 7
-        l.push_back({std::string(scenerykinds::Prefix)+Panel,100,0,{"set moves slide","set moveon 0","set moveup -64","set movefor 4","set moverest 0"},180,0,true});            // 8: the gate of it
-        for(int s:{-1,1})l.push_back({std::string(scenerykinds::Prefix)+Panel,103.1,s*3.1,{},s<0?90:270,0,true});l.push_back({std::string(scenerykinds::Prefix)+Panel,106.2,0,{},0,0,true});
+        l.push_back({std::string(scenerykinds::Prefix)+Panel,100,0,{"set moves slide","set moveon 0","set moveup -64","set movefor 4","set moverest 0"},180,0,false,true});            // 8: the gate of it
+        for(int s:{-1,1})l.push_back({std::string(scenerykinds::Prefix)+Panel,103.1,s*3.1,{},s<0?90:270,0,false,true});l.push_back({std::string(scenerykinds::Prefix)+Panel,106.2,0,{},0,0,false,true});
         for(int i=0;i<3;++i)l.push_back({"pick:crystal",103.2,(i-1)*1.7,{"set tint gold","set worth 25"}});                                                                     // 12 to 14
         l.push_back({"camera",86,-12,{"set tilt -4","set seconds 5","set glides right","set field words","write The way is open.","sel none"},45,30});                          // 15
         l.push_back({"camera",-6,14,{"set tilt -10","set seconds 6","set field words","write Five blue ones, somewhere in these ruins.","sel none"},40,75});
@@ -1094,7 +1124,7 @@ overlay::Scene Painter::paint(const View& v){
     else if(held&&held->id!=shotkinds::Asset&&v.aim.found&&v.aim.thing.empty()&&!e.dragging()&&!hand.open()&&v.waiting.empty()&&v.asks.empty()){
         const auto p=at(v.aim.at);
         if(whole(held->id)||together(held->id)){for(auto& part:parts(held->id)){const auto* k=find(part.what);if(!k||scenerykinds::is(part.what))continue;   // scenery is seen itself
-            const auto on=spot(part,v.aim.at,v.heading);overlay::Label l;l.at={on.x,on.z,p[2]+1};l.icon=k->icon;l.color=k->tint;l.text=k->name;l.weight=0;s.labels.push_back(l);overlay::Ring g;g.at=l.at;g.at[2]-=1;g.radius=2.5;g.color=(k->tint&0xffffff)|0x90000000;s.rings.push_back(g);}}
+            const auto on=spot(part,v.aim.at,v.heading+v.turn);overlay::Label l;l.at={on.x,on.z,p[2]+1};l.icon=k->icon;l.color=k->tint;l.text=k->name;l.weight=0;s.labels.push_back(l);overlay::Ring g;g.at=l.at;g.at[2]-=1;g.radius=2.5;g.color=(k->tint&0xffffff)|0x90000000;s.rings.push_back(g);}}
         else if(const auto* pk=pickkinds::find(held->id)){auto q=p;q[2]+=pickkinds::LiftDefault*.1;s.gems.push_back(pickart::gem(pk->id,0,q,v.drawn.count("in the hand")>0));}
         else if(held->id==signkinds::Asset){   // like the last one of them, as it will be placed
             signkinds::Sign g;int lift=signkinds::LiftDefault;for(auto& o:things)if(o.kind==K::Sign){g=scenejob::signOf(o);lift=o.lift;}

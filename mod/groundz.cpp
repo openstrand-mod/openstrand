@@ -55,22 +55,31 @@ Ground floorAt(const Cast& cast,double x,double y,double z){
     return top;
 #endif
 }
-std::optional<double> landAt(const RayCast& ray,uint32_t layer,double x,double y,double z){
+namespace {
+// Everything at one place, from LandUpM over z down.
+std::optional<std::vector<Hit>> column(const RayCast& ray,uint32_t layer,double x,double y,double z){
     if(!ray||!std::isfinite(x)||!std::isfinite(y)||!std::isfinite(z)||std::fabs(x)>Limit||std::fabs(y)>Limit)return std::nullopt;
-    const auto hits=ray({x,y,z+LandUpM},{x,y,z-DownM},layer);if(!hits)return std::nullopt;
+    return ray({x,y,z+LandUpM},{x,y,z-DownM},layer);
+}
+std::optional<double> landOf(const std::vector<Hit>& hits){
     std::optional<double> best;
 #ifndef MUTANT_GROUNDZ_LAND_ANY
-    for(const auto& h:*hits)if(h.layer==LandLayer&&std::isfinite(h.at[2])&&(!best||h.at[2]>*best))best=h.at[2];
+    for(const auto& h:hits)if(h.layer==LandLayer&&std::isfinite(h.at[2])&&(!best||h.at[2]>*best))best=h.at[2];
 #else
-    for(const auto& h:*hits)if(std::isfinite(h.at[2])&&(!best||h.at[2]>*best))best=h.at[2];
+    for(const auto& h:hits)if(std::isfinite(h.at[2])&&(!best||h.at[2]>*best))best=h.at[2];
 #endif
     return best;
 }
+}
+std::optional<double> landAt(const RayCast& ray,uint32_t layer,double x,double y,double z){const auto hits=column(ray,layer,x,y,z);return hits?landOf(*hits):std::nullopt;}
 Ground floorOn(const RayCast& ray,uint32_t layer,double x,double y,double z){
+    const auto hits=column(ray,layer,x,y,z);if(!hits)return floorAt(placesOf(ray,layer),x,y,z);
 #ifndef MUTANT_GROUNDZ_HILL
-    if(const auto land=landAt(ray,layer,x,y,z);land&&*land>z)z=*land;
+    if(const auto land=landOf(*hits);land&&*land>z)z=*land;
 #endif
-    return floorAt(placesOf(ray,layer),x,y,z);
+    // One look for all of it: a ray tells a face from both sides, so whatever else is asked there is answered from the same hits.
+    return floorAt([&](const Vec3& a,const Vec3& b)->std::optional<std::vector<Vec3>>{
+        const double low=std::min(a[2],b[2]),high=std::max(a[2],b[2]);std::vector<Vec3> v;for(const auto& h:*hits)if(h.at[2]>=low&&h.at[2]<=high)v.push_back(h.at);return v;},x,y,z);
 }
 bool inHill(const RayCast& ray,uint32_t layer,const Vec3& at){const auto land=landAt(ray,layer,at[0],at[1],at[2]);return land&&*land>at[2]+StepM;}
 Cast placesOf(const RayCast& ray,uint32_t layer){

@@ -41,6 +41,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - While you build, a short press of a key or of the mouse was lost at times, most of all in the first seconds of the first flight. Each one counts now, and that first flight stutters less.
 - Sam fell asleep while you built for a few minutes, and a job you tried then began with him asleep. He stays on his feet now.
 - On a hillside a part of a ready job could end up inside the hill, where nobody gets at it. Each part stands on the land now.
+- A ready job with platforms or gates in the air ran into the mountain when you looked up a slope. It turns to where it has room now, as you can see before you place it, and tells you when the land is too steep for it.
 - The outline of a piece of scenery you have chosen follows the land. Before, it lay flat and went into every slope.
 
 ## v0.9.0 (2026-12-25, alpha)

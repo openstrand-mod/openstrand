@@ -558,14 +558,14 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     }
     // A whole job around the point aimed at, turned the way the view looks, every part of it on its own ground; one step of undo.
     void Runtime::flyBegin(const std::string& id,const mod::flyedit::Point& at,uint64_t now){
-        const auto look=mod::flycam::forward(flycamView);const double h=std::atan2(double(look[0]),double(look[1]))*180/3.14159265358979;std::vector<std::string> made;unsigned refused=0;
+        const auto look=mod::flycam::forward(flycamView);const auto lies=flyLies(id,at,std::atan2(double(look[0]),double(look[1]))*180/3.14159265358979);const double h=lies.heading,up=std::min(lies.up,8.);std::vector<std::string> made;unsigned refused=0;
         auto run=[&](const std::string& l){const auto r=editor->apply(l,{},now);note(("STRANDBOX "+routeJson(l)+": "+routeJson(r.line)+"\n").c_str());refused+=!r.ok;};
         const bool any=id=="start:surprise",had=editor->things().size()>1;
-        editor->apply("batch begin",{},now);const double up=flyRaise(id,at,h);
+        editor->apply("batch begin",{},now);
         for(auto& p:mod::creator::parts(id)){
-            if(!p.what.empty()){auto on=mod::creator::spot(p,at,h);const auto g=p.level?mod::groundz::Ground{}:floorNear(on.x,on.z,at.y);if(g.found)on.y=g.z;else if(p.level)on.y+=up;
+            if(!p.what.empty()){auto on=mod::creator::spot(p,at,h);const bool apart=p.apart&&lies.apart;const auto g=p.level||apart?mod::groundz::Ground{}:floorNear(on.x,on.z,at.y);if(g.found)on.y=g.z;else if(p.level)on.y+=up;else if(apart)on.y=*lies.apart;
                 for(auto& l:mod::creator::lines(p,on,h))run(l);made.push_back(editor->selected().empty()?std::string():editor->selected().front());
-                if(!p.level&&!g.found&&!made.back().empty()){if(flyAfloatOf!=editor->draftSerial())flyAfloat.clear();flyAfloatOf=editor->draftSerial();   // no ground there yet: flyLand
+                if(!p.level&&!apart&&!g.found&&!made.back().empty()){if(flyAfloatOf!=editor->draftSerial())flyAfloat.clear();flyAfloatOf=editor->draftSerial();   // no ground there yet: flyLand
                     for(auto& o:editor->things())if(o.id==made.back())flyAfloat.push_back({o.id,o.at});}}
             for(auto l:p.then){if(const auto n=l.find('@');n!=std::string::npos){const size_t k=size_t(std::atoi(l.c_str()+n+1));l=l.substr(0,n)+(k<made.size()?made[k]:std::string());}run(l);}
             // A ring that lies flat on a slope hangs over the highest land under it, or he falls past it (live 2026-12-26: on the rocks beside it).
@@ -576,14 +576,15 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(mod::creator::together(id)){run("sel none");for(auto& m:made)run("seladd "+m);if(made.size()>1)run("group");}   // one thing from here on, to be turned and moved as such
         if(any&&editor->draft().name=="New job")run("write "+common::tongue::say(mod::creator::ideas(*editor,mod::creator::Words::Job,common::tongue::foreign()).front()));   // a name that fits it
         editor->apply("batch end",{},now);if(any){mod::creator::deal(uint32_t(now));if(!had&&!refused){flyBelow.reset();flyLook(true);}}   // another one the next time; and all of it to look at, M goes back down
-        const auto* k=mod::creator::find(id);flySay=refused?"Some of it could not be placed here":(any?"\""+editor->draft().name+"\"":k?k->name:id)+(mod::creator::together(id)?" placed: turn it, move it, or place another":" placed: change anything, or press play");flyGood=!refused;flySaidAt=now;flySayUntil=now+5000;
+        const auto* k=mod::creator::find(id);flySay=refused?"Some of it could not be placed here":(any?"\""+editor->draft().name+"\"":k?k->name:id)+(mod::creator::together(id)?" placed: turn it, move it, or place another":any&&lies.steep()>.5?" placed: it is steep here, and flatter ground suits it better":" placed: change anything, or press play");flyGood=!refused;flySaidAt=now;flySayUntil=now+5000;
     }
-    // How much higher everything of it has to stand that is level with the place aimed at, or the land would stick out of its floors: on a slope the highest of it counts.
-    double Runtime::flyRaise(const std::string& id,const mod::flyedit::Point& at,double heading){
-        double up=0;for(auto& p:mod::creator::parts(id))if(const auto* k=p.level?mod::scenerykinds::find(p.what):nullptr){
-            const auto on=mod::creator::spot(p,at,heading);const double a=mod::creator::facing(p,heading)*3.14159265358979/180,c=std::cos(a),s=std::sin(a),top=at.y+p.lift*.1+k->h*.1;
-            for(int i=0;i<5;++i){const double x=i<4?(i&1?.45:-.45)*k->w*.1:0,z=i<4?(i&2?.45:-.45)*k->d*.1:0;const auto g=floorNear(on.x+x*c+z*s,on.z-x*s+z*c,at.y);if(g.found)up=std::max(up,double(g.z)+.25-top);}}
-        return std::min(up,8.);}
+    // How it lies around the place he points at: a whole job turns to where it has room, a scene stands the way he looks. What is in the hand is looked at a little at a time (mod_runtime_scenery.cpp).
+    mod::creator::Land Runtime::flyGround(double y){return [this,y](double x,double z)->std::optional<double>{const auto g=floorNear(x,z,y);if(!g.found)return std::nullopt;return double(g.z);};}
+    mod::creator::Lie Runtime::flyLies(const std::string& id,const mod::flyedit::Point& at,double heading){
+        const auto land=flyGround(at.y);const auto v=mod::creator::parts(id);if(!mod::creator::whole(id))return mod::creator::lie(v,at,heading,land);
+        const uint64_t from=mod::nowUs();const auto l=mod::creator::room(v,at,heading,land);
+        if(l.heading!=heading||l.steep()>0){char b[160];std::snprintf(b,sizeof b,"STRANDBOX %s is turned by %.0f degrees to where it has room, steep %.1f (%llu us)\n",id.c_str(),l.heading-heading,l.steep(),(unsigned long long)(mod::nowUs()-from));note(b);}
+        return l;}
     // What a ready job set down where the ground was not loaded (one is 600 m long) stands on it as soon as he is near, flying or trying the job.
     void Runtime::flyLand(uint64_t now){
         if(flyAfloat.empty()||now<flyAfloatAt+700)return;flyAfloatAt=now;
@@ -610,7 +611,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         editorTrial=false;flyBack(FlyReturn::Play);
     }
     mod::creator::View Runtime::flyView(){
-        mod::creator::View v;v.deeds=flyDeeds;v.drawn=picksDrawn();v.editor=editor.get();v.hand=flyHand.get();v.aim=flyAim;v.pad=flyPadUsed;v.eye=flycamView.at;const auto look=mod::flycam::forward(flycamView);v.heading=std::atan2(double(look[0]),double(look[1]))*180/3.14159265358979;
+        mod::creator::View v;v.turn=sceneryLie.of==flyHand->item()?sceneryLie.turn:0;v.deeds=flyDeeds;v.drawn=picksDrawn();v.editor=editor.get();v.hand=flyHand.get();v.aim=flyAim;v.pad=flyPadUsed;v.eye=flycamView.at;const auto look=mod::flycam::forward(flycamView);v.heading=std::atan2(double(look[0]),double(look[1]))*180/3.14159265358979;
         v.seen.chosen=editor->selected().size();v.seen.enemies=editor->chosenEnemies();v.seen.row=editor->canRow();v.seen.blank=editor->things().size()<=1;if(v.seen.chosen)v.seen.first=editor->selected().front();
         if(v.seen.chosen>1){std::string g;v.seen.grouped=true;for(auto& o:editor->things())if(std::find(editor->selected().begin(),editor->selected().end(),o.id)!=editor->selected().end()){if(o.group.empty()||(!g.empty()&&g!=o.group))v.seen.grouped=false;g=o.group;}}
         for(auto& r:mod::creator::settings(*editor))v.seen.settings.push_back({r.less,r.more,r.write});
