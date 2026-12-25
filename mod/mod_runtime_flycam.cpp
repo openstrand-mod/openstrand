@@ -75,6 +75,24 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         flyEnd();
         flycamStatus((std::string("stopped (")+why+")").c_str());
     }
+    bool Runtime::tapped(unsigned vk) const {
+        const bool down=rawKeyDown(vk);if(!flycamInputHeld)return down;
+#ifdef _WIN32
+        return keyTaps.down(vk,down,GetTickCount());   // the clock of the messages' own times
+#else
+        return keyTaps.down(vk,down,uint32_t(mod::nowMs()));
+#endif
+    }
+    // He stays on his feet while his player builds; who sat down before that gets up when a job is played (about as long as its countdown).
+    void Runtime::flycamAwake(uint64_t now){
+        const bool away=flyEditing||flycamPinning;if(!away&&!flyHeldUp&&!flyUp&&!flyRise.rising())return;
+        if(!passengerReady())return;
+        const uint64_t porter=anchorNow().entity;const auto& api=passengerApi.still;using Say=mod::passenger::Rise::Say;
+        if(away){if(flyAwake.hold(porter,api)&&!flyHeldUp){flyHeldUp=true;note("FLYCAM sam does not sit down to rest meanwhile\n");}}
+        else if(flyHeldUp){flyHeldUp=false;flyAwake.release(porter,api);}
+        if(flyUp||flyRise.rising()){const bool key=flyUp;flyUp=false;flyRise.tick(key,porter,api,now);const auto say=flyRise.say();
+            if(say!=Say::Nothing)note(say==Say::Started?"FLYCAM sam was resting: he gets up\n":say==Say::Up?"FLYCAM sam is up\n":"FLYCAM sam did not get up\n");}
+    }
     void Runtime::flycamPin(uint64_t now){
         if(!flycamPinning)return;
         const bool flying=flycamCamera&&flycamCamera->held();
@@ -153,7 +171,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     }
     // Something pressed: a key a player uses, a mouse button, anything on the controller.
     bool Runtime::anyKey() const {
-        for(unsigned vk:{0x01u,0x02u,0x08u,0x09u,0x0Du,0x1Bu,0x20u,0x10u,0x11u,0x25u,0x26u,0x27u,0x28u,0x57u,0x41u,0x53u,0x44u,0x45u,0x46u,0x43u,0x51u,0x52u})if(rawKeyDown(vk))return true;
+        for(unsigned vk:{0x01u,0x02u,0x08u,0x09u,0x0Du,0x1Bu,0x20u,0x10u,0x11u,0x25u,0x26u,0x27u,0x28u,0x57u,0x41u,0x53u,0x44u,0x45u,0x46u,0x43u,0x51u,0x52u})if(tapped(vk))return true;
         if(config.playKey&&rawKeyDown(config.playKey))return true;
         uint8_t mouse=0;const auto pad=flyPad(&mouse);auto far=[](int16_t v){return std::abs(int(v))>14000;};return mouse||pad.buttons||far(pad.lx)||far(pad.ly)||pad.leftTrigger>60||pad.rightTrigger>60;}
     void Runtime::tickTour(uint64_t now){
@@ -173,15 +191,15 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(const auto cams=mod::jobs::opening(run->job());!cams.empty()){tourSeen.insert(run->digest());std::vector<std::string> ids;for(auto* c:cams)ids.push_back(c->id);filmAsk(run->job(),ids,"opening");return;}   // the opening its builder made
         tourSeen.insert(run->digest());std::string why;flyBlood.reset();flyBloodAt=0;
         if(!flycamStart(std::nullopt,why)){note(("TOUR not flown: "+why+"\n").c_str());return;}
-        tourFlight.emplace(run->job(),flycamView,[this](double x,double y,double z){const auto g=floorUnder(x,y,z);return g.found&&std::fabs(g.z-z)<60?double(g.z):z;});
+        tourFlight.emplace(run->job(),flycamView,[this](double x,double y,double z){const auto g=floorNear(x,y,z);return g.found&&std::fabs(g.z-z)<60?double(g.z):z;});
         if(tourFlight->length()<=0){flycamStop("nothing to fly along");tourFlight.reset();return;}
         tourAt=now;tourKeys=true;note(("TOUR of "+run->job().name+": "+std::to_string(int(tourFlight->length()))+" ms, "+std::to_string(mod::tour::places(run->job()).size())+" places\n").c_str());
     }
     void Runtime::tickFlycam(uint64_t now){
         tickTour(now);if(behindAt&&now>=behindAt&&!(flycamCamera&&flycamCamera->held())){behindAt=0;cameraBehind();}
-        flycamPin(now);if(along.on()&&!alongDraft&&!flyEditing)tickAlong(now);   // asked from the ground (the finder)
+        flycamPin(now);flycamAwake(now);if(along.on()&&!alongDraft&&!flyEditing)tickAlong(now);   // asked from the ground (the finder)
         if(!config.puppetProbe||!sampler||flycamCommand.empty())return;
-        const bool flying=flycamCamera&&flycamCamera->held();
+        const bool flying=flycamCamera&&flycamCamera->held();if(flycamInputHeld)keyTaps.begin(mod::keytaps::taken());
         // The job played from the air begins once Sam stands at its start.
         if(flyPlay&&!flying&&!flycamPinning){flyPlay=false;if(editor)strandboxEdit("dry",now);}
         if(flycamTold&&now>=flycamTold){flycamTold=0;if(const auto v=gameView()){char b[120];std::snprintf(b,sizeof b,"FLYCAM the game's camera looks yaw %.1f pitch %.1f\n",v->yaw*57.2957795,v->pitch*57.2957795);note(b);}}
@@ -195,7 +213,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
                 case mod::spectate::PushedCamera::Where::Covered:flycamStop("the game pushed its own camera over it");return;
                 default:break;}
             if(flyEditing){flyTick(now);if(!flyEditing||!commandWaiting(flycamCommand))return;}   // a test's status line is answered in flight too
-            else if(!beastSits()&&!talkView()&&!filmOn()&&flycamEscEdge.pressed(rawKeyDown(0x1b),now)){flycamStop("Esc");return;}
+            else if(!beastSits()&&!talkView()&&!filmOn()&&flycamEscEdge.pressed(tapped(0x1b),now)){flycamStop("Esc");return;}
             if(flycamInput.poll){}   // the frame drains the mouse; Esc held back from the game is read above
             if(flycamObserving)flycamApis.observer.set(flycamView.at);
             if(now-flycamLastStatus>=1000){flycamLastStatus=now;flycamStatus("flying");}
@@ -316,10 +334,10 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         flyWas.reset();
         flyResume.reset();flyReturn=FlyReturn::No;flyEditing=true;flyingKey=config.strandboxKey?config.strandboxKey:0xffffu;flyBlood.reset();flyBloodAt=0;
         if(flySongs()||!flyHand){flyHand=std::make_unique<mod::flyedit::Hand>(mod::creator::items(),mod::creator::bar());flyHand->speaks([](const std::string& t){return common::tongue::say(t);});}
-        if(!flyPainter)flyPainter=std::make_unique<mod::creator::Painter>([this](double x,double y,double z){const auto g=floorUnder(x,y,z);return g.found&&std::fabs(g.z-z)<60?double(g.z):z;},
-            [this](double x,double y,double z){const auto r=rays();const auto h=r?r({x,y,z+60},{x,y,z-60},mod::groundz::LandLayer):std::nullopt;double best=z,least=1e9;if(h)for(auto& q:*h)if(std::fabs(q.at[2]-z)<least){least=std::fabs(q.at[2]-z);best=q.at[2];}return best;});
+        if(!flyPainter)flyPainter=std::make_unique<mod::creator::Painter>([this](double x,double y,double z){const auto g=floorNear(x,y,z);return g.found&&std::fabs(g.z-z)<60?double(g.z):z;},
+            [this](double x,double y,double z){const auto land=insideHill()?std::nullopt:mod::groundz::landAt(rays(),mod::groundz::MuleLayer,x,y,z);return land&&std::fabs(*land-z)<60?*land:z;});
         flyKits();flyHand->mine(mod::creator::mine(*editor));
-        editor->ground([this](double x,double z,double y)->std::optional<double>{const auto g=floorUnder(x,z,y);if(g.found&&std::fabs(g.z-y)<60)return double(g.z);return std::nullopt;});
+        editor->ground([this](double x,double z,double y)->std::optional<double>{const auto g=floorNear(x,z,y);if(g.found&&std::fabs(g.z-y)<60)return double(g.z);return std::nullopt;});
         flyShelf(true);
         if(editor->things().size()<=1&&!flyHand->open()){flyHand->open(true);flyHand->point(0,mod::flyedit::Hand::npos);}   // nothing made yet: a whole job to begin with
         if(!flyLock.take&&sampler)flyLock=mod::dialog::nativeLock(*sampler,0x4d464c59);   // 'MFLY'
@@ -495,7 +513,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     void Runtime::flyBack(FlyReturn to){
         flyReturn=to;flyReturnFrom=mod::nowMs();
         double yaw=0;
-        if(to==FlyReturn::Play){flyResume=flycamView;flyWas=flycamSamT;if(flyGuide){flyGuide->plays(flyReturnFrom);flySteps(flyReturnFrom);}
+        if(to==FlyReturn::Play){flyUp=true;flyResume=flycamView;flyWas=flycamSamT;if(flyGuide){flyGuide->plays(flyReturnFrom);flySteps(flyReturnFrom);}
             const auto& at=editor->dryStart();flycamSamT.position={at.x,at.z,at.y};flycamSamAt=flycamSamT.position;
             // He looks where he has to go first.
             if(const auto goal=mod::jobs::looksTo(editor->draft());goal&&mod::route::ground(*goal,at)>.5)yaw=std::atan2(goal->x-at.x,goal->z-at.z);
@@ -545,11 +563,16 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         const bool any=id=="start:surprise",had=editor->things().size()>1;
         editor->apply("batch begin",{},now);const double up=flyRaise(id,at,h);
         for(auto& p:mod::creator::parts(id)){
-            if(!p.what.empty()){auto on=mod::creator::spot(p,at,h);const auto g=p.level?mod::groundz::Ground{}:floorUnder(on.x,on.z,at.y);if(g.found)on.y=g.z;else if(p.level)on.y+=up;
+            if(!p.what.empty()){auto on=mod::creator::spot(p,at,h);const auto g=p.level?mod::groundz::Ground{}:floorNear(on.x,on.z,at.y);if(g.found)on.y=g.z;else if(p.level)on.y+=up;
                 for(auto& l:mod::creator::lines(p,on,h))run(l);made.push_back(editor->selected().empty()?std::string():editor->selected().front());
                 if(!p.level&&!g.found&&!made.back().empty()){if(flyAfloatOf!=editor->draftSerial())flyAfloat.clear();flyAfloatOf=editor->draftSerial();   // no ground there yet: flyLand
                     for(auto& o:editor->things())if(o.id==made.back())flyAfloat.push_back({o.id,o.at});}}
-            for(auto l:p.then){if(const auto n=l.find('@');n!=std::string::npos){const size_t k=size_t(std::atoi(l.c_str()+n+1));l=l.substr(0,n)+(k<made.size()?made[k]:std::string());}run(l);}}   // (what people in it say is in English there: every player reads it in his own language)
+            for(auto l:p.then){if(const auto n=l.find('@');n!=std::string::npos){const size_t k=size_t(std::atoi(l.c_str()+n+1));l=l.substr(0,n)+(k<made.size()?made[k]:std::string());}run(l);}
+            // A ring that lies flat on a slope hangs over the highest land under it, or he falls past it (live 2026-12-26: on the rocks beside it).
+            if(p.what==mod::forcekinds::of(mod::forcekinds::Id::Portal).name&&!p.level&&!made.back().empty())for(auto& o:editor->things())if(o.id==made.back()){
+                const double hangs=o.at.y+o.lift*.1,more=std::abs(o.tilt)<75?0:mod::creator::overLand(o.at.x,o.at.z,hangs,double(o.radius),[&](double x,double z)->std::optional<double>{const auto g=floorNear(x,z,hangs);if(!g.found)return std::nullopt;return double(g.z);});
+                if(more>0)run("set lift "+std::to_string(o.lift+int(std::ceil(more*10))));
+                break;}}   // (what people in it say is in English there: every player reads it in his own language)
         if(mod::creator::together(id)){run("sel none");for(auto& m:made)run("seladd "+m);if(made.size()>1)run("group");}   // one thing from here on, to be turned and moved as such
         if(any&&editor->draft().name=="New job")run("write "+common::tongue::say(mod::creator::ideas(*editor,mod::creator::Words::Job,common::tongue::foreign()).front()));   // a name that fits it
         editor->apply("batch end",{},now);if(any){mod::creator::deal(uint32_t(now));if(!had&&!refused){flyBelow.reset();flyLook(true);}}   // another one the next time; and all of it to look at, M goes back down
@@ -559,14 +582,15 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     double Runtime::flyRaise(const std::string& id,const mod::flyedit::Point& at,double heading){
         double up=0;for(auto& p:mod::creator::parts(id))if(const auto* k=p.level?mod::scenerykinds::find(p.what):nullptr){
             const auto on=mod::creator::spot(p,at,heading);const double a=mod::creator::facing(p,heading)*3.14159265358979/180,c=std::cos(a),s=std::sin(a),top=at.y+p.lift*.1+k->h*.1;
-            for(int i=0;i<5;++i){const double x=i<4?(i&1?.45:-.45)*k->w*.1:0,z=i<4?(i&2?.45:-.45)*k->d*.1:0;const auto g=floorUnder(on.x+x*c+z*s,on.z-x*s+z*c,at.y);if(g.found)up=std::max(up,double(g.z)+.25-top);}}
+            for(int i=0;i<5;++i){const double x=i<4?(i&1?.45:-.45)*k->w*.1:0,z=i<4?(i&2?.45:-.45)*k->d*.1:0;const auto g=floorNear(on.x+x*c+z*s,on.z-x*s+z*c,at.y);if(g.found)up=std::max(up,double(g.z)+.25-top);}}
         return std::min(up,8.);}
     // What a ready job set down where the ground was not loaded (one is 600 m long) stands on it as soon as he is near, flying or trying the job.
     void Runtime::flyLand(uint64_t now){
         if(flyAfloat.empty()||now<flyAfloatAt+700)return;flyAfloatAt=now;
         if(!editor||!editor->active()||editor->draftSerial()!=flyAfloatOf){flyAfloat.clear();return;}
         const double x=flyEditing?double(flycamView.at[0]):cache.local.position[0],y=flyEditing?double(flycamView.at[1]):cache.local.position[2];
-        for(size_t i=0;i<flyAfloat.size();){const auto [id,at]=flyAfloat[i];const auto z=std::hypot(at.x-x,at.z-y)>300?std::nullopt:groundFrom(at.x,at.z,at.y);
+        for(size_t i=0;i<flyAfloat.size();){const auto [id,at]=flyAfloat[i];if(std::hypot(at.x-x,at.z-y)>300){++i;continue;}
+            const auto g=floorNear(at.x,at.z,at.y);const auto z=g.found?std::optional<double>(g.z):groundFrom(at.x,at.z,at.y);
             if(!z){++i;continue;}
             const bool there=editor->landed(id,at,*z);char b[160];std::snprintf(b,sizeof b,"STRANDBOX %s stands on its ground now: %.2f m, it was put at %.2f%s\n",id.c_str(),*z,at.y,there?"":" (it is not there any more)");note(b);
             flyAfloat.erase(flyAfloat.begin()+long(i));}}
@@ -624,7 +648,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(isGate(carried)&&!(held&&flyAirFar>0))flyAirFar=mod::gate::apart(hangs(*carried),flyAim.from);
         if(own)flyAirFar=0;
         const auto look=mod::flycam::forward(flycamView);const auto p=mod::gate::ahead(flyAim.from,{look[0],look[2],look[1]},own?mod::gate::Ahead:flyAirFar,own&&a.found?std::optional<double>(a.distance):std::nullopt,own?mod::gate::RadiusDefault:carried->radius,
-            [this](double x,double y,double z){const auto g=floorUnder(x,z,y);return g.found?double(g.z):y;});
+            [this](double x,double y,double z){const auto g=floorNear(x,z,y);return g.found?double(g.z):y;});
         flyAim.air={true,p.at,p.yaw,p.tilt,p.up};
     }
     void Runtime::flyTick(uint64_t now){
@@ -687,7 +711,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             const auto moves=[](const mod::scene::Object* o){return o&&(o->kind==K::Camera||(o->kind==K::Structure&&o->options.count("moves")>0));};const auto tells=[&](const mod::scene::Object* o){return o&&(place(o)||o->kind==K::Enemy);};
             if((moves(a1)&&tells(a2))||(moves(a2)&&tells(a1))){const auto* from=moves(a1)?a2:a1;const auto* to=moves(a1)?a1:a2;flyAim.moves=true;flyAim.films=to->kind==K::Camera;flyAim.beaten=from->kind==K::Enemy;flyAim.link=mod::flyedit::Link::On;off(from,to);}}
         if(flyWriting){flyType(now);return;}
-        uint8_t mouse=0;const auto pad=flyPad(&mouse);auto k=[](unsigned vk){return rawKeyDown(vk);};auto p=[&](uint16_t bit){return (pad.buttons&bit)!=0;};
+        uint8_t mouse=0;const auto pad=flyPad(&mouse);auto k=[this](unsigned vk){return tapped(vk);};auto p=[&](uint16_t bit){return (pad.buttons&bit)!=0;};
         const bool typing=chatTyping.load(),catalogue=flyHand->open(),click=k(0x01)||(mouse&1);
         if(pad.buttons||std::abs(pad.lx)>8000||std::abs(pad.rx)>8000){flyPadUsed=true;flyCursor=false;}else if(click||(!catalogue&&(k(flyBoard.at('W'))||k(flyBoard.at('A'))||k(flyBoard.at('S'))||k(flyBoard.at('D'))||k('H'))))flyPadUsed=false;
         mod::flyedit::Buttons b;

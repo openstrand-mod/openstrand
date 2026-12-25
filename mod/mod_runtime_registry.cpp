@@ -516,8 +516,14 @@ namespace mod_runtime {
         return mod::groundz::groundAt(regState->groundCast,x,y,hint);}
     // Where the height is a guess: the floor there, else the ground from further up. Nothing: it is not loaded.
     std::optional<double> Runtime::groundFrom(double x,double y,double z){
-        for(double up:{0.,100.,250.}){const auto g=up==0?floorUnder(x,y,z):groundUnder(x,y,z+up);if(g.found)return double(g.z);}return std::nullopt;}
+        for(double up:{0.,100.,250.}){const auto g=up==0?floorSaid(x,y,z):groundUnder(x,y,z+up);if(g.found)return double(g.z);}return std::nullopt;}
     mod::groundz::Ground Runtime::floorUnder(double x,double y,double z){groundUnder(x,y,z);return mod::groundz::floorAt(regState->groundCast,x,y,z);}
+    bool Runtime::insideHill(){
+        auto& s=*regState;const uint64_t now=mod::nowMs();if(now<s.hillAt+500)return s.inHill;
+        s.hillAt=now;const auto& p=cache.local.position;const mod::groundz::Vec3 eye=flyEditing?mod::groundz::Vec3{flycamView.at[0],flycamView.at[1],flycamView.at[2]}:mod::groundz::Vec3{p[0],p[2],p[1]};
+        return s.inHill=mod::groundz::inHill(rays(),mod::groundz::MuleLayer,eye);}
+    mod::groundz::Ground Runtime::floorNear(double x,double y,double z){const auto r=rays();return !r||insideHill()?floorUnder(x,y,z):mod::groundz::floorOn(r,mod::groundz::MuleLayer,x,y,z);}
+    mod::groundz::Ground Runtime::floorSaid(double x,double y,double z){const auto g=floorUnder(x,y,z);return g.found&&std::fabs(g.z-z)<.3?g:floorNear(x,y,z);}
     mod::groundz::RayCast Runtime::rays(){
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
         if(!regState->rayTried&&sampler){regState->rayTried=true;try{regState->rayCast=mod::groundz::nativeRay(*sampler);}catch(const std::exception& e){note((std::string("GROUNDZ unavailable: ")+e.what()+"\n").c_str());}}
@@ -544,7 +550,7 @@ namespace mod_runtime {
         return points;}
     std::function<std::optional<double>(double,double,double)> Runtime::groundFn(){
         // At the height that is known: whoever is placed under a roof stands under it, not on it.
-        return [this](double x,double y,double hint)->std::optional<double>{const auto g=std::isfinite(hint)?floorUnder(x,y,hint):groundUnder(x,y,std::nullopt);if(g.found)return g.z;return std::nullopt;};}
+        return [this](double x,double y,double hint)->std::optional<double>{const auto g=std::isfinite(hint)?floorSaid(x,y,hint):groundUnder(x,y,std::nullopt);if(g.found)return g.z;return std::nullopt;};}
     std::optional<float> Runtime::bossLifeOf(uint32_t key){
 #ifdef MOD_FAKE_NETWORK
         (void)key;return std::nullopt;

@@ -233,6 +233,20 @@ int main(){
       put(NoFall,false);CHECK(held.hold(10,api));current=21;writes=0;
       CHECK(!held.release(10,api)&&!writes);                                  // another porter's component (a load): not written
     }
+    {   // his player builds from the air: he is kept from sitting down, and only this hold's own change is given back
+      uint64_t current=20;bool on=false,readable=true;unsigned writes=0;StillApi api;
+      api.find=[&](uint64_t porter){return porter==10?current:uint64_t(0);};
+      api.flag=[&](uint64_t k,unsigned f)->std::optional<bool>{CHECK(k==current&&f==NoRest);if(!readable)return std::nullopt;return on;};
+      api.set=[&](uint64_t k,unsigned f,bool to){CHECK(k==current&&f==NoRest);++writes;on=to;};
+      AwakeHold a;
+      CHECK(!a.hold(10,StillApi{})&&!a.release(10,api)&&!a.hold(11,api)&&!writes);
+      readable=false;CHECK(!a.hold(10,api)&&!writes);readable=true;
+      CHECK(a.hold(10,api)&&on&&writes==1&&!a.hold(10,api)&&writes==1);
+      on=false;CHECK(!a.hold(10,api)&&on&&writes==2);                         // the end of another state cleared it
+      CHECK(a.release(10,api)&&!on&&!a.release(10,api)&&writes==3);
+      on=true;CHECK(!a.hold(10,api)&&!a.release(10,api)&&on&&writes==3);       // the game's own: it stays
+      on=false;CHECK(a.hold(10,api));current=21;on=true;writes=0;CHECK(!a.release(10,api)&&!writes&&on);
+    }
     {   // the key while he rests: he gets up the game's own way first, then it counts
       std::optional<uint8_t> part;std::vector<int> asked;StillApi api;
       api.rests=[&](uint64_t){return part;};api.restTo=[&](uint64_t,uint8_t p){asked.push_back(p);return true;};

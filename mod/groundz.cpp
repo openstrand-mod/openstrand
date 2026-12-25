@@ -55,6 +55,24 @@ Ground floorAt(const Cast& cast,double x,double y,double z){
     return top;
 #endif
 }
+std::optional<double> landAt(const RayCast& ray,uint32_t layer,double x,double y,double z){
+    if(!ray||!std::isfinite(x)||!std::isfinite(y)||!std::isfinite(z)||std::fabs(x)>Limit||std::fabs(y)>Limit)return std::nullopt;
+    const auto hits=ray({x,y,z+LandUpM},{x,y,z-DownM},layer);if(!hits)return std::nullopt;
+    std::optional<double> best;
+#ifndef MUTANT_GROUNDZ_LAND_ANY
+    for(const auto& h:*hits)if(h.layer==LandLayer&&std::isfinite(h.at[2])&&(!best||h.at[2]>*best))best=h.at[2];
+#else
+    for(const auto& h:*hits)if(std::isfinite(h.at[2])&&(!best||h.at[2]>*best))best=h.at[2];
+#endif
+    return best;
+}
+Ground floorOn(const RayCast& ray,uint32_t layer,double x,double y,double z){
+#ifndef MUTANT_GROUNDZ_HILL
+    if(const auto land=landAt(ray,layer,x,y,z);land&&*land>z)z=*land;
+#endif
+    return floorAt(placesOf(ray,layer),x,y,z);
+}
+bool inHill(const RayCast& ray,uint32_t layer,const Vec3& at){const auto land=landAt(ray,layer,at[0],at[1],at[2]);return land&&*land>at[2]+StepM;}
 Cast placesOf(const RayCast& ray,uint32_t layer){
     if(!ray)return nullptr;
     return [ray,layer](const Vec3& from,const Vec3& to)->std::optional<std::vector<Vec3>>{

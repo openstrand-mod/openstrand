@@ -355,10 +355,10 @@ bool Runtime::talkView() const {return people&&people->view.has_value();}
 uint32_t Runtime::talkKeys() const {
     using K=mod::talkview::Key;uint32_t m=0;const auto on=[&](K k,bool is){if(is)m|=1u<<unsigned(k);};if(chatTyping.load())return 0;
     uint8_t mouse=0;const auto pad=flyPad(&mouse);
-    on(K::On,rawKeyDown(0x0d)||rawKeyDown(0x20)||(config.passengerKey&&rawKeyDown(config.passengerKey))||(mouse&1)||(pad.buttons&0x1000));
-    on(K::Back,rawKeyDown(0x1b)||rawKeyDown(0x08)||(mouse&2)||(pad.buttons&0x2000));
-    on(K::Up,rawKeyDown(0x26)||rawKeyDown(flyBoard.at('W'))||(pad.buttons&1)||pad.ly>16000);on(K::Down,rawKeyDown(0x28)||rawKeyDown(flyBoard.at('S'))||(pad.buttons&2)||pad.ly<-16000);
-    for(unsigned i=0;i<3;++i)on(K(unsigned(K::First)+i),rawKeyDown(0x31+i)||rawKeyDown(0x61+i));
+    on(K::On,tapped(0x0d)||tapped(0x20)||(config.passengerKey&&tapped(config.passengerKey))||(mouse&1)||(pad.buttons&0x1000));
+    on(K::Back,tapped(0x1b)||tapped(0x08)||(mouse&2)||(pad.buttons&0x2000));
+    on(K::Up,tapped(0x26)||tapped(flyBoard.at('W'))||(pad.buttons&1)||pad.ly>16000);on(K::Down,tapped(0x28)||tapped(flyBoard.at('S'))||(pad.buttons&2)||pad.ly<-16000);
+    for(unsigned i=0;i<3;++i)on(K(unsigned(K::First)+i),tapped(0x31+i)||tapped(0x61+i));
     return m;}
 // False: not here, the game's own dialogue then.
 bool Runtime::talkBegin(uint64_t now){

@@ -62,6 +62,14 @@ Ground groundAt(const Cast&,double x,double y,std::optional<double> hint,double 
 // its top (live 2026-12-25: a distribution centre's gate, floor 154.44, underside 161.02, top 168.34; rocks beside it).
 constexpr double HeadM=2.2,StepM=1.5;
 Ground floorAt(const Cast&,double x,double y,double z);
+// The land itself there, the highest of its faces up to LandUpM over z, whatever stands on it or lies in it. nullopt: not loaded, or no layers are read.
+constexpr double LandUpM=400;
+std::optional<double> landAt(const RayCast&,uint32_t layer,double x,double y,double z);
+// The floor where the height is only a guess (a part of a ready job further along, the edge of a ring): as floorAt, but never inside the hill. A rock that
+// is buried there has faces too, and the space between them passed for a room (live 2026-12-26: a ring put at 153.36 in one, the land 163.14 over it).
+Ground floorOn(const RayCast&,uint32_t layer,double x,double y,double z);
+// Whether a place lies under the land itself: a tunnel, a cellar. The floors around it do as well, and floorAt finds them.
+bool inHill(const RayCast&,uint32_t layer,const Vec3& at);
 // The highest hit at or below `top` (nullopt for none); the pure part of groundAt.
 std::optional<double> highest(const std::vector<Vec3>& hits,double top);
 // `groundz X Y [Z]` or `groundz X1 Y1 [Z1];X2 Y2 [Z2];...` STAMP: the points (Z NaN when not given); nullopt: not this line.

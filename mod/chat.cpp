@@ -1,5 +1,6 @@
 #include "chat.h"
 #include "fast_timers.h"
+#include "keytaps.h"
 #include "serverinfo.h"
 #include "../world/json.h"
 #include <algorithm>
@@ -188,6 +189,9 @@ LRESULT CALLBACK onMessage(int code,WPARAM removing,LPARAM l){
         if(m->message==WM_INPUT){
             RAWINPUT in;UINT size=sizeof in;
             if(GetRawInputData(reinterpret_cast<HRAWINPUT>(m->lParam),RID_INPUT,&in,&size,sizeof(RAWINPUTHEADER))!=UINT(-1)&&in.header.dwType==RIM_TYPEKEYBOARD){
+                // What is kept here does not reach a flight's own look at the messages (spectate.cpp): it is told of from here.
+                if(GET_RAWINPUT_CODE_WPARAM(m->wParam)==RIM_INPUT&&!(in.data.keyboard.Flags&RI_KEY_BREAK))keytaps::told(in.data.keyboard.VKey,true,m->time);
+                else if(in.data.keyboard.Flags&RI_KEY_BREAK)keytaps::told(in.data.keyboard.VKey,false,m->time);
                 // A key going up always reaches the game, or one held when typing began would stay down there.
                 if(!(in.data.keyboard.Flags&RI_KEY_BREAK)){translate(in.data.keyboard);m->message=WM_NULL;}
             }

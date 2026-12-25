@@ -500,6 +500,10 @@ void deal(uint32_t number){dealt=number;}
 jobs::Point spot(const Part& p,const jobs::Point& at,double heading){
     const double h=heading*3.14159265358979/180;return {at.x+p.ahead*std::sin(h)+p.aside*std::cos(h),at.y,at.z+p.ahead*std::cos(h)-p.aside*std::sin(h)};}
 int facing(const Part& p,double heading){const int d=int(std::lround(heading))+std::max(0,p.turn);return (d%360+360)%360;}
+double overLand(double x,double z,double height,double radius,const std::function<std::optional<double>(double,double)>& ground){
+    double up=0;
+    for(int i=0;i<=8;++i){const double a=i*3.14159265358979/4,r=i<8?radius*.9:0;if(const auto g=ground(x+r*std::sin(a),z+r*std::cos(a)))up=std::max(up,*g+.5-height);}
+    return std::min(up,12.);}
 std::vector<std::string> lines(const Part& p,const jobs::Point& on,double heading){
     char b[200];std::snprintf(b,sizeof b,"put %s %.2f %.2f %.2f",p.what.c_str(),on.x,on.y,on.z);std::vector<std::string> v{b};
     if(p.what==shotkinds::Asset){std::snprintf(b,sizeof b,"put camera %.2f %.2f %.2f %d",on.x,on.y+p.lift*.1,on.z,facing(p,heading));return {b};}   // its height is its own

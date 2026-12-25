@@ -62,9 +62,17 @@ whether it can be played (top left), what is at hand (the bar at the bottom) and
 | The next thing, the one before: chosen and looked at | | PgDn, PgUp |
 | One step back: the choice, the rules, then to Sam | B | Esc (F6: to Sam at once) |
 
+- **Sam meanwhile** is held where he stands (`flycamPin`) and kept from sitting down to rest by the rest state's own gate
+  (`passenger.h` `AwakeHold`): left alone he fell asleep after about six minutes, and a job played then began with him asleep.
+  Who sat down before the flight gets up when a job is played (`Rise`).
+- **Short presses count** (`mod/keytaps.h`): the keys and mouse buttons are looked at about every 55 ms, later while files
+  come in; a press that began and ended between two looks is known from the window's messages and counts once, at the next look.
 - **A ready job is played at once** with Ctrl and Enter on its card or with it in the hand (on a controller Start, while the draft is empty): `Hand::begin`, `Runtime::flyNow`. An open draft that is ready to play is saved first and a new one begun;
   one that is not is kept open and the ready job set into it.
 - **Under a roof** the floor counts: `groundz::floorAt` takes the surface at the height given when there is room for a man between it and what is above; a rock is solid all the way up, and there its top is the ground.
+- **On a hillside** only the place you look at has a known height. For everything around it (the parts of a ready job, a row, the edge of a ring) the height is a guess, and `groundz::floorOn` then lets nothing under the land count:
+  rocks buried in the hill have faces too, and the space between two of them passed for a room. Whoever builds from inside a tunnel or a cellar (`Runtime::insideHill`) keeps the rule for a known height. A flat portal ring is also
+  raised over the highest land under it (`creator::overLand`), or whoever drops towards it falls past it.
 - An empty draft opens the catalogue on **Begin with**: a delivery, a race, a team battle, a capture match, an ambush, a last stand, a heist, a way through BTs, a boss fight or one of the [wild ones](#wild), placed whole
   around the point you look at, each part on its own ground, as one step of undo.
 - **It comes** (an enemy linked with two or more): with each of them, or once all have happened (a trigger's `also`). **Comes once:** all, half or one of those before it is beaten.

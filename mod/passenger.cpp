@@ -391,6 +391,28 @@ bool StillHold::release(uint64_t porter,const StillApi& api){
 #endif
     return fall||rest||walk||legs>0;
 }
+bool AwakeHold::hold(uint64_t porter,const StillApi& api){
+    if(!api.find||!api.flag||!api.set)return false;
+    const auto params=api.find(porter);
+    if(!params)return false;
+    if(porter!=porter_||params!=params_){porter_=porter;params_=params;rest_=false;}
+    const auto rest=api.flag(params,NoRest);
+    if(!rest||*rest)return false;
+    const bool first=!rest_;rest_=true;api.set(params,NoRest,true);
+    return first;
+}
+bool AwakeHold::release(uint64_t porter,const StillApi& api){
+    const auto params=params_;const bool rest=rest_;
+    porter_=params_=0;rest_=false;
+#ifndef MUTANT_PASSENGER_AWAKE_STALE
+    if(!params||!api.find||api.find(porter)!=params)return false;   // another porter's (a load): not written
+#else
+    (void)porter;
+#endif
+    if(!rest||!api.set)return false;
+    api.set(params,NoRest,false);
+    return true;
+}
 unsigned RiderBodies::tick(const std::vector<Body>& bodies,const SolidApi& api){
     if(!api.solid||!api.set)return 0;
     unsigned thrown=0;std::set<uint64_t> live;

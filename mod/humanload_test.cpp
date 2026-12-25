@@ -469,12 +469,12 @@ void checks(){
     {Fake f(Kind::Soldier);f.put<uint64_t>(LOCT+0x60,0);f.put<int32_t>(COLL+al::CollectionCount,6);f.put<uint64_t>(OA+40,NEST1);
      for(uint64_t n:{NEST1,NEST2}){f.zero(n,0x80);f.put(n,B+al::CollectionClass);f.put<int32_t>(n+al::CollectionCount,1);f.put<uint64_t>(n+al::CollectionArray,n+0x60);}
      f.put<uint64_t>(NEST1+0x60,NEST2);f.put<uint64_t>(NEST2+0x60,R);CHECK(f.ask());f.arrive();CHECK(f.poll()==Progress::Waiting&&f.state.listed&&f.state.resource==R&&f.said("objects by class"));}
-    // An airplane's locators: each logged with the file holding its entity (+0xb0).
+    // An airplane found: the loaded files are not walked for the log (it held the game up); `humanscene plane` tells of its entity.
     {Fake f(Kind::PlaneWW2);const uint64_t E3=X+0xd200,E=X+0xd300;
      f.put<uint64_t>(SMO+al::StreamMap,X+0xd000);f.put<uint32_t>(SMO+al::StreamMapSize,1);f.zero(X+0xd000,al::BucketSize);f.put<uint32_t>(X+0xd000,5);
      f.put<int32_t>(X+0xd000+al::BucketCount,2);f.put<uint64_t>(X+0xd000+al::BucketEntries,X+0xd100);f.put<uint64_t>(X+0xd100,SE);f.put<uint64_t>(X+0xd108,E3);
      f.zero(E3,0x40);f.put<uint64_t>(E3,X+0xd280);f.text(X+0xd280,"ds/entities/warriors_mech/pe_ww2_fighter");f.put<uint64_t>(E3+al::EntryObject,E);f.object(E,JunkVt,0x51);f.put<uint64_t>(LOCT+HiggsLocatorConfig,E);
-     CHECK(f.ask());f.arrive();CHECK(f.poll()!=Progress::Refused&&f.state.locator==LOCT&&f.said("held by \"ds/entities/warriors_mech/pe_ww2_fighter\""));}
+     CHECK(f.ask());f.arrive();CHECK(f.poll()!=Progress::Refused&&f.state.locator==LOCT&&!f.said("pe_ww2_fighter"));}
     // humanscene plane: the live airplane's locator (beyond the first eight of a large pool) and what it names at +0xb0.
     {Fake f(Kind::Plane);f.put<uint32_t>(R+mod::game::BtUnitResource::Pool,12);f.api().units.list(R);
      for(uint32_t i=0;i<12;++i){const uint64_t a=X+0x16000+0x200*uint64_t(i);f.zero(a,0x200);f.put<uint64_t>(a,B+PlaneActorVtable);f.put<uint64_t>(ACT+8*i,a);f.put<uint64_t>(a+mod::game::GameActor::Unit,U);}

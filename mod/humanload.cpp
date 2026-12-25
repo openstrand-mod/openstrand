@@ -521,15 +521,12 @@ Progress loaded(const discovery::Sampler& s,const Gate& g,const Api& api,State& 
                 if(++n>64)break;std::string loc;Uuid u{};const bool linked=keyOf(s,o+al::SceneObjects,loc,u);
                 log(head+"scene "+hex(o)+" UUID "+text(get<Uuid>(s,o+8))+" objects file: "+(linked?"\""+loc+"\" "+text(u):std::string("not linked (")+al::referenceText(s,o+al::SceneObjects)+")")+"\n");}
             log(head+std::to_string(n)+" scene(s) among the files' objects\n");}
-        // Airplane-class locators: the entity each names (+0xb0 EntityResource) by the loaded file holding it, logged.
         // A scene file with no locator of the class, or a gun kind with no unit (live nk2): each scene file's objects with
         // their classes and the files of what they reference, the read that names what the scene places.
-        const bool airplane=f.resource&&family(kind)==Family::Plane&&!f.locators.empty();
-        if(airplane||(f.resource&&!f.locator&&family(kind)!=Family::Gun&&family(kind)>=Family::Gun)||(!f.resource&&family(kind)==Family::Gun)){
+        // Only then: it goes through every object of every loaded file and held the game up for 250 ms (live 2026-12-26).
+        if((f.resource&&!f.locator&&family(kind)!=Family::Gun&&family(kind)>=Family::Gun)||(!f.resource&&family(kind)==Family::Gun)){
             const auto held=locationsOf(s);
             auto where=[&](uint64_t o){auto it=held.find(o);return it==held.end()?std::string():it->second;};
-            if(airplane)for(size_t i=0;i<f.locators.size()&&i<32;++i){const uint64_t l=f.locators[i],e=get<uint64_t>(s,l+HiggsLocatorConfig);
-                log(head+"locator "+hex(l)+" UUID "+text(get<Uuid>(s,l+8))+": entity (+0xb0) "+hex(e)+" held by \""+where(e)+"\"\n");}
             if(!f.locator)for(size_t i=1;i<state.slots.size();++i){const auto objs=contents(s,reference(s,state.slots[i].ref).object);
                 log(head+"\""+state.slots[i].file.location+"\": "+std::to_string(objs.size())+" objects\n");
                 for(size_t k=0;k<objs.size()&&k<32;++k){std::array<uint64_t,ScanBytes/8> q{};std::vector<std::string> files;

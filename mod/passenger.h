@@ -255,6 +255,15 @@ public:
 private:
     uint64_t porter_=0,params_=0;bool fall_=false,rest_=false,walk_=false;float legs_=0;   // legs_: the weight to give back, 0: not changed
 };
+// Sam while his player builds from the air: nobody moves him, so after some minutes the game sat him down, he fell asleep, and a job played
+// then began with him asleep (live 2026-12-26). The rest state's own gate keeps him on his feet as long as the flight lasts.
+class AwakeHold {
+public:
+    bool hold(uint64_t porter,const StillApi&);      // every tick of the flight (the end of another state clears it); true: switched on now
+    bool release(uint64_t porter,const StillApi&);   // gives back what this hold changed, never what the game had set itself
+private:
+    uint64_t porter_=0,params_=0;bool rest_=false;
+};
 // A porter who rests (sits or sleeps on the ground) when the key to ride along is pressed. Held at a seat he kept that pose, on the
 // ground inside the vehicle (live). So he gets up first, the game's own way: asleep he is asked to sit, sitting to stand up, the two
 // requests the rest state's own steps make (RestStand, RestWake); once the state has ended (about 4.6 s) the key counts.

@@ -27,6 +27,17 @@ int main(){
      CHECK(floorAt(world({163.41,157.9,154.2}),0,0,157.8).z==163.41);                                 // a rock on the land: from inside it only its top is above
      CHECK(floorAt(world({158.97,158.81,158.23,156.98}),0,0,156.9).z==158.97&&floorAt(world({162.,157.5,156.98}),0,0,156.9).z==162.);   // faces close over it: no room for a man
      CHECK(floorAt(world({150}),0,0,152).z==150&&floorAt(world({170}),0,0,152).z==170&&!floorAt(world({}),0,0,152).found&&floorAt(world({156,150}),0,0,150).z==156&&!floorAt(nullptr,1,2,3).found);}
+    // Where the height is a guess nothing inside the hill is a floor. Faces with their layers, as measured (1 the land, 15 rocks and what is built).
+    {const auto world=[](std::vector<std::pair<double,uint32_t>> faces)->RayCast{return [faces](const Vec3& a,const Vec3& b,uint32_t)->std::optional<std::vector<Hit>>{std::vector<Hit> h;for(auto& [z,l]:faces)if(z<=std::max(a[2],b[2])&&z>=std::min(a[2],b[2]))h.push_back({{a[0],a[1],z},l});return h;};};
+     const auto hill=world({{163.14,1},{156.73,15},{153.36,15},{131.08,15}});
+     CHECK(floorAt(placesOf(hill,MuleLayer),0,0,153.75).z==153.36&&floorOn(hill,MuleLayer,0,0,153.75).z==163.14&&landAt(hill,MuleLayer,0,0,153.75)==163.14);
+     const auto gate=world({{167.86,15},{160.43,15},{154.44,15},{154.24,11},{153.44,1}});CHECK(floorOn(gate,MuleLayer,0,0,154.4).z==154.44&&floorOn(gate,MuleLayer,0,0,153.).z==154.44&&landAt(gate,MuleLayer,0,0,154.4)==153.44);   // under the roof of a gate
+     const auto bridge=world({{160,15},{158.9,15},{150,1}});CHECK(floorOn(bridge,MuleLayer,0,0,152).z==150&&floorOn(bridge,MuleLayer,0,0,140).z==150&&floorOn(bridge,MuleLayer,0,0,159.8).z==160);
+     CHECK(floorOn(world({{166,15},{163,1},{162.5,15}}),MuleLayer,0,0,153).z==166);                      // a rock that stands on the hill: its top
+     CHECK(floorOn(world({{453,1},{150,15}}),MuleLayer,0,0,152).z==453&&floorOn(world({{40,1}}),MuleLayer,0,0,152).z==40);   // far up the mountain, far down
+     CHECK(inHill(hill,MuleLayer,{0,0,155})&&!inHill(hill,MuleLayer,{0,0,163.2})&&!inHill(hill,MuleLayer,{0,0,162.5})&&!inHill(gate,MuleLayer,{0,0,154.44}));
+     const auto unread=world({{163.14,NoLayer},{156.73,NoLayer},{153.36,NoLayer}});CHECK(!landAt(unread,MuleLayer,0,0,153.75)&&!inHill(unread,MuleLayer,{0,0,155})&&floorOn(unread,MuleLayer,0,0,153.75).z==153.36);   // no layers: as before
+     CHECK(!floorOn(nullptr,MuleLayer,1,2,3).found&&!landAt(nullptr,MuleLayer,1,2,3)&&!floorOn(world({}),MuleLayer,1,2,3).found);}
     {auto p=parse("groundz 1 2 run","run");CHECK(p&&p->size()==1&&std::isnan((*p)[0][2]));
      p=parse("groundz 1 2 3;4.5 6 ; 7 8 9 run","run");CHECK(p&&p->size()==3&&(*p)[1][0]==4.5&&(*p)[2][2]==9);
      CHECK(!parse("groundz 1 run","run")&&!parse("groundz 1 2 x run","run")&&!parse("groundz 1 2","run")&&!parse("groundz run","run"));}

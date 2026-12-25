@@ -2,6 +2,7 @@
 #include "image.h"
 #include "localplayer.h"
 #include "codepins.h"
+#include "keytaps.h"
 #include "../common/utf8.h"
 #include <algorithm>
 #include <atomic>
@@ -860,6 +861,8 @@ std::mutex inputLock;
 InputSample queuedInput{};
 HHOOK inputHook=nullptr;
 std::atomic<bool> inputTaking{false};
+struct MouseButton {unsigned vk;USHORT down,up;};
+constexpr MouseButton MouseButtons[]={{VK_LBUTTON,RI_MOUSE_LEFT_BUTTON_DOWN,RI_MOUSE_LEFT_BUTTON_UP},{VK_RBUTTON,RI_MOUSE_RIGHT_BUTTON_DOWN,RI_MOUSE_RIGHT_BUTTON_UP},{VK_MBUTTON,RI_MOUSE_MIDDLE_BUTTON_DOWN,RI_MOUSE_MIDDLE_BUTTON_UP}};
 constexpr USHORT MouseUpMask=RI_MOUSE_LEFT_BUTTON_UP|RI_MOUSE_RIGHT_BUTTON_UP|RI_MOUSE_MIDDLE_BUTTON_UP|RI_MOUSE_BUTTON_4_UP|RI_MOUSE_BUTTON_5_UP;
 LRESULT CALLBACK onSpectateMessage(int code,WPARAM removing,LPARAM l){
     if(code==HC_ACTION&&removing==PM_REMOVE&&inputTaking.load(std::memory_order_acquire)){
@@ -867,6 +870,13 @@ LRESULT CALLBACK onSpectateMessage(int code,WPARAM removing,LPARAM l){
         if(m->message==WM_INPUT){
             RAWINPUT in{};UINT size=sizeof in;
             if(GetRawInputData(reinterpret_cast<HRAWINPUT>(m->lParam),RID_INPUT,&in,&size,sizeof(RAWINPUTHEADER))!=UINT(-1)){
+                // The presses themselves, for the keys the mod reads (keytaps.h); not those typed while another window is in front.
+                if(GET_RAWINPUT_CODE_WPARAM(m->wParam)==RIM_INPUT){
+                    if(in.header.dwType==RIM_TYPEKEYBOARD)keytaps::told(in.data.keyboard.VKey,!(in.data.keyboard.Flags&RI_KEY_BREAK),m->time);
+                    else if(in.header.dwType==RIM_TYPEMOUSE)for(const auto& [vk,down,up]:MouseButtons){
+                        if(in.data.mouse.usButtonFlags&down)keytaps::told(vk,true,m->time);
+                        if(in.data.mouse.usButtonFlags&up)keytaps::told(vk,false,m->time);}
+                }
                 if(in.header.dwType==RIM_TYPEKEYBOARD){
                     // Key-up always reaches the game so keys held on entry release cleanly.
                     if(!(in.data.keyboard.Flags&RI_KEY_BREAK)){
@@ -900,7 +910,7 @@ InputGate nativeInput(){
     InputGate g;
     g.take=[]{
         HWND front=GetForegroundWindow();DWORD pid=0;DWORD thread=front?GetWindowThreadProcessId(front,&pid):0;
-        {std::lock_guard<std::mutex> lk(inputLock);queuedInput={};}
+        {std::lock_guard<std::mutex> lk(inputLock);queuedInput={};}keytaps::forget();
         if(thread&&pid==GetCurrentProcessId()&&!inputHook){
             HMODULE self=nullptr;
             GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,reinterpret_cast<LPCWSTR>(&onSpectateMessage),&self);

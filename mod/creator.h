@@ -8,6 +8,7 @@
 #include "jobeditor.h"
 #include "overlay.h"
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 namespace mod::creator {
@@ -40,6 +41,8 @@ inline bool together(const std::string& id){return id.rfind("scene:",0)==0;}
 jobs::Point spot(const Part&,const jobs::Point& at,double heading);
 int facing(const Part&,double heading);
 std::vector<std::string> lines(const Part&,const jobs::Point& on,double heading);
+// How much higher a ring that lies flat has to hang, or the land would stick out of it: on a slope the highest under it counts. 0: none does.
+double overLand(double x,double z,double height,double radius,const std::function<std::optional<double>(double x,double z)>& ground);
 // The settings of what is chosen, else the job's own.
 struct Setting { overlay::Row look;std::string help,less,more,write; };   // write: it is words: this one is written then (`set field ...`)
 std::vector<Setting> settings(const jobeditor::Editor&);

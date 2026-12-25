@@ -453,6 +453,10 @@ int main(){
      CHECK(!kits::decode("{}",&why)&&!kits::decode("no",&why)&&!kits::decode(R"({"format":1,"name":"x","things":[{"kind":"enemy","asset":"mule","at":[0,0,99999]}]})",&why)&&!kits::decode(R"({"format":1,"name":"x","things":[{"kind":"start","at":[0,0,0]}]})",&why));
      auto odd=kits::decode(R"({"format":1,"name":"x","things":[{"kind":"enemy","asset":"dragon","at":[0,0,0]}]})",&why);CHECK(odd.has_value());if(odd){u.e.kits({*odd});CHECK(!u.e.apply("put kit:x 5 10 5",{},1).ok&&u.e.draft().objects.empty());}
      CHECK(!t.e.apply("keep ",{},1).ok&&!Bench().e.apply("keep Gate",{},1).ok&&kits::idOf("  A b!!c ")=="a-b-c"&&kits::idOf("!!")=="thing");}
+    {   // a ring that lies flat hangs over the highest land under it: never lower than it was, never far up, and as it was where the land is not known
+     using L=std::optional<double>;const auto on=[](double height,auto land){return creator::overLand(0,0,height,10,[&](double x,double z)->L{return land(x,z);});};
+     CHECK(on(1,[](double,double){return L(0);})==0&&on(1,[](double,double){return L();})==0&&on(0,[](double,double){return L(500);})==12);
+     const double up=on(1,[](double x,double){return L(x*.5);});CHECK(up>3.9&&up<4.1);}
     if(!failures)std::puts("flyedit: place, choose, drag as one undo, settings, the bar, the catalogue and its search, every thing and every setting of it, whole jobs, the picture, play and leave");
     return failures?1:0;
 }

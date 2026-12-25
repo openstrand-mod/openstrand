@@ -6,6 +6,7 @@
 #include "hudcover.h"
 #include "firststeps.h"
 #include "keyplace.h"
+#include "keytaps.h"
 #include "drivenative.h"
 #include "drivewire.h"
 #include "ownlook.h"
@@ -336,6 +337,9 @@ struct Runtime final {
     // The ground under a point (groundz.h), on the game thread: the physics query the MULE's ground projection makes.
     mod::groundz::Ground groundUnder(double x,double y,std::optional<double> hint);
     mod::groundz::Ground floorUnder(double x,double y,double z);   // at a height that is known: not the roof over it (groundz.h floorAt)
+    mod::groundz::Ground floorNear(double x,double y,double z);    // at a guess, taken from a place nearby: not inside the hill either (floorOn), unless whoever looks is in there himself
+    mod::groundz::Ground floorSaid(double x,double y,double z);    // at a height somebody wrote down: right if there is a floor, else a guess
+    bool insideHill();                                             // whoever looks (the camera he builds with, else Sam) is under the land itself: in a tunnel, a cellar
     // The physics query for any ray (groundz.h RayCast), made once; empty when its code differs or off the game.
     mod::groundz::RayCast rays();
     // A placement point checked (spotcheck.h): the point, or the nearest clear standable point when it is under the ground
@@ -1588,19 +1592,19 @@ struct Runtime final {
     struct Wild;std::shared_ptr<Wild> wild;std::optional<std::array<double,2>> wildAim(const std::string& cannon) const;std::vector<mod::scenery::Want> cannonWants(const mod::jobs::Object&);std::filesystem::path wildCommand;bool wildReady();void wildFrame();void wildStep();void wildStrandOver();void wildDrive(double dt,uint64_t now);void tickWild(uint64_t now);void wildJob();void wildNumbers(uint64_t vehicle,const mod::truckworks::Want&);void wildCarry(uint64_t vehicle);void wildOthers();void wildSea();mod::drivewire::Extra wildExtra() const;void wildRigs(uint64_t now);std::vector<mod::overlay::Flame> wildFlames() const;bool wildPaint(mod::overlay::Scene&,uint64_t now);void wildStop(const char* why);void wildSees(const std::array<double,9>& rows);
     void wildWeight(uint64_t porter,std::optional<float> share);void wildSafe(uint64_t porter,bool on);void wildBaby(uint64_t porter,bool on);double wildFall(uint64_t porter,const std::array<double,3>& at);void wildWorld(std::optional<float> factor);mod::truckworks::Mem wildMemory();
     std::filesystem::path flycamCommand;Background<FlycamApis> flycamJob;bool flycamTried=false;FlycamApis flycamApis;
-    std::unique_ptr<mod::spectate::PushedCamera> flycamCamera;mod::spectate::InputGate flycamInput;bool flycamInputHeld=false;
+    std::unique_ptr<mod::spectate::PushedCamera> flycamCamera;mod::spectate::InputGate flycamInput;bool flycamInputHeld=false;mutable mod::keytaps::Reader keyTaps;bool tapped(unsigned vk) const;   // rawKeyDown, and in a flight a press too short for a look at it (keytaps.h)
     mod::flycam::View flycamView;bool flycamObserving=false;std::optional<uint8_t> flycamNoSaveWas;
     std::array<double,3> flycamSamAt{};uint64_t flycamLastFrame=0,flycamLastStatus=0,flycamFrames=0;mod::marker::KeyEdge flycamEscEdge;
     // Sam is held where he stood while the world streams around the camera (his ground unloads; live fc1 he fell and died):
     // put back exactly when he moved, until the camera stops and the ground under him is back (or ReleaseMs).
     mod::puppet::Transform flycamSamT{};bool flycamPinning=false;uint64_t flycamPins=0,flycamReleaseFrom=0;
-    void flycamPin(uint64_t now);
+    void flycamPin(uint64_t now);void flycamAwake(uint64_t now);bool flyHeldUp=false;
     float flycamAcross=70,flycamOwn=70;void flycamLens(const mod::flycam::Lens&);   // how far across the game's camera saw when this one took over, and this one by itself, in degrees
     bool flycamStart(const std::optional<mod::flycam::View>& from,std::string& why);
     // Strandbox from the air (flyedit.h): the camera with the draft in its hand. Sam is held where he stood, his controls
     // locked. flyReturn: on the way back to him (or to the job's start, to play it), until the ground there is loaded.
     enum class FlyReturn : uint8_t {No,ToSam,Play};
-    bool flyEditing=false,flyWanted=false,flyLocked=false,flyPadUsed=false,flyPlay=false;FlyReturn flyReturn=FlyReturn::No;uint64_t flyReturnFrom=0,flySettleMs=0,flySayUntil=0;
+    bool flyEditing=false,flyWanted=false,flyLocked=false,flyPadUsed=false,flyPlay=false,flyUp=false;mod::passenger::AwakeHold flyAwake;mod::passenger::Rise flyRise;FlyReturn flyReturn=FlyReturn::No;uint64_t flyReturnFrom=0,flySettleMs=0,flySayUntil=0;
     std::optional<mod::flycam::View> flyResume;std::optional<mod::puppet::Transform> flyWas;std::unique_ptr<mod::flyedit::Hand> flyHand;std::unique_ptr<mod::firststeps::Guide> flyGuide;double flyAirFar=0;void flyAir(const mod::scene::Scene&,const mod::flycam::Aim&,bool held);mod::keyplace::Board flyBoard;std::u16string sayCaption;uint64_t sayUntil=0;mod::firststeps::Seen flySeen() const;void flySteps(uint64_t now);mod::flyedit::Aim flyAim;std::string flySay;bool flyGood=false,flyWriting=false;std::string flyTyped;mod::jobeditor::Writing flyAsks;std::vector<std::string> flyIdeas;size_t flyIdea=0;bool flyAsked=false,flyReady=false;uint16_t flyWritePad=0xffff;void flyWrite(bool on);bool flyType(uint64_t now);void flySave();void flyBegin(const std::string& id,const mod::flyedit::Point& at,uint64_t now);bool flyKeys=false,flyCursor=false,flyClick=false;float flyCx=0,flyCy=0,flyWasX=0,flyWasY=0;uint64_t flySaidAt=0;std::array<bool,9> flySlots{};std::unique_ptr<mod::creator::Painter> flyPainter;mod::creator::View flyView();uint64_t flySaved=0;mod::dialog::Lock flyLock;
     // A job's structures in this game (stageset.h): the draft's while it is edited, else the loaded job's.
     struct LabelsPace {unsigned left=0,half=0,pairs=0;bool none=false,counting=false;uint64_t at=0;std::chrono::steady_clock::time_point from{};double taken[2]{},all=0,without=0,sum=0,squares=0;};
