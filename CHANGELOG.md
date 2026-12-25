@@ -29,6 +29,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 ### Fixed
 
 - **On a server the trikes and trucks of a job vanished the moment they appeared**, in every version since v0.5.0. They stay now, and one you got off is not handed to everybody else on the server.
+- A trike or a truck of a job that was in your save when you left came back with it and stood about for good. It is taken away once its job is over.
 - Leaps drove the BB to autotoxemia: a single landing upset it for forty seconds. A flight leaves it calm now.
 - The far parts of a ready job longer than a few hundred metres floated or sank where the ground was not loaded yet.
 - After a loading screen that keeps the world (back to Sam from far away while building, a long jump) the MULEs of a job stayed in the game's memory, and the log grew by two lines a frame.

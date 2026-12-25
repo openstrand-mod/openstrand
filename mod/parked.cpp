@@ -153,6 +153,16 @@ void onlyShared(Seen& s){
 #endif
         it=fromServer(it->first)?std::next(it):s.copies.erase(it);}
 }
+std::vector<std::string> leftOver(const std::map<std::string,Copy>& copies,const std::set<std::string>& mine,uint64_t riding){
+    std::vector<std::string> out;
+    for(auto& c:copies){
+        if(c.first.compare(0,5,"yjob-")!=0||!c.second.actor||mine.count(c.first))continue;
+#ifndef MUTANT_PARKED_SWEEP_RIDDEN
+        if(riding&&c.second.entity==riding)continue;
+#endif
+        out.push_back(c.first);}
+    return out;
+}
 void Plan::forget(){own_.clear();riding_=0;made_.clear();givenUp_.clear();persistNoted_.clear();}
 std::vector<Say> Plan::answered(uint64_t local,const std::string& id){
     auto o=own_.find(local);

@@ -97,6 +97,9 @@ bool fromServer(const std::string& id);
 // take away as "no longer listed", and the ride itself while it is a job's vehicle, so that one left somewhere is not offered to
 // everybody and never outlives its job.
 void onlyShared(Seen&);
+// A job's vehicles that no run of now has made: the game's save keeps one that was driven or stood within 150 m of the porter (saveKeeps),
+// and it comes back with a later load, when its job is long over. The ids to take away, never the one he sits in.
+std::vector<std::string> leftOver(const std::map<std::string,Copy>& copies,const std::set<std::string>& mine,uint64_t riding);
 struct Step {
     std::vector<Say> say;                      // for the server, in order
     std::vector<Vehicle> make;                 // others' vehicles to ask the game for

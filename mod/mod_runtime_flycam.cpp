@@ -977,7 +977,8 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         const auto held=draft&&editor->dragging()?editor->selected():std::vector<std::string>();
         auto stamp=[&](const mod::jobs::Object& o){if(!draft)return run;
             std::ostringstream s;s<<o.vehicle<<' '<<o.spawn.at.x<<' '<<o.spawn.at.y<<' '<<o.spawn.at.z<<' '<<o.yaw;return uint64_t(std::hash<std::string>{}(s.str()))|uint64_t(1)<<63;};   // moved or turned: another
-        if((!job&&jobVehicles.empty())||(!inWorldNow()&&!flyEditing))return;
+        const bool sweep=config.jobs&&!jobVehicleNoted&&now>=jobVehicleSweepAt+5000;
+        if((!job&&jobVehicles.empty()&&!sweep)||(!inWorldNow()&&!flyEditing))return;
         const auto anchor=anchorNow();if(!anchor.entity)return;
         if(!debugVehicles){if(jobVehicleNoted)return;
 #ifdef MOD_FAKE_NETWORK
@@ -986,8 +987,11 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             try{debugVehicles=mod::parked::nativeApi(*sampler);}catch(const std::exception& e){jobVehicleNoted=true;note((std::string("JOBVEHICLE unavailable: ")+e.what()+"\n").c_str());return;}
 #endif
         }
-        if(jobVehiclePorter!=anchor.entity){jobVehiclePorter=anchor.entity;jobVehicles.clear();}   // another world
+        const bool world=jobVehiclePorter!=anchor.entity;if(world){jobVehiclePorter=anchor.entity;jobVehicles.clear();}   // another world
         const auto copies=debugVehicles->copies();mod::vehicle::Reader reader(*sampler);const auto riding=reader.read(mod::nowUs());
+        if((sweep||world)&&riding.available){   // what a save kept of a job, and what stood there before this world came again
+            jobVehicleSweepAt=now;std::set<std::string> mine;for(auto& v:jobVehicles)mine.insert(v.second.id);
+            for(auto& id:mod::parked::leftOver(copies,mine,riding.riding?riding.vehicle:0))if(debugVehicles->remove(id))note(("JOBVEHICLE "+id+" is of no run any more: taken away\n").c_str());}
         for(auto it=jobVehicles.begin();it!=jobVehicles.end();){auto& v=it->second;const auto c=copies.find(v.id);v.entity=c==copies.end()?0:c->second.entity;
             if(c!=copies.end()&&c->second.entity&&!v.there){v.there=true;note(("JOBVEHICLE "+it->first+" stands there as "+v.id+"\n").c_str());}
             bool stays=false;if(job)for(auto& o:job->objects)stays|=o.id==it->first&&!o.vehicle.empty()&&v.run==stamp(o)&&std::find(held.begin(),held.end(),o.id)==held.end();

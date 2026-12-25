@@ -24,6 +24,7 @@ starters  the jobs of a new server (STARTERS: their folder): put on the real gro
 wild      a convoy with a truck that has jets, wings and five wagons, and a titan to ride: s1 sees s0's truck with all of it; s0 climbs on the titan and
           walks it, and s1's titan goes where it goes; its strike throws s1; s1 rides along, and has the titan when s0 gets off.
 shoot     two sides who shoot each other: a base for each, rounds judged by the game of who is hit, a knock-out and its points;
+trikes    a race with two trikes: s0 rides one and leaves it; s1 sees it, both keep their own two until the job is over, and nobody is offered the one he left (DSKIT_PLAYER=1: with vehicles shared through the server).
 night     a job at night: both games get dark and its lamps shine in both; dawn comes for the one who walks into the area; it is day again for both once it is over.
 moves     scenery that moves: at the same place in both games; s0 rides on it, and s1 sees him there; a lift that an area tells to go, a beam that throws whoever is in its way.
 people    somebody to talk to: stands there in both games; s0 hears them out and gives the first answer, enemies come in both games and only s0 sees what the camera shows; nobody is asked again, and s1 can still hear the rest.
@@ -47,6 +48,7 @@ from group_live import Live, in_world, until
 from group_play_route import challenge
 PARTS = [x for x in os.environ.get('JOBMATCH_PARTS', 'match,delivery,online').split(',') if x]
 AS = set(PARTS) | set(filter(None, os.environ.get('JOBMATCH_AS', '').split(',')))   # (lab: set up as for these parts)
+PLAYER = os.environ.get('DSKIT_PLAYER') == '1'       # with all that a player has switched on (addconfig.py): its job finder needs a job token
 ALL = (0, 1, 2) if 'teams' in PARTS else (0, 1)     # a team match takes a third copy (deployed with dskit trio deploy)
 live = Live('jobmatch', sys.argv[1], 47987, slots=ALL)
 runtime, mods, originals = live.runtime, live.mods, live.originals
@@ -87,6 +89,8 @@ JOBS['wild'] = job('Smoke wild', format=5, powers=dict(leap=80, again=1, glide=T
                             dict(id='o2', asset=os.environ.get('WILD_MONSTER', 'titan'), count=1, at=at(0, 32), behaviour='roam', options=dict(lead='ride', games='all'))],
                    triggers=[dict(id='t1', when=dict(near=25), do=[dict(place=['o2'])])]   # (its tar would have the truck: it comes once that is done with)
                    , stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
+JOBS['trikes'] = job('Smoke trikes', format=5, modes=['race'], checkpoints=[dict(id='c1', name='End', at=at(0, 900), radius=10)], objects=[dict(id='o1', asset='trike', at=at(12, 0), yaw=180), dict(id='o2', asset='trike', at=at(12, 6), yaw=180)],
+                     stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
 JOBS['night'] = job('Smoke night', format=6, checkpoints=[dict(id='c1', name='End', at=at(0, 900), radius=10)], areas=[dict(id='z1', circle=dict(at=at(0, 60), radius=9))],
                     objects=[dict(id='l1', asset='scenery:mnmd_lght_p004', at=at(-8, 6)), dict(id='l2', asset='scenery:assh_lght_b101_c001', at=at(9, 6), shine='red'), dict(id='l3', asset='scenery:assh_cntn_b101_c001', at=at(0, 18), yaw=20, shine='violet')],
                     triggers=[dict(id='t1', when=dict(stage='s1'), do=[dict(light=dict(to='night', seconds=2))]), dict(id='t2', when=dict(enter='z1'), do=[dict(light=dict(to='dawn', seconds=2))])],
@@ -154,12 +158,12 @@ JOBS['escort'] = job('Smoke escort', format=7, objects=[dict(id='w1', name='Big 
 def configure(c, slot):
     c.update(jobs=True, job_actions='boss', virtual_pad=True, puppet_probe=True)
     if {'people', 'opening', 'walkers'} & AS: c.update(overlay=True, passenger_key=0x4a, job_tour=True)
-    if {'shoot', 'online', 'opening', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best'} & AS:   # the server listens by now: a job token for this copy's account, as hostile_smoke (the rules of the server come with it)
+    if PLAYER or {'shoot', 'online', 'opening', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best'} & AS:   # the server listens by now: a job token for this copy's account, as hostile_smoke (the rules of the server come with it)
         c.update(hostile=True)
         token = live.http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}, header='X-Coop-Job-Token').get('token', '')
         check(f'job_token_s{slot}', bool(token))
         c.update(online_server=f'http://127.0.0.1:{live.port}/{live.key}/k/{ACCOUNTS[slot]}/auth/ds', job_token=token)
-    if {'wild', 'giant', 'boss', 'tar', 'arms', 'powers', 'starters'} & AS: c.update(passenger_key=0x4a, others_vehicles=True, rider_pose=True, job_arena_bosses=True)   # as the launcher sets them for whoever may play jobs with bosses
+    if {'wild', 'trikes', 'giant', 'boss', 'tar', 'arms', 'powers', 'starters'} & AS: c.update(passenger_key=0x4a, others_vehicles=True, rider_pose=True, job_arena_bosses=True)   # as the launcher sets them for whoever may play jobs with bosses
     if 'shoot' in AS: c.update(hostile=True, hostile_damage='job', overlay=True)   # (as for whoever joins a server that has it: what the job says)
     if 'powers' in AS: c.update(powers=True)   # (the launcher writes it for whoever joins a server with that rule)
     if {'publish', 'trial', 'change', 'together', 'best'} & AS: c.update(strandbox=True)
@@ -588,11 +592,26 @@ def machine(m, said, place):
         if said(0, r'^RIDE local kind=2', 1): break
     check('s0_drives', bool(said(0, r'^RIDE local kind=2', 1))); live.pictures('wild-in')
     check('s1_told_of_the_machine', bool(said(1, r"^WILD another player's machine: jets wings, 5 wagons", 10)))
-    ds(0, 'pad', 'key W 900', 'key W+SHIFT 700', 'key S 3000', 'wait 100'); time.sleep(1.2); live.pictures('wild-jets'); time.sleep(6)   # (the canyon is 80 m that way)
+    ds(0, 'pad', 'key W 900', 'key W+SHIFT 450', 'key S 3000', 'wait 100'); time.sleep(1.2); live.pictures('wild-jets'); time.sleep(6)   # (the canyon is 80 m that way; over 65 km/h the wings go out, S no longer brakes but climbs, and he is gone)
     live.pad_done(0, ('key F 300', 'wait 5000'))
     # With DSKIT_PLAYER=1 vehicles that are left are shared through the server. The job's own are not among them: they stay in both games, and nobody is offered this one.
     lines = [re.findall(r'^PARKED (?!the server|reads).*$', log(s)[m[s]:], re.M) for s in (0, 1)]; report['parked'] = [x[-6:] for x in lines]
     check('truck_is_the_jobs_alone', not any('yjob-' in l or 'left their vehicle' in l for x in lines for l in x))
+
+
+def trikes():
+    """One rides a trike of the job and leaves it. The other game shows him on one and off it again, both keep their own two, and nobody is offered the one he left."""
+    m = begin('trikes', 'race'); said = lambda s, rx, seconds, at0=0: until(lambda: re.search(rx, log(s)[max(m[s], at0):], re.M), seconds)
+    check('two_in_both', bool(both(r'^JOBVEHICLE o1 stands there', 30, m)) and bool(both(r'^JOBVEHICLE o2 stands there', 30, m))); exact(1, 20, -14, 330)
+    for dx, h in ((1.1, 270), (-1.1, 90)):
+        exact(0, 12 + dx, 0, h, .5); time.sleep(2); live.pad_done(0, ('key F 300', 'wait 7000'))
+        if said(0, r'^RIDE local kind=1', 1): break
+    check('s0_rides', bool(said(0, r'^RIDE local kind=1', 1))); live.pictures('trikes-on'); ds(0, 'pad', 'key W 1500', 'wait 300', 'key S 900', 'wait 100'); time.sleep(1); live.pictures('trikes-rides'); time.sleep(4)
+    check('s1_sees_him_ride', bool(said(1, r'^VEHICLES player \d+ rides', 5))); live.pad_done(0, ('key F 300', 'wait 9000')); live.pictures('trikes-left')
+    kept = [re.findall(r'^(?:JOBVEHICLE|PARKED (?!the server|reads)|VEHICLES|VEHICLE-DRIVE (?:attached|removed|gave|let)).*$', log(s)[m[s]:], re.M) for s in (0, 1)]; report['trikes'] = [x[-14:] for x in kept]
+    check('they_stay_the_jobs', not any('yjob-' in l and l.startswith('PARKED') or 'left their vehicle' in l or 'taken away' in l for x in kept for l in x) and all(sum('asked for as' in l for l in x) == 2 for x in kept))
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
+    check('gone_with_the_job', bool(both(r'^JOBVEHICLE o1 taken away', 15, m)) and bool(both(r'^JOBVEHICLE o2 taken away', 15, m)))
 
 
 def wild():
@@ -956,7 +975,7 @@ try:
     live.setup(configure, (*on('hostile=on', 'shoot', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best'), *on('job_events=2', 'events'), *on('powers=on', 'powers')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, giant=giant, boss=boss, tar=tar, night=night, moves=moves, people=people, walkers=walkers, opening=opening, picks=picks, raid=raid, party=party, escort=escort, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
+    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, trikes=trikes, giant=giant, boss=boss, tar=tar, night=night, moves=moves, people=people, walkers=walkers, opening=opening, picks=picks, raid=raid, party=party, escort=escort, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False

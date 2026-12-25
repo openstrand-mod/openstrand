@@ -183,6 +183,9 @@ static void ownCopies(){
     s=next(Bike,2000+ParkAfterMs);CHECK(count(s,Op::Park)==1&&s.say[0].kind==2);
     s=next(0,3000+ParkAfterMs);s=next(0,9000+2*ParkAfterMs);CHECK(s.say.empty()&&plan.wanted()==std::vector<uint64_t>{Truck});   // off the trike: nobody is told of it
     auto lab=seen(0xe2,{},held);onlyShared(lab);CHECK(lab.riding==0xe2);   // one asked for by hand is left to the others like his own
+    // What an old save brought back of a job goes, but not from under him; what this run made stays, and so does all that is no job's.
+    const std::map<std::string,Copy> after{{"yjob-7-1",{0xa1,Bike,true}},{"yjob-3-4",{0xa5,0xe5,true}},{"yjob-3-5",{0,0}},{"ydebug-7-1",{0xa2,0xe2}},{"ydrive-11",{0xa3,0xe3}},{"y1",{0xa4,0xe4}}};
+    CHECK(leftOver(after,{"yjob-7-1"},0)==std::vector<std::string>{"yjob-3-4"}&&leftOver(after,{"yjob-7-1"},0xe5).empty()&&leftOver(after,{},0).size()==2&&leftOver(held,{"yjob-7-1"},0).empty());
 }
 static void courier(){
     std::vector<std::string> posted;std::mutex m;int reads=0;
