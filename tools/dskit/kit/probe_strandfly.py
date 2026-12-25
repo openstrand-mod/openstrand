@@ -888,6 +888,30 @@ def scenery(p):
 CAMP = (('mnmd_tent_p017', 1176, 262, 0, 0, 0), ('mnmd_tent_p028', 1196, 262, 90, 0, 0), ('assh_tent_b103_c001', 1186, 280, 180, 0, 0), ('mnmd_fenc_p011', 1168, 274, 90, 0, 0), ('assh_sdbg_b001_c001', 1172, 278, 45, 0, 0),
         ('assh_sdbg_b001_c001', 1175, 280, 0, 0, 0), ('mnmd_brcd_b001_c001', 1202, 274, 30, 0, 0), ('assh_vhcl_p001', 1192, 288, 60, 0, 0), ('assh_vhcl_p004', 1164, 288, 120, 0, 0))
 STREET = (('ruin_buld_p005', 1120, 230, 0, 0, 0), ('ruin_buld_p009', 1160, 215, 270, 0, 0), ('a02_ruin_buld_p011', 1135, 262, 90, 0, 0), ('ruin_wall_p002', 1105, 262, 180, 0, 0), ('mnmd_rbbl_b104_c001', 1140, 245, 0, 0, 0), ('assh_vhcl_p001', 1130, 250, 200, 0, 0), ('mnmd_rbbl_b104_c001', 1125, 252, 80, 5, 20))
+def party(p):
+    """"The short way", "On a strand", "Off the island" and "Hide and seek", made and played alone: through both pairs of portals, on three strands one after another, on the island as the ground turns to tar, and in the dark as the one who seeks."""
+    import re
+    show = r'^(STRANDBOX|PARTY|WILD|JOB|FLYCAM made|GODMODE) '; x, y, z = 1125, 255, 146
+    fly = lambda what, *line, expect=r'^FLYCAM ': p.command(what, 'puppet.flycam', [str(v) for v in line], expect, capture=show, kind='native', stop=False)
+    job = lambda what, *line, expect=r'^STRANDBOX ': p.command(what, 'puppet.job', ['edit', *[str(v) for v in line]], expect, capture=show, kind='native', stop=False)
+    at_ground = lambda east, north, yaw: p.ride('goto', f'{east:.2f}', f'{north:.2f}', f'{float(ground(p, round(east, 2), round(north, 2))) + .4:.2f}', yaw)
+    grab = lambda ms, yaw, pitch: p.command('a strand', 'puppet.wild', ['grab', str(ms), str(yaw), str(pitch)], r'^WILD grab', capture=show, kind='native', stop=False)
+
+    def made(what, view):
+        p.ride('goto', *OUTDOORS); job('a new draft', 'new'); at = p.mark(); p.pad('F6', 'key F6 250', 'wait 2500', 'press B 120', 'wait 500', expect=r'^STRANDBOX flying', capture=show, stop=True); fly('east', 'look', 90, 10)
+        fly('made', 'make', what, x, y, z, expect=r'^FLYCAM made'); p.sleep(7); log = p.log()[at:]; fly('all of it', 'goto', *view); p.sleep(4); p.shot('party-' + what[6:] + '-air')
+        p.pad('played', 'press START 150', 'wait 16000', expect=r'^JOB state held -> running', capture=show, stop=True); p.shot('party-' + what[6:] + '-start'); return log
+    p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False)
+    log = made('start:portals', (x + 40, y + 70, z + 34, 160, 14)); doors = [tuple(float(v) for v in m) for m in re.findall(r'STRANDBOX put portal (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)', log)]; p.check('five doors less one', len(doors) == 4, str(doors)) if hasattr(p, 'check') else None
+    at_ground(doors[0][0] - 5, doors[0][2], 90); p.sleep(1.5); p.shot('party-portal-before'); at = p.mark(); p.pad('into the first', 'key W 1300', 'wait 60', expect=r'^PARTY through portal', capture=show, stop=True); p.shot('party-portal-out')
+    p.sleep(2); p.pad('over the edge', 'key W 3600', 'wait 60'); p.shot('party-portal-fall'); p.observe('out of the last one', 8, show, until=r'^PARTY through portal \S+ out of \S+, \d\d+ km/h', offset=at); p.sleep(.8); p.shot('party-portal-shot'); p.sleep(4); p.shot('party-portal-down')
+    job('stopped', 'back'); job('closed', 'close')
+    made('start:strands', (x + 120, y - 120, z + 60, 0, 18)); p.sleep(1); grab(2600, 90, 52); p.sleep(.7); p.shot('party-strand-1'); p.sleep(1.1); p.shot('party-strand-2'); p.sleep(.5); grab(2400, 90, 48); p.sleep(.8); p.shot('party-strand-3'); p.sleep(1.2); grab(2400, 90, 45); p.sleep(.8); p.shot('party-strand-4'); p.sleep(6); p.shot('party-strand-down')
+    job('stopped', 'back'); job('closed', 'close')
+    made('start:sumo', (x + 10, y - 40, z + 26, 40, 24)); p.ride('goto', f'{x + 44:.1f}', f'{y:.1f}', f'{z + 4:.1f}', '90'); p.sleep(20); p.shot('party-sumo'); job('stopped', 'back'); job('closed', 'close')
+    made('start:hide', (x - 40, y - 30, z + 40, 60, 22)); p.shot('party-blind'); p.sleep(30); p.shot('party-seeks'); job('stopped', 'back'); job('closed', 'close')
+
+
 def ground(p, x, y):
     import re
     rec, new = p.command('the ground there', 'puppet.cargo', ['groundz', x, y], r'^GROUNDZ ', capture=r'^GROUNDZ ', stop=False); got = re.findall(r'^GROUNDZ \S+ \S+ (-?[\d.]+)', new, re.M)
@@ -1206,6 +1230,7 @@ STEPS = [('clear', 'native', 'the game\'s HUD gone while he builds, its notices 
          ('whole', 'native', 'a ready job as a whole (STRANDFLY_JOB, start:raid unless said), from the air, from one end and from its middle', whole),
          ('talk', 'native', 'a favour: somebody asks, he answers, and what waits for him is another thing with every answer', talk),
          ('walks', 'native', 'somebody to bring home, and a guide with a lantern', walks),
+         ('party', 'native', 'portals, strands, the island and hide and seek, each placed and played alone', party),
          ('film', 'native', 'cameras of a job: while it is built, shown from there, and told by an answer', film),
          ('moving', 'native', 'everything on the shelf Moving, each looked at twice', moving),
          ('buildings', 'native', 'every kind of building, each on its ground, looked at and taken down', buildings),
