@@ -1,12 +1,14 @@
-# Portals, strands and shoving
+# Portals, strands, shoving and catching
 
-Three things for jobs that are only about the fun of moving, and of meeting each other. For contributors. Status: In development, not in a release and not seen in the game yet.
+Four things for jobs that are only about the fun of moving, and of meeting each other. For contributors. Status: In development, not in a release and not seen in the game yet.
 
 ## What it is for the player
 
 - **Portals** are on the shelf **Forces** in the [Strandbox](../players/strandbox.md). Place two, and they belong together: whoever goes into the one comes out of the other, with the speed they had, on foot, in the air or at the wheel. One that lies on the ground and one that stands in a wall turn a fall into a shot. **Leads to** links them otherwise: one way only, or three in a ring.
 - **Strands** are something everyone can do in a job (**Strand** in its settings). Press the jump key once more in the air and hold it: a strand holds on to what you look at and pulls you there. From something over your head you swing; **W** and **S** take you up and down it. Let go, and you fly on.
 - **Shoving** too: the key for a blow (**V**) throws whoever stands before you a few metres. It hurts nobody.
+- **They catch each other** (in the job's settings, for whoever plays against the others). Whoever starts the job catches first, once the others have had their head start; a touch is enough. **One at a time**: whoever is caught catches next. **It spreads**: they catch too, and the last one who is free wins. Every second in which one is free is a point. Whoever catches goes about in a red light.
+- **Hide and seek** with it: nobody sees the names of the others, on the display or over their heads, and whoever seeks stands in the dark until the head start is over.
 
 ## How it works
 
@@ -19,6 +21,9 @@ The others see it: event 24 of a job says which way it goes from him, a degree e
 
 **A shove** (`mod/shove.h`). His game sees who stands within 3.4 m before him and tells them (event 23). Theirs checks that he is near enough, and throws them away from him. Falls hurt nobody in such a job's flights.
 
+**Catching** (`mod/chase.h`, pure) is a points match of its own kind. The game of whoever catches says whom he touched (event 25): within 2 m, not in the first 3 s after he was caught himself, and not the one who had him for 7 s. All games go by that. Who catches first is the player the run's number comes from, or the first of them by number once he has left.
+Whoever comes later hears from each of those who catch that they do (the same event, naming themselves). A match is over when its time is, or when it has spread to everybody.
+
 ## In the document
 
 ```json
@@ -30,9 +35,11 @@ The others see it: event 24 of a job says which way it goes from him, a degree e
 
 - `radius` 2 to 20 m, `tilt` -90 (it looks down) to 90 (it lies on the ground), `lift` its lower edge in decimetres over its place, `strength` how fast one comes out in percent of one's speed. Without `to` it is shut: one can only come out of it.
 - `strand` 20 to 300 m, `shove` 3 to 100 m; 0 or left out: none.
+- `{"points": {"to": 10000, "seconds": 300, "catch": "spread", "hide": true, "lead": 30}}` is a stage's objective: `catch` is `tag` or `spread`, `lead` the head start in seconds (0 to 120; 10, or 30 with `hide`). It needs `seconds`, 30 or more, and goes without `teams`.
 - Such a job is format 7.
 
 ## Not done
 
 - A strand to something that moves stays where that was. Enemies and thrown things do not go through portals, and nothing is seen of the other side.
+- Nobody is asked whether he agrees to be caught when his own game saw it otherwise: the game of whoever catches decides.
 - Two portals far apart (over about 500 m) may lead to land that is not loaded yet.
