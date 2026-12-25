@@ -174,7 +174,7 @@ struct World {
         p.d->PrimReserve(n*int(R-1)*6,n*int(R));const auto first=ImDrawIdx(p.d->_VtxCurrentIdx);
         for(size_t g=0;g<R;++g)for(int i=0;i<n;++i){const float an=float(i)*6.2831853f/float(n),x=o.x+std::cos(an)*r*far_[g]*squeeze,y=o.y+std::sin(an)*r*far_[g];p.d->PrimWriteVtx({x,y},uv,fade(col,a[g]*much*(near?cover.clear(x,y,z):1)));}
         for(size_t g=0;g+1<R;++g)for(int i=0;i<n;++i){const int j=(i+1)%n,A=int(g)*n;for(int v:{A+i,A+j,A+n+j,A+i,A+n+j,A+n+i})p.d->PrimWriteIdx(ImDrawIdx(first+v));}}
-    // A crystal where the game draws none: six sides, a point at each end, turning.
+    // A crystal in its colour, in front of the game's own ones, which are all of one gold: six sides, a point at each end, turning.
     void facets(const Vec3& at,float radius,uint32_t col,float much) const {
         const double turn=p.t*.75+at[0]*.6+at[1]*.35;Vec3 q[8];for(int i=0;i<6;++i){const double a=turn+i*1.0471975512;q[i]={at[0]+radius*.62*std::cos(a),at[1]+radius*.62*std::sin(a),at[2]+radius*.12*(i%2?1:-1)};}
         q[6]={at[0],at[1],at[2]+radius*1.25};q[7]={at[0],at[1],at[2]-radius*1.15};
@@ -188,7 +188,7 @@ struct World {
         const auto o=on(at);if(o.x<-200||o.x>p.w+200||o.y<-200||o.y>p.h+200)return;
         const double focal=p.w/2/std::tan(double(c.fov)*3.14159265358979/360);const float much=g.open*float(std::clamp((GemsFar-away)/90,0.,1.))*float(std::clamp((away-.6)/.8,0.,1.)),r=float(g.radius*focal/z);if(much<.01f)return;
         if(g.crystal){
-            if(!g.drawn){if(r>3*p.k)facets(at,g.radius,g.color,much);}
+            if(r>3*p.k)facets(at,g.radius,g.color,much);   // seen live pk1: the game's crystals alone do not tell one colour from another
             // Its own light, and from afar a spark that can still be seen.
             {static constexpr float F[4]={0,.3f,.65f,1},A[4]={.34f,.2f,.07f,0};rings(o,std::max(r*2.1f,9*p.k),z,g.color,F,A,much*(g.drawn?1.f:.8f));}
             if(r<9*p.k){static constexpr float F[3]={0,.45f,1},A[3]={1,.85f,0};rings(o,std::max(r*.9f,2.6f*p.k),z,mix(g.color|0xff000000,rgb(0xFFFFFF),.45f),F,A,much);}

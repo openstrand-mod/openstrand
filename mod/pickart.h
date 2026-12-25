@@ -17,8 +17,8 @@ inline std::array<float,3> light(uint32_t c){auto part=[&](int s){const float v=
 struct Mesh { const char* location;const char* uuid;double x,y,up,height;float scale;float lean; };
 inline const Mesh* mesh(Id id,unsigned worth=pickkinds::WorthDefault){
     static constexpr Mesh Small{"ds/models/characters/cst_crystal/core/cst_main_middle_sta/model/model","23b47f717d9d36a2b17a0b12e1783a02",.12,.15,3.44,8.8,.72f,0},Big{"ds/models/characters/cst_crystal/core/cst_main_big_sta/model/model","47285625cd22319a8d8ab11575e61714",-.19,.97,3.47,10.84,.95f,0},
-        Boot{"ds/models/characters/sam_sam/core/sam_boot_mk3_r_sta/model/model","01bd816e76f0384c966eeeade52baca3",-.04,.01,.16,1.69,2.f,18},Quick{"ds/models/characters/sam_sam/core/sam_boot_mk2_r_sta/model/model","12d85199c0ea3e3f865e45c4f2deabe1",.04,.06,.11,1.59,2.f,-12},
-        Helmet{"ds/models/item/wwoh_wwohelmet/core/wwoh_main_def/model/model","5aed6cde68953ffb8f25d676d05e88af",0,.16,-.48,1.28,2.f,14},Toy{"ds/models/characters/sam_sam/core/sam_grfg_suitcdt_low/model/model","11dd65bddd253bf2acf145e360ff05b1",0,-.02,0,.56,12.f,0};
+        Boot{"ds/models/characters/sam_sam/core/sam_boot_mk3_r_sta/model/model","01bd816e76f0384c966eeeade52baca3",-.04,.01,.16,1.69,4.2f,18},Quick{"ds/models/characters/sam_sam/core/sam_boot_mk2_r_sta/model/model","12d85199c0ea3e3f865e45c4f2deabe1",.04,.06,.11,1.59,4.4f,-12},
+        Helmet{"ds/models/item/wwoh_wwohelmet/core/wwoh_main_def/model/model","5aed6cde68953ffb8f25d676d05e88af",0,.16,-.48,1.28,5.f,14},Toy{"ds/models/characters/sam_sam/core/sam_grfg_suitcdt_low/model/model","11dd65bddd253bf2acf145e360ff05b1",0,-.02,0,.56,12.f,0};
     switch(id){case Id::Crystal:return worth>=20?&Big:&Small;case Id::Leap:return &Boot;case Id::Speed:return &Quick;case Id::Shield:return &Helmet;case Id::Giant:return &Toy;default:return nullptr;}}   // blood and a surprise are their sign alone
 // Up and down a little, each in its own time: the picture and the game's mesh go by the same clock (overlay.h clock).
 inline double floats(double seconds,double x,double y){return .07*std::sin(seconds*1.9+x*.7+y*.9);}
