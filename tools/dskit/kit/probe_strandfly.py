@@ -659,6 +659,7 @@ def night(p):
 
 def course(p):
     """"Obstacle course": made, looked at from the side while its parts move, then played: up with the lift, and on from there on his feet as far as he gets."""
+    import re
     show = r'^(STRANDBOX|MOVES (?:he|b|\S+ throws)|JOB state|GODMODE|RETURNS|FLYCAM made) '
     fly = lambda what, *line, expect=r'^FLYCAM ': p.command(what, 'puppet.flycam', [str(v) for v in line], expect, capture=show, kind='native', stop=False); x, y, z = 1150, 235, 149
     p.ride('goto', *OUTDOORS); p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False)
@@ -669,7 +670,7 @@ def course(p):
     p.pad('to the lift', 'key W 3400', 'wait 300'); p.shot('course-lift'); p.observe('he is on it', 20, show, until=r'^MOVES he stands on o\d+', offset=at)
     for n in range(4): p.sleep(1.6); p.shot(f'course-up{n}')
     # Off the edge: he does not land down there, but stands where he was after the last checkpoint (none yet: at the start), the way he has to go.
-    p.ride('place', x + 3, y - 18, z + 8, 90); p.sleep(3); at = p.mark(); p.pad('off the edge', 'key W 2600', 'wait 100'); p.observe('he is back', 12, r'^(RETURNS|JOB state|JOB .*failed) ', until=r'^RETURNS he fell', offset=at); p.sleep(.1); p.shot('course-fell0'); p.sleep(1.2); p.shot('course-fell1')
+    up = float((re.findall(r'RETURNS he comes back to \S+ \S+ (\S+)', p.log()) or [z])[-1]) + 6.8; p.ride('place', x, y + 29, f'{up:.2f}', 0); p.sleep(4); at = p.mark(); p.pad('off the edge', 'key W 2600', 'wait 100'); p.observe('he is back', 12, r'^(RETURNS|JOB state|JOB .*failed) ', until=r'^RETURNS he fell', offset=at); p.sleep(.1); p.shot('course-fell0'); p.sleep(1.2); p.shot('course-fell1')
     p.command('stopped', 'puppet.job', ['edit', 'back'], r'^STRANDBOX ', capture=show, kind='native'); p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX ', capture=show, kind='native')
 
 def whole(p):
