@@ -145,6 +145,7 @@ struct SnapshotLocks {
 struct CrowdInfo {
     uint64_t comp = 0;
     uint64_t vtable = 0;
+    uint64_t area = 0;           // comp+0x48: the hunter area's entity
     bool classProven = false;    // comp's first qword is base + HunterCrowd::Vtable (DSHunterCrowdComponent)
     bool local = false;
     bool localKnown = false;     // comp+0x48 and hm+0x140 both read
@@ -159,6 +160,7 @@ struct CrowdInfo {
     std::array<double, 3> centre{};
     float radius = 0.0f;
     int32_t members = 0;
+    uint8_t tarDoes = 2;         // comp+0x120: 0 comes up, 1 all of it, 2 goes down
     TarRecord ownTar{};          // comp+0x288: the crowd-owned record the game puts in the manager tar list
 };
 

@@ -64,7 +64,7 @@ SRC += catchfeed.cpp
 SRC += gazerhook.cpp
 SRC += vehicletackle.cpp mod_runtime_vehicletackle.cpp
 SRC += vehicleextra.cpp
-SRC += huntertar.cpp
+SRC += huntertar.cpp hunts.cpp
 SRC += mulecargo.cpp
 MULECARGO_SRC = mulecargo_test.cpp mulecargo.cpp enemies.cpp discovery.cpp ../core/core.cpp
 MULECARGO_MUTANTS = MULECARGO_DROP_IGNORED MULECARGO_AMBIGUOUS MULECARGO_LOCAL_ID MULECARGO_ORIGIN_IGNORED MULECARGO_CARRIED_NAME MULECARGO_CARRIER_PTR_IGNORED MULECARGO_POSITION_FALLBACK_IGNORED
@@ -1101,6 +1101,16 @@ huntertar-test: build/huntertar-test
 	python3 -B mutants.py --sources "$(HUNTERTAR_SRC)" --prefix build/mutant-huntertar- $(HUNTERTAR_MUTANTS) && echo KILLED $(words $(HUNTERTAR_MUTANTS)) huntertar mutants
 test: huntertar-test
 .PHONY: huntertar-test
+# Another player's BT hunt in this game (hunts.h): what is said of one, and which of the others' are shown.
+HUNTS_SRC = hunts_test.cpp hunts.cpp huntertar.cpp enemyhit.cpp enemyanim.cpp discovery.cpp
+HUNTS_MUTANTS = HUNTS_LEAVING_SAID HUNTS_FOR_EVER HUNTS_FLICKER HUNTS_ALL
+build/hunts-test: $(HUNTS_SRC) hunts.h huntertar.h enemyhit.h enemyanim.h bt_layout.h codepins.h discovery.h | build
+	$(CXX) $(FLAGS) $(HUNTS_SRC) -o $@
+hunts-test: build/hunts-test
+	./build/hunts-test
+	python3 -B mutants.py --sources "$(HUNTS_SRC)" --prefix build/mutant-hunts- $(HUNTS_MUTANTS) && echo KILLED $(words $(HUNTS_MUTANTS)) hunts mutants
+test: hunts-test
+.PHONY: hunts-test
 # Gazer update detour (gazerhook.h, A7): lab death-edge observation and detour lifecycle.
 GAZERHOOK_SRC = gazerhook_test.cpp gazerhook.cpp detour.cpp codepatch.cpp hotload.cpp discovery.cpp ../core/core.cpp
 GAZERHOOK_MUTANTS = GAZERHOOK_EDGE_NAN GAZERHOOK_EDGE_ALREADY_DEAD GAZERHOOK_EDGE_INFINITY GAZERHOOK_GUARD_ALLOWS_REALIZED GAZERHOOK_GUARD_ALLOWS_DEAD_FLAG GAZERHOOK_GUARD_ALLOWS_INFINITY GAZERHOOK_STALE_ID_IGNORED GAZERHOOK_ID_UNCHECKED GAZERHOOK_KILLER_ZERO_FALLBACK GAZERHOOK_RING_LOSS_UNCOUNTED GAZERHOOK_PINS_UNCHECKED GAZERHOOK_TRAMPOLINE_SHORT GAZERHOOK_KILL_PATH GAZERHOOK_WORLD_CHANGE_KEEPS_ARMS GAZERHOOK_EPOCH_KEEPS_STALE

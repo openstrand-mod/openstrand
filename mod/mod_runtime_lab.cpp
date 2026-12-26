@@ -77,6 +77,54 @@ namespace mod_runtime {
     }
 #endif
 
+    // On the game thread only.
+    std::optional<mod::huntertar::HunterSnapshot> Runtime::hunterSnapshot(){
+        mod::huntertar::SnapshotLocks locks;locks.gameThread=true;
+#ifdef _WIN32
+        // Non-blocking shared SRW locks: the game's own convention for these lists (groupsigns.cpp does the same for
+        // another manager). Try, never wait, so the game thread cannot block on the observer.
+        locks.tryShared=[](void* at)->bool{return TryAcquireSRWLockShared(reinterpret_cast<PSRWLOCK>(at))!=0;};
+        locks.releaseShared=[](void* at){ReleaseSRWLockShared(reinterpret_cast<PSRWLOCK>(at));};
+#endif
+        return mod::huntertar::readHunterSnapshot(*sampler,sampler->base,locks);}
+    void Runtime::runHuntShow(const std::string& text,bool gameContext){
+#ifdef COOP_RELEASE
+        (void)text;(void)gameContext;note("HUNTSHOW refused: refused in a release build (lab only)\n");
+#else
+        std::istringstream in(text);std::vector<std::string> w;for(std::string x;in>>x;)w.push_back(x);
+        if(w.size()<3||w.back()!=mod::runStamp())return;
+        std::array<double,3> p{};const bool place=w.size()==6&&[&]{for(size_t i=0;i<3;++i){p[i]=std::atof(w[i+2].c_str());if(!std::isfinite(p[i]))return false;}return true;}();
+        auto& lab=hunts.lab;if(!sampler||!gameContext||(!lab&&(w[1]!="at"||!place))){note("HUNTSHOW refused: no world, none there, or no place\n");return;}
+        if(w[1]=="at"&&place){lab=mod::hunts::Said();lab->at=p;}
+        else if(w[1]=="move"&&place)lab->at=p;
+        else if(w[1]=="tar"&&w.size()==4)lab->dragged=w[2]=="1";
+        else if(w[1]=="off")lab.reset();
+#endif
+    }
+    // The others' hunts: made where their games say they are, held there, and given back when they are over. One is made at a time.
+    void Runtime::tickHunts(uint64_t now){
+        auto& h=hunts;if(!sampler)return;
+        if(h.lab)h.others.hear(0,*h.lab,now);
+        if(!h.others.size()&&h.up.empty())return;
+        const auto anchor=anchorNow();if(!anchor.pose.available||!anchor.entity)return;
+        if(h.world!=anchor.entity){if(!h.up.empty())note("HUNTS another world: those shown are gone with the old one\n");h.up.clear();h.world=anchor.entity;}
+        if(!h.native){if(h.tried)return;h.tried=true;
+            try{h.native=mod::hunts::native(*sampler);}catch(const std::exception& e){note((std::string("HUNTS unavailable: ")+e.what()+"\n").c_str());health.refuse("group_bt_hunts","the hands and the tar round another player do not show here (the game's code for them differs)",now);return;}}
+        const auto snap=hunterSnapshot();if(!snap||snap->crowdList!=mod::huntertar::ListRead::Read)return;
+        const auto name=[](uint64_t player){return player?"of player "+std::to_string(player):std::string("of the lab");};
+        const auto due=h.others.due(anchor.pose.position,[&](uint64_t p){return h.up.count(p)>0;},now);
+        for(auto i=h.up.begin();i!=h.up.end();){
+            const auto* c=mod::hunts::mine(*snap,i->second.entity);const auto want=due.find(i->first);
+            if(c&&want!=due.end()){i->second.seenAt=now;mod::hunts::hold(*sampler,*c,want->second.at,want->second.dragged,*h.native);++i;continue;}
+            if(!c&&now<i->second.seenAt+3000){++i;continue;}   // not in the list yet
+            if(c)h.native->end(i->second.entity);
+            note(("HUNTS the one "+name(i->first)+(c?" is over\n":" is gone\n")).c_str());i=h.up.erase(i);}
+        for(auto& [player,s]:due)if(!h.up.count(player)&&snap->resource&&now>=h.madeAt+500){
+            h.madeAt=now;mod::hunts::Start a;for(size_t i=0;i<3;++i)a.at[i]=s.at[i];
+            const uint64_t e=h.native->make(snap->manager,a);if(e){h.up[player]={e,now};note(("HUNTS shows the one "+name(player)+" (entity "+mod::bosstrap::hexText(e)+")\n").c_str());}
+            break;}
+        if(config.puppetProbe&&now>=h.saidAt+1000){h.saidAt=now;for(auto& [player,u]:h.up)if(const auto* c=mod::hunts::mine(*snap,u.entity)){std::ostringstream o;o<<std::fixed<<std::setprecision(2)<<"HUNTSHOW "<<name(player)<<": state "<<unsigned(c->state)<<" hands "<<c->members
+            <<" tar "<<unsigned(c->tarDoes)<<" radius "<<c->ownTar.radius<<" height "<<c->ownTar.height<<" at "<<c->ownTar.pos[0]<<" "<<c->ownTar.pos[1]<<" "<<c->ownTar.pos[2]<<" grab "<<snap->grab<<" crowds "<<snap->crowdCount<<" tars "<<snap->tarCount<<" own "<<(snap->activeArea?1:0)<<"\n";note(o.str().c_str());}}}
     void Runtime::runHunterTar(bool gameContext){
 #ifdef COOP_RELEASE
         note("HUNTERTAR refused: refused in a release build (lab only)\n");return;
@@ -90,15 +138,7 @@ namespace mod_runtime {
         const auto going=worldGoing();const auto anchor=anchorNow();
         const uint64_t world=(anchor.pose.available&&!going.first&&!going.second)?anchor.entity:0;
         if(world!=hunterHoldWorld){hunterHold.reset();hunterHoldWorld=world;}
-        mod::huntertar::SnapshotLocks locks;
-        locks.gameThread=true;   // this line runs on the game thread (tickLab, gameContext)
-#ifdef _WIN32
-        // Non-blocking shared SRW locks: the game's own convention for these lists (groupsigns.cpp does the same for
-        // another manager). Try, never wait, so the game thread cannot block on the observer.
-        locks.tryShared=[](void* at)->bool{return TryAcquireSRWLockShared(reinterpret_cast<PSRWLOCK>(at))!=0;};
-        locks.releaseShared=[](void* at){ReleaseSRWLockShared(reinterpret_cast<PSRWLOCK>(at));};
-#endif
-        const auto snap=mod::huntertar::readHunterSnapshot(*sampler,sampler->base,locks);
+        const auto snap=hunterSnapshot();
         if(!snap){note("HUNTERTAR refused: hunter manager unreadable or not pointer-like\n");return;}
         {std::ostringstream o;
          o<<"HUNTERTAR manager=0x"<<std::hex<<snap->manager<<std::dec
@@ -440,6 +480,7 @@ namespace mod_runtime {
                     if(!(config.puppetProbe&&!cargoCommand.empty()))note("HUNTERTAR refused: needs puppet_probe (the lab's command files)\n");
                     else runHunterTar(gameContext);}
                     break;}
+                case Lab::HuntShow:{runHuntShow(text,gameContext);break;}
                 case Lab::VehicleTackle:{
                 runVehicleTackle(text,gameContext,now);
                     break;}

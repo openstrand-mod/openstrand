@@ -272,6 +272,29 @@ notices runs it awake and native, every other game's copy has its AI asleep and 
   Whether the actor update's detection phase of a puppet has a visible or audible effect. Breath and scan as noise. Everything in the game:
   no run yet.
 
+## Another player's hunt (group_bt_hunts)
+
+Configuration: `group_bt_hunts` (off by default; needs `group_enemy_authority`; not in the launcher). Status: Experimental, not run
+live yet.
+
+When gazers find a porter the game makes a *hunter area* round him: the hands, the tar and the rain. It makes one for its own player
+only, so a friend two steps away saw a Sam who struggles with nothing. With the option on, the game of whoever is hunted says so with the
+enemies' message (section 8 of the ACT payload, `mod/enemyhit.h`; the relay passes it on unread and older games skip it): hunted or
+dragged, the kind, and the place. Every game within 150 m then makes an area there with the game's own builder (`mod/hunts.h`).
+
+- **The builder** `0x29b9180` makes an area of any place and target. With nobody as the target (`0x1FFFFF`) it has no music and no hold on
+  this game's Sam. The tar and the hands are the game's own.
+- **While it is up** its place is written (component `+0x90`), and whether the hands look for somebody or drag (`+0x108`). Two bits of
+  `+0x8b8` are cleared: that it ends when no gazer of this world hunts, and that it speaks to the player.
+- **Its end** is the game's own message to the area, `0x7b6ce2af`, once the other game has said nothing of it for 1.5 s, or he is more
+  than 180 m away. After a load nothing is given back: the area went with the old world.
+- **Six at most** at a time, the nearest: the game has ten places for tar in all, its own among them.
+
+Only an area this mod made is ever written to: it is found in the game's list by its entity, with nobody as its target. Code of another
+game build is refused by its first bytes, and then nothing is shown.
+
+Tests: `mod/hunts_test.cpp`. Lab: `puppet.cargo huntshow at X Y Z`, `tar 1|0`, `move X Y Z`, `off` shows one at a place of one's choice.
+
 ## Cleared areas (group_cleared)
 
 Configuration: `group_cleared` (on by default; acts with `group_enemies` and `story_shared`, so only in a group's one shared story). Status: In development,

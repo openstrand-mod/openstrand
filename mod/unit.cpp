@@ -495,6 +495,7 @@ int main() {
        assert(refused(withKeys(enemies,"\"group_enemy_native_damage\":true")));     // no group_enemy_authority
        assert(refused(withKeys(camps,"\"group_enemy_native_damage\":1")));
        assert(!mod::parseConfig(camps).groupGazerAuthority&&mod::parseConfig(withKeys(camps,"\"group_gazer_authority\":true")).groupGazerAuthority);
+       assert(!mod::parseConfig(camps).groupBtHunts&&mod::parseConfig(withKeys(camps,"\"group_bt_hunts\":true")).groupBtHunts&&refused(withKeys(enemies,"\"group_bt_hunts\":true")));
        assert(refused(withKeys(enemies,"\"group_gazer_authority\":true"))&&refused(withKeys(camps,"\"group_gazer_authority\":1")));
        // Enemies perceive every Sam's body (perceive.h): the feature is on by default and inert without the camps' authority; each write to the
        // game has a key of its own, off by default, and refused without what it stands on.

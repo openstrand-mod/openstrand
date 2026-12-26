@@ -242,6 +242,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "mulepool.h"
 #include "btareas.h"
 #include "huntertar.h"
+#include "hunts.h"
 #include "arenakinds.h"
 #include "arenaload.h"
 #include "humanload.h"

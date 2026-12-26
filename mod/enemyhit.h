@@ -83,9 +83,10 @@ double points(const Hit&);
 namespace mod::enemyact {
 using mod::enemyhit::Hit;using mod::enemyhit::Ack;using mod::enemyhit::Say;
 constexpr uint8_t Magic=0x41;   // 0x40 | container version 1
-constexpr uint8_t SectionAnim=1,SectionHits=2,SectionAcks=3,SectionConditions=4,SectionPoses=5,SectionAble=6,SectionBtStates=7;
+constexpr uint8_t SectionAnim=1,SectionHits=2,SectionAcks=3,SectionConditions=4,SectionPoses=5,SectionAble=6,SectionBtStates=7,SectionHunt=8;
+constexpr size_t HuntBytesMax=32;
 // able: -1 not said, else 0 or 1.
-struct Payload { std::vector<enemyanim::Sample> anim;std::vector<Hit> hits;std::vector<Ack> acks;std::vector<Say> says;std::vector<uint8_t> poses;int8_t able=-1;std::vector<uint8_t> btStates; };
+struct Payload { std::vector<enemyanim::Sample> anim;std::vector<Hit> hits;std::vector<Ack> acks;std::vector<Say> says;std::vector<uint8_t> poses;int8_t able=-1;std::vector<uint8_t> btStates,hunt; };   // hunt: the BT hunt this player is in (hunts.h Said), opaque here and sent first
 // The payload bytes within budget (at most enemyanim::PayloadMax): hits and acks whole (a list beyond its limit, an
 // invalid entry or a budget they do not fit is std::invalid_argument), then as many conditions as fit, then the animation
 // samples (whole ones, in order) in what is left. btStates (opaque, whole or left out) after conditions, before anim.

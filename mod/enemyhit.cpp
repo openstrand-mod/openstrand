@@ -149,6 +149,7 @@ std::vector<uint8_t> encodeAct(const Payload& p,size_t budget,size_t* saysSent){
     if(!p.acks.empty())section(SectionAcks,acksSection(p.acks));
     if(p.able<-1||p.able>1)throw std::invalid_argument("enemyact: invalid able");
     if(p.able>=0)section(SectionAble,std::vector<uint8_t>{uint8_t(p.able)});
+    if(!p.hunt.empty()){if(p.hunt.size()>HuntBytesMax)throw std::invalid_argument("enemyact: a hunt of too many bytes");section(SectionHunt,p.hunt);}
     if(out.size()>budget)throw std::invalid_argument("enemyact: hits and acks exceed the budget");
     size_t n=0;
     if(!p.says.empty()&&budget>=out.size()+SectionHead+1){
@@ -211,13 +212,13 @@ std::optional<Payload> decodeAct(const uint8_t* d,size_t n){
     }
     if(d[0]!=Magic)return std::nullopt;
     Reader r{d,n,1};
-    bool got[8]={};
+    bool got[SectionHunt+1]={};
     while(r.i<r.n){
         if(!r.has(SectionHead))return std::nullopt;
         uint8_t id=uint8_t(r.get(1));size_t len=size_t(r.get(2));
         if(!r.has(len))return std::nullopt;
         Reader body{d+r.i,len,0};r.i+=len;
-        if(id>=1&&id<=SectionBtStates){
+        if(id>=1&&id<=SectionHunt){
 #ifndef MUTANT_BT_ACT_DUPLICATE
             if(got[id])return std::nullopt;
 #endif
@@ -230,6 +231,7 @@ std::optional<Payload> decodeAct(const uint8_t* d,size_t n){
         case SectionConditions:ok=readSays(body,out.says);break;
         case SectionPoses:ok=len>0;if(ok)out.poses.assign(body.p,body.p+len);break;
         case SectionBtStates:ok=len>0;if(ok)out.btStates.assign(body.p,body.p+len);break;
+        case SectionHunt:ok=len>0&&len<=HuntBytesMax;if(ok)out.hunt.assign(body.p,body.p+len);break;
         case SectionAble:
 #ifndef MUTANT_ENEMYHIT_ABLE_RANGE
             ok=len==1&&body.p[0]<=1;

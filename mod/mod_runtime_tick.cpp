@@ -208,7 +208,7 @@ namespace mod_runtime {
         Feature("tickPerceive",When::Game,[](Runtime& r,uint64_t now,bool){r.tickPerceive(now);},[](const Runtime& r){return r.config.groupEnemyPerceive&&r.config.groupEnemyAuthority;}),
         Feature("tickPuppets",When::Game,[](Runtime& r,uint64_t now,bool){r.tickPuppets(now,true);},[](const Runtime& r){return r.config.groupEnemyAuthority;}),
         TICK_ROW(tickSound,Game,tickSound(now)),
-        TICK_ROW(tickEnemyAnim,Game,tickEnemyAnim(now)),TICK_ROW(tickHandsWatch,Game,tickHandsWatch(now)),
+        TICK_ROW(tickEnemyAnim,Game,tickEnemyAnim(now)),TICK_ROW(tickHandsWatch,Game,tickHandsWatch(now)),TICK_ROW(tickHunts,Game,tickHunts(now)),
         Stage("lab"),
 #ifndef MOD_FAKE_NETWORK
         TICK_ROW(tickLabTitans,Game,tickLabTitans(now)),

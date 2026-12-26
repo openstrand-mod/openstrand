@@ -215,6 +215,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `group_enemies` | bool | false | MULEs down and camps alarmed shared through the server | [doc](features/enemies.md#the-worlds-enemies-in-group-play) |
 | `group_enemy_positions` | bool | none | Retired after 0.3.7 (MULEs in the same place; `group_enemy_authority` runs the same camp MULEs); accepted and ignored so that an older config loads | [doc](features/enemies.md#mules-in-the-same-place-in-group-play) |
 | `group_gazer_authority` | bool | false | The world's gazers notice every Sam: each is run by the game of the Sam it notices | [doc](features/enemies.md#gazers-that-notice-every-sam-group_gazer_authority) |
+| `group_bt_hunts` | bool | false | With `group_enemy_authority`: the hands and the tar of a BT hunt round another player are there in this game too | [doc](features/enemies.md#another-players-hunt-group_bt_hunts) |
 | `group_enemy_authority` | bool | false | The world's camp MULEs and Demens react to every Sam: each member is run by the game of the Sam it engages | [doc](features/enemies.md#mules-that-react-to-every-sam-group_enemy_authority) |
 | `group_enemy_puppets`, `group_enemy_camp_gate` | bool | true | With `group_enemy_authority`: another game's camp MULE is frozen with the game's own Occupied message and driven (puppets); a camp changes hands as a whole, held 15 s and not to a Sam that is only nearer while a member is in caution or alert (camp gate) | [doc](features/enemies.md#puppets-and-camps-group_enemy_puppets-group_enemy_camp_gate-group_enemy_restrain) |
 | `group_enemy_restrain` | bool | false | With `group_enemy_authority`: a rope on a puppet fills the authority's tie gauge; the launcher writes true with `group_enemy_authority` | [doc](features/enemies.md#puppets-and-camps-group_enemy_puppets-group_enemy_camp_gate-group_enemy_restrain) |
@@ -446,6 +447,7 @@ Values and combinations:
 - `group_enemy_authority requires group_enemies and others (group play)`
 - `group_enemy_native_damage requires group_enemy_authority and game_thread` (when asked for; its default follows them)
 - `group_gazer_authority requires group_enemy_authority`
+- `group_bt_hunts requires group_enemy_authority`
 - `group_enemy_perceive_apply requires group_enemy_perceive and group_enemy_authority`
 - `group_enemy_perceive_pick_apply requires group_enemy_perceive_apply`
 - `spectate requires others, relay, game_thread and puppet_probe`

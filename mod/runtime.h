@@ -297,6 +297,11 @@ struct Runtime final {
     // observer (no gameplay writes); it is held here so a future target hold is cleared at a world change, never
     // restored across worlds.
     mod::huntertar::CrowdTargetHold hunterHold;uint64_t hunterHoldWorld=0;
+    // The others' BT hunts in this game (group_bt_hunts, hunts.h): what each says, and the area this game made for it. Player 0 is the lab's:
+    // `huntshow at X Y Z|tar 1|0|move X Y Z|off STAMP`, one at a place of one's choice.
+    struct HuntUp{uint64_t entity=0,seenAt=0;};
+    struct HuntState{mod::hunts::Others others;std::map<uint64_t,HuntUp> up;std::optional<mod::hunts::Said> lab;std::optional<mod::hunts::Api> native;bool tried=false;uint64_t world=0,madeAt=0,saidAt=0;};HuntState hunts;
+    std::optional<mod::huntertar::HunterSnapshot> hunterSnapshot();void runHuntShow(const std::string& text,bool gameContext);void tickHunts(uint64_t now);
     void runHunterTar(bool gameContext);bool jobTitanHit(mod::bossmirror::Glue&,float amount,std::string& said);
     static constexpr unsigned HandsWatchLines=80;
     // The world going (the spawn registry's and the boss API's Look): a Game Over or an Annihilation (its flag, the

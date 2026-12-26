@@ -224,6 +224,7 @@ void testSnapshotAndPins() {
     m.writeVal(comp + HunterCrowd::Radius, 12.0f);
     m.writeVal(comp + HunterCrowd::Members, int32_t(3));
     m.writeVal(comp + HunterCrowd::OwnTar, TarRecord{{11.0, 22.0, 33.0}, 4.0f, 2.0f});
+    m.writeVal(comp + HunterCrowd::TarDoes, uint8_t(1));
 
     m.writeVal(base + GazerManager::Slot, gm);
     m.writeVal(gm + GazerManager::VoidoutResource, uint64_t(0x9999));
@@ -242,6 +243,7 @@ void testSnapshotAndPins() {
            snap->crowds[0].targetHasActorBits && snap->crowds[0].kind == HunterCrowd::KindGold &&
            snap->crowds[0].state == 1 && snap->crowds[0].flag == 1 && snap->crowds[0].members == 3 &&
            snap->crowds[0].ownTar.radius == 4.0f && snap->crowds[0].ownTar.height == 2.0f &&
+           snap->crowds[0].tarDoes == 1 && snap->crowds[0].area == area - HunterCrowd::AreaRefOffset &&
            snap->crowds[0].classProven && snap->crowds[0].vtable == base + HunterCrowd::Vtable);
     assert(snap->gazerKnown && snap->voidoutResource == 0x9999 && std::fabs(snap->concentration - 0.5f) < 1e-6f);
     assert(lockState.tries == 2 && lockState.releases == 2);

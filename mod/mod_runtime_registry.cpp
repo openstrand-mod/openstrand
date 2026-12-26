@@ -1921,6 +1921,7 @@ namespace mod_runtime {
             if(!d->acks.empty()){hits->hitRecv.heard(n.player,d->acks,fromAuthority,[this,rosterNow=rosterIds()](uint64_t id){return id==config.playerId||rosterNow.count(id)!=0;},now);
                 for(const auto& a:d->acks)if(a.toPlayer==config.playerId&&hitSend.ack(n.player,a.key,a.seq,fromAuthority))++hitStat.acked;}
             if(!d->poses.empty())poseHear(n.player,d->poses,now);
+            if(config.groupBtHunts&&!d->hunt.empty())if(const auto s=mod::hunts::decode(d->hunt))hunts.others.hear(n.player,*s,now);
             for(const auto& y:d->says)if(y.condition!=mod::enemies::Up&&trapAuth.mine(y.key,config.playerId)&&trapAuth.justLeft(y.key,n.player,now,LeftMs)){
                 // It fell there as it changed hands: this game's copy falls too (its own word from now on).
                 if(const auto m=hits->hitActors.find(y.key);m!=hits->hitActors.end())if(const auto v=readVitals(m->second.actor);v&&v->cond==mod::enemies::Up){
@@ -1990,8 +1991,9 @@ namespace mod_runtime {
             {const bool flagsAble=mod::authority::ableOfFlags(cache.local.flags),own=ownAble();
              if(own!=flagsAble)steer->ableTailUntil=now+1500;   // what the flags do not say (a lab override, loading): said, and for a while after it ends
              if(own!=flagsAble||now<steer->ableTailUntil)pl.able=own?1:0;}
+            if(config.groupBtHunts)if(const auto snap=hunterSnapshot())if(const auto at=anchorNow();at.pose.available)if(const auto s=mod::hunts::own(*snap,at.pose.position))pl.hunt=mod::hunts::encode(*s);
             poseSay(pl,now);
-            if(!pl.anim.empty()||!pl.hits.empty()||!pl.acks.empty()||!pl.says.empty()||pl.able>=0||!pl.poses.empty()){std::vector<uint8_t> payload;
+            if(!pl.anim.empty()||!pl.hits.empty()||!pl.acks.empty()||!pl.says.empty()||pl.able>=0||!pl.poses.empty()||!pl.hunt.empty()){std::vector<uint8_t> payload;
                 try{payload=mod::enemyact::encodeAct(pl);}catch(const std::exception& x){note((std::string("ENEMYANIM not said: ")+x.what()+"\n").c_str());}
                 if(!payload.empty()&&now>=labMuteUntil&&client.act(payload.data(),payload.size(),now))++animState->animSent;}}
         if(config.puppetProbe&&!cargoCommand.empty()&&now>=animState->animDumpAt&&(!animState->animMine.empty()||!animState->animPuppets.empty())){animState->animDumpAt=now+200;

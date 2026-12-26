@@ -41,12 +41,17 @@ constexpr int TarCapacity=10;
 //         StaticMeshInstance and 0x29beb50 appends it to hm+0xc0/+0xd0. The release path 0x29b9660 leaves it in the
 //         list; the component's PrepareForRemoval handler 0x29d1290 swap-removes it, so a row can be seen between a
 //         release and the component's destruction;
-//   +0x2b0 i32 member count; +0x2c0 array of member component pointers.
+//   +0x2b0 i32 member count; +0x2c0 array of member component pointers;
+//   +0x90 f64[3] where its update puts the area (state 0: 0x29e5d50 chases with it once the seconds at +0xd0 are over; state 1: the
+//         player's place, only when he is its target); +0x110 f32 / +0x114 f32 the tar's size and height, +0x120 u8 what the tar does
+//         (0 comes up at hands near him, 1 all of it, 2 goes down); +0x8b8 u32 what it does at all (from the kind): bit 0 it ends when no
+//         gazer of this world hunts, bit 6 it speaks to the player, bit 7 tar, bit 8 rain round it.
 namespace HunterCrowd {
 constexpr uint64_t Vtable=0x3da7f58;   // DSHunterCrowdComponent RTTI vtable; the component itself has a class check
 constexpr uint64_t EntryOffset=0x230,AreaRef=0x48,AreaRefOffset=0x20,State=0x108,Target=0x140,Kind=0x150,
-    Flag=0x151,Outside=0x228,Centre=0x260,Radius=0x278,MaxRadius=0x280,OwnTar=0x288,Members=0x2b0;
+    Flag=0x151,Place=0x90,PlaceHold=0xd0,TarSize=0x110,TarHeight=0x114,TarDoes=0x120,Does=0x8b8,Outside=0x228,Centre=0x260,Radius=0x278,MaxRadius=0x280,OwnTar=0x288,Members=0x2b0;
 constexpr uint32_t TargetActorMask=0x1fe000;
+constexpr uint8_t Hunts=0,Holds=1,Leaves=2;constexpr uint32_t EndsAlone=1,SpeaksToPlayer=1u<<6;
 constexpr uint8_t KindNormal=0,KindBlocker=1,KindGold=2,KindCatcher=3,KindHideo=4,KindMax=KindHideo;
 }
 // One tar record in HunterManager::Tars (stride 0x20): f64 pos[3] +0x00, f32 radius +0x18, f32 height +0x1c.
@@ -55,7 +60,7 @@ constexpr uint64_t Stride=0x20,Pos=0x00,Radius=0x18,Height=0x1c;
 }
 // Hunter manager native functions (pinned in huntertar.cpp).
 namespace HunterNative {
-constexpr uint64_t HuntStart=0x29b8d60,TarRead=0x29be1f0,FoundHandler=0x29c49d0,HunterTick=0x29e1370,
+constexpr uint64_t AreaMake=0x29b9180,HuntStart=0x29b8d60,TarRead=0x29be1f0,FoundHandler=0x29c49d0,HunterTick=0x29e1370,
     AreaReader=0x27ad2f0,TarAddSite=0x29beeb4,CrowdCtorTarget=0x29b44f0,LocoHmLoad=0x280aebb,LocoTarRead=0x280aedd;
 }
 // "DSCatcherJellyfishManager" J (0x120, vtable 0x3e09388, no RTTI).

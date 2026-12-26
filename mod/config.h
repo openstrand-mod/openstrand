@@ -154,6 +154,7 @@ struct Config {
     bool othersSoundApply=false,othersVoiceApply=false;   // the native detours and calls behind them, off until a live run proves them: off, the module only counts what it heard
     bool othersDeathPose=false;  // others_death_pose: collapse -> lying -> disappear/respawn lifecycle for downed players in group play (death_pose.h)
     bool groupEnemies=false;
+    bool groupBtHunts=false;        // group_bt_hunts: the hands and the tar of another player's BT hunt are there in this game too (hunts.h)
     bool groupGazerAuthority=false; // group_gazer_authority: the same for the world's gazers (btworld.h), with group_enemy_authority
     bool groupEnemyAuthority=false; // group_enemy_authority: the world's camp MULEs and Demens react to every Sam, each member run by the game of the Sam it engages (worldmules.h)
     bool enemySeparate=false;   // enemy_separate: a followed MULE copy is put 0.6 m off the local Sam's body (enemysep.h); off until a live measurement says it is needed (the ENEMYSEP log line)

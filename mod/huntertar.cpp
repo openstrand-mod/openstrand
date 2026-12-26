@@ -341,6 +341,7 @@ std::optional<HunterSnapshot> readHunterSnapshot(const discovery::Sampler& s, mo
 #endif
                                 uint64_t areaRef = 0;
                                 bool areaRead = readVal(s, comp + game::HunterCrowd::AreaRef, areaRef);
+                                ci.area = areaRef;
                                 ci.localKnown = areaRead && snap.activeAreaKnown;
                                 ci.local = ci.localKnown && crowdIsLocal(areaRef, snap.activeArea);
                                 complete &= readVal(s, comp + game::HunterCrowd::State, ci.state);
@@ -359,6 +360,7 @@ std::optional<HunterSnapshot> readHunterSnapshot(const discovery::Sampler& s, mo
                                 complete &= readVal(s, comp + game::HunterCrowd::Centre, ci.centre);
                                 complete &= readVal(s, comp + game::HunterCrowd::Radius, ci.radius);
                                 complete &= readVal(s, comp + game::HunterCrowd::Members, ci.members);
+                                complete &= readVal(s, comp + game::HunterCrowd::TarDoes, ci.tarDoes);
                                 complete &= readVal(s, comp + game::HunterCrowd::OwnTar, ci.ownTar);
                                 ci.targetHasActorBits = crowdTargetHasActorBits(ci.target);
                                 ci.targetIsNoActor = ci.target == game::GameActor::NoActor;
