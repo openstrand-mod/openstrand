@@ -127,7 +127,7 @@ std::vector<Finder::Item> Finder::items(const Run& run,uint64_t now) const {
         const bool over=run.is==Run::Is::Over&&last,open=run.is!=Run::Is::Starting&&run.is!=Run::Is::Running;
         if(event_&&now<event_->at){Item i;i.is=Item::Is::Event;v.push_back(i);}
         if(crews_){for(auto& c:crews_->invites){Item i;i.is=Item::Is::Crew;i.crew=&c;v.push_back(i);}for(auto& a:crews_->asks){Item i;i.is=Item::Is::Asks;i.asks=&a;v.push_back(i);}}   // somebody waits for an answer
-        if(open&&!homes_.empty()&&homes_.front().hub){Item i;i.is=Item::Is::Home;i.home=&homes_.front();v.push_back(i);}   // the hub, for whoever has no plan
+        if(open&&!homes_.empty()&&homes_.front().hub&&!(homes_.front().away>=0&&homes_.front().away<HereMetres)){Item i;i.is=Item::Is::Home;i.home=&homes_.front();v.push_back(i);}   // the hub, for whoever has no plan and is not in it
         if(over)if(const auto* n=next()){Item i;i.job=n;v.push_back(i);}   // the quest line goes on
         if(over){v.push_back({Item::Is::Again,last,nullptr,0,nullptr});if(!last->trial&&!liked_.count(last->id))v.push_back({Item::Is::Like,last,nullptr,0,nullptr});}   // what the key said comes next
         if(open&&!build_.empty())for(auto& r:rooms_)v.push_back({Item::Is::Along,nullptr,nullptr,0,&r});   // somebody who waits for others, before what is there all day
@@ -443,7 +443,7 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
             else{k.name="Never mind";k.text="Back to the list.";k.icon=icons::Route;k.tint=Grey;k.verb="Back";}
             c.cards.push_back(k);continue;}
         if(i.is==Item::Is::Home){const auto& h=*i.home;const bool gone=hidden_.count(h.id);
-            k.name=h.name;k.icon=h.hub?icons::Star:icons::House;k.tint=gone?Grey:h.hub?Violet:h.mine?Mint:Green;k.tag=gone?"Hidden":h.mine&&!h.hub?"Yours":h.away<0?"":h.away<100?"Near you":far(h.away);
+            k.name=h.name;k.icon=h.hub?icons::Star:icons::House;k.tint=gone?Grey:h.hub?Violet:h.mine?Mint:Green;k.tag=gone?"Hidden":h.mine&&!h.hub?"Yours":h.away<0?"":h.away<HereMetres?"Near you":far(h.away);
             k.text=h.hub?"Where the people of this server meet.":h.mine?"Your home. It stays here for everyone, also while you are away.":h.by.empty()?std::string("Somebody's home."):"The home of "+h.by+".";if(h.may&&!h.mine&&!h.hub)k.text+=" You may build on it: you are in one crew.";else if(h.mine&&!h.last.empty()&&!h.hub)k.text+=" "+h.last+" changed it last.";else if(h.mine&&h.crew&&!h.hub)k.text+=" Your crew may build on it.";k.text+=" Go back, under Right now, brings you here again.";
             if(!h.hub)k.also={pad_?"X":"Del",h.mine?"change it or take it down":h.may?"change it or hide it":"hide it"};
             k.verb="Go there";c.cards.push_back(k);continue;}

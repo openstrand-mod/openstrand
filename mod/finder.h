@@ -20,6 +20,7 @@ namespace mod::finder {
 std::shared_ptr<const overlay::Plan> planOf(const jobs::Job&);   // its places from above; nullptr when it has none
 constexpr uint64_t AskMs=45000,HelloMs=15000,SayMs=6000,AfterMs=40000,HoldMs=450,LandMs=8000;   // how long an ask is offered, the first hint shown, a line said, what comes next asked after a run, the key held for the list, how long he is in a land before he is told whose it is
 inline std::string linkOf(const std::string& id,const std::string& name={}){const auto n=unicode::slug(name);return "https://openstrand-mod.github.io/openstrand/join/#job="+id+(n.empty()?"":"/"+n);}   // as the launcher's jobLinkOf; the name is for who reads the link
+constexpr double HereMetres=100;   // so near its middle he is in the hub already
 constexpr uint64_t EventAheadMs=45000,EventTurnMs=6000,EventNearMs=300000,EventSoonMs=90000;   // taken to its start so long before; who is next on the list begins it if the one before did not; told so long before, and in its last minute and a half
 constexpr double GoMetres=60;                              // farther from the start than this the key takes him there
 // The job loaded in this game, as the key needs it.

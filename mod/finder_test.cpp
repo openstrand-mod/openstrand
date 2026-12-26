@@ -155,6 +155,7 @@ int main(){
       if(peace){CHECK(g.catalogue(o,2,n).shelf==3&&g.catalogue(o,2,n).shelves[0].count==1);}}}
     // The places that stay in this world: the hub first and offered to whoever has no plan, then his own, then the nearest; what each of them can do.
     {Finder g(7,"F11");Run o;const uint64_t n=1000000;const auto at=[](const char* id,bool hub,bool mine,double away){mod::places::Listed p;p.id=id;p.name=std::string("Place ")+id;p.by="Bea";p.hub=hub;p.mine=mine;p.away=away;return p;};
+     g.homes({at("hub",true,false,40)},{});g.press(o,n);for(auto& c:g.catalogue(o,2,n).cards)CHECK(c.name!="Place hub");g.key(Key::Back,o,n);   // he is in it
      g.homes({at("far",false,false,900),at("near",false,false,50),at("else",false,false,-1),at("mine",false,true,3000),at("hub",true,false,7000)},{});g.press(o,n);
      CHECK(g.catalogue(o,2,n).cards.size()==1&&g.catalogue(o,2,n).cards[0].name=="Place hub");auto a=g.key(Key::Enter,o,n);CHECK(a.home=="hub"&&!g.shown());
      g.press(o,n);for(int k=0;k<6;++k)g.key(Key::PageDown,o,n);auto v=g.catalogue(o,2,n);CHECK(v.shelf==6&&v.shelves[6].count==5&&v.cards.size()==5);
