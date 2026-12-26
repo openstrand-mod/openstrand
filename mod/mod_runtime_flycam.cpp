@@ -926,20 +926,38 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(jobGiven.told||!all||waiting)return;
         jobGiven.told=true;note(("JOBGIVEN "+std::to_string(on)+" of "+std::to_string(all)+" on his back\n").c_str());
         if(on<all)jobSay(on?std::to_string(all-on)+" of your "+std::to_string(all)+" crates do not fit on your back. They lie beside you.":"Your crates lie beside you.");}
-    // The loaded run's own cargo: made at its places once the run is under way (the convoy's host makes it, the others see it as
-    // any case set down), followed, and taken away when the run is over. What Runner is told: jobCargo. Arms and gear: every game makes
-    // its own, which the others never hear of (jobGearSet; the case ledger leaves it out, mod_runtime_cases.cpp).
+    // Where a record is, and whether he has it with him: on his back, or on a vehicle he has driven in this run or a cart, with him beside it.
+    std::optional<mod::jobcrates::Place> Runtime::jobCrateAt(const mod::cargo::Record& r,bool onBack,const std::array<double,3>& me){
+        using mod::jobcrates::Place;const auto far=[](const std::array<double,3>& a,const std::array<double,3>& b){return std::hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);};
+        const auto on=[&](const std::array<double,3>& at){return Place{at,far(at,me)<=mod::jobcrates::BesideMetres};};
+        if(onBack)return Place{me,true};
+        if(mod::cargo::location(r)==mod::cargo::InWorld)return Place{r.position,false};
+        if(r.carrier==mod::vehicleload::TruckCarrier||r.carrier==mod::vehicleload::BikeCarrier){if(const auto i=jobRides.find(r.carrierId);i!=jobRides.end())return on(i->second.at);}
+        else if(r.carrier==mod::vehicleload::CartCarrier)for(auto& c:mod::vehicleload::readCarriers(*sampler,sampler->base))if(c.id==r.carrierId&&c.type==r.carrier&&c.placed)return on(c.at);
+        return Place{r.position,false};}
+    // The vehicle he drives now is one of this run's, by its carrier; those he got off are where they were left, or where somebody has taken them.
+    void Runtime::jobRidesNow(){
+        if(!localVehicle.riding)jobRiding=0;
+        else if(localVehicle.entity&&localVehicle.entity!=jobRiding){jobRiding=localVehicle.entity;
+            if(const auto c=mod::vehicleload::ridden(mod::vehicleload::Dest::Vehicle,mod::vehicleload::entityCarriers(*sampler,localVehicle.entity),mod::vehicleload::readCarriers(*sampler,sampler->base)))jobRides[c->id]={localVehicle.entity,localVehicle.position};}
+        for(auto& [id,r]:jobRides){std::array<double,3> at{};
+            if(localVehicle.riding&&localVehicle.entity==r.entity)r.at=localVehicle.position;
+            else if(sampler->read(r.entity+mod::game::Entity::Position,at.data(),24)&&std::isfinite(at[0]+at[1]+at[2])&&std::hypot(at[0]-r.at[0],at[1]-r.at[1],at[2]-r.at[2])<=50)r.at=at;}}   // (what is not where it was a moment ago is no longer that vehicle)
+    // The loaded run's own cargo: made at its places once the run is under way, followed, and taken away when the run is over. Everybody in the run shares it, by its
+    // number (jobcrates.h: which game makes which crate, and what the runner is told: jobCargo). Arms and gear: every game makes its own, which the others never hear of
+    // (jobGearSet; the case ledger leaves it out, mod_runtime_cases.cpp).
     void Runtime::tickJobCargo(uint64_t now){
         if(now<jobCargoAt+500||!sampler)return;
         jobCargoAt=now;
-        const mod::jobs::Job* job=nullptr;bool host=true,alone=true,draft=false;uint64_t run=0;
+        using mod::jobcrates::Books;
+        const mod::jobs::Job* job=nullptr;bool began=true,shared=false,draft=false;uint64_t run=0;   // began: he started this run; shared: somebody else is in it, or may be
         const auto any=[](const mod::jobs::Job& j){return mod::jobs::ownCargo(j)||mod::jobs::gearOf(j)||mod::jobs::givenOf(j);};bool settled=true;   // settled: he stands where he begins (a side goes to its base first)
         if(jobGlue&&jobGlue->runner()){using S=mod::jobs::State;const auto& r=*jobGlue->runner();const auto st=r.state();
             if((st==S::Held||st==S::Running||st==S::Suspended)&&any(r.job())){job=&r.job();settled=!r.sides()||(st!=S::Held&&r.elapsed()>2500);}
-            run=jobGlue->serial();host=jobGlue->mayHost();alone=r.team()==0;}
-        if(!job&&flyShowsAll()&&any(editor->draft())){job=&editor->draft();draft=host=alone=true;run=0;}   // looked at while it is built
-        if(job&&run!=jobCargoRun){if(jobCargoSet.idle()&&jobGearSet.idle()){jobCargoRun=run;jobCargoShared=false;}else job=nullptr;}   // the last run's goes first
-        if(job&&!draft&&host&&jobGlue->runner()->others())jobCargoShared=true;   // somebody plays along: the case ledger has them for everyone in this run (mod_runtime_cases.cpp)
+            run=jobGlue->serial();began=jobGlue->mayHost()&&!r.isLate();shared=!began||r.others();}
+        if(!job&&flyShowsAll()&&any(editor->draft())){job=&editor->draft();draft=began=true;shared=false;run=0;}   // looked at while it is built
+        if(job&&run!=jobCargoRun){if(jobCargoSet.idle()&&jobGearSet.idle()){jobCargoRun=run;jobCargoShared=false;jobCrates.clear();jobRides.clear();jobRiding=0;}else job=nullptr;}   // the last run's goes first
+        if(job&&shared)jobCargoShared=true;   // the case ledger has them for everyone in this run (mod_runtime_cases.cpp)
         if(!job||draft)jobCargo.reset();
         if(!job||draft)jobGiven.on=false;
         if((!job&&jobCargoSet.idle()&&jobGearSet.idle())||(!inWorldNow()&&!flyEditing))return;
@@ -951,8 +969,10 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(table.empty()||!carried)return;
         std::vector<mod::cargoset::Want> wants,gear;
         const auto held=draft&&editor->dragging()?editor->selected():std::vector<std::string>();   // away until it is let go
-        if(job)for(auto& o:job->objects)if(const auto* k=mod::cargokinds::find(o.cargo);k&&std::find(held.begin(),held.end(),o.id)==held.end()){const auto& p=o.spawn.at;
-            if(!k->own()){wants.push_back({o.id,k->hash,{p.x,p.z,p.y}});continue;}
+        unsigned number=0;   // of a crate, among all of the job's: the same in every game
+        if(job)for(auto& o:job->objects)if(const auto* k=mod::cargokinds::find(o.cargo)){const auto& p=o.spawn.at;number+=!k->own();
+            if(std::find(held.begin(),held.end(),o.id)!=held.end())continue;
+            if(!k->own()){wants.push_back({o.id,k->hash,{p.x,p.z,p.y}});if(!draft)wants.back().number=number;continue;}
             const unsigned n=std::max(1u,o.spawn.count);const double round=n>1?.45+.16*n:0;   // several lie in a ring
             for(unsigned i=0;i<n;++i){const double a=6.28318530718*i/n;gear.push_back({i?o.id+"#"+std::to_string(i+1):o.id,k->hash,{p.x+std::sin(a)*round,p.z+std::cos(a)*round,p.y},o.back});}}
         const bool given=job&&!draft&&mod::jobs::givenOf(*job);
@@ -971,24 +991,24 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             if(gone&&job)jobSay("One of your crates is gone. Another one lies where you began.");
             if(given){jobGivenOn(step.pieces,manager,anchor.entity,now);for(auto& p:step.pieces)if(p.id[0]=='+')pieces.push_back({point(p.at),p.there,p.carried,true});}}
         if(wants.empty()&&jobCargoSet.idle()){if(given)jobCargo=pieces;return;}
-        if(!host){   // the host's pieces have records of their own here: told by their kind
-            std::map<uint32_t,unsigned> have;for(auto& c:*carried)have[c.hash]+=!jobGearSet.has(c.index,c.hash,{1e9,1e9,0});   // (none of his own)
-            for(auto& w:wants){auto& n=have[w.hash];const bool with=n>0;if(with)--n;pieces.push_back({point(with?anchor.pose.position:w.at),with,with,false});}
-            jobCargo=pieces;return;}
+        const auto books=!jobCargoShared||!caseCore||!caseCore->sharing()?Books::Own:caseCore->runKnown()?Books::Known:Books::Asked;
+        const auto ledger=books==Books::Known?caseCore->crates():mod::jobcrates::Ledger{};
+        if(job&&!draft){std::vector<mod::jobcrates::Other> others;for(auto& [id,at]:jobGlue->runner()->beside())others.push_back({id,{at.x,at.z,at.y}});
+            jobCrates.turns(books,began,wants,ledger,eye,others,jobGlue->host(),now);jobRidesNow();}
         const auto step=jobCargoSet.step(wants,job!=nullptr,seen,eye,now);
         for(auto i:step.remove){cargoDelete(i);note(("JOBCARGO record "+std::to_string(i)+" taken away\n").c_str());}
         for(auto& w:step.make){create(w);note(("JOBCARGO "+w.id+" asked for\n").c_str());}
+        for(auto& f:step.lift)for(auto& r:table)if(r.index==f.index){const bool up=moveCargo(r.index,r.slot,{f.at[0],f.at[1],jobGround(f.at)+0.3});note(("JOBCARGO "+f.id+" fell through the ground: "+(up?"back at its place":"cannot be put back")+"\n").c_str());}
         // Where each lies: when it comes, and again when it has come to rest somewhere else.
         for(auto& f:step.pieces)if(f.there&&!f.carried){auto& l=jobCargoLies[f.id];const double moved=std::hypot(f.at[0]-l.said[0],f.at[1]-l.said[1],f.at[2]-l.said[2]),still=std::hypot(f.at[0]-l.last[0],f.at[1]-l.last[1],f.at[2]-l.last[2]);l.last=f.at;
             if(moved>0.3&&still<0.05){l.said=f.at;char b[160];std::snprintf(b,sizeof b,"JOBCARGO %s lies at %.2f %.2f %.2f\n",f.id.c_str(),f.at[0],f.at[1],f.at[2]);note(b);}}
         for(auto& id:step.lost)note(("JOBCARGO "+id+" is lost\n").c_str());
         if(!job||draft)return;
-        // In a convoy only what someone carries counts: a set-down piece would be counted by everyone who sees it.
-        unsigned there=0,mine=0;for(auto& p:step.pieces){there+=p.there;mine+=p.carried;pieces.push_back({point(p.at),p.there&&(alone||p.carried),p.carried,false});}
-        // One that somebody else had in his hands is another record here once it is set down (the first one went with him): what he carries of that kind counts.
-        if(!alone){std::map<uint32_t,unsigned> have;for(auto& c:*carried)if(!jobCargoSet.has(c.index,c.hash,anchor.pose.position)&&!jobGearSet.has(c.index,c.hash,{1e9,1e9,0}))++have[c.hash];   // (none of his own)
-            for(auto& w:wants)if(std::none_of(step.pieces.begin(),step.pieces.end(),[&](const mod::cargoset::Piece& p){return p.id==w.id;}))if(auto& n=have[w.hash]){--n;++mine;pieces.push_back({point(anchor.pose.position),true,true,false});}}
-        const std::string line="JOBCARGO "+std::to_string(there)+" of "+std::to_string(wants.size())+" there, "+std::to_string(mine)+" carried\n";
+        const auto crates=jobCrates.pieces(books,wants,step.pieces,ledger,[&](uint32_t index,uint64_t handle)->std::optional<mod::jobcrates::Place>{
+            for(auto& r:table)if(handle?r.slot==handle:r.index==index)return jobCrateAt(r,with.count(r.index)>0,anchor.pose.position);
+            return std::nullopt;});
+        unsigned there=0,mine=0,theirs=0;for(auto& p:crates){there+=p.there&&!p.others;mine+=p.carried;theirs+=p.others;pieces.push_back(p);}
+        const std::string line="JOBCARGO "+std::to_string(there)+" of "+std::to_string(wants.size())+" there, "+std::to_string(mine)+" carried"+(theirs?", "+std::to_string(theirs)+" with others":std::string())+"\n";
         if(line!=jobCargoLine){jobCargoLine=line;note(line.c_str());}
         jobCargo=pieces;
     }

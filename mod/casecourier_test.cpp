@@ -84,13 +84,27 @@ static void runIsNamed(){
     for(int i=0;i<20;++i){c.inRun(4000000000u);sleepMs(10);}CHECK(c.read()==2);                 // the same again: nothing to say
     c.inRun(0);CHECK(until([&]{return c.read()==3;},1000)&&has(2,"&job=0"));
 }
+// Another run is read whole: its crates may lie anywhere, and none of them has changed since the last read. Whoever began it says when. The same
+// job begun again has the same number: what is read says which run of this game's it was read for.
+static void anotherRunReadsWhole(){
+    std::vector<std::string> qs;std::vector<FeedRead> got;std::mutex m;
+    Courier c([&](const std::string& q){std::lock_guard<std::mutex> g(m);qs.push_back(q);return Result{200,Feed3000};},[](const std::string&){return Result{200,"{}"};},[](const std::string&){});
+    auto reads=[&](size_t n){const bool ok=until([&]{return c.read()==n;},1000);for(auto& f:c.feeds())got.push_back(std::move(f));return ok;};
+    c.place(226,0,0);CHECK(reads(1));c.readNow();CHECK(reads(2));
+    c.inRun(7,1766712345678,4);CHECK(reads(3));c.readNow();CHECK(reads(4));
+    c.inRun(7,1766712345999,5);CHECK(reads(5));c.inRun(9,0,6);CHECK(reads(6));c.inRun(0,0,0);CHECK(reads(7));
+    std::lock_guard<std::mutex> g(m);const auto whole=[&](size_t i){return qs[i].rfind("?since=0&",0)==0;};const auto ends=[&](size_t i,const std::string& w){return qs[i].size()>w.size()&&!qs[i].compare(qs[i].size()-w.size(),w.size(),w);};
+    CHECK(qs.size()==7&&whole(0)&&!whole(1)&&whole(2)&&!whole(3)&&whole(4)&&whole(5)&&whole(6));
+    CHECK(ends(1,"&job=0")&&ends(2,"&job=7&start=1766712345678")&&ends(3,"&job=7&start=1766712345678")&&ends(4,"&job=7&start=1766712345999")&&ends(5,"&job=9")&&ends(6,"&job=0"));
+    CHECK(got.size()==7&&got[1].feed.turn==0&&got[2].feed.turn==4&&got[3].feed.turn==4&&got[4].feed.turn==5&&got[5].feed.turn==6&&got[6].feed.turn==0);
+}
 static void policyOff(){
     Courier c([](const std::string&){return Result{403,"{}"};},[](const std::string&){return Result{};},[](const std::string&){});
     c.place(1,0,0);std::vector<FeedRead> feeds;
     CHECK(until([&]{auto next=c.feeds();feeds.insert(feeds.end(),next.begin(),next.end());return !feeds.empty();},1000));
     CHECK(feeds.size()==1&&feeds[0].status==403&&feeds[0].feed.read&&!feeds[0].feed.on&&!feeds[0].feed.worldOn);
 }
-int main(){policyOff();runIsNamed();
+int main(){policyOff();runIsNamed();anotherRunReadsWhole();
     pokeReadsAtOnce();pokesAreSpaced();neverBlocks();requestsFirst();farMoveReadsWhole();
     if(failures)return 1;
     std::puts("casecourier tests passed");return 0;

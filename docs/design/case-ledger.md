@@ -238,13 +238,20 @@ Mapping a record to its case:
 
 ## A job's crates
 
-What a job wants delivered (`objects` with cargo) is made by one game, the one that started the run, and the others in it
-get it as cases. These belong to the run, not to the world:
+What a job wants delivered (`objects` with cargo) belongs to the run, not to the world. Everybody in the run has the same
+crates, whichever game made them:
 
 - **Every game says which run it is in**, with each read of the feed (`job=N`, 0 for none) and with each `hello`. The number
   is `jobs::Runner::team`: from who started it and from the job's digest.
-- **`make` names the run.** The maker says a crate as soon as it lies still, wherever it lies: the others see it before
-  anybody has been near it. The crates of a draft and of a job somebody plays alone are nobody else's and are never said.
+- **Every crate has a number**: which of the job's crates it is, from 1, the same in every game. `make` names the run and the
+  number, and there is one crate for each of them: whoever makes it second is given the first one's, and one that is gone for
+  good is not made again (`409 crate-gone`). Each read says which have been made so far (`made`).
+- **Whoever is near makes it** (`mod/jobcrates.h`). The ground is there, and a crate can lie on it, within 300 m of a porter.
+  Many are near as a run begins, so they take turns: whoever began it makes a crate at once, anybody else 3 s after they came
+  near, or 15 s as long as whoever began it is near too, or somebody nearer. Until the server has said which crates of the run
+  have been made, only the game of whoever began it makes any. A crate that falls through the ground is put back, not made anew.
+- **`make` says a crate as soon as it lies still**, wherever it lies: the others see it before anybody has been near it. The
+  crates of a draft and of a job somebody plays alone are nobody else's and are never said. With the first one who joins in they are.
 - **Only the games in that run show them.** Nobody else on the server has them in the way, and nobody takes one by accident.
 - **They are there for as long as anybody is in the run**, also when whoever made them is out of it first (a race). Who
   leaves it with one on their back leaves it where they stood, for those who go on. With the last one out all of them are
@@ -253,11 +260,18 @@ get it as cases. These belong to the run, not to the world:
   in the run, and is theirs again if they are heard of before anybody took it. After 10 minutes (`JobOverSeconds`) they are
   out of the run. Reads that fail are a minute apart at most, and after a restart of the server everyone has those 10 minutes
   to name their run again.
-- **The same job once more** by the same player has the same number. What they left in the earlier run, while others were
-  still in it, is gone when the new one begins.
+- **The same job once more** by the same player has the same number. Whoever begins a run says when (`start`), so the server
+  knows it from the one before: what was left of that one is gone when the new one begins. Who comes back into a run they began
+  says no `start`, and finds everything where it was.
+- **Each counts once**, for the whole convoy and by its number, wherever it was set down or driven to in the zone, whoever
+  brought it (`jobs::Runner::counts`, the event `brought`). In a race, and where everybody has crates of their own to bring, only what
+  somebody has had themselves counts for them. The way on leads past those already brought and those somebody else has.
+- **Without the ledger** (`cargo=off`, or a server of one's own with nobody else in it) every game makes all of them for itself. They
+  count by their number all the same, so nobody has to bring what somebody else has brought.
 - **`hello` never matches a crate of a run the caller is not in.** What their save has on their back may be their own.
 
-Tests: `world/cases_test.cpp`, `mod/caseledger_test.cpp` (`jobCrates`); two games: `jobmatch_smoke.py`, part `crates`.
+Tests: `world/cases_test.cpp`, `mod/caseledger_test.cpp` (`jobCrates`), `mod/jobcrates_test.cpp` (who makes which, what counts for
+whom), `mod/jobs_test.cpp` (`numberedCrates`); two games: `jobmatch_smoke.py`, part `crates`.
 
 ## Story units in the ledger
 

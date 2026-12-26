@@ -31,12 +31,15 @@ struct Case {
     int64_t until=0, changed=0, delivered=0;
     int unit=-1; uint8_t flags=0, type=0; std::string by;   // a story unit (id u<mission>.<unit>): its tag, who delivered it and when
     uint32_t job=0;          // a job's own crate: the run it belongs to (jobs::Runner::team); only the games in that run show it
+    uint32_t crate=0;        // which of the job's crates it is, from 1 (0: not said)
 };
 // The read feed (GET /coop/cases): the cases changed since the last version, and the ids that left it.
 struct MuleRound {std::string uuid;uint32_t next=0;uint64_t waitMs=0;uint32_t item=0;float amount=0;};
 struct Feed { bool read=false, on=true, full=false, more=false; std::string version, me; uint64_t waitMs=3000;   // me: the caller's own account (the server says it in every read)
               bool worldOn=true, worldSetKnown=false; std::set<std::string> worldSet, retired;
-              std::vector<Case> cases; std::vector<std::string> removed; std::vector<MuleRound> mules; };
+              std::vector<Case> cases; std::vector<std::string> removed; std::vector<MuleRound> mules;
+              bool runSaid=false; uint32_t run=0; std::set<uint32_t> made;   // the run of a job the read named, and which of its crates have been made (the lost ones too)
+              uint64_t turn=0; };                                            // the courier's: which run of this game's that was (Tick::turn), as the same job started again has the same number
 Feed parseFeed(const std::string& body);
 // Case-operation POSTs: 200 with the case after the operation, 409 {"code":"moved"} with the case as it is.
 // Fix replies carry round metadata in `mule` instead of a case; Core::reply applies them separately.
@@ -69,6 +72,7 @@ struct Request {
     std::vector<LifeOf> lives; std::vector<Held> held;  // life batch; hello
     std::string prefer, answer;                         // hello: the player's standing joiner_cargo answer; the player's answer to the question (host, order, merge, timeout)
     uint32_t job=0;                                     // make: a job's own crate, of this run; hello: the run he is in (0: none)
+    uint32_t crate=0; int64_t start=0;                  // make: which of the job's crates it is; make, hello: when this player began that run (0: somebody else did)
     std::string origin, generation;                     // hello: "host-save" and the id of the host save this game was started from (the launcher says it), else empty
 };
 std::string body(const Request&);                       // the JSON the server takes
@@ -181,7 +185,9 @@ struct Tick {
     std::vector<PostAt> posts;          // the MULE posts standing in this game
     std::vector<std::array<double,3>> others;   // the other players' porters in this game, where known
     uint32_t run=0;                     // the run of a job he is in now (0: none): its crates are shown here, no other run's
-    std::set<uint64_t> crates;          // the records that are that run's own crates, made by this game for everyone in it
+    int64_t start=0; uint64_t turn=0;   // when he began it (unix ms; 0: somebody else did); which run of this game's it is
+    std::map<uint64_t,uint32_t> crates; // the records that are that run's own crates, made by this game for everyone in it, and the number of each
+    std::set<uint32_t> coming;          // the crates this game has asked its game for, which no record shows yet
 };
 
 class Core {
@@ -229,6 +235,12 @@ public:
     void answer(const std::string& choice){if(question_.active&&answerWanted_.empty())answerWanted_=choice;}
     bool mirror(uint64_t slot) const;
     size_t mapped() const;
+    // The crates of the run he is in, by their number, as the ledger has them: lying somewhere, with him (on his back, his vehicle, his
+    // cart, in his locker), with somebody else, with a MULE, or gone for good. One not listed has not been made yet; `slot`: its record here.
+    struct CrateNow { enum Is : uint8_t { Lies, Mine, Others, Mule, Gone } is=Lies; std::array<double,3> at{}; uint64_t slot=0; std::string id; };
+    std::map<uint32_t,CrateNow> crates() const;
+    bool sharing() const {return on_;}   // false: the server says cargo is not shared there
+    bool runKnown() const {return run_&&madeRun_==run_&&madeTurn_==turn_&&!caseSnapshotPending_;}   // the server has said which crates of this run have been made
     const Config& config() const {return cfg_;}
 private:
     struct Local {
@@ -273,7 +285,11 @@ private:
     std::map<uint64_t,Pending> pending_; uint64_t nextTag_=1, nextRef_=1;
     Output out_; uint64_t now_=0; std::string me_; std::array<double,3> porter_{}; bool porterKnown_=false; int64_t area_=0;
     std::vector<Tick::MuleAt> mulesRun_; std::vector<Tick::PostAt> posts_; std::vector<std::array<double,3>> others_;
-    uint32_t run_=0; std::set<uint64_t> crates_;
+    uint32_t run_=0,madeRun_=0; int64_t start_=0; uint64_t turn_=0,madeTurn_=0; std::map<uint64_t,uint32_t> crates_; std::set<uint32_t> coming_,made_;
+    uint32_t crateOf(uint64_t slot) const {const auto i=crates_.find(slot);return i==crates_.end()?0:i->second;}
+    const Entry* crateCase(uint32_t number) const;
+    bool isThat(const Local&,const Case&) const;
+    void crateMake(Request&,uint64_t slot) const;
 #ifndef MUTANT_CASELEDGER_RUN_ANYONES
     bool otherRun(const Case& c) const {return c.job&&c.job!=run_;}   // of a run he is not in, or not any more
 #else

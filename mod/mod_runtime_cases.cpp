@@ -167,6 +167,15 @@ namespace mod_runtime {
             if(caseLog("poke",now,10000))note(("CASES poke sent ("+std::to_string(casePokesSent)+" so far, "+std::to_string(casePokesGot)+" heard)\n").c_str());}
         else if(!crowd->client().online())cases->casePokePending=false;   // alone on the server: nobody to tell
     }
+    bool Runtime::moveCargo(uint32_t index,uint64_t handle,const std::array<double,3>& at){
+        // The game's placing call (2cb2e00, research H7b): place and entity together; the case keeps its rotation.
+        if(!cargoPlace||!sampler||index>=mod::cargo::MaxRecords)return false;
+        uint64_t manager=0,vtable=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager||!sampler->read(manager,&vtable,8)||vtable!=cargoManagerVtable)return false;
+        uint8_t head[0x78]{};if(!mod::cargo::readRecordField(*sampler,manager,index,0,head,sizeof head))return false;
+        uint64_t is=0,item=0;std::memcpy(&is,head+mod::game::DSBaggage2::Handle,8);std::memcpy(&item,head+mod::game::DSBaggage2::Item,8);
+        if(is!=handle||!item||head[mod::game::DSBaggage2::Where]!=mod::cargo::InWorld)return false;
+        mod::puppet::Transform t;t.position=at;std::memcpy(t.rotation.data(),head+mod::game::DSBaggage2::Rotation,36);
+        cargoPlace(manager+mod::game::DSBaggage2Manager::Records+mod::game::DSBaggage2Manager::RecordStride*index,t);return true;}
     void Runtime::tickCaseLedger(uint64_t now){
         using namespace mod::caseledger;
         if(!config.caseLedger||config.strandToken.empty()||config.onlineServer.empty()||!sampler)return;
@@ -216,15 +225,7 @@ namespace mod_runtime {
                 return false;
 #endif
             };
-            cases->caseMove=[this](uint32_t index,uint64_t slot,const std::array<double,3>& at){
-                // The game's placing call (2cb2e00, research H7b): place and entity together; the case keeps its rotation.
-                if(!cargoPlace||index>=mod::cargo::MaxRecords)return false;
-                uint64_t manager=0,vtable=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager||!sampler->read(manager,&vtable,8)||vtable!=cargoManagerVtable)return false;
-                uint8_t head[0x78]{};if(!mod::cargo::readRecordField(*sampler,manager,index,0,head,sizeof head))return false;
-                uint64_t handle=0,item=0;std::memcpy(&handle,head+mod::game::DSBaggage2::Handle,8);std::memcpy(&item,head+mod::game::DSBaggage2::Item,8);
-                if(handle!=slot||!item||head[mod::game::DSBaggage2::Where]!=mod::cargo::InWorld)return false;
-                mod::puppet::Transform t;t.position=at;std::memcpy(t.rotation.data(),head+mod::game::DSBaggage2::Rotation,36);
-                cargoPlace(manager+mod::game::DSBaggage2Manager::Records+mod::game::DSBaggage2Manager::RecordStride*index,t);return true;};
+            cases->caseMove=[this](uint32_t index,uint64_t slot,const std::array<double,3>& at){return moveCargo(index,slot,at);};
             // Into a MULE post with the game's own calls (worldpost::place): the remove and add of `wcargo take`, bound only when their
             // first bytes are the pinned image's.
             cases->caseIntoPost=[this](uint32_t index,uint64_t handle,const std::string& carrier)->std::string{
@@ -297,7 +298,12 @@ namespace mod_runtime {
             note(("CASES on: cargo is shared through the server's case ledger"+std::string(config.shareWorldCargo?"; generated lost cargo is shared too (share_world_cargo)":"")+"\n").c_str());
         }
         const uint32_t caseRun=[&]{using S=mod::jobs::State;const auto* r=jobGlue?jobGlue->runner():nullptr;return r&&(r->state()==S::Held||r->state()==S::Running||r->state()==S::Suspended)?r->team():0;}();
-        caseCourier->inRun(caseRun);   // the run of a job he is in: whose crates his game shows, and the server keeps while anyone is in it
+        // The run of a job he is in: whose crates his game shows, and the server keeps while anyone is in it. When it began is for whoever began it to say: the same job
+        // started again has the same number, and crates of its own.
+        const uint64_t caseTurn=caseRun?jobGlue->serial():0;int64_t caseStart=0;
+        if(caseRun&&jobBegan.first!=caseTurn)jobBegan={caseTurn,std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count()};
+        if(caseRun&&jobGlue->mayHost()&&!jobGlue->runner()->isLate())caseStart=jobBegan.second;
+        caseCourier->inRun(caseRun,caseStart,caseTurn);
         // The answers and feeds that came in since the last tick, whatever the game is doing.
         for(auto& a:caseCourier->answers()){
             auto sent=cases->caseSent.find(a.tag);CaseState::CaseSent what;if(sent!=cases->caseSent.end()){what=sent->second;cases->caseSent.erase(sent);}
@@ -400,7 +406,8 @@ namespace mod_runtime {
 #ifndef MOD_FAKE_NETWORK
         if(in.records.empty())return;
 #endif
-        in.run=caseRun;if(jobCargoShared)for(auto& r:in.records)if(jobCargoSet.has(r.index,r.hash,r.position))in.crates.insert(r.slot);
+        in.run=caseRun;in.start=caseStart;in.turn=caseTurn;
+        if(jobCargoShared){in.coming=jobCargoSet.coming();for(auto& r:in.records)if(const auto* crate=jobCargoSet.of(r.index,r.hash,r.position))in.crates[r.slot]=crate->number;}
         for(auto& r:in.records)r.position=swapAxes(r.position);
 #ifdef MOD_FAKE_NETWORK
         in.missions=fakeMissions;

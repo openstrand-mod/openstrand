@@ -39,6 +39,12 @@ int main(){
      l.pop_back();a=g.step(w3,true,l,{400,0,0},61000);CHECK(a.lost==std::vector<std::string>{"+2"}&&a.make.empty()&&a.pieces.size()==1);
      a=g.step(w3,true,l,{200,0,0},66000);CHECK(a.make.size()==1&&a.make[0].id=="+2"&&a.make[0].at[0]==11&&a.pieces.size()==2&&!a.pieces[1].there);
      l.push_back({9,7,true,false,{11,0,0}});a=g.step(w3,true,l,{200,0,0},66500);CHECK(a.pieces[1].there&&a.pieces[1].index==9);a=g.step({},false,l,{200,0,0},67000);CHECK(a.remove==std::vector<uint32_t>({3,9})&&g.idle());}
+    // The crates of a run that everybody in it knows by their number: none is made while it has to wait; one that fell through the ground is put back, not made anew.
+    {Set g;std::vector<Want> c{{"o1",7,{10,0,100}},{"o2",7,{20,0,100}}};c[0].number=1;c[1].number=2;c[1].wait=true;a=g.step(c,true,{},{0,0,100},0);
+     CHECK(a.make.size()==1&&a.make[0].number==1&&a.pieces.size()==2&&!a.pieces[1].there&&a.pieces[1].number==2&&g.coming()==std::set<unsigned>{1}&&g.of(3,7,{10,1,100})&&g.of(3,7,{10,1,100})->number==1&&!g.of(3,7,{20,0,100}));
+     std::vector<Seen> l{{3,7,true,false,{10,0,99}}};a=g.step(c,true,l,{0,0,100},500);CHECK(a.pieces[0].there&&a.pieces[0].number==1&&g.coming().empty()&&a.make.empty()&&g.of(3,7,{500,0,0})->number==1);
+     l[0].at[2]=20;a=g.step(c,true,l,{0,0,100},1000);CHECK(a.remove.empty()&&a.make.empty()&&a.lift.size()==1&&a.lift[0].index==3&&a.lift[0].at==c[0].at);l[0].at[2]=100;a=g.step(c,true,l,{0,0,100},1500);CHECK(a.lift.empty()&&a.pieces[0].there);
+     c[1].wait=false;a=g.step(c,true,l,{0,0,100},2000);CHECK(a.make.size()==1&&a.make[0].number==2);c[1].wait=true;l.push_back({4,7,true,false,{20,0,100}});a=g.step(c,true,l,{0,0,100},2500);CHECK(a.pieces[1].there&&a.pieces[1].number==2);}   // asked for before it had to wait
     {std::vector<std::array<double,3>> p;for(unsigned i=0;i<40;++i)p.push_back(around({100,50,7},1,i));bool apart=true;
      for(size_t i=0;i<p.size();++i){const double r=std::hypot(p[i][0]-100,p[i][1]-50);apart&=r>1.3&&r<MatchMetres&&p[i][2]==7;for(size_t k=0;k<i;++k)apart&=std::hypot(p[i][0]-p[k][0],p[i][1]-p[k][1])>.85;}
      CHECK(apart&&std::fabs(std::atan2(p[0][0]-100,p[0][1]-50)-1)<1e-6);}

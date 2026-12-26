@@ -21,8 +21,8 @@ void Courier::place(int64_t area,double x,double z){
     const bool first=!placed_;placed_=true;area_=area;x_=x;z_=z;
     if(first)wake_.notify_all();
 }
-void Courier::inRun(uint32_t run){
-    {std::lock_guard<std::mutex> g(lock_);if(run_==run)return;run_=run;
+void Courier::inRun(uint32_t run,int64_t start,uint64_t turn){
+    {std::lock_guard<std::mutex> g(lock_);if(run_==run&&start_==start&&turn_==turn)return;run_=run;start_=start;turn_=turn;
 #ifndef MUTANT_CASECOURIER_RUN_LATER
      poked_=true;
 #endif
@@ -40,7 +40,7 @@ void Courier::readNow(){
 std::vector<Answered> Courier::answers(){std::lock_guard<std::mutex> g(lock_);std::vector<Answered> out;out.swap(answered_);return out;}
 std::vector<FeedRead> Courier::feeds(){std::lock_guard<std::mutex> g(lock_);std::vector<FeedRead> out;out.swap(feeds_);return out;}
 void Courier::run(){
-    unsigned failures=0;std::string since;int64_t readArea=-1;double readX=0,readZ=0;
+    unsigned failures=0;std::string since;int64_t readArea=-1;double readX=0,readZ=0;uint32_t readRun=0;uint64_t readTurn=0;
     auto next=std::chrono::steady_clock::now(),lastRead=next-std::chrono::milliseconds(ReadNowGapMs);
     std::unique_lock<std::mutex> g(lock_);
     while(!stop_){
@@ -60,9 +60,13 @@ void Courier::run(){
 #endif
         if(placed_&&(pokedNow||std::chrono::steady_clock::now()>=next)){
             if(pokedNow)pokedReads_.fetch_add(1,std::memory_order_relaxed);
-            poked_=false;const int64_t area=area_;const double x=x_,z=z_;const uint32_t run=run_;
+            poked_=false;const int64_t area=area_;const double x=x_,z=z_;const uint32_t run=run_;const int64_t start=start_;const uint64_t turn=turn_;
             g.unlock();
             if(area!=readArea){since.clear();readArea=area;}   // another area: read it whole
+#ifndef MUTANT_CASECOURIER_RUN_NOT_WHOLE
+            if(run!=readRun||turn!=readTurn)since.clear();   // another run: its crates may lie far away, and none of them has changed since the last read
+#endif
+            readRun=run;readTurn=turn;
             // Far from the centre of the last whole read: read it whole again. The feed sends a change outside the radius as
             // `removed` and never again, so a case that changed while this porter was far (a friend's hand-in at the
             // destination he is walking to, a case set down there) would stay unknown when he gets there (live st9:
@@ -72,8 +76,10 @@ void Courier::run(){
 #endif
             std::ostringstream query;query.precision(9);
             query<<"?since="<<(since.empty()?"0":since)<<"&area="<<area<<"&x="<<x<<"&z="<<z<<"&r="<<FeedRadius<<"&job="<<run;
+            if(run&&start)query<<"&start="<<start;
             Result r;try{r=get_(query.str());}catch(const std::exception&){r=Result{};}
             Feed f;if(r.status==200)f=parseFeed(r.body);
+            f.turn=turn;
 #ifndef MUTANT_CASECOURIER_OFF_IGNORED
             // A policy refusal disables cached world suppression too, even while no valid case feed is available.
             if(r.status==403){f.read=true;f.on=false;f.worldOn=false;f.version=since;}

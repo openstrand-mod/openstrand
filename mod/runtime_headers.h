@@ -147,6 +147,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "welcome.h"
 #include "arrivals.h"
 #include "cargoset.h"
+#include "jobcrates.h"
 #include "creator.h"
 #include "chat.h"
 #include "colours.h"

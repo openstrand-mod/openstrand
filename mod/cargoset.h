@@ -11,9 +11,9 @@
 #include <string>
 #include <vector>
 namespace mod::cargoset {
-struct Want { std::string id;uint32_t hash=0;std::array<double,3> at{};unsigned back=0;bool gone=false; };   // game axes; back: seconds until there is another one, 0 never; gone: only for one that is gone, not for one he took
+struct Want { std::string id;uint32_t hash=0;std::array<double,3> at{};unsigned back=0;bool gone=false;unsigned number=0;bool wait=false; };   // game axes; back: seconds until there is another one, 0 never; gone: only for one that is gone, not for one he took; number: which of the job's crates, known by it to everybody in the run (0: his alone); wait: not to be made now
 struct Seen { uint32_t index=0,hash=0;bool lying=false,carried=false;std::array<double,3> at{}; };      // a cargo record; carried: by this porter
-struct Piece { std::string id;std::array<double,3> at{};bool there=false,carried=false;uint32_t index=0; };   // there: made, with this record; else where it will be
+struct Piece { std::string id;std::array<double,3> at{};bool there=false,carried=false;uint32_t index=0;unsigned number=0; };   // there: made, with this record; else where it will be
 constexpr double NearMetres=300,MatchMetres=6;constexpr uint64_t AppearMs=8000;constexpr unsigned MakesPerStep=2;
 constexpr unsigned AgainMost=20;   // so many times one comes back in a run
 constexpr double FallenMetres=30;   // never carried and this far under its place: it fell through the ground, and is made again
@@ -21,17 +21,19 @@ constexpr double FallenMetres=30;   // never carried and this far under its plac
 inline std::array<double,3> around(const std::array<double,3>& at,double yaw,unsigned i){
     unsigned ring=0;while(i>=6*(ring+1)){i-=6*(ring+1);++ring;}
     const double r=1.4+.9*ring,a=yaw+6.28318530718*i/(6*(ring+1));return {at[0]+std::sin(a)*r,at[1]+std::cos(a)*r,at[2]};}
-struct Step { std::vector<Want> make;std::vector<uint32_t> remove;std::vector<Piece> pieces,found;std::vector<std::string> lost; };   // found: made since the last step, where it lies
+struct Step { std::vector<Want> make;std::vector<uint32_t> remove;std::vector<Piece> pieces,found,lift;std::vector<std::string> lost; };   // found: made since the last step, where it lies; lift: it fell through the ground, to be put back at its place
 class Set {
 public:
     // running: the run is under way (its cargo is made); false: whatever is left of it goes. Never with a table that could not be read.
     Step step(const std::vector<Want>&,bool running,const std::vector<Seen>&,const std::array<double,3>& porter,uint64_t now);
     bool idle() const {return mine_.empty();}
     void forget(){mine_.clear();again_.clear();}
-    // A record that is the run's own: one it has, or one of a kind it waits for, at its place.
-    bool has(uint32_t index,uint32_t hash,const std::array<double,3>& at) const {
-        for(auto& [id,m]:mine_){if(m.lost)continue;if(m.index>=0?uint32_t(m.index)==index:m.want.hash==hash&&!m.before.count(index)&&std::hypot(at[0]-m.want.at[0],at[1]-m.want.at[1])<=MatchMetres)return true;}
-        return false;}
+    // A record that is the run's own: one it has, or one of a kind it waits for, at its place. nullptr: it is none.
+    const Want* of(uint32_t index,uint32_t hash,const std::array<double,3>& at) const {
+        for(auto& [id,m]:mine_){if(m.lost)continue;if(m.index>=0?uint32_t(m.index)==index:m.want.hash==hash&&!m.before.count(index)&&std::hypot(at[0]-m.want.at[0],at[1]-m.want.at[1])<=MatchMetres)return &m.want;}
+        return nullptr;}
+    bool has(uint32_t index,uint32_t hash,const std::array<double,3>& at) const {return of(index,hash,at)!=nullptr;}
+    std::set<unsigned> coming() const {std::set<unsigned> n;for(auto& [id,m]:mine_)if(!m.lost&&m.index<0&&m.want.number)n.insert(m.want.number);return n;}   // asked for, and no record yet
 private:
     struct Mine { Want want;uint64_t at=0;int64_t index=-1;bool lost=false,moved=false,taken=false;uint64_t goneAt=0;std::set<uint32_t> before; };   // before: records of its kind that were there already; taken: another one has its place
     std::map<std::string,Mine> mine_;std::map<std::string,unsigned> again_;
@@ -64,7 +66,11 @@ inline Step Set::step(const std::vector<Want>& wants,bool running,const std::vec
         if(!m.lost)s.remove.push_back(uint32_t(m.index));
         it=mine_.erase(it);}
     if(running)for(auto it=mine_.begin();it!=mine_.end();){auto& m=it->second;const auto x=m.index>=0?by.find(uint32_t(m.index)):by.end();
-        if(!m.lost&&!m.moved&&x!=by.end()&&x->second->at[2]<m.want.at[2]-FallenMetres){s.remove.push_back(uint32_t(m.index));it=mine_.erase(it);}else ++it;}
+        if(m.lost||m.moved||x==by.end()||x->second->at[2]>=m.want.at[2]-FallenMetres){++it;continue;}
+#ifndef MUTANT_CARGOSET_FALLEN_ANEW
+        if(m.want.number){s.lift.push_back({it->first,m.want.at,true,false,uint32_t(m.index),m.want.number});++it;continue;}   // the others know this very one: another would be a second
+#endif
+        s.remove.push_back(uint32_t(m.index));it=mine_.erase(it);}
     if(!running){
         for(auto it=mine_.begin();it!=mine_.end();){auto& m=it->second;
             if(!m.lost&&m.index<0){++it;continue;}   // still on its way: it goes once it is here
@@ -74,13 +80,13 @@ inline Step Set::step(const std::vector<Want>& wants,bool running,const std::vec
     for(auto& w:wants){
         auto it=mine_.find(w.id);
         if(it==mine_.end()){
-            if(s.make.size()<MakesPerStep&&std::hypot(w.at[0]-p[0],w.at[1]-p[1])<=NearMetres){
+            if(!w.wait&&s.make.size()<MakesPerStep&&std::hypot(w.at[0]-p[0],w.at[1]-p[1])<=NearMetres){
                 Mine m;m.want=w;m.at=now;for(auto& x:seen)if(x.hash==w.hash)m.before.insert(x.index);
                 mine_[w.id]=std::move(m);s.make.push_back(w);}
-            s.pieces.push_back({w.id,w.at,false,false});continue;}
+            s.pieces.push_back({w.id,w.at,false,false,0,w.number});continue;}
         const auto& m=it->second;if(m.lost)continue;
-        if(m.index<0){s.pieces.push_back({w.id,w.at,false,false});continue;}
-        const auto& x=*by[uint32_t(m.index)];s.pieces.push_back({w.id,x.carried?p:x.at,true,x.carried,uint32_t(m.index)});}
+        if(m.index<0){s.pieces.push_back({w.id,w.at,false,false,0,w.number});continue;}
+        const auto& x=*by[uint32_t(m.index)];s.pieces.push_back({w.id,x.carried?p:x.at,true,x.carried,uint32_t(m.index),w.number});}
     return s;
 }
 }

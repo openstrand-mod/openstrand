@@ -113,7 +113,7 @@ bool readCase(const json::Value& v,Case& c){
     c.yaw=v.get("yaw").real();c.area=v.get("area").integer();c.mission=uint64_t(v.get("mission").integer());
     c.until=v.get("until").integer();c.changed=v.get("changed").integer();
     c.unit=int(v.get("unit").integer(-1));c.flags=uint8_t(v.get("flags").integer());c.type=uint8_t(v.get("type").integer());
-    c.by=v.get("by").string();c.custodian=v.get("custodian").string();c.delivered=v.get("delivered").integer();c.job=uint32_t(uint64_t(v.get("job").integer()));
+    c.by=v.get("by").string();c.custodian=v.get("custodian").string();c.delivered=v.get("delivered").integer();c.job=uint32_t(uint64_t(v.get("job").integer()));c.crate=uint32_t(uint64_t(v.get("crate").integer()));
     if(c.unit<-1||c.unit>63)return false;
     return true;
 }
@@ -133,6 +133,8 @@ Feed parseFeed(const std::string& text){
         f.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(3000),500,60000));
         for(auto& v:d.get("cases").items()){Case c;if(readCase(v,c))f.cases.push_back(std::move(c));}
         for(auto& v:d.get("removed").items())if(v.isString()&&!v.string().empty()&&v.string().size()<=64)f.removed.push_back(v.string());
+        if(d.get("made").isArray()){f.runSaid=true;f.run=uint32_t(uint64_t(d.get("job").integer()));
+            for(auto& v:d.get("made").items())if(v.isInt()&&v.integer()>0&&v.integer()<=0xffff)f.made.insert(uint32_t(v.integer()));}
         for(auto& e:d.get("mules").items()){
             const auto uuid=e.get("uuid").string();const auto n=e.get("round").integer(-1),wait=e.get("restock_in").integer(-1);
             if(uuid.size()!=32||uuid.find_first_not_of("0123456789abcdef")!=std::string::npos||uuid==std::string(32,'0')||n<0||n>0xffffffffll||wait<0||wait>2592000)continue;
@@ -206,7 +208,7 @@ std::string body(const Request& q){
     if(q.op==Op::Hello){
         json::Value held=json::Value::array();
         for(auto& h:q.held){json::Value o=json::Value::object();if(!h.tag.empty())o.set("tag",h.tag);o.set("hash",int64_t(h.hash));o.set("life",lifeArray(h.life));if(h.amount>0)o.set("amount",double(h.amount));if(h.gear)o.set("gear",true);if(h.where!="porter")o.set("where",h.where);if(!h.carrier.empty())o.set("carrier",h.carrier);held.push(o);}
-        v.set("held",held);v.set("job",int64_t(q.job));
+        v.set("held",held);v.set("job",int64_t(q.job));if(q.job&&q.start)v.set("start",q.start);
         if(!q.prefer.empty()&&q.prefer!="ask")v.set("prefer",q.prefer);
         if(!q.answer.empty())v.set("answer",q.answer);
 #ifndef MUTANT_CASELEDGER_ORIGIN_DROPPED
@@ -230,7 +232,7 @@ std::string body(const Request& q){
 #ifndef MUTANT_CASELEDGER_AMOUNT_DROPPED
         v.set("amount",double(q.amount));
 #endif
-        v.set("where",q.where);place();v.set("yaw",q.yaw);if(q.mission)v.set("mission",q.mission);if(q.job)v.set("job",int64_t(q.job));
+        v.set("where",q.where);place();v.set("yaw",q.yaw);if(q.mission)v.set("mission",q.mission);if(q.job){v.set("job",int64_t(q.job));if(q.crate)v.set("crate",int64_t(q.crate));if(q.start)v.set("start",q.start);}
         if(q.unit>=0){v.set("unit",int64_t(q.unit));v.set("flags",int64_t(q.flags));v.set("type",int64_t(q.type));}
         break;
     case Op::Put:
@@ -289,6 +291,37 @@ std::string Core::generatedId(const cargo::Record& r){return r.mission?std::stri
 std::string Core::unitId(uint64_t mission,int unit){return "u"+std::to_string(mission)+"."+std::to_string(unit);}
 bool Core::rowDelivered(uint64_t mission,int unit) const {auto m=missions_.find(mission);return m!=missions_.end()&&unit>=0&&m->second.delivered.count(uint8_t(unit))!=0;}
 
+// ---- The crates of a job (docs/design/case-ledger.md, "A job's crates") ----
+// Over for good. A crate that is counts by the list of those made (made_), not by its case: the same player may have begun the same job
+// again, under the same number, and the crates of the run before are over too.
+static bool over(const Case& c){return c.where=="delivered"||c.where=="gone"||c.where=="lost";}
+const Core::Entry* Core::crateCase(uint32_t number) const {
+    if(number&&run_)for(auto& [id,e]:cases_)if(e.c.job==run_&&e.c.crate==number
+#ifndef MUTANT_CASELEDGER_CRATE_RUN_BEFORE
+        &&!over(e.c)
+#endif
+        )return &e;
+    return nullptr;}
+// Whether the crate this game made is that one of the ledger's: it lies where the ledger has it, or it is with him, whom the ledger says has it,
+// or who has just taken it up from there. Anywhere else it is a second one.
+bool Core::isThat(const Local& l,const Case& c) const {
+    if(l.where==InWorld)return c.where=="ground"&&dist(l.position,c.at)<=cfg_.moveRange;
+    if(l.where!=OnPorter&&l.where!=OnVehicle&&l.where!=OnCart)return false;
+    if(c.where=="porter"||stored(c.where))return c.holder==me_;
+    return c.where=="ground"&&porterKnown_&&dist(c.at,porter_)<=cfg_.nearRange;}
+void Core::crateMake(Request& q,uint64_t slot) const {
+    const auto i=crates_.find(slot);if(i==crates_.end())return;
+    q.job=run_;q.crate=i->second;q.start=start_;}
+std::map<uint32_t,Core::CrateNow> Core::crates() const {
+    std::map<uint32_t,CrateNow> out;if(!run_)return out;
+    for(auto& [id,e]:cases_){const Case& c=e.c;if(c.job!=run_||!c.crate||over(c))continue;
+        CrateNow n;n.id=id;n.at=c.at;const bool held=c.where=="porter"||stored(c.where);
+        n.is=c.where=="mule"?CrateNow::Mule:!held?CrateNow::Lies:c.holder==me_?CrateNow::Mine:CrateNow::Others;
+        if(e.slot)if(const auto l=locals_.find(e.slot);l!=locals_.end()&&!l->second.dead&&l->second.id==id){n.slot=e.slot;if(l->second.where==InWorld)n.at=l->second.position;}
+        out[c.crate]=std::move(n);}
+    if(runKnown())for(const auto n:made_)if(!out.count(n))out[n].is=CrateNow::Gone;
+    return out;}
+
 void Core::applyCase(const Case& c){
     auto& e=cases_[c.id];
     if(e.c.id.empty())e.leaseSeen=now_;
@@ -327,6 +360,7 @@ void Core::feed(const Feed& f,uint64_t now){
     if(!f.me.empty())me_=f.me;   // the server names the reader: before the next tick, whose account may not have it yet
 #endif
     on_=f.on;worldOn_=f.worldOn;if(!f.on)return;
+    if(f.runSaid){madeRun_=f.run;madeTurn_=f.turn;made_=f.made;}
     if(f.worldSetKnown){
         if(f.full){worldSnapshot_.clear();worldSnapshotPending_=true;}
         blocked_.insert(f.worldSet.begin(),f.worldSet.end());
@@ -386,6 +420,11 @@ void Core::matchLedger(uint64_t slot,Local& l){
     if(l.story)return;
 #endif
     if(!l.genId.empty())return;   // generated lost cargo is named by its generator (matchGenerated)
+#ifndef MUTANT_CASELEDGER_CRATE_ANY_NUMBER
+    if(const auto number=crateOf(slot)){   // a crate of the job: only ever the ledger's of that number
+        const Entry* e=crateCase(number);if(e&&!e->slot&&!e->opTag&&isThat(l,e->c))map(slot,l,e->c.id,false);
+        return;}
+#endif
     std::string best;double bd=1e18;
     for(auto& [id,e]:cases_){
 #ifndef MUTANT_CASELEDGER_UNIT_BY_HASH
@@ -569,7 +608,7 @@ void Core::vanished(uint64_t slot,Local& l){
 }
 
 void Core::sendHello(const std::vector<cargo::Record>& rs,const std::string& answer){
-    Request q;q.op=Op::Hello;Pending p;std::vector<std::pair<Held,uint64_t>> untagged;q.origin=cfg_.origin;q.generation=cfg_.generation;q.answer=answer;p.answer=answer;q.job=run_;
+    Request q;q.op=Op::Hello;Pending p;std::vector<std::pair<Held,uint64_t>> untagged;q.origin=cfg_.origin;q.generation=cfg_.generation;q.answer=answer;p.answer=answer;q.job=run_;q.start=start_;
     for(auto& r:rs){
         auto l=locals_.find(r.slot);
         // A unit of an order under way here is named by (mission, unit), exact.
@@ -716,6 +755,16 @@ void Core::reply(uint64_t tag,int status,const std::string& text,uint64_t now){
     if(r.hasCase)applyCase(r.c);
     Entry* en=find();
     if(pd.op==Op::Make){
+        // Another game had made that crate of the job already: this one is it when it lies there too, else it goes; so does one whose crate is gone.
+        if((status==200&&r.hasCase&&r.existing&&r.c.crate)||(status==409&&r.code=="crate-gone")){
+            auto l=locals_.find(pd.slot);if(l==locals_.end()||l->second.dead||!l->second.id.empty())return;
+#ifndef MUTANT_CASELEDGER_CRATE_SECOND_KEPT
+            const auto e=status==200?cases_.find(r.c.id):cases_.end();const auto other=e==cases_.end()||!e->second.slot?locals_.end():locals_.find(e->second.slot);
+            if(e==cases_.end()||!isThat(l->second,r.c)||(other!=locals_.end()&&other->first!=pd.slot&&!other->second.dead)){deleteLocal(l->first,l->second);return;}
+#else
+            if(status!=200)return;
+#endif
+            map(pd.slot,l->second,r.c.id,false);return;}
         if(status==200&&r.hasCase){auto l=locals_.find(pd.slot);if(l!=locals_.end()&&!l->second.dead&&l->second.id.empty()){
             map(pd.slot,l->second,r.c.id,false);
             // A unit another game had already made: it is that game's (or delivered, or lying elsewhere); this copy goes.
@@ -785,10 +834,10 @@ bool Core::sayMenuDown(uint64_t slot,Local& l){
     if(l.id.empty()){
         // An item that is no case yet: made at the porter's place, as one set down by hand is made where it lies.
         if(l.story||!l.genId.empty()||l.world||!shares(l.kind)||l.mission||l.announced||now_<l.retryAt)return false;
+        if(crates_.count(slot)&&!run_)return false;
         if(!l.makeRef)l.makeRef=nextRef_++;
         Request q;q.op=Op::Make;q.ref=l.makeRef;q.hash=l.hash;q.item=l.item;q.life[0]=l.life[0];q.life[1]=l.life[1];q.where="ground";
-        q.amount=l.amount;q.at=porter_;q.area=area_;
-        if(crates_.count(slot)){if(!run_)return false;q.job=run_;}
+        q.amount=l.amount;q.at=porter_;q.area=area_;crateMake(q,slot);
         Pending p;p.slot=slot;send(q,p);l.announced=true;l.menuPut=true;return true;}
     auto e=cases_.find(l.id);if(e==cases_.end())return false;
     Entry& en=e->second;const Case& c=en.c;
@@ -823,15 +872,30 @@ void Core::convergeLocal(uint64_t slot,Local& l){
 #ifndef MUTANT_CASELEDGER_WORLD_ITEM_MADE
         if(l.world)return;   // world cargo with share_world_cargo off (or not linked): each game keeps its own, now that every kind is shared
 #endif
+        // A crate of the job that another game had made before this one, and that is somewhere else by now or gone: this one goes, and the
+        // other is shown where it is.
+        if(const auto number=crateOf(slot)){
+            const Entry* e=crateCase(number);
+            if(e||(runKnown()&&made_.count(number))){
+#ifndef MUTANT_CASELEDGER_CRATE_KEPT_TWICE
+                if(!e||!e->opTag)deleteLocal(slot,l);
+#endif
+                return;}}
 #ifndef MUTANT_CASELEDGER_MENU_MAKE_LATE
         if(sayMenuDown(slot,l))return;
 #endif
         // Not a case of the ledger: a shared-kind record set down by this porter becomes `make` on the ground. What he
         // picked up from the game is his own until he sets it down.
-        if(!shares(l.kind)||l.mission||l.where!=InWorld||l.announced||menu_==Menu::Open||now_<l.retryAt)return;
         // A crate of the job he plays with others, which this game makes for all of them: said wherever it lies, not once he has been near it
-        // (friends saw nothing until then). With the run over it is taken away, not left to everybody.
+        // (friends saw nothing until then), and at once when he has it already, so that nobody makes it a second time. With the run over
+        // it is taken away, not left to everybody.
         const bool crate=crates_.count(slot)>0;
+#ifndef MUTANT_CASELEDGER_CRATE_CARRIED_UNSAID
+        const bool has=crate&&((l.where==OnPorter&&l.carrier!=cargo::CarrierGround)||l.where==OnVehicle||l.where==OnCart);
+#else
+        const bool has=false;
+#endif
+        if(!shares(l.kind)||l.mission||(l.where!=InWorld&&!has)||l.announced||menu_==Menu::Open||now_<l.retryAt)return;
         if(crate&&!run_)return;
         bool settled=now_-l.stillSince>=cfg_.settleMs;
         double dp=porterKnown_?dist(l.position,porter_):1e9;
@@ -839,14 +903,14 @@ void Core::convergeLocal(uint64_t slot,Local& l){
         bool ours=(l.fresh&&dp<=cfg_.nearRange)||(l.heldAt&&now_-l.heldAt<=cfg_.heldMemoryMs&&dp<=cfg_.dropRange);
         bool letGo=l.putDown||dp>=cfg_.awayRange||l.fresh;
 #ifndef MUTANT_CASELEDGER_CRATE_WHEN_NEAR
-        if(!settled||(!crate&&!(ours&&letGo&&!carryFrame)))return;
+        if(!has&&(!settled||(!crate&&!(ours&&letGo&&!carryFrame))))return;
 #else
         if(!(settled&&ours&&letGo&&!carryFrame))return;
 #endif
         if(!l.makeRef)l.makeRef=nextRef_++;
-        Request q;q.op=Op::Make;q.ref=l.makeRef;q.hash=l.hash;q.item=l.item;q.life[0]=l.life[0];q.life[1]=l.life[1];q.where="ground";
+        Request q;q.op=Op::Make;q.ref=l.makeRef;q.hash=l.hash;q.item=l.item;q.life[0]=l.life[0];q.life[1]=l.life[1];q.where=has?"porter":"ground";
         q.amount=l.amount;
-        q.at=l.position;q.area=area_;if(crate)q.job=run_;
+        q.at=has?porter_:l.position;q.area=area_;crateMake(q,slot);
         Pending p;p.slot=slot;send(q,p);l.announced=true;return;}
     auto e=cases_.find(l.id);
     if(e==cases_.end()){l.id.clear();l.mirror=false;return;}
@@ -1118,6 +1182,9 @@ void Core::convergeCases(){
         if(expecting||(en.createdAt&&now_-en.createdAt<cfg_.createCooldownMs))continue;
         const Case& c=en.c;
         if(((!cfg_.worldCargo||!worldOn_)&&worldKindId(id))||otherRun(c))continue;
+#ifndef MUTANT_CASELEDGER_CRATE_COMING_DOUBLED
+        if(c.job&&c.crate&&coming_.count(c.crate))continue;   // this game has just asked for that crate itself: its record is taken for it (matchLedger), not joined by a second
+#endif
         // A unit is shown only in a game that has its order under way, and not once its row is handed in here.
         if(c.unit>=0&&(!missions_.count(c.mission)||rowDelivered(c.mission,c.unit)))continue;
         if(c.where=="ground"
@@ -1293,7 +1360,7 @@ Output Core::tick(const Tick& in){
 #endif
     me_=in.account;
     area_=in.area;menu_=in.menu;porter_=in.porter;porterKnown_=in.porterKnown;missions_=in.missions;completed_=in.completed;
-    mulesRun_=in.mules;posts_=in.posts;others_=in.others;run_=in.run;crates_=in.crates;
+    mulesRun_=in.mules;posts_=in.posts;others_=in.others;run_=in.run;start_=in.start;turn_=in.turn;crates_=in.crates;coming_=in.coming;
     const auto& rs=in.records;
     expects_.erase(std::remove_if(expects_.begin(),expects_.end(),[&](const Expect& x){return now_-x.issued>cfg_.expectForMs;}),expects_.end());
     std::vector<uint64_t> cur;for(auto& r:rs)cur.push_back(r.slot);std::sort(cur.begin(),cur.end());

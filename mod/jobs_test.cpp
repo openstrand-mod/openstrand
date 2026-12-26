@@ -359,6 +359,66 @@ void givenRuns(){
         feed(100,{crate(100,true),crate(100,true),lies});feed(100,{crate(100,true),crate(100,true),lies});CHECK(r.state()==State::Running&&r.target()&&r.target()->second.x==50);
         feed(100,{crate(100,true),crate(100,true),crate(100,true,false)});feed(100,{crate(100,true),crate(100,true),crate(100,true,false)});CHECK(r.state()==State::Finished);}
 }
+// The job's crates have numbers: each counts once, whoever brings it and whoever says so; what somebody else has is on its way in a convoy and out of
+// reach in a race.
+void numberedCrates(){
+    using P=Sample::Piece;const std::string base=R"({"format":4,"name":"Boxes","modes":["coop","race"],"start":{"at":[0,10,0],"countdown":false},"objects":[{"id":"o1","asset":"resins","at":[20,10,0]},{"id":"o2","asset":"metals","at":[30,10,0]}],"finish":{"at":[100,10,0],"radius":10},"stages":[{"id":"s1","objectives":[{"deliver":{"cases":2,"to":"finish"}}]}]})";
+    const auto j=must(base);enum Who{Lies,His,Mine,Others};
+    const auto crate=[](unsigned n,double x,Who w=Lies){P p;p.at={x,10,0};p.number=n;p.carried=w==Mine;p.his=w==His||w==Mine;p.others=w==Others;return p;};
+    // Counting: a union, in any order, a repeat changes nothing; one goal is not the other.
+    {   Team t;uint16_t seq=0;const auto say=[&](uint64_t who,unsigned goal,unsigned block,unsigned mask){TeamEvent e;e.player=who;e.seq=++seq;e.kind=EventKind::Brought;e.arg=broughtArg(goal,block,mask);t.apply(e);};
+        say(1,0,0,0b101);say(2,0,0,0b110);say(2,0,1,0b1);say(1,0,0,0b101);say(1,3,31,0x80);
+        CHECK(t.brought(0)==4&&t.broughtBy(0,1)==2&&t.broughtBy(0,2)==3&&t.broughtBy(0,7)==0&&t.brought(0,1)==1&&t.brought(0,4)==0&&t.brought(0,9)==1&&t.broughtBy(0,1,9)==0&&t.broughtMask(0,0,1)==0b101&&t.broughtMask(0,1,1)==0);
+        CHECK(t.brought(3)==1&&t.brought(3,BroughtMax)==1&&t.brought(1)==0&&t.brought(2)==0&&t.brought(4)==0&&broughtArg(BroughtGoals-1,BroughtMax/8-1,255)==0xffff);}
+    struct Two {Runner a,b;Out oa,ob;uint64_t ms=1000;double x=0,y=0;std::vector<TeamEvent> told;
+        Two(const Job& j,Mode m):a(j,1,m),b(j,2,m){}
+        void feed(const std::vector<P>& ca,const std::vector<P>& cb){oa=Out();ob=Out();ms+=100;Sample s;s.ms=ms;s.cases=9;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={x,10,0};s.cargo=ca;a.feed(s,oa);s.at={y,10,0};s.cargo=cb;b.feed(s,ob);
+            for(auto& e:oa.send){told.push_back(e);b.remote(e,ob);}for(auto& e:ob.send){told.push_back(e);a.remote(e,oa);}}
+        void go(double tx,const std::vector<P>& ca,double ty,const std::vector<P>& cb){while(std::fabs(tx-x)>1e-9||std::fabs(ty-y)>1e-9){x+=std::clamp(tx-x,-.6,.6);y+=std::clamp(ty-y,-.6,.6);feed(ca,cb);}for(int i=0;i<3;++i)feed(ca,cb);}
+        size_t said(EventKind k) const {size_t n=0;for(auto& e:told)n+=e.kind==k;return n;}
+        bool both(State s) const {return a.state()==s&&b.state()==s;}};
+    const std::vector<P> lie{crate(1,20),crate(2,30)};
+    {   // One brings a crate and lays it down; another takes the same one up there and lays it down again: still one of two.
+        Two w(j,Mode::Coop);w.go(0,lie,0,lie);w.go(20,lie,20,lie);CHECK(w.both(State::Running)&&w.a.target()&&w.a.target()->first=="Cargo"&&w.a.target()->second.x==20);
+        // A has the first: B is sent to the second, and A as well.
+        const std::vector<P> aHas{crate(1,20,Mine),crate(2,30)},bSees{crate(1,20,Others),crate(2,30)};w.go(20,aHas,20,bSees);CHECK(w.a.target()->second.x==30&&w.b.target()&&w.b.target()->first=="Cargo"&&w.b.target()->second.x==30);
+        w.go(100,{crate(1,100,Mine),crate(2,30)},20,bSees);CHECK(w.both(State::Running)&&w.a.convoy().brought(0)==1&&w.b.convoy().brought(0)==1&&w.said(EventKind::Brought)==1&&w.said(EventKind::Delivered)==0);
+        CHECK(w.a.target()&&w.a.target()->first=="Cargo"&&w.a.target()->second.x==30);          // his is there: the other one is still to be fetched
+        w.go(100,{crate(1,100,His),crate(2,30)},100,{crate(1,100),crate(2,30)});w.go(100,{crate(1,100,Others),crate(2,30)},100,{crate(1,100,Mine),crate(2,30)});w.go(100,{crate(1,100),crate(2,30)},100,{crate(1,100,His),crate(2,30)});
+        CHECK(w.both(State::Running)&&w.a.convoy().brought(0)==1&&w.said(EventKind::Brought)==1);
+        // Carried away from there again it still counts, and nobody is sent after it.
+        w.go(100,{crate(1,60,Others),crate(2,30)},60,{crate(1,60,Mine),crate(2,30)});CHECK(w.a.target()->second.x==30&&w.b.target()->second.x==30);
+        // B takes the second one: whoever has nothing to fetch any more goes to the place where they all meet.
+        const std::vector<P> last{crate(1,60),crate(2,40,Others)};w.go(80,last,40,{crate(1,60,His),crate(2,40,Mine)});CHECK(w.a.target()&&w.a.target()->first=="Finish"&&w.a.objectiveLine({80,10,0})=="Meet the others at the finish: 20 m");
+        CHECK(w.b.target()->first=="Finish"&&w.b.objectiveLine({40,10,0})=="Bring the cargo to the finish: 60 m");
+        w.go(80,last,100,{crate(1,60),crate(2,100,Mine)});CHECK(w.both(State::Finished)&&w.said(EventKind::Brought)==2);}
+    {   // Set down there by one who left at once: it counts for whoever of them comes there, also in the game of one who never had it.
+        Two w(j,Mode::Coop);w.go(0,lie,0,lie);w.go(20,lie,20,lie);const std::vector<P> there{crate(1,97),crate(2,103)};w.go(20,there,100,there);CHECK(w.both(State::Finished)&&w.said(EventKind::Brought)==1&&w.a.convoy().brought(0)==2);}
+    {   // A race: the other's crates in the zone are the other's; what he has is out of reach, so it is no aim.
+        Two w(j,Mode::Race);w.go(0,lie,0,lie);w.go(20,lie,20,lie);w.go(20,{crate(1,20,Mine),crate(2,30,Others)},30,{crate(1,20,Others),crate(2,30,Mine)});CHECK(w.a.target()&&w.a.target()->first=="Finish"&&w.b.target()&&w.b.target()->first=="Finish");
+        w.go(100,{crate(1,100,Mine),crate(2,30,Others)},30,{crate(1,100,Others),crate(2,30,Mine)});CHECK(w.a.convoy().broughtBy(0,1)==1);
+        w.go(100,{crate(1,100,His),crate(2,30,Others)},100,{crate(1,100),crate(2,100,Mine)});CHECK(w.a.state()==State::Running&&w.b.state()==State::Running);        // one each: what the rival laid down is not theirs
+        w.go(100,{crate(1,100,His),crate(2,100)},100,{crate(1,100),crate(2,100,His)});CHECK(w.a.state()==State::Running&&w.b.state()==State::Running);
+        w.go(100,{crate(1,100,His),crate(2,100,Others)},100,{crate(1,100),crate(2,100,Mine)});CHECK(w.a.state()==State::Running&&w.b.state()==State::Running);
+        w.go(100,{crate(1,100,His),crate(2,100,Mine)},100,{crate(1,100),crate(2,100,Others)});CHECK(w.a.state()==State::Finished&&w.b.state()==State::Running);}       // he takes the rival's: that is a race
+    {   // A truckload: a whole one is a few messages, and it is one of them for eight crates.
+        std::string many=replaceOnce(base,"{\"id\":\"o1\",\"asset\":\"resins\",\"at\":[20,10,0]},{\"id\":\"o2\",\"asset\":\"metals\",\"at\":[30,10,0]}",[]{std::string s;for(int i=1;i<=40;++i)s+=(i>1?",":"")+std::string("{\"id\":\"o")+std::to_string(i)+"\",\"asset\":\"resins\",\"at\":[20,10,"+std::to_string(i)+"]}";return s;}());
+        const auto k=must(replaceOnce(many,"\"cases\":2","\"cases\":40"));std::vector<P> l,m,o;for(unsigned i=1;i<=40;++i){l.push_back(crate(i,20));m.push_back(crate(i,100,Mine));o.push_back(crate(i,100,Others));}
+        Two w(k,Mode::Coop);w.go(0,l,0,l);w.go(20,l,20,l);w.go(100,m,20,o);CHECK(w.both(State::Finished)&&w.said(EventKind::Brought)==5&&w.said(EventKind::Delivered)==0);
+        // Brought one after another faster than they can be told: the last word of each eight is the one that waits.
+        namespace bc=ds::broadcast;mod::jobrunner::Glue g(1);mod::jobaction::Facts f;f.inWorld=true;f.limit=Tier::Boss;std::string why;CHECK(g.load(canonical(k),"coop",f,&why));uint64_t ms=1000;double x=0;std::vector<P> now=l;
+        const auto tick=[&]{ms+=100;Sample q;q.ms=ms;q.at={x,10,0};q.vitals=Vitals::Ok;q.flagsKnown=true;q.cargo=now;g.tick(q,f,ms);};for(int i=0;i<10;++i)tick();while(x<100){x+=.6;tick();}CHECK(g.runner()&&g.runner()->state()==State::Running);g.sent(g.signals().size());
+        for(unsigned i=0;i<9;++i){now[i]=m[i];tick();}std::vector<unsigned> words;for(auto& e:g.signals())if(e.kind==bc::SignalKind::JobEvent&&bc::jobField(e.target)==uint32_t(EventKind::Brought))words.push_back(bc::jobArg(e.target));CHECK(words==(std::vector<unsigned>{broughtArg(0,0,255),broughtArg(0,1,1)}));}
+    {   // Beyond the numbers a message can name: counted as before, each for whoever carries it, and not for everybody who stands there.
+        Two w(j,Mode::Coop);const unsigned far=BroughtMax+1;const std::vector<P> l{crate(far,20),crate(far+1,30)};w.go(0,l,0,l);w.go(20,l,20,l);
+        w.go(100,{crate(far,100,His),crate(far+1,30)},100,{crate(far,100),crate(far+1,30)});CHECK(w.both(State::Running)&&w.said(EventKind::Delivered)==1&&w.said(EventKind::Brought)==0&&w.a.convoy().delivered(0,0)==1);
+        w.go(100,{crate(far,100,His),crate(far+1,100,Others)},100,{crate(far,100),crate(far+1,100,Mine)});CHECK(w.both(State::Finished));}
+    {   // Each goal has its own count: what is at the one place has yet to come to the other.
+        const auto k=must(replaceOnce(replaceOnce(base,"\"finish\":{",R"("checkpoints":[{"id":"c1","at":[60,10,0],"radius":5}],"finish":{)"),R"({"id":"s1","objectives":[{"deliver":{"cases":2,"to":"finish"}}]})",R"({"id":"s1","objectives":[{"deliver":{"cases":1,"to":"c1"}}]},{"id":"s2","objectives":[{"deliver":{"cases":1,"to":"finish"}}]})"));
+        Two w(k,Mode::Coop);w.go(0,lie,0,lie);w.go(20,lie,20,lie);w.go(60,{crate(1,60,Mine),crate(2,30)},20,{crate(1,60,Others),crate(2,30)});CHECK(w.a.stage()==1&&w.b.stage()==1&&w.both(State::Running)&&w.a.target()&&w.a.target()->first=="Finish");
+        w.go(60,{crate(1,60,His),crate(2,30)},20,{crate(1,60),crate(2,30)});CHECK(w.a.target()->first=="Cargo"&&w.a.target()->second.x==60&&w.b.target()->second.x==30);
+        w.go(100,{crate(1,100,Mine),crate(2,30)},20,{crate(1,100,Others),crate(2,30)});CHECK(w.both(State::Finished)&&w.said(EventKind::Brought)==2&&w.b.convoy().brought(0)==1&&w.b.convoy().brought(1)==1);}
+}
 static void solo(){
     Job j=must(example());
     {   Walk w(j);w.at(0,0);w.to(20,0);w.to(100,0);w.to(200,0);CHECK(w.r.stage()==1&&w.said("Ridge reached.")&&w.said("Pass reached."));
@@ -2154,6 +2214,7 @@ int main(){
     pointsMatch();
     ownCargoRuns();
     givenRuns();
+    numberedCrates();
     format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();objects();spawnTraps();trapOptions();clearedTraps();coopTraps();convoyTraps();lateTraps();joinedLate();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();lastRun();hostileMode();
     if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}
     std::puts("jobs tests passed");return 0;

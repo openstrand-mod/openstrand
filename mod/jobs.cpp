@@ -1116,7 +1116,7 @@ std::optional<Job> decodePaste(const std::string& s,std::string* why){
 
 // ---- A convoy's merged state ------------------------------------------------------------------------------------------
 const char* eventName(EventKind k){
-    static const char* const n[]={"","started","checkpoint","stage","trigger","delivered","objective","breach","area_in","area_out","finished","failed","trap_life","trap_cleared","trap_gone","trap_despawned","points","out","raid","talk","pick","lead","arrived","shove","strand","caught","rolls"};
+    static const char* const n[]={"","started","checkpoint","stage","trigger","delivered","objective","breach","area_in","area_out","finished","failed","trap_life","trap_cleared","trap_gone","trap_despawned","points","out","raid","talk","pick","lead","arrived","shove","strand","caught","rolls","brought"};
     static_assert(sizeof n/sizeof*n==EventKindLast+1,"every kind has a name");
     const unsigned i=unsigned(k);return i<=EventKindLast?n[i]:"";
 }
@@ -1146,6 +1146,7 @@ bool Team::apply(const TeamEvent& e){
         m+=e.arg&63;
 #endif
         break;}
+    case EventKind::Brought:brought_[{unsigned(e.arg)>>13,unsigned(e.arg)>>8&31}][e.player]|=e.arg&255u;break;
     case EventKind::ObjectiveDone:done_.insert(e.arg);break;
     case EventKind::Breach:if(teamRules_.count(e.arg))teamFailed_=true;break;
     case EventKind::AreaIn:inside_[e.arg][e.player]=true;break;
@@ -1169,6 +1170,19 @@ unsigned Team::delivered(unsigned stage,unsigned objective) const {
     unsigned n=0;for(auto& m:it->second)n+=m.second;return n;}
 unsigned Team::deliveredBy(unsigned stage,unsigned objective,uint64_t player) const {
     auto it=delivered_.find(uint16_t(deliveredArg(stage,objective,0)));if(it==delivered_.end())return 0;const auto m=it->second.find(player);return m==it->second.end()?0:m->second;}
+unsigned Team::brought(unsigned goal,unsigned number) const {
+    unsigned n=0;for(auto i=brought_.lower_bound({goal,0});i!=brought_.end()&&i->first.first==goal;++i){unsigned all=0;
+#ifndef MUTANT_JOB_BROUGHT_TWICE
+        for(auto& p:i->second)all|=p.second;
+        for(unsigned b=0;b<8;++b)if(all>>b&1&&(!number||number==i->first.second*8+b+1))++n;}
+#else
+        for(auto& p:i->second){all=p.second;for(unsigned b=0;b<8;++b)if(all>>b&1&&(!number||number==i->first.second*8+b+1))++n;}}   // the mutant: once for everybody who has had it there
+#endif
+    return n;}
+unsigned Team::broughtBy(unsigned goal,uint64_t player,unsigned number) const {
+    unsigned n=0;for(auto i=brought_.lower_bound({goal,0});i!=brought_.end()&&i->first.first==goal;++i){const auto p=i->second.find(player);if(p==i->second.end())continue;
+        for(unsigned b=0;b<8;++b)if(p->second>>b&1&&(!number||number==i->first.second*8+b+1))++n;}
+    return n;}
 std::optional<std::pair<uint16_t,uint64_t>> Team::fired(unsigned t) const {auto it=fired_.find(t);if(it==fired_.end())return std::nullopt;return it->second;}
 bool Team::firedBy(unsigned t,uint64_t p) const {return firedBy_.count({t,p})!=0;}
 std::set<uint64_t> Team::insideWho(unsigned area) const {
@@ -1604,9 +1618,9 @@ bool Runner::objectiveDone(unsigned si,unsigned oi) const {
         return !trust_&&((racing(mode_)&&field_.finished())||chase_.over(playing())||(racing(mode_)?std::max(pointsMine(),pointsRival()):convoy_.pointsAll())>=o.cases||(o.seconds&&lastMs_>=stageMs_+uint64_t(o.seconds)*1000));
     case ObjectiveKind::Deliver:{
 #ifndef MUTANT_JOB_EACH_TOGETHER
-        if(o.all&&!trust_){const auto a=convoy_.active();bool all=!a.empty();for(auto p:a)all&=convoy_.deliveredBy(si,oi,p)>=o.cases;return all;}   // (in a race there is nobody but himself in it)
+        if(o.all&&!trust_){const auto a=convoy_.active();bool all=!a.empty();for(auto p:a)all&=broughtBy(si,oi,p)>=o.cases;return all;}   // (in a race there is nobody but himself in it)
 #endif
-        return trust_||convoy_.delivered(si,oi)>=o.cases;}
+        return trust_||broughtTo(si,oi)>=o.cases;}
     case ObjectiveKind::Defeat:for(unsigned t=0;t<job_.triggers.size();++t)if(job_.triggers[t].id==o.trigger&&beaten_.count(t))return true;return trust_&&false;
     case ObjectiveKind::Hold:return false;   // said by the member whose clock reached it (ObjectiveDone)
     case ObjectiveKind::Story:return storyDone_;
@@ -1693,6 +1707,10 @@ void Runner::stealing(const Sample& s,bool up,Out& out){
     for(auto& d:raid_.step(me,s.ms)){send(EventKind::Raid,raid::word(d),out);if(!d.again)out.raids.push_back({self_,d});if(d.did==raid::Did::Brought)points_+=p->crate;}}
 // They catch each other (chase.h). Everybody who plays, he with them; and who began it: the run's number comes from him.
 std::set<uint64_t> Runner::playing() const {auto all=field_.active();all.insert(self_);return all;}
+std::map<uint64_t,Point> Runner::beside() const {
+    std::map<uint64_t,Point> v;const auto in=(racing(mode_)?field_:convoy_).active();
+    for(auto& [id,at]:seen_)if(const auto t=seenAt_.find(id);id!=self_&&in.count(id)&&t!=seenAt_.end()&&lastMs_<t->second+1500)v[id]=at;
+    return v;}
 std::optional<uint64_t> Runner::starter() const {const uint32_t d=digest32(doc_);for(auto id:playing())if(team_&&teamId(id,d)==team_)return id;return std::nullopt;}
 Runner::ChaseNow Runner::chaseNow() const {
     ChaseNow n;const auto* p=pointsOf(job_,stage_);if(!chase_.on()||!p||state_!=State::Running)return n;
@@ -1793,7 +1811,12 @@ void Runner::objectives(const Sample& s,Out& out){
             if(s.inWorld&&inZone(at,radius,s.at)){
                 unsigned n=o.cases;
                 // A job with cargo of its own: only that counts, in his hands or set down inside the zone.
-                if(s.cargo){n=0;for(auto& x:pieces(o))if(x.there&&(x.carried||inZone(at,radius,x.at)))++n;n=std::min(n,63u);}
+                if(s.cargo){n=0;const unsigned goal=goalOf(stage_,oi);std::map<unsigned,unsigned> more;
+                    for(auto& x:pieces(o)){if(!counts(o,x,at,radius))continue;
+                        if(!x.number||x.number>BroughtMax||goal>=BroughtGoals)++n;
+                        else if(!counted(stage_,oi,x))more[(x.number-1)/8]|=1u<<((x.number-1)%8);}
+                    for(auto& [block,mask]:more)send(EventKind::Brought,broughtArg(goal,block,mask|convoy_.broughtMask(goal,block,self_)),out);
+                    n=std::min(n,63u);}
                 else if(s.cases)n=std::min<unsigned>(*s.cases,63);else casesVerified_=false;
                 auto& said=deliveredSaid_[{stage_,oi}];
                 if(n>said){said=n;send(EventKind::Delivered,deliveredArg(stage_,oi,n),out);}}
@@ -2187,6 +2210,24 @@ std::optional<std::pair<Point,unsigned>> Runner::afterNext() const {
         else if(next&&o.kind==ObjectiveKind::Deliver&&o.to=="finish"&&job_.finish)return std::make_pair(job_.finish->at,job_.finish->radius);
         else return std::nullopt;}
     return std::nullopt;}
+unsigned Runner::goalOf(unsigned stage,unsigned objective) const {
+    unsigned n=0;for(unsigned s=0;s<job_.stages.size();++s)for(unsigned i=0;i<job_.stages[s].objectives.size();++i){if(s==stage&&i==objective)return n;n+=job_.stages[s].objectives[i].kind==ObjectiveKind::Deliver;}
+    return n;}
+unsigned Runner::broughtTo(unsigned stage,unsigned objective) const {const unsigned goal=goalOf(stage,objective);return convoy_.delivered(stage,objective)+(goal<BroughtGoals?convoy_.brought(goal):0);}
+unsigned Runner::broughtBy(unsigned stage,unsigned objective,uint64_t p) const {const unsigned goal=goalOf(stage,objective);return convoy_.deliveredBy(stage,objective,p)+(goal<BroughtGoals?convoy_.broughtBy(goal,p):0);}
+bool Runner::counted(unsigned stage,unsigned objective,const Sample::Piece& x) const {
+    const unsigned goal=goalOf(stage,objective);if(!x.number||x.number>BroughtMax||goal>=BroughtGoals)return false;
+    return (job_.stages[stage].objectives[objective].all||racing(mode_)?convoy_.broughtBy(goal,self_,x.number):convoy_.brought(goal,x.number))>0;}
+// It lies there or he has it with him. Where each works for himself (a race, or everybody brings their own) only what he has had: the others set theirs
+// down in the same place. One that is counted by how many there are, too: everybody there would count it.
+bool Runner::counts(const Objective& o,const Sample::Piece& x,const Point& at,unsigned radius) const {
+    if(!x.there||x.others||!(x.carried||inZone(at,radius,x.at)))return false;
+#ifndef MUTANT_JOB_BROUGHT_ANYONES
+    return x.carried||x.his||x.mine||!x.number||(!racing(mode_)&&!o.all&&x.number<=BroughtMax);
+#else
+    (void)o;return true;
+#endif
+}
 std::vector<Sample::Piece> Runner::pieces(const Objective& o) const {
 #ifndef MUTANT_JOB_CRATES_MIXED
     std::vector<Sample::Piece> v;const bool mine=givenOf(job_)&&(o.all||!ownCargo(job_));if(cargo_)for(auto& x:*cargo_)if(x.mine==mine)v.push_back(x);return v;
@@ -2209,8 +2250,14 @@ std::optional<std::pair<std::string,Point>> Runner::target(unsigned* which) cons
         case ObjectiveKind::Follow:return std::make_pair(std::string("Finish"),job_.finish?job_.finish->at:job_.line->decoded.back());
         case ObjectiveKind::Deliver:{Point at;unsigned r=0;if(!deliverPlace(o.to,at,r))break;
             // Its own cargo first: the nearest piece still lying about, until enough of it is with him or there.
-            if(cargo_){unsigned have=0;const Sample::Piece* next=nullptr;const auto all=pieces(o);
-                for(auto& x:all)if(x.there&&(x.carried||inZone(at,r,x.at)))++have;else if(!next||route::ground(x.at,here_)<route::ground(next->at,here_))next=&x;
+            // What has been brought counts, wherever it is by now; in a convoy what somebody else has is on its way; in a race it is out of reach.
+            if(cargo_){const unsigned goal=goalOf(stage_,oi);const bool own=o.all||racing(mode_);unsigned have=goal<BroughtGoals?(own?convoy_.broughtBy(goal,self_):convoy_.brought(goal)):0;
+                const Sample::Piece* next=nullptr;const auto all=pieces(o);
+                for(auto& x:all){if(counted(stage_,oi,x))continue;
+#ifndef MUTANT_JOB_TO_WHO_HAS_IT
+                    if(x.others){have+=!own;continue;}
+#endif
+                    if(x.there&&(x.carried||inZone(at,r,x.at)))++have;else if(!next||route::ground(x.at,here_)<route::ground(next->at,here_))next=&x;}
                 if(have<o.cases&&next)return std::make_pair(std::string("Cargo"),next->at);}
             return std::make_pair(o.to=="finish"?std::string("Finish"):o.to,at);}
         case ObjectiveKind::Points:{const Area* z=nullptr;auto mid=[](const Area& a){Point c=a.at;if(!a.circle){c={0,0,0};for(auto& k:a.corners){c.x+=k[0];c.z+=k[1];}c.x/=double(a.corners.size());c.z/=double(a.corners.size());}return c;};
@@ -2281,12 +2328,15 @@ std::string Runner::objectiveLine(const Point& here) const {
         if(p->seconds)l+=", "+minutes(pointsLeft())+" left";
         return l+(contested_?" - contested!":holding_?" - holding":" - "+t->first+": "+metres(d));}
     const Objective* now=stage_<job_.stages.size()&&which<job_.stages[stage_].objectives.size()?&job_.stages[stage_].objectives[which]:nullptr;
-    if(now&&now->kind==ObjectiveKind::Deliver&&now->all&&convoy_.deliveredBy(stage_,which,self_)>=now->cases){   // his are there: whom they wait for
-        const auto a=convoy_.active();const auto n=std::count_if(a.begin(),a.end(),[&](uint64_t p){return convoy_.deliveredBy(stage_,which,p)>=now->cases;});
+    if(now&&now->kind==ObjectiveKind::Deliver&&now->all&&broughtBy(stage_,which,self_)>=now->cases){   // his are there: whom they wait for
+        const auto a=convoy_.active();const auto n=std::count_if(a.begin(),a.end(),[&](uint64_t p){return broughtBy(stage_,which,p)>=now->cases;});
         return "Your crates are there. Waiting for the others: "+std::to_string(n)+" of "+std::to_string(a.size());}
     if(cargo_&&t->first=="Cargo"){const auto all=now?pieces(*now):*cargo_;const auto n=std::count_if(all.begin(),all.end(),[](auto& x){return x.carried;});
         return "Pick up the cargo"+(all.size()>1?" ("+std::to_string(n)+" of "+std::to_string(all.size())+" with you)":std::string())+": "+metres(d);}
     if(cargo_&&t->first=="Finish")for(auto& x:*cargo_)if(x.carried)return "Bring the cargo to the finish: "+metres(d);
+    // Nothing is left for him to fetch, and the others have what is still missing.
+    if(cargo_&&now&&now->kind==ObjectiveKind::Deliver&&!now->all&&!racing(mode_)){const auto all=pieces(*now);const auto open=[&](bool others){return std::any_of(all.begin(),all.end(),[&](auto& x){return x.others==others&&(others||x.carried)&&!counted(stage_,which,x);});};
+        if(open(true)&&!open(false))return (t->first=="Finish"?std::string("Meet the others at the finish"):"Meet the others at "+t->first)+": "+metres(d);}
     if(t->first=="Enemies")return "Beat the enemies: "+metres(d);
     if(stage_<job_.stages.size()&&which<job_.stages[stage_].objectives.size()){const auto& o=job_.stages[stage_].objectives[which];
         if(o.kind==ObjectiveKind::Talk)return "Talk to "+t->first+": "+metres(d);

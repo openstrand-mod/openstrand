@@ -321,8 +321,8 @@ Job storyJob(const StoryEntry&);
 // to the server.
 enum class EventKind : uint8_t { Started=1, Checkpoint=2, StageDone=3, Trigger=4, Delivered=5, ObjectiveDone=6, Breach=7,
                                  AreaIn=8, AreaOut=9, Finished=10, Failed=11, TrapLife=12, TrapCleared=13, TrapGone=14,
-                                 TrapDespawned=15, Points=16, Out=17, Raid=18, Talk=19, Pick=20, Lead=21, Arrived=22, Shove=23, Strand=24, Caught=25, Rolls=26 };   // Points: the sender's points so far. Out: he is knocked out; by whom (playerTag), 0 nobody. Raid: what he did with a crate (raid.h word). Talk: whom he has heard out (personIndex, 6 bits), and his answer (2 bits). Pick: which of eleven things he has taken (picks.h word)
-constexpr uint8_t EventKindLast=26;   // Rolls: how far something is along its route that only goes on while somebody is with it (escort.h word), said by the first of those who are. Caught: he has caught somebody (playerTag); himself: he is one of those who catch. Shove: he shoves somebody (playerTag). Strand: where his strand holds now, or nowhere (shove.h strandWord). Nobody who joins later needs either. Lead: somebody who goes along with players (personIndex, 6 bits) comes with him from now on (bit 6), or waits; of somebody who was sent off (said to whoever joins later): how long they have been on their way, in twos of seconds (the high 9 bits). Arrived: a person has come to where the job wants them, or to the end of their way
+                                 TrapDespawned=15, Points=16, Out=17, Raid=18, Talk=19, Pick=20, Lead=21, Arrived=22, Shove=23, Strand=24, Caught=25, Rolls=26, Brought=27 };   // Points: the sender's points so far. Out: he is knocked out; by whom (playerTag), 0 nobody. Raid: what he did with a crate (raid.h word). Talk: whom he has heard out (personIndex, 6 bits), and his answer (2 bits). Pick: which of eleven things he has taken (picks.h word)
+constexpr uint8_t EventKindLast=27;   // Brought: which of the job's crates he has brought to a place, eight of them at a time (broughtArg). Rolls: how far something is along its route that only goes on while somebody is with it (escort.h word), said by the first of those who are. Caught: he has caught somebody (playerTag); himself: he is one of those who catch. Shove: he shoves somebody (playerTag). Strand: where his strand holds now, or nowhere (shove.h strandWord). Nobody who joins later needs either. Lead: somebody who goes along with players (personIndex, 6 bits) comes with him from now on (bit 6), or waits; of somebody who was sent off (said to whoever joins later): how long they have been on their way, in twos of seconds (the high 9 bits). Arrived: a person has come to where the job wants them, or to the end of their way
 uint16_t playerTag(uint64_t player);   // a player's number in an event's argument: never 0
 inline bool trapSync(EventKind k){return k==EventKind::TrapLife||k==EventKind::TrapCleared||k==EventKind::TrapGone||k==EventKind::TrapDespawned;}
 const char* eventName(EventKind);   // as the report of a run names it; "" none
@@ -347,6 +347,10 @@ struct TeamEvent { uint64_t player=0;uint16_t seq=0;EventKind kind=EventKind::St
 // Delivered: arg = stage << 10 | objective << 6 | cases; ObjectiveDone: stage << 4 | objective; Breach and Failed: the
 // restriction's index (Failed 0xffff: another reason); Trigger, Checkpoint, StageDone, AreaIn/Out: the index.
 inline uint16_t deliveredArg(unsigned stage,unsigned objective,unsigned cases){return uint16_t((stage&63)<<10|(objective&15)<<6|(cases&63));}
+// Brought: arg = goal << 13 | block << 8 | mask: of the crates block*8+1 .. block*8+8 those he has brought there so far. goal: which of the job's
+// goals to deliver something it is, from 0. Crates with a higher number, and further goals, count with Delivered, each for whoever carried it.
+constexpr unsigned BroughtMax=256,BroughtGoals=8;
+inline uint16_t broughtArg(unsigned goal,unsigned block,unsigned mask){return uint16_t((goal&7)<<13|(block&31)<<8|(mask&255));}
 inline uint16_t objectiveArg(unsigned stage,unsigned objective){return uint16_t((stage&0xfff)<<4|(objective&15));}
 // A convoy's merged state: every member computes the same from the same events, in any order; a repeated event
 // changes nothing (by player and sequence).
@@ -363,6 +367,10 @@ public:
     unsigned stagesDone() const {return stagesDone_;}   // the highest StageDone + 1
     unsigned delivered(unsigned stage,unsigned objective) const;   // summed over the members
     unsigned deliveredBy(unsigned stage,unsigned objective,uint64_t player) const;
+    // The crates that have a number: each counts once, whoever brought it, however often. number 0: how many. By one of them alone: his.
+    unsigned brought(unsigned goal,unsigned number=0) const;
+    unsigned broughtBy(unsigned goal,uint64_t player,unsigned number=0) const;
+    unsigned broughtMask(unsigned goal,unsigned block,uint64_t player) const {const auto i=brought_.find({goal,block});if(i==brought_.end())return 0;const auto p=i->second.find(player);return p==i->second.end()?0:p->second;}
     bool objectiveDone(unsigned stage,unsigned objective) const {return done_.count(objectiveArg(stage,objective))!=0;}
     bool talked(unsigned person,unsigned answer=0) const {const auto i=talks_.find(person);return i!=talks_.end()&&(!answer||(i->second>>answer&1));}   // one of them has heard that one out, and gave that answer
     std::optional<std::pair<uint16_t,uint64_t>> fired(unsigned trigger) const;   // once: the winner (lowest seq, then player)
@@ -383,7 +391,7 @@ private:
     std::map<uint64_t,unsigned> late_;std::map<unsigned,std::pair<std::pair<uint16_t,uint64_t>,unsigned>> picks_;std::map<unsigned,unsigned> talks_;
     std::set<std::pair<uint64_t,uint16_t>> seen_;std::set<uint64_t> members_,out_;std::map<uint64_t,unsigned> points_;
     std::map<unsigned,std::set<uint64_t>> reached_;unsigned stagesDone_=0;
-    std::map<uint16_t,std::map<uint64_t,unsigned>> delivered_;std::set<uint16_t> done_;
+    std::map<uint16_t,std::map<uint64_t,unsigned>> delivered_;std::set<uint16_t> done_;std::map<std::pair<unsigned,unsigned>,std::map<uint64_t,unsigned>> brought_;
     std::map<unsigned,std::pair<uint16_t,uint64_t>> fired_;std::set<std::pair<unsigned,uint64_t>> firedBy_;
     std::map<unsigned,std::map<uint64_t,bool>> inside_;std::set<unsigned> teamRules_;bool teamFailed_=false,finished_=false;
 };
@@ -404,7 +412,9 @@ struct Sample {
     std::optional<bool> bare;                            // he stands, or drives, on bare ground: no rock, no building; nullopt: not looked
     std::optional<unsigned> cases;Vitals vitals=Vitals::Unknown;
     // The job's own cargo (cargoset.h): each piece not lost, where it is (or will be: not there yet); nullopt: not followed here.
-    struct Piece { Point at;bool there=true,carried=false,mine=false; };std::optional<std::vector<Piece>> cargo;   // mine: one he began with (Start::give)
+    // carried: with him, on his back or on a vehicle of his beside him; mine: one he began with (Start::give); number: which of the job's crates it
+    // is, from 1; others: somebody else has it now; his: whoever had it last was him.
+    struct Piece { Point at;bool there=true,carried=false,mine=false;unsigned number=0;bool others=false,his=false; };std::optional<std::vector<Piece>> cargo;
     bool flagsKnown=false;uint64_t flags=0;
     bool suspended=false;                                // replay only: the track says this point was suspended
     bool story=false;                                    // replay only: the track says the story entry's end was reached here
@@ -532,6 +542,7 @@ public:
     // They catch each other: who does now, how long the others have before it begins (ms), and how many are free.
     struct ChaseNow { bool on=false,hide=false,mine=false,spread=false;uint64_t lead=0;std::set<uint64_t> it;size_t free=0; };ChaseNow chaseNow() const;bool chaseSpreads() const {return chase_.kind()==chase::Kind::Spread;}
     void sees(uint64_t player,const Point& at){seen_[player]=at;seenAt_[player]=lastMs_;}   // where another player is seen now: what he lost lies there
+    std::map<uint64_t,Point> beside() const;   // where the others who are still in this run are seen now
     // What only goes on while somebody is with it (escort.h), by the id of its route: how far it is at that time of the clock (ms), whether anybody is with it, and that an enemy beside it holds it up (told by his game).
     struct Rolling { std::string path,piece;escort::Roll roll;size_t with=0;bool told=false,out=false,held=false,went=false;uint64_t saidAt=0,stoodAt=0; };
     const std::vector<Rolling>& rolling() const {return rolls_;}const Rolling* rolling(const std::string& path) const;
@@ -587,6 +598,10 @@ private:
     bool reaches(unsigned checkpoint,const Sample&) const;   // he is at it, or has just gone through it
     double slack() const;   // the replay's zone slack (ReplaySlackMetres), 0 in the game
     std::optional<size_t> deliverPlace(const std::string& to,Point& at,unsigned& radius) const;
+    unsigned goalOf(unsigned stage,unsigned objective) const;    // which of the job's goals to deliver something it is (broughtArg)
+    unsigned broughtTo(unsigned stage,unsigned objective) const,broughtBy(unsigned stage,unsigned objective,uint64_t player) const;   // how many are there by now: everybody's, one player's
+    bool counted(unsigned stage,unsigned objective,const Sample::Piece&) const;   // that one has been brought already, as far as he is concerned
+    bool counts(const Objective&,const Sample::Piece&,const Point& at,unsigned radius) const;   // it is there and counts, with him in the zone
     std::vector<Sample::Piece> pieces(const Objective&) const;   // the crates that count for it: what everybody began with where each brings their own (or the job has no others), else those that lie in the job
     Job doc_,job_;std::string digest_;uint64_t self_=0;Mode mode_;State state_=State::Loaded;Team convoy_;uint32_t team_=0;uint16_t seq_=0;
     unsigned stage_=0;uint64_t startMs_=0,endMs_=0,goMs_=0,lastMs_=0,stageMs_=0,result_=0,penaltyMs_=0,triggerAt_=0,trackAt_=0,suspendedSince_=0;

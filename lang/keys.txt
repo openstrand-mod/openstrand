@@ -2138,6 +2138,8 @@ Stay alive
 Hold {1}
 Follow the line
 Bring the cargo to the finish
+Meet the others at the finish
+Meet the others at {1}
 Starting together...
 The end
 

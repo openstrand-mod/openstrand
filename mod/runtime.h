@@ -938,6 +938,7 @@ struct Runtime final {
     void tickFlow(uint64_t now);bool liveWriteReady();uint64_t loginAt=0;bool loginSaid=false;void tickLogin(uint64_t now);   // titleflow.h loginStep
     std::optional<mod::music::Api> musicApi;std::optional<mod::music::Deck> musicDeck;uint64_t musicAt=0;void tickSky(uint64_t now);std::vector<mod::music::Track> musicTracks;mod::overlay::Song songNow;uint64_t songTold=0,songEnds=0,songCardAt=0,songTried=0;unsigned songCard=0;bool songOfJob=false;bool flySongs();void playSong(unsigned id,const char* why,uint64_t now);bool musicNoted=false;bool musicReady();void environmentLine(const std::string& verb);
     std::function<void(uint64_t,const mod::puppet::Transform&)> cargoPlace;   // record address, new place (research H7b)
+    bool moveCargo(uint32_t index,uint64_t handle,const std::array<double,3>& at);   // a record that lies in the world, put somewhere else there (game axes)
     std::function<void(uint32_t)> cargoGive,cargoDelete;std::function<void(uint8_t,const mod::puppet::Transform&,bool)> construct;std::function<uint32_t(uint8_t,const mod::puppet::Transform&,const std::vector<uint16_t>&)> constructRequest;std::function<bool(uint64_t,unsigned,bool)> partToggle;
     std::function<void(const std::array<float,4>&,const std::array<float,4>&,const mod::puppet::Transform&,bool,bool,bool)> unconstruct;
     std::function<void()> continueLastSave;mod::AutoContinue autoContinue;bool autoNoted=false,continueAgain=false;
@@ -1630,6 +1631,9 @@ struct Runtime final {
     mod::stageset::Set stageSet;uint64_t stageAt=0,stagePorter=0;std::vector<mod::stageset::Want> stageWants;std::set<uint32_t> stageGiven;bool stageNoted=false;void tickStageSet(uint64_t now);
     // A run's own cargo (cargoset.h), and where its pieces are for the runner.
     mod::cargoset::Set jobCargoSet,jobGearSet;   // jobGearSet: arms and gear, each game its own
+    // Those that everybody in the run shares (jobcrates.h). jobRides: the vehicles he has driven in it, by their carrier's id, and where each was last. jobBegan: when it began here (unix ms), and which run that is.
+    mod::jobcrates::Crates jobCrates;struct JobRide {uint64_t entity=0;std::array<double,3> at{};};std::map<uint32_t,JobRide> jobRides;uint64_t jobRiding=0;std::pair<uint64_t,int64_t> jobBegan{};
+    std::optional<mod::jobcrates::Place> jobCrateAt(const mod::cargo::Record&,bool onBack,const std::array<double,3>& me);void jobRidesNow();
     // What everybody begins with (jobs::Start::give): around him where he was as it began, onto his back as far as it fits.
     struct JobGiven {bool on=false,told=false;std::array<double,3> at{};double yaw=0;uint64_t since=0;std::map<std::string,uint64_t> asked;} jobGiven;std::shared_ptr<mod::vehicleload::Native> jobOntoBack;bool jobOntoBackTried=false;void jobGivenOn(const std::vector<mod::cargoset::Piece>&,uint64_t manager,uint64_t porter,uint64_t now);
     double jobGround(const std::array<double,3>& at);struct JobCargoLies {std::array<double,3> said{},last{};};std::map<std::string,JobCargoLies> jobCargoLies;uint64_t jobCargoAt=0,jobCargoRun=0;bool jobCargoNoted=false,jobCargoShared=false;std::string jobCargoLine;std::optional<std::vector<mod::jobs::Sample::Piece>> jobCargo;void tickJobCargo(uint64_t now);
