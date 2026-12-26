@@ -2952,7 +2952,6 @@ These settings act in group play, from the next game start.	Estes ajustes valem 
 Quick chat wheel: hold X	Roda de bate-papo rápido: segure X
 Watch other players' deliveries	Acompanhar as entregas de outros jogadores
 Story bosses together (everyone)	Chefes da história juntos (todos)
-MULEs react to every Sam (everyone; recommended)	MULAs reagem a cada Sam (todos; recomendado)
 Fights together: offer mine, join others' (everyone)	Lutas juntos: oferecer as minhas, entrar nas dos outros (todos)
 Skipping a cutscene:	Pular uma cena:
 Watching a friend's cutscene:	Assistir à cena de um amigo:
@@ -3622,9 +3621,11 @@ Story bosses together	Chefes da história juntos
 Players near each other fight a story boss together, with one health bar for all of them.	Jogadores próximos lutam juntos contra um chefe da história, com uma barra de vida para todos.
 Fights together	Lutas juntos
 A fight with catchers in your game is offered to the players near you, who may join as visitors, and your game joins the fights they offer.	Uma luta com captores no seu jogo é oferecida aos jogadores por perto, que podem entrar como visitantes, e seu jogo entra nas lutas que eles oferecem.
-MULEs react to every Sam	MULAs reagem a cada Sam
 The MULEs and Homo Demens of a camp go for the player they would fight, in whichever game, and hits count for everyone.	As MULAs e os Homo Demens de um acampamento vão atrás do jogador que enfrentariam, em qualquer jogo, e os golpes contam para todos.
 Needs the server to share enemies and other players shown.	Precisa que o servidor compartilhe inimigos e de outros jogadores mostrados.
+MULEs and BTs react to every Sam	MULAs e EPs reagem a cada Sam
+MULEs and BTs react to every Sam (everyone; recommended)	MULAs e EPs reagem a cada Sam (todos; recomendado)
+BTs go for whoever they hear, and you see it.	Os EPs vão atrás de quem ouvem, e você vê.
 Simple characters beyond	Personagens simples além de
 Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies.	Além desta distância, em metros, os personagens de outros jogadores não projetam sombra e não têm tecido. 0 nunca simplifica.
 This saves frame rate.	Isto poupa taxa de quadros.

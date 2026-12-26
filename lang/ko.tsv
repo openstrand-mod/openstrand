@@ -2952,7 +2952,6 @@ These settings act in group play, from the next game start.	이 설정은 그룹
 Quick chat wheel: hold X	빠른 채팅 휠: X 길게 누르기
 Watch other players' deliveries	다른 플레이어의 배달 보기
 Story bosses together (everyone)	스토리 보스 함께 (모두)
-MULEs react to every Sam (everyone; recommended)	뮬이 모든 샘에게 반응 (모두, 추천)
 Fights together: offer mine, join others' (everyone)	함께 싸우기: 내 전투 제공, 남의 전투 참가 (모두)
 Skipping a cutscene:	컷신 건너뛰기:
 Watching a friend's cutscene:	친구의 컷신 보기:
@@ -3622,9 +3621,11 @@ Story bosses together	스토리 보스 함께
 Players near each other fight a story boss together, with one health bar for all of them.	가까이 있는 플레이어끼리 체력 막대 하나로 스토리 보스와 함께 싸워요.
 Fights together	함께 싸우기
 A fight with catchers in your game is offered to the players near you, who may join as visitors, and your game joins the fights they offer.	내 게임의 캐처 전투가 근처 플레이어에게 제공되고, 그들은 방문자로 참가할 수 있어요. 내 게임도 그들이 제공하는 전투에 참가해요.
-MULEs react to every Sam	뮬이 모든 샘에게 반응
 The MULEs and Homo Demens of a camp go for the player they would fight, in whichever game, and hits count for everyone.	캠프의 뮬과 호모 데멘스가 어느 게임에서든 싸울 상대 플레이어를 노리고, 타격은 모두에게 반영돼요.
 Needs the server to share enemies and other players shown.	서버가 적을 공유하고 다른 플레이어가 보여야 해요.
+MULEs and BTs react to every Sam	뮬과 BT가 모든 샘에게 반응
+MULEs and BTs react to every Sam (everyone; recommended)	뮬과 BT가 모든 샘에게 반응 (모두, 추천)
+BTs go for whoever they hear, and you see it.	BT는 소리를 들은 상대를 노리고, 그 모습이 보여요.
 Simple characters beyond	이 거리 밖 단순 캐릭터
 Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies.	이 거리(미터) 밖의 다른 플레이어 캐릭터는 그림자와 천 효과가 없어요. 0은 단순화하지 않아요.
 This saves frame rate.	프레임이 절약돼요.

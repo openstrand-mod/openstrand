@@ -2955,7 +2955,6 @@ These settings act in group play, from the next game start.	这些设置在组�
 Quick chat wheel: hold X	快速聊天轮盘：按住X
 Watch other players' deliveries	观看其他玩家的配送
 Story bosses together (everyone)	剧情首领一起打（所有人）
-MULEs react to every Sam (everyone; recommended)	米尔人对每个山姆都有反应（所有人；推荐）
 Fights together: offer mine, join others' (everyone)	一起战斗：提供我的，加入别人的（所有人）
 Skipping a cutscene:	跳过过场动画：
 Watching a friend's cutscene:	观看好友的过场动画：
@@ -3625,9 +3624,11 @@ Story bosses together	剧情首领一起打
 Players near each other fight a story boss together, with one health bar for all of them.	彼此靠近的玩家一起打一个剧情首领，所有人共用一条血条。
 Fights together	一起战斗
 A fight with catchers in your game is offered to the players near you, who may join as visitors, and your game joins the fights they offer.	你游戏中与捕捉者的战斗会提供给你附近的玩家，他们可以作为访客加入，你的游戏也会加入他们提供的战斗。
-MULEs react to every Sam	米尔人对每个山姆都有反应
 The MULEs and Homo Demens of a camp go for the player they would fight, in whichever game, and hits count for everyone.	营地的米尔人和极端狂人会攻击他们要打的那个玩家，不论在哪个游戏里，命中对所有人都算数。
 Needs the server to share enemies and other players shown.	需要服务器共享敌人和显示其他玩家。
+MULEs and BTs react to every Sam	米尔人和BT对每个山姆都有反应
+MULEs and BTs react to every Sam (everyone; recommended)	米尔人和BT对每个山姆都有反应（所有人；推荐）
+BTs go for whoever they hear, and you see it.	BT会冲向它们听到的人，你也能看到。
 Simple characters beyond	超过此距离的简化角色
 Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies.	超过这个距离（米）时，其他玩家的角色没有阴影和布料。0表示从不简化。
 This saves frame rate.	这样可以节省帧率。

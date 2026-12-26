@@ -2952,7 +2952,6 @@ These settings act in group play, from the next game start.	Эти настро�
 Quick chat wheel: hold X	Колесо быстрых фраз: удерживайте X
 Watch other players' deliveries	Смотреть доставки других игроков
 Story bosses together (everyone)	Сюжетные боссы вместе (для всех)
-MULEs react to every Sam (everyone; recommended)	МУЛы реагируют на каждого Сэма (для всех; рекомендуется)
 Fights together: offer mine, join others' (everyone)	Бои вместе: предлагать свои, присоединяться к чужим (для всех)
 Skipping a cutscene:	Пропуск роликов:
 Watching a friend's cutscene:	Просмотр ролика друга:
@@ -3622,9 +3621,11 @@ Story bosses together	Сюжетные боссы вместе
 Players near each other fight a story boss together, with one health bar for all of them.	Игроки рядом сражаются с сюжетным боссом вместе, с одной полосой здоровья на всех.
 Fights together	Бои вместе
 A fight with catchers in your game is offered to the players near you, who may join as visitors, and your game joins the fights they offer.	Бой с ловцами в вашей игре предлагается игрокам рядом, которые могут присоединиться гостями, а ваша игра присоединяется к боям, которые предлагают они.
-MULEs react to every Sam	МУЛы реагируют на каждого Сэма
 The MULEs and Homo Demens of a camp go for the player they would fight, in whichever game, and hits count for everyone.	МУЛы и Хомо Деменс лагеря идут за тем игроком, с которым они бы сражались, в любой игре, а удары считаются для всех.
 Needs the server to share enemies and other players shown.	Нужно, чтобы сервер делился врагами, и «Показано других игроков».
+MULEs and BTs react to every Sam	МУЛы и Твари реагируют на каждого Сэма
+MULEs and BTs react to every Sam (everyone; recommended)	МУЛы и Твари реагируют на каждого Сэма (для всех; рекомендуется)
+BTs go for whoever they hear, and you see it.	Твари идут за тем, кого слышат, и вы это видите.
 Simple characters beyond	Простые персонажи дальше
 Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies.	Дальше этого расстояния в метрах персонажи других игроков не отбрасывают тень и без ткани. 0 — не упрощать никогда.
 This saves frame rate.	Это экономит кадры.

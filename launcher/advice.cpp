@@ -108,8 +108,8 @@ const std::vector<Setting>& settings() {
                 {"off","Never","A friend's cutscene never starts in your game and never moves you. You are told in one line that a friend started one."},
                 {"near","Near friends","A friend's cutscene starts for you when you are within a distance of it, and you are moved there. Others keep playing and are told where it is."},
                 {"anywhere","Always","Every friend's cutscene starts for you and moves you to it from any distance in the same area. Short ones and private rooms are still skipped."}}},
-            {"group_enemy_authority","MULEs react to every Sam","1",{
-                {"1","On","A camp's MULEs and Homo Demens share themselves out over the players near them, and your hits count for everyone."},
+            {"group_enemy_authority","MULEs and BTs react to every Sam","1",{
+                {"1","On","A camp's MULEs and Homo Demens share themselves out over the players near them, and your hits count for everyone. BTs go for whoever they hear, and you see it."},
                 {"0","Off","Each of you fights your own camp: your MULEs never go for a friend."}}},
         };
         struct T {const char* key;const char* label;const char* on;const char* off;};

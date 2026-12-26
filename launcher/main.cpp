@@ -2982,7 +2982,7 @@ void buildControls(){
     control(PageGroup,QuickChatBox,L"BUTTON",L"Quick chat wheel: hold X",BS_AUTOCHECKBOX);
     control(PageGroup,Spectate,L"BUTTON",L"Watch other players' deliveries",BS_AUTOCHECKBOX);
     control(PageGroup,StoryBosses,L"BUTTON",L"Story bosses together (everyone)",BS_AUTOCHECKBOX);
-    control(PageGroup,EnemyAuth,L"BUTTON",L"MULEs react to every Sam (everyone; recommended)",BS_AUTOCHECKBOX);
+    control(PageGroup,EnemyAuth,L"BUTTON",L"MULEs and BTs react to every Sam (everyone; recommended)",BS_AUTOCHECKBOX);
     control(PageGroup,FightsBox,L"BUTTON",L"Fights together: offer mine, join others' (everyone)",BS_AUTOCHECKBOX);
     for(auto kv:{std::pair<int,bool>{QuickChatBox,quickChat},{Spectate,groupChoices.spectate},{StoryBosses,groupChoices.storyBosses},{EnemyAuth,groupChoices.enemyAuthority},{FightsBox,groupChoices.fights}})
         SendMessageW(child(kv.first),BM_SETCHECK,kv.second?BST_CHECKED:BST_UNCHECKED,0);

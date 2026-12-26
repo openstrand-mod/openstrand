@@ -74,7 +74,7 @@ runs its own copy. Its live results stay in [VERIFICATION.md](../../VERIFICATION
 ## MULEs that react to every Sam (group_enemy_authority)
 
 Configuration: `group_enemy_authority` (needs `group_enemies` and `others`). The mod's own default is off; the
-launcher writes it in group play unless **MULEs react to every Sam** is switched off. Status: Experimental, run live with two copies on one PC
+launcher writes it in group play unless **MULEs and BTs react to every Sam** is switched off. Status: Experimental, run live with two copies on one PC
 ([STATUS.md](../../../STATUS.md#group-enemy-authority)).
 
 Every game has the same camp MULEs and Homo Demens with the same locator UUID, and each game's copy chases its own game's
@@ -199,16 +199,15 @@ body (Stranded Together's issue #30). `enemysep.h` (game-free; `enemysep_test.cp
 
 ## Gazers that notice every Sam (group_gazer_authority)
 
-Configuration: `group_gazer_authority` (off by default; needs `group_enemy_authority`; not in the launcher). Status: In development,
+Configuration: `group_gazer_authority` (off by default in the mod; needs `group_enemy_authority`, and the launcher writes it with that key: **MULEs
+and BTs react to every Sam**). Status: In development,
 following, sleeping and a whole hunt of one Sam beside another run live with two copies on one PC
 ([STATUS.md](../../../STATUS.md#group-enemy-authority-gazers)).
 
-**What keeps this off by default (2026-12-22 audit; the default is unchanged).** Nothing game-free is wrong; what is missing is a live run: (1) both
-Sams near one gazer (the puppet's actor update runs detection phase `+0x1a8`, whose effect on a puppet is unknown); a hunt and a grab of one Sam with the other
-30 m away passed 2026-12-26; (2) the hand-over with three players and release/wake when the owner leaves; (3) whose a gazer is while its Sam holds his breath
-(the breath itself is read right, 2026-12-26); (4) `dskit smoke gazerhp` with and
-without the option; (5) Order 15's BT-area catcher fight with `host_fights` and `join_fights` while it runs. The launcher test asserts the key is never written,
-so the launcher needs a checkbox as well once those pass. A gazer hunt starts through `HuntStart` `0x29b8d60` (pinned in `huntertar.cpp`; Stranded Together's `bt_sense` calls
+**What has not been run live yet.** (1) The hand-over with three players, and release and wake when the owner leaves; (2) `dskit smoke gazerhp` with the option;
+(3) Order 15's BT-area catcher fight with `host_fights` and `join_fights` while it runs. Run live on 2026-12-26 with two copies: both Sams 11 m from one gazer (it
+is run by the game of the one who breathes while the other holds his breath), and a whole hunt of the one with the other 10 m from the same gazer, untouched.
+A gazer hunt starts through `HuntStart` `0x29b8d60` (pinned in `huntertar.cpp`; Stranded Together's `bt_sense` calls
 the same function when the guest is found).
 
 Every game has the same gazers (the floating BTs) with the same locator UUID, and each game's copy notices its own game's porter
@@ -274,7 +273,7 @@ notices runs it awake and native, every other game's copy has its AI asleep and 
 
 ## Another player's hunt (group_bt_hunts)
 
-Configuration: `group_bt_hunts` (off by default; needs `group_enemy_authority`; not in the launcher). Status: In development, a whole
+Configuration: `group_bt_hunts` (off by default in the mod; needs `group_enemy_authority`, and the launcher writes it with that key). Status: In development, a whole
 hunt seen from the other game live on 2026-12-26 ([evidence](../../VERIFICATION.md#jobs)).
 
 When gazers find a porter the game makes a *hunter area* round him: the hands, the tar and the rain. It makes one for its own player

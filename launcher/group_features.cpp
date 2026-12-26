@@ -356,8 +356,9 @@ std::string groupChoicesConfig(const Session& s) {
 #endif
     if(c.enemyAuthority&&others&&token){json+=",\"group_enemy_authority\":true";
 #ifndef MUTANT_CHOICES_ENEMY_APPLY
-        // with it: a tie-up counts in the game that runs the MULE, and enemies notice, aim at and chase every player
-        json+=",\"group_enemy_restrain\":true,\"group_enemy_perceive_apply\":true,\"group_enemy_perceive_pick_apply\":true";
+        // with it: a tie-up counts in the game that runs the MULE, enemies notice, aim at and chase every player, a BT is run by the game of whoever it hears,
+        // and another player's hunt is there for everybody near
+        json+=",\"group_gazer_authority\":true,\"group_bt_hunts\":true,\"group_enemy_restrain\":true,\"group_enemy_perceive_apply\":true,\"group_enemy_perceive_pick_apply\":true";
 #endif
     }
 #else

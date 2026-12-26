@@ -51,7 +51,7 @@ inline constexpr Text Table[]={
     {"spectate","Watch other players' deliveries","Watch a player near you make a delivery through their view, from the player list (hold O).","Group settings"},
     {"group_bosses","Story bosses together","Players near each other fight a story boss together, with one health bar for all of them.","Group settings"},
     {"group_fights","Fights together","A fight with catchers in your game is offered to the players near you, who may join as visitors, and your game joins the fights they offer.","Group settings"},
-    {"group_enemy_authority","MULEs react to every Sam","The MULEs and Homo Demens of a camp go for the player they would fight, in whichever game, and hits count for everyone.","Group settings"},
+    {"group_enemy_authority","MULEs and BTs react to every Sam","The MULEs and Homo Demens of a camp go for the player they would fight, in whichever game, and hits count for everyone.","Group settings"},
     {"body_detail_metres","Simple characters beyond","Beyond this distance, in metres, other players' characters cast no shadow and have no cloth.","Group settings"},
     {"body_hide_metres","Hidden characters beyond","Beyond this distance, in metres, other players' characters are hidden and shown as markers.","Group settings"},
     {"group_pull_free","Help a caught player struggle free","Press N next to a player caught by a BT to help them struggle free.","Group settings"},

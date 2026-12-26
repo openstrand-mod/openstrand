@@ -2955,7 +2955,6 @@ These settings act in group play, from the next game start.	これらの設定�
 Quick chat wheel: hold X	クイックチャットホイール：Xを長押し
 Watch other players' deliveries	ほかのプレイヤーの配達を見る
 Story bosses together (everyone)	ストーリーボスを一緒に（全員）
-MULEs react to every Sam (everyone; recommended)	ミュールがすべてのサムに反応（全員。おすすめ）
 Fights together: offer mine, join others' (everyone)	一緒に戦う：自分の戦闘を提示し、他人の戦闘に参加（全員）
 Skipping a cutscene:	カットシーンのスキップ：
 Watching a friend's cutscene:	友だちのカットシーンの視聴：
@@ -3625,9 +3624,11 @@ Story bosses together	ストーリーボスを一緒に
 Players near each other fight a story boss together, with one health bar for all of them.	近くのプレイヤー同士が、全員で1つの体力ゲージのストーリーボスと一緒に戦います。
 Fights together	一緒に戦う
 A fight with catchers in your game is offered to the players near you, who may join as visitors, and your game joins the fights they offer.	あなたのゲームでのキャッチャーとの戦闘が近くのプレイヤーに提示され、ゲストとして参加できます。あなたのゲームも、相手が提示した戦闘に参加します。
-MULEs react to every Sam	ミュールがすべてのサムに反応
 The MULEs and Homo Demens of a camp go for the player they would fight, in whichever game, and hits count for everyone.	拠点のミュールとホモ・デメンスが、どのゲームでも戦う相手のプレイヤーに向かい、攻撃は全員に反映されます。
 Needs the server to share enemies and other players shown.	サーバーの敵の共有と、他プレイヤーの表示が必要です。
+MULEs and BTs react to every Sam	ミュールとBTがすべてのサムに反応
+MULEs and BTs react to every Sam (everyone; recommended)	ミュールとBTがすべてのサムに反応（全員。おすすめ）
+BTs go for whoever they hear, and you see it.	BTは音を聞いた相手に向かい、その様子が見えます。
 Simple characters beyond	これより遠くは簡易表示
 Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies.	この距離（m）より遠い他プレイヤーのキャラクターは、影も布も描画されません。0は簡易化しません。
 This saves frame rate.	フレームレートを節約できます。

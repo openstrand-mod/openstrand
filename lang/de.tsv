@@ -2952,7 +2952,6 @@ These settings act in group play, from the next game start.	Diese Einstellungen 
 Quick chat wheel: hold X	Schnellchat-Rad: X halten
 Watch other players' deliveries	Lieferungen anderer ansehen
 Story bosses together (everyone)	Story-Bosse gemeinsam (alle)
-MULEs react to every Sam (everyone; recommended)	MULEs reagieren auf jeden Sam (alle; empfohlen)
 Fights together: offer mine, join others' (everyone)	Kämpfe gemeinsam: meine anbieten, bei anderen mitmachen (alle)
 Skipping a cutscene:	Filmsequenz überspringen:
 Watching a friend's cutscene:	Filmsequenz von Freunden ansehen:
@@ -3622,9 +3621,11 @@ Story bosses together	Story-Bosse gemeinsam
 Players near each other fight a story boss together, with one health bar for all of them.	Wer nah beieinander ist, bekämpft einen Story-Boss gemeinsam, mit einer Gesundheitsleiste für alle.
 Fights together	Kämpfe gemeinsam
 A fight with catchers in your game is offered to the players near you, who may join as visitors, and your game joins the fights they offer.	Ein Kampf mit Fängern in deinem Spiel wird den Spielenden in deiner Nähe angeboten, die als Gäste mitmachen können, und dein Spiel macht bei den Kämpfen mit, die sie anbieten.
-MULEs react to every Sam	MULEs reagieren auf jeden Sam
 The MULEs and Homo Demens of a camp go for the player they would fight, in whichever game, and hits count for everyone.	Die MULEs und Homo Demens eines Lagers gehen auf die Person los, gegen die sie kämpfen würden, in welchem Spiel auch immer, und Treffer zählen für alle.
 Needs the server to share enemies and other players shown.	Braucht einen Server, der Gegner teilt, und angezeigte andere Spielende.
+MULEs and BTs react to every Sam	MULEs und GDs reagieren auf jeden Sam
+MULEs and BTs react to every Sam (everyone; recommended)	MULEs und GDs reagieren auf jeden Sam (alle; empfohlen)
+BTs go for whoever they hear, and you see it.	GDs gehen auf die Person los, die sie hören, und du siehst es.
 Simple characters beyond	Einfache Figuren ab
 Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies.	Ab dieser Entfernung, in Metern, werfen die Figuren anderer keinen Schatten und haben keinen Stoff. 0 vereinfacht nie.
 This saves frame rate.	Das spart Bildrate.

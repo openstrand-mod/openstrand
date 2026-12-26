@@ -2933,7 +2933,6 @@ These settings act in group play, from the next game start.
 Quick chat wheel: hold X
 Watch other players' deliveries
 Story bosses together (everyone)
-MULEs react to every Sam (everyone; recommended)
 Fights together: offer mine, join others' (everyone)
 Skipping a cutscene:
 Watching a friend's cutscene:
@@ -3594,9 +3593,11 @@ Story bosses together
 Players near each other fight a story boss together, with one health bar for all of them.
 Fights together
 A fight with catchers in your game is offered to the players near you, who may join as visitors, and your game joins the fights they offer.
-MULEs react to every Sam
 The MULEs and Homo Demens of a camp go for the player they would fight, in whichever game, and hits count for everyone.
 Needs the server to share enemies and other players shown.
+MULEs and BTs react to every Sam
+MULEs and BTs react to every Sam (everyone; recommended)
+BTs go for whoever they hear, and you see it.
 Simple characters beyond
 Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies.
 This saves frame rate.

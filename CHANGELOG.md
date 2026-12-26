@@ -12,6 +12,12 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - **Everyone begins with** crates, in the rules of a job: up to 20 of a kind on every back as it starts, for each to bring. That makes a race with the same load for all, or a convoy in which nobody may lose theirs. What does not fit on a back lies beside it, a crate that breaks lies at the start again, and all of them are gone with the job.
 - New ready job: **Delivery race**.
 
+### New: BTs for all of you
+
+- **A BT goes for whoever it hears**, in whichever game: it is in the same place for everybody, and who holds their breath is not heard. Before, each of you had BTs of their own that knew nobody else.
+- **You see a friend being caught**: the hands and the tar round them, the way they are dragged, and where it ends. Before, they struggled with nothing.
+- Both come with **MULEs and BTs react to every Sam** in the launcher, which is on.
+
 ### Fixed
 
 - A crate of a job more than 300 m from whoever had started it was there only once they came nearer. Now it is there as soon as any of you is near it, and once for all of you.

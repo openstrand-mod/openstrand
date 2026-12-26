@@ -266,7 +266,12 @@ Design and interfaces: [jobs.md](reference/features/jobs.md); calls: [server-api
 > is found, held by the hands, pulled about 30 m through the tar to the catcher and dies in a voidout. The other game
 > shows the hunt where he is: hands, then the tar (radius 3.5 m) that follows him, then its end; the catcher's copy
 > comes and goes with it. No fault in either game. Result: passed for one hunted Sam; not run: the hand-over among three
-> players, a gazer while its Sam holds his breath, a hit on a puppet with the option on.
+> players, a hit on a puppet with the option on.
+
+> **2026-12-26, live, the same two copies at one gazer.** Both stand still 11 m from it on two sides. It is run by the game
+> of the first; he holds his breath, and it is the other's (epoch 2, awake there), who breathes. Back again it finds the
+> first: hunted, dragged about 45 m, lost to the catcher. The second Sam, 10 m from the same gazer all the while, is
+> neither found nor touched and has the whole hunt in his game. Result: passed.
 
 > **2026-12-26, live, one copy, pictures: somebody else's hunt.** `huntshow` far from any BT area: hands, then tar that
 > grows from 1 to 3.5 m, moves when told to and is gone when it ends, with the blackened ground of the game's own. The
