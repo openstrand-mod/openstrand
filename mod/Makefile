@@ -54,7 +54,7 @@ SRC += earlyfinish.cpp
 SRC += animpose.cpp charfit.cpp charpose.cpp
 SRC += mod_runtime_storystate.cpp
 SRC += btprobe.cpp
-SRC += corpse.cpp baggagegate.cpp throwrules.cpp throwprops.cpp throwsend.cpp warshell.cpp mod_runtime_throwsend.cpp mod_runtime_warshells.cpp
+SRC += corpse.cpp poles.cpp baggagegate.cpp throwrules.cpp throwprops.cpp throwsend.cpp warshell.cpp mod_runtime_throwsend.cpp mod_runtime_warshells.cpp
 SRC += worldlab.cpp mod_runtime_worldlab.cpp crystals.cpp
 SRC += labverbs.cpp mod_runtime_lab.cpp
 SRC += worldgen.cpp
@@ -1421,6 +1421,16 @@ baggagegate-test: build/baggagegate-test
 	python3 -B mutants.py --sources "$(BAGGAGEGATE_SRC)" --prefix build/mutant-baggagegate- $(BAGGAGEGATE_MUTANTS) && echo KILLED $(words $(BAGGAGEGATE_MUTANTS)) baggage gate mutants
 .PHONY: baggagegate-test
 test: baggagegate-test
+# A camp's scan poles left silent (poles.h): the pins and the detour's bytes over a fake code space.
+POLES_SRC = poles_test.cpp poles.cpp codepatch.cpp hotload.cpp discovery.cpp
+POLES_MUTANTS = POLES_BACK
+build/poles-test: $(POLES_SRC) poles.h codepatch.h codepatch_fake.h codepins.h discovery.h hotload.h fakexbox.h wrapguard.h | build
+	$(CXX) $(FLAGS) $(POLES_SRC) -o $@
+poles-test: build/poles-test
+	./build/poles-test
+	python3 -B mutants.py --sources "$(POLES_SRC)" --prefix build/mutant-poles- $(POLES_MUTANTS) && echo KILLED $(words $(POLES_MUTANTS)) scan pole mutant
+.PHONY: poles-test
+test: poles-test
 # A carried case lost in a voidout (voidoutlost_rules.h): new local craters only, window, reach, once per case.
 VOIDOUTLOST_SRC = voidoutlost_rules_test.cpp
 VOIDOUTLOST_MUTANTS = VOIDOUTLOST_REMOTE_COUNTS VOIDOUTLOST_TWICE VOIDOUTLOST_FAR VOIDOUTLOST_WINDOW VOIDOUTLOST_HISTORY VOIDOUTLOST_MARGIN VOIDOUTLOST_LOAD VOIDOUTLOST_3D VOIDOUTLOST_WHY_DOWN VOIDOUTLOST_REPORT_TWICE
@@ -2889,7 +2899,7 @@ test: muleengage-test
 # stimulus's velocity, the target pick, the bucket plan, the stimulus driver on a fake pool (the two-step release, the destroy
 # guard), the sensor result's bucket on fake memory and the pinned calls; also built for Windows (the detours compile there).
 PERCEIVE_SRC = perceive_test.cpp perceive.cpp perceive_stim.cpp perceive_hook.cpp discovery.cpp $(CODEPATCH_LIB)
-PERCEIVE_MUTANTS = PERCEIVE_PIN_STEAM_BYTES PERCEIVE_CHANNEL_UNCHECKED PERCEIVE_SOFT_HARD PERCEIVE_SHOWN PERCEIVE_DOWN PERCEIVE_CUTSCENE PERCEIVE_SAFE PERCEIVE_RADIUS_KEEP PERCEIVE_SOFT_NOWAIT PERCEIVE_CAP PERCEIVE_RETRY PERCEIVE_JUMP PERCEIVE_SPEED PERCEIVE_HEIGHT PERCEIVE_PICK_THREAT PERCEIVE_PICK_UNABLE PERCEIVE_PICK_FRESH PERCEIVE_PICK_HIT_HOLD PERCEIVE_PICK_STICKY PERCEIVE_PICK_MINKEEP PERCEIVE_PICK_HYSTERESIS PERCEIVE_BUCKET_BLOCKED PERCEIVE_BUCKET_FRONT PERCEIVE_BUCKET_NOHOLD PERCEIVE_STIM_QUIET PERCEIVE_STIM_LIFE PERCEIVE_STIM_PARKCHECK PERCEIVE_STIM_COPIES PERCEIVE_STIM_OFF_RESET PERCEIVE_STIM_OWNS PERCEIVE_STIM_AGENT PERCEIVE_SENSOR_DUMP
+PERCEIVE_MUTANTS = PERCEIVE_CALM_OWN PERCEIVE_SETTLE_ALWAYS PERCEIVE_PIN_STEAM_BYTES PERCEIVE_CHANNEL_UNCHECKED PERCEIVE_SOFT_HARD PERCEIVE_SHOWN PERCEIVE_DOWN PERCEIVE_CUTSCENE PERCEIVE_SAFE PERCEIVE_RADIUS_KEEP PERCEIVE_SOFT_NOWAIT PERCEIVE_CAP PERCEIVE_RETRY PERCEIVE_JUMP PERCEIVE_SPEED PERCEIVE_HEIGHT PERCEIVE_PICK_THREAT PERCEIVE_PICK_UNABLE PERCEIVE_PICK_FRESH PERCEIVE_PICK_HIT_HOLD PERCEIVE_PICK_STICKY PERCEIVE_PICK_MINKEEP PERCEIVE_PICK_HYSTERESIS PERCEIVE_BUCKET_BLOCKED PERCEIVE_BUCKET_FRONT PERCEIVE_BUCKET_NOHOLD PERCEIVE_STIM_QUIET PERCEIVE_STIM_LIFE PERCEIVE_STIM_PARKCHECK PERCEIVE_STIM_COPIES PERCEIVE_STIM_OFF_RESET PERCEIVE_STIM_OWNS PERCEIVE_STIM_AGENT PERCEIVE_SENSOR_DUMP
 build/perceive-test: $(PERCEIVE_SRC) perceive.h perceive_stim.h perceive_hook.h authority.h discovery.h codepatch.h codepins.h wrapguard.h | build
 	$(CXX) $(FLAGS) $(PERCEIVE_SRC) -o $@
 build/perceive-test.exe: $(PERCEIVE_SRC) perceive.h perceive_stim.h perceive_hook.h | build

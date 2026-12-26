@@ -1823,13 +1823,14 @@ namespace mod_runtime {
         {const auto& l=cache.local;const double speed=std::hypot(l.velocity[0],l.velocity[2]);
          ps.crouching=(l.flags&ds::Crouch)!=0;ps.inVehicle=(l.flags&ds::Vehicle)!=0;ps.moving=speed>0.3;ps.fast=(l.flags&ds::Sprint)!=0||speed>3.5;ps.down=!ownAble();}
         const uint64_t self=config.playerId;std::set<uint64_t> seen;
-        const auto ground=groundFn();
+        const auto ground=groundFn();const bool leftAlone=calmRun();
         eachAuthMember(now,false,[&](const AuthMember& am){
                 auto& w=*am.w;const std::optional<uint64_t> mk=am.key;
                 const std::string aware=am.g?am.g->p.options.get("aware"):std::string("normal"),target=am.g?am.g->p.options.get("target"):std::string();
                 seen.insert(*mk);
                 auto& e=eng->engage[*mk];
                 if(e.actor!=w.actor){e=Engage{};e.actor=w.actor;e.wakes=w.wakes;}
+                const bool calm=am.world&&leftAlone;     // a job whose players the enemies of the world leave alone: no notice of this porter is given to one
                 if(!trapAuth.mine(*mk,self)||w.puppet){   // another game's: remember what its authority says of it
                     if(const auto h=hits->hitConds.latest(*mk,now)){e.said=me::fromByte(h->say.engaged);e.saidAt=now;}
                     e.sight.calm();e.keeper.reset();e.native=e.told=me::State::Calm;e.ai=0;return;}
@@ -1849,7 +1850,7 @@ namespace mod_runtime {
                 if(w.wakes!=e.wakes){e.wakes=w.wakes;
                     const bool byThreat=threat>=mod::authority::ThreatMin;
                     const auto said=e.said&&now>=e.saidAt&&now-e.saidAt<=10000?e.said:std::nullopt;
-                    if(me::atWake(said,byThreat)==me::AtWake::Noticed){e.sight.notice(now);e.keeper.kick(now);++eng->engageStat.wakeNoticed;++e.noticed;
+                    if(!calm&&me::atWake(said,byThreat)==me::AtWake::Noticed){e.sight.notice(now);e.keeper.kick(now);++eng->engageStat.wakeNoticed;++e.noticed;
                         tell((std::string("woken, noticed at once (")+(byThreat?"a hit by this Sam":said?me::name(*said):"")+(byThreat&&said?std::string(", it was ")+me::name(*said):std::string())+")").c_str());}
                     else{if(eng->engageApi&&!am.world){const auto why=eng->engageApi->calm(e.ai,w.actor);if(!why.empty())tell(("calm reset refused: "+why).c_str());}   // a world MULE keeps what its camp made of it
                         e.sight.calm();e.keeper.reset();++eng->engageStat.wakeCalm;tell(am.world?"woken calm (its old authority said calm or nothing): its camp's own state kept":"woken calm (its old authority said calm or nothing): the notice store cleared");}
@@ -1870,7 +1871,8 @@ namespace mod_runtime {
                     std::ostringstream x;x<<std::fixed<<std::setprecision(2)<<"noticed the porter ("<<(hit?"a hit":o.alert?"aware=alert":"seen or heard")<<", suspicion "<<e.sight.suspicion()<<")";tell(x.str().c_str());}
                 else if(ev==me::Event::Lost){++eng->engageStat.lost;tell("lost the porter (not seen or heard beyond 60 m for 20 s)");}
                 e.native=engageRead(e,w.actor);
-                if(eng->engageApi&&e.keeper.due(e.sight.noticed(),e.native,now)){
+                if(calm){e.sight.calm();e.keeper.reset();}
+                else if(eng->engageApi&&e.keeper.due(e.sight.noticed(),e.native,now)){
                     const auto why=eng->engageApi->inject(e.ai,porter);
                     if(why.empty()){++e.injected;++eng->engageStat.injected;}
                     else if(eng->engageStat.refused++%50==0)tell(("notice refused: "+why).c_str());}

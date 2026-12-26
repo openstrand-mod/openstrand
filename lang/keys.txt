@@ -2032,6 +2032,8 @@ Collect the white crystals
 {#1} of {#2}, the nearest {#3} away
 Back after a fall of
 Whoever drops further than this stands at the last checkpoint again, unhurt. For courses high up.
+Undisturbed
+MULEs and others who live out there take no notice of whoever plays. Enemies you place do, and so do BTs.
 Sends them back
 Whoever gets in here stands at the last checkpoint again, unhurt: water, a hole, light nobody may touch.
 whoever falls more than {1} m is back at the last checkpoint

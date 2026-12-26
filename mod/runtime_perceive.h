@@ -5,8 +5,11 @@
 #include "perceive.h"
 #include "perceive_hook.h"
 #include "perceive_stim.h"
+#include <functional>
 #include <map>
 #include <memory>
+#include <set>
+#include <unordered_set>
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -20,6 +23,11 @@ struct Runtime::PerceiveState {
     std::unique_ptr<mod::perceive::Sensor> sensor;
     bool tried=false,bound=false,hooked=false,sensorHooked=false,resourceNoted=false;
     uint64_t at=0,noteAt=0,planned=0,placed=0,refusedNoted=0,enemiesSeen=0;
+    // A job's calm: the players left alone in this game now, when the job's own enemies were last looked up, whether the poles' detour was tried.
+    std::set<uint64_t> calm;std::unordered_set<uint64_t> own;uint64_t ownAt=0,calmNoteAt=0,leftNoted=0;bool polesTried=false,polesIn=false;
+    // An alarm that is on already, taken back (Runtime::settle): the two calls, when it was looked at last, how many.
+    std::function<void(const std::array<uint8_t,16>&)> campSettle;std::function<std::string(uint64_t ai,uint64_t actor)> forget;uint64_t settleAt=0,settled=0,forgot=0;bool settleTried=false;
+    struct Stay {uint32_t phase=0;unsigned calls=0;};std::map<uint64_t,Stay> stays;   // camps the call did not move, by address: left alone until their phase is another
     std::string why;   // why nothing is written to the game (the first reason)
 };
 #ifndef _WIN32

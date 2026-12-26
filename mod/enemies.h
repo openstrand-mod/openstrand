@@ -38,8 +38,9 @@ struct Down { uint64_t key=0; uint8_t kind=Knocked; };
 // 5 alert). From caution up the camp knows someone is there: that is what is shared. The game's force function
 // asked for alert gives caution when nobody is near the camp and alert when someone is.
 constexpr uint8_t CampAlert=100;                     // the event's kind for "this camp went on alert"
-constexpr uint32_t AlertPhase=5;
+constexpr uint32_t AlertPhase=5,AlarmedFrom=2;   // a camp's or a MULE's phase from which somebody is looked for (2 pre-caution, 3 caution, 4 evasion, 5 alert)
 inline bool alarmed(uint32_t phase){return phase>=3&&phase<=5;}
+constexpr uint64_t CampWantedPhase=0x210;           // the phase the game's camp logic asks for: the one the force call looks at, the current one follows it
 struct Camp { uint64_t address=0; std::array<uint8_t,16> uuid{}; uint32_t phase=0; };
 std::vector<Camp> readCamps(const census::Census&);
 std::vector<Camp> readCamps(const discovery::Sampler&,mod::ImageBase base);
@@ -55,6 +56,8 @@ private:
 };
 // The game's own script function that forces a camp's phase (0x2b649a0), here to alert.
 std::function<void(const std::array<uint8_t,16>& uuid)> nativeAlert(discovery::Sampler&);
+// The same call with phase 0: a camp in phase 2 to 5 is back to normal and tells its members so.
+std::function<void(const std::array<uint8_t,16>& uuid)> nativeSettle(discovery::Sampler&);
 class Sync {
 public:
     // One call per look. The first look only learns. Returns the MULEs that went down since the last look, except

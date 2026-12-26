@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 117 | 0 | 0 | 0 | 0 | 117 |
+| [New — please test](#new--please-test) | 118 | 0 | 0 | 0 | 0 | 118 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 56 | 3 | 12 | 6 | 1 | 78 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 184 | 3 | 12 | 6 | 2 | 207 |
+| All | 185 | 3 | 12 | 6 | 2 | 208 |
 
 ## New — please test
 
@@ -247,6 +247,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Tar over the land in a job: all bare ground, a level that rises, or a wave from the start; the last one standing wins (`jobs`, `overlay`)** (id `wild-tar`): Experimental; needs two PCs. [status](../STATUS.md#wild-tar) · [record](VERIFICATION.md#wild)
   - Task: Play the floor is tar and outrun the tar with others to the end.
   - Test: Setup: **Play online**, two players or more. Do: take **The floor is tar** and **Outrun the tar** from **Begin with**. Expect: a line under the clock says how near it is, rocks and what the job placed are safe, who it has for a moment is out.
+- **A job whose players the MULEs and others of the world leave alone (`jobs`; **Undisturbed**)** (id `job-undisturbed`): In development (built and tested without the game); needs the game. [status](../STATUS.md#job-undisturbed) · [record](VERIFICATION.md#portals)
+  - Task: Stand in front of a camp's MULE with and without the rule, and have a scan pole find a player who has it.
+  - Test: Setup: one player, a MULE camp. Do: make a race through the camp with **F6**, switch **Undisturbed** on in its rules and play it. Expect: the MULEs go on with their rounds and nobody comes, also when a scan pole's wave goes over you. The same race without it: they come.
 - **Other players' gunfire seen on every screen (`shot_sync`)** (id `shot-sync`): Experimental; needs two PCs. [status](../STATUS.md#shot-sync) · [record](VERIFICATION.md#shot-capture-and-relay)
   - Task: Verify tracer and impact placement relative to the shooter's body, and verify from game state that a replay which hits a target causes no damage.
   - Test: Developer test: two games on one group server with `shot_sync` on (the default), the shooter far from any MULE or other character. Do: one player fires a rifle at a wall, then at a MULE. Expect: the other game draws the tracer and impacts from the shooter's body, the other player's Sam takes no damage, the MULE there is not hurt by the replay (the shooter's own game decides its damage), and the log's `SHOTS` line counts replays and dropped hits.

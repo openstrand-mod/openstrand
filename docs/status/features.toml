@@ -2346,6 +2346,20 @@ test = "Developer test: a hand-written `mod.json` with `group_enemies`, `group_e
 needs = "two-pcs"
 
 [[feature]]
+id = "job-undisturbed"
+name = "A job whose players the MULEs and others of the world leave alone (**Undisturbed**)"
+pillar = "post-story"
+area = "strandbox"
+keys = ["jobs"]
+status = "In development"
+status_note = "built and tested without the game"
+record = "docs/VERIFICATION.md#portals"
+next = "live-test"
+task = "Stand in front of a camp's MULE with and without the rule, and have a scan pole find a player who has it."
+test = "Setup: one player, a MULE camp. Do: make a race through the camp with **F6**, switch **Undisturbed** on in its rules and play it. Expect: the MULEs go on with their rounds and nobody comes, also when a scan pole's wave goes over you. The same race without it: they come."
+needs = "game"
+
+[[feature]]
 id = "group-enemy-vitals"
 name = "A MULE hurt in a fight has the same health and stamina on every screen, and a hurt MULE keeps its damage when its authority's game drops out"
 pillar = "both"

@@ -18,6 +18,10 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - **You see a friend being caught**: the hands and the tar round them, the way they are dragged, and where it ends. Before, they struggled with nothing.
 - Both come with **MULEs and BTs react to every Sam** in the launcher, which is on.
 
+### New: undisturbed
+
+- With **Undisturbed** in the rules of a job, the MULEs and others who live out there take no notice of whoever plays it, and their scan poles do not give anybody away: a race may lead straight through a camp. The enemies you place notice everybody as before, and so do BTs.
+
 ### Fixed
 
 - A crate of a job more than 300 m from whoever had started it was there only once they came nearer. Now it is there as soon as any of you is near it, and once for all of you.

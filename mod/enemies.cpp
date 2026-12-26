@@ -176,15 +176,19 @@ uint64_t lastRecordSource(const discovery::Sampler& s,uint64_t component){
     if(!component||!s.read(component+QueueCount,&n,4)||n<=0||!s.read(component+QueueData,&data,8)||!data)return 0;
     return data+uint64_t(n-1)*QueueRecord+RecordSource;
 }
-std::function<void(const std::array<uint8_t,16>&)> nativeAlert(discovery::Sampler& s){
+namespace {
+std::function<void(const std::array<uint8_t,16>&)> nativePhase(discovery::Sampler& s,uint32_t phase){
 #ifndef _WIN32
-    (void)s;throw std::runtime_error("native enemy API requires Windows");
+    (void)s;(void)phase;throw std::runtime_error("native enemy API requires Windows");
 #else
     if(auto why=checkAlert(s);!why.empty())throw std::runtime_error(why);
     auto f=reinterpret_cast<void(*)(const uint8_t*,int)>(s.base+CampPhaseFn);
-    return [f](const std::array<uint8_t,16>& uuid){alignas(16) uint8_t u[16];std::memcpy(u,uuid.data(),16);f(u,int(AlertPhase));};
+    return [f,phase](const std::array<uint8_t,16>& uuid){alignas(16) uint8_t u[16];std::memcpy(u,uuid.data(),16);f(u,int(phase));};
 #endif
 }
+}
+std::function<void(const std::array<uint8_t,16>&)> nativeAlert(discovery::Sampler& s){return nativePhase(s,AlertPhase);}
+std::function<void(const std::array<uint8_t,16>&)> nativeSettle(discovery::Sampler& s){return nativePhase(s,0);}
 std::function<void(uint64_t,uint8_t)> nativeDefeat(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native enemy API requires Windows");

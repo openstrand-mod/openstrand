@@ -634,6 +634,7 @@ def teamMatch(library,world_):
             go([x],True);run(games,1.5);was=J(a)['points_side'];run(games,4);oracle(J(a)['points_side']-was<=1 and J(x)['points_side']==0,('not stopped',J(a),J(x)))
             go([x],False);oracle(run(games,40,lambda:all(J(g)['state']=='finished' for g in games)),('not finished',[J(g) for g in games]))
             oracle(J(b)['points_side']>=25 and J(y)['points_rival']>=25 and J(y)['points_side']==0,('the end',J(b),J(y)))
+            run(games,6,lambda:all(any(' wins, ' in n for n in g.status()['notices_shown']) for g in games))   # said a moment after the end, once the others' last points are in
             told=[g.status()['notices_shown'] for g in games];print('team match:',of,both,[t[-1:] for t in told])
             oracle(all(any('Your side wins, ' in n for n in t)==(g in (a,b)) and (g in (a,b) or any((' wins, 2' in n and ' to 0.' in n) for n in t)) for g,t in zip(games,told)),('who won',told))
         finally:

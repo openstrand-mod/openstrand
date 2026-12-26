@@ -140,6 +140,8 @@ try:
         report['counters_start'] = c
         check('option_on_both', all(x is not None and not x['off'] for x in c))
 
+    hurt_before = set()
+
     def share(stage):
         """Hurt once; read how the other game's value follows over SHARE_S and then HOLD_S. Returns the measurements (checks are the caller's)."""
         h = hurt_one()
@@ -159,12 +161,17 @@ try:
             return drop0 is not None and drop0 > 0
         out['hurt_dropped'] = bool(until(done, 6, 1))
         last, began = {}, time.monotonic()
-        def follows():
+        def follows():   # both games agree on what is left (the server may still hold an earlier stage's blows at the same gazer: then both go down to that)
             last['v'] = rules.permille_of(read(1), key)
-            return rules.share_ok(drop0, rules.dropped(base[1], last['v']))
+            return rules.share_ok(rules.dropped(base[0], rules.permille_of(read(0), key)), rules.dropped(base[1], last['v']))
         out['follows'] = bool(until(follows, SHARE_S, 1))
         series = watch(key, HOLD_S)
         drop1 = rules.dropped(base[1], series[1][-1] if series[1] else None)
+        fresh = key not in hurt_before   # nobody hurt it earlier in this run: then what the one blow took is all that may be missing
+        hurt_before.add(key)
+        if not fresh:
+            drop0 = rules.dropped(base[0], series[0][-1] if series[0] else None)
+        out['fresh'] = fresh
         out.update(drop_s0=drop0, drop_s1=drop1, share_seconds=round(time.monotonic() - began, 1) if out['follows'] else None, series=series,
                    not_twice=rules.not_twice(drop0, drop1), raised_s1=not rules.never_raised([base[1]] + series[1]),
                    raised_s0=not rules.never_raised([base[0]] + series[0]))
@@ -223,6 +230,7 @@ try:
             check('control_hurt_answered', bool(h['named']))
             report['control_key_is_the_share_key'] = h['named'] == report.get('share_key')   # whether a gazer's key is the same after a restart
             key = h['named']
+            hurt_before.add(key)
             series = watch(key, CONTROL_S)
             report['control_series'] = series
             drop0 = rules.dropped(h['before'][0], series[0][-1] if series[0] else None)

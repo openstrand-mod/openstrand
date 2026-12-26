@@ -408,7 +408,7 @@ std::optional<Point> firstGoal(const Job& j){
     return std::nullopt;}
 bool characterKnown(const std::string& asset){const auto k=personkinds::key(asset);const auto* b=characters::findByKey(k.c_str());return b&&k==b->key&&b->id!=characters::SamId&&characters::isOffered(b->id)&&personkinds::dressed(k);}   // Sam himself is whoever plays
 bool moving(const Job& j){for(auto& o:j.objects)if(o.moves.any())return true;return false;}
-unsigned formatOf(const Job& j){bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;bool crates=false;for(auto& s:j.stages)for(auto& o:s.objectives)crates|=o.crate!=0;for(auto& g:j.start.give)if(g.item!="resins")return Format;if(eachBrings(j))return Format;if(party(j))return FormatParty;for(auto& o:j.objects)if(o.size!=scenerykinds::SizeOwn)return FormatStory;return bases||shoots(j)||lights(j)||moving(j)||crates||peopleOf(j)||camerasOf(j)||picksOf(j)||signsOf(j)||j.falls||sendsBack(j)?FormatStory:wild(j)||gearOf(j)?FormatWild:FormatPlain;}
+unsigned formatOf(const Job& j){bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;bool crates=false;for(auto& s:j.stages)for(auto& o:s.objectives)crates|=o.crate!=0;for(auto& g:j.start.give)if(g.item!="resins")return Format;if(eachBrings(j)||j.calm)return Format;if(party(j))return FormatParty;for(auto& o:j.objects)if(o.size!=scenerykinds::SizeOwn)return FormatStory;return bases||shoots(j)||lights(j)||moving(j)||crates||peopleOf(j)||camerasOf(j)||picksOf(j)||signsOf(j)||j.falls||sendsBack(j)?FormatStory:wild(j)||gearOf(j)?FormatWild:FormatPlain;}
 uint16_t playerTag(uint64_t id){id^=id>>32;id^=id>>16;const auto t=uint16_t(id*0x9e37u);return t?t:uint16_t(1);}
 bool swift(const Job& j){
     if(j.powers.leaps()||j.powers.giant||j.powers.size>100||j.powers.shove)return true;
@@ -463,7 +463,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
         V v;
         try{v=json::Parser::parse(s,BytesMax);}catch(const Bad&){throw;}catch(const std::exception& e){bad(std::string("not JSON (")+e.what()+")");}
         only(v,"the job",{"format","id","version","author","forked_from","name","text","kind","content","modes","team","start","route","paths",
-                          "checkpoints","areas","objects","stages","finish","restrictions","triggers","pvp","powers","tar","falls"});
+                          "checkpoints","areas","objects","stages","finish","restrictions","triggers","pvp","powers","tar","falls","calm"});
         for(auto k:{"format","name","stages"})if(!v.has(k))bad(std::string("the job needs ")+k);
         Job j;
         j.format=whole(v.get("format"),"format",0,1000);
@@ -501,6 +501,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                 if(a.string()=="shove")r.shove=true;else if(a.string()=="battery")r.battery=true;else if(a.string()=="shoot")r.shoot=true;else bad("pvp.actions: unknown action");}
             j.pvp=r;}
         if(v.has("falls")){j.falls=whole(v.get("falls"),"falls",0,returns::FallsMax);if(j.falls&&j.falls<returns::FallsMin)bad("falls is 0 or 3 to 50 metres");}
+        j.calm=flag(v,"calm","the job",false);
         if(v.has("tar")&&!v.get("tar").isNull()){const V& t=v.get("tar");only(t,"tar",{"from","to","rise","wait","ground","spread"});const Tar d;j.tar.on=true;
             j.tar.from=t.has("from")?signedWhole(t,"from","tar",TarLow,TarHigh):d.from;j.tar.to=t.has("to")?signedWhole(t,"to","tar",TarLow,TarHigh):d.to;if(j.tar.to<=j.tar.from)bad("tar.to must be over tar.from");
             j.tar.ground=flag(t,"ground","tar",false);
@@ -957,6 +958,7 @@ std::string write(const Job& given,bool rules,bool id){
     if(!j.pvp)o+="null";
     else{o+="{\"actions\":[";if(j.pvp->shove)o+="\"shove\"";if(j.pvp->battery)o+=std::string(j.pvp->shove?",":"")+"\"battery\"";if(j.pvp->shoot)o+=std::string(j.pvp->shove||j.pvp->battery?",":"")+"\"shoot\"";o+="],\"friendly_fire\":false}";}
     if(j.falls)o+=",\"falls\":"+u(j.falls);
+    if(j.calm)o+=",\"calm\":true";
     if(j.tar.on)o+=",\"tar\":{\"from\":"+std::to_string(j.tar.from)+",\"to\":"+std::to_string(j.tar.to)+",\"rise\":"+u(j.tar.rise)+",\"wait\":"+u(j.tar.wait)+(j.tar.ground?",\"ground\":true":"")+(j.tar.spread?",\"spread\":"+u(j.tar.spread):"")+"}";
     if(!j.powers.none())o+=std::string(",\"powers\":{\"leap\":")+u(j.powers.leap)+",\"again\":"+u(j.powers.again)+",\"glide\":"+b(j.powers.glide)+(j.powers.size!=100?",\"size\":"+u(j.powers.size):"")+(j.powers.giant?",\"giant\":"+u(j.powers.giant):"")+(j.powers.strand?",\"strand\":"+u(j.powers.strand):"")+(j.powers.shove?",\"shove\":"+u(j.powers.shove):"")+"}";
     o+="}";

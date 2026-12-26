@@ -38,6 +38,11 @@ bool hard(Why);   // released at once: the body is not there to see, or may not 
 // down, caught or in a private room (authority::ableOfFlags, or what he says himself); cutscene: he or this game is in a
 // cutscene or event; safeZone: he stands in a zone where enemies may not take him (a job's start or finish zone);
 // poseAgeMs: his newest pose; enemyM: the distance to the nearest realized awake enemy (infinity: none).
+// A job's `calm`: this game takes an alarm of the camps round its porter back (their phase, what their MULEs know), unless somebody who does not play
+// such a job is near enough to be the one they are after. metres: how far each other player is from this porter.
+struct Bystander {double metres=0;bool calm=false;};
+constexpr double SettleM=150,BystanderM=250;
+bool maySettle(const std::vector<Bystander>&);
 struct Player {uint64_t id=0;bool shown=false,bodyLive=false,able=true,cutscene=false,safeZone=false;uint64_t poseAgeMs=0;
     double enemyM=std::numeric_limits<double>::infinity();};
 // What holds for every body: this game is loading or in an event (loading), and this game's own Sam is awake with a visual

@@ -2021,6 +2021,8 @@ Collect the white crystals	Соберите белые кристаллы
 {#1} of {#2}, the nearest {#3} away	{#1} из {#2}, до ближайшего {#3}
 Back after a fall of	Назад после падения с
 Whoever drops further than this stands at the last checkpoint again, unhurt. For courses high up.	Кто упадёт ниже, снова окажется целым на последней контрольной точке. Для трасс на высоте.
+Undisturbed	Без помех
+MULEs and others who live out there take no notice of whoever plays. Enemies you place do, and so do BTs.	МУЛы и другие, кто живёт в этом мире, не замечают игроков. Поставленные вами враги замечают, и Твари тоже.
 Sends them back	Отправляет назад
 Whoever gets in here stands at the last checkpoint again, unhurt: water, a hole, light nobody may touch.	Кто сюда попадёт, снова окажется целым на последней контрольной точке: вода, яма, свет, которого нельзя касаться.
 whoever falls more than {1} m is back at the last checkpoint	кто упадёт больше чем на {1} м, вернётся на последнюю контрольную точку

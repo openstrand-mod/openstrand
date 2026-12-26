@@ -906,6 +906,8 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
         std::optional<unsigned> want=was?was:std::optional<unsigned>(0);if(k=="collect")want=!*num?std::nullopt:std::optional<unsigned>(uint64_t(*num)==all||(uint64_t(*num)>all&&!back)?0:unsigned(*num));else if(*want>all&&!back)want=0;
         if(!scenejob::setToCollect(j,want,tint))return refuse("a job has room for eight goals");
         line=!want?"no crystal has to be collected":*want?std::to_string(*want)+" crystals are enough":"all crystals have to be collected";}
+    // The enemies who live in the world take no notice of whoever plays it.
+    else if(k=="calm"){if(!whole(0,1))return refuse("calm: 0 or 1");j.calm=*num>0;line=j.calm?"the enemies who live out there leave whoever plays alone":"the enemies who live out there notice whoever plays";}
     // Whoever falls stands at his last checkpoint again.
     else if(k=="falls"){if(!whole(0,returns::FallsMax)||(*num&&*num<int64_t(returns::FallsMin)))return refuse("falls: 0, or 3 to 50 metres");j.falls=unsigned(*num);line=*num?"whoever falls more than "+value+" m is back at the last checkpoint":"whoever falls stays where they land";}
     // The floor is tar, and the last one who is not in it.

@@ -1,6 +1,11 @@
 #include "runtime.h"
 #include "runtime_perceive.h"
 #include "runtime_trapsteer.h"
+#include "jobclient.h"
+#include "poles.h"
+#include "muleengage.h"
+#include "mule_goal.h"
+#include "runtime_spawnreg.h"
 
 // Enemies that perceive every Sam (perceive.h; docs/reference/features/enemies.md "Enemies that perceive every Sam"): the glue of
 // the pure rules to the runtime. Every tick it builds the players and what the pick needs from what the mod already knows
@@ -13,7 +18,9 @@ namespace mod_runtime {
 #endif
     namespace pc=mod::perceive;
     namespace {
-    constexpr uint64_t EveryMs=100;
+    constexpr uint64_t EveryMs=100,OwnMs=300;
+    constexpr unsigned SettleCalls=6;          // three seconds of asking: a camp that stays as it is then is not moved by the call
+    constexpr uint64_t AiNoticeStore=0x3ad8;   // an AI's DSAINoticeAndKnowledge: what the sensor detour is called with
     }
     void Runtime::stopPerceive(){
         auto& st=*perceive;
@@ -21,26 +28,83 @@ namespace mod_runtime {
         st.tracker.forget();st.motion.clear();
         if(st.hooked){try{pc::hook::uninstall();}catch(...){}st.hooked=false;st.sensorHooked=false;}
         if(st.sensor)st.sensor->clear();
-        st.sensor.reset();st.stim.reset();st.bound=false;}
+        st.sensor.reset();st.stim.reset();st.bound=false;
+        if(st.polesIn){mod::poles::uninstall();st.polesIn=false;}st.calm.clear();st.own.clear();}
+    bool Runtime::calmRun()const{
+        const auto* run=jobGlue?jobGlue->runner():nullptr;
+        return run&&run->state()==mod::jobs::State::Running&&run->job().calm;}
+    bool Runtime::calmTicks()const{return calmRun()||!perceive->calm.empty();}
+    // Whoever begins such a job with a camp after him already: its alarm is taken back, the camp's own and what each of its MULEs near him knows.
+    void Runtime::settle(){
+        auto& st=*perceive;const auto anchor=anchorNow();if(!anchor.pose.available||!inWorldNow())return;
+        if(!st.settleTried){st.settleTried=true;
+            try{st.campSettle=censusWriter(mod::enemies::nativeSettle(*sampler));st.forget=mod::muleengage::native(*sampler).calm;}
+            catch(const std::exception& e){note(("CALM an alarm that is on already stays: "+std::string(e.what())+"\n").c_str());}}
+        if(!st.campSettle||!st.forget)return;
+        const auto me=mod::puppet::transform(anchor.pose).position;std::vector<pc::Bystander> near;
+        for(const auto& o:othersShown)if(o.connected){const auto& q=o.render.state.position;near.push_back({std::hypot(q[0]-me[0],q[2]-me[1]),(o.render.state.flags&ds::Calm)!=0});}
+        if(!pc::maySettle(near))return;
+        for(const auto& c:censusNow().camps(*sampler)){
+            if(c.phase<mod::enemies::AlarmedFrom){st.stays.erase(c.address);continue;}
+            auto& stay=st.stays[c.address];if(stay.phase!=c.phase){stay.phase=c.phase;stay.calls=0;}
+            if(stay.calls>=SettleCalls)continue;
+            st.campSettle(c.uuid);++st.settled;
+            if(++stay.calls<SettleCalls)continue;
+            uint32_t wanted=0;const bool read=sampler->read(c.address+mod::enemies::CampWantedPhase,&wanted,4);char id[33]={};for(size_t i=0;i<c.uuid.size();++i)std::snprintf(id+2*i,3,"%02x",c.uuid[i]);
+            note(("CALM a camp stays in phase "+std::to_string(c.phase)+" (wanted "+(read?std::to_string(wanted):std::string("?"))+") after "+std::to_string(SettleCalls)+" calls: "+id+"\n").c_str());}
+        for(const auto& m:censusNow().mules(*sampler)){
+            if(std::hypot(m.position[0]-me[0],m.position[1]-me[1])>pc::SettleM)continue;
+            uint32_t phase=0;uint64_t n=0;if(!sampler->read(m.address+mod::muleengage::ActorPhase,&phase,4)||phase<mod::enemies::AlarmedFrom||phase>mod::enemies::AlertPhase)continue;
+            const auto ops=aiOps(m.address);if(!ops.ai||(ops.state&&*ops.state!=mod::mulegoal::AiRunning)||!sampler->read(ops.ai+AiNoticeStore,&n,8)||!n||st.own.count(n))continue;   // asleep: another game runs it; a job's own: it is after him
+            if(st.forget(ops.ai,m.address).empty())++st.forgot;}}
+    // The players the enemies of the world leave alone: this porter while his job says so, and every other who says it of himself (ds::Calm).
+    // The job's own enemies, the ones the mod made here, notice everybody. Nobody left alone: the sensor and the poles do as the game does.
+    void Runtime::leaveAlone(uint64_t now){
+        auto& st=*perceive;const bool mine=calmRun();
+        std::set<uint64_t> calm;if(mine&&config.playerId)calm.insert(config.playerId);
+        for(const auto& o:othersShown)if(o.connected&&(o.render.state.flags&ds::Calm))calm.insert(o.id);
+        if(mine&&!st.polesTried&&sampler){st.polesTried=true;
+            try{mod::poles::install(*sampler);st.polesIn=true;}
+            catch(const std::exception& e){note(("CALM the scan poles still tell their camp: "+std::string(e.what())+"\n").c_str());}}
+        if(st.polesIn)mod::poles::quiet(mine);   // the poles find this porter only
+        if(!calm.empty()&&(now>=st.ownAt+OwnMs||calm!=st.calm)){st.ownAt=now;st.own.clear();
+            auto add=[&](uint64_t actor){uint64_t n=0;if(const auto ops=aiOps(actor);ops.ai&&sampler&&sampler->read(ops.ai+AiNoticeStore,&n,8)&&n)st.own.insert(n);};
+            for(const auto& [key,m]:regState->spawnMules)for(const auto& b:m.batches)for(const auto& o:b.actors)add(o.actor);
+            for(const auto& o:warriorMade.owned)add(o.actor);}
+        if(st.sensor)st.sensor->leaveAlone(calm,st.own);
+        if(mine&&sampler&&now>=st.settleAt+500){st.settleAt=now;settle();}
+        const uint64_t left=st.sensor?st.sensor->counters().leftAlone:0;
+        if(calm!=st.calm||(left+st.settled+st.forgot!=st.leftNoted&&now>=st.calmNoteAt+10000)){st.calmNoteAt=now;st.leftNoted=left+st.settled+st.forgot;const auto p=mod::poles::counts();
+            note(("CALM players left alone "+std::to_string(calm.size())+(mine?" (this one too)":"")+", enemies of jobs "+std::to_string(st.own.size())+", looks that found nobody "+std::to_string(left)
+                +", alarms taken back "+std::to_string(st.settled)+" of camps, "+std::to_string(st.forgot)+" of MULEs, pole alarms "+std::to_string(p.calls)+" held "+std::to_string(p.held)+(st.sensorHooked?"":", no sensor: "+st.why)+"\n").c_str());}
+        st.calm=std::move(calm);}
     void Runtime::tickPerceive(uint64_t now){
         auto& st=*perceive;
         if(now<st.at+EveryMs)return;st.at=now;
-        const bool apply=config.groupEnemyPerceiveApply;
+        const bool scheme=config.groupEnemyPerceive&&config.groupEnemyAuthority,apply=scheme&&config.groupEnemyPerceiveApply;   // without the scheme only a job's calm brings us here
+        const bool calm=calmRun(),pick=config.groupEnemyPerceivePickApply||calm;
         // The calls are bound once (the pins are checked: this build or none); a refusal is told once and nothing is written.
-        if(apply&&!st.tried&&sampler){st.tried=true;
+        if((apply||calm)&&!st.tried&&sampler){st.tried=true;
 #if defined(_WIN32)&&!defined(MOD_FAKE_NETWORK)
             try{const auto calls=pc::stim::bind(*sampler,pc::stim::native(*sampler));st.calls=calls;
                 st.stim=std::make_unique<pc::stim::Stimuli>(calls,sampler->base);
                 st.sensor=std::make_unique<pc::Sensor>(*st.stim,calls);
-                pc::hook::install(*sampler,*st.stim,config.groupEnemyPerceivePickApply?st.sensor.get():nullptr);
-                st.bound=true;st.hooked=true;st.sensorHooked=config.groupEnemyPerceivePickApply;
+                pc::hook::install(*sampler,*st.stim,pick?st.sensor.get():nullptr);
+                st.bound=true;st.hooked=true;st.sensorHooked=pick;
                 note(("PERCEIVE ready: stimuli for the other players' bodies"+std::string(st.sensorHooked?", the pick in the sensor results":" (no pick: group_enemy_perceive_pick_apply is off)")+"\n").c_str());}
             catch(const std::exception& e){st.why=e.what();st.stim.reset();st.sensor.reset();note(("PERCEIVE off: "+st.why+"\n").c_str());}
 #else
             st.why="no game in this build";
 #endif
         }
-        if(apply&&!st.bound&&!st.tried)return;   // no sampler yet: try again next tick
+#if defined(_WIN32)&&!defined(MOD_FAKE_NETWORK)
+        if(calm&&st.bound&&!st.sensorHooked){   // bound without the pick, and now a job needs it
+            try{pc::hook::uninstall();st.hooked=false;pc::hook::install(*sampler,*st.stim,st.sensor.get());st.hooked=st.sensorHooked=true;}
+            catch(const std::exception& e){st.why=e.what();note(("PERCEIVE the sensor results: "+st.why+"\n").c_str());}}
+#endif
+        if((apply||calm)&&!st.bound&&!st.tried)return;   // no sampler yet: try again next tick
+        leaveAlone(now);
+        if(!scheme){if(st.sensor)st.sensor->publish(config.playerId,ownAble(),{});return;}
         const auto anchor=anchorNow();
         pc::Gate gate;gate.loading=steer->ownLoading||inEvent||!inWorldNow()||othersAway;gate.samReady=anchor.entity!=0;
         // The awake members this game runs (not puppets, not asleep), where they are, and what each player has done to them.
@@ -70,7 +134,8 @@ namespace mod_runtime {
             views.push_back(v);}
         const auto orders=st.tracker.tick(now,gate,players);
         st.planned+=orders.size();
-        if(st.bound&&st.stim){
+        if(st.bound&&st.stim&&!apply&&st.sensor)st.sensor->publish(config.playerId,ownAble(),views);
+        if(st.bound&&st.stim&&apply){
             const auto& calls=st.calls;   // for the resource's height offset only (reads)
             float height=0;
             const uint64_t res=calls.resource?calls.resource(anchor.entity):0;

@@ -2021,6 +2021,8 @@ Collect the white crystals	Collectez les cristaux blancs
 {#1} of {#2}, the nearest {#3} away	{#1} sur {#2}, le plus proche à {#3}
 Back after a fall of	Retour après une chute de
 Whoever drops further than this stands at the last checkpoint again, unhurt. For courses high up.	Quiconque tombe de plus haut se retrouve indemne au dernier point de passage. Pour les parcours en hauteur.
+Undisturbed	Tranquille
+MULEs and others who live out there take no notice of whoever plays. Enemies you place do, and so do BTs.	Les MULEs et les autres qui vivent là ne prêtent pas attention aux joueurs. Les ennemis que vous placez, si, et les Échoués aussi.
 Sends them back	Renvoie en arrière
 Whoever gets in here stands at the last checkpoint again, unhurt: water, a hole, light nobody may touch.	Quiconque entre ici se retrouve indemne au dernier point de passage : de l’eau, un trou, une lumière à ne pas toucher.
 whoever falls more than {1} m is back at the last checkpoint	quiconque tombe de plus de {1} m revient au dernier point de passage

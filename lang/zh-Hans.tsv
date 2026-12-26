@@ -2024,6 +2024,8 @@ Collect the white crystals	收集白色水晶
 {#1} of {#2}, the nearest {#3} away	{#1}/{#2}，最近的一颗距离{#3}
 Back after a fall of	坠落多高后返回
 Whoever drops further than this stands at the last checkpoint again, unhurt. For courses high up.	坠落超过这个高度的人会毫发无伤地回到上一个检查点。适合高处的赛道。
+Undisturbed	不受打扰
+MULEs and others who live out there take no notice of whoever plays. Enemies you place do, and so do BTs.	野外的米尔人等不会注意到玩家。你放置的敌人会，BT也会。
 Sends them back	送回
 Whoever gets in here stands at the last checkpoint again, unhurt: water, a hole, light nobody may touch.	进入这里的人会毫发无伤地回到上一个检查点：水面、坑洞、不能碰的光。
 whoever falls more than {1} m is back at the last checkpoint	坠落超过{1}米就回到上一个检查点

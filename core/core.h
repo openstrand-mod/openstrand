@@ -22,8 +22,9 @@ enum Flag : uint16_t { Sprint=1, Crouch=2, Cargo=4, Vehicle=8, PrivateRoom=16, T
     Call=512,     // the porter is calling out (the shout key)
     Passenger=1024,     // the porter rides along on the partner's truck (mod/passenger.h)
     Rest=2048,          // the porter sits down to rest (his own Is_TakeABreak)
-    Quiet=4096 };       // the porter holds his breath (mod/vitals.h)
-constexpr uint16_t FlagMask=8191;
+    Quiet=4096,         // the porter holds his breath (mod/vitals.h)
+    Calm=8192 };        // the enemies of the world leave him alone: he plays a job that says so (mod/jobs.h calm)
+constexpr uint16_t FlagMask=16383;
 struct State {
     std::array<double,3> position{}, velocity{}; // metres, metres/second; Y is up in this adapter convention
     double yaw=0, phase=0; // radians [-pi,pi], normalised [0,1]

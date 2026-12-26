@@ -161,13 +161,16 @@ int main(){
       auto drop=[&](std::vector<Gazer> v,float life){for(auto& x:v)x.life=life;return v;};
       a.observe({dyn},t,true);CHECK(a.observe(drop({dyn},100),t+1000,true).empty());
       GazerHp a2;a2.observe(two,t,true);CHECK(a2.observe(drop(two,100),t+1000,true).empty());
-      {   // a copy the authority runs (muted) says nothing but learns, so the owner's share still lowers it; the owner's game (skip in apply) ignores heard shares
+      {   // a copy the authority runs (muted) says nothing but learns, so the owner's share still lowers it; the owner's game takes what others took before it ran the gazer, and goes on from there
        GazerHp p;uint64_t u=5000;auto mute=[](uint64_t){return true;};
        p.observe({gazer(4,300)},u,true,{},mute);CHECK(p.observe({gazer(4,200)},u+1000,true,{},mute).empty()&&p.fullOf(key(gazer(4,0).uuid))>299.f);
        p.heard(key(gazer(4,0).uuid),800,u+2000);auto w=p.apply({gazer(4,200)},u+2000);CHECK(w.empty());   // already lower than the share: not raised
        p.heard(key(gazer(4,0).uuid),300,u+2100);w=p.apply({gazer(4,200)},u+2100);CHECK(w.size()==1&&w[0].life>89.f&&w[0].life<91.f);   // lower than this copy: lowered
        GazerHp q;q.observe({gazer(4,300)},u,true,{},mute);q.heard(key(gazer(4,0).uuid),500,u+10);w=q.apply({gazer(4,300)},u+10);CHECK(w.size()==1&&w[0].life>149.f&&w[0].life<151.f);
        GazerHp o;o.observe({gazer(4,300)},u,true);o.heard(key(gazer(4,0).uuid),500,u+10);CHECK(o.apply({gazer(4,300)},u+10,[](uint64_t){return true;}).empty());
+       {GazerHp r;const uint64_t k=key(gazer(4,0).uuid);r.observe({gazer(4,300)},u,true);auto s=r.observe({gazer(4,210)},u+1000,true);CHECK(s.size()==1&&s[0].permille==700&&s[0].dealt==300);
+        r.heard(k,120,u+1100);auto x=r.apply({gazer(4,210)},u+1100);CHECK(x.size()==1&&x[0].life>35.f&&x[0].life<37.f);   // the server's sum of all, his own in it
+        s=r.observe({gazer(4,36)},u+9000,true);CHECK(s.size()==1&&s[0].permille==120&&s[0].dealt==300);}                        // and none of it is said as his
        GazerHp n;n.observe({gazer(4,300)},u,true);auto said=n.observe({gazer(4,150)},u+1000,true,{},[](uint64_t){return false;});CHECK(said.size()==1);   // not muted: said
       }
       GazerHp b;auto skip=[](uint64_t){return true;};b.observe({gazer(3,300)},t,true,skip);CHECK(b.observe({gazer(3,100)},t+1000,true,skip).empty());

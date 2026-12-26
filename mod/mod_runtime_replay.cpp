@@ -623,7 +623,8 @@ namespace mod_runtime {
         auto mules=censusNow().mules(*sampler);
         auto camps=campAlert?censusNow().camps(*sampler):std::vector<mod::enemies::Camp>{};
         for(auto& a:reads)for(auto& e:a.events){
-            if(e.kind=="camp"){if(auto* c=campSync.wanted(camps,uint64_t(e.key))){campSync.applied(uint64_t(e.key));campAlert(c->uuid);++enemyApplied;note("ENEMY another player's camp alarm: this game's camp is put on alert\n");}continue;}
+            if(e.kind=="camp"){if(calmRun())continue;   // the world leaves him alone: no alarm from elsewhere either
+                if(auto* c=campSync.wanted(camps,uint64_t(e.key))){campSync.applied(uint64_t(e.key));campAlert(c->uuid);++enemyApplied;note("ENEMY another player's camp alarm: this game's camp is put on alert\n");}continue;}
             if(e.kind!="mule")continue;
             // A corpse's fate rides the same event (corpse.h): 3 says it lies (the defeat kind), 4 carried and 5 gone are not defeat kinds and never
             // reach the down rules below.
@@ -651,7 +652,8 @@ namespace mod_runtime {
             for(auto& d:mod::enemies::Sync::everything(mules))out.push_back({"mule",int64_t(d.key),d.kind});
             for(auto k:mod::bts::GazerSync::everything(gazers))out.push_back({"gazer",int64_t(k),1});
             if(!out.empty())note(("ENEMY "+std::to_string(out.size())+" MULEs are down in this world -> server\n").c_str());}
-        for(auto k:campSync.observe(camps)){out.push_back({"camp",int64_t(k),mod::enemies::CampAlert});note("ENEMY a camp went on alert here -> server\n");}
+        for(auto k:campSync.observe(camps)){if(calmRun())continue;   // taken back here at once: nobody else has to hear of it
+            out.push_back({"camp",int64_t(k),mod::enemies::CampAlert});note("ENEMY a camp went on alert here -> server\n");}
         if(btDestroy)for(auto k:gazerSync.observe(gazers)){
             uint32_t cause=0;for(auto& g:gazers)if(mod::bts::key(g.uuid)==k)cause=g.cause;
             out.push_back({"gazer",int64_t(k),mod::bts::causeCode(cause)});

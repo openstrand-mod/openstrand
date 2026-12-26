@@ -572,6 +572,10 @@ struct Runtime final {
     // visual pool and the pick of whom an enemy attends to. Its state is in runtime_perceive.h, read by mod_runtime_perceive.cpp alone.
     struct PerceiveState;mod::FeatureState<PerceiveState> perceive;
     void tickPerceive(uint64_t now);
+    bool calmRun()const;     // this porter plays a job whose players the world's enemies leave alone (jobs.h calm)
+    bool calmTicks()const;   // the same, or the rule still has to be taken back
+    void settle();
+    void leaveAlone(uint64_t now);   // that rule, given to the sensor and the scan poles
     void stopPerceive();   // every stimulus released and both detours out (the module is going away, or the world changed)
     bool selfViewWantCamera=false;        // the camera is wanted for the self view (selfview.h cameraNear), while the own body may stand in for Sam
     bool shotAimWantCamera=false;         // the camera is wanted for the shot aim at other players' bodies (shotaim.h), while a hostile run with full damage is under way

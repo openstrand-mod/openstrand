@@ -406,10 +406,22 @@ void sensor(){
      for(int i=0;i<20;++i){rs.push_back({GameStim,60.f});}
      x.records(rs);x.sensor.process(N,1000);CHECK(x.count()==20);}
     {Sense x;x.sensor.publish(S,true,{});x.sensor.clear();CHECK(x.sensor.current(N)==0);}
+    // Whom the enemies of the world leave alone (a job's rule): this game's porter alone in the bucket is not noticed, also with nobody else's body about.
+    {Sense x;x.sensor.publish(S,true,{});x.records({{GameStim,5.f}});CHECK(x.sensor.process(N,1000)==Sensor::Did::Nothing&&x.count()==1);
+     x.sensor.leaveAlone({S},{});CHECK(x.sensor.leaves()&&x.sensor.process(N,1100)==Sensor::Did::Cleared&&x.count()==0&&x.sensor.counters().leftAlone==1);
+     x.records({{GameStim,5.f}});x.sensor.leaveAlone({S},{N});CHECK(x.sensor.process(N,1200)!=Sensor::Did::Cleared&&x.count()==1);   // an enemy of the job notices everybody
+     x.sensor.leaveAlone({},{});CHECK(!x.sensor.leaves()&&x.sensor.process(N,1300)==Sensor::Did::Nothing&&x.count()==1);}
+    // Another player whom nothing protects is noticed instead of him, whoever is nearer; and he instead of another who is left alone.
+    {Sense x;x.s.place(7,E1,Porter,{0,0,0},v0,1,0);const uint64_t n=x.g.node(0);x.sensor.publish(S,true,{{7,true,false}});x.sensor.leaveAlone({S},{});
+     x.records({{GameStim,3.f},{n,60.f}});CHECK(x.sensor.process(N,1000)==Sensor::Did::Swapped&&x.first()==n&&x.count()==2);
+     x.sensor.leaveAlone({7},{});x.records({{n,3.f},{GameStim,60.f}});CHECK(x.sensor.process(N,9000)==Sensor::Did::Swapped&&x.first()==GameStim);
+     x.sensor.leaveAlone({S,7},{});x.records({{n,3.f},{GameStim,60.f}});CHECK(x.sensor.process(N,17000)==Sensor::Did::Cleared&&x.count()==0);
+     x.sensor.clear();CHECK(!x.sensor.leaves());}
 }
 }
 int main(){
     eligibility();tracker();motion();picking();buckets();stimuli();binding();sensor();
+    CHECK(maySettle({})&&maySettle({{3,true},{251,false}})&&!maySettle({{3,true},{249,false}})&&!maySettle({{std::nan(""),false}}));
     if(failures){std::fprintf(stderr,"%u failure(s)\n",failures);return 1;}
     std::puts("perceive oracle ok");
     return 0;

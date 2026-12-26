@@ -1369,6 +1369,11 @@ the job's people, the next two the answer). How it works: [people.md](../../desi
 the condition `{"arrived": "ID"}` refer to them; a job is refused when their way never comes to that place, or has no end. Events 21 `lead` (the low six bits which of the people, bit 6 whether they come with the sender; for somebody who was sent off the high nine bits are how long ago, in twos of seconds) and 22 `arrived`. How it works: [people.md](../../design/people.md#walking).
 Code: `mod/walkkinds.h`, `mod/strolls.h`, `mod/walking.h` (pure), `Runner::lead`, `Runner::arrived`, `getsThere`, `Runtime::peopleWalk`.
 
+**Enemies of the world.** `"calm": true` (left out: not; Format 8): the enemies who live in the world take no notice of whoever plays the job, while it runs for them. In the player's own game the records of such players leave the enemies' sensor results before the game reads them
+(`perceive::Sensor::leaveAlone`), and a camp's scan pole that finds them tells nobody (`mod/poles.h`; not on the Xbox app's build). Each says it of themselves with the presence flag `Calm` (bit 13), so the games of the others, which may run the same camp, leave them alone too. Enemies the mod made in a game (a job's own) notice everybody.
+An alarm that is on already is taken back twice a second (`Runtime::settle`: the camp's phase to 0 with the game's own `0x2b649a0`, and what each MULE within 150 m knows), so a camp that was after somebody goes home when the job begins, and whoever hits one there is left alone again at once; not while a player without the rule is within 250 m, whose fight it may be. Nor does a hand-over between games pass an alarm on (`tickEngage`).
+Not covered: BTs. The log says `CALM players left alone N`. Code: `Runtime::leaveAlone` (`mod/mod_runtime_perceive.cpp`).
+
 **Back at the last checkpoint.** `"falls": 3..50` (metres, 0 or left out: not) sets whoever drops that far below where they stood last back to the last checkpoint they reached themselves, or to the start; the action `{"back": true}` does it to whoever sets it off (it may come again every second). Format 6. The place is where they
 first stood firmly after reaching it, on a moving piece too. Such a jump is no fast travel (`Runner::returned`, for the replay of a track as well). Code: `mod/returns.h` (pure), `mod/mod_runtime_returns.cpp`.
 

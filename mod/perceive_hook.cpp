@@ -14,9 +14,12 @@ namespace mod::perceive {
 Sensor::Sensor(const stim::Stimuli& s,const stim::Calls& c):stim_(s),calls_(c){}
 void Sensor::publish(uint64_t self,bool selfAble,const std::vector<View>& v){
     std::lock_guard<std::mutex> l(m_);self_=self;selfAble_=selfAble;views_=v;}
-void Sensor::clear(){std::lock_guard<std::mutex> l(m_);picker_.clear();views_.clear();channelAt_.clear();}
+void Sensor::clear(){std::lock_guard<std::mutex> l(m_);picker_.clear();views_.clear();channelAt_.clear();calm_.clear();own_.clear();anyCalm_=false;}
+void Sensor::leaveAlone(const std::set<uint64_t>& calm,const std::unordered_set<uint64_t>& own){
+    if(calm.empty()&&!anyCalm_.load(std::memory_order_relaxed))return;
+    std::lock_guard<std::mutex> l(m_);calm_=calm;own_=own;anyCalm_.store(!calm.empty(),std::memory_order_release);}
 Sensor::Did Sensor::process(uint64_t n,uint64_t now){
-    if(!stim_.anyPublished())return Did::Nothing;   // the usual case: no body of ours is perceived, the game's bucket stays as it is
+    if(!stim_.anyPublished()&&!leaves())return Did::Nothing;   // the usual case: no body of ours is perceived and nobody is left alone, the game's bucket stays as it is
     std::unique_lock<std::mutex> l(m_,std::try_to_lock);
     if(!l.owns_lock())return Did::Skipped;
     ++c_.calls;
@@ -55,19 +58,29 @@ Sensor::Did Sensor::process(uint64_t n,uint64_t now){
     c_.lastCount=uint32_t(cnt);c_.lastSelf=uint32_t(self_);
     for(size_t i=0;i<cnt&&i<4;++i){c_.lastOwners[i]=owners[i];c_.lastMetres[i]=metres[i];c_.lastStimIds[i]=ids[i];}
 #endif
-    std::vector<Cand> cands;std::set<uint64_t> blocked;
+    // Whom an enemy of the world leaves alone is not in its bucket: with nobody else in it there is nothing to notice, or another one of them comes first.
+#ifndef MUTANT_PERCEIVE_CALM_OWN
+    const bool world=!own_.count(n);
+#else
+    const bool world=true;
+#endif
+    const auto left=[&](uint64_t id){return world&&calm_.count(id)!=0;};
+    if(std::all_of(owners.begin(),owners.end(),left)){const int32_t zero=0;
+        if(!calls_.write(bucket+ChannelCount,&zero,4)){++c_.faults;return Did::Fault;}
+        ++c_.leftAlone;return Did::Cleared;}
+    std::vector<Cand> cands;std::set<uint64_t> blocked;if(left(self_))blocked.insert(self_);
     auto cand=[&](uint64_t id,bool able,bool self,double threat=0,uint64_t hitAt=0){
         Cand c;c.player=id;c.able=able;c.self=self;c.metres=1e9;c.threat=threat;c.hitAt=hitAt;
         for(size_t i=0;i<cnt;++i)if(owners[i]==id){c.seen=true;c.metres=std::min<double>(c.metres,metres[i]);}
         cands.push_back(c);};
-    cand(self_,selfAble_,true);
-    for(const auto& v:views_){if(v.id==self_)continue;if(v.blocked){blocked.insert(v.id);continue;}cand(v.id,v.able,false,v.threat,v.hitAt);}
+    cand(self_,selfAble_&&!left(self_),true);
+    for(const auto& v:views_){if(v.id==self_)continue;if(v.blocked||left(v.id)){blocked.insert(v.id);continue;}cand(v.id,v.able,false,v.threat,v.hitAt);}
     // A record of a player this game was not told about (a node that outlived his view) is blocked too.
     for(size_t i=0;i<cnt;++i)if(owners[i]!=self_){bool known=false;for(const auto& v:views_)known|=v.id==owners[i];if(!known)blocked.insert(owners[i]);}
     const Choice ch=picker_.pick(n,cands,now);
     ++c_.picks;if(ch.changed)++c_.changes;
     bool inBucket=false;for(size_t i=0;i<cnt;++i)inBucket|=owners[i]==ch.player;
-    const Plan p=planBucket(owners,self_,ch.player,blocked,ch.player!=0&&!inBucket);
+    const Plan p=planBucket(owners,left(self_)?0:self_,ch.player,blocked,ch.player!=0&&!inBucket);
     if(now>lastPrune_+10000){picker_.prune(now,30000);lastPrune_=now;}
     if(p.act==Plan::Front&&p.index>0&&p.index<cnt){
         uint8_t a[RecordSize],b[RecordSize];

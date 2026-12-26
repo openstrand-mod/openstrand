@@ -38,7 +38,7 @@ namespace mod::jobs {
 // them. A document of formats 1 to 3 is read once more: a `spawn` action becomes an object with a `place` (objects
 // "o1", "o2", ... in the order met), and it is written as format 4 from then on.
 constexpr unsigned Format=8,FormatFirst=1,FormatPlain=4,FormatWild=5,FormatStory=6,FormatParty=7;   // 5 only for a job with forces, machines, powers, arms or gear, 6 for one with bases or players who shoot each other, light, people, cameras, signs, what moves or is picked up,
-                                                       // 7 for one with portals, strands or shoving, 8 for one where everybody begins with a load or brings their own: without them it is written as 4, so its rules keep their digest
+                                                       // 7 for one with portals, strands or shoving, 8 for one where everybody begins with a load or brings their own, or that the world leaves alone: without them it is written as 4, so its rules keep their digest
 constexpr size_t BytesMax=65536;                       // a document, UTF-8
 constexpr size_t CheckpointsMax=200,AreasMax=64,StagesMax=32,ObjectivesMax=8,RestrictionsMax=16,TriggersMax=500,ActionsMax=8;
 constexpr size_t ObjectsMax=1000,PathsMax=16,GiveMax=4,GiveEach=20,CornersMin=3,CornersMax=32,NameMax=48,TextMax=280,MessageMax=120,IdMax=16,AuthorKeyMax=128;
@@ -205,6 +205,7 @@ struct Job {
     std::string name,text;bool story=false;Content contentRef;   // story: "kind": "story" with "content"
     std::vector<Mode> modes{Mode::Coop,Mode::Race};
     std::optional<HostileRules> pvp;Powers powers;Tar tar;unsigned falls=0;   // whoever falls so many metres stands at his last checkpoint again (returns.h); 0: he does not
+    bool calm=false;                                                     // the enemies who live in the world take no notice of whoever plays it; the job's own do
    
     unsigned teamMin=1,teamMax=8;Start start;std::optional<Line> line;std::vector<Path> paths;std::vector<Checkpoint> checkpoints;std::vector<Area> areas;
     std::vector<Stage> stages;std::optional<Zone> finish;std::vector<Restriction> restrictions;std::vector<Trigger> triggers;

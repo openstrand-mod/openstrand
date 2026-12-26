@@ -2,6 +2,13 @@
 #include <algorithm>
 #include <cmath>
 namespace mod::perceive {
+bool maySettle(const std::vector<Bystander>& others){
+#ifndef MUTANT_PERCEIVE_SETTLE_ALWAYS
+    for(const auto& o:others)if(!o.calm&&!(o.metres>BystanderM))return false;
+#else
+    (void)others;
+#endif
+    return true;}
 const char* name(Why w){
     switch(w){case Why::Ok:return "ok";case Why::NotShown:return "not shown";case Why::NoBody:return "no body";case Why::Down:return "down";
         case Why::Cutscene:return "cutscene";case Why::SafeZone:return "safe zone";case Why::Loading:return "loading";case Why::NoSam:return "no porter";

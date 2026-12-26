@@ -205,7 +205,7 @@ namespace mod_runtime {
         Stage("enemies"),
         TICK_ROW(tickSpawners,Game,tickSpawners(now)),TICK_ROW(tickArenaTrap,Game,tickArenaTrap(now)),TICK_ROW(tickBosses,Game,tickBosses(now)),
         TICK_ROW(tickSpawnReg,Game,tickSpawnReg(now)),TICK_ROW(tickTrapSteer,Game,tickTrapSteer(now)),
-        Feature("tickPerceive",When::Game,[](Runtime& r,uint64_t now,bool){r.tickPerceive(now);},[](const Runtime& r){return r.config.groupEnemyPerceive&&r.config.groupEnemyAuthority;}),
+        Feature("tickPerceive",When::Game,[](Runtime& r,uint64_t now,bool){r.tickPerceive(now);},[](const Runtime& r){return (r.config.groupEnemyPerceive&&r.config.groupEnemyAuthority)||r.calmTicks();}),
         Feature("tickPuppets",When::Game,[](Runtime& r,uint64_t now,bool){r.tickPuppets(now,true);},[](const Runtime& r){return r.config.groupEnemyAuthority;}),
         TICK_ROW(tickSound,Game,tickSound(now)),
         TICK_ROW(tickEnemyAnim,Game,tickEnemyAnim(now)),TICK_ROW(tickHandsWatch,Game,tickHandsWatch(now)),TICK_ROW(tickHunts,Game,tickHunts(now)),
@@ -276,6 +276,7 @@ namespace mod_runtime {
                 // A bool control's byte read as a float is a denormal, which the game's floating-point mode takes for zero: the bits.
                 uint32_t bits=0;if(v)std::memcpy(&bits,&*v,4);bool resting=(bits&0xff)!=0;if(resting)cache.local.flags|=ds::Rest;
                 if(resting!=localResting){localResting=resting;note(resting?"REST this porter sits down to rest\n":"REST this porter is up again\n");}}}
+            if(cache.available&&calmRun())cache.local.flags|=ds::Calm;   // a job whose players the world's enemies leave alone: the others' games leave him alone too
             runTickRows(*this,TickProvider,now,gameContext);
             runTickRows(*this,TickJobs,now,gameContext);
             // The porter's own animation controls (controls.h), every frame: a one-frame pulse is seen only so.

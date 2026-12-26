@@ -269,7 +269,8 @@ namespace mod_runtime {
             if(e.kind=="bosslife"){++gazerHpSeen;if(e.key>=0&&(uint64_t(e.key)&mod::bts::HpKeyBit))++gazerHpSeenGazer;}
             if(e.kind=="bosslife"&&e.key>=0&&(uint64_t(e.key)&mod::bts::HpKeyBit)&&e.value>=1&&e.value<=1000)gazerHp.heard(uint64_t(e.key)&~mod::bts::HpKeyBit,uint16_t(e.value),now);}
         const auto fol=followedGazers(*this,config.playerId,gazers);
-        for(const auto& w:gazerHp.apply(gazers,now,[&](uint64_t k){return fol.owners.count(k)!=0;},[&](uint64_t k){return fol.puppets.count(k)!=0;})){
+        // The game that runs a gazer takes what the others took of it as well: only games that run it say a share, so nothing of its own comes back to it.
+        for(const auto& w:gazerHp.apply(gazers,now,{},[&](uint64_t k){return fol.puppets.count(k)!=0;})){
             static const auto poke=mod::mulegoal::nativePoke();
             poke(w.address+bp::ActorLife,&w.life,4);
             // A puppet's life written here is not a blow of this game's player: wbtHits must not say it to the authority as one.

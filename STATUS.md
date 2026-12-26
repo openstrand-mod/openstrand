@@ -42,11 +42,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 71 | 46 | 0 | 117 |
+| [New — please test](#new--please-test) | 0 | 71 | 47 | 0 | 118 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 38 | 29 | 17 | 84 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 117 | 75 | 17 | 252 |
+| All | 43 | 117 | 76 | 17 | 253 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -134,6 +134,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="wild-leaps"></a>Leaps of up to a kilometre, gliding, launch pads, cannons, wells and winds in a job (`jobs`, `overlay`) | Post-story | Experimental | 2026-12-24 | [record](docs/VERIFICATION.md#wild) |
 | <a id="wild-machines"></a>Vehicles with jets, wings, a cushion of air, giant wheels and wagons, and one that changes between them (`jobs`, `overlay`) | Post-story | Experimental | 2026-12-24 | [record](docs/VERIFICATION.md#wild) |
 | <a id="wild-tar"></a>Tar over the land in a job: all bare ground, a level that rises, or a wave from the start; the last one standing wins (`jobs`, `overlay`) | Post-story | Experimental | 2026-12-24 | [record](docs/VERIFICATION.md#wild) |
+| <a id="job-undisturbed"></a>A job whose players the MULEs and others of the world leave alone (`jobs`; **Undisturbed**) | Post-story | In development (built and tested without the game) | — | [record](docs/VERIFICATION.md#portals) |
 | <a id="shot-sync"></a>Other players' gunfire seen on every screen (`shot_sync`) | <a id="both-meeting"></a>Both | Experimental | 2026-12-10 | [record](docs/VERIFICATION.md#shot-capture-and-relay) |
 | <a id="partner-skeleton"></a>Shown players in their own whole pose (`partner_skeleton`; every joint) | Both | In development | — | — |
 | <a id="character-looks"></a>Looks on character bodies: suit colour, hood, covered head, skeleton, name tag (`character_looks`) | Both | Experimental | 2026-12-16 | [record](docs/VERIFICATION.md#character-looks) |

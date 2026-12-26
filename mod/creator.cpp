@@ -811,6 +811,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
             r.number("It waits","tarwait",int(z.wait),0,600," s","So long after the start it comes.",z.wait>=60?30:10);if(!z.wait)r.v.back().look.value="At once";
             if(z.rise)r.number("It begins","tarfrom",z.from,-200,500," m",z.from<0?"So far under the start.":"So far over the start.",std::abs(z.from)>=50?25:std::abs(z.from)>=10?5:1);}
         if(e.managed()&&!p){bool on=false;for(auto& o:j.stages[0].objectives)on|=o.kind==jobs::ObjectiveKind::Outlast;r.toggle("Last one standing","outlast",on,"The race is over when only one is left, and that one has won.",on);}
+        r.toggle("Undisturbed","calm",j.calm,"MULEs and others who live out there take no notice of whoever plays. Enemies you place do, and so do BTs.",j.calm);
         {const int m=int(j.falls);r.number("Back after a fall of","falls",m,0,int(returns::FallsMax)," m","Whoever drops further than this stands at the last checkpoint again, unhurt. For courses high up.",m>=20?10:m>=10?5:1,m>0);if(!m){r.v.back().look.value="Never";r.v.back().more="set falls 5";}else if(m<=int(returns::FallsMin))r.v.back().less="set falls 0";}
         // What everyone can do in it.
         {const auto& w=j.powers;const int m=int(w.leap);r.number("Leaps","leap",m,0,int(forcekinds::LeapMax)," m","Hold the jump button, and you leap as far as this. Nobody is hurt by a fall.",m>=300?100:m>=100?20:m?10:80,m>0);if(!m)r.v.back().look.value="Off";else if(m==80)r.v.back().less="set leap 0";

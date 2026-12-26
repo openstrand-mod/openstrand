@@ -70,7 +70,7 @@ void parserTests() {
     vehicleTests(b);
     for(size_t at:{size_t(72),size_t(76),size_t(80)}) { bad=b; patch(bad,at,10000001,4); check_msg(parse(bad)==Error::Range,"range"); }
     for(size_t at:{size_t(84),size_t(86),size_t(88)}) { bad=b; patch(bad,at,32767,2); check_msg(parse(bad)==Error::Range,"range"); }
-    for(auto field:std::vector<std::pair<size_t,uint64_t>>{{90,32768},{60,4096},{62,32},{94,4}}) { bad=b; patch(bad,field.first,field.second,field.first==90||field.first==60?2:1); check_msg(parse(bad)==Error::Range,"range"); }
+    for(auto field:std::vector<std::pair<size_t,uint64_t>>{{90,32768},{60,16384},{62,32},{94,4}}) { bad=b; patch(bad,field.first,field.second,field.first==90||field.first==60?2:1); check_msg(parse(bad)==Error::Range,"range"); }
     State s; s.position={-1e20,1e20,0}; s.velocity={1e20,-1e20,1e20}; s.yaw=1000; s.phase=10; s.flags=65535; s.action=255;
     check_msg(sanitiseForTest(s,protection)&&s.position[0]==-100000&&s.position[1]==100000&&s.phase==1&&s.flags==(FlagMask&~Vehicle)&&s.action==31,"clamp");
     check_msg(std::sqrt(s.velocity[0]*s.velocity[0]+s.velocity[1]*s.velocity[1]+s.velocity[2]*s.velocity[2])<=100.00001,"clamp");

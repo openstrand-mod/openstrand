@@ -2021,6 +2021,8 @@ Collect the white crystals	하얀 결정을 모으세요
 {#1} of {#2}, the nearest {#3} away	{#1}/{#2}, 가장 가까운 것까지 {#3}
 Back after a fall of	이만큼 떨어지면 되돌아감
 Whoever drops further than this stands at the last checkpoint again, unhurt. For courses high up.	이보다 더 떨어지면 다치지 않고 마지막 체크포인트로 돌아가요. 높은 곳의 코스에 좋아요.
+Undisturbed	방해받지 않음
+MULEs and others who live out there take no notice of whoever plays. Enemies you place do, and so do BTs.	바깥에 사는 뮬 등은 플레이어를 알아채지 못합니다. 직접 배치한 적과 BT는 알아챕니다.
 Sends them back	되돌려 보냄
 Whoever gets in here stands at the last checkpoint again, unhurt: water, a hole, light nobody may touch.	여기에 들어온 사람은 다치지 않고 마지막 체크포인트로 돌아가요. 물, 구덩이, 닿으면 안 되는 빛 같은 곳이에요.
 whoever falls more than {1} m is back at the last checkpoint	{1}m 넘게 떨어지면 마지막 체크포인트로 돌아감

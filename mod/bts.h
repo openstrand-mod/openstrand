@@ -47,12 +47,12 @@ private:
 };
 // A hurt gazer's life shared with the players who have the same gazer (Stranded Together's BTHP, TrollTaylor@781ee2a and @316aa91 bt_sync.cpp, bt_rules.hpp
 // HpObserve/HpApplyGate): a drop of HpStep (2 %) of the most life seen for a gazer, at most every HpGapMs, is said as the life's permille of that
-// most; a game that has the gazer and heard it lowers its copy to the same share, never raises it, never to 0 (a death is the destroy event's), and
+// most; a game that has the gazer and heard it (the one that runs it under group_gazer_authority too) lowers its copy to the same share, never raises it, never to 0 (a death is the destroy event's), and
 // its own write is not said back. What two players do at the same time adds up: with the life goes `dealt`, how much of it this game's player took
 // altogether (permille, not what was written here), and the server answers with what is left after everyone's (world/api.cpp). No authority needed. The transport is the server's `bosslife` event with HpKeyBit set in the key (the server keeps
 // one entry per key, replaced by the next say; a server or mod that knows no gazer life ignores a key it has no boss for), said only while another
-// player is near and again every HpRefreshMs while the gazer is below its full life (a player who comes later hears it). A gazer the authority
-// scheme follows (group_gazer_authority) is left to its hit path: `skip`, so a blow is not counted twice.
+// player is near and again every HpRefreshMs while the gazer is below its full life (a player who comes later hears it). A copy that
+// the authority scheme (group_gazer_authority) lets another game run is `mute`: its blows go there as hits, so none is counted twice.
 constexpr uint64_t HpKeyBit=uint64_t(1)<<52;
 constexpr float HpStep=0.02f,HpApplyLeast=0.005f;
 constexpr uint64_t HpGapMs=500,HpRefreshMs=5000,HpHoldMs=30000,HpSettleMs=3000;
