@@ -216,8 +216,13 @@ class Live:
                 "r=u.Request(sys.argv[1],data=sys.argv[3].encode() if sys.argv[3] else None,method=sys.argv[2])\n"
                 "sys.argv[4] and r.add_header(sys.argv[5],('Bearer ' if sys.argv[5]=='Authorization' else '')+sys.argv[4])\n"
                 "print(u.urlopen(r,timeout=8).read().decode())")
-        result = subprocess.run(PY + ['-c', code, f'http://127.0.0.1:{self.port}/{self.key}' + path,
-            method, json.dumps(body) if body is not None else '', token, header], capture_output=True, text=True, timeout=25)
+        for attempt in range(3):
+            result = subprocess.run(PY + ['-c', code, f'http://127.0.0.1:{self.port}/{self.key}' + path,
+                method, json.dumps(body) if body is not None else '', token, header], capture_output=True, text=True, timeout=25)
+            # WSL could not start the Windows program (a busy machine): nothing was sent yet, so it is asked again.
+            if not result.returncode or 'UtilAcceptVsock' not in result.stderr:
+                break
+            time.sleep(2)
         if result.returncode:
             raise RuntimeError('HTTP ' + path + ': ' + result.stderr[-400:])
         return json.loads(result.stdout)

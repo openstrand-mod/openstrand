@@ -66,6 +66,10 @@ int main(){
         p.tick(true,true,{},100+RetryMs-1);CHECK(!h.shows);p.tick(true,true,{},100+RetryMs);CHECK(h.shows==1);}
     {   // close(): once.
         Hud h;auto p=h.page();p.close();CHECK(!h.hides);p.tick(true,true,{},0);p.close();p.close();CHECK(h.hides==1);}
+    // Only what is a tag stays one.
+    CHECK(safe(u"kind: < 3 > beach\n> yaw: < 90 >")==u"kind: &lt; 3 > beach\n> yaw: &lt; 90 >"&&safe(u"A<B")==u"A&lt;B"&&safe(u"")==u""&&safe(u"<")==u"&lt;"&&safe(u"<3")==u"&lt;3");
+    CHECK(safe(u"<color name=yellow>F1</color><br>x<br/>")==u"<color name=yellow>F1</color><br>x<br/>"&&safe(u"<ds-ficon name=actc_Decide>")==u"<ds-ficon name=actc_Decide>");
+    CHECK(safe(u"<bridge>")==u"&lt;bridge>"&&safe(u"<color")==u"&lt;color"&&safe(u"<color <br>")==u"&lt;color <br>");
     if(!failures)std::puts("help page checks passed");
     return failures?1:0;
 }

@@ -53,5 +53,7 @@ int main(){
         CHECK(back->id==favours::JobId&&back->start.give.size()==1&&back->start.give[0].count==1&&cargokinds::find(back->start.give[0].item)&&!cargokinds::own(back->start.give[0].item)&&back->finish&&back->finish->at.x==600&&back->stages.size()==2);
         CHECK(back->objects.size()==1&&back->objects[0].talk.lines.size()==2&&back->objects[0].name!="Ada"&&back->name=="A parcel for "+back->objects[0].name&&characters::findByKey(personkinds::key(back->objects[0].person).c_str()));goods.insert(back->start.give[0].item);names.insert(back->objects[0].name);}
      CHECK(goods.size()>3&&names.size()>10);
+     // Whoever waits is somebody else than whoever walks there already.
+     for(uint64_t s=0;s<200;++s){jobs::Object o=favours::parcel("Ada",{0,0,0},all[1],s).objects[0];const auto other=favours::parcel("Ada",{0,0,0},all[1],s,{o}).objects[0];CHECK(other.person!=o.person&&other.name!=o.name&&other.name!="Ada");}
      passers::Way x;x.id="w1";x.points=way;const auto who=passers::walking({&x},clock);CHECK(who.objects[0].talk.answers.size()>passers::FavourAnswer&&who.objects[0].talk.answers[passers::FavourAnswer-1]=="Can I take something along for you?");}
     std::puts("passers: which walks become a path, who is on it, and the same place for everyone");return failures?1:0;}

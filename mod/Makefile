@@ -1839,6 +1839,7 @@ game-thread-test-2: build/structures-test build/likes-test build/own-strand-test
 	./build/likes-test
 	./build/own-strand-test
 	./build/help-test
+	python3 -B mutants.py --sources "help_test.cpp help.cpp discovery.cpp" --prefix build/mutant-help- HELP_ANY_TAG && echo KILLED 1 help page mutant
 	./build/groupweather-test
 	./build/othervehicles-test
 	$(MAKE) caseledger-test
@@ -2734,7 +2735,7 @@ strolls-test: build/strolls-test
 test: strolls-test
 # People on the way (passers.h): what of a walk becomes a path, who walks on one, and that every game sees them at the same place.
 PASSERS_SRC = passers_test.cpp passers.cpp favours.cpp strolls.cpp jobs.cpp raid.cpp picks.cpp ../common/characters.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
-PASSERS_MUTANTS = PASSERS_CLIFF PASSERS_ROUND FAVOURS_ANYWHERE
+PASSERS_MUTANTS = PASSERS_CLIFF PASSERS_ROUND FAVOURS_ANYWHERE FAVOURS_TWICE
 build/passers-test: $(PASSERS_SRC) passers.h favours.h cargokinds.h strolls.h walkkinds.h jobs.h personkinds.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(PASSERS_SRC) -o $@
 passers-test: build/passers-test

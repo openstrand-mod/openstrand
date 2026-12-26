@@ -1494,10 +1494,10 @@ def passers():
     if took:
         check('it_begins', bool(until(lambda: re.search(r'^JOB state held -> running', log(1)[m[1]:], re.M), 40))); time.sleep(8); live.pictures('passers-parcel')
         to = took.group(2); report['favour'] = took.group(0); end = ways()[to[:-1]][0 if to[-1] == 'a' else -1]
-        stand(1, end[0] - X, end[2] - Y - 4); time.sleep(10); live.pictures('passers-waits'); ds(1, 'pad', 'key J 150', 'wait 2400', 'key ENTER 120', 'wait 2400', 'key ENTER 120', 'wait 1500'); over(1); live.pictures('passers-thanks')
+        stand(1, end[0] - X, end[2] - Y - 1.8); time.sleep(10); live.pictures('passers-waits'); ds(1, 'pad', 'key J 150', 'wait 2400', 'key ENTER 120', 'wait 2400', 'key ENTER 120', 'wait 1500'); over(1); live.pictures('passers-thanks')
         check('brought', bool(until(lambda: re.search(r'^FAVOUR done', log(1)[m[1]:], re.M), 20))); check('server_counts_it', bool(until(lambda: re.search(r'^FAVOUR server: 200', log(1)[m[1]:], re.M), 10))); report['favour_lines'] = re.findall(r'^(?:FAVOUR|JOB (?!posted|digest)).*$', log(1)[m[1]:], re.M)[-30:]; ds(1, 'cmd', 'puppet.job', 'unload')
     # His own way.
-    stand(0, -60, -60, 90); time.sleep(3); ds(0, 'pad', 'key C 200', 'wait 3000', 'key W 3000'); over(0); time.sleep(1); m = len(log(0)); went = []
+    stand(0, -60, -10); time.sleep(3); ds(0, 'pad', 'key C 200', 'wait 3000', 'key W 3000'); over(0); time.sleep(1); m = len(log(0)); went = []
     feet = lambda: (ds(0, 'cmd', 'puppet.wild', 'trace', '300'), time.sleep(.8), [round(float(v)) for v in (re.findall(r'^WILD sam (\S+) (\S+) (\S+) phase', log(0)[m:], re.M) or [(0, 0, 0)])[-1]])[2]
     ds(0, 'pad', *['key W 19000', 'wait 60'] * 6)
     for i in range(11): time.sleep(10); went.append((lambda: (live.pictures('passers-walks') if i == 3 else None, feet())[1])())

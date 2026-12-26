@@ -56,7 +56,8 @@ bool Runtime::favourAsk(const std::string& id,unsigned answer,uint64_t now){
     for(auto& w:v.ways)if(w.id!=walk&&w.points.size()>1&&(!w.region||!gameArea||w.region==gameArea)){goals.push_back({w.id+"a",w.points.front()});goals.push_back({w.id+"b",w.points.back()});}
     const uint64_t seed=now^(uint64_t(config.playerId)<<20);const auto goal=mod::favours::choose(goals,me,seed);
     if(!goal){say("Not today, but thank you for asking.");return true;}
-    std::string why;if(!jobGlue->load(mod::jobs::canonical(mod::favours::parcel(who,me,*goal,seed)),"coop",jobFacts(),&why)){note(("FAVOUR not loaded: "+why+"\n").c_str());say("Not today, but thank you for asking.");return true;}
+    auto there=v.merged.objects;for(auto& w:v.ways)if(goal->id.size()==w.id.size()+1&&goal->id.compare(0,w.id.size(),w.id)==0)for(auto& o:mod::passers::walking({&w},serverClock()).objects)there.push_back(o);
+    std::string why;if(!jobGlue->load(mod::jobs::canonical(mod::favours::parcel(who,me,*goal,seed,there)),"coop",jobFacts(),&why)){note(("FAVOUR not loaded: "+why+"\n").c_str());say("Not today, but thank you for asking.");return true;}
     v.favour=Homes::Favour{walk,goal->at,now,false,false};note(("FAVOUR from "+id+" to "+goal->id+", "+std::to_string(int(std::hypot(goal->at.x-me.x,goal->at.z-me.z)))+" m\n").c_str());return true;}
 void Runtime::tickFavour(uint64_t now){
     auto& v=*homes;if(!v.favour)return;

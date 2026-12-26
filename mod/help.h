@@ -25,6 +25,9 @@ struct Facts {unsigned ping=0,route=0,materials=0,story=0,debug=0,server=0,chat=
     // it with the players near (route.h); pullFree: N also helps a caught player struggle free (pullfree.h)
 std::u16string keyName(unsigned vk);
 std::u16string body(const Facts&);
+// What the telop may be given: it reads `<` as the beginning of a tag, and shows nothing at all when none of its tags follows
+// ("kind: < 3 >", a job somebody named "A < B"). Those become `&lt;`; the tags the mod writes itself stay.
+std::u16string safe(const std::u16string&);
 class Page {
 public:
     Page(Api api,std::function<void(const std::string&)> log):api_(std::move(api)),log_(std::move(log)) {}

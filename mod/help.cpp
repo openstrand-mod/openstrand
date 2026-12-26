@@ -5,6 +5,7 @@
 #include "codepins.h"
 #include <array>
 #include <stdexcept>
+#include <string_view>
 #include <vector>
 namespace mod::help {
 std::u16string keyName(unsigned vk){
@@ -12,6 +13,18 @@ std::u16string keyName(unsigned vk){
     if(vk>=0x70&&vk<=0x87){auto n=std::to_string(vk-0x6f);return u"F"+unicode::units(n);}
     return u"?";
 }
+std::u16string safe(const std::u16string& t){
+    std::u16string out;out.reserve(t.size());
+    for(size_t i=0;i<t.size();++i){
+        bool tag=t[i]!=u'<';
+        if(!tag)for(const char16_t* name:{u"<br",u"<color",u"</color",u"<ds-ficon",u"<icon"}){
+            const std::u16string_view n(name);const size_t end=i+n.size();
+            if(t.compare(i,n.size(),n)==0&&end<t.size()&&(t[end]==u' '||t[end]==u'>'||t[end]==u'/')&&t.find(u'>',end)<t.find(u'<',i+1)){tag=true;break;}}
+#ifdef MUTANT_HELP_ANY_TAG
+        tag=true;
+#endif
+        if(tag)out+=t[i];else out+=u"&lt;";}
+    return out;}
 std::u16string body(const Facts& f){
     std::u16string out=keyName(Key)+u" (hold)  This page\n"+keyName(0x71)+u"  Mark a bug for the report";
     auto line=[&out](unsigned key,const char16_t* what){if(key)out+=u"\n"+keyName(key)+u"  "+what;};
@@ -99,7 +112,7 @@ Api nativeApi(discovery::Sampler& s){
     Api a;
     a.show=[show,ready](const std::u16string& title,const std::u16string& text,const Place& p){
         if(!ready())return false;
-        show(p.pivot,p.x,p.y,title.c_str(),text.c_str(),ShowSeconds);return true;};
+        show(p.pivot,p.x,p.y,safe(title).c_str(),safe(text).c_str(),ShowSeconds);return true;};
     a.hide=[hide,ready]{if(ready())hide(0,1);};
     return a;
 #endif

@@ -51,6 +51,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - Of a job's crates each counts once, whoever brings it: two of you with the same crate bring one, and one counts too when you set it down in the zone or drive it there on a truck or a floating carrier.
 - The finder shows somebody who builds and waits for others before the job of the day.
 - A checkpoint nobody named is **Checkpoint 1** while you play, as it is while you build. It was "CP 1" there, in every language.
+- The settings of a line in Strandbox's pages on the ground (**F6** there) never showed: you changed them blind. They show now, and so does a job somebody gave a name with a `<` in it.
 
 ## v0.10.0 (2026-12-26, alpha)
 
