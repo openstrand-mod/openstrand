@@ -174,6 +174,11 @@ JOBS['shoot'] = job('Smoke shoot-out', format=6, modes=['hostile'], pvp=dict(act
 # The same two bases, and in each a crate that the other side wants.
 JOBS['raid'] = job('Smoke steal the crate', format=6, modes=['hostile'], pvp=dict(actions=['shoot']), areas=JOBS['shoot']['areas'], stages=[dict(id='s1', objectives=[dict(points=dict(to=100, seconds=900, teams=2, back=5, crate=50))])])
 
+# Guards at their posts, each turned another way, and a gun: far enough off that nobody hears the players.
+FACES = {'o1': 90, 'o2': 180, 'o3': 90, 'o4': 0}
+JOBS['posts'] = job('Smoke posts', finish=dict(at=at(0, -900), radius=10), objects=[dict(id='o1', asset='mule', count=2, at=at(55, 30), spread=3, behaviour='hold', options=dict(yaw=90, formation='line')), dict(id='o2', asset='soldier', count=1, at=at(-50, 40), behaviour='hold', options=dict(yaw=180, aware='calm')),
+                    dict(id='o3', asset='gun_ww1', count=1, at=at(20, 60), options=dict(yaw=90)), dict(id='o4', asset='mule', count=1, at=at(-20, 70), behaviour='hold')], triggers=[dict(id=f't{i}', when=dict(near=200), do=[dict(place=[f'o{i}'])]) for i in (1, 2, 3, 4)])
+
 
 # Somebody by the start with a question: the first answer brings enemies and shows them, the second only a message. One more camera is the opening.
 JOBS['walkers'] = job('Smoke walkers', format=6, finish=dict(at=at(0, -60, -3), radius=10),
@@ -1210,6 +1215,25 @@ def raid():
     check('it_lies_in_both', in_both(rf'^RAID crate {own[0]} lies', 6, at)); live.pictures('raid-lies'); goto(0, 4, 0); check('sent_home_in_both', in_both(rf'^RAID crate {own[0]} at home[^\n]*', 12, [at[s] + log(s)[at[s]:].rfind(f'RAID crate {own[0]} lies') for s in (0, 1)]))
     at = marks(); goto(0, way[1], 0); in_both(rf'^RAID crate {own[1]} carried by', 12, at); goto(0, way[0], 0); check('won_in_both', bool(both(r'^JOB state running -> finished', 20, m))); counts('raid_counts', m); time.sleep(2); live.pictures('raid-won')
     report['raid'] = [re.findall(r'^(?:RAID|JOBBASE|JOBBACK|JOB (?:You|The|Your|Host|Visiting|state|result|points)).*$', log(s)[m[s]:], re.M)[-60:] for s in (0, 1)]
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
+
+
+def posts():
+    """Whoever stands at a post faces the way the job says, and so does a gun: as they are made, and half a minute later."""
+    m = begin('posts', 'coop'); spots = {o['id']: o['at'] for o in JOBS['posts']['objects']}
+    def placed():   # each one's tag, by the point it is made at
+        t = {min(spots, key=lambda o: math.dist((spots[o][0], spots[o][2]), (float(x), float(y)))): g for x, y, g in re.findall(r'^JOB action spawn -> puppet.cargo spawn \S+ \d+ (\S+) (\S+) .*? tag (\d+)', log(0)[m[0]:], re.M)}
+        return t if len(t) == 4 else None
+    tags = until(placed, 40) or {}
+    report['posts'] = {'tags': tags, 'said': re.findall(r'^JOB action spawn.*$', log(0)[m[0]:], re.M)[:6]}
+    def ways():
+        k = len(log(0)); [ds(0, 'cmd', 'puppet.cargo', 'lifestate', 'tag', t) for t in tags.values()]; time.sleep(2); keys = {}
+        for g, y in re.findall(r'^LIFESTATE row=member key=(\d+).*? yaw=(\S+)', log(0)[k:], re.M): keys.setdefault(g, []).append(y)
+        named = dict(re.findall(r'^LIFESTATE row=group key=(\d+) .*?owner=tag:(\d+)', log(0)[k:], re.M)); back = {t: o for o, t in tags.items()}
+        return {back[named[g]]: v for g, v in keys.items() if named.get(g) in back}
+    right = lambda w: len(w) == 4 and all(y != '-' and abs((float(y) - FACES[o] + 180) % 360 - 180) <= 8 for o, v in w.items() for y in v)
+    check('they_face_the_way_asked', bool(until(lambda: (report['posts'].update(first=ways()), right(report['posts']['first']))[1], 90, 5))); goto(0, 45, 6, .6, 20); time.sleep(5); live.pictures('posts-mules'); goto(0, 14, 44, .6, 20); time.sleep(4); live.pictures('posts-gun')
+    goto(0, 0, 0); time.sleep(25); report['posts']['later'] = ways(); check('and_still_do', right(report['posts']['later']))
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
 
 

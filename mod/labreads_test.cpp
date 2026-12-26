@@ -55,11 +55,11 @@ void lifestate(){
     namespace lf=sr::life;
     Run t;const uint32_t k=t.place("spawn mule 2 1176 336 151 tag 40");CHECK(k);t.steps(60);CHECK(t.state(k)==sr::State::Alive);
     auto seen=[](uint32_t id,uint32_t state,bool live=true){LifeSeen m;m.id=id;m.actor=0x5000+id;m.body=lf::Body::MuleClass;m.read.live=live;m.read.read=live;m.read.state=state;m.hp=state==3?0.f:300.f;return m;};
-    LifeGroup lg;lg.group=&t.r.groups().at(k);lg.lives=true;lg.members={seen(1,3),seen(2,1)};
+    LifeGroup lg;lg.group=&t.r.groups().at(k);lg.lives=true;lg.members={seen(1,3),seen(2,1)};lg.members[1].yaw=89.7;
     auto ls=lifeLines("tag 40",{lg});CHECK(ls.size()==4);
     auto m0=words(ls[0],"LIFESTATE"),m1=words(ls[1],"LIFESTATE"),g=words(ls[2],"LIFESTATE"),e=words(ls[3],"LIFESTATE");
     CHECK(m0["row"]=="member"&&m0["id"]=="1"&&m0["actor"]=="0x5001"&&m0["body"]=="mule"&&m0["state"]=="3"&&m0["life"]=="dead"&&m0["fallen"]=="1");
-    CHECK(m1["life"]=="standing"&&m1["fallen"]=="0");
+    CHECK(m1["life"]=="standing"&&m1["fallen"]=="0"&&m1["yaw"]=="90"&&m0["yaw"]=="-");
     CHECK(g["row"]=="group"&&g["key"]==std::to_string(k)&&g["kind"]=="mule"&&g["lives"]=="read"&&g["standing"]=="1"&&g["fallen"]=="1"&&g["beaten"]=="0"&&g["by"]=="none"&&g["down"]=="beaten");
     CHECK(e["row"]=="end"&&e["ask"]=="tag_40"&&e["groups"]=="1");
     // Not live (freed, or reused by another actor): removed, fallen, its state not shown.

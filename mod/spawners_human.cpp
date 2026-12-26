@@ -531,7 +531,7 @@ void warriorAt(const discovery::Sampler& s,mod::ImageBase base,const Command& c,
                 auto at=c.at;
                 if(c.spots.size()==c.count&&i<c.spots.size())at=c.spots[i];
                 else if(fresh.size()>1){const double a=6.283185307179586*double(i)/double(fresh.size());at[0]+=RingMetres*std::cos(a);at[1]+=RingMetres*std::sin(a);}
-                const bool moved=api.move(actor,at);
+                const bool moved=api.move(actor,at,c.yaw);
 #ifdef MUTANT_WARRIOR_LEDGER
                 state.owned.push_back(fresh[i]);
 #endif

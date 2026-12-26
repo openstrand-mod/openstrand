@@ -40,6 +40,10 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - **You see a friend being caught**: the hands and the tar round them, the way they are dragged, and where it ends. Before, they struggled with nothing.
 - Both come with **MULEs and BTs react to every Sam** in the launcher, which is on.
 
+### New in the Strandbox
+
+- **Guards look where you turn them.** MULEs, Demens and soldiers who hold a post have **Facing** in their settings, and an arrow on the ground shows it. So do guns, tanks and planes, which pointed the wrong way before when a job turned them.
+
 ### New: undisturbed
 
 - With **Undisturbed** in the rules of a job, the MULEs and others who live out there take no notice of whoever plays it, and their scan poles do not give anybody away: a race may lead straight through a camp. The enemies you place notice everybody as before, and so do BTs.

@@ -83,7 +83,7 @@ std::vector<uint32_t> muleReinforce(const discovery::Sampler& s,mod::ImageBase b
         // A ring around the point, so they do not stand in one another.
         const double a=6.283185307179586*double(i)/double(ids.size());Vec3 at=c.at;
         if(ids.size()>1){at[0]+=RingMetres*std::cos(a);at[1]+=RingMetres*std::sin(a);}
-        const bool ok=api.move(actor,at);Vec3 now{};s.read(actor+game::GameActor::Place,now.data(),24);
+        const bool ok=api.move(actor,at,0);Vec3 now{};s.read(actor+game::GameActor::Place,now.data(),24);
         log("SPAWN MULE "+hex(ids[i])+" from "+text(p)+" to "+text(at)+(ok?" moved, now ":" NOT moved, at ")+text(now)+"\n");
     }
     return ids;

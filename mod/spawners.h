@@ -290,6 +290,7 @@ struct Command {
     int weapon=-1;                 // warriorat / warriorkeep weapon=0xNN: a weapon id for every slot of a new warrior's list
     PathMode path=PathMode::Move;  // catcherfar path=keep|move|toward|hold|route|follow: what a titan's fight does with the titan path
     uint8_t routeMode=0;           // path=route: 0 loop, 1 pingpong, 2 once
+    float yaw=0;                   // warriorat: which way they stand, degrees from +y to +x
     std::vector<Vec3> spots;       // warriorat: each warrior's point (as many as count), else a ring of RingMetres
     std::vector<Vec3> route;       // path=route: the drawn route's points (2..RouteNodesMax; the boss API's titanRoute, or path=route:X,Y,Z/X,Y,Z... on the lab line)
     float ring=0;                  // higgsat: his battle ring's radius (0: 12 m, 4 m on hold; the trap option kind.ring)
@@ -692,7 +693,7 @@ Room room(const std::vector<Unit>&);
 struct MuleApi {
     std::function<std::vector<uint64_t>()> paths;                 // the loaded DSPatrolPaths (the world registry)
     std::function<std::vector<uint32_t>(uint64_t,uint32_t)> reinforce;
-    std::function<bool(uint64_t actor,const Vec3&)> move;          // the MULE actor's own teleport
+    std::function<bool(uint64_t actor,const Vec3&,float yaw)> move;   // the MULE actor's own teleport; yaw: degrees from +y to +x
     std::function<bool(uint32_t)> release;                         // 0x22fbd10(M, &id)
     std::function<void(uint64_t map,int32_t slot)> erase;          // 0x1982ef0(map, slot)
     std::function<uint64_t(uint32_t)> findActor;                    // native 0x22fa980, never a unit-array shortcut

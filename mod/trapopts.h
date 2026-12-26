@@ -31,6 +31,7 @@ struct Def {
     const char* family;     // "" any asset (placement, lifetime, games, style), "enemy" bosses and enemies only (assets.h)
 };
 constexpr const char* Walking="mule,demens,mule_friendly,soldier,soldier_ww2,soldier_vn,soldier_afg";
+constexpr const char* Fixed="gun_ww1,gun_demens,gun_rubber,launcher,launcher_b,launcher_ww2,launcher_vn,tank,plane_ww1,plane_ww2,plane_vn";
 inline const Def* table(size_t& n){
     static const Def d[]={
         {"formation",Type::Enum,"ring|line|grid|scatter",0,0,"ring","","how the members stand around the point",""},
@@ -211,7 +212,7 @@ inline std::string check(const Options& o,const std::string& kind,spawnkinds::Be
 //   kind.dive=false, kind.fly=false  the whale kept surfaced (EnableAutoSinking 0, SetRising 1) / out of flight (SetFlyMode 0)
 //   crowd        any enemy: the runner makes it of the count or the boss's life as the trigger goes off (jobs.h crowded)
 //   near         any enemy: the job glue puts its place that far ahead of whoever set it off, as it is brought
-//   yaw          guns, launchers, tanks and planes (humanat's facing)
+//   yaw          guns, launchers, tanks and planes (humanat's facing); MULEs, Demens and soldiers: the way they stand when they are made
 //   aware, move.mode (route, follow), move.route, move.engage: the walking kinds (soldiers, MULEs, Demens): their AI
 //                put to sleep (calm, woken inside engage) or alerted for the porter (alert), their walk given forced
 //                destinations along the route, after the porter, or round a small hold loop
@@ -225,6 +226,7 @@ inline std::string unknownOf(const std::string& name){
     return {};
 }
 // The kinds whose members stand as `formation` says (formation.h): those placed one by one at a point of their own.
+inline bool turns(const std::string& kind){return listed(Walking,kind)||listed(Fixed,kind);}   // `yaw` with any formation
 inline bool forms(const std::string& kind){return listed(Walking,kind)||listed("gun_ww1,gun_demens,gun_rubber,launcher,launcher_b,launcher_ww2,launcher_vn,gazer,cliff,cliff_ww2,cliff_vn",kind);}
 inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::Behaviour b){
 #ifdef MUTANT_TRAPOPT_UNBUILT_RUNS
@@ -257,7 +259,7 @@ inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::
         else if(name=="kind.ring"||name=="kind.phase")built=kind=="higgs";   // higgsat: the ring's radius, phase 0 or 1
         else if(name=="life")built=listed("titan,whale,octopus,quad,ghost",kind)||kind=="higgs"||kind=="gazer"||listed(Walking,kind);   // bosses: bossapi TrapOptions; Higgs's phase lives, a gazer's lives, a MULE-class unit config copy
         else if(name=="formation")built=value=="ring"||forms(kind);
-        else if(name=="yaw")built=(forms(kind)&&!o.get("formation").empty()&&o.get("formation")!="ring")||listed("gun_ww1,gun_demens,gun_rubber,launcher,launcher_b,launcher_ww2,launcher_vn,tank,plane_ww1,plane_ww2,plane_vn",kind);
+        else if(name=="yaw")built=(forms(kind)&&!o.get("formation").empty()&&o.get("formation")!="ring")||turns(kind);
         if(!built){const Def* d=find(name);
             const bool other=name=="move.radius"||name=="ground"||name=="weather"||name=="yaw";
             return "not built yet: "+name+"="+value+(other||(d&&*d->kinds)?" for "+kind:"")+unknownOf(name);}}

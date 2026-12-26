@@ -2,6 +2,7 @@
 #include "gamelayout.h"
 #include "spawners.h"
 #include "arenaload.h"
+#include <cmath>
 #include <cstring>
 #include <iostream>
 #include <map>
@@ -16,7 +17,7 @@ struct Fake {
     std::map<uint64_t,std::array<uint8_t,4096>> pages;
     State state;Gate g{true,true,true,true,0x1234,M};Request req{Kind::Mule,1,{10,20,30},0};std::string logged;
     uint64_t next=0x200000,vtNext=0x5000000,codeNext=0x3000000;std::vector<uint64_t> us;std::map<uint32_t,uint64_t> live;
-    unsigned opens=0,inserts=0,releases=0,destroys=0,unlists=0;bool throws=false,noRelease=false,badPointers=false,noOriginal=false;Kind opened=Kind::Mule;
+    unsigned opens=0,inserts=0,releases=0,destroys=0,unlists=0;bool throws=false,noRelease=false,badPointers=false,noOriginal=false;Kind opened=Kind::Mule;std::array<float,9> asked{};
     uint64_t alloc(size_t n=0x1000){auto p=next;next+=(n+4095)&~4095ull;for(size_t i=0;i<n;i+=4096)pages[(p+i)>>12]={};return p;}
     void write(uint64_t a,const void* p,size_t n){for(size_t i=0;i<n;++i)pages[(a+i)>>12][(a+i)&4095]=static_cast<const uint8_t*>(p)[i];}
     template<class T>void put(uint64_t a,T v){write(a,&v,sizeof v);}
@@ -81,7 +82,7 @@ struct Fake {
                 put(p+sp::ActorWeaponIds,int32_t(1));put(p+sp::ActorWeaponIds+8,p+0x1200);put(p+0x1200,uint8_t(0));put(p+0x28,setup.at);
                 auto id=get<uint32_t>(p+8);auto record=kept(setup.name);
                 if(!record)record=remember(id,setup.at,1,0); // native name-keyed store; a UUID change does not change this key
-                put(p+0x28,get<Vec3>(record));put(p+0xea0,get<uint32_t>(record+0x44));put(p+0xea4,get<uint32_t>(record+0x48));
+                put(p+0x28,get<Vec3>(record));put(p+0x40,std::array<float,9>{{1,0,0,0,1,0,0,0,1}});asked=setup.rotation;put(p+0xea0,get<uint32_t>(record+0x44));put(p+0xea4,get<uint32_t>(record+0x48));
                 live[id]=p;if(throws)throw std::runtime_error("native threw after insertion");return id;}return sp::NoActor;};
         a.find=[this](uint32_t id){auto it=live.find(id);return it==live.end()?0:it->second;};
         a.release=[this](uint32_t id){++releases;if(noRelease)return true;auto it=live.find(id);if(it==live.end())return false;
@@ -148,6 +149,8 @@ int main(){try{
     {Fake f;f.req.count=4;f.req.at={100,200,30};f.groundFn=[](double x,double y,double){return std::optional<double>(50+0.5*x-0.25*y);};f.complete();REQUIRE(f.inserts==4);
      for(const auto& o:f.state.batches[0].actors){const auto p=f.get<Vec3>(o.actor+0x28);REQUIRE(std::abs(p[2]-(50+0.5*p[0]-0.25*p[1]))<1e-9&&p[2]!=30);}}
     // No cargo theft: the group's own resource takes MuleType 2; the stream's resource keeps its own.
+    // They stand the way asked: 90 faces +x (the row of the way ahead is sin, cos), in what the game is given and in the actor.
+    {Fake f;f.req.yaw=90;f.complete();REQUIRE(f.inserts==1&&std::fabs(f.asked[3]-1)<1e-5&&std::fabs(f.asked[4])<1e-5&&std::fabs(f.asked[1]+1)<1e-5&&f.get<std::array<float,9>>(f.state.batches[0].actors[0].actor+0x40)==f.asked);}
     {Fake f;f.req.steal=false;f.complete();REQUIRE(f.inserts==1&&f.get<uint32_t>(f.state.batches[0].resource+0x58)==2&&f.get<uint32_t>(Fake::R+0x58)==0);}
     {Fake f;f.req.kind=Kind::Demens;f.complete();REQUIRE(f.inserts==1&&f.opened==Kind::Demens);auto o=f.state.batches[0].actors[0];REQUIRE(f.get<uint32_t>(o.locator+0x7c)==o.id&&f.get<uint8_t>(o.locator+0x78)==1);}
     {Fake f;f.complete();f.req.count=3;f.complete();REQUIRE(f.inserts==4&&f.state.batches.size()==2);}

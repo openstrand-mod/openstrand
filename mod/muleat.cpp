@@ -277,7 +277,11 @@ void finish(const discovery::Sampler& s,const Gate& g,const Api& api,State& stat
         const auto locator=api.locator(at);require(locator!=0,"locator allocation failed");
         Owned o;o.locator=locator;o.locatorKey=read<Uuid>(s,locator+8);
         try{original(s,o);}catch(...){api.destroy(locator);throw;}
-        Setup setup;setup.at=at;setup.locator=locator;setup.config=config;setup.variation=read<uint64_t>(s,clone+0x80);
+        Setup setup;setup.at=at;
+#ifndef MUTANT_MULEAT_FACING
+        {const float r=made.request.yaw*3.14159265f/180,c=std::cos(r),n=std::sin(r);setup.rotation={c,-n,0,n,c,0,0,0,1};}
+#endif
+        setup.locator=locator;setup.config=config;setup.variation=read<uint64_t>(s,clone+0x80);
         const auto expected=read<uint64_t>(s,actors+8*i);o.id=read<uint32_t>(s,expected+8);o.actor=expected;setup.name=sp::mapHash(o.id)^0x6d756c65u; // distinct AI name keys within every owned pool
 #ifndef MUTANT_MULEAT_LEDGER
         made.actors.push_back(o); // receipt BEFORE the call, including a native insertion that throws
@@ -285,6 +289,9 @@ void finish(const discovery::Sampler& s,const Gate& g,const Api& api,State& stat
         forgetKept(s,setup.name,o.id,api,log);
         const auto id=api.insert(made.unit,setup);
         require(id==o.id&&api.find(id)==expected&&read<uint8_t>(s,expected+sp::ActorLive)==1,"new ID lookup/pool mismatch; receipt retained for release");
+        // The way he stands: a kept record of the same name can bring its own.
+        if(made.request.yaw!=0&&read<std::array<float,9>>(s,expected+game::GameActor::Place+sizeof(Vec3))!=setup.rotation)
+            api.poke(expected+game::GameActor::Place+sizeof(Vec3),setup.rotation.data(),sizeof setup.rotation);
 #ifndef MUTANT_MULEAT_POINTERS
         locatorActor(s,api,o,true);
 #endif

@@ -184,7 +184,7 @@ void typeObject(World& w,uint64_t object,uint64_t table,uint64_t type){
 }
 struct WarriorWorld {
     Vec3 nodeAtRequest{};
-    World w;WarriorState state;int requests=0,moves=0,releases=0,lists=0,unlists=0,refReleases=0,promotes=0,links=0;bool badLookup=false,releaseFails=false,moveThrows=false,badSetup=false,listThrows=false,badWeapons=false;std::vector<std::string> order;
+    World w;WarriorState state;float faced=0;int requests=0,moves=0,releases=0,lists=0,unlists=0,refReleases=0,promotes=0,links=0;bool badLookup=false,releaseFails=false,moveThrows=false,badSetup=false,listThrows=false,badWeapons=false;std::vector<std::string> order;
     // The config's weapon ids (config+0x20: count, data) as the setup reads them.
     void configIds(std::vector<uint8_t> ids){w.put<int32_t>(WC+ConfigWeaponIds,int32_t(ids.size()));w.put<int32_t>(WC+ConfigWeaponIds+4,16);w.put(WC+ConfigWeaponIds+8,WCIds);if(!ids.empty())w.write(WCIds,ids.data(),ids.size());}
     std::vector<uint8_t> actorIds(uint32_t i=0){const auto a=WA+0x400*i;std::vector<uint8_t> v(size_t(w.get<int32_t>(a+ActorWeaponIds)));for(size_t k=0;k<v.size();++k)v[k]=w.get<uint8_t>(w.get<uint64_t>(a+ActorWeaponIds+8)+k);return v;}
@@ -253,7 +253,7 @@ struct WarriorWorld {
                 const int32_t n=w.get<int32_t>(WC+ConfigWeaponIds);w.put<int32_t>(actor+ActorWeaponIds,n);w.put<int32_t>(actor+ActorWeaponIds+4,n);w.put(actor+ActorWeaponIds+8,WAIds+0x20*i);
                 for(int32_t k=0;k<n;++k)w.put<uint8_t>(WAIds+0x20*i+uint64_t(k),badWeapons?uint8_t(0x5c):w.get<uint8_t>(WCIds+uint64_t(k)));}
             w.lists(ids);w.map(ReinforceRoutes,Routes,RouteEntry,ids);return ids;};
-        a.move=[this](uint64_t,const Vec3&){++moves;order.push_back("move");if(moveThrows)throw std::runtime_error("move failed");return true;};
+        a.move=[this](uint64_t,const Vec3&,float yaw){++moves;faced=yaw;order.push_back("move");if(moveThrows)throw std::runtime_error("move failed");return true;};
         a.release=[this](uint32_t id){++releases;order.push_back("release");if(releaseFails)return false;for(uint32_t i=0;i<4;++i)if(w.get<uint32_t>(WA+0x400*i+8)==id)w.put<uint8_t>(WA+0x400*i+mod::game::GameActor::Live,0);return true;};
         a.erase=[this](uint64_t map,int32_t slot){order.push_back("erase");w.put<uint32_t>(w.get<uint64_t>(map)+RouteEntry*uint64_t(slot),0);w.put<int32_t>(map+8,w.get<int32_t>(map+8)-1);};
         a.poke=[this](uint64_t at,const void* p,size_t n){order.push_back("poke");w.write(at,p,n);};return a;
@@ -298,6 +298,7 @@ struct WarriorWorld {
     void spawn(Command c=cmd("warriorat 1 10 20 30")){auto s=w.sampler();warriorAt(s,Image,c,api(),state,log());}
 };
 void warriors(){
+    {WarriorWorld f;auto c=cmd("warriorat 1 10 20 30");c.yaw=90;f.spawn(c);CHECK(f.moves==1&&f.faced==90);}   // turned as asked
     // Made at the point: the path's first node is at the point during the request, and as it was after it.
     {WarriorWorld f;const Vec3 before=f.w.get<Vec3>(NodeB+NodePosition);f.spawn(cmd("warriorat 1 10 20 30"));
      CHECK(f.requests==1&&f.nodeAtRequest==(Vec3{10,20,30})&&f.w.get<Vec3>(NodeB+NodePosition)==before);}
@@ -888,7 +889,7 @@ int main(){
         World w;auto s=w.sampler();MuleApi api;uint64_t used=0;uint32_t asked=0;std::vector<Vec3> moved;
         api.paths=[]{return std::vector<uint64_t>{PathA,PathB};};
         api.reinforce=[&](uint64_t path,uint32_t n){used=path;asked=n;std::vector<uint32_t> ids;for(uint32_t i=0;i<n;++i){ids.push_back((1u<<13)|(10+i));w.put<uint8_t>(Actors+0x100*(3+i)+mod::game::GameActor::Live,1);}return ids;};
-        api.move=[&](uint64_t actor,const Vec3& at){moved.push_back(at);w.vec(actor+mod::game::GameActor::Place,at[0],at[1],at[2]);return true;};
+        api.move=[&](uint64_t actor,const Vec3& at,float){moved.push_back(at);w.vec(actor+mod::game::GameActor::Place,at[0],at[1],at[2]);return true;};
         auto ids=muleReinforce(s,Image,cmd("mulereinforce 4 2000 2000 5"),api,std::nullopt,log());
         CHECK(used==PathB&&asked==2&&ids.size()==2&&moved.size()==2&&std::fabs(moved[0][0]-2000-RingMetres)<1e-9&&std::fabs(moved[1][0]-2000+RingMetres)<1e-9);
         // No room: refused before any call.

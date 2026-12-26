@@ -17,7 +17,7 @@ enum class Verb {At,Census,Release,Drop};
 // steal false: no cargo theft (research/enemy-options-research.md 2b): the batch's private unit resource takes MuleType 2,
 // the Demens branch of their AI (GetMuleType 0x2aac870 reads the unit resource's +0x58), which has no theft; they keep
 // their MULE body and weapons, and fight as Demens do.
-struct Request {Kind kind=Kind::Mule;uint32_t count=1;Vec3 at{};int weapon=-1;bool steal=true;std::vector<Vec3> spots={};};   // spots: each member's point (as many as count), else a ring of its own
+struct Request {Kind kind=Kind::Mule;uint32_t count=1;Vec3 at{};int weapon=-1;bool steal=true;std::vector<Vec3> spots={};float yaw=0;};   // spots: each member's point (as many as count), else a ring of its own; yaw: which way they stand, degrees from +y to +x
 constexpr uint32_t MuleTypeNoTheft=2;
 struct Command {Verb verb=Verb::Census;Request request;};
 std::optional<Command> parse(const std::string&,const std::string& stamp);

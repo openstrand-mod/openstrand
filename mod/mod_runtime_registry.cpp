@@ -370,7 +370,7 @@ namespace mod_runtime {
                     const uint64_t ownPath=ensureGroupPatrolPath(g.key,g,true);
                     if(!ownPath)++regState->patrolBorrowed;   // warriorat borrows the nearest loaded path's first nodes for the call
                     // This kind's own unit resource, never "the only one" (several eras may be out).
-                    sp::Command c;c.verb=sp::Verb::WarriorAt;c.count=g.p.count;c.hasAt=true;c.at=g.p.at;c.spots=memberSpots(g.p);c.weapon=-1;c.address=humanLoads[humanIndex(*k)].resource;
+                    sp::Command c;c.verb=sp::Verb::WarriorAt;c.count=g.p.count;c.hasAt=true;c.at=g.p.at;c.yaw=g.p.yaw;c.spots=memberSpots(g.p);c.weapon=-1;c.address=humanLoads[humanIndex(*k)].resource;
                     c.patrolPath=ownPath;
                     if(g.p.options.has("weapon")){c.weapon=g.p.options.number("weapon",-1);   // warriorat checks the id is registered and complete
                         note(("SPAWNREG group "+std::to_string(g.key)+" "+g.p.kind+": weapon "+std::to_string(c.weapon)+" asked for every member (warriorat checks it)\n").c_str());}
@@ -439,7 +439,7 @@ namespace mod_runtime {
                 try{if(!spawnerState->muleAtApi){spawnerState->muleAtApi=ma::native(*sampler);spawnerState->muleAtApi->ground=groundFn();}}catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
                 auto it=regState->spawnMules.find(g.key);
                 if(it==regState->spawnMules.end()){
-                    ma::Request r;r.kind=g.p.kind=="demens"?ma::Kind::Demens:g.p.kind=="mule_friendly"?ma::Kind::Friendly:ma::Kind::Mule;r.count=g.p.count;r.at=g.p.at;r.spots=memberSpots(g.p);
+                    ma::Request r;r.kind=g.p.kind=="demens"?ma::Kind::Demens:g.p.kind=="mule_friendly"?ma::Kind::Friendly:ma::Kind::Mule;r.count=g.p.count;r.at=g.p.at;r.spots=memberSpots(g.p);r.yaw=g.p.yaw;
                     if(g.p.options.get("steal")=="false"){r.steal=false;note(("SPAWNREG group "+std::to_string(g.key)+" mule: steal=false: no cargo theft (MuleType 2 on its own unit resource)\n").c_str());}
                     if(g.p.options.has("weapon")){r.weapon=g.p.options.number("weapon",-1);
                         note(("SPAWNREG group "+std::to_string(g.key)+" "+g.p.kind+": weapon "+std::to_string(r.weapon)+" asked for every member (muleat checks it)\n").c_str());}
@@ -2814,8 +2814,13 @@ namespace mod_runtime {
         std::vector<lr::LifeGroup> v;
         for(const uint32_t key:lr::killKeys(spawnReg.groups(),a,tag)){
             const auto& g=spawnReg.groups().at(key);lr::LifeGroup lg;lg.group=&g;
+            auto faces=[&](uint64_t actor)->std::optional<double>{std::array<float,9> r{};   // degrees from +y to +x
+                if(!sampler->read(actor+mod::game::GameActor::Place+sizeof(mod::spawners::Vec3),r.data(),sizeof r))return std::nullopt;
+                const double d=std::atan2(double(r[3]),double(r[4]))*57.29577951308232;return d<0?d+360:d;};
             if(const auto ms=lifeMembers(g)){lg.lives=true;
-                for(const auto& m:*ms){lr::LifeSeen x;x.id=m.id;x.actor=m.actor;x.body=m.body;float hp=0;x.read=lifeRead(m,&hp);if(x.read.live&&m.body!=mod::spawnreg::life::Body::Other)x.hp=hp;lg.members.push_back(x);}}
+                for(const auto& m:*ms){lr::LifeSeen x;x.id=m.id;x.actor=m.actor;x.body=m.body;float hp=0;x.read=lifeRead(m,&hp);if(x.read.live&&m.body!=mod::spawnreg::life::Body::Other)x.hp=hp;x.yaw=faces(m.actor);lg.members.push_back(x);}}
+            else for(auto id:g.members)for(const auto& o:actorMade.owned)if(uint64_t(o.id)==id){   // guns, tanks and planes: no life of their own, a way they point
+                LifeMember m{uint32_t(o.id),o.actor,mod::spawnreg::life::Body::Other};lr::LifeSeen x;x.id=m.id;x.actor=m.actor;x.body=m.body;x.read=lifeRead(m);x.yaw=faces(m.actor);lg.members.push_back(x);}
             v.push_back(lg);}
         for(const auto& l:lr::lifeLines(lr::askText(a),v))note((l+"\n").c_str());}
     void Runtime::runLastRun(){

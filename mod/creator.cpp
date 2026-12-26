@@ -525,6 +525,10 @@ namespace { uint32_t dealt=1; }
 void deal(uint32_t number){dealt=number;}
 jobs::Point spot(const Part& p,const jobs::Point& at,double heading){
     const double h=heading*3.14159265358979/180;return {at.x+p.ahead*std::sin(h)+p.aside*std::cos(h),at.y,at.z+p.ahead*std::cos(h)-p.aside*std::sin(h)};}
+// An enemy its builder can turn: the guns, and whoever stands at a post (one who wanders or comes looks where he goes).
+bool turnable(const scene::Object& o){
+    if(o.kind!=scene::Kind::Enemy)return false;const auto m=o.options.find("move.mode");
+    return trapopts::listed(trapopts::Fixed,o.asset)||(trapopts::turns(o.asset)&&o.behaviour=="hold"&&(m==o.options.end()||m->second.empty()));}
 int facing(const Part& p,double heading){const int d=int(std::lround(heading))+std::max(0,p.turn);return (d%360+360)%360;}
 double overLand(double x,double z,double height,double radius,const Land& ground){
     double up=0;
@@ -1047,6 +1051,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         if(k->limit>1)r.number("How many","count",int(o->count),1,int(std::min<uint32_t>(k->limit,64)),"","They stand around the point.",1);
         size("Spread",0,int(std::min(500.0,double(spawnkinds::SpreadMax))),"How far apart they stand.");
         if(const auto f=o->options.find("formation");o->count>1&&f!=o->options.end()&&(f->second=="line"||f->second=="grid"))facing("Which way the group faces.");
+        else if(turnable(*o))facing(trapopts::listed(trapopts::Walking,o->asset)?"Which way they stand until they have heard or seen something.":"Which way it points.");
         std::vector<std::pair<std::string,std::string>> does;for(auto& b:{std::make_pair(spawnkinds::Behaviour::Roam,"Wanders"),std::make_pair(spawnkinds::Behaviour::Hold,"Holds its post"),std::make_pair(spawnkinds::Behaviour::Toward,"Comes for you")})if(spawnkinds::allows(*k,b.first))does.push_back({spawnkinds::behaviourName(b.first),b.second});
         const auto mode=o->options.find("move.mode");const bool after=mode!=o->options.end()&&mode->second=="follow";
         if(scenejob::follows(o->asset))does.push_back({"follow","Comes for you"});
@@ -1153,7 +1158,7 @@ overlay::Scene Painter::paint(const View& v){
             const bool zone=o.kind==K::Area||o.kind==K::Weather||o.kind==K::Force;if(o.asset==Portal){portal(o,edge,w,on||aimed||by>=0);}else{const double r=o.kind==K::Patrol?1.2:o.kind==K::Cargo?1.2:std::max(o.kind==K::Enemy?3.0:1.5,double(o.radius));
             ring(o.id,p,r,edge,w,zone?(o.asset=="capture"?6.f:scene::baseOf(o.asset)?4.f:o.kind==K::Weather?0.f:o.kind==K::Force?1.6f:3.f):o.kind==K::Checkpoint||o.kind==K::Start||o.kind==K::Finish?2.5f:0.f,on||aimed,o.kind==K::Structure);}}
         else{overlay::Line l;l.color=edge;l.width=w;l.closed=true;for(auto& q:o.corners)l.points.push_back({o.at.x+q[0],o.at.z+q[1],o.at.y+0.1});s.lines.push_back(l);}
-        if(!quiet&&(o.kind==K::Structure||o.kind==K::Vehicle||o.kind==K::Person)){const double a=o.yaw*3.14159265358979/180,m=std::max(3.f,o.radius);overlay::Line l;l.color=edge;l.width=w;l.arrow=true;l.points={{p[0]+m*.4*std::sin(a),p[1]+m*.4*std::cos(a),p[2]+.2},{p[0]+m*1.35*std::sin(a),p[1]+m*1.35*std::cos(a),p[2]+.2}};s.lines.push_back(l);}
+        if(!quiet&&(o.kind==K::Structure||o.kind==K::Vehicle||o.kind==K::Person||turnable(o))){const double a=o.yaw*3.14159265358979/180,m=std::max(3.f,o.radius);overlay::Line l;l.color=edge;l.width=w;l.arrow=true;l.points={{p[0]+m*.4*std::sin(a),p[1]+m*.4*std::cos(a),p[2]+.2},{p[0]+m*1.35*std::sin(a),p[1]+m*1.35*std::cos(a),p[2]+.2}};s.lines.push_back(l);}
         if(o.kind==K::Force&&o.asset!=Portal)if(const auto* f=forcekinds::find(o.asset)){const auto i=o.options.find("strength");forceart::draw(s,{f->id,p,double(o.radius),i==o.options.end()?double(f->strength):std::atof(i->second.c_str()),double(o.yaw),double(o.tilt)},edge,w,ground_);}
         // Each one's own place in the group (formation.h: where the game puts them).
         if(o.kind==K::Enemy&&o.count>1&&o.count<=MembersDrawn&&o.radius>0){const auto f=o.options.find("formation");

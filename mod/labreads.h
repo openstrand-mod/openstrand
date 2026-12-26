@@ -65,7 +65,7 @@ std::vector<std::string> killLines(const std::string& ask,const std::vector<Kill
 
 // ---- lifestate ----
 std::optional<KillAsk> parseLife(const std::string& line,const std::string& stamp);   // the same selection as killgroup
-struct LifeSeen {uint32_t id=0;uint64_t actor=0;spawnreg::life::Body body=spawnreg::life::Body::Other;spawnreg::life::Read read;std::optional<float> hp;};
+struct LifeSeen {uint32_t id=0;uint64_t actor=0;spawnreg::life::Body body=spawnreg::life::Body::Other;spawnreg::life::Read read;std::optional<float> hp;std::optional<double> yaw={};};   // yaw: the way it stands, degrees from +y to +x
 struct LifeGroup {const spawnreg::Group* group=nullptr;bool lives=false;std::vector<LifeSeen> members;};   // lives: the kind has a life read
 std::vector<std::string> lifeLines(const std::string& ask,const std::vector<LifeGroup>&);
 

@@ -97,6 +97,7 @@ std::vector<std::string> lifeLines(const std::string& ask,const std::vector<Life
              .put("state",m.read.read&&m.body==lf::Body::MuleClass?std::optional<std::string>(std::to_string(m.read.state)):std::nullopt)
              .put("flags",m.read.read?std::optional<std::string>(hex(m.read.flags)):std::nullopt)
              .put("hp",m.hp?std::optional<std::string>(std::to_string(*m.hp)):std::nullopt)
+             .put("yaw",m.yaw?std::optional<std::string>(std::to_string(int(std::lround(*m.yaw)))):std::nullopt)
              .put("life",std::string(lf::name(l))).put("fallen",std::string(f?"1":"0"));
             lines.push_back(w.line("LIFESTATE"));}
         mstate::Words w;

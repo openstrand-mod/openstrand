@@ -1030,7 +1030,7 @@ uint32_t actorsAt(const discovery::Sampler& s,const State& state,uint32_t count,
 #endif
         // The place and rotation the gun's initializer took from the locator (the file's authored place): set to ours,
         // as the actor's transform setter 0x22f8aa0 writes them (+0x28 three doubles, +0x40 nine floats), read back.
-        const float r=yaw*3.14159265f/180,c=std::cos(r),si=std::sin(r);const float rot[9]={c,si,0,-si,c,0,0,0,1};
+        const float r=yaw*3.14159265f/180,c=std::cos(r),si=std::sin(r);const float rot[9]={c,-si,0,si,c,0,0,0,1};
         api.poke(o.actor+game::GameActor::Place,place.data(),24);api.poke(o.actor+ActorRotation,rot,36);
         sp::Vec3 back{};s.read(o.actor+game::GameActor::Place,back.data(),24);
 #ifndef MUTANT_HUMANLOAD_ACTOR_PLACE
@@ -1128,7 +1128,7 @@ ActorApi nativeActors(discovery::Sampler& s,Family f){
             static uint64_t serial=0;Uuid id{{0x67,0x75,0x6e,0x6c,0x6f,0x63,0x61,0x74}};const uint64_t n=++serial;std::memcpy(id.data()+8,&n,8);
             const uint64_t p=reinterpret_cast<uint64_t(*)(uint64_t)>(b+0x19f4830)(b+GunLocatorType);if(!p)return 0;
             wa.addRef(p);wa.poke(p+8,id.data(),16);wa.poke(p+sp::LocatorOriginal,id.data(),16);wa.poke(p+sp::LocatorPlace,at.data(),24);
-            const float r=yaw*3.14159265f/180,c=std::cos(r),si=std::sin(r);const float rot[9]={c,si,0,-si,c,0,0,0,1};wa.poke(p+GunLocatorRotation,rot,36);
+            const float r=yaw*3.14159265f/180,c=std::cos(r),si=std::sin(r);const float rot[9]={c,-si,0,si,c,0,0,0,1};wa.poke(p+GunLocatorRotation,rot,36);
             wa.addRef(resource);wa.poke(p+GunLocatorUnit,&resource,8);const uint32_t none=game::GameActor::NoActor;wa.poke(p+sp::LocatorActorId,&none,4);return p;};
         a.destroyLocator=[wa](uint64_t p){wa.release(p);};}
 #else

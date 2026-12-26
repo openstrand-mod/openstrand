@@ -358,7 +358,7 @@ MuleApi nativeMules(discovery::Sampler& s){
     a.reinforceSelected=[B,&s](uint64_t path,uint32_t n,uint64_t resource){
         return requestWarriors(s,B,reinterpret_cast<ReinforceFn>(B+Reinforce),reinterpret_cast<FreeFn>(B+game::Engine::Free),path,n,resource);};
     a.reinforce=[B](uint64_t path,uint32_t n){return request(reinterpret_cast<ReinforceFn>(B+Reinforce),reinterpret_cast<FreeFn>(B+game::Engine::Free),path,n);};
-    a.move=[teleport](uint64_t actor,const Vec3& at){mod::enemyposes::Place p;p.position=at;p.rotation={1,0,0,0,1,0,0,0,1};return teleport(actor,p);};
+    a.move=[teleport](uint64_t actor,const Vec3& at,float yaw){mod::enemyposes::Place p;p.position=at;const float r=yaw*3.14159265f/180,c=std::cos(r),n=std::sin(r);p.rotation={c,-n,0,n,c,0,0,0,1};return teleport(actor,p);};
     a.release=[B](uint32_t id){const uint64_t M=*reinterpret_cast<uint64_t*>(B+game::GameActorManager::Slot);return M&&reinterpret_cast<bool(*)(uint64_t,const uint32_t*)>(B+ActorRelease)(M,&id);};
     a.erase=[B](uint64_t map,int32_t slot){reinterpret_cast<void(*)(uint64_t,int32_t)>(B+MapErase)(map,slot);};
     a.poke=[](uint64_t at,const void* from,size_t n){std::memcpy(reinterpret_cast<void*>(at),from,n);};
