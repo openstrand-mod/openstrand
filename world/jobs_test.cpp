@@ -751,10 +751,46 @@ static void sides(){
     d.set("faction","pirates");s.now+=60000;CHECK(s.call("POST","job-publish",object({{"job",d}}),a).status==400);
     const auto saved=s.jobs.snapshot();world::Jobs again;CHECK(again.restore(saved)==0&&again.snapshot().get("careers").dump()==saved.get("careers").dump()&&saved.get("careers").dump().find("\"mules\"")!=std::string::npos);
 }
+// Crews: founded by a name, joined at once or after asking, or along with whoever belongs to it; led by one; what its members did since they joined.
+static void crews(){
+    Server s;auto a=s.token("ann"),b=s.token("bob"),c=s.token("cid");size_t n=11;for(auto who:{"ann","bob","cid"})s.w.apiNoticeToken(who,s.now/1000,"",n++);
+    const auto ask=[&](const std::string& tok,const char* what,std::vector<std::pair<std::string,Value>> more={}){auto v=object({{"do",what}});for(auto& [k,x]:more)v.set(k,x);return s.call("POST","job-crew",v,tok);};
+    const auto list=[&](const std::string& tok){return json::parse(s.call("GET","jobs",Value(),tok).body).get("crews");};const auto mine=[&](const std::string& tok){return list(tok).get("mine");};
+    CHECK(ask(a,"make",{{"name","Ghost Riders"}}).status==404&&list(a).isNull());s.policy("open_play=on");
+    CHECK(ask("","make",{{"name","Ghost Riders"}}).status==403&&ask(a,"make",{{"name","ab"}}).status==403&&ask(a,"dance").status==400&&ask(a,"leave").status==403&&mine(a).isNull());
+    auto r=ask(a,"make",{{"name"," Ghost Riders "}});CHECK(r.status==200);auto m=json::parse(r.body).get("mine");const Value id=m.get("id");
+    CHECK(m.get("name").string()=="Ghost Riders"&&m.get("mark").string()=="GR"&&m.get("leads").boolean()&&m.get("open").boolean()&&m.get("players").integer()==1&&m.get("lead").string()=="11");
+    CHECK(ask(a,"make",{{"name","Another"}}).status==403&&ask(b,"make",{{"name","ghost riders"}}).status==403);
+    // A mark is taken once; a single word gives its first three letters.
+    CHECK(ask(b,"make",{{"name","Green Rabbits"}}).status==200&&mine(b).get("mark").string()=="GR2"&&ask(b,"leave").status==200&&mine(b).isNull()&&list(b).get("rows").items().size()==1);
+    s.now+=61000;CHECK(ask(b,"make",{{"name","Wolves"}}).status==200&&mine(b).get("mark").string()=="WOL"&&ask(b,"leave").status==200&&ask(b,"make",{{"name","Again"}}).status==429);
+    // An open one is joined at once, a closed one has to be asked; only who leads it answers, and only they are told who asks.
+    CHECK(ask(b,"join",{{"id",id}}).status==200&&mine(b).get("members").items().size()==2&&!mine(b).get("leads").boolean()&&ask(b,"closed").status==403&&ask(a,"closed").status==200&&!mine(b).get("open").boolean());
+    CHECK(ask(c,"join",{{"id",id}}).status==200&&mine(c).isNull()&&list(c).get("rows").items()[0].get("asked").boolean()&&mine(a).get("asks").items().size()==1&&mine(b).get("asks").items().empty()&&ask(b,"take",{{"who","13"}}).status==403);
+    CHECK(ask(a,"refuse",{{"who","13"}}).status==200&&mine(a).get("asks").items().empty()&&ask(a,"take",{{"who","13"}}).status==403);
+    CHECK(ask(c,"join",{{"id",id}}).status==200&&ask(a,"take",{{"who","13"}}).status==200&&mine(c).get("members").items().size()==3);
+    // Sent away; asked along by any member he walks in, also into a closed one.
+    CHECK(ask(b,"out",{{"who","13"}}).status==403&&ask(a,"out",{{"who","11"}}).status==403&&ask(a,"out",{{"who","13"}}).status==200&&mine(c).isNull());
+    CHECK(ask(b,"invite",{{"who","12"}}).status==403&&ask(b,"invite",{{"who","13"}}).status==200&&list(c).get("invites").items().size()==1&&list(c).get("invites").items()[0].get("by").isString()&&list(a).get("invites").items().empty());
+    CHECK(ask(c,"no",{{"id",id}}).status==200&&list(c).get("invites").items().empty()&&ask(c,"no",{{"id",id}}).status==403&&ask(b,"invite",{{"who","13"}}).status==200);
+    CHECK(ask(c,"join",{{"id",id}}).status==200&&mine(c).get("players").integer()==3&&list(c).get("invites").items().empty());
+    // What they do from now on is the crew's, what they did before is not.
+    const auto run=[&](const Value& pub,const std::string& tok){const auto doc=s.fetch(pub);const auto way=track(doc);auto q=s.start(pub,tok);s.now+=way.last;CHECK(s.end(q,tok,way.text,way.ms).status==200);};
+    CHECK(ask(c,"leave").status==200);s.now+=1000;const auto first=s.publish(document(),a);run(first,c);s.now+=1000;CHECK(ask(a,"open").status==200&&ask(c,"join",{{"id",id}}).status==200&&mine(a).get("points").integer()==0);
+    s.now+=1000;run(first,b);m=mine(a);CHECK(m.get("points").integer()==10&&m.get("place").integer()==1&&list("").get("rows").items()[0].get("points").integer()==10);
+    size_t tens=0;for(auto& x:m.get("members").items())tens+=x.get("points").integer()==10&&x.get("id").string()=="12";CHECK(tens==1);
+    const auto saved=s.jobs.snapshot();world::Jobs again;CHECK(again.restore(saved)==0&&again.snapshot().get("crews").dump()==saved.get("crews").dump());
+    // Who led it leaves: the one who has been in it longest leads now. The last one takes it away with them; so does the owner of the server, nobody else.
+    CHECK(ask(a,"leave").status==200&&mine(b).get("leads").boolean()&&mine(c).get("lead").string()=="12"&&ask(c,"away",{{"id",id}}).status==400);
+    CHECK(ask(b,"leave").status==200&&mine(c).get("leads").boolean()&&ask(c,"leave").status==200&&list(c).get("rows").items().empty()&&ask(c,"join",{{"id",id}}).status==403);
+    // A file somebody spoiled costs that crew, not the others.
+    auto v=json::parse(R"({"next":1,"all":[{"id":3,"name":"One","mark":"ONE","leader":"x","members":[{"account":"ann","name":"Ann","since":5,"id":"11"}]},{"id":3,"name":"Two","mark":"TWO","members":[{"account":"bob","name":"Bob"}]},{"id":4,"name":"Three","mark":"THR","members":[]}]})");
+    world::Crews k;CHECK(k.load(v)==2&&k.all().size()==1&&k.of("ann")->leader=="ann"&&k.make("bob",12,"Bob","Four Five",9).empty()&&k.of("bob")->id==4&&k.of("bob")->mark=="FF");
+}
 int main(){
     worldEvents();serverEvents();underWay();
     ladders();
-    for(auto part:{sides,publishAndRead,trials,buildRooms,bestRun,jobOfTheDay,weekOfPorters,portersForGood,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,penalties,skyRace,delayedFinish,freeRoundedStart,limitsAndVersions,
+    for(auto part:{crews,sides,publishAndRead,trials,buildRooms,bestRun,jobOfTheDay,weekOfPorters,portersForGood,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,penalties,skyRace,delayedFinish,freeRoundedStart,limitsAndVersions,
                    storageBounds,namesAndConvoys,convoyClaims,convoyRelay,activeRuns,removalAndRoom,documentBytes,storyRuns,hostileRuns,hostileScores})
         try{part();}catch(const std::exception& e){std::fprintf(stderr,"jobs oracle: exception %s\n",e.what());++failures;}
     if(failures)std::fprintf(stderr,"jobs oracle: %u failures\n",failures);else std::puts("jobs: storage, versions, tokens, policy, runs, clocks, relay, boards, limits and persistence passed");return failures?1:0;}

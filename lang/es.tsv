@@ -1517,6 +1517,113 @@ This one opens after {1}.	Este se abre después de {1}.
 With somebody who has it open you can play it now.	Con alguien que ya lo tenga abierto puedes jugarlo ahora.
 For {1}	Para {1}
 Comes next	Es lo siguiente
+Crews	Cuadrillas
+Begin a crew	Crear una cuadrilla
+A crew stays together on this server for good: a name, a mark before each of your names, and what you do counts for all of you.	Una cuadrilla sigue unida en este servidor para siempre: un nombre, unas siglas delante de los vuestros, y lo que haces cuenta para todos.
+Whoever is here can be asked along.	Puedes invitar a quien esté aquí.
+Name it	Ponerle nombre
+A crew of your own	Tu propia cuadrilla
+Type its name	Escribe su nombre
+Type its name: 3 letters at least.	Escribe su nombre: 3 letras como mínimo.
+Or take one of these.	O elige uno de estos.
+3 to 24 letters.	De 3 a 24 letras.
+With a controller, take one of the names beside this.	Con un mando, elige uno de los nombres de al lado.
+This is what others will see.	Esto es lo que verán los demás.
+A name nobody has to type.	Un nombre que nadie tiene que escribir.
+Begin with it	Crearla con este
+Wants to join your crew.	Quiere unirse a tu cuadrilla.
+Asks	Pregunta
+Take them in	Aceptar
+refuse	rechazar
+They are not taken into your crew.	No entra en tu cuadrilla.
+Here	Aquí
+Leads it	La lidera
+Is on this server right now.	Está ahora en este servidor.
+Is not here right now.	No está aquí ahora.
+{1} is not here right now.	{1} no está aquí ahora.
+Of your crew	De tu cuadrilla
+{#1} points for it this week	{#1} puntos para ella esta semana
+{#1} point for it this week	{#1} punto para ella esta semana
+Not here	No está
+send them away	expulsar
+Your crew	Tu cuadrilla
+Asks you	Te invita
+Asked	Solicitado
+{1} asks you along.	{1} te invita.
+You lead it.	Tú la lideras.
+Under Who is here you ask others along.	En «Quién está aquí» puedes invitar a otros.
+Anybody may join.	Cualquiera puede unirse.
+Whoever wants to join has to ask.	Quien quiera unirse tiene que pedirlo.
+Mark: {1}	Siglas: {1}
+{#1} here now	{#1} aquí ahora
+Place {#1} of all crews	Puesto {#1} entre las cuadrillas
+A job done: 10 points, a match won: 15, a best run that beats somebody: 25, a world event: 40.	Un trabajo hecho: 10 puntos; una partida ganada: 15; un mejor tiempo que supera a alguien: 25; un evento mundial: 40.
+Ask to join	Pedir unirse
+open, close or leave it	abrirla, cerrarla o dejarla
+leave it	dejarla
+no thanks, or report its name	no, gracias, o denunciar su nombre
+report its name	denunciar su nombre
+Leave this crew	Dejar esta cuadrilla
+You are the last one: it is gone then.	Eres la última persona: después desaparece.
+Whoever has been in it longest leads it then.	Entonces la lidera quien lleve más tiempo.
+You can join again, or begin one of your own.	Puedes volver a unirte o crear la tuya.
+Let anybody join	Dejar entrar a cualquiera
+Whoever wants to come is in your crew at once.	Quien quiera venir entra en tu cuadrilla al momento.
+Let them ask first	Que pregunten primero
+Whoever wants to come waits for your answer.	Quien quiera venir espera tu respuesta.
+Those one of you asks along come in at once.	Quien reciba una invitación vuestra entra al momento.
+Close it	Cerrarla
+No thanks	No, gracias
+The card goes away.	La tarjeta desaparece.
+Send them away	Expulsar
+They are not in your crew any more.	Ya no está en tu cuadrilla.
+Send away	Expulsar
+Ask them into your crew	Invitar a tu cuadrilla
+They see a card with the name of your crew, and join with one press.	Ve una tarjeta con el nombre de tu cuadrilla y se une pulsando una vez.
+Ask them	Invitar
+Report its name	Denunciar su nombre
+Its name does not belong here.	Su nombre no debería estar aquí.
+Crew: {1}	Cuadrilla: {1}
+ask into your crew, silence or report	invitar a tu cuadrilla, silenciar o denunciar
+This server keeps no crews.	Este servidor no tiene cuadrillas.
+No crews yet	Aún no hay cuadrillas
+You belong to no crew now.	Ya no perteneces a ninguna cuadrilla.
+Anybody may join your crew now.	Ahora cualquiera puede unirse a tu cuadrilla.
+Whoever wants to join has to ask now.	Ahora quien quiera unirse tiene que pedirlo.
+They are told nothing.	No se les dice nada.
+{1} is not in your crew any more.	{1} ya no está en tu cuadrilla.
+{1} is asked into your crew.	Has invitado a {1} a tu cuadrilla.
+{1} is in your crew now.	{1} ya está en tu cuadrilla.
+Your crew: {1}.	Tu cuadrilla: {1}.
+Its mark is on your name for everyone.	Todos ven sus siglas junto a tu nombre.
+You are in a crew already.	Ya estás en una cuadrilla.
+Leave it first.	Déjala primero.
+They have not answered yet.	Aún no han respondido.
+You belong to {1} now.	Ahora perteneces a {1}.
+You asked.	Lo has pedido.
+Whoever leads {1} answers when they are here.	Quien lidera {1} responderá cuando esté aquí.
+{1} asks you into the crew {2}.	{1} te invita a la cuadrilla {2}.
+{1} wants to join your crew.	{1} quiere unirse a tu cuadrilla.
+The answer is in the list	La respuesta se da en la lista
+The name of a crew has 3 to 24 characters.	El nombre de una cuadrilla tiene de 3 a 24 caracteres.
+There is a crew of that name already.	Ya existe una cuadrilla con ese nombre.
+This server has no room for another crew.	En este servidor no cabe otra cuadrilla.
+That crew is no more.	Esa cuadrilla ya no existe.
+Too many are waiting for their answer already.	Ya hay demasiadas personas esperando respuesta.
+You are in no crew.	No estás en ninguna cuadrilla.
+They are in your crew already.	Ya está en tu cuadrilla.
+Only who leads the crew can do that.	Solo puede hacerlo quien lidera la cuadrilla.
+They are in another crew now.	Ahora está en otra cuadrilla.
+They do not ask any more.	Ya no lo piden.
+They are not in your crew.	No está en tu cuadrilla.
+One new crew a minute.	Una cuadrilla nueva por minuto.
+Try again shortly	Inténtalo de nuevo en un momento
+Still on your own?	¿Sigues por tu cuenta?
+Nobody gets far alone out there.	Ahí fuera nadie llega lejos sin compañía.
+The crews take people in.	Las cuadrillas aceptan gente.
+Or begin one of your own.	O crea la tuya.
+Show me the crews	Enséñame las cuadrillas
+I walk alone	Voy por mi cuenta
 Next: {1}	Siguiente: {1}
 The story goes on	La historia continúa
 Open now: {1}	Ya abierto: {1}

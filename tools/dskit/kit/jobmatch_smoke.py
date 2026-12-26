@@ -57,6 +57,7 @@ storm     a world event: a job that grows is on the server's timetable (job_even
           as large as two make it, and both have the points of one.
 level     the porter level: F11, Porters begins with one's own; six deliveries told to the server make it level 2, which is told once and stands on the card and on the name tag.
 sides     a side joined at its card, points for it, a job that opens after another one: told, and offered next.
+crews     a crew (docs/reference/features/crews.md): s0 begins one with a name typed, asks s1 along from their card; s1 is told, joins under Right now; its mark is on both names, a job done counts for it.
 lab       a part from a file of one's own (JOBMATCH_LAB=FILE), run each time the file changes until it sets `over = True`; JOBMATCH_AS=PARTS: set up as for these.
 teams     three copies, two sides: a mate's points count for both, two mates in the zone score once, the other side stops them,
           one mate is knocked out and comes back, and the two win. dskit trio deploy TAG first.
@@ -232,8 +233,8 @@ TOKENS = {}                                           # slot: the job token of i
 
 def configure(c, slot):
     c.update(jobs=True, job_actions='boss', virtual_pad=True, puppet_probe=True)
-    if {'people', 'opening', 'walkers', 'homes', 'passers', 'sides'} & AS: c.update(overlay=True, passenger_key=0x4a, job_tour=True)
-    if PLAYER or {'shoot', 'online', 'opening', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'party', 'escort', 'crates', 'storm', 'level', 'homes', 'passers', 'sides'} & AS:   # the server listens by now: a job token for this copy's account, as hostile_smoke (the rules of the server come with it)
+    if {'people', 'opening', 'walkers', 'homes', 'passers', 'sides', 'crews'} & AS: c.update(overlay=True, passenger_key=0x4a, job_tour=True)
+    if PLAYER or {'shoot', 'online', 'opening', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'party', 'escort', 'crates', 'storm', 'level', 'homes', 'passers', 'sides', 'crews'} & AS:   # the server listens by now: a job token for this copy's account, as hostile_smoke (the rules of the server come with it)
         c.update(hostile=True)
         token = live.http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}, header='X-Coop-Job-Token').get('token', '')
         check(f'job_token_s{slot}', bool(token)); TOKENS[slot] = token
@@ -241,8 +242,8 @@ def configure(c, slot):
     if {'wild', 'trikes', 'giant', 'boss', 'tar', 'arms', 'powers', 'starters'} & AS: c.update(passenger_key=0x4a, others_vehicles=True, rider_pose=True, job_arena_bosses=True)   # as the launcher sets them for whoever may play jobs with bosses
     if 'shoot' in AS: c.update(hostile=True, hostile_damage='job', overlay=True)   # (as for whoever joins a server that has it: what the job says)
     if 'powers' in AS: c.update(powers=True)   # (the launcher writes it for whoever joins a server with that rule)
-    if {'publish', 'trial', 'change', 'together', 'best', 'homes', 'passers', 'sides'} & AS: c.update(strandbox=True)
-    if {'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'crates', 'storm', 'homes', 'passers', 'sides'} & AS: c.update(job_finder=True, hostile_key=0x55)
+    if {'publish', 'trial', 'change', 'together', 'best', 'homes', 'passers', 'sides', 'crews'} & AS: c.update(strandbox=True)
+    if {'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'crates', 'storm', 'homes', 'passers', 'sides', 'crews'} & AS: c.update(job_finder=True, hostile_key=0x55)
 
 
 def write_jobs():
@@ -1278,7 +1279,7 @@ def teams():
 def shelf(slot, name):
     """The finder open on the shelf NAME."""
     if not state(slot).startswith('open'): ds(slot, 'cmd', 'puppet.job', 'find', 'press')
-    for _ in range(8):
+    for _ in range(9):
         now = state(slot)
         if f'shelf {name},' in now: return now
         ds(slot, 'cmd', 'puppet.job', 'find', 'key', 'pgdn')
@@ -1361,6 +1362,25 @@ def sides():
     m = len(log(1)); enter(1); check('and_it_can_be_played', bool(until(lambda: re.search(r'^JOB state loaded -> ready', log(1)[m:], re.M), 60))); ds(1, 'cmd', 'puppet.job', 'unload'); goto(0, 0, 0); goto(1, 4, 5, yaw=210); time.sleep(12); live.pictures('sides-tag')
 
 
+def crews():
+    """A crew begun, joined and worked for (docs/reference/features/crews.md)."""
+    until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2); goto(0, 0, 0); goto(1, 5, 4, yaw=210); time.sleep(6); key = lambda s, k: ds(s, 'cmd', 'puppet.job', 'find', 'key', k)
+    told = lambda s, m, rx, seconds=20: bool(until(lambda: re.search(rx, log(s)[m:], re.M), seconds)); view = lambda s: live.http('GET', '/coop/jobs', None, TOKENS[s], 'X-Coop-Job-Token')
+    if 'errand' not in {j['name'] for j in view(0)['jobs']}: first = on_the_server('errand')
+    live.require('crews_shelf', bool(until(lambda: 'shelf Crews, ' in shelf(0, 'Crews'), 60, 5))); check('nobody_has_one', 'on Begin a crew' in state(0)); live.pictures('crews-none'); key(0, 'enter')
+    ds(0, 'cmd', 'puppet.job', 'find', 'type', 'Nightowls'); time.sleep(1); live.pictures('crews-name'); m = [len(log(s)) for s in (0, 1)]; key(0, 'enter'); live.require('begun_a_crew', told(0, m[0], r'^FINDER crew: 200')); time.sleep(3); live.pictures('crews-mine')
+    mine = view(0)['crews']['mine']; report['crew'] = mine; check('kept_with_its_mark', mine['name'] == 'Nightowls' and mine['mark'] == 'NIG' and mine['leads'] and len(mine['members']) == 1)
+    live.require('sees_the_other', '0 cards' not in shelf(0, 'Who is here')); key(0, 'more'); time.sleep(.5); report['ask_card'] = state(0); live.pictures('crews-ask'); m = [len(log(s)) for s in (0, 1)]; key(0, 'enter'); live.require('asked_along', told(0, m[0], r'^FINDER crew: 200')); key(0, 'back')
+    live.require('told_of_it', told(1, m[1], r'^PORTER .* asks you into the crew Nightowls', 90)); live.pictures('crews-told'); live.require('card_right_now', 'on Nightowls (Join' in shelf(1, 'Right now')); live.pictures('crews-invited'); m = [len(log(s)) for s in (0, 1)]; key(1, 'enter')
+    live.require('joined_the_crew', told(1, m[1], r'^FINDER crew: 200')); time.sleep(3); live.pictures('crews-joined'); key(1, 'back')
+    # Its mark on both names, and a job done for it.
+    check('both_have_the_mark', bool(until(lambda: [x.get('crew') for x in view(0)['porters']['here']] == ['NIG', 'NIG'], 30, 2))); goto(0, 0, 0); goto(1, 4, 5, yaw=210); time.sleep(50); live.pictures('crews-tag')
+    m = len(log(1)); ds(1, 'cmd', 'puppet.job', 'find', 'press'); ds(1, 'cmd', 'puppet.job', 'find', 'type', 'errand'); time.sleep(1); key(1, 'enter'); live.require('crew_fetched', told(1, m, r'^JOB state loaded -> ready', 40)); ds(1, 'cmd', 'puppet.job', 'go')
+    live.require('crew_begun', told(1, m, r'^JOB state held -> running', 40)); goto(1, 40, 0); live.require('crew_done', told(1, m, r'^JOB state running -> finished', 40)); check('counts_for_the_crew', bool(until(lambda: view(0)['crews']['mine']['points'] == 10, 20, 2)))
+    shelf(0, 'Crews'); report['crew_card'] = state(0); live.pictures('crews-points'); key(0, 'back'); m = len(log(1)); shelf(1, 'Crews'); key(1, 'more'); time.sleep(.5); key(1, 'enter'); check('left_it', told(1, m, r'^FINDER crew: 200') and bool(until(lambda: len(view(0)['crews']['mine']['members']) == 1, 10, 1)))
+    if state(1).startswith('open'): key(1, 'back')
+
+
 def passers():
     """People on the way (docs/reference/features/passers.md)."""
     ground = {}
@@ -1372,6 +1392,8 @@ def passers():
     live.require('somebody_walks_in_both', bool(until(lambda: all(folk(s, who) and folk(s, who)[3] for s in (0, 1)), 40, 2))); seen = []
     for _ in range(8): a, b = folk(0, who), folk(1, who); seen.append((a[:3], b[:3], round(math.hypot(a[0] - b[0], a[1] - b[1]), 2))); time.sleep(4)
     report['passers_seen'] = seen; check('at_the_same_place', max(x[2] for x in seen) < 3.5); check('they_walk', math.dist(seen[0][0][:2], seen[-1][0][:2]) > 8 or math.dist(seen[2][0][:2], seen[5][0][:2]) > 8)
+    for s in (0, 1): ds(s, 'pad', 'key C 200', 'wait 4000', 'key C 200', 'wait 4000')   # a Sam nobody plays sits down and falls asleep
+    over(0); over(1); goto(1, 20, 0, .6); time.sleep(2)
     a = folk(1, who); b = (time.sleep(1), folk(1, who))[1]; l = math.hypot(b[0] - a[0], b[1] - a[1]) or 1; ahead = [(b[i] - a[i]) / l * 5 for i in (0, 1)]
     stand(1, b[0] + ahead[0] - X, b[1] + ahead[1] - Y); goto(0, b[0] - X + 6, b[1] - Y - 7, .8); time.sleep(3.5); live.pictures('passers-meet'); m = [len(log(s)) for s in (0, 1)]
     ds(1, 'pad', 'key J 150'); check('he_talks', bool(until(lambda: re.search(r'^PEOPLE he talks to w1/p', log(1)[m[1]:], re.M), 8))); time.sleep(2.2); live.pictures('passers-talk')

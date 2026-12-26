@@ -10,7 +10,7 @@ namespace mod::finder {
 namespace {
 constexpr uint32_t Ice=0xffffe08b,Amber=0xff5ccfff,Coral=0xff787aff,Green=0xff9ae98c,Violet=0xffff9cc4,Grey=0xffc6baa9,Mint=0xffc4e36f;   // 0xAABBGGRR
 constexpr size_t CardsMost=200;
-enum Shelf : size_t { Now=0,People,Matches,Deliveries,Fights,All,Homes,Porters,Shelves };
+enum Shelf : size_t { Now=0,People,Matches,Deliveries,Fights,All,Homes,Porters,Crews,Shelves };
 bool has(const std::vector<std::string>& v,const char* x){return std::find(v.begin(),v.end(),x)!=v.end();}
 bool fight(const jobclient::Listed& j){return j.tier=="boss"||j.tier=="enemies"||!j.traps.empty();}
 int64_t liked(const jobclient::Listed& j){return j.runs+3*j.likes;}
@@ -25,6 +25,10 @@ std::string grouped(int64_t n){std::string s=std::to_string(n);for(int i=int(s.s
 std::string when(uint64_t ms){const auto s=(ms+999)/1000;return s>=600?"in "+std::to_string((s+30)/60)+" min":"in "+route::clock(s*1000).substr(0,4);}   // "in 12 min", "in 4:20"
 std::string soon(int64_t seconds){const auto h=std::max<int64_t>(1,(seconds+3599)/3600);return h>48?"in "+std::to_string(h/24)+" days":"in "+count(h,"hour","hours");}
 // Why he may not play this one by himself yet.
+std::string trimmed(std::string s){while(!s.empty()&&s.back()==' ')s.pop_back();return s;}
+// A name for a crew that nobody has to type (a controller has no letters).
+std::string crewName(uint64_t n){constexpr const char* const First[]={"Night","Iron","Golden","Silent","Northern","Red","Last","Wandering","Quiet","Stubborn"},* const Then[]={"Couriers","Runners","Lanterns","Cranes","Otters","Comets","Boots","Ravens","Beacons"};return std::string(First[n%std::size(First)])+" "+Then[(n/std::size(First)+n)%std::size(Then)];}
+std::string crewCall(const char* what,uint64_t crew=0,uint64_t who=0){return std::string("{\"do\":\"")+what+"\""+(crew?",\"id\":"+std::to_string(crew):std::string())+(who?",\"who\":\""+std::to_string(who)+"\"":std::string())+"}";}
 std::string whyLocked(const jobclient::Listed& j){return j.locked=="faction"?"This one is only for "+std::string(j.side>=0?factions::Sides[size_t(j.side)].name:"another side")+".":"This one opens after "+(j.afterName.empty()?std::string("another job"):j.afterName)+".";}
 std::string medalText(const porterlevel::Won& m){return std::string(m.medal->name)+", "+porterlevel::gradeName(m.grade);}   // "On foot, gold"
 std::string modeWord(const std::string& m){return m=="hostile"?"Hostile match":m=="race"?"Against each other":"Together";}
@@ -42,6 +46,7 @@ std::string Finder::board(const std::string& what,uint64_t now) const {
     const auto say=[&](const std::string& t){return words_?words_(t):t;};
     if(what=="players here")return say(count(int64_t(here_.size())+1,"player","players")+" here");
     if(what=="next event")return event_&&now<event_->at?event_->name+"|"+say(when(event_->at-now)):say("No event is planned");
+    if(what=="the crews"){std::string t;if(crews_)for(size_t i=0;i<crews_->rows.size()&&i<3;++i)t+=(i?"|":"")+std::to_string(i+1)+".  "+crews_->rows[i].name+"  "+std::to_string(crews_->rows[i].points);return t.empty()?say("No crews yet"):t;}
     if(what=="the sides"){std::string t;if(week_&&week_->sided)for(size_t i=0;i<factions::Count;++i)t+=(i?"|":"")+say(factions::Sides[i].name)+"  "+std::to_string(week_->sides[i].first);return t.empty()?say("No sides here"):t;}
     if(what!="porters of the week")return {};
     std::string t=say("Porters of the week");if(week_)for(size_t i=0;i<week_->rows.size()&&i<2;++i)t+="|"+std::to_string(i+1)+".  "+week_->rows[i].name+"  "+std::to_string(week_->rows[i].points);
@@ -89,8 +94,15 @@ std::vector<Finder::Item> Finder::items(const Run& run,uint64_t now) const {
     if(about_){static const char* const him[]={"quiet","words","play","back"},* const job[]={"words","broken","back"};
         auto add=[&](const char* c){Item i;i.is=Item::Is::Choice;i.choice=c;v.push_back(i);};
         if(about_->side>=0){for(auto c:{"leave side","back"})add(c);return v;}
+        if(about_->naming){auto word=[&](std::string w){Item i;i.is=Item::Is::Named;i.word=std::move(w);v.push_back(i);};
+            word(trimmed(typed_));for(size_t n=0;n<3;++n)word(crewName(self_+n*7+openedAt_/1000));add("back");return v;}
+        if(about_->crew){const bool his=crews_&&crews_->mine&&crews_->mine->id==about_->crew;
+            if(his&&crews_->leads)add(crews_->mine->open?"crew closed":"crew open");
+            if(his)add("leave crew");else{if(!about_->mine)add("no thanks");add("crew words");}
+            add("back");return v;}
+        if(about_->mate){if(crews_&&crews_->leads&&about_->player!=self_)add("send away");add("back");return v;}
         if(!about_->home.empty()){if(about_->mine)for(auto c:{"change","down"})add(c);else add("hide");add("back");return v;}
-        if(about_->player)for(auto c:him)add(c);else for(auto c:job)add(c);
+        if(about_->player){if(crews_&&crews_->mine&&std::none_of(crews_->mates.begin(),crews_->mates.end(),[&](auto& m){return m.id==about_->player;}))add("ask along");for(auto c:him)add(c);}else for(auto c:job)add(c);
         return v;}
     if(q.empty()&&shelf_==Now){
         std::map<const jobclient::Listed*,Item> by;std::vector<const jobclient::Listed*> order;
@@ -99,6 +111,7 @@ std::vector<Finder::Item> Finder::items(const Run& run,uint64_t now) const {
         const jobclient::Listed* last=nullptr;for(auto& j:jobs_)if(j.id==last_.first)last=&j;
         const bool over=run.is==Run::Is::Over&&last,open=run.is!=Run::Is::Starting&&run.is!=Run::Is::Running;
         if(event_&&now<event_->at){Item i;i.is=Item::Is::Event;v.push_back(i);}
+        if(crews_){for(auto& c:crews_->invites){Item i;i.is=Item::Is::Crew;i.crew=&c;v.push_back(i);}for(auto& a:crews_->asks){Item i;i.is=Item::Is::Asks;i.asks=&a;v.push_back(i);}}   // somebody waits for an answer
         if(open&&!homes_.empty()&&homes_.front().hub){Item i;i.is=Item::Is::Home;i.home=&homes_.front();v.push_back(i);}   // the hub, for whoever has no plan
         if(over)if(const auto* n=next()){Item i;i.job=n;v.push_back(i);}   // the quest line goes on
         if(over){v.push_back({Item::Is::Again,last,nullptr,0,nullptr});if(!last->trial&&!liked_.count(last->id))v.push_back({Item::Is::Like,last,nullptr,0,nullptr});}   // what the key said comes next
@@ -111,6 +124,13 @@ std::vector<Finder::Item> Finder::items(const Run& run,uint64_t now) const {
         return v;}
     if(q.empty()&&shelf_==People){for(auto& h:here_){Item i;i.is=Item::Is::Person;i.person=&h;v.push_back(i);}return v;}
     if(q.empty()&&shelf_==Homes){for(auto& h:homes_)if(v.size()<CardsMost){Item i;i.is=Item::Is::Home;i.home=&h;v.push_back(i);}return v;}
+    if(q.empty()&&shelf_==Crews){if(!crews_)return v;
+        const auto add=[&](const jobclient::Crew& c){Item i;i.is=Item::Is::Crew;i.crew=&c;v.push_back(i);};
+        if(crews_->mine){add(*crews_->mine);for(auto& a:crews_->asks){Item i;i.is=Item::Is::Asks;i.asks=&a;v.push_back(i);}for(auto& m:crews_->mates)if(m.id!=self_&&v.size()<CardsMost){Item i;i.is=Item::Is::Mate;i.mate=&m;v.push_back(i);}}
+        else{for(auto& c:crews_->invites)add(c);Item i;i.is=Item::Is::Begin;v.push_back(i);}
+        const auto shown=[&](uint64_t id){return (crews_->mine&&crews_->mine->id==id)||std::any_of(crews_->invites.begin(),crews_->invites.end(),[&](auto& c){return !crews_->mine&&c.id==id;});};
+        for(auto& c:crews_->rows)if(!shown(c.id))add(c);
+        return v;}
     if(q.empty()&&shelf_==Porters){
         if(standing_&&standing_->me){Item i;i.is=Item::Is::Me;v.push_back(i);}
         if(week_&&week_->sided&&standing_&&standing_->me){const int his=standing_->his.side;   // his own side first
@@ -168,6 +188,7 @@ Act Finder::press(const Run& run,uint64_t now){
 Act Finder::key(Key k,const Run& run,uint64_t now){
     Act a;if(!shown_)return a;
     constexpr size_t Columns=4;auto v=items(run,now);const size_t n=v.size();if(card_>=n)card_=n?n-1:0;
+    if(about_&&about_->naming&&k==Key::Erase&&!typed_.empty()){typed_=unicode::cut(typed_,typed_.size()-1);return a;}
     if(about_&&(k==Key::Back||k==Key::Erase)){card_=about_->card;about_.reset();return a;}
     if(about_&&(k==Key::PageUp||k==Key::PageDown||(k==Key::Left&&!card_)||(k==Key::Right&&card_+1>=n)))return a;   // one step back first
     switch(k){
@@ -177,19 +198,30 @@ Act Finder::key(Key k,const Run& run,uint64_t now){
         if(!about_&&n&&v[card_].is==Item::Is::Person)about_=About{v[card_].person->id,"",v[card_].person->name,card_};
         else if(!about_&&n&&v[card_].is==Item::Is::Home&&!v[card_].home->hub){about_=About{0,"",v[card_].home->name,card_,v[card_].home->id,v[card_].home->mine};}
         else if(!about_&&n&&v[card_].is==Item::Is::Side&&standing_&&v[card_].side==standing_->his.side){about_=About{0,"",factions::Sides[size_t(v[card_].side)].name,card_};about_->side=v[card_].side;}
+        else if(!about_&&n&&v[card_].is==Item::Is::Crew){const auto& c=*v[card_].crew;about_=About{0,"",c.name,card_};about_->crew=c.id;about_->player=0;about_->mine=c.by.empty();}   // mine: nobody asked him along into it
+        else if(!about_&&n&&v[card_].is==Item::Is::Mate&&crews_->leads){about_=About{v[card_].mate->id,"",v[card_].mate->name,card_};about_->mate=true;}
+        else if(!about_&&n&&v[card_].is==Item::Is::Asks){a.crew=crewCall("refuse",0,v[card_].asks->first);crewSaid_="They are not taken into your crew.";break;}
         else if(!about_&&n&&v[card_].is==Item::Is::Job&&!v[card_].job->trial)about_=About{0,v[card_].job->id,v[card_].job->name,card_};
         else break;
         card_=0;break;
-    case Key::PageUp:search_.clear();shelf_=(shelf_+Shelves-1)%Shelves;card_=0;break;
-    case Key::PageDown:search_.clear();shelf_=(shelf_+1)%Shelves;card_=0;break;
-    case Key::Left:if(n&&card_%Columns)--card_;else{search_.clear();shelf_=(shelf_+Shelves-1)%Shelves;card_=0;}break;
-    case Key::Right:if(n&&card_%Columns<Columns-1&&card_+1<n)++card_;else{search_.clear();shelf_=(shelf_+1)%Shelves;card_=0;}break;
+    case Key::PageUp:search_.clear();shelf_=(shelf_+shelves()-1)%shelves();card_=0;break;
+    case Key::PageDown:search_.clear();shelf_=(shelf_+1)%shelves();card_=0;break;
+    case Key::Left:if(n&&card_%Columns)--card_;else{search_.clear();shelf_=(shelf_+shelves()-1)%shelves();card_=0;}break;
+    case Key::Right:if(n&&card_%Columns<Columns-1&&card_+1<n)++card_;else{search_.clear();shelf_=(shelf_+1)%shelves();card_=0;}break;
     case Key::Up:if(card_>=Columns)card_-=Columns;break;
     case Key::Down:if(card_+Columns<n)card_+=Columns;else if(n&&card_/Columns<(n-1)/Columns)card_=n-1;break;
     case Key::Enter:{
         if(!n)break;const auto& i=v[card_];
         if(i.is==Item::Is::Choice){
             const About it=*about_;const std::string c=i.choice;about_.reset();card_=it.card;
+            if(it.crew||it.mate||c=="ask along"){
+                if(c=="leave crew"){a.crew=crewCall("leave");crewSaid_="You belong to no crew now.";card_=0;}
+                else if(c=="crew open"||c=="crew closed"){a.crew=crewCall(c=="crew open"?"open":"closed");crewSaid_=c=="crew open"?"Anybody may join your crew now.":"Whoever wants to join has to ask now.";}
+                else if(c=="no thanks"){a.crew=crewCall("no",it.crew);crewSaid_="They are told nothing.";card_=0;}
+                else if(c=="send away"){a.crew=crewCall("out",0,it.player);crewSaid_=it.name+" is not in your crew any more.";}
+                else if(c=="ask along"){a.crew=crewCall("invite",0,it.player);crewSaid_=it.name+" is asked into your crew.";}
+                else if(c=="crew words"){for(auto& r:crews_->rows)if(r.id==it.crew&&r.lead)a.report="{\"player\":\""+std::to_string(r.lead)+"\",\"why\":\"words\"}";if(!a.report.empty())say("Telling the owner of this server...",now,true);}
+                break;}
             if(it.side>=0){if(c!="back"){a.side="none";leaves_=true;say("Leaving that side...",now);}break;}
             if(!it.home.empty()){if(c=="change"){a.change=it.home;shown_=false;}else if(c=="down"){a.down=it.home;say("Taking it down...",now);}else if(c=="hide"){a.hide=it.home;say(hidden_.count(it.home)?"You see "+it.name+" again.":it.name+" is not shown in your game any more.",now,true);}break;}
             if(c=="quiet"){a.quiet=it.player;a.name=it.name;say(quiet_.count(it.player)?"You hear "+it.name+" again.":it.name+" is silent for you now.",now,true);}
@@ -197,14 +229,24 @@ Act Finder::key(Key k,const Run& run,uint64_t now){
             break;}
         if(i.is==Item::Is::Porter||i.is==Item::Is::Me||i.is==Item::Is::Ever){shelf_=All;card_=0;break;}
         if(i.is==Item::Is::Pick){shelf_=Porters;card_=standing_&&standing_->me?1:0;break;}
+        if(i.is==Item::Is::Begin){about_=About{0,"","A crew of your own",card_};about_->naming=true;typed_.clear();card_=0;break;}
+        if(i.is==Item::Is::Named){
+            if(unicode::characters(i.word)<3){say("Type its name: 3 letters at least. Or take one of these.",now);break;}
+            a.crew="{\"do\":\"make\",\"name\":"+json::quote(i.word)+"}";crewSaid_="Your crew: "+i.word+". Its mark is on your name for everyone.";about_.reset();typed_.clear();shelf_=Crews;card_=0;break;}
+        if(i.is==Item::Is::Asks){a.crew=crewCall("take",0,i.asks->first);crewSaid_=i.asks->second+" is in your crew now.";break;}
+        if(i.is==Item::Is::Crew){const auto& c=*i.crew;
+            if(crews_&&crews_->mine){if(c.id==crews_->mine->id){shelf_=People;card_=0;}else say("You are in a crew already. Leave it first.",now);break;}
+            if(c.asked&&c.by.empty()){say("They have not answered yet.",now);break;}
+            const bool in=c.open||!c.by.empty();a.crew=crewCall("join",c.id);crewSaid_=in?"You belong to "+c.name+" now.":"You asked. Whoever leads "+c.name+" answers when they are here.";shelf_=Crews;card_=0;break;}
         if(i.is==Item::Is::Side){
             if(standing_&&i.side==standing_->his.side){shelf_=All;card_=0;break;}
             if(standing_&&standing_->his.side>=0&&standing_->changeIn>0){say("You can change sides "+soon(standing_->changeIn)+".",now);break;}
             a.side=factions::Sides[size_t(i.side)].id;leaves_=false;say(std::string("Joining: ")+factions::Sides[size_t(i.side)].name,now,true);break;}
-        if(i.is==Item::Is::Person){
+        if(i.is==Item::Is::Mate||i.is==Item::Is::Person){
+            const travel::Here* h=i.person;if(i.mate){for(auto& p:here_)if(p.id==i.mate->id)h=&p;if(!h){say(i.mate->name+" is not here right now.",now);break;}}
             if(run.is==Run::Is::Running||run.is==Run::Is::Starting){say("Not while you are in "+run.name+".",now);break;}
-            if(const auto no=whyNot(*i.person);!no.empty()){say(no,now);break;}
-            a.visit=i.person->id;say("On the way to "+i.person->name+"...",now);shown_=false;break;}
+            if(const auto no=whyNot(*h);!no.empty()){say(no,now);break;}
+            a.visit=h->id;say("On the way to "+h->name+"...",now);shown_=false;break;}
         if(i.is==Item::Is::Home){
             if(run.is==Run::Is::Running||run.is==Run::Is::Starting){say("Not while you are in "+run.name+".",now);break;}
             a.home=i.home->id;say("On the way to "+i.home->name+"...",now);shown_=false;break;}
@@ -223,6 +265,7 @@ void Finder::reported(int status,bool again,uint64_t now){
     say(status==200?again?"The owner knows that from you already. Thank you.":"The owner of this server has it now. Thank you.":status==429?"That is enough for this hour. The owner reads what you told already.":
         status==404?"They are not here any more, or this server takes no reports.":"The server did not take it. Try again in a moment.",now,status==200);}
 void Finder::type(char32_t c){
+    if(about_&&about_->naming){if(unicode::shows(c)&&unicode::characters(typed_)<24&&(c!=32||!typed_.empty())){unicode::append(typed_,c);card_=0;}return;}
     if(about_)return;
     if(!shown_||!unicode::shows(c)||unicode::characters(search_)>=32||(c==32&&search_.empty()))return;
     unicode::append(search_,c);card_=0;}
@@ -265,6 +308,15 @@ std::shared_ptr<const overlay::Plan> planOf(const jobs::Job& j){
 const jobclient::Listed* Finder::next() const {
     if(!last_.first.empty())for(auto& j:jobs_)if(!j.trial&&j.after==last_.first&&j.locked.empty())return &j;
     return nullptr;}
+size_t Finder::shelves() const {return crews_?Shelves:Crews;}                    // the last one only where there are crews
+void Finder::crews(std::optional<jobclient::Crews> c){
+    if(c){std::set<std::string> now;const auto tell=[&](const std::string& what,const std::string& line){now.insert(what);if(!crewTold_.count(what))reached_.push_back(line);};
+        for(auto& x:c->invites)tell("i"+std::to_string(x.id),x.by+" asks you into the crew "+x.name+". The answer is in the list");
+        for(auto& x:c->asks)tell("a"+std::to_string(x.first),x.second+" wants to join your crew. The answer is in the list");
+        crewTold_=std::move(now);}
+    crews_=std::move(c);}
+void Finder::crewed(int status,const std::string& why,uint64_t now){
+    say(status==200?crewSaid_:(status==403||status==429)&&!why.empty()?why:"The server did not take it. Try again in a moment.",now,status==200);}
 void Finder::sided(int status,const std::string& why,uint64_t now){
     say(status==200?leaves_?"You play for nobody now.":"What you do from now on counts for them.":status==403&&!why.empty()?why+".":"The server did not take it. Try again in a moment.",now,status==200);}
 std::string Finder::peek(const Run& run,uint64_t now){
@@ -288,10 +340,10 @@ void Finder::standing(std::optional<jobclient::Standing> s){
         for(auto& m:porterlevel::medals(s->deeds))if(std::none_of(before.begin(),before.end(),[&](auto& b){return b.medal==m.medal&&b.grade>=m.grade;}))reached_.push_back("New medal. "+medalText(m));}
     if(s||!standing_)standing_=std::move(s);}
 overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now) const {
-    overlay::Catalogue c;c.open=shown_;c.title=about_?about_->name:"Find something to play";c.search=search_;c.shelf=shelf_;
+    overlay::Catalogue c;c.open=shown_;c.title=about_?about_->name:"Find something to play";c.search=about_&&about_->naming?typed_:search_;c.shelf=shelf_;
     size_t matches=0,deliveries=0,fights=0,all=0;for(auto& j:jobs_){if(j.trial)continue;++all;matches+=j.match;fights+=fight(j);deliveries+=!j.match&&!fight(j);}
     const auto v=items(run,now);
-    {auto copy=*this;copy.search_.clear();copy.about_.reset();copy.shelf_=Now;c.shelves={{"Right now",icons::Hands,Green,copy.items(run,now).size()},{"Who is here",icons::People,Mint,here_.size()},{"Matches",icons::Capture,Amber,matches},{"Deliveries and races",icons::Delivery,Ice,deliveries},{"Fights",icons::Skull,Coral,fights},{"Everything",icons::Route,Violet,all},{"Homes",icons::House,Green,homes_.size()},{"Porters",icons::Trophy,Amber,(week_?week_->rows.size():0)+(standing_?standing_->best.size()+standing_->me:0)+(week_&&week_->sided&&standing_&&standing_->me?factions::Count:0)}};}
+    {auto copy=*this;copy.search_.clear();copy.about_.reset();copy.shelf_=Now;c.shelves={{"Right now",icons::Hands,Green,copy.items(run,now).size()},{"Who is here",icons::People,Mint,here_.size()},{"Matches",icons::Capture,Amber,matches},{"Deliveries and races",icons::Delivery,Ice,deliveries},{"Fights",icons::Skull,Coral,fights},{"Everything",icons::Route,Violet,all},{"Homes",icons::House,Green,homes_.size()},{"Porters",icons::Trophy,Amber,(week_?week_->rows.size():0)+(standing_?standing_->best.size()+standing_->me:0)+(week_&&week_->sided&&standing_&&standing_->me?factions::Count:0)}};if(crews_)c.shelves.push_back({"Crews",icons::Flag,Violet,crews_->rows.size()});}
     for(auto& i:v){
         overlay::Card k;
         if(i.is==Item::Is::Me){const auto& s=*standing_;const auto l=porterlevel::level(s.points);
@@ -304,6 +356,18 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
             k.text=std::string(f.who)+" Their own work: "+f.work;k.facts=grouped(week_->sides[n].first)+" points this week";if(week_->sides[n].second)k.facts+="|"+count(week_->sides[n].second,"player","players");
             if(his){const auto up=factions::next(n,he.standing);k.facts=std::string("You: ")+factions::rankName(n,he.standing)+"|"+count(he.standing,"point","points")+"|"+k.facts;k.about=up?grouped(up-he.standing)+" more points to "+factions::rankName(n,up):std::string("The highest rank there is");k.verb="Find a job";k.also={pad_?"X":"Del","leave this side"};}
             else{k.about="A job done: 10 points, a match won: 15, a world event: 40. Their own work counts twice.";k.verb=he.side<0?"Join":standing_->changeIn>0?"Not yet":"Change sides";}
+            c.cards.push_back(k);continue;}
+        if(i.is==Item::Is::Begin){k.name="Begin a crew";k.text="A crew stays together on this server for good: a name, a mark before each of your names, and what you do counts for all of you. Whoever is here can be asked along.";k.icon=icons::Flag;k.tint=Green;k.verb="Name it";c.cards.push_back(k);continue;}
+        if(i.is==Item::Is::Named){const bool typed=&i==&v[0];k.name=i.word.empty()?std::string("Type its name"):i.word;k.text=typed?i.word.empty()?"3 to 24 letters. With a controller, take one of the names beside this.":"This is what others will see.":"A name nobody has to type.";k.icon=icons::Flag;k.tint=typed?Green:Ice;k.verb="Begin with it";c.cards.push_back(k);continue;}
+        if(i.is==Item::Is::Asks){k.name=i.asks->second;k.text="Wants to join your crew.";k.tag="Asks";k.icon=icons::Person;k.tint=Amber;k.verb="Take them in";k.also={pad_?"X":"Del","refuse"};c.cards.push_back(k);continue;}
+        if(i.is==Item::Is::Mate){const auto& m=*i.mate;k.name=m.name;k.tag=m.here?"Here":m.lead?"Leads it":"";k.icon=icons::Person;k.tint=m.here?Mint:Grey;k.text=m.here?"Is on this server right now.":"Is not here right now.";k.about="Of your crew";if(m.lead)k.facts="Leads it|";k.facts+=count(m.points,"point","points")+" for it this week";
+            k.verb=m.here?"Go to them":"Not here";if(crews_->leads)k.also={pad_?"X":"Del","send them away"};c.cards.push_back(k);continue;}
+        if(i.is==Item::Is::Crew){const auto& r=*i.crew;const bool his=crews_->mine&&crews_->mine->id==r.id,called=!r.by.empty()&&!crews_->mine;
+            k.name=r.name;k.icon=icons::Flag;k.tint=his?Mint:called?Green:Violet;k.tag=his?"Your crew":called?"Asks you":r.asked?"Asked":"";
+            k.text=called?r.by+" asks you along.":his?crews_->leads?"You lead it. Under Who is here you ask others along.":"Under Who is here you ask others along.":r.open?"Anybody may join.":"Whoever wants to join has to ask.";
+            k.facts="Mark: "+r.mark+"|"+count(r.players,"player","players");if(r.here)k.facts+="|"+std::to_string(r.here)+" here now";k.facts+="|"+count(r.points,"point","points")+" this week";if(his&&crews_->place)k.facts+="|Place "+std::to_string(crews_->place)+" of all crews";
+            k.about="A job done: 10 points, a match won: 15, a best run that beats somebody: 25, a world event: 40.";
+            k.verb=his?"Who is here":crews_->mine?"Not now":r.asked&&!called?"Asked":called||r.open?"Join":"Ask to join";k.also={pad_?"X":"Del",his?crews_->leads?"open, close or leave it":"leave it":called?"no thanks, or report its name":"report its name"};
             c.cards.push_back(k);continue;}
         if(i.is==Item::Is::Event){const auto& e=*event_;const jobclient::Listed* j=nullptr;for(auto& x:jobs_)if(x.id==e.id)j=&x;
             k.name=e.name;k.tag=when(e.at-now);k.icon=icons::Star;k.tint=Violet;k.text=j&&!j->text.empty()?j->text:"The more of you come, the more there is to fight.";k.about="World event for everyone";
@@ -321,6 +385,13 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
         if(i.is==Item::Is::Choice){const std::string x=i.choice;const bool him=about_->player!=0,still=quiet_.count(about_->player);k.icon=icons::Warn;k.tint=Coral;k.verb="Report";
             if(x=="change"){k.name="Change it";k.text="Fly over it and build on. Save and share has the card that puts it into the world again.";k.icon=icons::Wand;k.tint=Ice;k.verb="Open";}
             else if(x=="down"){k.name="Take it down";k.text="It is gone for everyone. The draft you made it from is still on your PC, if you saved it.";k.icon=icons::Bin;k.verb="Take it down";}
+            else if(x=="leave crew"){k.name="Leave this crew";k.text=crews_->mates.size()<2?"You are the last one: it is gone then.":crews_->leads?"Whoever has been in it longest leads it then.":"You can join again, or begin one of your own.";k.icon=icons::Route;k.verb="Leave";}
+            else if(x=="crew open"){k.name="Let anybody join";k.text="Whoever wants to come is in your crew at once.";k.icon=icons::People;k.tint=Mint;k.verb="Open it";}
+            else if(x=="crew closed"){k.name="Let them ask first";k.text="Whoever wants to come waits for your answer. Those one of you asks along come in at once.";k.icon=icons::People;k.tint=Ice;k.verb="Close it";}
+            else if(x=="no thanks"){k.name="No thanks";k.text="The card goes away. They are not told.";k.icon=icons::Route;k.tint=Grey;k.verb="No thanks";}
+            else if(x=="send away"){k.name="Send them away";k.text="They are not in your crew any more.";k.icon=icons::Route;k.verb="Send away";}
+            else if(x=="ask along"){k.name="Ask them into your crew";k.text="They see a card with the name of your crew, and join with one press.";k.icon=icons::Flag;k.tint=Mint;k.verb="Ask them";}
+            else if(x=="crew words"){k.name="Report its name";k.text="Its name does not belong here. The owner of this server looks at it.";}
             else if(x=="leave side"){k.name="Leave this side";k.text="What you did for them stays yours. You can come back, or join another one.";k.icon=icons::Route;k.verb="Leave";}
             else if(x=="hide"){const bool gone=hidden_.count(about_->home);k.name=gone?"Show it again":"Hide it";k.text=gone?"It stands there again, in your game.":"It does not stand in your game any more. Others still see it.";k.icon=icons::Eye;k.tint=gone?Mint:Ice;k.verb=gone?"Show":"Hide";}
             else if(x=="quiet"){k.name=still?"Hear them again":"Silence them";k.text=still?"Their chat, calls, pings and invitations come again.":"No chat, calls, pings or invitations from them, in your game only. They are not told.";k.icon=icons::Person;k.tint=still?Mint:Ice;k.verb=still?"Hear them":"Silence";}
@@ -340,9 +411,10 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
             k.text=j?w->second.team?"Is in "+j->name+" right now.":"Wants to play "+j->name+". Join under Right now.":room?"Is building \""+room->name+"\". Build along under Right now.":"Is out in the world.";
             if(standing_)if(const auto p=standing_->here.find(h.id);p!=standing_->here.end())k.facts=jobclient::levelText(p->second);
             if(standing_)if(const auto p=standing_->sides.find(h.id);p!=standing_->sides.end())k.facts+=(k.facts.empty()?"":"|")+std::string(factions::Sides[size_t(p->second.side)].name)+": "+jobclient::rankText(p->second);
+            if(standing_)if(const auto p=standing_->marks.find(h.id);p!=standing_->marks.end())k.facts+=(k.facts.empty()?"":"|")+std::string("Crew: ")+p->second;
             if(const auto m=jobclient::medalOf(week_,h.id);!m.empty())k.facts+=(k.facts.empty()?"":"|")+m;
             if(can)k.text+=" You are set down beside them; Go back, under Right now, brings you here again.";else k.text+=" "+whyNot(h);for(auto& [n,t]:{std::pair{h.likes,h.likes>0?grouped(h.likes)+" likes":std::string()},{h.walked,h.walked>=1000?grouped(h.walked/1000)+" km travelled":std::string()},{h.pieces,h.pieces>0?grouped(h.pieces)+" pieces of cargo":std::string()}})if(n>0&&!t.empty())k.facts+=(k.facts.empty()?"":"|")+t;
-            const bool still=quiet_.count(h.id);if(still)k.tag="Silenced";k.also={pad_?"X":"Del",still?"hear or report":"silence or report"};
+            const bool still=quiet_.count(h.id);if(still)k.tag="Silenced";k.also={pad_?"X":"Del",crews_&&crews_->mine?"ask into your crew, silence or report":still?"hear or report":"silence or report"};
             if(!k.facts.empty())k.about="As a porter";k.verb=can?"Go to them":"Not right now";c.cards.push_back(k);continue;}
         if(i.is==Item::Is::Leave){k.name="Leave "+run.name;k.text="Give it up. You can start it again later.";k.icon=icons::Route;k.tint=Grey;k.verb="Leave";c.cards.push_back(k);continue;}
         if(i.is==Item::Is::GoBack){k.name="Go back";k.text="Back to where you were before you went to the start.";k.icon=icons::Route;k.tint=Ice;k.verb="Go back";c.cards.push_back(k);continue;}
@@ -370,7 +442,7 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
         if(!j.trial)k.also={pad_?"X":"Del","report"};
         k.verb=i.want?"Join":locked?"Not yet":"Play";c.cards.push_back(k);}
     c.card=v.empty()?0:std::min(card_,v.size()-1);
-    if(c.cards.empty())c.nothing=!search_.empty()?"Nothing here is called that.":shelf_==Porters?std::string(week_?"Nobody has points yet this week. Finish a job, win a match or set a best run.":"This server keeps no ranking."):shelf_==Homes?std::string("Nobody has a home here yet. Build one in the Strandbox: Save and share, Let it stay here."):shelf_==People?std::string("Nobody else is here right now. Whoever comes to this server later finds what you build and can beat your runs."):shelf_==Now?"Nobody is looking for players right now. Pick something and others are asked to join you.":jobs_.empty()?build_.empty()?std::string("There is nothing on this server yet."):"There is nothing on this server yet. Close this and press "+build_+" to build the first one.":"Nothing of this kind yet.";
+    if(c.cards.empty())c.nothing=!search_.empty()?"Nothing here is called that.":shelf_==Crews?std::string("This server keeps no crews."):shelf_==Porters?std::string(week_?"Nobody has points yet this week. Finish a job, win a match or set a best run.":"This server keeps no ranking."):shelf_==Homes?std::string("Nobody has a home here yet. Build one in the Strandbox: Save and share, Let it stay here."):shelf_==People?std::string("Nobody else is here right now. Whoever comes to this server later finds what you build and can beat your runs."):shelf_==Now?"Nobody is looking for players right now. Pick something and others are asked to join you.":jobs_.empty()?build_.empty()?std::string("There is nothing on this server yet."):"There is nothing on this server yet. Close this and press "+build_+" to build the first one.":"Nothing of this kind yet.";
     if(now<sayUntil_){c.nothing=c.say=say_;c.good=good_;}
     return c;}
 overlay::Hint Finder::hint(const Run& run,uint64_t now) const {

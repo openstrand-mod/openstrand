@@ -18,7 +18,8 @@
 //     its load is given back;
 //   - a Game Over or a load (Look::gameOver, Look::loading) forgets every group at once, as another world does below;
 //   - another world (a load, a Game Over: another porter entity or actor manager) forgets every group without a call
-//     (their handles name other actors there) and gives the loads back once the world settled (SettleMs). A titan's
+//     (their handles name other actors there) and gives the loads back once the world settled (SettleMs). A job's groups
+//     (owner "tag:K") not beaten yet are queued again for that world; the lab's and the editor's are gone. A titan's
 //     fight in a Game Over is ended before the load by the lab titans' watch (bosstrap.h GameOverWatch: bossapi's fights
 //     are spawner lines' keyed fights).
 //

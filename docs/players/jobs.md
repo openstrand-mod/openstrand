@@ -47,6 +47,7 @@ What you see on the way:
 - **World events** stand under **Right now** with their time. Sign up, and you are taken there when it begins; the more of you, the more enemies ([World events](../reference/features/world-events.md)).
 - **Homes** has the places that stay on this server: go to anybody's, or build your own in the Strandbox ([Homes](../reference/features/places.md)).
 - **A side to play for.** Under **Porters** you join Bridges, the MULEs or The Drowned; what you do counts for them, and your rank stands on your name ([Sides and quest lines](../reference/features/factions.md)).
+- **A crew.** Under **Crews** you begin one with a name, join one, or ask whoever is here into yours. Its mark stands before all your names, and what each of you does counts for it ([Crews](../reference/features/crews.md)).
 - **What comes next.** Some jobs open only after another one. Their card says which, and once you have finished that one the play key offers the next.
 - **Porters** is the last shelf: your [porter level](../reference/features/porter-level.md) with its title and medals, which you keep for good, the porters of the week, and who did most of all time.
 

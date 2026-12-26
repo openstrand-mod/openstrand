@@ -51,7 +51,12 @@ std::string medalOf(const std::optional<Week>&,uint64_t id);
 std::optional<Week> weekOf(const std::string& body);                  // nothing: a server without it
 // The porter level (../common/porterlevel.h): his own with all he did here, everybody's who is here now, and the ten who did most.
 struct OnSide { int side=-1;int64_t standing=0; };                       // whose side somebody is on (-1 nobody's) and what they did for it
-struct Standing { int64_t points=0;OnSide his;int64_t changeIn=0;std::map<uint64_t,OnSide> sides;porterlevel::Deeds deeds{};bool me=false;std::map<uint64_t,int64_t> here;std::vector<Porter> best; };
+struct Standing { int64_t points=0;OnSide his;int64_t changeIn=0;std::map<uint64_t,OnSide> sides;std::map<uint64_t,std::string> marks;porterlevel::Deeds deeds{};bool me=false;std::map<uint64_t,int64_t> here;std::vector<Porter> best; };
+// The crews of the server (world/crews.h): his own with everybody in it and who waits for his answer when he leads it, those that asked him along, those that did most this week.
+struct Crew { uint64_t id=0,lead=0;std::string name,mark,by;bool open=true,asked=false;int64_t players=0,here=0,points=0; };   // lead: who leads it; by: who asked him along; asked: he waits for its answer
+struct Mate { uint64_t id=0;std::string name;bool here=false,lead=false;int64_t points=0; };
+struct Crews { std::optional<Crew> mine;bool leads=false;int64_t place=0;std::vector<Mate> mates;std::vector<std::pair<uint64_t,std::string>> asks;std::vector<Crew> rows,invites; };
+std::optional<Crews> crewsOf(const std::string& body);                    // nullopt: a server without them
 std::string rankText(const OnSide&);                                  // "Raider", "" for nobody's
 std::optional<Standing> standingOf(const std::string& body);          // nothing: a server without it
 // The next world event (docs/reference/features/world-events.md): at: when it begins by this game's clock (ms); who: whoever signed up, the first first (the first 32 of `signedUp`).

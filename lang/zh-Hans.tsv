@@ -1520,6 +1520,113 @@ This one opens after {1}.	这个在{1}之后开放。
 With somebody who has it open you can play it now.	和已经开放它的人一起，现在就能玩。
 For {1}	面向{1}
 Comes next	接下来
+Crews	小队
+Begin a crew	建立小队
+A crew stays together on this server for good: a name, a mark before each of your names, and what you do counts for all of you.	小队会一直留在这个服务器上：有自己的名字，每个人的名字前都有标记，你做的事算在大家头上。
+Whoever is here can be asked along.	在场的人都可以邀请。
+Name it	取名
+A crew of your own	你自己的小队
+Type its name	输入名字
+Type its name: 3 letters at least.	输入名字：至少 3 个字符。
+Or take one of these.	或者从这些里选一个。
+3 to 24 letters.	3 到 24 个字符。
+With a controller, take one of the names beside this.	用手柄的话，选旁边的名字。
+This is what others will see.	别人看到的就是这个。
+A name nobody has to type.	不用打字的名字。
+Begin with it	就用这个
+Wants to join your crew.	想加入你的小队。
+Asks	申请
+Take them in	接纳
+refuse	拒绝
+They are not taken into your crew.	没有接纳对方进入小队。
+Here	在这里
+Leads it	队长
+Is on this server right now.	现在就在这个服务器上。
+Is not here right now.	现在不在。
+{1} is not here right now.	{1}现在不在。
+Of your crew	你的队员
+{#1} points for it this week	本周为小队贡献 {#1} 分
+{#1} point for it this week	本周为小队贡献 {#1} 分
+Not here	不在
+send them away	请出小队
+Your crew	你的小队
+Asks you	邀请你
+Asked	已申请
+{1} asks you along.	{1}邀请你加入。
+You lead it.	你是队长。
+Under Who is here you ask others along.	在“谁在这里”里可以邀请别人。
+Anybody may join.	任何人都能加入。
+Whoever wants to join has to ask.	想加入的人需要先申请。
+Mark: {1}	标记：{1}
+{#1} here now	{#1} 人在场
+Place {#1} of all crews	所有小队中第 {#1} 名
+A job done: 10 points, a match won: 15, a best run that beats somebody: 25, a world event: 40.	完成任务 10 分，赢得对战 15 分，打破他人的最佳成绩 25 分，世界事件 40 分。
+Ask to join	申请加入
+open, close or leave it	开放、关闭或离开
+leave it	离开
+no thanks, or report its name	谢绝，或举报名字
+report its name	举报名字
+Leave this crew	离开这个小队
+You are the last one: it is gone then.	你是最后一个人：离开后小队就没了。
+Whoever has been in it longest leads it then.	之后由待得最久的人当队长。
+You can join again, or begin one of your own.	你可以再加入，或者自己建一个。
+Let anybody join	允许任何人加入
+Whoever wants to come is in your crew at once.	想来的人马上就能进入你的小队。
+Let them ask first	需要先申请
+Whoever wants to come waits for your answer.	想来的人要等你答复。
+Those one of you asks along come in at once.	队员邀请的人可以直接进来。
+Close it	关闭
+No thanks	不了，谢谢
+The card goes away.	卡片会消失。
+Send them away	请出小队
+They are not in your crew any more.	对方不再属于你的小队。
+Send away	请出
+Ask them into your crew	邀请加入你的小队
+They see a card with the name of your crew, and join with one press.	对方会看到写着小队名字的卡片，按一下就能加入。
+Ask them	邀请
+Report its name	举报它的名字
+Its name does not belong here.	这个名字不该出现在这里。
+Crew: {1}	小队：{1}
+ask into your crew, silence or report	邀请入队、静音或举报
+This server keeps no crews.	这个服务器没有小队。
+No crews yet	还没有小队
+You belong to no crew now.	你现在不属于任何小队。
+Anybody may join your crew now.	现在任何人都能加入你的小队。
+Whoever wants to join has to ask now.	现在想加入需要先申请。
+They are told nothing.	不会告诉对方。
+{1} is not in your crew any more.	{1}不再是你的队员。
+{1} is asked into your crew.	已邀请{1}加入你的小队。
+{1} is in your crew now.	{1}现在是你的队员了。
+Your crew: {1}.	你的小队：{1}。
+Its mark is on your name for everyone.	大家都能在你的名字上看到它的标记。
+You are in a crew already.	你已经在一个小队里了。
+Leave it first.	请先离开。
+They have not answered yet.	对方还没有答复。
+You belong to {1} now.	你现在是{1}的一员了。
+You asked.	已申请。
+Whoever leads {1} answers when they are here.	{1}的队长上线后会答复。
+{1} asks you into the crew {2}.	{1}邀请你加入小队{2}。
+{1} wants to join your crew.	{1}想加入你的小队。
+The answer is in the list	可以在列表里答复
+The name of a crew has 3 to 24 characters.	小队名字为 3 到 24 个字符。
+There is a crew of that name already.	已经有叫这个名字的小队了。
+This server has no room for another crew.	这个服务器容不下更多小队了。
+That crew is no more.	那个小队已经不存在了。
+Too many are waiting for their answer already.	等待答复的人已经太多了。
+You are in no crew.	你不在任何小队里。
+They are in your crew already.	对方已经在你的小队里了。
+Only who leads the crew can do that.	只有队长才能这么做。
+They are in another crew now.	对方现在在别的小队里。
+They do not ask any more.	对方已经不再申请了。
+They are not in your crew.	对方不在你的小队里。
+One new crew a minute.	每分钟只能建一个新小队。
+Try again shortly	稍后再试
+Still on your own?	还是一个人？
+Nobody gets far alone out there.	在外面，一个人走不远。
+The crews take people in.	小队都在招人。
+Or begin one of your own.	或者自己建一个。
+Show me the crews	让我看看小队
+I walk alone	我独来独往
 Next: {1}	下一个：{1}
 The story goes on	故事还在继续
 Open now: {1}	现已开放：{1}

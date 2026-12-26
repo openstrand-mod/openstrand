@@ -46,6 +46,6 @@ constexpr double TalkMetres=2.6,CallMetres=14;                                  
 // opens: a shelf of the list "Something to play" (finder.h) that opens once they were heard out, or by the first answer: whoever stands in a hub sends people on their way with it.
 struct Talk { std::vector<std::string> lines,answers;std::string call,opens;bool any() const {return !lines.empty();}bool operator==(const Talk& o) const {return lines==o.lines&&answers==o.answers&&call==o.call&&opens==o.opens;} };
 struct Shelf { const char* id;const char* title; };
-inline constexpr Shelf Shelves[]={{"now","Right now"},{"people","Who is here"},{"matches","Matches"},{"deliveries","Deliveries and races"},{"fights","Fights"},{"all","Everything"},{"homes","Homes"},{"porters","Porters"}};   // in the order of the finder's
+inline constexpr Shelf Shelves[]={{"now","Right now"},{"people","Who is here"},{"matches","Matches"},{"deliveries","Deliveries and races"},{"fights","Fights"},{"all","Everything"},{"homes","Homes"},{"porters","Porters"},{"crews","Crews"}};   // in the order of the finder's
 inline int shelf(const std::string& id){int n=0;for(auto& s:Shelves){if(id==s.id)return n;++n;}return -1;}
 }

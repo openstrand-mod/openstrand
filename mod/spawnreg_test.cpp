@@ -355,8 +355,23 @@ void lifetimes(){
      CHECK(t.r.releaseAll()==2);t.steps(3);CHECK(t.state(q)==State::Gone&&t.r.trapState("tag:9").despawned==2&&t.r.trapState("tag:9").despawnedAll());
      const auto b=put(t,"","tag:6");t.steps(60);t.g.actors.clear();t.steps(3);CHECK(t.r.trapState("tag:6").cleared()&&!t.r.trapState("tag:6").despawnedAll()&&!t.r.groups().at(b).despawned);}
     {Run t;const auto k=put(t,"until.seconds=2","tag:1");t.steps(100);CHECK(t.state(k)==State::Gone&&t.r.trapState("tag:1").gone()&&!t.r.trapState("tag:1").despawnedAll());}
-    {Run t;const auto k=put(t,"","tag:2");t.steps(60);CHECK(t.state(k)==State::Alive);
-     t.look.loaded=false;t.look.gameOver=true;t.steps(1);CHECK(t.state(k)==State::Gone&&!t.r.groups().at(k).despawned&&!t.r.trapState("tag:2").despawnedAll());}
+    {Run t;const auto k=put(t,"","lab");t.steps(60);CHECK(t.state(k)==State::Alive);
+     t.look.loaded=false;t.look.gameOver=true;t.steps(1);CHECK(t.state(k)==State::Gone&&!t.r.groups().at(k).despawned&&!t.r.trapState("lab").despawnedAll());}
+    // A job's group whose player is knocked out comes back in the next world, whole, under its own key (the members of a
+    // trap are known by their place in it in every game); what was seen beaten stays counted. A wave still to come comes
+    // too; one beaten before stays beaten; one being given back does not return.
+    {Run t;const auto k=put(t,"","tag:2",3);put(t,"wave.count=2 wave.every=30","tag:3",1);const auto won=put(t,"","tag:4",1),back=put(t,"","tag:5",1);t.steps(80);CHECK(t.state(k)==State::Alive);
+     for(auto m:t.r.groups().at(won).members)t.g.actors.erase(m);
+     t.g.actors.erase(t.r.groups().at(k).members[0]);t.steps(3);CHECK(t.r.trapState("tag:2").fallen==1&&t.r.trapState("tag:4").cleared());
+     t.g.releaseRefuses=true;std::string why;t.r.release(back,why);
+     t.look.loaded=false;t.look.gameOver=true;t.steps(1);t.g.releaseRefuses=false;
+     CHECK(t.state(k)==State::Queued&&t.r.trapState("tag:2").pending==1&&!t.r.trapState("tag:2").cleared()&&!t.r.trapState("tag:2").despawnedAll()&&t.state(back)==State::Gone);
+     t.look.gameOver=false;t.look.loading=true;t.steps(20);t.g.actors.clear();t.look.loading=false;t.look.loaded=true;t.look.manager=M+0x100;t.steps(120);
+     CHECK(t.state(k)==State::Alive&&t.r.groups().at(k).alive==3&&t.r.trapState("tag:2").fallen==1&&alive(t,"tag:5")==0&&t.r.trapState("tag:4").cleared()&&alive(t,"tag:4")==0);
+     t.steps(300);CHECK(alive(t,"tag:3")==2);
+     t.g.actors.clear();t.steps(3);CHECK(t.r.trapState("tag:2").cleared()&&t.r.trapState("tag:2").fallen==3&&t.r.trapState("tag:3").cleared());
+     // A job that ends while the world is away takes them with it.
+     const auto e=put(t,"","tag:6");t.steps(80);t.look.loading=true;t.steps(1);CHECK(t.state(e)==State::Queued&&t.r.releaseOwner("tag:6")==1&&t.state(e)==State::Gone);}
     {Run t;std::string why;Placement p;p.kind="ghost";p.at={1,2,3};mod::trapopts::put(p.options,"wave.count","2");CHECK(!t.r.place(p,why)&&why.find("waves")!=std::string::npos);}
 }
 // Beaten in a fight (live 2026-11-27): MULEs and gazers killed in a real fight stay owned by their spawner, so a group

@@ -186,7 +186,7 @@ bool Jobs::hostileAllowed(uint32_t digest,bool battery,bool friends) const {
     (void)digest;(void)battery;(void)friends;return true;   // the mutant: any action, whatever the job says
 #endif
 }
-bool jobCall(const std::string& c){return c=="jobs"||c=="job"||c=="job-best"||c=="job-publish"||c=="job-trial"||c=="job-build"||c=="job-remove"||c=="job-like"||c=="job-token"||c=="job-faction"||c=="job-run-start"||c=="job-run-event"||c=="job-run-result"||c=="job-board"||c=="job-runs"||c=="job-event";}
+bool jobCall(const std::string& c){return c=="jobs"||c=="job"||c=="job-best"||c=="job-publish"||c=="job-trial"||c=="job-build"||c=="job-remove"||c=="job-like"||c=="job-token"||c=="job-faction"||c=="job-crew"||c=="job-run-start"||c=="job-run-event"||c=="job-run-result"||c=="job-board"||c=="job-runs"||c=="job-event";}
 Jobs::Entry& Jobs::entry(const std::string& id){auto i=entries_.find(id);if(i==entries_.end())fail(404,"unknown job");return i->second;}
 const Jobs::Version& Jobs::version(const Entry& e,int64_t n) const {
     if(n==0&&!e.versions.empty())return e.versions.back();
@@ -275,11 +275,17 @@ std::map<std::string,Jobs::Did> Jobs::did(const Policy& p,int64_t from,int64_t u
         if(when<c->second.since*1000)return 0;
 #endif
         return worth*(work==factions::index(c->second.side)?factions::Own:1);};
+    // And what it brings his crew: what he did since he belongs to it.
+    const auto forCrew=[&](const std::string& who,int64_t when,int64_t worth)->int64_t{const auto* c=crews_.of(who);if(!c)return 0;
+#ifndef MUTANT_CREW_BEFORE
+        if(when<c->members.at(who).since*1000)return 0;
+#endif
+        return worth;};
     auto of=[&](const std::string& who,const std::string& name,int64_t when)->Did&{auto& r=rows[who];if(when>=r.when){r.when=when;r.name=name;}return r;};
     std::set<std::tuple<std::string,std::string,int64_t>> done;std::map<std::string,std::set<std::string>> guests;
     for(const auto& [id,r]:runs_){if(!in(r.when)||!r.done||r.outcome!="finished"||r.verdict=="refused"||r.verdict.empty()||!ranked(p,r))continue;
         const auto e=entries_.find(r.job);if(e==entries_.end()||e->second.removed)continue;
-        if(done.insert({r.account,r.job,r.when/86400000}).second){auto& d=of(r.account,r.name,r.when);++d.jobs;d.done.insert(r.job);d.standing+=forSide(r.account,r.when,factions::Job,e->second.versions.back().doc.work);}
+        if(done.insert({r.account,r.job,r.when/86400000}).second){auto& d=of(r.account,r.name,r.when);++d.jobs;d.crew+=forCrew(r.account,r.when,WeekJob);d.done.insert(r.job);d.standing+=forSide(r.account,r.when,factions::Job,e->second.versions.back().doc.work);}
         if(e->second.account!=r.account&&guests[r.job].insert(r.account).second){auto& m=rows[e->second.account];if(m.name.empty())m.name=e->second.name;m.made+=WeekMade;}}
     // A world event seen through: a run of a job that grows, begun when one was due. Once for each event.
     if(p.jobEvents){std::set<std::pair<std::string,int64_t>> seen;const int64_t every=p.jobEvents*60;
@@ -289,17 +295,17 @@ std::map<std::string,Jobs::Did> Jobs::did(const Policy& p,int64_t from,int64_t u
 #ifndef MUTANT_JOB_EVENT_ANYTIME
             if(at-slot>EventLateSeconds+30)continue;
 #endif
-            if(seen.insert({r.account,slot}).second){auto& d=of(r.account,r.name,r.when);++d.events;d.standing+=forSide(r.account,r.when,factions::Event,-1);}}}
+            if(seen.insert({r.account,slot}).second){auto& d=of(r.account,r.name,r.when);++d.events;d.crew+=forCrew(r.account,r.when,WeekEvent);d.standing+=forSide(r.account,r.when,factions::Event,-1);}}}
     for(const auto& [job,who]:guests)if(const int64_t over=int64_t(who.size())*WeekMade-WeekMadeMost;over>0)rows[entries_.at(job).account].made-=over;   // one job cannot carry its maker all week
     std::map<std::pair<std::string,int64_t>,int64_t> wins;
     for(const auto& [k,all]:matches_){const auto e=entries_.find(k.substr(0,k.find(':')));if(e==entries_.end()||e->second.removed)continue;const auto rule=pointsRule(e->second.versions.back().doc.value);const bool sides=!rule.isNull()&&rule.get("teams").integer()>1;
         for(const auto& m:all){if(!in(m.when))continue;std::map<std::string,int64_t> sum;auto side=[&](const Player& x){return sides?std::to_string(x.side):x.account;};
             for(const auto& x:m.players)if(p.preset!="public"||x.verified)sum[side(x)]+=x.points;
             int64_t top=0,first=0;for(const auto& x:sum)top=std::max(top,x.second);for(const auto& x:sum)first+=x.second==top;if(sum.size()<2||top<=0||first!=1)continue;
-            for(const auto& x:m.players)if((p.preset!="public"||x.verified)&&sum[side(x)]==top&&++wins[{x.account,m.when/86400000}]<=WeekWinsADay){auto& d=of(x.account,x.name,m.when);++d.wins;d.standing+=forSide(x.account,m.when,factions::Win,e->second.versions.back().doc.work);}}}
+            for(const auto& x:m.players)if((p.preset!="public"||x.verified)&&sum[side(x)]==top&&++wins[{x.account,m.when/86400000}]<=WeekWinsADay){auto& d=of(x.account,x.name,m.when);++d.wins;d.crew+=forCrew(x.account,m.when,WeekWin);d.standing+=forSide(x.account,m.when,factions::Win,e->second.versions.back().doc.work);}}}
     for(const auto& [k,b]:boards_){const auto e=entries_.find(k.substr(0,k.find(':')));if(e==entries_.end()||e->second.removed||k!=key(e->first,e->second.versions.back().doc.digest))continue;
         std::map<std::string,std::pair<const Run*,size_t>> best;for(const auto& r:b)if(ranked(p,r)){auto& x=best[r.mode];if(!x.first)x.first=&r;++x.second;}
-        for(const auto& [mode,x]:best)if(x.second>1&&in(x.first->when))++of(x.first->account,x.first->name,x.first->when).best;}                                                // alone on a board nobody was beaten
+        for(const auto& [mode,x]:best)if(x.second>1&&in(x.first->when)){auto& d=of(x.first->account,x.first->name,x.first->when);++d.best;d.crew+=forCrew(x.first->account,x.first->when,WeekBest);}}                                                // alone on a board nobody was beaten
     return rows;}
 // The lasting count behind the porter level (../common/porterlevel.h): what each day brought, taken as the most it ever came to, so a run that is
 // dropped, a job that is removed or a best run that is beaten takes nothing away again. A day is closed when the next one begins; days that nobody
@@ -341,9 +347,30 @@ std::string Jobs::locked(const Entry& e,const std::string& account) const {
     if(after.isString()){const auto first=entries_.find(after.string());if(first!=entries_.end()&&!first->second.removed&&(c==careers_.end()||!c->second.done.count(after.string())))return "after";}   // one that is gone holds nobody up
 #endif
     return {};}
+// The crews as the list tells them: his own with everybody in it, who asked him along, and those that did most this week.
+Value Jobs::crews(const Policy& p,const std::map<std::string,PorterFacts>& facts,const std::string& account,int64_t seconds) const {
+    const int64_t monday=(seconds/86400+3)/7*7-3;const auto week=did(p,monday*86400*1000,INT64_MAX);
+    const auto here=[&](const std::string& who){const auto f=facts.find(who);return f!=facts.end()&&f->second.here;};
+    const auto points=[&](const std::string& who){const auto d=week.find(who);return d==week.end()?int64_t(0):d->second.crew;};
+    struct Row {const Crews::Crew* c;int64_t points=0,here=0;};std::vector<Row> rows;auto out=Value::object(),list=Value::array(),asked=Value::array();const auto me=facts.find(account);const auto relay=me==facts.end()?0:me->second.id;
+    const auto view=[&](const Row& r){auto v=Value::object();v.set("id",int64_t(r.c->id));v.set("name",r.c->name);v.set("mark",r.c->mark);v.set("lead",std::to_string(r.c->members.at(r.c->leader).relay));v.set("open",r.c->open);v.set("players",int64_t(r.c->members.size()));v.set("here",r.here);v.set("points",r.points);if(r.c->asks.count(account))v.set("asked",true);return v;};
+    for(const auto& [id,c]:crews_.all()){Row r;r.c=&c;for(const auto& [who,m]:c.members){r.points+=points(who);r.here+=here(who);}rows.push_back(r);
+        if(relay)if(const auto i=c.invites.find(relay);i!=c.invites.end()){auto v=view(r);v.set("by",i->second);asked.push(v);}}
+    std::stable_sort(rows.begin(),rows.end(),[](auto& a,auto& b){return a.points!=b.points?a.points>b.points:a.here!=b.here?a.here>b.here:a.c->members.size()>b.c->members.size();});
+    for(size_t i=0;i<rows.size();++i){
+        if(i<20)list.push(view(rows[i]));
+        if(!rows[i].c->members.count(account))continue;
+        auto mine=view(rows[i]),all=Value::array(),wait=Value::array();mine.set("place",int64_t(i+1));mine.set("leads",rows[i].c->leader==account);
+        for(const auto& [who,m]:rows[i].c->members){auto x=Value::object();x.set("id",std::to_string(m.relay));x.set("name",m.name);x.set("here",here(who));x.set("lead",who==rows[i].c->leader);x.set("points",points(who));all.push(x);}
+#ifndef MUTANT_CREW_ASKS_TOLD
+        if(rows[i].c->leader==account)
+#endif
+            for(const auto& [who,m]:rows[i].c->asks){auto x=Value::object();x.set("id",std::to_string(m.relay));x.set("name",m.name);wait.push(x);}
+        mine.set("members",all);mine.set("asks",wait);out.set("mine",mine);}
+    out.set("rows",list);out.set("invites",asked);return out;}
 // Every porter's level as the list tells it: his own with all he did, who is here now, and the ten who did most.
 Value Jobs::porters(const std::map<std::string,PorterFacts>& facts,const std::string& account,bool others,int64_t seconds) const {
-    const auto tell=[&](Value& v,const std::string& who){const auto c=careers_.find(who);if(c==careers_.end())return;const int s=factions::index(c->second.side);if(s>=0){v.set("faction",c->second.side);v.set("standing",standing(c->second,size_t(s)));}};
+    const auto tell=[&](Value& v,const std::string& who){if(const auto* crew=crews_.of(who))v.set("crew",crew->mark);const auto c=careers_.find(who);if(c==careers_.end())return;const int s=factions::index(c->second.side);if(s>=0){v.set("faction",c->second.side);v.set("standing",standing(c->second,size_t(s)));}};
     struct Row {const PorterFacts* f;porterlevel::Deeds deeds;int64_t points;std::string who;};std::vector<Row> rows;auto out=Value::object();
     for(const auto& [who,f]:facts){Row r{&f,f.deeds,0,who};
         if(const auto c=careers_.find(who);c!=careers_.end()){size_t i=0;for(auto k:{porterlevel::Jobs,porterlevel::Wins,porterlevel::Best,porterlevel::Made,porterlevel::Events}){r.deeds[k]+=c->second.past[i]+c->second.today[i];++i;}}
@@ -515,7 +542,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
         if(call=="jobs"){const auto who=!signer.empty()?signer:token.empty()?std::string():w.jobAccount(token,false,now/1000);
             const bool open=p.openPlay=="on";const auto facts=open?w.porterFacts(now/1000):std::map<std::string,PorterFacts>();
             std::lock_guard<std::mutex> g(lock_);if(open)tally(p,now/1000);auto out=listingLocked(p,query,false,who);   // counted first: a job just done opens the next one
-            if(open){out.set("porters",porters(facts,who,p.jobBoard=="on",now/1000));
+            if(open){out.set("porters",porters(facts,who,p.jobBoard=="on",now/1000));out.set("crews",crews(p,facts,who,now/1000));
                 const auto mine=facts.find(who);if(auto e=worldEvent(p,mine!=facts.end()?mine->second.id:0,now/1000);e.isObject())out.set("event",e);}
             return ok(out);}
         if(call=="job-token"){
@@ -539,7 +566,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
 #endif
         }
         const bool owner=!account.empty()&&account==w.owner();   // signed, or by his job token
-        const auto eventFacts=call=="job-event"?w.porterFacts(now/1000):std::map<std::string,PorterFacts>();
+        const auto eventFacts=call=="job-event"?w.porterFacts(now/1000):std::map<std::string,PorterFacts>(),crewFacts=call=="job-crew"?w.porterFacts(now/1000):std::map<std::string,PorterFacts>();
         std::lock_guard<std::mutex> g(lock_);if(call=="job-remove"||call=="job-publish"||runs_.size()>=JobRunsMax)tally(p,now/1000);   // before a run or a job goes
         prune(now);
         if(call=="job-event"){
@@ -558,6 +585,27 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
                 if(const int s=factions::index(c.side);s>=0)c.earned[size_t(s)]+=c.earnedToday;
                 c.earnedToday=0;c.side=to;if(!to.empty())c.since=now/1000;c.name=jobName(w.jobPlayerName(account,source));dirty_=true;}
             return ok(sideView(c,now/1000));}
+        if(call=="job-crew"){
+            // A crew of his own, or his place in one (crews.h). Its name is a player's text like a job's; who runs the server can take a crew away.
+            fields(in,{"player","do","name","id","who"});if(p.openPlay!="on")fail(404,"this server has no crews");
+            const auto what=str(in,"do",16);const auto who=in.has("who")?std::strtoull(str(in,"who",24).c_str(),nullptr,10):0;const auto id=in.has("id")?uint64_t(number(in,"id",1,INT64_MAX)):0;
+            const auto fact=crewFacts.find(account);const uint64_t relay=fact==crewFacts.end()?0:fact->second.id;const auto name=jobName(w.jobPlayerName(account,source));std::string why;crews_.renamed(account,name);
+            if(what=="make"){if(!crews_.of(account)&&crewMade_.count(account)&&now-crewMade_.at(account)<JobPublishEveryMs)fail(429,"One new crew a minute. Try again shortly");why=crews_.make(account,relay,name,str(in,"name",200),now/1000);if(why.empty())crewMade_[account]=now;}
+            else if(what=="join")why=crews_.join(account,relay,name,id,now/1000);
+            else if(what=="leave")why=crews_.leave(account);
+            else if(what=="invite")why=crews_.invite(account,who);
+            else if(what=="no")why=crews_.decline(relay,id);
+            else if(what=="take"||what=="refuse")why=crews_.answer(account,who,what=="take",now/1000);
+            else if(what=="out")why=crews_.out(account,who);
+            else if(what=="open"||what=="closed")why=crews_.open(account,what=="open");
+#ifndef MUTANT_CREW_ANYONE_ENDS
+            else if(what=="away"&&owner)why=crews_.away(id);
+#else
+            else if(what=="away")why=crews_.away(id);
+#endif
+            else fail(400,"do is make, join, leave, invite, no, take, refuse, out, open or closed");
+            if(!why.empty())fail(403,why);
+            dirty_=true;return ok(crews(p,crewFacts,account,now/1000));}
         if(call=="job-runs"){
             if(q.size()>1||(!q.empty()&&!q.count("player")))fail(400,"unknown runs query");
             if(account.empty()||(!q["player"].empty()&&q["player"]!=account))fail(403,"only your own runs");
@@ -916,14 +964,14 @@ Value Jobs::snapshot(uint64_t* generation) const {
         for(const auto& q:m.players){auto o=Value::object();o.set("account",q.account);o.set("name",q.name);o.set("points",q.points);o.set("side",q.side);o.set("verified",q.verified);l.push(o);}v.set("players",l);matches.push(v);}
     out.set("matches",matches);
     auto careers=Value::array();for(const auto& [who,c]:careers_){auto v=Value::object(),past=Value::array(),day=Value::array();v.set("account",who);v.set("name",c.name);for(auto n:c.past)past.push(n);for(auto n:c.today)day.push(n);v.set("past",past);v.set("today",day);if(c.since||!c.side.empty()){auto e=Value::array();for(auto n:c.earned)e.push(n);v.set("side",c.side);v.set("since",c.since);v.set("earned",e);v.set("earned_today",c.earnedToday);}if(!c.done.empty()){auto l=Value::array();for(const auto& x:c.done)l.push(x);v.set("done",l);}careers.push(v);}
-    out.set("careers",careers);out.set("career_day",careerDay_);
+    out.set("careers",careers);out.set("career_day",careerDay_);out.set("crews",crews_.save());
     auto pub=Value::object();for(const auto& p:published_)pub.set(p.first,p.second);out.set("published",pub);return out;
 }
 size_t Jobs::restore(const Value& in){
     if(in.isNull()){std::lock_guard<std::mutex> g(lock_);entries_.clear();runs_.clear();boards_.clear();matches_.clear();published_.clear();careers_.clear();careerDay_=0;nextJob_=nextRun_=1;dirty_=false;return 0;}
     // The top level is strict (an unknown format is another program's); each entry, run, board row and publish time below
     // is read alone and skipped when damaged, so one bad item never keeps the server from starting.
-    Jobs next;size_t skipped=0;fields(in,{"format","next_job","next_run","entries","runs","boards","matches","published","careers","career_day"});
+    Jobs next;size_t skipped=0;fields(in,{"format","next_job","next_run","entries","runs","boards","matches","published","careers","career_day","crews"});
     if(number(in,"format",1,1)!=1)fail(400,"world file: unknown jobs format");
     next.nextJob_=uint64_t(number(in,"next_job",1,INT64_MAX));next.nextRun_=uint64_t(number(in,"next_run",1,INT64_MAX));
     if(!in.get("entries").isArray()||!in.get("runs").isArray()||!in.get("boards").isArray()||!in.get("published").isObject())fail(400,"world file: malformed jobs");
@@ -1024,6 +1072,7 @@ size_t Jobs::restore(const Value& in){
     }catch(const std::exception& e){skip(e);}
     for(const auto& p:in.get("published").members()){if(accountKeyText(p.first)&&p.second.isInt()&&p.second.integer()>=0)next.published_[p.first]=p.second.integer();else ++skipped;}
     if(in.has("career_day"))try{next.careerDay_=number(in,"career_day",0,1000000);}catch(const std::exception& e){skip(e);}
+    if(in.has("crews"))skipped+=next.crews_.load(in.get("crews"));
     for(const auto& v:in.get("careers").items())try{
         Career c;const auto who=str(v,"account");if(!accountKeyText(who))fail(400,"world file: malformed career");c.name=v.get("name").isString()?v.get("name").string().substr(0,200):std::string();
         for(auto [k,to]:{std::pair{"past",&c.past},{"today",&c.today}}){const auto& a=v.get(k).items();if(a.size()!=to->size())fail(400,"world file: malformed career");for(size_t i=0;i<a.size();++i){if(!a[i].isInt()||a[i].integer()<0)fail(400,"world file: malformed career");(*to)[i]=std::min(a[i].integer(),porterlevel::Most);}}
@@ -1032,7 +1081,7 @@ size_t Jobs::restore(const Value& in){
         for(const auto& x:v.get("done").items())if(x.isString()&&x.string().size()==12&&c.done.size()<JobsDoneMost)c.done.insert(x.string());
         next.careers_[who]=c;
     }catch(const std::exception& e){skip(e);}
-    std::lock_guard<std::mutex> g(lock_);entries_=std::move(next.entries_);runs_=std::move(next.runs_);boards_=std::move(next.boards_);matches_=std::move(next.matches_);published_=std::move(next.published_);careers_=std::move(next.careers_);careerDay_=next.careerDay_;nextJob_=next.nextJob_;nextRun_=next.nextRun_;dirty_=false;
+    std::lock_guard<std::mutex> g(lock_);entries_=std::move(next.entries_);runs_=std::move(next.runs_);boards_=std::move(next.boards_);matches_=std::move(next.matches_);published_=std::move(next.published_);careers_=std::move(next.careers_);crews_=std::move(next.crews_);careerDay_=next.careerDay_;nextJob_=next.nextJob_;nextRun_=next.nextRun_;dirty_=false;
     return skipped;
 }
 }

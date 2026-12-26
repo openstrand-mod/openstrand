@@ -1525,6 +1525,113 @@ This one opens after {1}.
 With somebody who has it open you can play it now.
 For {1}
 Comes next
+Crews
+Begin a crew
+A crew stays together on this server for good: a name, a mark before each of your names, and what you do counts for all of you.
+Whoever is here can be asked along.
+Name it
+A crew of your own
+Type its name
+Type its name: 3 letters at least.
+Or take one of these.
+3 to 24 letters.
+With a controller, take one of the names beside this.
+This is what others will see.
+A name nobody has to type.
+Begin with it
+Wants to join your crew.
+Asks
+Take them in
+refuse
+They are not taken into your crew.
+Here
+Leads it
+Is on this server right now.
+Is not here right now.
+{1} is not here right now.
+Of your crew
+{#1} points for it this week
+{#1} point for it this week
+Not here
+send them away
+Your crew
+Asks you
+Asked
+{1} asks you along.
+You lead it.
+Under Who is here you ask others along.
+Anybody may join.
+Whoever wants to join has to ask.
+Mark: {1}
+{#1} here now
+Place {#1} of all crews
+A job done: 10 points, a match won: 15, a best run that beats somebody: 25, a world event: 40.
+Ask to join
+open, close or leave it
+leave it
+no thanks, or report its name
+report its name
+Leave this crew
+You are the last one: it is gone then.
+Whoever has been in it longest leads it then.
+You can join again, or begin one of your own.
+Let anybody join
+Whoever wants to come is in your crew at once.
+Let them ask first
+Whoever wants to come waits for your answer.
+Those one of you asks along come in at once.
+Close it
+No thanks
+The card goes away.
+Send them away
+They are not in your crew any more.
+Send away
+Ask them into your crew
+They see a card with the name of your crew, and join with one press.
+Ask them
+Report its name
+Its name does not belong here.
+Crew: {1}
+ask into your crew, silence or report
+This server keeps no crews.
+No crews yet
+You belong to no crew now.
+Anybody may join your crew now.
+Whoever wants to join has to ask now.
+They are told nothing.
+{1} is not in your crew any more.
+{1} is asked into your crew.
+{1} is in your crew now.
+Your crew: {1}.
+Its mark is on your name for everyone.
+You are in a crew already.
+Leave it first.
+They have not answered yet.
+You belong to {1} now.
+You asked.
+Whoever leads {1} answers when they are here.
+{1} asks you into the crew {2}.
+{1} wants to join your crew.
+The answer is in the list
+The name of a crew has 3 to 24 characters.
+There is a crew of that name already.
+This server has no room for another crew.
+That crew is no more.
+Too many are waiting for their answer already.
+You are in no crew.
+They are in your crew already.
+Only who leads the crew can do that.
+They are in another crew now.
+They do not ask any more.
+They are not in your crew.
+One new crew a minute.
+Try again shortly
+Still on your own?
+Nobody gets far alone out there.
+The crews take people in.
+Or begin one of your own.
+Show me the crews
+I walk alone
 Next: {1}
 The story goes on
 Open now: {1}

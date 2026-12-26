@@ -675,8 +675,9 @@ std::vector<Part> bare(const std::string& id){
         v.push_back(one("porter_plain",10,12,270,"stand","Got a free hand?",{"More cargo than people to carry it, as always."},"What is there to carry?","My back hurts","deliveries"));
         v.push_back(one("prepper",24,-9,135,"ground","Sit down with me",{"I like to know who is around.","Go and see them. Most of them like company."},"Who is here?","Later","people"));
         v.push_back(one("doctor_f",24,8,225,"think","Have you seen their homes?",{"People have begun to build out there. For good.","You could too."},"Take me to one","Another time","homes"));
+        v.push_back(one("bridges_member",0,-14,90,"hips","Still on your own?",{"Nobody gets far alone out there.","The crews take people in. Or begin one of your own."},"Show me the crews","I walk alone","crews"));
         const auto sign=[&](const char* text,double ahead,double aside,int lift,int letters,const char* look,const char* tint,int turn){v.push_back({signkinds::Asset,ahead,aside,{"set letters "+std::to_string(letters),std::string("set look ")+look,std::string("set tint ")+tint,std::string("write ")+text,"sel none"},turn,lift});};
-        sign("Welcome|[players here]",30,0,75,8,"light","gold",180);sign("[next event]",27,-13,45,4,"board","violet",135);sign("[porters of the week]",27,13,45,4,"board","blue",225);
+        sign("Welcome|[players here]",30,0,75,8,"light","gold",180);sign("[next event]",27,-13,45,4,"board","violet",135);sign("[porters of the week]",27,13,45,4,"board","blue",225);sign("[the sides]",18,-17,45,4,"board","gold",110);sign("[the crews]",18,17,45,4,"board","green",250);
         v.push_back({"",0,0,{"sel none"}});return v;}
     // Fit for a world event (docs/reference/features/world-events.md): larger and tougher with everyone who comes.
     if(id=="start:siege")return {{"start",0,0,{"set size 14"}},{"watchtower",9,-16,{}},{"shelter",4,16,{}},{"shelter",-14,-10,{}},{"generator",-14,8,{}},{"rifle_rubber",5,4,{"set count 4","set refill 45"}},{"bola_gun",5,-4,{"set count 4","set refill 45"}},{"stun_bombs",-4,5,{"set count 6","set refill 45"}},{"blood_bag",-6,-5,{"set count 4","set refill 60"}},

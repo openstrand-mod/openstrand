@@ -1517,6 +1517,113 @@ This one opens after {1}.	Откроется после «{1}».
 With somebody who has it open you can play it now.	С тем, у кого оно открыто, можно сыграть уже сейчас.
 For {1}	Для стороны «{1}»
 Comes next	Дальше
+Crews	Команды
+Begin a crew	Создать команду
+A crew stays together on this server for good: a name, a mark before each of your names, and what you do counts for all of you.	Команда остаётся вместе на этом сервере навсегда: название, метка перед именем каждого, а всё, что ты делаешь, идёт в общий зачёт.
+Whoever is here can be asked along.	Позвать можно любого, кто сейчас здесь.
+Name it	Назвать
+A crew of your own	Своя команда
+Type its name	Введи название
+Type its name: 3 letters at least.	Введи название: не меньше 3 букв.
+Or take one of these.	Или возьми одно из этих.
+3 to 24 letters.	От 3 до 24 букв.
+With a controller, take one of the names beside this.	С геймпадом возьми одно из названий рядом.
+This is what others will see.	Это увидят остальные.
+A name nobody has to type.	Название, которое не нужно набирать.
+Begin with it	Создать с ним
+Wants to join your crew.	Хочет в твою команду.
+Asks	Просится
+Take them in	Принять
+refuse	отказать
+They are not taken into your crew.	В команду не приняли.
+Here	Здесь
+Leads it	Ведёт её
+Is on this server right now.	Сейчас на этом сервере.
+Is not here right now.	Сейчас не здесь.
+{1} is not here right now.	{1}: сейчас не здесь.
+Of your crew	Из твоей команды
+{#1} points for it this week	Очков для неё за неделю: {#1}
+{#1} point for it this week	Очков для неё за неделю: {#1}
+Not here	Не здесь
+send them away	исключить
+Your crew	Твоя команда
+Asks you	Зовёт тебя
+Asked	Запрос отправлен
+{1} asks you along.	{1} зовёт тебя с собой.
+You lead it.	Ты ведёшь её.
+Under Who is here you ask others along.	Позвать других можно в разделе «Кто здесь».
+Anybody may join.	Вступить может любой.
+Whoever wants to join has to ask.	Чтобы вступить, нужно попроситься.
+Mark: {1}	Метка: {1}
+{#1} here now	Сейчас здесь: {#1}
+Place {#1} of all crews	Место среди команд: {#1}
+A job done: 10 points, a match won: 15, a best run that beats somebody: 25, a world event: 40.	Выполненное задание: 10 очков, выигранный матч: 15, лучший результат, побивший чужой: 25, мировое событие: 40.
+Ask to join	Попроситься
+open, close or leave it	открыть, закрыть или покинуть
+leave it	покинуть
+no thanks, or report its name	отказаться или пожаловаться на название
+report its name	пожаловаться на название
+Leave this crew	Покинуть эту команду
+You are the last one: it is gone then.	Кроме тебя, никого нет: команда исчезнет.
+Whoever has been in it longest leads it then.	Тогда её поведёт тот, кто в ней дольше всех.
+You can join again, or begin one of your own.	Можно вернуться или создать свою.
+Let anybody join	Пускать всех
+Whoever wants to come is in your crew at once.	Все желающие попадают в твою команду сразу.
+Let them ask first	Пусть сначала просятся
+Whoever wants to come waits for your answer.	Желающие ждут твоего ответа.
+Those one of you asks along come in at once.	Те, кого позвал кто-то из вас, вступают сразу.
+Close it	Закрыть
+No thanks	Нет, спасибо
+The card goes away.	Карточка исчезнет.
+Send them away	Исключить
+They are not in your crew any more.	Больше не в твоей команде.
+Send away	Исключить
+Ask them into your crew	Позвать в свою команду
+They see a card with the name of your crew, and join with one press.	Появится карточка с названием твоей команды: вступить можно одним нажатием.
+Ask them	Позвать
+Report its name	Пожаловаться на название
+Its name does not belong here.	Такому названию здесь не место.
+Crew: {1}	Команда: {1}
+ask into your crew, silence or report	позвать в команду, заглушить или пожаловаться
+This server keeps no crews.	На этом сервере нет команд.
+No crews yet	Команд пока нет
+You belong to no crew now.	Теперь ты не состоишь в команде.
+Anybody may join your crew now.	Теперь в твою команду может вступить любой.
+Whoever wants to join has to ask now.	Теперь, чтобы вступить, нужно попроситься.
+They are told nothing.	Им об этом не сообщат.
+{1} is not in your crew any more.	{1}: больше не в твоей команде.
+{1} is asked into your crew.	{1}: приглашение в команду отправлено.
+{1} is in your crew now.	{1} теперь в твоей команде.
+Your crew: {1}.	Твоя команда: {1}.
+Its mark is on your name for everyone.	Её метку у твоего имени видят все.
+You are in a crew already.	Ты уже в команде.
+Leave it first.	Сначала покинь её.
+They have not answered yet.	Они ещё не ответили.
+You belong to {1} now.	Теперь ты в команде «{1}».
+You asked.	Запрос отправлен.
+Whoever leads {1} answers when they are here.	Ответ даст тот, кто ведёт «{1}», когда появится здесь.
+{1} asks you into the crew {2}.	{1} зовёт тебя в команду «{2}».
+{1} wants to join your crew.	{1} хочет в твою команду.
+The answer is in the list	Ответить можно в списке
+The name of a crew has 3 to 24 characters.	В названии команды от 3 до 24 символов.
+There is a crew of that name already.	Команда с таким названием уже есть.
+This server has no room for another crew.	На этом сервере больше нет места для команд.
+That crew is no more.	Этой команды больше нет.
+Too many are waiting for their answer already.	Ответа уже ждёт слишком много людей.
+You are in no crew.	Ты не состоишь в команде.
+They are in your crew already.	Уже в твоей команде.
+Only who leads the crew can do that.	Это может только тот, кто ведёт команду.
+They are in another crew now.	Уже в другой команде.
+They do not ask any more.	Запроса больше нет.
+They are not in your crew.	Не в твоей команде.
+One new crew a minute.	Не больше одной новой команды в минуту.
+Try again shortly	Попробуй чуть позже
+Still on your own?	Всё ещё без компании?
+Nobody gets far alone out there.	В одиночку там далеко не уйти.
+The crews take people in.	Команды берут людей.
+Or begin one of your own.	Или создай свою.
+Show me the crews	Покажи команды
+I walk alone	Я хожу в одиночку
 Next: {1}	Дальше: {1}
 The story goes on	История продолжается
 Open now: {1}	Теперь открыто: {1}

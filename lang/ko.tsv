@@ -1517,6 +1517,113 @@ This one opens after {1}.	{1} 다음에 열려요.
 With somebody who has it open you can play it now.	이미 열린 사람과 함께라면 지금 할 수 있어요.
 For {1}	{1}용
 Comes next	다음 차례
+Crews	크루
+Begin a crew	크루 만들기
+A crew stays together on this server for good: a name, a mark before each of your names, and what you do counts for all of you.	크루는 이 서버에서 계속 함께해요. 이름이 있고, 모두의 이름 앞에 약자가 붙고, 당신이 한 일은 모두의 몫이 돼요.
+Whoever is here can be asked along.	여기 있는 사람은 누구든 초대할 수 있어요.
+Name it	이름 짓기
+A crew of your own	나만의 크루
+Type its name	이름을 입력하세요
+Type its name: 3 letters at least.	이름을 입력하세요. 최소 3글자예요.
+Or take one of these.	아니면 이 중에서 고르세요.
+3 to 24 letters.	3~24글자.
+With a controller, take one of the names beside this.	컨트롤러를 쓴다면 옆에 있는 이름 중에서 고르세요.
+This is what others will see.	다른 사람에게 이렇게 보여요.
+A name nobody has to type.	입력하지 않아도 되는 이름이에요.
+Begin with it	이 이름으로 만들기
+Wants to join your crew.	당신의 크루에 들어오고 싶어 해요.
+Asks	신청
+Take them in	받아들이기
+refuse	거절하기
+They are not taken into your crew.	크루에 받아들이지 않았어요.
+Here	여기 있음
+Leads it	이끄는 사람
+Is on this server right now.	지금 이 서버에 있어요.
+Is not here right now.	지금은 여기 없어요.
+{1} is not here right now.	{1} 님은 지금 여기 없어요.
+Of your crew	내 크루
+{#1} points for it this week	이번 주 크루에 {#1}점
+{#1} point for it this week	이번 주 크루에 {#1}점
+Not here	여기 없음
+send them away	내보내기
+Your crew	내 크루
+Asks you	초대함
+Asked	신청함
+{1} asks you along.	{1} 님이 초대했어요.
+You lead it.	당신이 이끌고 있어요.
+Under Who is here you ask others along.	‘여기 있는 사람’에서 다른 사람을 초대해요.
+Anybody may join.	누구나 들어올 수 있어요.
+Whoever wants to join has to ask.	들어오려면 신청해야 해요.
+Mark: {1}	약자: {1}
+{#1} here now	지금 {#1}명 있음
+Place {#1} of all crews	전체 크루 중 {#1}위
+A job done: 10 points, a match won: 15, a best run that beats somebody: 25, a world event: 40.	임무 완료 10점, 대결 승리 15점, 누군가를 이긴 최고 기록 25점, 월드 이벤트 40점.
+Ask to join	가입 신청
+open, close or leave it	공개, 비공개, 탈퇴
+leave it	떠나기
+no thanks, or report its name	거절하거나 이름 신고하기
+report its name	이름 신고하기
+Leave this crew	이 크루 떠나기
+You are the last one: it is gone then.	마지막 한 사람이라, 떠나면 크루가 사라져요.
+Whoever has been in it longest leads it then.	그다음엔 가장 오래 있던 사람이 이끌어요.
+You can join again, or begin one of your own.	다시 들어오거나 직접 만들 수 있어요.
+Let anybody join	누구나 들어오게 하기
+Whoever wants to come is in your crew at once.	오고 싶은 사람은 바로 크루에 들어와요.
+Let them ask first	먼저 신청하게 하기
+Whoever wants to come waits for your answer.	오고 싶은 사람은 당신의 답을 기다려요.
+Those one of you asks along come in at once.	크루원이 초대한 사람은 바로 들어와요.
+Close it	비공개로 하기
+No thanks	괜찮아요
+The card goes away.	카드가 사라져요.
+Send them away	내보내기
+They are not in your crew any more.	이제 당신의 크루가 아니에요.
+Send away	내보내기
+Ask them into your crew	내 크루에 초대하기
+They see a card with the name of your crew, and join with one press.	상대에게 크루 이름이 적힌 카드가 보이고, 한 번만 누르면 들어와요.
+Ask them	초대하기
+Report its name	이름 신고하기
+Its name does not belong here.	여기에 어울리지 않는 이름이에요.
+Crew: {1}	크루: {1}
+ask into your crew, silence or report	크루에 초대, 음소거, 신고
+This server keeps no crews.	이 서버에는 크루가 없어요.
+No crews yet	아직 크루 없음
+You belong to no crew now.	이제 어느 크루에도 속하지 않아요.
+Anybody may join your crew now.	이제 누구나 크루에 들어올 수 있어요.
+Whoever wants to join has to ask now.	이제 들어오려면 신청해야 해요.
+They are told nothing.	상대에게는 알리지 않아요.
+{1} is not in your crew any more.	{1} 님은 이제 당신의 크루가 아니에요.
+{1} is asked into your crew.	{1} 님을 크루에 초대했어요.
+{1} is in your crew now.	{1} 님이 이제 당신의 크루예요.
+Your crew: {1}.	내 크루: {1}.
+Its mark is on your name for everyone.	그 약자가 당신의 이름에 붙어 모두에게 보여요.
+You are in a crew already.	이미 크루에 속해 있어요.
+Leave it first.	먼저 떠나야 해요.
+They have not answered yet.	아직 답이 없어요.
+You belong to {1} now.	이제 {1} 소속이에요.
+You asked.	신청했어요.
+Whoever leads {1} answers when they are here.	{1} 크루를 이끄는 사람이 오면 답해 줄 거예요.
+{1} asks you into the crew {2}.	{1} 님이 {2} 크루에 초대했어요.
+{1} wants to join your crew.	{1} 님이 당신의 크루에 들어오고 싶어 해요.
+The answer is in the list	답은 목록에서 할 수 있어요
+The name of a crew has 3 to 24 characters.	크루 이름은 3~24글자예요.
+There is a crew of that name already.	그 이름의 크루가 이미 있어요.
+This server has no room for another crew.	이 서버에는 더 만들 자리가 없어요.
+That crew is no more.	그 크루는 이제 없어요.
+Too many are waiting for their answer already.	이미 너무 많은 사람이 답을 기다리고 있어요.
+You are in no crew.	어느 크루에도 속해 있지 않아요.
+They are in your crew already.	이미 당신의 크루예요.
+Only who leads the crew can do that.	크루를 이끄는 사람만 할 수 있어요.
+They are in another crew now.	이제 다른 크루에 속해 있어요.
+They do not ask any more.	이제 신청하지 않았어요.
+They are not in your crew.	당신의 크루가 아니에요.
+One new crew a minute.	새 크루는 1분에 하나만 만들 수 있어요.
+Try again shortly	잠시 후 다시 해 보세요
+Still on your own?	아직도 혼자야?
+Nobody gets far alone out there.	저 밖에서 혼자서는 멀리 못 가.
+The crews take people in.	크루들이 사람을 받고 있어.
+Or begin one of your own.	아니면 직접 하나 만들어.
+Show me the crews	크루를 보여 줘
+I walk alone	난 혼자 다녀
 Next: {1}	다음: {1}
 The story goes on	이야기는 계속돼요
 Open now: {1}	이제 열림: {1}

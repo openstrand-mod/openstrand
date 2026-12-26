@@ -657,6 +657,7 @@ namespace mod_runtime {
         if(bodyTags&&otherBodies)for(auto& n:mod::others::labels(othersShown,*otherBodies,[this](uint64_t id)->uint64_t{return charTagBody(id);}))named.push_back(std::move(n));
         if(const auto foes=unseenFoes();!foes.empty())named.erase(std::remove_if(named.begin(),named.end(),[&](const auto& n){return foes.count(n.key)!=0;}),named.end());
         for(auto& n:named)if(n.body)n.body=mod::charlooks::tagBody(n.body,charTagBody(n.key));   // a player drawn as a character: the tag on that body
+        if(finder&&finder->standing())for(auto& n:named)if(n.body&&n.key)if(const auto p=finder->standing()->marks.find(n.key);p!=finder->standing()->marks.end())n.name=u"["+feedWords(mod::nametag::fromUtf8(p->second))+u"] "+n.name;   // the mark of his crew
         // Everybody's porter level, and the place of the three best of the week (the finder reads both from the server).
         if(finder&&finder->standing())for(auto& n:named)if(n.body&&n.key)if(const auto p=finder->standing()->here.find(n.key);p!=finder->standing()->here.end())n.name+=u"  "+feedWords(mod::nametag::fromUtf8("Lv "+std::to_string(porterlevel::level(p->second))));
         if(finder&&finder->standing())for(auto& n:named)if(n.body&&n.key)if(const auto p=finder->standing()->sides.find(n.key);p!=finder->standing()->sides.end())n.name+=u"  "+feedWords(mod::nametag::fromUtf8(mod::jobclient::rankText(p->second)));   // what his side calls him

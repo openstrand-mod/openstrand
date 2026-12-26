@@ -1517,6 +1517,113 @@ This one opens after {1}.	Este abre depois de {1}.
 With somebody who has it open you can play it now.	Com alguém que já o tenha aberto, você pode jogar agora.
 For {1}	Para {1}
 Comes next	Vem a seguir
+Crews	Equipes
+Begin a crew	Criar uma equipe
+A crew stays together on this server for good: a name, a mark before each of your names, and what you do counts for all of you.	Uma equipe fica junta neste servidor para sempre: um nome, uma sigla antes do nome de cada um, e o que você faz conta para todos.
+Whoever is here can be asked along.	Quem estiver aqui pode ser convidado.
+Name it	Dar um nome
+A crew of your own	Sua própria equipe
+Type its name	Digite o nome
+Type its name: 3 letters at least.	Digite o nome: pelo menos 3 letras.
+Or take one of these.	Ou escolha um destes.
+3 to 24 letters.	De 3 a 24 letras.
+With a controller, take one of the names beside this.	Com um controle, escolha um dos nomes ao lado.
+This is what others will see.	É isto que os outros vão ver.
+A name nobody has to type.	Um nome que ninguém precisa digitar.
+Begin with it	Criar com este
+Wants to join your crew.	Quer entrar na sua equipe.
+Asks	Pede
+Take them in	Aceitar
+refuse	recusar
+They are not taken into your crew.	A pessoa não entra na sua equipe.
+Here	Aqui
+Leads it	Lidera
+Is on this server right now.	Está neste servidor agora.
+Is not here right now.	Não está aqui agora.
+{1} is not here right now.	{1} não está aqui agora.
+Of your crew	Da sua equipe
+{#1} points for it this week	{#1} pontos para ela nesta semana
+{#1} point for it this week	{#1} ponto para ela nesta semana
+Not here	Não está aqui
+send them away	remover
+Your crew	Sua equipe
+Asks you	Convida você
+Asked	Pedido feito
+{1} asks you along.	{1} convida você.
+You lead it.	Você a lidera.
+Under Who is here you ask others along.	Em “Quem está aqui” você convida outros.
+Anybody may join.	Qualquer um pode entrar.
+Whoever wants to join has to ask.	Quem quiser entrar precisa pedir.
+Mark: {1}	Sigla: {1}
+{#1} here now	{#1} aqui agora
+Place {#1} of all crews	{#1}º lugar entre as equipes
+A job done: 10 points, a match won: 15, a best run that beats somebody: 25, a world event: 40.	Um trabalho feito: 10 pontos; uma partida vencida: 15; um melhor tempo que supera alguém: 25; um evento mundial: 40.
+Ask to join	Pedir para entrar
+open, close or leave it	abrir, fechar ou deixar
+leave it	deixar
+no thanks, or report its name	não, obrigado, ou denunciar o nome
+report its name	denunciar o nome
+Leave this crew	Deixar esta equipe
+You are the last one: it is gone then.	Você é a última pessoa: depois disso ela some.
+Whoever has been in it longest leads it then.	Depois, quem está há mais tempo passa a liderar.
+You can join again, or begin one of your own.	Você pode entrar de novo ou criar a sua.
+Let anybody join	Deixar qualquer um entrar
+Whoever wants to come is in your crew at once.	Quem quiser vir entra na sua equipe na hora.
+Let them ask first	Exigir pedido antes
+Whoever wants to come waits for your answer.	Quem quiser vir espera a sua resposta.
+Those one of you asks along come in at once.	Quem for convidado por um de vocês entra na hora.
+Close it	Fechar
+No thanks	Não, obrigado
+The card goes away.	O cartão some.
+Send them away	Remover
+They are not in your crew any more.	A pessoa não está mais na sua equipe.
+Send away	Remover
+Ask them into your crew	Convidar para a sua equipe
+They see a card with the name of your crew, and join with one press.	A pessoa vê um cartão com o nome da sua equipe e entra com um toque.
+Ask them	Convidar
+Report its name	Denunciar o nome
+Its name does not belong here.	O nome não deveria estar aqui.
+Crew: {1}	Equipe: {1}
+ask into your crew, silence or report	convidar para a equipe, silenciar ou denunciar
+This server keeps no crews.	Este servidor não tem equipes.
+No crews yet	Nenhuma equipe ainda
+You belong to no crew now.	Agora você não pertence a nenhuma equipe.
+Anybody may join your crew now.	Agora qualquer um pode entrar na sua equipe.
+Whoever wants to join has to ask now.	Agora quem quiser entrar precisa pedir.
+They are told nothing.	Eles não são avisados.
+{1} is not in your crew any more.	{1} não está mais na sua equipe.
+{1} is asked into your crew.	{1} recebeu o convite para a sua equipe.
+{1} is in your crew now.	{1} agora está na sua equipe.
+Your crew: {1}.	Sua equipe: {1}.
+Its mark is on your name for everyone.	A sigla dela aparece no seu nome para todos.
+You are in a crew already.	Você já está em uma equipe.
+Leave it first.	Deixe-a primeiro.
+They have not answered yet.	Ainda não responderam.
+You belong to {1} now.	Agora você pertence a {1}.
+You asked.	Você pediu.
+Whoever leads {1} answers when they are here.	Quem lidera {1} responde quando estiver aqui.
+{1} asks you into the crew {2}.	{1} convida você para a equipe {2}.
+{1} wants to join your crew.	{1} quer entrar na sua equipe.
+The answer is in the list	A resposta fica na lista
+The name of a crew has 3 to 24 characters.	O nome de uma equipe tem de 3 a 24 caracteres.
+There is a crew of that name already.	Já existe uma equipe com esse nome.
+This server has no room for another crew.	Este servidor não tem espaço para mais uma equipe.
+That crew is no more.	Essa equipe não existe mais.
+Too many are waiting for their answer already.	Já há gente demais esperando resposta.
+You are in no crew.	Você não está em nenhuma equipe.
+They are in your crew already.	A pessoa já está na sua equipe.
+Only who leads the crew can do that.	Só quem lidera a equipe pode fazer isso.
+They are in another crew now.	A pessoa agora está em outra equipe.
+They do not ask any more.	O pedido não existe mais.
+They are not in your crew.	A pessoa não está na sua equipe.
+One new crew a minute.	Uma equipe nova por minuto.
+Try again shortly	Tente de novo daqui a pouco
+Still on your own?	Ainda por conta própria?
+Nobody gets far alone out there.	Lá fora ninguém vai longe sozinho.
+The crews take people in.	As equipes aceitam gente.
+Or begin one of your own.	Ou crie a sua.
+Show me the crews	Mostre as equipes
+I walk alone	Eu ando só
 Next: {1}	A seguir: {1}
 The story goes on	A história continua
 Open now: {1}	Aberto agora: {1}

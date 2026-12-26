@@ -1369,7 +1369,7 @@ the job's people, the next two the answer). How it works: [people.md](../../desi
 the condition `{"arrived": "ID"}` refer to them; a job is refused when their way never comes to that place, or has no end. Events 21 `lead` (the low six bits which of the people, bit 6 whether they come with the sender; for somebody who was sent off the high nine bits are how long ago, in twos of seconds) and 22 `arrived`. How it works: [people.md](../../design/people.md#walking).
 Code: `mod/walkkinds.h`, `mod/strolls.h`, `mod/walking.h` (pure), `Runner::lead`, `Runner::arrived`, `getsThere`, `Runtime::peopleWalk`.
 
-**Somebody who opens the list.** `talk.opens` (Format 8): a page of F11 that opens for whoever heard this person out; with `answers`, for whoever gave the first. One of `now`, `people`, `matches`, `deliveries`, `fights`, `all`, `homes`, `porters` (`personkinds::Shelves`); needs at least one line.
+**Somebody who opens the list.** `talk.opens` (Format 8): a page of F11 that opens for whoever heard this person out; with `answers`, for whoever gave the first. One of `now`, `people`, `matches`, `deliveries`, `fights`, `all`, `homes`, `porters`, `crews` (`personkinds::Shelves`); needs at least one line.
 
 **For one side, after another.** `"faction"`: `bridges`, `mules` or `drowned`, only they are offered it; `"after"`: the id of another job of the server, it opens for whoever finished that one (both Format 8; left out: open to everyone). The server says why a job is closed and refuses a run begun alone; with others it can be played. The game itself does not check either, so a draft can be tried ([sides and quest lines](factions.md)).
 

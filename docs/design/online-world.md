@@ -13,7 +13,7 @@ belong to the server. So the ready-made save is as good as one's own, and nothin
 | [Homes and other places](../reference/features/places.md) | What you build stays in the world for everybody | Built |
 | [Hub](../reference/features/places.md#a-hub) | One place to meet, with people, boards and the way to everything | Built |
 | [Sides and quest lines](../reference/features/factions.md) | Bridges, MULEs, The Drowned: work that counts for them, ranks on the name tag, jobs of their own, jobs that open one after the other | Built |
-| Crews | A small group with a name, a home of its own and a mark on the name tag | Planned |
+| [Crews](../reference/features/crews.md) | Players who belong together for good: a name, a mark before their names, points for all of them each week | Built |
 
 ## World events
 
@@ -46,3 +46,8 @@ world less empty. Still open: small deliveries they ask for.
 
 Built as [sides and quest lines](../reference/features/factions.md): three sides with ranks, jobs for one side only (`faction`), and jobs that open after another (`after`). What a rank gives is a name and work, never power over others.
 Still open: a look for each side, camps and places that a side holds on the map for a while, matches in which the sides of the match are the sides of the server, and ready-made quest lines that come with the mod.
+
+## Crews
+
+Built as [crews](../reference/features/crews.md). One names a crew, asks others along or lets them ask, and what each does counts for all. A crew has no side: its members may play for different ones. Still open: a home that all of a crew may change, jobs only for a crew, and matches of crew against
+crew.

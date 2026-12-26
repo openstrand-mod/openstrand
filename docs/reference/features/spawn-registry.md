@@ -184,7 +184,10 @@ thread (`tickSpawnReg`):
    load: every group is forgotten at once (`gone: world changed`), the boss API's bosses too; groups placed meanwhile
    wait for the next world. A release that never succeeds ends after 60 s, with why.
 6. Another world (a load, a Game Over: another porter entity or actor manager): every group is forgotten without a call
-   (its handles name other actors there); loads are given back once the world settled (5 s). A titan fight in a Game
+   (its handles name other actors there); loads are given back once the world settled (5 s). **A job's groups come
+   back:** those of its traps not beaten yet are queued again and placed whole at their place, under the same key, once
+   the world settled, waves and respawns still to come included; the members seen beaten stay counted. So whoever was
+   knocked out or swallowed can still finish the job (build `MOD_MUTANT_SPAWNREG_NO_COMEBACK`). A titan fight in a Game
    Over is ended before the load by the lab titans' watch (`bosstrap.h` `GameOverWatch`).
 
 ## Lab lines

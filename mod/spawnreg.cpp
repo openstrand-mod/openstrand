@@ -219,7 +219,15 @@ size_t Registry::releaseOwner(const std::string& owner){
 }
 size_t Registry::releaseAll(){size_t n=0;std::string why;for(auto& [key,g]:groups_)if(live(g.state)&&release(key,why))++n;return n;}
 void Registry::forget(const std::string& why){
-    for(auto& [key,g]:groups_)if(live(g.state)){g.state=g.state==State::Queued?State::Refused:State::Gone;g.why=why;g.members.clear();g.alive=0;
+    for(auto& [key,g]:groups_)if(live(g.state)){
+#ifndef MUTANT_SPAWNREG_NO_COMEBACK
+        // A job's group nobody had beaten yet comes back in the next world, whole and at its place: whoever is knocked out or
+        // swallowed finds them there again, and the job can still be finished. fallen stays the most ever seen beaten.
+        if(g.state!=State::Releasing&&g.p.owner.compare(0,4,"tag:")==0){
+            if(g.state!=State::Queued&&note)note("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": "+why+", it comes back once the next world settled\n");
+            g.state=State::Queued;g.why="comes back: "+why;g.members.clear();g.alive=g.coming=0;g.since=g.retry=g.asked=0;g.told=false;continue;}
+#endif
+        g.state=g.state==State::Queued?State::Refused:State::Gone;g.why=why;g.members.clear();g.alive=0;
 #ifdef MUTANT_SPAWNREG_FORGET_DESPAWNS
         g.despawned=true;   // the mutant: a load or a Game Over in one game despawns the convoy's copies everywhere
 #endif

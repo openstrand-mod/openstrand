@@ -4,6 +4,7 @@
 // track replayed by the mod's own Runner, the server's clock, the relay's places of the runner under identity keys).
 // The document, its digest, the paste string and the track are the shared pure core ../mod/jobs.* (job_document.cpp
 // adapts it); the server has no reading of a job of its own.
+#include "crews.h"
 #include "buildrooms.h"
 #include "dirty.h"
 #include "world.h"
@@ -120,7 +121,7 @@ private:
     // The porters of the week (from Monday, UTC), worked out each time from the runs, matches and boards kept anyway. account: whose own row goes with it.
     json::Value week(const Policy&,const std::string& account,int64_t seconds) const;
     // What everybody did from one moment (ms) to another, by account.
-    struct Did { std::string name;int64_t jobs=0,wins=0,best=0,made=0,events=0,when=0,standing=0;std::set<std::string> done;int64_t points() const {return jobs*WeekJob+wins*WeekWin+best*WeekBest+made+events*WeekEvent;} };
+    struct Did { std::string name;int64_t jobs=0,wins=0,best=0,made=0,events=0,when=0,standing=0,crew=0;std::set<std::string> done;int64_t points() const {return jobs*WeekJob+wins*WeekWin+best*WeekBest+made+events*WeekEvent;} };
     std::map<std::string,Did> did(const Policy&,int64_t from,int64_t until) const;
     // For good, by account: jobs, wins, best runs, runs of others of his own jobs, world events; of the days closed and of careerDay_ (days since 1970).
     // And whose side he is on, since when (seconds, 0 never), what he did for each side; and the jobs he finished, for those that open after another.
@@ -129,6 +130,8 @@ private:
     json::Value sideView(const Career&,int64_t seconds) const;
     std::string locked(const Entry&,const std::string& account) const;   // "faction", "after", or "" for who may play it
     std::map<std::string,Career> careers_;int64_t careerDay_=0;
+    Crews crews_;std::map<std::string,int64_t> crewMade_;                                                // crews.h; Did::crew: what somebody did since he joined his
+    json::Value crews(const Policy&,const std::map<std::string,PorterFacts>&,const std::string& account,int64_t seconds) const;
     void tally(const Policy&,int64_t seconds);
     std::vector<const Entry*> fit() const;                                         // the jobs for world events, by id
     struct Signed { std::string job;std::vector<std::pair<uint64_t,std::string>> who; };std::map<int64_t,Signed> events_;   // by start (seconds): the job once it was told, who comes

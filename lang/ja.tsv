@@ -1520,6 +1520,113 @@ This one opens after {1}.	これは「{1}」のあとに開く。
 With somebody who has it open you can play it now.	すでに開いている人と一緒なら、今すぐ遊べる。
 For {1}	{1}向け
 Comes next	次はこれ
+Crews	クルー
+Begin a crew	クルーを作る
+A crew stays together on this server for good: a name, a mark before each of your names, and what you do counts for all of you.	クルーはこのサーバーでずっと続く仲間。名前と、全員の名前の前に付く印を持ち、やったことは全員の成果になる。
+Whoever is here can be asked along.	ここにいる人なら誰でも誘える。
+Name it	名前を付ける
+A crew of your own	自分のクルー
+Type its name	名前を入力
+Type its name: 3 letters at least.	名前を入力（3文字以上）。
+Or take one of these.	ここから選んでもいい。
+3 to 24 letters.	3〜24文字。
+With a controller, take one of the names beside this.	コントローラーなら、隣の名前から選ぶ。
+This is what others will see.	他の人にはこう見える。
+A name nobody has to type.	入力しなくていい名前。
+Begin with it	この名前で作る
+Wants to join your crew.	クルーに入りたがっている。
+Asks	申請中
+Take them in	迎え入れる
+refuse	断る
+They are not taken into your crew.	クルーには迎え入れなかった。
+Here	ここにいる
+Leads it	リーダー
+Is on this server right now.	今このサーバーにいる。
+Is not here right now.	今はいない。
+{1} is not here right now.	{1}は今ここにいない。
+Of your crew	クルーの仲間
+{#1} points for it this week	今週クルーに{#1}ポイント
+{#1} point for it this week	今週クルーに{#1}ポイント
+Not here	いない
+send them away	外す
+Your crew	自分のクルー
+Asks you	誘われている
+Asked	申請済み
+{1} asks you along.	{1}が誘っている。
+You lead it.	あなたがリーダー。
+Under Who is here you ask others along.	「ここにいる人」から他の人を誘える。
+Anybody may join.	誰でも入れる。
+Whoever wants to join has to ask.	入るには申請が必要。
+Mark: {1}	印：{1}
+{#1} here now	今{#1}人いる
+Place {#1} of all crews	全クルー中{#1}位
+A job done: 10 points, a match won: 15, a best run that beats somebody: 25, a world event: 40.	ジョブ完了で10ポイント、対戦の勝利で15、誰かを抜いた最速記録で25、ワールドイベントで40。
+Ask to join	申請する
+open, close or leave it	公開・非公開・脱退
+leave it	抜ける
+no thanks, or report its name	断る、または名前を通報
+report its name	名前を通報
+Leave this crew	このクルーを抜ける
+You are the last one: it is gone then.	あなたが最後の一人。抜けるとクルーはなくなる。
+Whoever has been in it longest leads it then.	そのあとは一番長くいる人がリーダーになる。
+You can join again, or begin one of your own.	また入ることも、自分で作ることもできる。
+Let anybody join	誰でも入れるようにする
+Whoever wants to come is in your crew at once.	来たい人はすぐにクルーに入れる。
+Let them ask first	申請制にする
+Whoever wants to come waits for your answer.	来たい人はあなたの返事を待つ。
+Those one of you asks along come in at once.	仲間が誘った人はすぐに入れる。
+Close it	非公開にする
+No thanks	やめておく
+The card goes away.	カードは消える。
+Send them away	クルーから外す
+They are not in your crew any more.	もうクルーの仲間ではない。
+Send away	外す
+Ask them into your crew	クルーに誘う
+They see a card with the name of your crew, and join with one press.	相手にクルー名のカードが出て、ボタン一つで入れる。
+Ask them	誘う
+Report its name	名前を通報する
+Its name does not belong here.	この名前はここにふさわしくない。
+Crew: {1}	クルー：{1}
+ask into your crew, silence or report	クルーに誘う・ミュート・通報
+This server keeps no crews.	このサーバーにクルーはない。
+No crews yet	クルーはまだない
+You belong to no crew now.	今はどのクルーにも入っていない。
+Anybody may join your crew now.	誰でもクルーに入れるようになった。
+Whoever wants to join has to ask now.	これからは申請が必要になる。
+They are told nothing.	相手には何も伝わらない。
+{1} is not in your crew any more.	{1}はもうクルーの仲間ではない。
+{1} is asked into your crew.	{1}をクルーに誘った。
+{1} is in your crew now.	{1}がクルーに入った。
+Your crew: {1}.	自分のクルー：{1}。
+Its mark is on your name for everyone.	その印があなたの名前に付き、全員に見える。
+You are in a crew already.	すでにクルーに入っている。
+Leave it first.	先にそこを抜けること。
+They have not answered yet.	まだ返事がない。
+You belong to {1} now.	{1}の一員になった。
+You asked.	申請した。
+Whoever leads {1} answers when they are here.	{1}のリーダーが来たら返事をする。
+{1} asks you into the crew {2}.	{1}がクルー「{2}」に誘っている。
+{1} wants to join your crew.	{1}がクルーに入りたがっている。
+The answer is in the list	返事は一覧からできる
+The name of a crew has 3 to 24 characters.	クルーの名前は3〜24文字。
+There is a crew of that name already.	その名前のクルーはもうある。
+This server has no room for another crew.	このサーバーにはもうクルーを作れない。
+That crew is no more.	そのクルーはもうない。
+Too many are waiting for their answer already.	返事待ちの人がもう多すぎる。
+You are in no crew.	どのクルーにも入っていない。
+They are in your crew already.	すでにクルーの仲間。
+Only who leads the crew can do that.	それができるのはリーダーだけ。
+They are in another crew now.	もう別のクルーに入っている。
+They do not ask any more.	もう申請していない。
+They are not in your crew.	クルーの仲間ではない。
+One new crew a minute.	新しいクルーは1分に1つまで。
+Try again shortly	少し待ってからもう一度
+Still on your own?	まだ一人かい？
+Nobody gets far alone out there.	外では一人じゃ遠くへ行けない。
+The crews take people in.	クルーは仲間を募っている。
+Or begin one of your own.	自分で作ってもいい。
+Show me the crews	クルーを見せて
+I walk alone	一人で行く
 Next: {1}	次：{1}
 The story goes on	物語は続く
 Open now: {1}	開放された：{1}

@@ -1517,6 +1517,113 @@ This one opens after {1}.	Das hier öffnet sich nach {1}.
 With somebody who has it open you can play it now.	Mit jemandem, bei dem es offen ist, kannst du es jetzt spielen.
 For {1}	Für {1}
 Comes next	Kommt als Nächstes
+Crews	Crews
+Begin a crew	Eine Crew gründen
+A crew stays together on this server for good: a name, a mark before each of your names, and what you do counts for all of you.	Eine Crew bleibt auf diesem Server für immer zusammen: ein Name, ein Kürzel vor euren Namen, und was du tust, zählt für euch alle.
+Whoever is here can be asked along.	Wer hier ist, kann eingeladen werden.
+Name it	Benennen
+A crew of your own	Deine eigene Crew
+Type its name	Gib den Namen ein
+Type its name: 3 letters at least.	Gib den Namen ein: mindestens 3 Buchstaben.
+Or take one of these.	Oder nimm einen von diesen.
+3 to 24 letters.	3 bis 24 Buchstaben.
+With a controller, take one of the names beside this.	Mit einem Controller nimmst du einen der Namen daneben.
+This is what others will see.	Das sehen die anderen.
+A name nobody has to type.	Ein Name, den niemand tippen muss.
+Begin with it	Damit gründen
+Wants to join your crew.	Möchte in deine Crew.
+Asks	Fragt
+Take them in	Aufnehmen
+refuse	ablehnen
+They are not taken into your crew.	Sie werden nicht in deine Crew aufgenommen.
+Here	Hier
+Leads it	Leitet sie
+Is on this server right now.	Ist gerade auf diesem Server.
+Is not here right now.	Ist gerade nicht hier.
+{1} is not here right now.	{1} ist gerade nicht hier.
+Of your crew	Aus deiner Crew
+{#1} points for it this week	{#1} Punkte für sie diese Woche
+{#1} point for it this week	{#1} Punkt für sie diese Woche
+Not here	Nicht hier
+send them away	hinausschicken
+Your crew	Deine Crew
+Asks you	Lädt dich ein
+Asked	Angefragt
+{1} asks you along.	{1} lädt dich ein.
+You lead it.	Du leitest sie.
+Under Who is here you ask others along.	Unter „Wer ist hier“ lädst du andere ein.
+Anybody may join.	Jeder darf mitmachen.
+Whoever wants to join has to ask.	Wer mitmachen will, muss fragen.
+Mark: {1}	Kürzel: {1}
+{#1} here now	{#1} gerade hier
+Place {#1} of all crews	Platz {#1} aller Crews
+A job done: 10 points, a match won: 15, a best run that beats somebody: 25, a world event: 40.	Ein erledigter Auftrag: 10 Punkte, ein gewonnenes Duell: 15, eine Bestzeit, die jemanden schlägt: 25, ein Weltereignis: 40.
+Ask to join	Um Aufnahme bitten
+open, close or leave it	öffnen, schließen oder verlassen
+leave it	verlassen
+no thanks, or report its name	nein danke, oder Namen melden
+report its name	Namen melden
+Leave this crew	Diese Crew verlassen
+You are the last one: it is gone then.	Du bist die letzte Person: Danach gibt es sie nicht mehr.
+Whoever has been in it longest leads it then.	Dann leitet sie, wer am längsten dabei ist.
+You can join again, or begin one of your own.	Du kannst wieder eintreten oder eine eigene gründen.
+Let anybody join	Jeden mitmachen lassen
+Whoever wants to come is in your crew at once.	Wer kommen will, ist sofort in deiner Crew.
+Let them ask first	Erst fragen lassen
+Whoever wants to come waits for your answer.	Wer kommen will, wartet auf deine Antwort.
+Those one of you asks along come in at once.	Wen einer von euch einlädt, der ist sofort dabei.
+Close it	Schließen
+No thanks	Nein danke
+The card goes away.	Die Karte verschwindet.
+Send them away	Hinausschicken
+They are not in your crew any more.	Sie gehören nicht mehr zu deiner Crew.
+Send away	Hinausschicken
+Ask them into your crew	In deine Crew einladen
+They see a card with the name of your crew, and join with one press.	Sie sehen eine Karte mit dem Namen deiner Crew und treten mit einem Tastendruck bei.
+Ask them	Einladen
+Report its name	Namen melden
+Its name does not belong here.	Der Name gehört nicht hierher.
+Crew: {1}	Crew: {1}
+ask into your crew, silence or report	in deine Crew einladen, stummschalten oder melden
+This server keeps no crews.	Auf diesem Server gibt es keine Crews.
+No crews yet	Noch keine Crews
+You belong to no crew now.	Du gehörst jetzt zu keiner Crew.
+Anybody may join your crew now.	Jeder darf jetzt in deine Crew.
+Whoever wants to join has to ask now.	Wer mitmachen will, muss jetzt fragen.
+They are told nothing.	Sie erfahren nichts davon.
+{1} is not in your crew any more.	{1} gehört nicht mehr zu deiner Crew.
+{1} is asked into your crew.	{1} ist in deine Crew eingeladen.
+{1} is in your crew now.	{1} ist jetzt in deiner Crew.
+Your crew: {1}.	Deine Crew: {1}.
+Its mark is on your name for everyone.	Ihr Kürzel steht für alle an deinem Namen.
+You are in a crew already.	Du bist schon in einer Crew.
+Leave it first.	Verlass sie zuerst.
+They have not answered yet.	Sie haben noch nicht geantwortet.
+You belong to {1} now.	Du gehörst jetzt zu {1}.
+You asked.	Du hast gefragt.
+Whoever leads {1} answers when they are here.	Wer {1} leitet, antwortet, sobald sie hier sind.
+{1} asks you into the crew {2}.	{1} lädt dich in die Crew {2} ein.
+{1} wants to join your crew.	{1} möchte in deine Crew.
+The answer is in the list	Die Antwort gibst du in der Liste
+The name of a crew has 3 to 24 characters.	Der Name einer Crew hat 3 bis 24 Zeichen.
+There is a crew of that name already.	Eine Crew mit diesem Namen gibt es schon.
+This server has no room for another crew.	Auf diesem Server ist kein Platz für eine weitere Crew.
+That crew is no more.	Diese Crew gibt es nicht mehr.
+Too many are waiting for their answer already.	Es warten schon zu viele auf ihre Antwort.
+You are in no crew.	Du bist in keiner Crew.
+They are in your crew already.	Sie sind schon in deiner Crew.
+Only who leads the crew can do that.	Das kann nur, wer die Crew leitet.
+They are in another crew now.	Sie sind jetzt in einer anderen Crew.
+They do not ask any more.	Sie fragen nicht mehr.
+They are not in your crew.	Sie sind nicht in deiner Crew.
+One new crew a minute.	Eine neue Crew pro Minute.
+Try again shortly	Versuch es gleich noch einmal
+Still on your own?	Immer noch allein?
+Nobody gets far alone out there.	Allein kommt da draußen keiner weit.
+The crews take people in.	Die Crews nehmen Leute auf.
+Or begin one of your own.	Oder gründe eine eigene.
+Show me the crews	Zeig mir die Crews
+I walk alone	Ich gehe allein
 Next: {1}	Als Nächstes: {1}
 The story goes on	Die Geschichte geht weiter
 Open now: {1}	Jetzt offen: {1}
