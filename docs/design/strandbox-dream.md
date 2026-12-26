@@ -560,8 +560,8 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   2026-12-22, two copies (`dskit smoke jobmatch`) | Depends on: SB-ASSET-005 | Accept: Picking up the job's crate
   completes the fetch objective. | Matrix: needs `cargostate`
 - [ ] **SB-CARGO-006** Rules on cargo damage and weight.
-  Needs research (value 2, size L) | jobs.md#restrictions (case damage not verified; load not read) | Depends on: none |
-  Accept: unknown until researched | Matrix: no
+  Built not live (value 2, size L) | jobs.md#handle-with-care (`condition` of a deliver goal; the content's value of
+  the record); weight not built | Depends on: none | Accept: unknown until researched | Matrix: no
 - [x] **SB-CARGO-007** Carry at least N cases (`min_cases`).
   Live-proven (value 2, size S) | the rule min_cases failed a run with fewer than 40 cases, live 2026-12-23 (`dskit
   probe matrix`): 'put the cargo down' | Depends on: none | Accept: Starting with fewer cases than the rule is refused
@@ -1044,7 +1044,7 @@ SB-PLACE-003 one that waits for its feature.
 | Boss options | 15 | 2 | 2 | 0 | 11 | 30 |
 | Movement, routes and targeting | 16 | 2 | 1 | 1 | 0 | 20 |
 | Structures, props and assets | 7 | 1 | 0 | 1 | 0 | 9 |
-| Cargo, orders and objectives | 13 | 0 | 1 | 0 | 3 | 17 |
+| Cargo, orders and objectives | 13 | 1 | 1 | 0 | 2 | 17 |
 | Weather, time and BT areas | 8 | 0 | 1 | 0 | 0 | 9 |
 | Triggers and logic | 18 | 0 | 0 | 0 | 1 | 19 |
 | Testing a job | 11 | 0 | 0 | 0 | 0 | 11 |
@@ -1052,6 +1052,6 @@ SB-PLACE-003 one that waits for its feature.
 | Save, share and publish | 13 | 2 | 1 | 1 | 0 | 17 |
 | Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
 | Limits and safety | 10 | 2 | 0 | 0 | 0 | 12 |
-| **All** | **188** | **11** | **9** | **5** | **23** | **236** |
+| **All** | **188** | **12** | **9** | **5** | **22** | **236** |
 
 By value: value 3: 87 of 94 Live-proven; value 2: 88 of 100 Live-proven; value 1: 13 of 42 Live-proven.

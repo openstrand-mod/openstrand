@@ -2513,6 +2513,17 @@ Stay off the bare ground	Aléjate del suelo descubierto
 You are in the tar	Estás en la brea
 The tar has you: get out of it!	La brea te atrapa: ¡sal de ahí!
 taken by the tar	atrapado por la brea
+too much of the cargo is damaged	demasiada carga está dañada
+This crate is too damaged to count: {#1} percent of it is left.	Esta caja está demasiado dañada para contar: queda intacto el {#1} por ciento.
+Handle with care	Manejar con cuidado
+Half of it unharmed	La mitad intacta
+Three quarters unharmed	Tres cuartos intactos
+Hardly a scratch	Apenas un rasguño
+A crate that is damaged more than this does not count. Falls, water and shots harm what is in it.	Una caja más dañada que esto no cuenta. Las caídas, el agua y los disparos dañan lo que lleva dentro.
+care: 0 for crates in any condition, or up to 100 percent	cuidado: 0 para cajas en cualquier estado, o hasta 100 por ciento
+there is nothing to deliver yet: cargo and a delivery point first	aún no hay nada que entregar: primero carga y un punto de entrega
+a crate counts only with {#1} percent of it unharmed	una caja solo cuenta con el {#1} por ciento intacto
+crates count in any condition	las cajas cuentan en cualquier estado
 You are the giant. Whoever gets under your feet is thrown.	Eres el gigante. Quien se ponga bajo tus pies sale despedido.
 {1} is the giant. Stay out from under those feet.	{1} es el gigante. No te pongas bajo esos pies.
 One of the others	Una de las demás personas

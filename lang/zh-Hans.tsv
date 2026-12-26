@@ -2516,6 +2516,17 @@ Stay off the bare ground	别踩裸露的地面
 You are in the tar	你在焦油里
 The tar has you: get out of it!	焦油抓住了你：快出来！
 taken by the tar	被焦油吞没
+too much of the cargo is damaged	货物损坏过多
+This crate is too damaged to count: {#1} percent of it is left.	这件货物损坏过重，不计入：完好部分仅剩百分之{#1}。
+Handle with care	小心轻放
+Half of it unharmed	一半完好
+Three quarters unharmed	四分之三完好
+Hardly a scratch	几乎无损
+A crate that is damaged more than this does not count. Falls, water and shots harm what is in it.	损坏超过此程度的货物不计入。摔倒、落水和枪击都会损伤里面的东西。
+care: 0 for crates in any condition, or up to 100 percent	小心轻放：0表示不限状态，最高百分之100
+there is nothing to deliver yet: cargo and a delivery point first	还没有可送的东西：先放货物和送货点
+a crate counts only with {#1} percent of it unharmed	货物完好百分之{#1}才计入
+crates count in any condition	货物不论状态都计入
 You are the giant. Whoever gets under your feet is thrown.	你是巨人。谁到你脚下就会被甩飞。
 {1} is the giant. Stay out from under those feet.	{1}是巨人。别站在那双脚下面。
 One of the others	其他人之一

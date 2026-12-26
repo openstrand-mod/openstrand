@@ -168,22 +168,24 @@ The holder's game supplies condition and amount of a carried case through one ba
 per five seconds per case. SetLife is enabled by default and applies the ledger's condition to ground records at
 `+30/+34`; it never restores the ledger's old condition onto a carried record.
 
+A record has two values: `+30` is the container, `+34` is what is in it. The container goes first; once it is broken, falls,
+water and timefall reach the content. (Earlier versions took the second value for the first one's maximum, and made a content
+that was damaged on the ground whole again.)
+
 On the ground condition only goes down. Only the holder may report a carried case, so nobody could report a rise on
 the ground, and writing the ledger's value upward would undo the wear (timefall) every five seconds, in every game,
 forever. The rules:
 
-- A game with the case mapped in the world and its porter within `reserveRange` (and in the case's area) whose copy is
-  lower than the ledger's first value by more than `lifeDelta` reports it in the same `life` batch, at most every
-  `lifeEveryMs` per case. It sends the first value lower and the ledger's maximum (second value) unchanged, and takes
-  the report as the ledger's value at once.
-- A copy higher than the ledger's first value by more than `lifeDelta` is lowered to the ledger's value (SetLife), at
-  most every `lifeEveryMs`. A copy whose first value is equal and whose maximum differs gets the ledger's maximum.
-  Once the values are equal nothing is written.
+- A game with the case mapped in the world and its porter within `reserveRange` (and in the case's area) whose copy has
+  either value lower than the ledger's by more than `lifeDelta` reports what is lower in the same `life` batch, at most every
+  `lifeEveryMs` per case, and takes the report as the ledger's value at once.
+- A copy with a value higher than the ledger's by more than `lifeDelta`, and none lower, gets the ledger's values (SetLife), at
+  most every `lifeEveryMs`. Once the values are equal nothing is written.
 - A ground copy is never written upward, with one exception: a copy the game made for the ledger starts at the
   game's default, and its first write after it appears may go either way, once (it is not wear, and is never
   reported). Copies that were carried count as in step with the ledger.
-- The server applies a ground entry from any signed-in player only when the first value is lower and the second is
-  equal to the stored one. Any other ground entry is skipped without error (the answer carries the stored case), so
+- The server applies a ground entry from any signed-in player only when neither value is higher than the stored one and one of
+  them is lower. Any other ground entry is skipped without error (the answer carries the stored case), so
   it never fails the holder's porter entries in the same batch. A porter case that is not the sender's still fails
   the batch with `403`. The five-second limit per case applies to ground reports too. The amount of a ground case
   is the ledger's and is not changed by a report.

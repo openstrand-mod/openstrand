@@ -2525,6 +2525,17 @@ Stay off the bare ground
 You are in the tar
 The tar has you: get out of it!
 taken by the tar
+too much of the cargo is damaged
+This crate is too damaged to count: {#1} percent of it is left.
+Handle with care
+Half of it unharmed
+Three quarters unharmed
+Hardly a scratch
+A crate that is damaged more than this does not count. Falls, water and shots harm what is in it.
+care: 0 for crates in any condition, or up to 100 percent
+there is nothing to deliver yet: cargo and a delivery point first
+a crate counts only with {#1} percent of it unharmed
+crates count in any condition
 # a giant in a run; {1} is a player
 You are the giant. Whoever gets under your feet is thrown.
 {1} is the giant. Stay out from under those feet.

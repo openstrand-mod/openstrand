@@ -583,6 +583,9 @@ int main(){
       std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.managed()&&y.document()==d.document()&&y.apply("set give 4",at(0,0)).ok&&y.draft().stages[0].objectives.back().cases==4);
       {std::string t=d.document();const std::string was="{\"item\":\"metals\",\"count\":3}";const auto i=t.find(was);assert(i!=std::string::npos);t.replace(i,was.size(),"{\"item\":\"metals\",\"count\":1},{\"item\":\"ceramics\",\"count\":2}");assert(d.load(t,&why)&&d.managed());}   // as somebody made it in the browser
       assert(go("set give 5")&&given()=="3metals 2ceramics"&&go("set give 4")&&given()=="3metals 1ceramics"&&go("set give 2")&&given()=="2metals"&&go("undo")&&go("set giveof chemicals")&&given()=="4chemicals"&&goals()=="2 4each");
+      // Handle with care is for all there is to bring, and stays while crates come and go.
+      assert(go("set care 75")&&jobs::careOf(d.draft())==75&&go("set give 5")&&goals()=="2 5each");for(auto& o:d.draft().stages[0].objectives)assert(o.care==75);
+      assert(!go("set care 101")&&go("set give 4")&&go("set care 0")&&!jobs::careOf(d.draft()));
       assert(go("set give 0")&&given().empty()&&goals()=="2"&&go("undo")&&goals()=="2 4each"&&go("sel finish")&&go("del")&&goals().empty()&&!d.valid());}
      // An enemy comes when someone enters the area or gets to the checkpoint it is linked with; again, and it comes by itself.
      {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};

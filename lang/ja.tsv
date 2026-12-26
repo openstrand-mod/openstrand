@@ -2516,6 +2516,17 @@ Stay off the bare ground	むき出しの地面に降りないで
 You are in the tar	タールの中
 The tar has you: get out of it!	タールに捕まった：脱出して！
 taken by the tar	タールに飲まれた
+too much of the cargo is damaged	荷物の損傷がひどすぎる
+This crate is too damaged to count: {#1} percent of it is left.	この荷物は損傷がひどく、数に入らない。無事なのは{#1}パーセント。
+Handle with care	取扱注意
+Half of it unharmed	半分は無事
+Three quarters unharmed	4分の3は無事
+Hardly a scratch	ほぼ無傷
+A crate that is damaged more than this does not count. Falls, water and shots harm what is in it.	これより損傷した荷物は数に入らない。転倒、水、銃撃で中身が傷む。
+care: 0 for crates in any condition, or up to 100 percent	取扱注意：0は状態を問わない、または100パーセントまで
+there is nothing to deliver yet: cargo and a delivery point first	まだ届けるものがない。先に荷物と配達地点を置く
+a crate counts only with {#1} percent of it unharmed	荷物は{#1}パーセント無事なときだけ数に入る
+crates count in any condition	荷物は状態を問わず数に入る
 You are the giant. Whoever gets under your feet is thrown.	あなたは巨人。足の下に入った人は投げ飛ばされる。
 {1} is the giant. Stay out from under those feet.	{1}が巨人。その足の下に入らないで。
 One of the others	ほかの1人

@@ -149,10 +149,10 @@
  ],
  "summary": {
   "Live-proven": 188,
-  "Built not live": 11,
+  "Built not live": 12,
   "Designed": 9,
   "Not started": 5,
-  "Needs research": 23
+  "Needs research": 22
  },
  "items": [
   {
@@ -3778,8 +3778,8 @@
    "id": "SB-CARGO-006",
    "area": "Cargo, orders and objectives",
    "behaviour": "Rules on cargo damage and weight.",
-   "status": "Needs research",
-   "evidence": "jobs.md#restrictions (case damage not verified; load not read)",
+   "status": "Built not live",
+   "evidence": "jobs.md#handle-with-care (`condition` of a deliver goal; the content's value of the record); weight not built",
    "value": 2,
    "size": "L",
    "deps": [],

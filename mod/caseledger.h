@@ -240,7 +240,7 @@ public:
     size_t mapped() const;
     // The crates of the run he is in, by their number, as the ledger has them: lying somewhere, with him (on his back, his vehicle, his
     // cart, in his locker), with somebody else, with a MULE, or gone for good. One not listed has not been made yet; `slot`: its record here.
-    struct CrateNow { enum Is : uint8_t { Lies, Mine, Others, Mule, Gone } is=Lies; std::array<double,3> at{}; uint64_t slot=0; std::string id; };
+    struct CrateNow { enum Is : uint8_t { Lies, Mine, Others, Mule, Gone } is=Lies; std::array<double,3> at{}; uint64_t slot=0; std::string id; float contents=0; };   // contents: the condition of what is in it (Case::life[1])
     std::map<uint32_t,CrateNow> crates() const;
     bool sharing() const {return on_;}   // false: the server says cargo is not shared there
     bool runKnown() const {return run_&&madeRun_==run_&&madeTurn_==turn_&&!caseSnapshotPending_;}   // the server has said which crates of this run have been made

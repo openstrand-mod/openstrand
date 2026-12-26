@@ -439,10 +439,10 @@ void Editor::changed(){
         if(draft_.line&&!draft_.line->decoded.empty())draft_.finish=jobs::Zone{draft_.line->decoded.back(),finishRadius_};
         else if(!undo_.empty()&&undo_.back().line)draft_.finish.reset();   // it was the line's end
         // Cargo and a delivery point: bring it all there.
-        if(const unsigned n=jobs::ownCargo(draft_);n&&draft_.finish){jobs::Objective o;o.kind=jobs::ObjectiveKind::Deliver;o.cases=std::min(n,jobs::CasesMax);o.to="finish";
+        if(const unsigned n=jobs::ownCargo(draft_);n&&draft_.finish){jobs::Objective o;o.kind=jobs::ObjectiveKind::Deliver;o.cases=std::min(n,jobs::CasesMax);o.to="finish";o.care=jobs::careOf(draft_);
             if(s.objectives.size()<jobs::ObjectivesMax)s.objectives.push_back(o);}
         // What everybody begins with, everybody brings.
-        if(const unsigned n=jobs::givenOf(draft_);n&&draft_.finish){jobs::Objective o;o.kind=jobs::ObjectiveKind::Deliver;o.cases=std::min(n,jobs::CasesMax);o.to="finish";o.all=true;
+        if(const unsigned n=jobs::givenOf(draft_);n&&draft_.finish){jobs::Objective o;o.kind=jobs::ObjectiveKind::Deliver;o.cases=std::min(n,jobs::CasesMax);o.to="finish";o.all=true;o.care=jobs::careOf(draft_);
             if(s.objectives.size()<jobs::ObjectivesMax)s.objectives.push_back(o);}
         // A points match is only about the points; a capture zone makes one of any job.
         const auto* was=jobs::pointsOf(draft_);bool zones=jobs::shoots(draft_);for(auto& a:draft_.areas)zones|=a.capture;
@@ -962,6 +962,11 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
     else if(k=="glide"){if(!whole(0,1))return refuse("glide: 0 or 1");j.powers.glide=*num!=0;line=*num?"everyone can glide":"nobody glides";}
     else if(k=="players"){if(!whole(1,jobs::TeamMax))return refuse("players: 1 to 32");j.teamMax=unsigned(*num);j.teamMin=std::min(j.teamMin,j.teamMax);line="up to "+value+(*num==1?" player":" players");}
     // What everybody begins with: more of it is more of the first kind, less of it takes the last away.
+    // How unharmed a crate has to be to count.
+    else if(k=="care"){if(!whole(0,100))return refuse("care: 0 for crates in any condition, or up to 100 percent");
+        bool any=false;for(auto& s:j.stages)for(auto& o:s.objectives)if(o.kind==jobs::ObjectiveKind::Deliver){o.care=unsigned(*num);any=true;}
+        if(!any)return refuse("there is nothing to deliver yet: cargo and a delivery point first");
+        line=*num?"a crate counts only with "+value+" percent of it unharmed":"crates count in any condition";}
     else if(k=="give"){auto& l=j.start.give;unsigned all=jobs::givenOf(j);if(!whole(0,int64_t(std::max(unsigned(jobs::GiveEach),all))))return refuse("give: 0 for nothing, to 20 crates");
         const unsigned want=unsigned(*num);if(l.empty()&&want)l.push_back(jobs::Give{cargokinds::Kinds[0].name,0});
         if(want>all)l.front().count+=want-all;

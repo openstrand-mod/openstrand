@@ -255,7 +255,7 @@ namespace DSBaggage2CarrierSlot { constexpr uint64_t CarrierType=0x0,SlotType=0x
 namespace DSBaggage2Carrier { constexpr uint64_t SlotCount=0x10,Slots=0x18; }
 // DSGameBaggageListItem (0x70, RTTI), a record's item definition: NameCode +0x34, TypeOfCase +0x3b, TypeOfVolume +0x3e,
 // Amount +0x48, MissionId +0x64.
-namespace DSGameBaggageListItem { constexpr uint64_t NameCode=0x34,TypeOfCase=0x3b,TypeOfVolume=0x3e,Amount=0x48,MissionId=0x64; }
+namespace DSGameBaggageListItem { constexpr uint64_t NameCode=0x34,TypeOfCase=0x3b,TypeOfVolume=0x3e,Amount=0x48,DurabilityOfContents=0x54,MissionId=0x64; }
 namespace DSHoveringCartEntity { constexpr uint64_t Vtable=0x3d5fed0; }
 namespace MsgDSBaggage2SetWorldTransform { constexpr uint64_t Vtable=0x3dd96b8; }
 

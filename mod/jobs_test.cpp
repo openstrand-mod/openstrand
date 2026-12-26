@@ -363,6 +363,18 @@ void givenRuns(){
         CHECK(w.a.objectiveLine({100,10,0})=="Your crates are there. Waiting for the others: 1 of 2"&&w.b.objectiveLine({20,10,0}).find("others")==std::string::npos);
         w.go(100,two,100,one);CHECK(w.b.state()==State::Running);
         w.go(100,two,100,two);CHECK(w.a.state()==State::Finished&&w.b.state()==State::Finished&&taken(w.a)&&taken(w.b));}
+    // Handle with care: one that is too damaged does not count, he is told, and with too few left the run is over; in a race over what lies there it is not.
+    {   const auto care=must(replaceOnce(base,"\"each\":true","\"each\":true,\"condition\":80"));CHECK(careOf(care)==80&&formatOf(care)==Format&&canonical(must(canonical(care)))==canonical(care)&&canonical(care).find("\"each\":true,\"condition\":80}")!=std::string::npos&&!careOf(j)&&canonical(j).find("condition")==std::string::npos);
+        CHECK(formatOf(must(replaceOnce(replaceOnce(replaceOnce(base,"resins_small","resins"),",\"each\":true",",\"condition\":50"),"\"format\":8","\"format\":8")))==Format&&!refusal(replaceOnce(base,"\"each\":true","\"condition\":101")).empty());
+        const auto at=[&](P p,double life){p.life=life;return p;};
+        Two w(care,Mode::Race);w.out();std::string said;
+        w.go(100,{at(crate(100,true),.796),crate(20,false)},20,two);CHECK(w.a.state()==State::Running&&w.a.target()&&w.a.target()->second.x==20);   // 79.6 is 80
+        w.go(100,{at(crate(100,true),.78),at(crate(100,true),.9)},20,two);CHECK(w.a.state()==State::Running);
+        for(int i=0;i<90;++i)w.feed(100,{at(crate(100,true),.78),at(crate(100,true),.9)},20,two);CHECK(w.a.state()==State::Running);
+        for(int i=0;i<20;++i)w.feed(100,{at(crate(100,true),.78),at(crate(100,true),.9)},20,two);CHECK(w.a.state()==State::Failed&&w.a.reason()=="too much of the cargo is damaged"&&w.b.state()==State::Running);
+        Two z(care,Mode::Race);z.out();z.x=100;bool told=false;z.feed(20,{at(crate(20,true),.5),crate(20,true)},20,two);for(auto& n:z.oa.notes)told|=n.text=="This crate is too damaged to count: 50 percent of it is left.";CHECK(told);
+        z.feed(20,{at(crate(20,true),.5),crate(20,true)},20,two);CHECK(z.oa.notes.empty());
+        Two ok(care,Mode::Race);ok.out();ok.go(100,{at(crate(100,true),.8),crate(100,true)},20,two);CHECK(ok.a.state()==State::Finished&&taken(ok.a));}
     // Crates that lie in the job as well: what each began with counts for the one goal, the others for the other.
     const auto both=must(replaceOnce(replaceOnce(base,"\"objects\":[]",R"("objects":[{"id":"o1","asset":"metals","at":[50,10,0]}])"),"{\"deliver\":{\"cases\":2","{\"deliver\":{\"cases\":1,\"to\":\"finish\"}},{\"deliver\":{\"cases\":2"));
     {   Runner r(both,1,Mode::Race);Out o;uint64_t ms=1000;const auto feed=[&](double x,std::vector<P> c){Sample s;s.ms=ms+=100;s.at={x,10,0};s.vitals=Vitals::Ok;s.flagsKnown=true;s.cargo=c;r.feed(s,o);};

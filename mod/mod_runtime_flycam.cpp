@@ -957,6 +957,9 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(r.carrier==mod::vehicleload::TruckCarrier||r.carrier==mod::vehicleload::BikeCarrier){if(const auto i=jobRides.find(r.carrierId);i!=jobRides.end())return on(i->second.at);}
         else if(r.carrier==mod::vehicleload::CartCarrier)for(auto& c:mod::vehicleload::readCarriers(*sampler,sampler->base))if(c.id==r.carrierId&&c.type==r.carrier&&c.placed)return on(c.at);
         return Place{r.position,false};}
+    // How much of what is in a crate is unharmed: its condition now, of what the game gives that item (read from any crate of the kind that is here; 1: not known yet).
+    double Runtime::jobCrateLife(uint32_t hash,float contents){
+        const auto i=jobCrateFull.find(hash);return i==jobCrateFull.end()||!i->second||!std::isfinite(contents)?1:std::clamp(double(contents)/i->second,0.,1.);}
     // The vehicle he drives now is one of this run's, by its carrier; those he got off are where they were left, or where somebody has taken them.
     void Runtime::jobRidesNow(){
         if(!localVehicle.riding)jobRiding=0;
@@ -984,7 +987,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             if((st==S::Held||st==S::Running||st==S::Suspended)&&any(r.job())){job=&r.job();settled=!r.sides()||(st!=S::Held&&r.elapsed()>2500);}
             run=jobGlue->serial();began=jobGlue->mayHost()&&!r.isLate();counting=st==S::Held;shared=!began||counting||r.others();}   // counted down: who comes along is heard of once it runs, and the crates are to be known by then
         if(!job&&flyShowsAll()&&any(editor->draft())){job=&editor->draft();draft=began=true;shared=false;run=0;}   // looked at while it is built
-        if(job&&run!=jobCargoRun){if(jobCargoSet.idle()&&jobGearSet.idle()){jobCargoRun=run;jobCargoShared=false;jobCrates.clear();jobRides.clear();jobRiding=0;}else job=nullptr;}   // the last run's goes first
+        if(job&&run!=jobCargoRun){if(jobCargoSet.idle()&&jobGearSet.idle()){jobCargoRun=run;jobCargoShared=false;jobCrates.clear();jobCrateSaid.clear();jobRides.clear();jobRiding=0;}else job=nullptr;}   // the last run's goes first
         if(job&&shared)jobCargoShared=true;   // the case ledger has them for everyone in this run (mod_runtime_cases.cpp)
         if(!job||draft)jobCargo.reset();
         if(!job||draft)jobGiven.on=false;
@@ -1009,6 +1012,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         const bool given=job&&!draft&&mod::jobs::givenOf(*job);
         if(given&&!jobGiven.on&&settled){jobGiven=JobGiven();jobGiven.on=true;jobGiven.at=anchor.pose.position;jobGiven.yaw=std::atan2(double(anchor.pose.rotation[3]),double(anchor.pose.rotation[4]));jobGiven.since=now;}
         if(given&&jobGiven.on){unsigned i=0;for(auto& g:job->start.give)if(const auto* k=mod::cargokinds::find(g.item))for(unsigned n=0;n<g.count;++n,++i)gear.push_back({"+"+std::to_string(i+1),k->hash,mod::cargoset::around(jobGiven.at,jobGiven.yaw,i),5,true});}
+        std::set<uint32_t> own;for(auto& w:wants)own.insert(w.hash);for(auto& w:gear)own.insert(w.hash);
         std::vector<mod::jobs::Sample::Piece> pieces;auto point=[](const std::array<double,3>& p){return mod::jobs::Point{p[0],p[2],p[1]};};
         std::set<uint32_t> with;for(auto& c:*carried)with.insert(c.index);
         std::vector<mod::cargoset::Seen> seen;for(auto& r:table)seen.push_back({r.index,r.hash,mod::cargo::location(r)==mod::cargo::InWorld,with.count(r.index)>0,r.position,r.slot});
@@ -1018,6 +1022,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             if(!gone.empty())note(("JOBCARGO "+std::to_string(gone.size())+" of the job's are not in the save that was loaded: they come again\n").c_str());
             if(std::any_of(gone.begin(),gone.end(),[](const std::string& id){return id[0]=='+';})){jobGiven=JobGiven();return;}}
         jobSavesNow(table);
+        for(auto& r:table)if(r.def&&!jobCrateFull.count(r.hash)&&(own.count(r.hash))){uint32_t full=0;if(sampler->read(r.def+mod::game::DSGameBaggageListItem::DurabilityOfContents,&full,4))jobCrateFull[r.hash]=full;}
         const auto eye=flyEditing?flycamView.at:anchor.pose.position;
         const auto create=[&](const mod::cargoset::Want& w){mod::puppet::Transform t;t.position=w.at;t.position[2]=jobGround(w.at)+0.3;t.rotation={1,0,0,0,1,0,0,0,1};cargoCreate(w.hash,t);};
         if(!gear.empty()||!jobGearSet.idle()){const auto step=jobGearSet.step(gear,job!=nullptr,seen,eye,now);
@@ -1026,7 +1031,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             for(auto& f:step.found)note(("JOBGEAR "+f.id+" is there\n").c_str());
             bool gone=false;for(auto& id:step.lost){note(("JOBGEAR "+id+" is used up or gone\n").c_str());gone|=id[0]=='+';}
             if(gone&&job)jobSay("One of your crates is gone. Another one lies where you began.");
-            if(given){jobGivenOn(step.pieces,manager,anchor.entity,now);for(auto& p:step.pieces)if(p.id[0]=='+')pieces.push_back({point(p.at),p.there,p.carried,true});}}
+            if(given){jobGivenOn(step.pieces,manager,anchor.entity,now);for(auto& p:step.pieces)if(p.id[0]=='+'){pieces.push_back({point(p.at),p.there,p.carried,true});if(p.there)for(auto& r:table)if(r.index==p.index)pieces.back().life=jobCrateLife(r.hash,r.life[1]);}}}
         if(wants.empty()&&jobCargoSet.idle()){if(given)jobCargo=pieces;return;}
         const auto books=!jobCargoShared||!caseCore||!caseCore->sharing()?Books::Own:caseCore->runKnown()?Books::Known:Books::Asked;
         const auto ledger=books==Books::Known?caseCore->crates():mod::jobcrates::Ledger{};
@@ -1042,8 +1047,9 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         for(auto& id:step.lost)note(("JOBCARGO "+id+" is lost\n").c_str());
         if(!job||draft)return;
         const auto crates=jobCrates.pieces(books,wants,step.pieces,ledger,[&](uint32_t index,uint64_t handle)->std::optional<mod::jobcrates::Place>{
-            for(auto& r:table)if(handle?r.slot==handle:r.index==index)return jobCrateAt(r,with.count(r.index)>0,anchor.pose.position);
-            return std::nullopt;});
+            for(auto& r:table)if(handle?r.slot==handle:r.index==index){auto p=jobCrateAt(r,with.count(r.index)>0,anchor.pose.position);if(p)p->life=jobCrateLife(r.hash,r.life[1]);return p;}
+            return std::nullopt;},[&](uint32_t hash,float contents){return jobCrateLife(hash,contents);});
+        for(auto& p:crates)if(auto& was=jobCrateSaid.emplace(p.number,1.).first->second;std::fabs(was-p.life)>=.05||(p.life<1&&was>=1)){was=p.life;char b[96];std::snprintf(b,sizeof b,"JOBCARGO crate %u: %.1f percent of it is unharmed\n",p.number,p.life*100);note(b);}
         unsigned there=0,mine=0,theirs=0;for(auto& p:crates){there+=p.there&&!p.others;mine+=p.carried;theirs+=p.others;pieces.push_back(p);}
         const std::string line="JOBCARGO "+std::to_string(there)+" of "+std::to_string(wants.size())+" there, "+std::to_string(mine)+" carried"+(theirs?", "+std::to_string(theirs)+" with others":std::string())+"\n";
         if(line!=jobCargoLine){jobCargoLine=line;note(line.c_str());}

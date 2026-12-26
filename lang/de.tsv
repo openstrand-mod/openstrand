@@ -2513,6 +2513,17 @@ Stay off the bare ground	Bleib vom blanken Boden weg
 You are in the tar	Du bist im Teer
 The tar has you: get out of it!	Der Teer hat dich: Raus da!
 taken by the tar	vom Teer geholt
+too much of the cargo is damaged	zu viel von der Fracht ist beschädigt
+This crate is too damaged to count: {#1} percent of it is left.	Diese Kiste ist zu beschädigt, um zu zählen: Nur {#1} Prozent davon sind noch heil.
+Handle with care	Vorsicht, zerbrechlich
+Half of it unharmed	Die Hälfte heil
+Three quarters unharmed	Drei Viertel heil
+Hardly a scratch	Kaum ein Kratzer
+A crate that is damaged more than this does not count. Falls, water and shots harm what is in it.	Eine Kiste, die stärker beschädigt ist, zählt nicht. Stürze, Wasser und Schüsse schaden dem Inhalt.
+care: 0 for crates in any condition, or up to 100 percent	Vorsicht: 0 für Kisten in jedem Zustand, sonst bis 100 Prozent
+there is nothing to deliver yet: cargo and a delivery point first	Es gibt noch nichts zu liefern: erst Fracht und einen Lieferpunkt
+a crate counts only with {#1} percent of it unharmed	eine Kiste zählt nur, wenn {#1} Prozent davon heil sind
+crates count in any condition	Kisten zählen in jedem Zustand
 You are the giant. Whoever gets under your feet is thrown.	Du bist der Riese. Wer unter deine Füße gerät, wird weggeschleudert.
 {1} is the giant. Stay out from under those feet.	{1} ist der Riese. Bleib weg von diesen Füßen.
 One of the others	Jemand anderes

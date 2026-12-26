@@ -20,7 +20,7 @@ namespace mod::cargo {
 // units of one order differ only above bit 32.
 // mission: +b0, the order it belongs to (0 = none); unit: +dc, which of the order's cargo units it is. For order cargo
 // only: item = the item's own hash (item +34; +c8 then holds the order's name for the case), type = +104 (1 main or
-// sub order, 2 standard), flags = +204, flags2 = +208, life = +30, +34 (the case's two condition values).
+// sub order, 2 standard), flags = +204, flags2 = +208, life = +30, +34 (the condition of the container and of what is in it).
 // def: +28, the item's DSGameBaggageListItem; caseType: its TypeOfCase (+0x3b), read only where it is needed (NoCase: not read).
 // amount: +100, the saved per-record amount (f32), initially the list item's Amount (+48) for CreateBaggage.
 constexpr uint8_t NoCase=0xff;

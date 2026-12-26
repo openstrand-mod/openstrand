@@ -70,8 +70,8 @@ function objective(v,w){
   const o={kind:'reach',checkpoints:l.map(c=>ident(c,w+'.reach')),order:flag(v,'order',w,true),all:false};
   if(has(v,'by')){if(v.by!=='any'&&v.by!=='all')bad(w+'.by must be any or all');o.all=v.by==='all';}return o;}
  if(has(v,'follow')){only(v,w,['follow']);if(v.follow!==true)bad(w+'.follow must be true');return {kind:'follow'};}
- if(has(v,'deliver')){only(v,w,['deliver']);const d=v.deliver;only(d,w+'.deliver',['cases','to','each']);if(!has(d,'cases'))bad(w+'.deliver needs cases');
-  const cases=whole(d.cases,w+'.deliver.cases',1,L.CasesMax);return {kind:'deliver',cases,to:has(d,'to')?(d.to==='finish'?'finish':ident(d.to,w+'.deliver.to')):'finish',all:flag(d,'each',w+'.deliver',false)};}
+ if(has(v,'deliver')){only(v,w,['deliver']);const d=v.deliver;only(d,w+'.deliver',['cases','to','each','condition']);if(!has(d,'cases'))bad(w+'.deliver needs cases');
+  const cases=whole(d.cases,w+'.deliver.cases',1,L.CasesMax);return {kind:'deliver',cases,to:has(d,'to')?(d.to==='finish'?'finish':ident(d.to,w+'.deliver.to')):'finish',all:flag(d,'each',w+'.deliver',false),care:wholeKey(d,'condition',w+'.deliver',0,100,0)};}
  if(has(v,'defeat')){only(v,w,['defeat']);return {kind:'defeat',trigger:ident(v.defeat,w+'.defeat')};}
  if(has(v,'survive')){only(v,w,['survive']);const d=v.survive;only(d,w+'.survive',['seconds','in']);if(!has(d,'seconds'))bad(w+'.survive needs seconds');
   const seconds=whole(d.seconds,w+'.survive.seconds',1,L.SecondsMax);return {kind:'survive',seconds,area:has(d,'in')&&d.in!==null?ident(d.in,w+'.survive.in'):''};}
@@ -454,7 +454,7 @@ function objectiveJson(o){
  switch(o.kind){
  case 'reach':return '{"reach":['+o.checkpoints.map(q).join(',')+'],"order":'+o.order+',"by":"'+(o.all?'all':'any')+'"}';
  case 'follow':return '{"follow":true}';
- case 'deliver':return '{"deliver":{"cases":'+o.cases+',"to":'+q(o.to)+(o.all?',"each":true':'')+'}}';
+ case 'deliver':return '{"deliver":{"cases":'+o.cases+',"to":'+q(o.to)+(o.all?',"each":true':'')+(o.care?',"condition":'+o.care:'')+'}}';
  case 'defeat':return '{"defeat":'+q(o.trigger)+'}';
  case 'survive':return '{"survive":{"seconds":'+o.seconds+',"in":'+(o.area?q(o.area):'null')+'}}';
  case 'hold':return '{"hold":{"area":'+q(o.area)+',"players":'+o.players+',"seconds":'+o.seconds+'}}';
@@ -508,7 +508,7 @@ const led=o=>!!o&&!!o.options&&(o.options.lead==='ride'||o.options.lead==='boss'
 const isWild=j=>powered(j)||!!j.tar||j.objects.some(led)||j.triggers.some(t=>t.actions.some(led))||j.stages.some(s=>s.objectives.some(o=>o.kind==='outlast'))||j.checkpoints.some(c=>c.gate)||j.objects.some(o=>o.force||!plainMachine(o.machine));   // mod/jobs.cpp wild: only such a job is of format 5
 const shoots=j=>!!(j.pvp&&j.pvp.shoot);
 const lights=j=>j.objects.some(o=>o.shine)||j.triggers.some(t=>t.actions.some(a=>a.kind==='light'));
-const givenOf=j=>j.start.give.reduce((n,g)=>n+g.count,0),eachBrings=j=>j.stages.some(s=>s.objectives.some(o=>o.kind==='deliver'&&o.all));   // mod/jobs.cpp givenOf, eachBrings
+const givenOf=j=>j.start.give.reduce((n,g)=>n+g.count,0),eachBrings=j=>j.stages.some(s=>s.objectives.some(o=>o.kind==='deliver'&&(o.all||o.care)));   // mod/jobs.cpp givenOf, eachBrings, careOf
 const formatOf=j=>j.start.give.some(g=>g.item!=='resins')||eachBrings(j)||j.calm||(j.powers&&(j.powers.tied||j.powers.pain))||j.faction||j.after||j.stages.some(s=>s.objectives.some(o=>o.factions))?L.Format:party(j)?L.FormatParty:shoots(j)||lights(j)||j.objects.some(o=>o.moves||o.size)||j.areas.some(a=>a.side)||j.stages.some(s=>s.objectives.some(o=>o.crate))||j.objects.some(o=>o.person||o.camera||o.pick||o.sign)||j.falls||j.triggers.some(t=>t.actions.some(a=>a.kind==='back'))?L.FormatStory:isWild(j)||hasArms(j)?L.FormatWild:L.FormatPlain;   // mod/jobs.cpp formatOf
 const machineJson=m=>plainMachine(m)?'':',"machine":{'+[m.jets?'"jets":'+m.jets:'',m.wings?'"wings":true':'',m.hover?'"hover":true':'',m.wheels!==10?'"wheels":'+m.wheels:'',m.train?'"train":'+m.train:'',m.changes?'"changes":true':''].filter(Boolean).join(',')+'}';
 const namesJson=(o,rules)=>rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):'');
@@ -985,7 +985,7 @@ function objectiveForm(j,st,o,i){
  const parts=[h('strong',{},OBJECTIVES[o.kind].label)];
  if(o.kind==='reach'){for(const c of j.checkpoints)parts.push(chk(o.checkpoints.includes(c.id),on=>set(x=>{x.checkpoints=on?j.checkpoints.map(k=>k.id).filter(k=>k===c.id||x.checkpoints.includes(k)):x.checkpoints.filter(k=>k!==c.id);}),c.id+' '+c.name));
   parts.push(chk(o.order,on=>set(x=>{x.order=on;}),'in order'),sel([['any','any runner'],['all','every runner']],o.all?'all':'any',v=>set(x=>{x.all=v==='all';})));}
- if(o.kind==='deliver')parts.push(num(o.cases,1,L.CasesMax,v=>set(x=>{x.cases=v;})),h('span',{},' cases to '),sel([['finish','the finish']].concat(ids(j.checkpoints)),o.to,v=>set(x=>{x.to=v;})),chk(!!o.all,on=>set(x=>{x.all=on;}),E.givenOf(j)?'everyone brings what they began with':'everyone brings so many'));
+ if(o.kind==='deliver')parts.push(num(o.cases,1,L.CasesMax,v=>set(x=>{x.cases=v;})),h('span',{},' cases to '),sel([['finish','the finish']].concat(ids(j.checkpoints)),o.to,v=>set(x=>{x.to=v;})),chk(!!o.all,on=>set(x=>{x.all=on;}),E.givenOf(j)?'everyone brings what they began with':'everyone brings so many'),h('span',{},' at least '),num(o.care||0,0,100,v=>set(x=>{x.care=v;})),h('span',{},' % of it unharmed (0: in any condition)'));
  if(o.kind==='talk')parts.push(sel(whoTalks(j),o.to,v=>set(x=>{x.to=v;})));
  if(o.kind==='escort')parts.push(sel(ids(E.escorts(j)),o.to,v=>set(x=>{x.to=v;})));
  if(o.kind==='bring')parts.push(sel(whoWalks(j),o.to,v=>set(x=>{x.to=v;})),h('span',{},' to '),sel((j.finish?[['finish','the finish']]:[]).concat(ids(j.checkpoints)),o.area,v=>set(x=>{x.area=v;})));

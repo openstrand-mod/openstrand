@@ -2513,6 +2513,17 @@ Stay off the bare ground	맨땅에서 벗어나요
 You are in the tar	타르 속에 있어요
 The tar has you: get out of it!	타르에 잡혔어요. 빠져나와요!
 taken by the tar	타르에 삼켜짐
+too much of the cargo is damaged	화물이 너무 많이 손상됐어요
+This crate is too damaged to count: {#1} percent of it is left.	이 화물은 너무 손상돼서 인정되지 않아요. 온전한 부분은 {#1}퍼센트예요.
+Handle with care	취급 주의
+Half of it unharmed	절반은 온전하게
+Three quarters unharmed	4분의 3은 온전하게
+Hardly a scratch	거의 흠집 없이
+A crate that is damaged more than this does not count. Falls, water and shots harm what is in it.	이보다 더 손상된 화물은 인정되지 않아요. 넘어지거나 물에 빠지거나 총에 맞으면 내용물이 상해요.
+care: 0 for crates in any condition, or up to 100 percent	취급 주의: 0이면 상태 상관없음, 최대 100퍼센트
+there is nothing to deliver yet: cargo and a delivery point first	아직 배달할 것이 없어요. 먼저 화물과 배달 지점을 놓으세요
+a crate counts only with {#1} percent of it unharmed	화물은 {#1}퍼센트가 온전해야만 인정돼요
+crates count in any condition	화물은 상태와 상관없이 인정돼요
 You are the giant. Whoever gets under your feet is thrown.	당신이 거인이에요. 발 밑에 들어온 사람은 날아가요.
 {1} is the giant. Stay out from under those feet.	{1}이(가) 거인이에요. 그 발 밑에는 가지 마요.
 One of the others	다른 사람 중 한 명

@@ -2513,6 +2513,17 @@ Stay off the bare ground	Restez hors du sol nu
 You are in the tar	Vous êtes dans la poix
 The tar has you: get out of it!	La poix vous tient : sortez-en !
 taken by the tar	pris par la poix
+too much of the cargo is damaged	trop de marchandises sont endommagées
+This crate is too damaged to count: {#1} percent of it is left.	Cette caisse est trop abîmée pour compter : il en reste {#1} pour cent intacts.
+Handle with care	À manipuler avec soin
+Half of it unharmed	La moitié intacte
+Three quarters unharmed	Trois quarts intacts
+Hardly a scratch	À peine une égratignure
+A crate that is damaged more than this does not count. Falls, water and shots harm what is in it.	Une caisse plus abîmée que cela ne compte pas. Les chutes, l’eau et les tirs endommagent son contenu.
+care: 0 for crates in any condition, or up to 100 percent	soin : 0 pour des caisses dans n’importe quel état, ou jusqu’à 100 pour cent
+there is nothing to deliver yet: cargo and a delivery point first	il n’y a encore rien à livrer : d’abord des marchandises et un point de livraison
+a crate counts only with {#1} percent of it unharmed	une caisse ne compte qu’avec {#1} pour cent intacts
+crates count in any condition	les caisses comptent dans n’importe quel état
 You are the giant. Whoever gets under your feet is thrown.	Vous êtes le géant. Quiconque passe sous vos pieds est projeté.
 {1} is the giant. Stay out from under those feet.	{1} est le géant. Évitez de passer sous ses pieds.
 One of the others	Quelqu’un d’autre

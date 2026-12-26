@@ -109,10 +109,12 @@ struct Objective {
     std::string trigger;                                              // defeat: the trigger whose boss trap or arena it is
     unsigned seconds=0;std::string area;unsigned players=1;           // survive (area optional), hold
     unsigned sides=0,back=BackDefault;   // Points; back: seconds until who is knocked out plays on (comeback.h), 0: the game's own way back
+    unsigned care=0;                     // deliver: a crate counts only with at least so many percent of what is in it unharmed; 0: in any condition
     bool factions=false;                 // Points with three sides: they are the sides of the server (../common/factions.h), and everybody plays for the one they are on
     unsigned crate=0;                    // Points, with sides: what a crate stolen from another side is worth once it is home (raid.h); 0: there are none
     std::string chase;bool hide=false;unsigned lead=0;   // Points without sides: they catch each other (chase.h: "tag", "spread", "" not), and a second in which one is free is a point. hide: nobody sees where the others are; lead: seconds before whoever catches may go
 };
+constexpr uint64_t CareMs=10000;   // too few crates left that could count, for this long: the run is over
 struct Stage { std::string id;bool any=false;std::vector<Objective> objectives; };
 struct Zone { Point at;unsigned radius=10; };
 enum class Rule : uint8_t { Corridor, NoVehicles, TimeLimit, MinCases, NoDeath, NoDown, NoCaught, NoFastTravel };
@@ -235,6 +237,7 @@ std::string canonical(const Job&);
 unsigned ownCargo(const Job&);   // how many pieces of cargo the job brings
 unsigned givenOf(const Job&);    // how many crates everybody begins with
 bool eachBrings(const Job&);     // everybody has to bring their own
+unsigned careOf(const Job&);     // what has to be delivered has to be this unharmed, in percent; 0: in any condition
 unsigned vehiclesOf(const Job&);
 unsigned weatherOf(const Job&);
 unsigned forcesOf(const Job&);
@@ -430,7 +433,7 @@ struct Sample {
     // The job's own cargo (cargoset.h): each piece not lost, where it is (or will be: not there yet); nullopt: not followed here.
     // carried: with him, on his back or on a vehicle of his beside him; mine: one he began with (Start::give); number: which of the job's crates it
     // is, from 1; others: somebody else has it now; his: whoever had it last was him.
-    struct Piece { Point at;bool there=true,carried=false,mine=false;unsigned number=0;bool others=false,his=false; };std::optional<std::vector<Piece>> cargo;
+    struct Piece { Point at;bool there=true,carried=false,mine=false;unsigned number=0;bool others=false,his=false;double life=1; };std::optional<std::vector<Piece>> cargo;   // life: how much of what is in it is unharmed, 0 to 1 (1: not known)
     bool flagsKnown=false;uint64_t flags=0;
     bool suspended=false;                                // replay only: the track says this point was suspended
     bool story=false;                                    // replay only: the track says the story entry's end was reached here
@@ -622,6 +625,8 @@ private:
     std::optional<size_t> deliverPlace(const std::string& to,Point& at,unsigned& radius) const;
     unsigned goalOf(unsigned stage,unsigned objective) const;    // which of the job's goals to deliver something it is (broughtArg)
     bool counted(unsigned stage,unsigned objective,const Sample::Piece&) const;   // that one has been brought already, as far as he is concerned
+    static bool ruined(const Objective& o,const Sample::Piece& x){return o.care&&x.life*100+0.5<o.care;}   // too much of it is damaged for this goal
+    void careful(unsigned objective,const Objective&,uint64_t ms,Out&);   // says so when one is, and ends the run when too few are left
     bool counts(const Objective&,const Sample::Piece&,const Point& at,unsigned radius) const;   // it is there and counts, with him in the zone
     std::vector<Sample::Piece> pieces(const Objective&) const;   // the crates that count for it: what everybody began with where each brings their own (or the job has no others), else those that lie in the job
     Job doc_,job_;std::string digest_;uint64_t self_=0;Mode mode_;State state_=State::Loaded;Team convoy_;uint32_t team_=0;uint16_t seq_=0;
@@ -636,6 +641,7 @@ private:
     struct Walker { bool out=false,waits=false;uint64_t since=0,toldAt=0;int64_t paused=0,untold=0;std::optional<uint64_t> with; };std::map<unsigned,Walker> walkers_;std::map<unsigned,Point> folk_;std::set<unsigned> arrived_,arrivedNow_;Point folkAt(const Object& person) const;bool toFetch(const Object& person) const;void walksOn(unsigned person,unsigned answer,uint64_t player);
     std::vector<uint64_t> lastFired_;std::set<unsigned> movedOnce_;std::vector<bool> condition_,areaIn_;std::vector<uint8_t> met_;std::map<unsigned,unsigned> fallen_;std::vector<uint64_t> holdSince_,surviveSince_;
     std::map<std::pair<unsigned,unsigned>,unsigned> deliveredSaid_;
+    std::set<unsigned> ruinedSaid_;uint64_t hopelessSince_=0;   // careful(): the crates it was said of; too few left since
     std::map<std::pair<int,int>,std::vector<unsigned>> grid_;std::vector<unsigned> wide_;   // areas by grid cell, and those too big for it
     std::set<unsigned> trapAreas_;                      // areas whose in and out the convoy is told (all triggers, hold)
     std::vector<Breach> breaches_;std::vector<TrackPoint> track_;Arena arena_;uint64_t awayTold_=0;

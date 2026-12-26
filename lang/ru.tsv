@@ -2513,6 +2513,17 @@ Stay off the bare ground	Не стойте на голой земле
 You are in the tar	Вы в смоле
 The tar has you: get out of it!	Смола вас держит: выбирайтесь!
 taken by the tar	поглощён смолой
+too much of the cargo is damaged	слишком много груза повреждено
+This crate is too damaged to count: {#1} percent of it is left.	Этот груз слишком повреждён и не засчитается: цело {#1} процентов.
+Handle with care	Обращаться осторожно
+Half of it unharmed	Половина цела
+Three quarters unharmed	Три четверти целы
+Hardly a scratch	Почти без царапин
+A crate that is damaged more than this does not count. Falls, water and shots harm what is in it.	Груз, повреждённый сильнее, не засчитается. Падения, вода и выстрелы портят содержимое.
+care: 0 for crates in any condition, or up to 100 percent	осторожность: 0 — груз в любом состоянии, или до 100 процентов
+there is nothing to deliver yet: cargo and a delivery point first	пока нечего доставлять: сначала груз и точка доставки
+a crate counts only with {#1} percent of it unharmed	груз засчитывается, только если цело {#1} процентов
+crates count in any condition	груз засчитывается в любом состоянии
 You are the giant. Whoever gets under your feet is thrown.	Вы великан. Кто окажется под вашими ногами, отлетит.
 {1} is the giant. Stay out from under those feet.	{1} — великан. Не попадайте под эти ноги.
 One of the others	Кто-то из остальных

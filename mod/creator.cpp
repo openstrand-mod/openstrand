@@ -853,6 +853,8 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
             r.number("Everyone begins with","give",given,0,std::max(given,int(jobs::GiveEach)),given==1?" crate":" crates",given&&!j.finish?"There is no delivery point yet. Place one, and everyone has to bring theirs there.":"On their backs, each their own, and each has to bring theirs to the delivery point. What does not fit lies beside them.",1,given>0);if(!given)r.v.back().look.value="Nothing";
             if(given){std::vector<std::pair<std::string,std::string>> v;for(auto& k:cargokinds::Kinds)if(!k.own())v.push_back({k.name,k.title});const bool several=j.start.give.size()>1;
                 r.choice("Which crates","giveof",j.start.give[0].item,v,"Small ones for whoever has to run, large ones for a slow, careful way.");if(several)r.v.back().look.value="Several kinds";}}
+        {bool brings=false;for(auto& s:j.stages)for(auto& o:s.objectives)brings|=o.kind==jobs::ObjectiveKind::Deliver;const int care=int(jobs::careOf(j));
+         if(brings){r.choice("Handle with care","care",std::to_string(care),{{"0","Off"},{"50","Half of it unharmed"},{"75","Three quarters unharmed"},{"90","Hardly a scratch"}},"A crate that is damaged more than this does not count. Falls, water and shots harm what is in it.",care>0);if(care&&care!=50&&care!=75&&care!=90)r.v.back().look.value=std::to_string(care)+" %";}}
         r.toggle("Vehicles","vehicles",!rule(jobs::Rule::NoVehicles),"Off: on foot only.");r.toggle("Dying is allowed","deaths",!rule(jobs::Rule::NoDeath),"Off: who dies is out.");r.toggle("Fast travel","travel",!rule(jobs::Rule::NoFastTravel),"Off: no jumping there with Fragile.");
         if(const unsigned crystals=jobs::crystalsOf(j);crystals&&e.managed()&&!p){   // how many of them, and of which colour where there are several
             std::string tint=pickkinds::Any;const auto want=scenejob::toCollect(j,&tint);const unsigned all=jobs::crystalsOf(j,tint);bool back=false;for(auto& o:j.objects)back|=!o.tint.empty()&&o.back&&(tint==pickkinds::Any||o.tint==tint);
@@ -1244,6 +1246,7 @@ overlay::Scene Painter::paint(const View& v){
     if(p&&p->sides)s.chips.push_back({p->factions?std::string("The sides of the server"):std::to_string(p->sides)+" teams",People,Mint});
     if(p&&p->seconds)s.chips.push_back({std::to_string(p->seconds/60)+" min",Clock,White});else for(auto& r:d.restrictions)if(r.rule==jobs::Rule::TimeLimit)s.chips.push_back({std::to_string(r.seconds/60)+" min",Clock,White});
     if(const unsigned n=jobs::givenOf(d))s.chips.push_back({std::to_string(n)+(n==1?" crate each":" crates each"),Crate,Gold});
+    if(jobs::careOf(d))s.chips.push_back({"Handle with care",Crate,Coral});
     if(const auto n=scenejob::goals(d).size())s.chips.push_back({n==1?std::string("Beat them"):"Beat "+std::to_string(n)+" groups",Mule,Coral});
     if(!d.stages.empty())for(auto& o:d.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Outlast)s.chips.push_back({"Last one standing",Trophy,Gold});
     if(const auto* l=lightkinds::find(scenejob::lightAt(d,"")))s.chips.push_back({l->title,Moon,Gold});

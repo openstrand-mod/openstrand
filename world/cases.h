@@ -818,7 +818,7 @@ private:
         if(d.has("crate")){const auto& k=d.get("crate");if(!k.isInt()||k.integer()<1||k.integer()>CratesMax)return false;c.crate=uint32_t(k.integer());}
         return true;}
     // Condition. The holder reports his porter cases (condition and amount). A case on the ground may be worn down by any
-    // signed-in player near it: its first value may only go down and the maximum stays; an entry that is not lower is
+    // signed-in player near it: neither value (its container, what is in it) may go up; an entry that is not lower is
     // skipped (the answer carries the stored case), so it never fails the holder's entries. A porter case that is not
     // the sender's, a missing case or a malformed entry fails the whole batch before anything changes.
     Answer life(const std::string& me,const json::Value& d,int64_t now){
@@ -828,7 +828,7 @@ private:
         auto list=json::Value::array();for(auto& e:d.get("cases").items()){Case& c=cases_.at(e.get("id").string());std::array<double,2> a{};condition(e.get("life"),a);
             const bool ground=c.where=="ground";
 #ifndef MUTANT_CASES_GROUND_LIFE_RAISED
-            if(ground&&!(a[0]<c.life[0]&&a[1]==c.life[1])){list.push(entry(c));continue;}
+            if(ground&&(a[0]>c.life[0]||a[1]>c.life[1]||a==c.life)){list.push(entry(c));continue;}
 #endif
             const double amount=ground||!e.has("amount")?c.amount:e.get("amount").real();
             if((c.lastLife<0||now-c.lastLife>=LifeSeconds)&&(a!=c.life||amount!=c.amount)){c.life=a;c.amount=amount;c.lastLife=now;touch(c,now);}list.push(entry(c));}

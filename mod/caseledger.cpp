@@ -315,7 +315,7 @@ void Core::crateMake(Request& q,uint64_t slot) const {
 std::map<uint32_t,Core::CrateNow> Core::crates() const {
     std::map<uint32_t,CrateNow> out;if(!run_)return out;
     for(auto& [id,e]:cases_){const Case& c=e.c;if(c.job!=run_||!c.crate||over(c))continue;
-        CrateNow n;n.id=id;n.at=c.at;const bool held=c.where=="porter"||stored(c.where);
+        CrateNow n;n.id=id;n.at=c.at;n.contents=c.life[1];const bool held=c.where=="porter"||stored(c.where);
         n.is=c.where=="mule"?CrateNow::Mule:!held?CrateNow::Lies:c.holder==me_?CrateNow::Mine:CrateNow::Others;
         if(e.slot)if(const auto l=locals_.find(e.slot);l!=locals_.end()&&!l->second.dead&&l->second.id==id){n.slot=e.slot;if(l->second.where==InWorld)n.at=l->second.position;}
         out[c.crate]=std::move(n);}
@@ -1119,7 +1119,8 @@ void Core::convergeLocal(uint64_t slot,Local& l){
         // A copy the game made for the ledger starts at the game's default: its first write may go either way, once.
         const bool equal=std::fabs(l.life[0]-c.life[0])<=cfg_.lifeDelta&&std::fabs(l.life[1]-c.life[1])<=cfg_.lifeDelta;
 #ifndef MUTANT_CASELEDGER_GROUND_LIFE_UP
-        const bool lifeDiffers=!equal&&(!l.lifeSynced||l.life[0]>c.life[0]+cfg_.lifeDelta||std::fabs(l.life[0]-c.life[0])<=cfg_.lifeDelta);
+        const bool worn=l.life[0]<c.life[0]-cfg_.lifeDelta||l.life[1]<c.life[1]-cfg_.lifeDelta;   // the container or what is in it: said first (lifeBatch), and the rest is written then
+        const bool lifeDiffers=!equal&&(!l.lifeSynced||!worn);
 #else
         const bool lifeDiffers=!equal;
 #endif
@@ -1356,18 +1357,22 @@ void Core::lifeBatch(){
         if(l.dead||l.id.empty()||((!cfg_.worldCargo||!worldOn_)&&worldKindId(l.id)))continue;
         auto e=cases_.find(l.id);if(e==cases_.end())continue;Entry& en=e->second;
         if(l.where==InWorld&&en.c.where=="ground"){
-            // A case on the ground that is worn down here: anyone near it may report the lower condition (the first value
-            // only; the maximum is the ledger's). Same range and area as the reserve on approach.
+            // A case on the ground that is worn down here, its container (the first value) or what is in it (the second): anyone near it
+            // may report what is lower. Same range and area as the reserve on approach.
             if(!cfg_.setLife||!porterKnown_||dist(l.position,porter_)>cfg_.lifeRange||(en.c.area&&en.c.area!=area_))continue;
-            if(!l.lifeSynced||!(l.life[0]<en.c.life[0]-cfg_.lifeDelta))continue;
+            float low[2];bool worn=false;for(int k=0;k<2;++k){const bool less=l.life[k]<en.c.life[k]-cfg_.lifeDelta;worn|=less;low[k]=less?l.life[k]:en.c.life[k];}
+#ifdef MUTANT_CASELEDGER_CONTENTS_MADE_WHOLE
+            worn=l.life[0]<en.c.life[0]-cfg_.lifeDelta;   // the mutant: what is in it is as good as new again on the ground
+#endif
+            if(!l.lifeSynced||!worn)continue;
 #ifndef MUTANT_CASELEDGER_LIFE_ZERO_REPORTED
             // A copy that reads zero condition is not worn, it is what the game does to it (live 2026-12-04: a created copy of a generated
             // item went to 0 and the ledger followed it down, then every game wrote 0): a case that is really used up is reported gone.
-            if(l.life[0]<=0&&en.c.life[0]>0)continue;
+            if((l.life[0]<=0&&en.c.life[0]>0)||(l.life[1]<=0&&en.c.life[1]>0))continue;
 #endif
             if(en.lifeAt&&now_-en.lifeAt<cfg_.lifeEveryMs)continue;
-            LifeOf lo;lo.id=en.c.id;lo.life[0]=l.life[0];lo.life[1]=en.c.life[1];lo.amount=en.c.amount;q.lives.push_back(lo);
-            en.lifeAt=now_;en.c.life[0]=l.life[0];continue;}
+            LifeOf lo;lo.id=en.c.id;lo.life[0]=low[0];lo.life[1]=low[1];lo.amount=en.c.amount;q.lives.push_back(lo);
+            en.lifeAt=now_;en.c.life[0]=low[0];en.c.life[1]=low[1];continue;}
         if(l.where!=OnPorter)continue;
         if(en.c.where!="porter"||en.c.holder!=me_)continue;
         if(std::fabs(l.life[0]-en.c.life[0])<=cfg_.lifeDelta&&std::fabs(l.life[1]-en.c.life[1])<=cfg_.lifeDelta&&l.amount==en.c.amount)continue;

@@ -621,6 +621,8 @@ static void groundWear(){
     // A copy that is lower than the ledger is reported, never raised.
     b.actions.clear();b.rec(sb)->life[0]=0.25f;reqs=b.collect(6000);l=find(reqs,Op::Life);
     CHECK(l&&l->lives[0].life[0]==0.25f&&!act(b.actions,Action::SetLife)&&b.rec(sb)->life[0]==0.25f);
+    // What is in it is worn down too (the second value): said as well, and not made whole again; a container that is better here than there is written down with it.
+    b.now+=6000;b.actions.clear();b.rec(sb)->life[1]=0.4f;reqs=b.collect(6000);l=find(reqs,Op::Life);CHECK(l&&l->lives[0].life[0]==0.25f&&l->lives[0].life[1]==0.4f&&!act(b.actions,Action::SetLife)&&b.rec(sb)->life[1]==0.4f);
     // A copy made for the ledger starts at the game's default: written once (here upward), never reported as wear.
     {Game m("mia");boot(m);m.core.feed(200,feedOf({cj("c1","ground","",1,0,0)}),m.now);m.tick();
      Record* made=m.hashed(Crate,1);CHECK(made);if(made){made->life[0]=0.25f;made->life[1]=0.5f;}

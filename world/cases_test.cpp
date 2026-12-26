@@ -563,10 +563,11 @@ static void groundLife(){
     CHECK(a.status==200&&l.s.find(g)->life[0]==10&&l.s.find(g)->life[1]==77&&a.body.get("cases").items()[0].get("life").items()[0].real()==10);
     l.now+=6;a=l.say("cee",batch({{g,11,77}}));CHECK(a.status==200&&l.s.find(g)->life[0]==10);   // a rise is skipped
     CHECK(a.body.get("cases").items()[0].get("life").items()[0].real()==10);
-    a=l.say("cee",batch({{g,5,50}}));CHECK(a.status==200&&l.s.find(g)->life[0]==10&&l.s.find(g)->life[1]==77);   // the maximum is not theirs to change
+    a=l.say("cee",batch({{g,5,80}}));CHECK(a.status==200&&l.s.find(g)->life[0]==10&&l.s.find(g)->life[1]==77);   // what is in it is not made better
     a=l.say("cee",batch({{g,10,77}}));CHECK(a.status==200&&l.s.find(g)->life[0]==10);                              // equal: nothing
     a=l.say("cee",batch({{g,8,77}}));CHECK(a.status==200&&l.s.find(g)->life[0]==8);
     l.now+=1;a=l.say("bob",batch({{g,7,77}}));CHECK(a.status==200&&l.s.find(g)->life[0]==8);   // rate limit: LifeSeconds
+    {const auto h=l.make("ann",3,"ground");l.now+=6;a=l.say("cee",batch({{h,12.5,60}}));CHECK(a.status==200&&l.s.find(h)->life[0]==12.5&&l.s.find(h)->life[1]==60);}   // what is in it was damaged on the ground
     // A skipped ground entry does not fail the holder's entries in the same batch.
     l.now+=6;a=l.say("ann",batch({{g,9,77},{p,4,77}}));
     CHECK(a.status==200&&l.s.find(g)->life[0]==8&&l.s.find(p)->life[0]==4&&a.body.get("cases").items().size()==2);

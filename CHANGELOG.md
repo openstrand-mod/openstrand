@@ -35,6 +35,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 
 - **Everyone begins with** crates, in the rules of a job: up to 20 of a kind on every back as it starts, for each to bring. That makes a race with the same load for all, or a convoy in which nobody may lose theirs. What does not fit on a back lies beside it, a crate that breaks lies at the start again, and all of them are gone with the job.
 - New ready job: **Delivery race**.
+- **Handle with care**, in the rules of a job: a crate counts only when enough of what is in it arrives unharmed. When too few good ones are left, the job is over.
 
 ### New: BTs for all of you
 
@@ -56,6 +57,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - A crate of a job more than 300 m from whoever had started it was there only once they came nearer. Now it is there as soon as any of you is near it, and once for all of you.
 - Of a job's crates each counts once, whoever brings it: two of you with the same crate bring one, and one counts too when you set it down in the zone or drive it there on a truck or a floating carrier.
 - A crate of a job that a MULE had taken could be gone for good when that MULE's group was beaten in another player's game. It lies where the MULE was now.
+- What is in a crate could be as good as new again after it was damaged on the ground. The damage stays now, in every player's game.
 - The finder shows somebody who builds and waits for others before the job of the day.
 - A checkpoint nobody named is **Checkpoint 1** while you play, as it is while you build. It was "CP 1" there, in every language.
 - The settings of a line on [Strandbox's pages](docs/players/strandbox.md#pages) never showed: you changed them blind. They show now, and so does a job somebody gave a name with a `<` in it.
