@@ -1359,7 +1359,7 @@ def sides():
     live.require('begun', bool(until(lambda: re.search(r'^JOB state held -> running', log(1)[m:], re.M), 40))); goto(1, 40, 0); live.require('done', bool(until(lambda: re.search(r'^JOB state running -> finished', log(1)[m:], re.M), 40)))
     check('told_it_is_open', bool(until(lambda: re.search(r'^PORTER Open now: Smoke sequel$', log(1)[m:], re.M), 30))); check('offered_next', bool(until(lambda: 'Next: Smoke sequel' in state(1), 20, 2))); live.pictures('sides-next')
     me = mine_()['porters']['me']['side']; report['side'] = me; check('points_for_the_side', me['standing'] == 10); ds(1, 'cmd', 'puppet.job', 'find', 'press'); time.sleep(1); report['next_card'] = state(1); live.pictures('sides-next-card')
-    goto(1, 0, 0); time.sleep(4); m = len(log(1)); enter(1); check('and_it_can_be_played', bool(until(lambda: re.search(r'^JOB state loaded -> ready', log(1)[m:], re.M), 60))); ds(1, 'cmd', 'puppet.job', 'unload'); goto(0, 0, 0); goto(1, 4, 5, yaw=210); time.sleep(12); live.pictures('sides-tag')
+    goto(1, 0, 0); time.sleep(4); m = len(log(1)); enter(1); check('and_it_can_be_played', bool(until(lambda: re.search(r'^JOB state loaded -> ready', log(1)[m:], re.M), 60))); ds(1, 'cmd', 'puppet.job', 'unload'); goto(0, -6, 0, .6, 90); goto(1, 0, 1, .6, 90); time.sleep(12); live.pictures('sides-tag')
 
 
 def crews():
@@ -1377,7 +1377,7 @@ def crews():
     live.require('told_of_it', told(1, m[1], r'^PORTER .* asks you into the crew Nightowls', 90)); live.pictures('crews-told'); live.require('card_right_now', 'on Nightowls (Join' in shelf(1, 'Right now')); live.pictures('crews-invited'); m = [len(log(s)) for s in (0, 1)]; key(1, 'enter')
     live.require('joined_the_crew', told(1, m[1], r'^FINDER crew: 200')); time.sleep(3); live.pictures('crews-joined'); key(1, 'back')
     # Its mark on both names, and a job done for it.
-    check('both_have_the_mark', bool(until(lambda: [x.get('crew') for x in view(0)['porters']['here']] == ['NIG', 'NIG'], 30, 2))); goto(0, 0, 0); goto(1, 4, 5, yaw=210); time.sleep(50); live.pictures('crews-tag')
+    check('both_have_the_mark', bool(until(lambda: [x.get('crew') for x in view(0)['porters']['here']] == ['NIG', 'NIG'], 30, 2))); goto(0, -6, 0, .6, 90); goto(1, 0, 1, .6, 90); time.sleep(50); live.pictures('crews-tag')
     m = len(log(1)); ds(1, 'cmd', 'puppet.job', 'find', 'press'); ds(1, 'cmd', 'puppet.job', 'find', 'type', task); time.sleep(1); key(1, 'enter'); live.require('crew_fetched', told(1, m, r'^JOB state loaded -> ready', 40)); ds(1, 'cmd', 'puppet.job', 'go')
     live.require('crew_begun', told(1, m, r'^JOB state held -> running', 40)); goto(1, 40, 0); live.require('crew_done', told(1, m, r'^JOB state running -> finished', 40)); check('counts_for_the_crew', bool(until(lambda: view(0)['crews']['mine']['points'] == 10, 20, 2)))
     shelf(0, 'Crews'); report['crew_card'] = state(0); live.pictures('crews-points'); key(0, 'back'); m = len(log(1)); shelf(1, 'Crews'); key(1, 'more'); time.sleep(.5); key(1, 'enter'); check('left_it', told(1, m, r'^FINDER crew: 200') and bool(until(lambda: len(view(0)['crews']['mine']['members']) == 1, 10, 1)))

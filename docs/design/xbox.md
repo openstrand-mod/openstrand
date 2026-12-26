@@ -64,7 +64,7 @@ and moved to its preferred base is the file's code):
 | `.text` | 62.1 MB | 65.1 MB |
 | Functions with the same bytes once displacements are masked | | about 69,700 |
 | Functions paired by structure (`tools/structmap.py`) | | 111,204 (82,604 high confidence) |
-| Code pins of `mod/` in `buildmap_xbox.h` (`buildmap.py --check`) | 821 | 760 placed and holding (258 the same bytes, 502 with the Xbox build's own), 61 absent by design, none differing; 1 unresolved (the game-thread dispatch frame call, known) |
+| Code pins of `mod/` in `buildmap_xbox.h` (`buildmap.py --check`) | 862 | 780 placed and holding (266 the same bytes, 514 with the Xbox build's own), 68 absent by design, 14 not there yet: those of lamps, of the mod's music, of the title's Continue and one of the replay, which stay off on this copy; 1 unresolved (the game-thread dispatch frame call, known) |
 | Raw byte checks outside the pin tables (`buildmap.py --check` names each with its file and line) | | 19 |
 | Address literals of `mod/` the map leaves out | | 121 of 1,472 (code inlined there, places of one build only) |
 | Start-up signatures (`discovery_signatures.h`) found once | 6 | 6 (3 with their own bytes) |
