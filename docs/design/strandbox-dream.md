@@ -108,10 +108,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Live-proven (value 1, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (BTs and Cliff only;
   other kinds refuse it) | Depends on: SB-PLACE-007 | Accept: A gazer placed 20 m above the ground with ground=keep
   keeps its group point. | Matrix: yes
-- [ ] **SB-PLACE-009** Each placed item has a facing (yaw 0..359) that the player turns with Left/Right.
-  Built not live (value 2, size S) | yaw for guns, launchers, tanks and planes (trapopts.h); boss and enemy facing
-  missing; game-free tests only | Depends on: SB-PLACE-001 | Accept: A gun placed with yaw=90 faces 90 +-5 degrees. |
-  Matrix: needs `spawnmembers` (proposed row)
+- [x] **SB-PLACE-009** Each placed item has a facing (yaw 0..359) that the player turns with Left/Right.
+  Live-proven (value 2, size S) | 2026-12-27, two copies: MULEs, a soldier and a mounted gun stood as the job turned
+  them (90, 180 and 0 degrees); the calm soldier and the gun still did half a minute later | Depends on: SB-PLACE-001
+  | Accept: A gun placed with yaw=90 faces 90 +-5 degrees. | Matrix: needs `spawnmembers` (proposed row)
 - [x] **SB-PLACE-010** A placed checkpoint can be moved to where the porter stands, or one earlier or later.
   Live-proven (value 2, size S) | docs/players/strandbox.md#points-and-areas; live 2026-12-23 (`dskit probe matrix`) |
   Depends on: SB-PLACE-001 | Accept: Checkpoint 1 moved here keeps the count at one and the draft valid. | Matrix: yes
@@ -1039,7 +1039,7 @@ SB-PLACE-003 one that waits for its feature.
 
 | Area | Live-proven | Built not live | Designed | Not started | Needs research | All |
 |---|---|---|---|---|---|---|
-| Placing and editing | 22 | 1 | 1 | 0 | 0 | 24 |
+| Placing and editing | 23 | 0 | 1 | 0 | 0 | 24 |
 | Enemies and bosses: kinds, counts, speed | 26 | 1 | 0 | 0 | 8 | 35 |
 | Boss options | 15 | 2 | 2 | 0 | 11 | 30 |
 | Movement, routes and targeting | 16 | 2 | 1 | 1 | 0 | 20 |
@@ -1052,6 +1052,6 @@ SB-PLACE-003 one that waits for its feature.
 | Save, share and publish | 13 | 2 | 1 | 1 | 0 | 17 |
 | Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
 | Limits and safety | 10 | 2 | 0 | 0 | 0 | 12 |
-| **All** | **187** | **12** | **9** | **5** | **23** | **236** |
+| **All** | **188** | **11** | **9** | **5** | **23** | **236** |
 
-By value: value 3: 87 of 94 Live-proven; value 2: 87 of 100 Live-proven; value 1: 13 of 42 Live-proven.
+By value: value 3: 87 of 94 Live-proven; value 2: 88 of 100 Live-proven; value 1: 13 of 42 Live-proven.

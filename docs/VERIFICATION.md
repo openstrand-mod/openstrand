@@ -575,6 +575,15 @@ How it works: [places.md](reference/features/places.md).
 - **Live 2026-12-27, two copies, the hub:** **A place to meet** stood in both games with its people, tents, boards and lamps; the porter there was spoken to, and the answer **What can I play?** opened the list.
 - **Not seen yet:** a home after days, many homes near each other, players on different PCs.
 
+<a id="passers"></a>
+### People on the way
+
+How it works: [passers.md](reference/features/passers.md).
+
+- **Game-free:** `make -C world places-test`; `make -C mod build/unit && mod/build/unit`.
+- **Live 2026-12-27, two copies:** on a path both games had from the server, the same person walked at the same place in both. Spoken to, they stood still, and the answer about what goes on opened the list. Asked whether something can be taken along, they handed over a crate; brought to the one who waited for it, the job was done and the server counted the delivery.
+- **Not seen yet:** a path that came from a player's own walk being walked by somebody else hours later, several people near each other, players on different PCs.
+
 <a id="sides"></a>
 ### Sides and quest lines
 

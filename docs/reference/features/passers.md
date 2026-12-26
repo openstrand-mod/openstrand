@@ -1,6 +1,6 @@
 # People on the way
 
-Status: In development
+Status: Experimental
 
 The roads are not empty on a server. Now and then somebody comes towards you: a porter, somebody of the Bridges crew, a prepper. They walk to and fro on paths that players walked before, greet you, have a word to say and know what goes on.
 

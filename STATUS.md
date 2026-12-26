@@ -42,11 +42,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 78 | 47 | 0 | 125 |
+| [New — please test](#new--please-test) | 0 | 79 | 47 | 0 | 126 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 38 | 29 | 17 | 84 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 124 | 76 | 17 | 260 |
+| All | 43 | 125 | 76 | 17 | 261 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -68,6 +68,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="online-save"></a>Play online with a ready-made save where everything is unlocked, or with your own, and say what you came for (`play_as`) | <a id="post-story-mode"></a><a id="post-story-jobs"></a><a id="orders-races-and-jobs"></a>Post-story | Experimental | 2026-12-26 | [record](docs/VERIFICATION.md#online-save) |
 | <a id="world-events"></a>World events: at a time everybody knows a job begins for all who signed up, with more enemies and tougher bosses the more of you come (rules `job_events`, `open_play`) | Post-story | Experimental | 2026-12-26 | [record](docs/VERIFICATION.md#world-events) |
 | <a id="homes"></a>Homes: what you build in the Strandbox stays on the server for everybody, also while you are away (rule `homes`) | Post-story | Experimental | 2026-12-26 | [record](docs/VERIFICATION.md#homes) |
+| <a id="passers"></a>People on the way: they walk where players walked, talk to you and hand you small parcels for somebody else (rule `passers`) | Post-story | Experimental | 2026-12-27 | [record](docs/VERIFICATION.md#passers) |
 | <a id="sides"></a>Sides and quest lines: play for Bridges, the MULEs or The Drowned, and jobs that open one after another (rule `open_play`) | Post-story | Experimental | 2026-12-27 | [record](docs/VERIFICATION.md#sides) |
 | <a id="crews"></a>Crews: players who belong together for good, with a mark before their names and points every week (rule `open_play`) | Post-story | Experimental | 2026-12-27 | [record](docs/VERIFICATION.md#crews) |
 | <a id="hub"></a>A place to meet: people who open the list of things to play, and boards with the next event and the porters of the week (rule `homes`) | Post-story | Experimental | 2026-12-27 | [record](docs/VERIFICATION.md#homes) |

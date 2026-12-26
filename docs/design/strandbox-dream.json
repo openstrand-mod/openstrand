@@ -148,8 +148,8 @@
   }
  ],
  "summary": {
-  "Live-proven": 187,
-  "Built not live": 12,
+  "Live-proven": 188,
+  "Built not live": 11,
   "Designed": 9,
   "Not started": 5,
   "Needs research": 23
@@ -444,8 +444,8 @@
    "id": "SB-PLACE-009",
    "area": "Placing and editing",
    "behaviour": "Each placed item has a facing (yaw 0..359) that the player turns with Left/Right.",
-   "status": "Built not live",
-   "evidence": "yaw for guns, launchers, tanks and planes (trapopts.h); boss and enemy facing missing; game-free tests only",
+   "status": "Live-proven",
+   "evidence": "2026-12-27, two copies: MULEs, a soldier and a mounted gun stood as the job turned them (90, 180 and 0 degrees); the calm soldier and the gun still did half a minute later",
    "value": 2,
    "size": "S",
    "deps": [

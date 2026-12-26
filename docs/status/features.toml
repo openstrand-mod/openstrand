@@ -476,6 +476,21 @@ needs = "two-pcs"
 priority = 1
 
 [[feature]]
+id = "passers"
+name = "People on the way: they walk where players walked, talk to you and hand you small parcels for somebody else"
+pillar = "post-story"
+area = "jobs"
+rules = ["passers"]
+status = "Experimental"
+verified = "2026-12-27"
+record = "docs/VERIFICATION.md#passers"
+next = "live-test"
+task = "Walk between two places on a server, meet somebody, and take a parcel along for them."
+test = "Setup: one or two players on a server. Do: go a few hundred metres on foot, twice; wait a few minutes near that way; go up to whoever walks there, press the key it shows, and ask whether you can take something along. Expect: both players see the same person; you carry a small crate, are shown for whom it is, and get a delivery more on your porter level once they have it."
+needs = "game"
+priority = 1
+
+[[feature]]
 id = "sides"
 name = "Sides and quest lines: play for Bridges, the MULEs or The Drowned, and jobs that open one after another"
 pillar = "post-story"

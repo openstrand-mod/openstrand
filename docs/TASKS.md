@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 125 | 0 | 0 | 0 | 0 | 125 |
+| [New — please test](#new--please-test) | 126 | 0 | 0 | 0 | 0 | 126 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 56 | 3 | 12 | 6 | 1 | 78 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 192 | 3 | 12 | 6 | 2 | 215 |
+| All | 193 | 3 | 12 | 6 | 2 | 216 |
 
 ## New — please test
 
@@ -49,6 +49,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Homes: what you build in the Strandbox stays on the server for everybody, also while you are away (rule `homes`)** (id `homes`): Experimental; needs two PCs. [status](../STATUS.md#homes) · [record](VERIFICATION.md#homes)
   - Task: Build a home, let it stay, come back the next day, and have a friend visit it.
   - Test: Setup: two players on a server with the rule open_play. Do: build a few buildings in the Strandbox (**F6**), open **Save and share**, take **Let it stay here**; the other opens **F11**, **Homes**, and goes there. Expect: both see the same home without a job, and people in it can be talked to.
+- **People on the way: they walk where players walked, talk to you and hand you small parcels for somebody else (rule `passers`)** (id `passers`): Experimental; needs the game. [status](../STATUS.md#passers) · [record](VERIFICATION.md#passers)
+  - Task: Walk between two places on a server, meet somebody, and take a parcel along for them.
+  - Test: Setup: one or two players on a server. Do: go a few hundred metres on foot, twice; wait a few minutes near that way; go up to whoever walks there, press the key it shows, and ask whether you can take something along. Expect: both players see the same person; you carry a small crate, are shown for whom it is, and get a delivery more on your porter level once they have it.
 - **Sides and quest lines: play for Bridges, the MULEs or The Drowned, and jobs that open one after another (rule `open_play`)** (id `sides`): Experimental; needs two PCs. [status](../STATUS.md#sides) · [record](VERIFICATION.md#sides)
   - Task: Join a side, finish jobs for a few days, and say whether the rank and the points feel right.
   - Test: Setup: two players on a server with the rule open_play. Do: open **F11**, **Porters**, join a side each; publish two jobs, the second with **Comes after** the first, and finish the first. Expect: the second is closed until then, afterwards the play key offers it; both see the other's side on the name tag.
