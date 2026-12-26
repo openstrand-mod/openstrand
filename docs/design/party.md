@@ -7,8 +7,8 @@ Things for jobs that are only about the fun of moving, and of meeting each other
 - **Portals** are on the shelf **Forces** in the [Strandbox](../players/strandbox.md). Place two, and they belong together: whoever goes into the one comes out of the other, with the speed they had, on foot, in the air or at the wheel. One that lies on the ground and one that stands in a wall turn a fall into a shot. **Leads to** links them otherwise: one way only, or three in a ring.
 - **Strands** are something everyone can do in a job (**Strand** in its settings). Press the jump key once more in the air and hold it: a strand holds on to what you look at and pulls you there. From something over your head you swing; hold **W** for more of it and let go on the way up. Hanging still, **W** and **S** take you up and down it. Let go, and you fly on.
 - **Shoving** too: the key for a blow (**V**) throws whoever stands before you a few metres. It hurts nobody.
-- **Tied together**: everyone is on one rope. Whoever falls hangs from the others, and climbs up again with **W**. Ready job: **On one rope**. (Not in v0.10.0 yet.)
-- **Shared pain**: when one is hurt, all are. It never kills anybody. (Not in v0.10.0 yet.)
+- **Tied together**: everyone is on one rope. Whoever falls hangs from the others, and climbs up again with **W**. Ready job: **On one rope**.
+- **Shared pain**: when one is hurt, all are. It never kills anybody.
 - **They catch each other** (in the job's settings, for whoever plays against the others). Whoever starts the job catches first, once the others have had their head start; a touch is enough. **One at a time**: whoever is caught catches next. **It spreads**: they catch too, and the last one who is free wins. Every second in which one is free is a point. Whoever catches goes about in a red light.
 - **Hide and seek** with it: nobody sees the names of the others, on the display or over their heads, and whoever seeks stands in the dark until the head start is over.
 
