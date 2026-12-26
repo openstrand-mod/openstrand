@@ -65,6 +65,9 @@ whether it can be played (top left), what is at hand (the bar at the bottom) and
 - **Sam meanwhile** is held where he stands (`flycamPin`) and kept from sitting down to rest by the rest state's own gate
   (`passenger.h` `AwakeHold`): left alone he fell asleep after about six minutes, and a job played then began with him asleep.
   Who sat down before the flight gets up when a job is played (`Rise`).
+- **Not from a vehicle.** F6 at the wheel, on a trike, or while riding along is remembered (`flyedit::Wish`): a line says to get off, and the view leaves him by itself once he has, within 30 seconds of the key, or within five minutes after a
+  job of his own that he tried. The older menu stays away meanwhile, for it takes the key he gets off with.
+- **Not in the middle of a job with others.** F6 opens the finder's page of that job then, and a flight ends when such a job begins (`Runtime::amongOthers`): from the air one would see where the others hide.
 - **Short presses count** (`mod/keytaps.h`): the keys and mouse buttons are looked at about every 55 ms, later while files
   come in; a press that began and ended between two looks is known from the window's messages and counts once, at the next look.
 - **A ready job is played at once** with Ctrl and Enter on its card or with it in the hand (on a controller Start, while the draft is empty): `Hand::begin`, `Runtime::flyNow`. An open draft that is ready to play is saved first and a new one begun;
