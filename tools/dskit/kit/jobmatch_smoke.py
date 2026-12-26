@@ -190,7 +190,7 @@ JOBS['stages'] = job('Smoke stages', checkpoints=[dict(id='c1', name='The first 
                                dict(id='t3', when=dict(enter='z1'), who='all', do=[dict(message='All are here.', where='team')]), dict(id='t4', when=dict(stage='s2'), do=[dict(message='Now the second one.', where='team'), dict(alarm=True)]),
                                dict(id='t5', when=dict(cases_below=1), who='each', do=[dict(message='A case is gone.')])],
                      stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')]), dict(id='s2', objectives=[dict(reach=['c2'], order=True, by='any')])])
-JOBS['give'] = job('Smoke load', format=8, modes=['coop', 'race'], finish=dict(at=at(-45, 0), radius=10), stages=[dict(id='s1', objectives=[dict(deliver=dict(cases=3, to='finish', each=True))])])
+JOBS['give'] = job('Smoke load', format=8, modes=['coop', 'race'], restrictions=[dict(rule='no_fast_travel', on='warn')], finish=dict(at=at(-45, 0), radius=10), stages=[dict(id='s1', objectives=[dict(deliver=dict(cases=3, to='finish', each=True))])])
 JOBS['give']['start']['give'] = [dict(item='resins_small', count=3)]
 ONCE, TURN = [(55, -30), (55, -10), (62, 10)], [(75, -20), (75, 10), (95, 10)]
 JOBS['routes'] = job('Smoke routes', checkpoints=[dict(id='c1', name='End', at=at(0, 900), radius=10)], stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])],
@@ -597,7 +597,7 @@ def give():
     goto(0, -45, 0); time.sleep(10); check('waits_for_the_other', not ended(0) and not ended(1)); live.pictures('waits'); goto(1, -45, 3); time.sleep(8); check('two_are_not_enough', not ended(0) and not ended(1))
     ds(1, 'cmd', 'puppet.job', 'abandon'); check('done_for_who_brought_theirs', bool(until(lambda: ended(0), 30)))   # (whoever leaves is waited for no longer)
     check('taken_away', bool(until(lambda: all(carried(s) == had[s] for s in (0, 1)), 40, 2))); live.pictures('given-over'); time.sleep(6)
-    m = begin('give', 'race'); live.require('given_in_the_race', all([loaded(s) for s in (0, 1)])); time.sleep(3)   # (over so far in one go a race counts as fast travel: allowed here, no rule against it)
+    m = begin('give', 'race'); live.require('given_in_the_race', all([loaded(s) for s in (0, 1)])); time.sleep(3)
     goto(1, -45, 0); check('first_there', bool(until(lambda: ended(1), 30))); time.sleep(3); check('the_other_is_not', not ended(0)); goto(0, -45, 3); check('second_there', bool(until(lambda: ended(0), 30)))
     report['give_ends'] = [re.findall(r'^JOB (?:result|finished|Smoke load|place).*$', log(s)[m[s]:], re.M)[-3:] for s in (0, 1)]; check('gone_after_the_race', bool(until(lambda: all(carried(s) == had[s] for s in (0, 1)), 40, 2)))
 
