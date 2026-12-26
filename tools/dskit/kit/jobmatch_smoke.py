@@ -557,7 +557,7 @@ def enemies(s):
 
 def camps(s):
     """How alarmed each camp near is in this game (3 and more: alarmed)."""
-    out = subprocess.run(smokelib.PY + [smokelib.win(Path(kitenv.TOOLS) / 'actors.py'), str(run_pid(s))], capture_output=True, text=True, errors='replace', timeout=90).stdout; return [int(p) for p in re.findall(r'^MuleCP .* phase (\d+)', out, re.M)]
+    out = subprocess.run([*kitenv.WINPY, smokelib.win(Path(kitenv.TOOLS) / 'actors.py'), str(run_pid(s))], capture_output=True, text=True, errors='replace', timeout=90).stdout; return [int(p) for p in re.findall(r'^MuleCP .* phase (\d+)', out, re.M)]
 
 
 def stages():
