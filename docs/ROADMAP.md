@@ -41,7 +41,7 @@ Set on 2026-11-16, extended on 2026-11-23, 2026-11-28 and 2026-12-23. OpenStrand
 
 ## Where it stands
 
-As of 2026-12-25, v0.9.0, an alpha:
+As of 2026-12-26, v0.10.0, an alpha:
 
 - **A main server is open to everyone.** **Play online** in the launcher needs no invite. **F11** finds jobs and matches there and asks the others.
 - **The story together.** A group plays one story on its own server, from the launcher's **Host a game**. Bosses, cutscenes, orders and cargo are shared. It has been
