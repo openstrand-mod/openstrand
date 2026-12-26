@@ -121,7 +121,11 @@ namespace mod_runtime {
             note(("HUNTS the one "+name(i->first)+(c?" is over\n":" is gone\n")).c_str());i=h.up.erase(i);}
         for(auto& [player,s]:due)if(!h.up.count(player)&&snap->resource&&now>=h.madeAt+500){
             h.madeAt=now;mod::hunts::Start a;for(size_t i=0;i<3;++i)a.at[i]=s.at[i];
-            const uint64_t e=h.native->make(snap->manager,a);if(e){h.up[player]={e,now};note(("HUNTS shows the one "+name(player)+" (entity "+mod::bosstrap::hexText(e)+")\n").c_str());}
+            const uint64_t e=h.native->make(snap->manager,a);if(e){h.up[player]={e,now};
+                // Held at once: at its first update it would end, as no gazer of this world hunts.
+                const auto first=hunterSnapshot();const auto* c=first?mod::hunts::mine(*first,e):nullptr;if(c)mod::hunts::hold(*sampler,*c,s.at,s.dragged,*h.native);
+                note(("HUNTS shows the one "+name(player)+" (entity "+mod::bosstrap::hexText(e)+(c?")\n":", not in the list yet: "+std::to_string(first?first->crowdCount:-1)+" there)\n")).c_str());
+                if(!c&&first&&config.puppetProbe)for(auto& x:first->crowds)note(("HUNTS in the list: area "+mod::bosstrap::hexText(x.area)+" state "+std::to_string(x.state)+" target "+mod::bosstrap::hexText(x.target)+" class "+(x.classProven?"yes":"no")+" read "+(x.complete?"yes":"no")+"\n").c_str());}
             break;}
         if(config.puppetProbe&&now>=h.saidAt+1000){h.saidAt=now;for(auto& [player,u]:h.up)if(const auto* c=mod::hunts::mine(*snap,u.entity)){std::ostringstream o;o<<std::fixed<<std::setprecision(2)<<"HUNTSHOW "<<name(player)<<": state "<<unsigned(c->state)<<" hands "<<c->members
             <<" tar "<<unsigned(c->tarDoes)<<" radius "<<c->ownTar.radius<<" height "<<c->ownTar.height<<" at "<<c->ownTar.pos[0]<<" "<<c->ownTar.pos[1]<<" "<<c->ownTar.pos[2]<<" grab "<<snap->grab<<" crowds "<<snap->crowdCount<<" tars "<<snap->tarCount<<" own "<<(snap->activeArea?1:0)<<"\n";note(o.str().c_str());}}}
