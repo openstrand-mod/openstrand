@@ -635,7 +635,7 @@ namespace mod_runtime {
             }else{
             if(!onlineApi->plain()||!onlineApi->point(config.onlineServer)){note("ONLINE unavailable: address or body functions not set\n");health.refuse("online_server","cannot connect the game to the group server (the game's online functions differ); shared structures, signs and the map need it",mod::nowMs());onlineApi.reset();return;}
             note(("ONLINE server "+config.onlineServer+"\n").c_str());
-            freeBuildPatch();receivedPatch();serverWorldPatch();structureSocialPatch();}}   // before the game can sign in or load a save: no answer has arrived yet
+            freeBuildPatch();receivedPatch();serverWorldPatch();jobSavesPatch();structureSocialPatch();}}   // before the game can sign in or load a save: no answer has arrived yet
         auto st=onlineApi->state();
         if(onlineResume.tick(st)){
             bool done=onlineApi->resume&&onlineApi->resume();
@@ -652,6 +652,11 @@ namespace mod_runtime {
         auto* sp=&*sampler;
         freeBuild=mod::freebuild::apply(sampler->base,true,[sp](uint64_t at,uint8_t* out,size_t n){return sp->read(at,out,n);},mod::received::nativeCodeWrite());
         note((std::string("FREEBUILD ")+mod::freebuild::label(freeBuild)+"\n").c_str());
+    }
+    void Runtime::jobSavesPatch() {
+        if(!sampler||!config.jobs)return;
+        const auto why=mod::jobsaves::install(*sampler);
+        note(why.empty()?"JOBSAVES on: a job's crates stay out of the saves\n":("JOBSAVES off: "+why+"\n").c_str());
     }
     void Runtime::serverWorldPatch() {
         if(config.serverWorld.empty()||!sampler||serverWorld)return;

@@ -965,6 +965,12 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         for(auto& [id,r]:jobRides){std::array<double,3> at{};
             if(localVehicle.riding&&localVehicle.entity==r.entity)r.at=localVehicle.position;
             else if(sampler->read(r.entity+mod::game::Entity::Position,at.data(),24)&&std::isfinite(at[0]+at[1]+at[2])&&std::hypot(at[0]-r.at[0],at[1]-r.at[1],at[2]-r.at[2])<=50)r.at=at;}}   // (what is not where it was a moment ago is no longer that vehicle)
+    // What a save written now is to leave out (jobsaves.h): what this game made for the run, and the run's crates that others made.
+    void Runtime::jobSavesNow(const std::vector<mod::cargo::Record>& table){
+        std::set<uint32_t> own;for(auto i:jobCargoSet.records())own.insert(i);for(auto i:jobGearSet.records())own.insert(i);
+        std::set<uint64_t> handles;if(jobCargoShared&&caseCore&&caseCore->runKnown())for(auto& [number,c]:caseCore->crates())if(c.slot)handles.insert(c.slot);
+        std::vector<mod::jobsaves::Kept::One> all;for(auto& r:table)if(own.count(r.index)||handles.count(r.slot))all.push_back({r.index,r.slot});
+        mod::jobsaves::kept().now(all);}
     // The loaded run's own cargo: made at its places once the run is under way, followed, and taken away when the run is over. Everybody in the run shares it, by its
     // number (jobcrates.h: which game makes which crate, and what the runner is told: jobCargo). Arms and gear: every game makes its own, which the others never hear of
     // (jobGearSet; the case ledger leaves it out, mod_runtime_cases.cpp).
@@ -982,7 +988,9 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(job&&shared)jobCargoShared=true;   // the case ledger has them for everyone in this run (mod_runtime_cases.cpp)
         if(!job||draft)jobCargo.reset();
         if(!job||draft)jobGiven.on=false;
-        if((!job&&jobCargoSet.idle()&&jobGearSet.idle())||(!inWorldNow()&&!flyEditing))return;
+        if(const auto st=mod::jobsaves::stats();st.saves!=jobSavesSeen){jobSavesSeen=st.saves;if(st.leftOut)note(("JOBSAVES a save was written without "+std::to_string(st.leftOut)+" of the job's crates\n").c_str());}
+        if(!job&&jobCargoSet.idle()&&jobGearSet.idle()){if(mod::jobsaves::kept().size())mod::jobsaves::kept().now({});return;}
+        if(!inWorldNow()&&!flyEditing){jobCargoAway=true;return;}
         const auto anchor=anchorNow();uint64_t manager=0;
         if(!anchor.entity||!cargoManagerSlot||!sampler->read(cargoManagerSlot,&manager,8)||!manager)return;
         if(!cargoCreate||!cargoDelete){if(!jobCargoNoted){jobCargoNoted=true;note("JOBCARGO cargo cannot be made in this game build\n");}return;}
@@ -1003,6 +1011,12 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         std::vector<mod::jobs::Sample::Piece> pieces;auto point=[](const std::array<double,3>& p){return mod::jobs::Point{p[0],p[2],p[1]};};
         std::set<uint32_t> with;for(auto& c:*carried)with.insert(c.index);
         std::vector<mod::cargoset::Seen> seen;for(auto& r:table)seen.push_back({r.index,r.hash,mod::cargo::location(r)==mod::cargo::InWorld,with.count(r.index)>0,r.position});
+        // Back in the world: when a save was loaded meanwhile, it holds none of the run's (jobsaves.h). They are laid out again, and what he began with is given to him again where he is now.
+        if(jobCargoAway){jobCargoAway=false;
+            auto gone=jobCargoSet.loaded(seen);const auto gear2=jobGearSet.loaded(seen);gone.insert(gone.end(),gear2.begin(),gear2.end());
+            if(!gone.empty())note(("JOBCARGO "+std::to_string(gone.size())+" of the job's are not in the save that was loaded: they come again\n").c_str());
+            if(std::any_of(gone.begin(),gone.end(),[](const std::string& id){return id[0]=='+';})){jobGiven=JobGiven();return;}}
+        jobSavesNow(table);
         const auto eye=flyEditing?flycamView.at:anchor.pose.position;
         const auto create=[&](const mod::cargoset::Want& w){mod::puppet::Transform t;t.position=w.at;t.position[2]=jobGround(w.at)+0.3;t.rotation={1,0,0,0,1,0,0,0,1};cargoCreate(w.hash,t);};
         if(!gear.empty()||!jobGearSet.idle()){const auto step=jobGearSet.step(gear,job!=nullptr,seen,eye,now);

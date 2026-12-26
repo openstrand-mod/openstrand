@@ -739,6 +739,32 @@ def give():
     report['give_ends'] = [re.findall(r'^JOB (?:result|finished|Smoke load|place).*$', log(s)[m[s]:], re.M)[-3:] for s in (0, 1)]; check('gone_after_the_race', bool(until(lambda: all(carried(s) == had[s] for s in (0, 1)), 40, 2)))
 
 
+# A save written while a job's crates are on his back and its generator stands there; loaded with the job, and without it.
+JOBS['saves'] = json.loads(json.dumps(JOBS['give'])); JOBS['saves'].update(title='Smoke parcel', objects=[dict(id='g1', asset='generator', at=at(6, 14), yaw=0)])
+
+
+def saves():
+    small = lambda: ({int(h): n for h, n in (runtime.reader(1, 'groupstate.py', 'carry') or {}).items()}).get(SMALL, 0)
+    all_of_it = lambda: sum((runtime.reader(1, 'groupstate.py', 'carry') or {}).values())
+    stands = lambda: sum(math.hypot(p[1] - X - 6, p[2] - Y - 14) < 6 for p in (runtime.reader(1, 'structure_places.py') or {}).get('places', []))
+    def settle(k):   # the game has written it: nothing asked for, and a newer save than before
+        old = lambda: re.search(r'^STORY test: asking for a checkpoint; before: .*? time=(\d+)', log(1)[k:], re.M); new = lambda: re.findall(r'^STORY watch: .*?requests=0 pending_type=255 .*?newest=autosave(\d+) .*?time=(\d+)', log(1)[k:], re.M)[-1:]
+        return until(lambda: old() and new() and int(new()[0][1]) > int(old().group(1)) and new()[0], 60, 2)
+    def load(slot):
+        k = len(log(1)); ds(1, 'cmd', 'puppet.story', 'load', str(400 + slot)); asked = until(lambda: re.search(r'^STORY test: load (?:result|not asked).*$', log(1)[k:], re.M), 20); report.setdefault('saves_load', []).append(asked and asked.group(0)[:120])
+        time.sleep(12); live.require('back_in_the_world', bool(until(lambda: re.findall(r'^STORY watch: porter=(\d) event=(\d)', log(1)[k:], re.M)[-1:] == [('1', '0')], 150, 3))); time.sleep(10); return k
+    had, total, stood = small(), all_of_it(), stands(); m = begin('saves', 'coop'); live.require('given_theirs', bool(until(lambda: re.search(r'^JOBGIVEN 3 of 3 on his back', log(1)[m[1]:], re.M), 40)))
+    report['generator'] = until(lambda: stands() == stood + 1 and stands(), 40, 2); check('the_generator_stands', bool(report['generator'])); check('three_more', small() == had + 3)
+    k = len(log(1)); ds(1, 'cmd', 'puppet.story', 'save', '1'); left = until(lambda: re.search(r'^JOBSAVES a save was written without (\d+) of', log(1)[k:], re.M), 60); check('left_out_of_the_save', bool(left) and left.group(1) == '3')
+    slot = settle(k); live.require('saved', bool(slot)); slot = int(slot[0]); check('still_on_his_back', small() == had + 3)
+    # The job goes on: what the save does not have comes again.
+    k = load(slot); check('they_come_again', bool(until(lambda: re.search(r"^JOBCARGO \d+ of the job's are not in the save", log(1)[k:], re.M) and small() == had + 3, 60, 3))); live.pictures('saves-again'); report['saves_carried'] = [had, small()]
+    # Without the job the save has nothing of it, and all that is his.
+    ds(1, 'cmd', 'puppet.job', 'abandon'); ds(1, 'cmd', 'puppet.job', 'unload'); check('taken_back', bool(until(lambda: small() == had, 40, 2))); load(slot)
+    report['saves_after'] = [had, small(), total, all_of_it(), stood, stands()]; check('no_crate_of_it_in_the_save', small() == had); check('his_own_are_all_there', all_of_it() == total); check('no_generator_in_the_save', stands() == stood); live.pictures('saves-after')
+    ds(0, 'cmd', 'puppet.job', 'abandon')
+
+
 def routes():
     m = begin('routes', 'coop'); live.require('both_walk', bool(until(lambda: len(enemies(0)) == 2, 45, 2))); live.pictures('walkers'); t0 = time.time(); seen = []
     away = lambda r, p: math.hypot(r['position'][0] - X - p[0], r['position'][1] - Y - p[1])
@@ -1370,14 +1396,14 @@ def crews():
     if task == 'errand' and 'Smoke errand' not in known: on_the_server('errand')
     live.require('crews_shelf', bool(until(lambda: 'shelf Crews, ' in shelf(0, 'Crews'), 60, 5))); check('nobody_has_one', 'on Begin a crew' in state(0)); live.pictures('crews-none'); key(0, 'enter')
     ds(0, 'cmd', 'puppet.job', 'find', 'type', 'Nightowls'); time.sleep(1); live.pictures('crews-name'); m = [len(log(s)) for s in (0, 1)]; key(0, 'enter'); live.require('begun_a_crew', told(0, m[0], r'^FINDER crew: 200')); time.sleep(3); live.pictures('crews-mine')
-    mine = view(0)['crews']['mine']; report['crew'] = mine; check('kept_with_its_mark', mine['name'] == 'Nightowls' and mine['mark'] == 'NIG' and mine['leads'] and len(mine['members']) == 1)
+    mine = view(0)['crews']['mine']; report['crew'] = mine; check('kept_with_its_mark', mine['name'] == 'Nightowls' and mine['mark'] == 'NGH' and mine['leads'] and len(mine['members']) == 1)
     # Everybody here is without an account of their own, so "Who is here" is empty (its card asks the same of the server).
     other = [x['id'] for x in view(0)['porters']['here'] if x['id'] != mine['members'][0]['id']]; live.require('sees_the_other', len(other) == 1); m = [len(log(s)) for s in (0, 1)]
     sent = live.http('POST', '/coop/job-crew', {'do': 'invite', 'who': other[0]}, TOKENS[0], 'X-Coop-Job-Token'); report['asked'] = sent; live.require('asked_along', 'mine' in sent); key(0, 'back')
     live.require('told_of_it', told(1, m[1], r'^PORTER .* asks you into the crew Nightowls', 90)); live.pictures('crews-told'); live.require('card_right_now', 'on Nightowls (Join' in shelf(1, 'Right now')); live.pictures('crews-invited'); m = [len(log(s)) for s in (0, 1)]; key(1, 'enter')
     live.require('joined_the_crew', told(1, m[1], r'^FINDER crew: 200')); time.sleep(3); live.pictures('crews-joined'); key(1, 'back')
     # Its mark on both names, and a job done for it.
-    check('both_have_the_mark', bool(until(lambda: [x.get('crew') for x in view(0)['porters']['here']] == ['NIG', 'NIG'], 30, 2))); goto(0, -6, 0, .6, 90); goto(1, 0, 1, .6, 90); time.sleep(50); live.pictures('crews-tag')
+    check('both_have_the_mark', bool(until(lambda: [x.get('crew') for x in view(0)['porters']['here']] == ['NGH', 'NGH'], 30, 2))); goto(0, -6, 0, .6, 90); goto(1, 0, 1, .6, 90); time.sleep(50); live.pictures('crews-tag')
     m = len(log(1)); ds(1, 'cmd', 'puppet.job', 'find', 'press'); ds(1, 'cmd', 'puppet.job', 'find', 'type', task); time.sleep(1); key(1, 'enter'); live.require('crew_fetched', told(1, m, r'^JOB state loaded -> ready', 40)); ds(1, 'cmd', 'puppet.job', 'go')
     live.require('crew_begun', told(1, m, r'^JOB state held -> running', 40)); goto(1, 40, 0); live.require('crew_done', told(1, m, r'^JOB state running -> finished', 40)); check('counts_for_the_crew', bool(until(lambda: view(0)['crews']['mine']['points'] == 10, 20, 2)))
     shelf(0, 'Crews'); report['crew_card'] = state(0); live.pictures('crews-points'); key(0, 'back'); m = len(log(1)); shelf(1, 'Crews'); key(1, 'more'); time.sleep(.5); key(1, 'enter'); check('left_it', told(1, m, r'^FINDER crew: 200') and bool(until(lambda: len(view(0)['crews']['mine']['members']) == 1, 10, 1)))
@@ -1405,7 +1431,8 @@ def passers():
     over(0); over(1); goto(1, 20, 0, .6); time.sleep(2)
     def before_him():
         a = folk(1, who); b = (time.sleep(1), folk(1, who))[1]; l = math.hypot(b[0] - a[0], b[1] - a[1]) or 1; ahead = [(b[i] - a[i]) / l * 5 for i in (0, 1)]
-        stand(1, b[0] + ahead[0] - X, b[1] + ahead[1] - Y); goto(0, b[0] - X + 6, b[1] - Y - 7, .8); time.sleep(3.5)
+        stand(1, b[0] + ahead[0] - X, b[1] + ahead[1] - Y); goto(0, b[0] - X + 6, b[1] - Y - 7, .8); to = [b[i] + ahead[i] for i in (0, 1)]
+        report.setdefault('met_at', []).append(until(lambda: (lambda p: p and math.dist(p[:2], to) < 2.2 and round(math.dist(p[:2], to), 2))(folk(1, who)), 9, .25))   # they come to him at their own pace
     before_him(); live.pictures('passers-meet'); m = [len(log(s)) for s in (0, 1)]
     ds(1, 'pad', 'key J 150'); check('he_talks', bool(until(lambda: re.search(r'^PEOPLE he talks to ' + who, log(1)[m[1]:], re.M), 8))); time.sleep(2.2); live.pictures('passers-talk')
     ds(1, 'pad', 'key ENTER 120', 'wait 2400', 'key ENTER 120', 'wait 2400'); over(1); live.pictures('passers-asked'); ds(1, 'pad', 'key 1 120', 'wait 1500'); over(1)
@@ -1443,7 +1470,7 @@ try:
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
     for part in PARTS:
-        try: dict(sides=sides, crews=crews, level=level, storm=storm, homes=homes, passers=passers, crates=crates, far=far, give=give, stages=stages, routes=routes, limits=limits, match=match, delivery=delivery, online=online, wild=wild, trikes=trikes, giant=giant, boss=boss, tar=tar, night=night, moves=moves, people=people, walkers=walkers, opening=opening, picks=picks, raid=raid, party=party, escort=escort, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
+        try: dict(sides=sides, crews=crews, level=level, storm=storm, homes=homes, passers=passers, crates=crates, far=far, give=give, saves=saves, stages=stages, routes=routes, limits=limits, match=match, delivery=delivery, online=online, wild=wild, trikes=trikes, giant=giant, boss=boss, tar=tar, night=night, moves=moves, people=people, walkers=walkers, opening=opening, picks=picks, raid=raid, party=party, escort=escort, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
         except RuntimeError as e:   # a check this part could not go on without (it counts as failed): the others are run all the same
             report.setdefault('stopped', {})[part] = str(e); live.pictures('stopped-' + part)
         tidy(part in report.get('stopped', {}))

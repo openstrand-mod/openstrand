@@ -38,6 +38,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 
 ### Fixed
 
+- A crate of a job that you carried while the game saved stayed in your save, and was yours after the job. No save has any of a job's crates now. Load a save in the middle of a job, and its crates come again.
 - A crate of a job more than 300 m from whoever had started it was there only once they came nearer. Now it is there as soon as any of you is near it, and once for all of you.
 - Of a job's crates each counts once, whoever brings it: two of you with the same crate bring one, and one counts too when you set it down in the zone or drive it there on a truck or a floating carrier.
 - The finder shows somebody who builds and waits for others before the job of the day.

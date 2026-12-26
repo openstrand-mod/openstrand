@@ -179,7 +179,7 @@ int main(){
      s.here({mod::travel::Here{11,"Far",50}});s.openAt(1,n);CHECK(s.catalogue(o,2,n).cards[0].facts=="Level 10, Courier|MULEs: Raider");
      s.week(mod::jobclient::weekOf(R"({"week":{"left":9,"players":0,"rows":[]}})"));s.openAt(7,n);CHECK(s.catalogue(o,2,n).cards.size()==1&&s.board("the sides",n)=="No sides here");}   // a server without them
     // Crews: begun with a name typed or taken, joined, asked along, answered; what is his to do in one, and what is not.
-    {const auto body=[](const char* mine,const char* invites){return std::string(R"({"crews":{"rows":[{"id":4,"name":"Ghost Riders","mark":"GR","lead":"21","open":true,"players":3,"here":1,"points":90},{"id":5,"name":"Wolves","mark":"WOL","lead":"31","open":false,"players":1,"here":0,"points":0}],"invites":[)")+invites+"]"+mine+"}}";};
+    {const auto body=[](const char* mine,const char* invites){return std::string(R"({"crews":{"rows":[{"id":4,"name":"Ghost Riders","mark":"GR","lead":"21","open":true,"players":3,"here":1,"points":90},{"id":5,"name":"Wolves","mark":"WLV","lead":"31","open":false,"players":1,"here":0,"points":0}],"invites":[)")+invites+"]"+mine+"}}";};
      Finder s(7,"F11");Run o;uint64_t n=5000000;s.openAt(8,n);CHECK(s.catalogue(o,2,n).shelf==7&&s.catalogue(o,2,n).shelves.size()==8&&s.board("the crews",n)=="No crews yet");   // a server without them has no such page
      s.key(Key::PageDown,o,n);CHECK(s.catalogue(o,2,n).shelf==0);
      s.crews(mod::jobclient::crewsOf(body("","")));CHECK(!mod::jobclient::crewsOf("{}")&&s.takeReached().empty()&&s.board("the crews",n)=="1.  Ghost Riders  90|2.  Wolves  0");s.openAt(8,n);
@@ -195,7 +195,7 @@ int main(){
      s.key(Key::Right,o,n);s.key(Key::Right,o,n);a=s.key(Key::Enter,o,n);CHECK(a.crew==R"({"do":"join","id":5})");s.crewed(200,"",n);CHECK(s.catalogue(o,2,n).say.rfind("You asked.",0)==0);n+=SayMs+1;
      s.key(Key::Right,o,n);s.key(Key::More,o,n);c=s.catalogue(o,2,n);CHECK(c.cards.size()==2&&c.cards[0].name=="Report its name");a=s.key(Key::Enter,o,n);CHECK(a.report==R"({"player":"21","why":"words"})");
      // Asked along: told once, first of all things under Right now; no, or yes.
-     const char* const call=R"({"id":5,"name":"Wolves","mark":"WOL","lead":"31","open":false,"players":1,"by":"Bob"})";s.crews(mod::jobclient::crewsOf(body("",call)));auto told=s.takeReached();CHECK(told.size()==1&&told[0].rfind("Bob asks you into the crew Wolves",0)==0);s.crews(mod::jobclient::crewsOf(body("",call)));CHECK(s.takeReached().empty());
+     const char* const call=R"({"id":5,"name":"Wolves","mark":"WLV","lead":"31","open":false,"players":1,"by":"Bob"})";s.crews(mod::jobclient::crewsOf(body("",call)));auto told=s.takeReached();CHECK(told.size()==1&&told[0].rfind("Bob asks you into the crew Wolves",0)==0);s.crews(mod::jobclient::crewsOf(body("",call)));CHECK(s.takeReached().empty());
      n+=SayMs+1;s.openAt(0,n);c=s.catalogue(o,2,n);CHECK(c.cards.size()==1&&c.cards[0].tag=="Asks you"&&c.cards[0].verb=="Join");s.key(Key::More,o,n);c=s.catalogue(o,2,n);CHECK(c.cards[0].name=="No thanks");CHECK(s.key(Key::Enter,o,n).crew==R"({"do":"no","id":5})");
      s.openAt(8,n);c=s.catalogue(o,2,n);CHECK(c.cards.size()==3&&c.cards[0].name=="Wolves"&&c.cards[1].name=="Begin a crew"&&c.cards[2].name=="Ghost Riders");CHECK(s.key(Key::Enter,o,n).crew==R"({"do":"join","id":5})");
      // His own, which he leads: who asks, who belongs to it, whom he asks along; whoever does not lead it is not offered what only a leader does.

@@ -33,6 +33,14 @@ public:
         for(auto& [id,m]:mine_){if(m.lost)continue;if(m.index>=0?uint32_t(m.index)==index:m.want.hash==hash&&!m.before.count(index)&&std::hypot(at[0]-m.want.at[0],at[1]-m.want.at[1])<=MatchMetres)return &m.want;}
         return nullptr;}
     bool has(uint32_t index,uint32_t hash,const std::array<double,3>& at) const {return of(index,hash,at)!=nullptr;}
+    // The records it has, those he took of what comes back among them: none of them is his for good.
+    std::vector<uint32_t> records() const {std::vector<uint32_t> v;for(auto& [id,m]:mine_)if(!m.lost&&m.index>=0)v.push_back(uint32_t(m.index));return v;}
+    // The game has loaded a save, which holds nothing of a run (jobsaves.h): what is gone since is not lost, it is made again at its place. Which those are.
+    std::vector<std::string> loaded(const std::vector<Seen>& seen){std::map<uint32_t,uint32_t> by;for(auto& x:seen)by[x.index]=x.hash;std::vector<std::string> gone;
+        for(auto it=mine_.begin();it!=mine_.end();){auto& m=it->second;const auto x=m.index>=0?by.find(uint32_t(m.index)):by.end();
+            if(m.lost||(x!=by.end()&&x->second==m.want.hash)){++it;continue;}
+            gone.push_back(it->first);it=mine_.erase(it);}
+        return gone;}
     std::set<unsigned> coming() const {std::set<unsigned> n;for(auto& [id,m]:mine_)if(!m.lost&&m.index<0&&m.want.number)n.insert(m.want.number);return n;}   // asked for, and no record yet
 private:
     struct Mine { Want want;uint64_t at=0;int64_t index=-1;bool lost=false,moved=false,taken=false;uint64_t goneAt=0;std::set<uint32_t> before; };   // before: records of its kind that were there already; taken: another one has its place

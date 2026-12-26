@@ -1252,6 +1252,18 @@
    "why": "the one call of the records' save writer (0x2ccec10 / 0x2ddefe0): in the pinned build inside the save wrapper 0x2ccef00, inlined into its caller in the Xbox build"
   },
   {
+   "pinned": "0x2cce9e9",
+   "build": "0x2d6d869",
+   "size": 5,
+   "why": "the call of the cargo records' save writer: in both builds the loop over 0x1e98 records of 0x240 bytes from manager +0x20 (rcx the manager, rdx the stream, r8 the record), between the chunk 0x7e95d943's start with 0x1343efe and the bits of +0x46e0d9 (0x2cce980 / 0x2d6d7f0, called right before the construction records' save writer)"
+  },
+  {
+   "pinned": "0x2ca7140",
+   "build": "0x2d6c480",
+   "size": 1,
+   "why": "the cargo record's save writer: the target of that call"
+  },
+  {
    "pinned": "0x2c362f0",
    "build": "0x2dc1fc4",
    "size": 12,

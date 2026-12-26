@@ -17,7 +17,7 @@ A crew is a group of players that stays together on a server: a name, a mark bef
 | Go to somebody of your crew | Their card under **Crews** |
 | Leave it | Your crew's card, **Del**, **Leave this crew** |
 
-- **The mark** is made from the name: *Ghost Riders* is GR, *Wolves* is WOL. It stands before the name of everyone in the crew, for all to see. No two crews of a server have the same name or the same mark.
+- **The mark** is made from the name: *Ghost Riders* is GR, *Wolves* is WLV. It stands before the name of everyone in the crew, for all to see. No two crews of a server have the same name or the same mark.
 - **Points.** What each of you does since they joined counts for the crew, from Monday to Sunday: a job done is 10 points, a match won 15, a best run that beats somebody 25, a [world event](world-events.md) seen through 40. The cards of the crews are in that order.
 - **Who leads it** decides whether anybody may join or has to ask first, answers those who ask, and can send somebody away. When they leave, whoever has been in the crew longest leads it. When the last one leaves, the crew is gone.
 - You can be in one crew at a time, and for any [side](factions.md): a crew has none.

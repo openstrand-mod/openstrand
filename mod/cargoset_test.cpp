@@ -45,6 +45,12 @@ int main(){
      std::vector<Seen> l{{3,7,true,false,{10,0,99}}};a=g.step(c,true,l,{0,0,100},500);CHECK(a.pieces[0].there&&a.pieces[0].number==1&&g.coming().empty()&&a.make.empty()&&g.of(3,7,{500,0,0})->number==1);
      l[0].at[2]=20;a=g.step(c,true,l,{0,0,100},1000);CHECK(a.remove.empty()&&a.make.empty()&&a.lift.size()==1&&a.lift[0].index==3&&a.lift[0].at==c[0].at);l[0].at[2]=100;a=g.step(c,true,l,{0,0,100},1500);CHECK(a.lift.empty()&&a.pieces[0].there);
      c[1].wait=false;a=g.step(c,true,l,{0,0,100},2000);CHECK(a.make.size()==1&&a.make[0].number==2);c[1].wait=true;l.push_back({4,7,true,false,{20,0,100}});a=g.step(c,true,l,{0,0,100},2500);CHECK(a.pieces[1].there&&a.pieces[1].number==2);}   // asked for before it had to wait
+    // A save is loaded in the middle of a run: it holds none of the run's. What is gone is made again; what is still there, and what was lost before, is as it was.
+    {Set g;const std::vector<Want> w4{{"+1",7,{10,0,0},5,true},{"o1",8,{20,0,0}},{"o2",8,{40,0,0}},{"o3",8,{60,0,0}}};a=g.step(w4,true,{},{10,0,0},0);a=g.step(w4,true,{},{10,0,0},1);
+     std::vector<Seen> l{{3,7,true,false,{10,0,0}},{4,8,true,false,{20,0,0}},{5,8,true,false,{40,0,0}},{6,8,true,false,{60,0,0}}};a=g.step(w4,true,l,{10,0,0},500);CHECK(g.records()==std::vector<uint32_t>({3,4,5,6}));
+     l.pop_back();a=g.step(w4,true,l,{10,0,0},1000);CHECK(a.lost==std::vector<std::string>{"o3"}&&g.records().size()==3&&g.loaded(l).empty());
+     l={{5,8,true,false,{40,0,0}},{4,9,false,true,{0,0,0}}};CHECK(g.loaded(l)==std::vector<std::string>({"+1","o1"})&&g.records()==std::vector<uint32_t>{5});
+     a=g.step(w4,true,l,{10,0,0},1500);CHECK(a.lost.empty()&&a.make.size()==2&&a.make[0].id=="+1"&&a.make[1].id=="o1"&&a.pieces.size()==3);}
     {std::vector<std::array<double,3>> p;for(unsigned i=0;i<40;++i)p.push_back(around({100,50,7},1,i));bool apart=true;
      for(size_t i=0;i<p.size();++i){const double r=std::hypot(p[i][0]-100,p[i][1]-50);apart&=r>1.3&&r<MatchMetres&&p[i][2]==7;for(size_t k=0;k<i;++k)apart&=std::hypot(p[i][0]-p[k][0],p[i][1]-p[k][1])>.85;}
      CHECK(apart&&std::fabs(std::atan2(p[0][0]-100,p[0][1]-50)-1)<1e-6);}

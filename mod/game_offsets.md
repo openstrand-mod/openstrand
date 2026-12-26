@@ -16729,6 +16729,14 @@ Build 13300582, read in the pinned executable, tried live 2026-12-23 with 42 pac
 - **The Xbox app's build** has the same list and record layout, read in its executable: the adder `0x35f0d10` writes kind, marker and handle at the same places, the sort (`0x35eff70`) puts kind 0 last, and the
   drawing loop leaves it out (`0x35f905d`). Not tried live there.
 
+## A job's crates and the save
+
+`0x2cce980(manager, stream)` writes the cargo: chunk `0x7e95d943`, the version `0x1343efe`, then all 0x1e98 records of 0x240 bytes
+from manager `+0x20` with one call each, `0x2cce9e9` of `0x2ca7140(manager, stream, record)`. Free records are written like the others;
+nothing says which place a record has but its turn. The loader `0x2c9b1d0` reads them back in the same order (`0x2c993f0`) and
+takes one for used when its place byte `+0x21` is not 0. So a record is left out of a save by giving the writer a free one in its
+place (`mod/jobsaves.h`). In the Xbox app's build: `0x2d6d7f0`, the call `0x2d6d869`, the writer `0x2d6c480`, the same arguments.
+
 ## What a player sees again and again
 
 Build 13300582 (`mod/flow.h`; live 2026-12-23, `dskit probe veteran`).

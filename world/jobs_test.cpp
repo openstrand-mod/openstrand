@@ -763,7 +763,7 @@ static void crews(){
     CHECK(ask(a,"make",{{"name","Another"}}).status==403&&ask(b,"make",{{"name","ghost riders"}}).status==403);
     // A mark is taken once; a single word gives its first three letters.
     CHECK(ask(b,"make",{{"name","Green Rabbits"}}).status==200&&mine(b).get("mark").string()=="GR2"&&ask(b,"leave").status==200&&mine(b).isNull()&&list(b).get("rows").items().size()==1);
-    s.now+=61000;CHECK(ask(b,"make",{{"name","Wolves"}}).status==200&&mine(b).get("mark").string()=="WOL"&&ask(b,"leave").status==200&&ask(b,"make",{{"name","Again"}}).status==429);
+    s.now+=61000;CHECK(ask(b,"make",{{"name","Wolves"}}).status==200&&mine(b).get("mark").string()=="WLV"&&ask(b,"leave").status==200&&ask(b,"make",{{"name","Again"}}).status==429);
     // An open one is joined at once, a closed one has to be asked; only who leads it answers, and only they are told who asks.
     CHECK(ask(b,"join",{{"id",id}}).status==200&&mine(b).get("members").items().size()==2&&!mine(b).get("leads").boolean()&&ask(b,"closed").status==403&&ask(a,"closed").status==200&&!mine(b).get("open").boolean());
     CHECK(ask(c,"join",{{"id",id}}).status==200&&mine(c).isNull()&&list(c).get("rows").items()[0].get("asked").boolean()&&mine(a).get("asks").items().size()==1&&mine(b).get("asks").items().empty()&&ask(b,"take",{{"who","13"}}).status==403);
@@ -786,6 +786,8 @@ static void crews(){
     // A file somebody spoiled costs that crew, not the others.
     auto v=json::parse(R"({"next":1,"all":[{"id":3,"name":"One","mark":"ONE","leader":"x","members":[{"account":"ann","name":"Ann","since":5,"id":"11"}]},{"id":3,"name":"Two","mark":"TWO","members":[{"account":"bob","name":"Bob"}]},{"id":4,"name":"Three","mark":"THR","members":[]}]})");
     world::Crews k;CHECK(k.load(v)==2&&k.all().size()==1&&k.of("ann")->leader=="ann"&&k.make("bob",12,"Bob","Four Five",9).empty()&&k.of("bob")->id==4&&k.of("bob")->mark=="FF");
+    {world::Crews c;const auto mark=[&](const char* who,const char* name){return c.make(who,1,who,name,9).empty()?c.of(who)->mark:std::string("none");};   // no word of its own by chance
+     CHECK(mark("a","Nightowls")=="NGH"&&mark("b","Kind King Kong")=="KND"&&mark("c","Silent Storm")=="SLN"&&mark("d","Aeio")=="AEI"&&mark("e","\xe3\x82\xa2\xe3\x82\xa4\xe3\x82\xa6\xe3\x82\xa8")=="\xe3\x82\xa2\xe3\x82\xa4\xe3\x82\xa6");}
 }
 int main(){
     worldEvents();serverEvents();underWay();

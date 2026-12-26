@@ -178,6 +178,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "lamps.h"
 #include "motion.h"
 #include "serverworld.h"
+#include "jobsaves.h"
 #include "livebuild.h"
 #include "groupsigns.h"
 #include "ziplines.h"

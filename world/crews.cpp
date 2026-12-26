@@ -6,16 +6,21 @@ namespace world {
 using json::Value;
 const Crews::Crew* Crews::of(const std::string& who) const {const auto i=in_.find(who);return i==in_.end()?nullptr:&crews_.at(i->second);}
 Crews::Crew* Crews::mine(const std::string& who){const auto i=in_.find(who);return i==in_.end()?nullptr:&crews_.at(i->second);}
-// The mark: the first letters of its words ("Ghost Riders" is GR), of a single word its first three; when another crew has that one, a number behind it.
+// The mark: the first letters of its words ("Ghost Riders" is GR), of a single word its first and the two that sound after it ("Wolves" is WLV: three letters
+// with a vowel among them would spell a word of their own, now and then one nobody wants on their name); when another crew has that one, a number behind it.
 std::string Crews::markFor(const std::string& name) const {
     const auto up=[](std::string s){for(auto& c:s)if(c>='a'&&c<='z')c=char(c-32);return s;};
     std::vector<std::string> words(1);for(size_t i=0;i<name.size();){const auto c=unicode::next(name,i);
         const bool letter=c>=128?c!=0x3000:(c>='0'&&c<='9')||(c>='a'&&c<='z')||(c>='A'&&c<='Z');
         if(letter)unicode::append(words.back(),c);else if(!words.back().empty()&&c!='\'')words.emplace_back();}
     if(words.back().empty()&&words.size()>1)words.pop_back();
-    std::string m;if(words.size()>1)for(size_t i=0;i<words.size()&&i<4;++i)m+=unicode::first(words[i],1);else m=unicode::first(words[0],3);
+    const auto sounds=[&](const std::string& w){const auto u=up(w);std::string s=unicode::first(u,1);size_t n=1;
+        for(size_t i=s.size();i<u.size()&&n<3;){const size_t from=i;const auto c=unicode::next(u,i);if(c<128&&std::string("AEIOU").find(char(c))!=std::string::npos)continue;s+=u.substr(from,i-from);++n;}
+        return n<2?unicode::first(u,3):s;};
+    std::string m;if(words.size()>1)for(size_t i=0;i<words.size()&&i<4;++i)m+=up(unicode::first(words[i],1));else m=sounds(words[0]);
+    for(const char* no:{"KKK","SS","FAG","ASS","CUM","KYS","NIG","TIT","WTF"})if(m==no)m=sounds(words[0]);
     if(m.empty())m="C";
-    m=up(m);const auto taken=[&](const std::string& t){return std::any_of(crews_.begin(),crews_.end(),[&](const auto& c){return c.second.mark==t;});};
+    const auto taken=[&](const std::string& t){return std::any_of(crews_.begin(),crews_.end(),[&](const auto& c){return c.second.mark==t;});};
     if(!taken(m))return m;
     for(int n=2;;++n)if(const auto t=m+std::to_string(n);!taken(t))return t;}
 std::string Crews::make(const std::string& who,uint64_t relay,const std::string& name,const std::string& crew,int64_t now){
