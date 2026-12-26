@@ -58,6 +58,7 @@ storm     a world event: a job that grows is on the server's timetable (job_even
           as large as two make it, and both have the points of one.
 level     the porter level: F11, Porters begins with one's own; six deliveries told to the server make it level 2, which is told once and stands on the card and on the name tag.
 sides     a side joined at its card, points for it, a job that opens after another one: told, and offered next.
+crewhome  a home its maker opens to the crew: the other changes it, and its maker brings back what was there (places.md).
 crews     a crew (docs/reference/features/crews.md): s0 begins one with a name typed, asks s1 along from their card; s1 is told, joins under Right now; its mark is on both names, a job done counts for it.
 lab       a part from a file of one's own (JOBMATCH_LAB=FILE), run each time the file changes until it sets `over = True`; JOBMATCH_AS=PARTS: set up as for these.
 teams     three copies, two sides: a mate's points count for both, two mates in the zone score once, the other side stops them,
@@ -241,8 +242,8 @@ TOKENS = {}                                           # slot: the job token of i
 
 def configure(c, slot):
     c.update(jobs=True, job_actions='boss', virtual_pad=True, puppet_probe=True)
-    if {'people', 'opening', 'walkers', 'homes', 'passers', 'sides', 'crews'} & AS: c.update(overlay=True, passenger_key=0x4a, job_tour=True)
-    if PLAYER or {'shoot', 'online', 'opening', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'party', 'rope', 'editor', 'escort', 'crates', 'storm', 'level', 'homes', 'passers', 'sides', 'crews'} & AS:   # the server listens by now: a job token for this copy's account, as hostile_smoke (the rules of the server come with it)
+    if {'people', 'opening', 'walkers', 'homes', 'crewhome', 'passers', 'sides', 'crews'} & AS: c.update(overlay=True, passenger_key=0x4a, job_tour=True)
+    if PLAYER or {'shoot', 'online', 'opening', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'party', 'rope', 'editor', 'escort', 'crates', 'storm', 'level', 'homes', 'crewhome', 'passers', 'sides', 'crews'} & AS:   # the server listens by now: a job token for this copy's account, as hostile_smoke (the rules of the server come with it)
         c.update(hostile=True)
         token = live.http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}, header='X-Coop-Job-Token').get('token', '')
         check(f'job_token_s{slot}', bool(token)); TOKENS[slot] = token
@@ -250,8 +251,8 @@ def configure(c, slot):
     if {'wild', 'trikes', 'giant', 'boss', 'tar', 'arms', 'powers', 'starters'} & AS: c.update(passenger_key=0x4a, others_vehicles=True, rider_pose=True, job_arena_bosses=True)   # as the launcher sets them for whoever may play jobs with bosses
     if 'shoot' in AS: c.update(hostile=True, hostile_damage='job', overlay=True)   # (as for whoever joins a server that has it: what the job says)
     if 'powers' in AS: c.update(powers=True)   # (the launcher writes it for whoever joins a server with that rule)
-    if {'publish', 'trial', 'change', 'together', 'best', 'homes', 'passers', 'sides', 'crews'} & AS: c.update(strandbox=True)
-    if {'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'crates', 'storm', 'homes', 'passers', 'sides', 'crews'} & AS: c.update(job_finder=True, hostile_key=0x55)
+    if {'publish', 'trial', 'change', 'together', 'best', 'homes', 'crewhome', 'passers', 'sides', 'crews'} & AS: c.update(strandbox=True)
+    if {'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'crates', 'storm', 'homes', 'crewhome', 'passers', 'sides', 'crews'} & AS: c.update(job_finder=True, hostile_key=0x55)
 
 
 def write_jobs():
@@ -1444,6 +1445,27 @@ def sides():
     goto(1, 0, 0); time.sleep(4); m = len(log(1)); enter(1); check('and_it_can_be_played', bool(until(lambda: re.search(r'^JOB state loaded -> ready', log(1)[m:], re.M), 60))); ds(1, 'cmd', 'puppet.job', 'unload'); goto(0, -6, 0, .6, 90); goto(1, 0, 1, .6, 90); time.sleep(12); live.pictures('sides-tag')
 
 
+def crewhome():
+    """A home its maker opens to the crew: the other changes it in the Strandbox, both see it, and its maker brings back what was there."""
+    until(lambda: all('HOMES this server keeps' in log(s) for s in (0, 1)), 60, 2); goto(0, 6, 2); goto(1, 8, -4); time.sleep(6); m = [len(log(s)) for s in (0, 1)]; key = lambda s, *ks: [ds(s, 'cmd', 'puppet.job', 'find', 'key', k) for k in ks]
+    said = lambda rx, seconds, s, at0=0: bool(until(lambda: re.search(rx, log(s)[max(m[s], at0):], re.M), seconds)); marks = lambda: [len(log(s)) for s in (0, 1)]; ask = lambda s, call, **body: live.http('POST', '/coop/' + call, body, TOKENS[s], 'X-Coop-Job-Token')
+    made = ask(0, 'job-crew', do='make', name='Homebuilders'); report['crewhome_crew'] = made; mine = live.http('GET', '/coop/jobs', None, TOKENS[0], 'X-Coop-Job-Token')['crews']['mine']; ask(1, 'job-crew', do='join', id=mine['id'])
+    place = ask(0, 'place-put', job=JOBS['home']); report['crewhome_place'] = place.get('id'); live.require('crewhome_stands', bool(both(r'^HOMES 1 of 1 here, [5-9] things', 60, m)))
+    card = lambda s, words: until(lambda: words in shelf(s, 'Homes'), 45, 4)
+    live.require('crewhome_card', bool(card(0, 'on Smoke home ('))); key(0, 'more', 'right'); report['crewhome_choices'] = state(0); live.pictures('crewhome-open'); key(0, 'enter'); live.require('opened_to_them', said(r'^HOMES Your crew may build on it now', 15, 0)); key(0, 'back')
+    who = lambda s: [p for p in live.http('GET', '/coop/places', None, TOKENS[s], 'X-Coop-Job-Token')['places'] if p['id'] == place['id']][0]; check('the_other_may', who(1).get('may') is True and not who(1)['mine'])
+    # The other builds on.
+    time.sleep(25); k = marks(); live.require('crewhome_other_card', bool(card(1, 'on Smoke home ('))); report['crewhome_text'] = state(1); live.pictures('crewhome-card'); key(1, 'more', 'enter'); live.require('opened_by_the_other', said(r'^STRANDBOX flying', 30, 1, k[1])); time.sleep(7)
+    ds(1, 'cmd', 'puppet.job', 'edit', 'put', 'scenery:mnmd_tent_p017', f'{X - 30:g}', f'{Z - 1:g}', f'{Y + 4:g}', '90'); time.sleep(1); ds(1, 'cmd', 'puppet.job', 'edit', 'sel', 'none'); ds(1, 'pad', 'key P 120', 'wait 800', *(['press RIGHT 120', 'wait 250'] * 3)); over(1); time.sleep(1); live.pictures('crewhome-shelf'); ds(1, 'pad', 'press A 150', 'wait 800')
+    live.require('sent_by_the_other', said(r'^HOMES sends Smoke home, 6 things, 0 left out, in the place of p\d+$', 15, 1, k[1])); check('its_maker_sees_it', said(r'^HOMES 1 of 1 here, [6-9] things', 50, 0, k[0])); ds(1, 'pad', 'key F6 200', 'wait 3000'); over(1); ds(1, 'cmd', 'puppet.job', 'edit', 'close'); now = who(0); check('says_who_did', bool(now.get('last')) and now['mine'])
+    # And back.
+    k = marks(); live.require('crewhome_card_again', bool(card(0, 'on Smoke home ('))); live.pictures('crewhome-last'); key(0, 'more', 'right'); report['crewhome_back'] = state(0); live.pictures('crewhome-back'); key(0, 'enter'); check('as_it_was', said(r'^HOMES It stands there as you left it', 15, 0, k[0]) and len(live.http('GET', '/coop/place?id=' + place['id'])['job']['objects']) == 5)
+    check('back_in_both', bool(both(r'^HOMES 1 of 1 here, 5 things', 50, k))); report['crewhome'] = [re.findall(r'^(?:HOMES|FINDER) .*$', log(s)[m[s]:], re.M)[-24:] for s in (0, 1)]
+    for s in (0, 1):
+        if state(s).startswith('open'): key(s, 'back')
+    ask(0, 'place-remove', id=place['id']); [ask(s, 'job-crew', do='leave') for s in (1, 0)]
+
+
 def crews():
     """A crew begun, joined and worked for (docs/reference/features/crews.md)."""
     until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2); goto(0, 0, 0); goto(1, 5, 4, yaw=210); time.sleep(6); key = lambda s, k: ds(s, 'cmd', 'puppet.job', 'find', 'key', k)
@@ -1543,7 +1565,7 @@ def tidy(stopped):
 
 try:
     on = lambda rule, *parts: ('--policy-set', rule) if set(parts) & AS else ()
-    live.setup(configure, (*on('job_actions=enemies', 'limits'), *on('open_play=on', 'limits'), *on('hostile=on', 'shoot', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'level', 'storm', 'homes', 'passers', 'sides', 'crews', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best', 'crates'), *on('job_events=2', 'events'), *on('job_events=4', 'storm'), *on('powers=on', 'powers')), before_launch=write_jobs)
+    live.setup(configure, (*on('job_actions=enemies', 'limits'), *on('open_play=on', 'limits'), *on('hostile=on', 'shoot', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'level', 'storm', 'homes', 'crewhome', 'passers', 'sides', 'crews', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best', 'crates'), *on('job_events=2', 'events'), *on('job_events=4', 'storm'), *on('powers=on', 'powers')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
     for part in PARTS:
