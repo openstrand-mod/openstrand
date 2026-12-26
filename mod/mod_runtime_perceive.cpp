@@ -4,6 +4,7 @@
 #include "jobclient.h"
 #include "poles.h"
 #include "muleengage.h"
+#include "muletold.h"
 #include "mule_goal.h"
 #include "runtime_spawnreg.h"
 
@@ -29,7 +30,7 @@ namespace mod_runtime {
         if(st.hooked){try{pc::hook::uninstall();}catch(...){}st.hooked=false;st.sensorHooked=false;}
         if(st.sensor)st.sensor->clear();
         st.sensor.reset();st.stim.reset();st.bound=false;
-        if(st.polesIn){mod::poles::uninstall();st.polesIn=false;}st.calm.clear();st.own.clear();}
+        if(st.polesIn){mod::poles::uninstall();st.polesIn=false;}if(st.toldIn){mod::muletold::uninstall();st.toldIn=false;}st.calm.clear();st.own.clear();st.stays.clear();st.knew.clear();}
     bool Runtime::calmRun()const{
         const auto* run=jobGlue?jobGlue->runner():nullptr;
         return run&&run->state()==mod::jobs::State::Running&&run->job().calm;}
@@ -38,12 +39,19 @@ namespace mod_runtime {
     void Runtime::settle(){
         auto& st=*perceive;const auto anchor=anchorNow();if(!anchor.pose.available||!inWorldNow())return;
         if(!st.settleTried){st.settleTried=true;
-            try{st.campSettle=censusWriter(mod::enemies::nativeSettle(*sampler));st.forget=mod::muleengage::native(*sampler).calm;}
+            try{st.campSettle=censusWriter(mod::enemies::nativeSettle(*sampler));const auto api=mod::muleengage::native(*sampler);st.forget=api.calm;st.drop=api.drop;}
             catch(const std::exception& e){note(("CALM an alarm that is on already stays: "+std::string(e.what())+"\n").c_str());}}
-        if(!st.campSettle||!st.forget)return;
         const auto me=mod::puppet::transform(anchor.pose).position;std::vector<pc::Bystander> near;
         for(const auto& o:othersShown)if(o.connected){const auto& q=o.render.state.position;near.push_back({std::hypot(q[0]-me[0],q[2]-me[1]),(o.render.state.flags&ds::Calm)!=0});}
-        if(!pc::maySettle(near))return;
+        if(!pc::maySettle(near)){if(st.toldIn)mod::muletold::hold({});return;}   // somebody near is to be noticed: what they are told may be about the player they look for
+        const auto mules=censusNow().mules(*sampler);std::unordered_set<uint64_t> alone;std::vector<std::pair<const mod::enemies::Mule*,uint64_t>> after;
+        for(const auto& m:mules){
+            const double away=std::hypot(m.position[0]-me[0],m.position[1]-me[1]);if(away>pc::BystanderM)continue;
+            uint64_t n=0;const auto ops=aiOps(m.address);if(!ops.ai||(ops.state&&*ops.state!=mod::mulegoal::AiRunning)||!sampler->read(ops.ai+AiNoticeStore,&n,8)||!n||st.own.count(n))continue;   // asleep: another game runs it; a job's own: it is after him
+            alone.insert(n);
+            uint32_t phase=0;if(away<=pc::SettleM&&sampler->read(m.address+mod::muleengage::ActorPhase,&phase,4)&&phase>=mod::enemies::AlarmedFrom&&phase<=mod::enemies::AlertPhase)after.push_back({&m,ops.ai});}
+        if(st.toldIn)mod::muletold::hold(alone);   // before their store is emptied: nothing comes back into it
+        if(!st.campSettle||!st.forget||!st.drop)return;
         for(const auto& c:censusNow().camps(*sampler)){
             uint8_t flags=0;if(!sampler->read(c.address+mod::enemies::CampFlags,&flags,1))flags=0;
             if(!mod::enemies::upset(c.phase,flags)){st.stays.erase(c.address);continue;}   // a camp that is always wary rests in caution
@@ -53,11 +61,12 @@ namespace mod_runtime {
             if(++stay.calls<SettleCalls)continue;
             uint32_t wanted=0;const bool read=sampler->read(c.address+mod::enemies::CampWantedPhase,&wanted,4);char id[33]={};for(size_t i=0;i<c.uuid.size();++i)std::snprintf(id+2*i,3,"%02x",c.uuid[i]);
             note(("CALM a camp stays in phase "+std::to_string(c.phase)+" (wanted "+(read?std::to_string(wanted):std::string("?"))+") after "+std::to_string(SettleCalls)+" calls: "+id+"\n").c_str());}
-        for(const auto& m:censusNow().mules(*sampler)){
-            if(std::hypot(m.position[0]-me[0],m.position[1]-me[1])>pc::SettleM)continue;
-            uint32_t phase=0;uint64_t n=0;if(!sampler->read(m.address+mod::muleengage::ActorPhase,&phase,4)||phase<mod::enemies::AlarmedFrom||phase>mod::enemies::AlertPhase)continue;
-            const auto ops=aiOps(m.address);if(!ops.ai||(ops.state&&*ops.state!=mod::mulegoal::AiRunning)||!sampler->read(ops.ai+AiNoticeStore,&n,8)||!n||st.own.count(n))continue;   // asleep: another game runs it; a job's own: it is after him
-            if(st.forget(ops.ai,m.address).empty())++st.forgot;}}
+        for(const auto& [m,ai]:after){
+            uint32_t phase=0;uint64_t n=0;if(!sampler->read(m->address+mod::muleengage::ActorPhase,&phase,4)||!sampler->read(ai+AiNoticeStore,&n,8))continue;
+            std::string what;for(const auto& k:mod::muleengage::known(*sampler,n)){char t[64];std::snprintf(t,sizeof t," %02x:%x@%.0f",k.kind,k.actor,std::hypot(k.at[0]-me[0],k.at[1]-me[1]));what+=t;}
+            if(auto& was=st.knew[m->address];was!=what){was=what;note(("CALM a MULE in phase "+std::to_string(phase)+" "+std::to_string(int(std::hypot(m->position[0]-me[0],m->position[1]-me[1])))+" m away knows"+(what.empty()?" nothing":what)+"\n").c_str());}
+            for(uint8_t k:mod::muletold::HeldKinds)st.drop(ai,k);
+            if(st.forget(ai,m->address).empty())++st.forgot;}}
     // The players the enemies of the world leave alone: this porter while his job says so, and every other who says it of himself (ds::Calm).
     // The job's own enemies, the ones the mod made here, notice everybody. Nobody left alone: the sensor and the poles do as the game does.
     void Runtime::leaveAlone(uint64_t now){
@@ -67,6 +76,10 @@ namespace mod_runtime {
         if(mine&&!st.polesTried&&sampler){st.polesTried=true;
             try{mod::poles::install(*sampler);st.polesIn=true;}
             catch(const std::exception& e){note(("CALM the scan poles still tell their camp: "+std::string(e.what())+"\n").c_str());}}
+        if(mine&&!st.toldTried&&sampler){st.toldTried=true;
+            try{mod::muletold::install(*sampler);st.toldIn=true;}
+            catch(const std::exception& e){note(("CALM the MULEs are still told of the porter by their camp: "+std::string(e.what())+"\n").c_str());}}
+        if(st.toldIn&&!mine)mod::muletold::hold({});
         if(st.polesIn)mod::poles::quiet(mine);   // the poles find this porter only
         if(!calm.empty()&&(now>=st.ownAt+OwnMs||calm!=st.calm)){st.ownAt=now;st.own.clear();
             auto add=[&](uint64_t actor){uint64_t n=0;if(const auto ops=aiOps(actor);ops.ai&&sampler&&sampler->read(ops.ai+AiNoticeStore,&n,8)&&n)st.own.insert(n);};
@@ -75,9 +88,11 @@ namespace mod_runtime {
         if(st.sensor)st.sensor->leaveAlone(calm,st.own);
         if(mine&&sampler&&now>=st.settleAt+500){st.settleAt=now;settle();}
         const uint64_t left=st.sensor?st.sensor->counters().leftAlone:0;
-        if(calm!=st.calm||(left+st.settled+st.forgot!=st.leftNoted&&now>=st.calmNoteAt+10000)){st.calmNoteAt=now;st.leftNoted=left+st.settled+st.forgot;const auto p=mod::poles::counts();
+        if(calm!=st.calm||(left+st.settled+st.forgot!=st.leftNoted&&now>=st.calmNoteAt+10000)){st.calmNoteAt=now;st.leftNoted=left+st.settled+st.forgot;const auto p=mod::poles::counts();const auto t=mod::muletold::counts();
+            std::string kinds;for(size_t k=0;k<t.kinds.size();++k)if(t.kinds[k]){char b[40];std::snprintf(b,sizeof b," %02x:%llu",unsigned(k),static_cast<unsigned long long>(t.kinds[k]));kinds+=b;}
             note(("CALM players left alone "+std::to_string(calm.size())+(mine?" (this one too)":"")+", enemies of jobs "+std::to_string(st.own.size())+", looks that found nobody "+std::to_string(left)
-                +", alarms taken back "+std::to_string(st.settled)+" of camps, "+std::to_string(st.forgot)+" of MULEs, pole alarms "+std::to_string(p.calls)+" held "+std::to_string(p.held)+(st.sensorHooked?"":", no sensor: "+st.why)+"\n").c_str());}
+                +", alarms taken back "+std::to_string(st.settled)+" of camps, "+std::to_string(st.forgot)+" of MULEs, pole alarms "+std::to_string(p.calls)+" held "+std::to_string(p.held)+", notices "+std::to_string(t.calls)+" held "+std::to_string(t.held)+kinds+(st.sensorHooked?"":", no sensor: "+st.why)+"\n").c_str());}
+        if(!mine){st.stays.clear();st.knew.clear();}
         st.calm=std::move(calm);}
     void Runtime::tickPerceive(uint64_t now){
         auto& st=*perceive;

@@ -207,6 +207,22 @@ size_t removeKind(const discovery::Sampler& s,uint64_t store,uint8_t kind,const 
 #endif
         w.drop(store+NoticeLists,id);++removed;}
     return removed;}
+std::vector<Known> known(const discovery::Sampler& s,uint64_t store,size_t max){
+    std::vector<Known> out;int32_t lists=0;uint64_t first=0;
+    if(!pointerLike(store)||!s.read(store+NoticeLists+ListCount,&lists,4)||!s.read(store+NoticeLists+ListItems,&first,8)||lists<=0||lists>MaxLists||!pointerLike(first))return out;
+    for(int32_t l=0;l<lists;++l){
+        int32_t count=0;uint64_t at=0;
+        if(!s.read(first+ListBytes*uint64_t(l),&count,4)||!s.read(first+ListBytes*uint64_t(l)+8,&at,8)||count<=0||count>MaxKindNotices||!pointerLike(at))continue;
+        for(int32_t i=0;i<count&&out.size()<max;++i,at+=NoticeBytes){
+            uint8_t flags=0;Known k;double p[3]={};
+#ifndef MUTANT_MULEENGAGE_KNOWN_ACTIVE
+            if(!s.read(at+NoticeFlags,&flags,1)||!(flags&1))continue;
+#else
+            (void)flags;
+#endif
+            if(!s.read(at+NoticeKind,&k.kind,1)||!s.read(at+NoticeActor,&k.actor,4)||!s.read(at+NoticePlace,p,sizeof p))continue;
+            k.at={p[0],p[1],p[2]};out.push_back(k);}}
+    return out;}
 std::string check(const discovery::Sampler& s){
     static const codepins::Table addPin={{"AddNotice",AddNotice,{0x48,0x89,0x5c,0x24,0x18,0x56,0x57,0x41,0x56,0x48,0x83,0xec,0x60},
         {{"xbox",{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x60,0x48,0x8b,0xda}}}}};
@@ -256,6 +272,9 @@ Api bind(const discovery::Sampler& s,const Calls& calls){
             c.poke(actor+ActorPhase,&phase,4);c.poke(actor+ActorPhaseTimer,&timer,4);c.poke(actor+ActorTarget,&target,4);}
 #endif
         return "";};
+    a.drop=[store,c](uint64_t ai,uint8_t kind)->std::string{
+        const uint64_t n=store(ai);if(!n)return "the AI has no notice store of the pinned class";
+        c.remove(n,kind);return "";};
     return a;}
 Api native(const discovery::Sampler& s){
 #ifndef _WIN32

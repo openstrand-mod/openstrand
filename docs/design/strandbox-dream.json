@@ -148,11 +148,11 @@
   }
  ],
  "summary": {
-  "Live-proven": 185,
+  "Live-proven": 186,
   "Built not live": 13,
   "Designed": 9,
   "Not started": 5,
-  "Needs research": 24
+  "Needs research": 23
  },
  "items": [
   {
@@ -4339,8 +4339,8 @@
    "id": "SB-WORLD-009",
    "area": "Weather, time and BT areas",
    "behaviour": "The world's own enemies near the job are kept away or calmed during a run.",
-   "status": "Needs research",
-   "evidence": "not designed; camps and MULE camps are read (group_enemies)",
+   "status": "Live-proven",
+   "evidence": "docs/VERIFICATION.md#undisturbed: with the rule a camp's MULEs stay calm beside the player, without it all of them fight",
    "value": 2,
    "size": "L",
    "deps": [],

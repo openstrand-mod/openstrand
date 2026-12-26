@@ -23,6 +23,22 @@ yet; each hypothesis below names the check that decides it. Follows "Where a MUL
   own stimulus (`AIVisualStimulusComponent` post-update `0x242f340`) lasts for ever and is removed by `0x254ce00`. A
   stimulus made by the export with a finite Duration expires by itself.
 
+## Every way a notice gets into the store
+
+Emptying the player channel does not keep a MULE from knowing where the porter is. Seen live with the channel empty: a camp in alarm whose
+MULEs all held `0x55` PlayerLastKnown, `0x54` CPOrder, `0x5a` and `0x5d` InCombat with the same place, up to 140 m away, and at times a
+`0x01` PlayerVisual too. Removing them does not last either: the game puts them back within half a second.
+
+- All of it ends in `0x2ea0370(store+0x568, notice)`, the insert; three callers: `ProcessSensorResults` (its last block, a PlayerVisual at
+  `N+0x6a0` when the byte `N+0x736` is set, which the planner's `DSAIHTNPrimitiveTaskNotice` does), the visual path `0x2e96720` and the
+  store's create slot `0x2e8f050`, which `AddNotice` (`0x2ea05a0`) calls. Every caller takes 0 as "nothing added". `AddNotice` itself only
+  renews a notice that is there already.
+- `DSMuleNoPerceptionKnowledgeComponent` sends its own MULE the message `MsgDSSetKnowledge` with kind 1 and the porter's place when bit 3 of
+  the actor's `+0xea4` is set; it adds InCombat for as long as the actor's phase (`+0x110`) is 5, and empties a queue of notices
+  (`+0x58`/`+0x60`) into the store (`0x2b2ac20`).
+- `0x59` and `0x5a` have no name in `EDSKnowledgeType`.
+- A camp's phase is the highest among its members (`0x2b60cc0`), so a camp calms down when they do.
+
 ## Hypotheses and their checks
 
 | | Claim | Instrument | Proves | Disproves |

@@ -54,7 +54,7 @@ SRC += earlyfinish.cpp
 SRC += animpose.cpp charfit.cpp charpose.cpp
 SRC += mod_runtime_storystate.cpp
 SRC += btprobe.cpp
-SRC += corpse.cpp poles.cpp baggagegate.cpp throwrules.cpp throwprops.cpp throwsend.cpp warshell.cpp mod_runtime_throwsend.cpp mod_runtime_warshells.cpp
+SRC += corpse.cpp poles.cpp muletold.cpp baggagegate.cpp throwrules.cpp throwprops.cpp throwsend.cpp warshell.cpp mod_runtime_throwsend.cpp mod_runtime_warshells.cpp
 SRC += worldlab.cpp mod_runtime_worldlab.cpp crystals.cpp
 SRC += labverbs.cpp mod_runtime_lab.cpp
 SRC += worldgen.cpp
@@ -1431,6 +1431,16 @@ poles-test: build/poles-test
 	python3 -B mutants.py --sources "$(POLES_SRC)" --prefix build/mutant-poles- $(POLES_MUTANTS) && echo KILLED $(words $(POLES_MUTANTS)) scan pole mutant
 .PHONY: poles-test
 test: poles-test
+# What the MULEs of the world come to know of a player they leave alone (muletold.h): the held notices, the pins and the detour's bytes.
+MULETOLD_SRC = muletold_test.cpp muletold.cpp codepatch.cpp hotload.cpp discovery.cpp
+MULETOLD_MUTANTS = MULETOLD_ONE_ENTRY MULETOLD_BACK MULETOLD_ANY_KIND MULETOLD_EVERY_STORE
+build/muletold-test: $(MULETOLD_SRC) muletold.h codepatch.h codepatch_fake.h codepins.h discovery.h fakexbox.h hotload.h wrapguard.h | build
+	$(CXX) $(FLAGS) $(MULETOLD_SRC) -o $@
+muletold-test: build/muletold-test
+	./build/muletold-test
+	python3 -B mutants.py --sources "$(MULETOLD_SRC)" --prefix build/mutant-muletold- $(MULETOLD_MUTANTS) && echo KILLED $(words $(MULETOLD_MUTANTS)) mutants of what MULEs are told
+.PHONY: muletold-test
+test: muletold-test
 # A carried case lost in a voidout (voidoutlost_rules.h): new local craters only, window, reach, once per case.
 VOIDOUTLOST_SRC = voidoutlost_rules_test.cpp
 VOIDOUTLOST_MUTANTS = VOIDOUTLOST_REMOTE_COUNTS VOIDOUTLOST_TWICE VOIDOUTLOST_FAR VOIDOUTLOST_WINDOW VOIDOUTLOST_HISTORY VOIDOUTLOST_MARGIN VOIDOUTLOST_LOAD VOIDOUTLOST_3D VOIDOUTLOST_WHY_DOWN VOIDOUTLOST_REPORT_TWICE
@@ -2879,7 +2889,7 @@ test: enemyanim-test
 # A MULE that notices a Sam (muleengage.h): the state read from the fields, the notice struct, the sight rule, the keep-alive, the
 # pinned calls on fake memory; also built for Windows (the compiler the mod uses) and run through WSL interop when there is one.
 MULEENGAGE_SRC = muleengage_test.cpp muleengage.cpp discovery.cpp
-MULEENGAGE_MUTANTS = MULEENGAGE_BYTE MULEENGAGE_DOWN MULEENGAGE_PHASE MULEENGAGE_COMBAT MULEENGAGE_FLAGS MULEENGAGE_HEAR_CROUCH MULEENGAGE_LOS MULEENGAGE_CONE MULEENGAGE_FADE MULEENGAGE_LOSE_NEAR MULEENGAGE_TERRAIN MULEENGAGE_KICK MULEENGAGE_PERIOD MULEENGAGE_THREAT MULEENGAGE_SUSPICIOUS MULEENGAGE_PIN MULEENGAGE_VTABLE MULEENGAGE_PORTER_DOWN MULEENGAGE_INSTANT MULEENGAGE_ALERT MULEENGAGE_HIT MULEENGAGE_SEES MULEENGAGE_CALM_POKE MULEENGAGE_PARSE_RANGE MULEENGAGE_DROP_ID MULEENGAGE_XBOX_WALK
+MULEENGAGE_MUTANTS = MULEENGAGE_KNOWN_ACTIVE MULEENGAGE_BYTE MULEENGAGE_DOWN MULEENGAGE_PHASE MULEENGAGE_COMBAT MULEENGAGE_FLAGS MULEENGAGE_HEAR_CROUCH MULEENGAGE_LOS MULEENGAGE_CONE MULEENGAGE_FADE MULEENGAGE_LOSE_NEAR MULEENGAGE_TERRAIN MULEENGAGE_KICK MULEENGAGE_PERIOD MULEENGAGE_THREAT MULEENGAGE_SUSPICIOUS MULEENGAGE_PIN MULEENGAGE_VTABLE MULEENGAGE_PORTER_DOWN MULEENGAGE_INSTANT MULEENGAGE_ALERT MULEENGAGE_HIT MULEENGAGE_SEES MULEENGAGE_CALM_POKE MULEENGAGE_PARSE_RANGE MULEENGAGE_DROP_ID MULEENGAGE_XBOX_WALK
 build/muleengage-test: $(MULEENGAGE_SRC) muleengage.h discovery.h | build
 	$(CXX) $(FLAGS) $(MULEENGAGE_SRC) -o $@
 build/muleengage-test.exe: $(MULEENGAGE_SRC) muleengage.h | build

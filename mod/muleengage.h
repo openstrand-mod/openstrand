@@ -25,6 +25,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <vector>
 namespace mod::muleengage {
 using Vec3=std::array<double,3>;   // the game's axes: x, y flat, z up
 // ---- What a member is doing ---------------------------------------------------------------------------------------
@@ -133,6 +134,7 @@ struct Api {
     // The calm reset (research note section 4): the combat kinds removed from the store, the actor's phase 0, its timer 0 and
     // its target NoActor. The reason when refused.
     std::function<std::string(uint64_t ai,uint64_t actor)> calm;
+    std::function<std::string(uint64_t ai,uint8_t kind)> drop;   // every notice of one kind out of the store
 };
 // The Xbox app's build (docs/design/xbox.md) has no removal function: every caller has it inlined, as the same walk over the
 // store's per-kind lists (store+0x568): the kind's list from 0x2e98ec0(lists, kind) ({i32 count, notices of 0x80 bytes}),
@@ -143,6 +145,12 @@ constexpr int32_t MaxKindNotices=0x10000;
 struct Walk {std::function<uint64_t(uint64_t lists,uint32_t kind)> list;std::function<void(uint64_t store,uint64_t notice)> forget;
              std::function<void(uint64_t lists,uint64_t id)> drop;};
 size_t removeKind(const discovery::Sampler&,uint64_t store,uint8_t kind,const Walk&);
+// What an AI knows now, read only: every active notice of the store's lists (their number at +0x28 of the lists, the lists
+// {i32 count, notices} at +0x30), its kind (EDSKnowledgeType, +0x18), whom it is about (GameActorID, +0x68) and where (+0x20).
+constexpr uint64_t ListCount=0x28,ListItems=0x30,ListBytes=0x10,NoticeKind=0x18,NoticePlace=0x20,NoticeActor=0x68;
+constexpr int32_t MaxLists=256;
+struct Known {uint8_t kind=0;uint32_t actor=0;Vec3 at{};};
+std::vector<Known> known(const discovery::Sampler&,uint64_t store,size_t max=64);
 // Checks the two prologues against the image and returns the api; throws when they differ. Each call checks that the AI's
 // store has the DSAINoticeAndKnowledge vtable with the pinned create function before it calls anything.
 std::string check(const discovery::Sampler&);   // "" when the calls are the pinned (or this build's own) code, else why

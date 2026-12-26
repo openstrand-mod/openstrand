@@ -634,9 +634,9 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   `stages`, two copies): after the action `alarm` eight of the nine MULE camps read alarmed in both games, one far
   away stayed calm; `mules_to` is built and not seen live | Depends on: none | Accept: After the alarm action a camp
   reads alarmed. | Matrix: needs `campstate`
-- [ ] **SB-WORLD-009** The world's own enemies near the job are kept away or calmed during a run.
-  Needs research (value 2, size L) | not designed; camps and MULE camps are read (group_enemies) | Depends on: none |
-  Accept: unknown until researched | Matrix: no
+- [x] **SB-WORLD-009** The world's own enemies near the job are kept away or calmed during a run.
+  Live-proven (value 2, size L) | docs/VERIFICATION.md#undisturbed: with the rule a camp's MULEs stay calm beside the
+  player, without it all of them fight | Depends on: none | Accept: unknown until researched | Matrix: no
 
 ## Triggers and logic
 
@@ -1045,13 +1045,13 @@ SB-PLACE-003 one that waits for its feature.
 | Movement, routes and targeting | 16 | 2 | 1 | 1 | 0 | 20 |
 | Structures, props and assets | 7 | 1 | 0 | 1 | 0 | 9 |
 | Cargo, orders and objectives | 12 | 1 | 1 | 0 | 3 | 17 |
-| Weather, time and BT areas | 7 | 0 | 1 | 0 | 1 | 9 |
+| Weather, time and BT areas | 8 | 0 | 1 | 0 | 0 | 9 |
 | Triggers and logic | 18 | 0 | 0 | 0 | 1 | 19 |
 | Testing a job | 11 | 0 | 0 | 0 | 0 | 11 |
 | Convoy, race, hostile mode and co-op | 12 | 0 | 2 | 2 | 0 | 16 |
 | Save, share and publish | 13 | 2 | 1 | 1 | 0 | 17 |
 | Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
 | Limits and safety | 10 | 2 | 0 | 0 | 0 | 12 |
-| **All** | **185** | **13** | **9** | **5** | **24** | **236** |
+| **All** | **186** | **13** | **9** | **5** | **23** | **236** |
 
-By value: value 3: 87 of 94 Live-proven; value 2: 85 of 100 Live-proven; value 1: 13 of 42 Live-proven.
+By value: value 3: 87 of 94 Live-proven; value 2: 86 of 100 Live-proven; value 1: 13 of 42 Live-proven.

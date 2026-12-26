@@ -685,6 +685,11 @@
    "pinned": "0x19e6000",
    "build": "0x1a3baa0",
    "why": "the online answer reader's value handler: slot 5 of its handler table (the only table with a `ret 0` in slot 6 whose `{` `[` `}` `]` handlers count +0x38 up and down), same fields (+0x20 root, +0x28 depth, +0x30 stack, +0x38 skip) used the same way"
+  },
+  {
+   "pinned": "0x2ea0370",
+   "build": "0x30075a0",
+   "why": "the insert of an AI's notice into its store (lists, notice): in both builds the only callees of its kind with exactly three callers, which are paired: ProcessSensorResults 0x2e8daf0/0x300e490 (its last block: byte [N+0x736], lists N+0x568), the create slot 0x2e8f050/0x3010420 and the visual path 0x2e96720/0x300e310; the body reads the kind at notice+0x18, looks it up in lists+8 (0x19756a0/0x19e2960) and adds a list when there is none (0x2e95f90/0x3007960, paired)"
   }
  ],
  "sites": [

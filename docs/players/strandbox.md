@@ -195,7 +195,7 @@ Every piece of scenery can move: a road that carries you over a gorge, a lift, a
   beaten, a lift that is called. **Stays there** brings it back by itself after a while; otherwise it comes back when it is told again.
 - Everyone in the job sees it at the same place in the same moment.
 
-**Undisturbed.** With this in the rules of the job, the MULEs and others who live out there take no notice of whoever plays, so a race may lead straight through a camp. A camp that is after you when the job begins gives up. The enemies you place do notice you, and so do BTs. In the Xbox app's version of the game, a camp's scan poles still give you away.
+**Undisturbed.** With this in the rules of the job, the MULEs and others who live out there take no notice of whoever plays, so a race may lead straight through a camp. A camp that is after you when the job begins gives up. The enemies you place do notice you, and so do BTs. In the Xbox app's version of the game this does not hold yet: a camp's MULEs may still come after you.
 
 **Back at the last checkpoint.** With **Back after a fall of** in the rules of the job, whoever drops further than that stands at their last checkpoint again, unhurt and looking where to go. An area can do it too: **Sends them back** in its settings, for water, a hole or light that nobody may touch. While the job is played it has a red edge.
 

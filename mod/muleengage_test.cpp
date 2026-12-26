@@ -222,7 +222,8 @@ void calls(){
      CHECK(w.get<int32_t>(World::Actor+ActorPhase)==0&&w.get<float>(World::Actor+ActorPhaseTimer)==0.f&&w.get<uint32_t>(World::Actor+ActorTarget)==NoActor&&w.pokes==3);
      w.plain=false;w.put<int32_t>(World::Actor+ActorPhase,5);w.pokes=0;w.removed.clear();   // not plain writable memory: the store only
      CHECK(api.calm(World::Ai,World::Actor).empty()&&w.removed.size()==5&&w.pokes==0&&w.get<int32_t>(World::Actor+ActorPhase)==5);
-     CHECK(api.calm(World::Ai,0).empty());}
+     CHECK(api.calm(World::Ai,0).empty());
+     w.removed.clear();CHECK(api.drop(World::Ai,0x5a).empty()&&w.removed.size()==1&&w.removed[0].first==World::Store&&w.removed[0].second==0x5a&&!api.drop(0,0x5a).empty()&&w.removed.size()==1);}
     {World w;w.put<uint8_t>(Image+AddNotice+8,0x54);auto s=w.sampler();bool threw=false;try{bind(s,w.calls());}catch(const std::exception&){threw=true;}CHECK(threw);}
     {World w;w.put<uint8_t>(Image+RemoveNotice+16,0x21);auto s=w.sampler();bool threw=false;try{bind(s,w.calls());}catch(const std::exception&){threw=true;}CHECK(threw);}
     {World w;w.mem.erase((Image+AddNotice)&~0xfffffULL);auto s=w.sampler();bool threw=false;try{bind(s,w.calls());}catch(const std::exception&){threw=true;}CHECK(threw);}   // unreadable image
@@ -262,8 +263,21 @@ void xbox(){
     CHECK(removeKind(xs,World::Store,PlayerVisual,k)==0&&dropped.size()==2);   // no list of that kind
     w.put<int32_t>(List,MaxKindNotices+1);CHECK(removeKind(xs,World::Store,InCombat,k)==0);
 }
+void knows(){   // what an AI knows is read out of its lists, the notices that are over left out
+    World w;constexpr uint64_t Lists=Heap+0x30000,Items=Heap+0x31000,More=Heap+0x32000;
+    auto s=w.sampler();CHECK(known(s,World::Store).empty()&&known(s,0).empty());
+    w.put<int32_t>(World::Store+NoticeLists+ListCount,3);w.put<uint64_t>(World::Store+NoticeLists+ListItems,Lists);
+    w.put<int32_t>(Lists,2);w.put<uint64_t>(Lists+8,Items);w.put<int32_t>(Lists+ListBytes,0);w.put<int32_t>(Lists+2*ListBytes,1);w.put<uint64_t>(Lists+2*ListBytes+8,More);
+    auto one=[&](uint64_t at,uint8_t kind,uint8_t flags,uint32_t actor,double x){w.put<uint8_t>(at+NoticeKind,kind);w.put<uint8_t>(at+NoticeFlags,flags);w.put<uint32_t>(at+NoticeActor,actor);
+        w.put<double>(at+NoticePlace,x);w.put<double>(at+NoticePlace+8,2);w.put<double>(at+NoticePlace+16,3);};
+    one(Items,0x33,1,0,7);one(Items+NoticeBytes,0x33,0,0,8);one(More,0x5e,3,NoActor,9);
+    const auto k=known(s,World::Store);
+    CHECK(k.size()==2);if(k.size()==2)CHECK(k[0].kind==0x33&&k[0].actor==0&&k[0].at[0]==7&&k[0].at[2]==3&&k[1].kind==0x5e&&k[1].actor==NoActor);
+    CHECK(known(s,World::Store,1).size()==1);
+    w.put<int32_t>(World::Store+NoticeLists+ListCount,MaxLists+1);CHECK(known(s,World::Store).empty());
+}
 int main(){
-    states();notices();sight();terrain();keeper();parsing();calls();xbox();
+    knows();states();notices();sight();terrain();keeper();parsing();calls();xbox();
     if(failures){std::fprintf(stderr,"%d failure(s)\n",failures);return 1;}
     std::puts("mule engage oracle ok");
     return 0;

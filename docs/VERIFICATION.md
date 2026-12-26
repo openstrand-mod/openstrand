@@ -546,6 +546,16 @@ How it works: [party.md](design/party.md).
 - **Game-free:** `make -C mod portals-test leap-test jobs-test`.
 - **Not seen yet:** a truck through a portal in a job of one's own; **Off the island** with players; two PCs; the Epic and Xbox versions.
 
+<a id="undisturbed"></a>
+### Undisturbed: a camp that leaves whoever plays alone (`jobs`)
+
+How it works: [jobs.md](reference/features/jobs.md), "Enemies of the world".
+
+- **Live 2026-12-26, two copies in one camp** (four awake MULEs, twelve looks over a minute, the player set down 2 to 8 m before the nearest again and again): with the rule every MULE stays calm and goes on with his round, in both games. The same race without it: all of them fight at the first look, and ten of them are after the player in the end.
+- **Found and fixed that way:** with their eyes covered the MULEs still came, since the game tells them of the porter in other ways too ([enemy-perception.md](../research/enemy-perception.md)).
+- **Game-free:** `make -C mod muletold-test poles-test perceive-test muleengage-test`.
+- **Not seen yet:** two PCs; the Epic version. The Xbox app's version has only part of it.
+
 <a id="catching"></a>
 ### Catching each other, and hide and seek (`jobs`)
 
