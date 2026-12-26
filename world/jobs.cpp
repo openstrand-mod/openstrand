@@ -300,7 +300,7 @@ std::map<std::string,Jobs::Did> Jobs::did(const Policy& p,int64_t from,int64_t u
         if(e->second.account!=r.account&&guests[r.job].insert(r.account).second){auto& m=rows[e->second.account];if(m.name.empty())m.name=e->second.name;m.made+=WeekMade;}}
     // A world event seen through: a run of its job, begun when it was due (Run::event). Once for each event.
     if(p.jobEvents){std::set<std::pair<std::string,int64_t>> seen;const int64_t every=p.jobEvents*60;
-        for(const auto& [id,r]:runs_){if(!r.event||!counts(r)||r.mode!="coop")continue;
+        for(const auto& [id,r]:runs_){if(!r.event||!counts(r))continue;
             const auto e=entries_.find(r.job);if(e==entries_.end()||e->second.removed)continue;
             const int64_t slot=(r.start/1000+EventEarlySeconds)/every*every;
             if(seen.insert({r.account,slot}).second){auto& d=of(r.account,r.name,r.when);++d.events;d.crew+=forCrew(r.account,r.when,WeekEvent);d.standing+=forSide(r.account,r.when,factions::Event,-1,e->second.versions.back().doc.land);}}}
@@ -458,10 +458,10 @@ void Jobs::ranOut(uint64_t relayId,uint32_t digest,uint32_t team){
     std::lock_guard<std::mutex> g(lock_);const auto i=under_.find({team,digest});
     if(i!=under_.end()&&i->second.who.erase(relayId)&&i->second.who.empty())under_.erase(i);
 }
-std::vector<const Jobs::Entry*> Jobs::fit() const {std::vector<const Entry*> v;for(const auto& e:entries_)if(!e.second.removed&&e.second.versions.back().doc.grows)v.push_back(&e.second);return v;}
+std::vector<const Jobs::Entry*> Jobs::fit() const {std::vector<const Entry*> v;for(const auto& e:entries_)if(!e.second.removed&&!e.second.versions.back().doc.event.empty())v.push_back(&e.second);return v;}
 Jobs::Signed* Jobs::eventAt(const Policy& p,int64_t start){
     auto& e=events_[start];const auto i=entries_.find(e.job);
-    if(i==entries_.end()||i->second.removed||!i->second.versions.back().doc.grows){   // not chosen yet, or taken back since: whoever signed up comes to the other one
+    if(i==entries_.end()||i->second.removed||i->second.versions.back().doc.event.empty()){   // not chosen yet, or taken back since: whoever signed up comes to the other one
         const auto l=fit();if(l.empty()){events_.erase(start);return nullptr;}
         e.job=l[size_t(start/(p.jobEvents*60))%l.size()]->id;}
     return &e;}
@@ -471,7 +471,7 @@ Value Jobs::worldEvent(const Policy& p,uint64_t relayId,int64_t now){
     events_.erase(events_.begin(),events_.lower_bound(start-every));                // one more is kept: who signed up is still asked for while it begins
     const auto* e=eventAt(p,start);if(!e)return Value();
     const auto& job=entries_.at(e->job);const auto& d=job.versions.back().doc;
-    auto out=Value::object(),who=Value::array();out.set("id",job.id);out.set("name",d.value.get("name"));out.set("digest",d.digest);out.set("start",start);out.set("in",start-now);out.set("every",every);
+    auto out=Value::object(),who=Value::array();out.set("id",job.id);out.set("name",d.value.get("name"));out.set("digest",d.digest);out.set("mode",d.event);out.set("start",start);out.set("in",start-now);out.set("every",every);
     bool mine=false;for(const auto& [id,name]:e->who){mine|=id==relayId;if(who.items().size()<32){auto v=Value::object();v.set("id",std::to_string(id));v.set("name",name);who.push(v);}}
     out.set("signed",int64_t(e->who.size()));out.set("who",who);out.set("me",relayId&&mine);return out;}
 bool Jobs::signUp(const Policy& p,int64_t start,uint64_t relayId,const std::string& name,bool on,int64_t now){
@@ -771,7 +771,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
             Run r;r.id="run-"+std::to_string(nextRun_++);r.job=e.id;r.account=account;r.name=jobName(w.jobPlayerName(account,source));
             identity::PublicKey pub{};if(identity::keyOf(account,pub))r.relayId=identity::relayId(pub);
             r.version=in.get("version").integer();r.digest=digest;r.mode=mode;r.team=team;r.start=start;r.closed=closed;
-            if(p.openPlay=="on"&&p.jobEvents&&mode=="coop"){const int64_t every=p.jobEvents*60,at=start/1000+EventEarlySeconds,slot=at/every*every;const auto* due=eventAt(p,slot);
+            if(p.openPlay=="on"&&p.jobEvents&&mode==e.versions.back().doc.event){const int64_t every=p.jobEvents*60,at=start/1000+EventEarlySeconds,slot=at/every*every;const auto* due=eventAt(p,slot);
 #ifndef MUTANT_JOB_EVENT_ANY_JOB
                 r.event=due&&due->job==e.id;
 #else

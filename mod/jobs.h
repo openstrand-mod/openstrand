@@ -219,7 +219,8 @@ struct Job {
     bool has(Mode m) const {for(auto x:modes)if(x==m)return true;return false;}
 };
 int workOf(const Job&);           // which side's own kind of work it is (../common/factions.h, by its number, or Shared)
-inline bool grows(const Job& j){for(auto& t:j.triggers)if(grows(t))return true;return false;}   // fit for a world event: the more play, the more there is to do
+inline bool grows(const Job& j){for(auto& t:j.triggers)if(grows(t))return true;return false;}   // the more play, the more there is to do
+std::string eventMode(const Job&);   // fit for a world event: how it is played there (a convoy that grows with its players, or a race between the sides of the server that ends by the clock); empty: not fit
 // The document's checks: nullopt with `why` (one sentence naming the field) for anything outside the format: unknown fields
 // or kinds, wrong types, out of range, a reference to an id that does not exist, a rule or action this build cannot check
 // or run ("not checkable in this build", "needs the open-world spawner"), over the limits. A missing `id` is the local one.

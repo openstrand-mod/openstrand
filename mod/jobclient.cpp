@@ -95,7 +95,7 @@ std::optional<Crews> crewsOf(const std::string& body){
     return out;}
 std::optional<WorldEvent> eventOf(const std::string& body,uint64_t now){
     const auto v=parsed(body);if(!v||!v->get("event").isObject())return std::nullopt;
-    const auto& e=v->get("event");WorldEvent out;out.id=e.get("id").string();out.name=unicode::first(e.get("name").string(),jobs::NameMax);out.digest=e.get("digest").string();out.start=e.get("start").integer();
+    const auto& e=v->get("event");WorldEvent out;out.id=e.get("id").string();out.name=unicode::first(e.get("name").string(),jobs::NameMax);out.digest=e.get("digest").string();out.start=e.get("start").integer();if(e.get("mode").string()=="race")out.mode="race";
     if(out.id.empty()||out.digest.size()<8||out.start<=0)return std::nullopt;
     const int64_t in=std::clamp<int64_t>(e.get("in").integer(),-3600,86400)*1000;out.at=in<0&&now<uint64_t(-in)?0:uint64_t(int64_t(now)+in);
     out.signedUp=unsigned(std::clamp<int64_t>(e.get("signed").integer(),0,100000));out.me=e.get("me").boolean(false);

@@ -13,7 +13,7 @@
 namespace world {
 namespace jobdoc {
 struct Document {
-    json::Value value;std::string canonical,digest,tier,rules;bool saves=false,fallback=false,shoot=false,swift=false,grows=false;   // grows: a convoy with enemies that are more the more play: fit for a world event; shoot: its players shoot each other; swift: people are far quicker in it than anywhere else (mod/jobs.h)
+    json::Value value;std::string canonical,digest,tier,rules;bool saves=false,fallback=false,shoot=false,swift=false;std::string event;   // event: how it is played as a world event, empty when it is not fit for one (mod/jobs.h eventMode); shoot: its players shoot each other; swift: people are far quicker in it than anywhere else (mod/jobs.h)
     int work=0;      // which side's own kind of work it is (../common/factions.h)
     int land=-1;     // the land it begins in (../common/lands.h), -1 none
     double length=0; // metres on the ground
@@ -85,7 +85,7 @@ public:
     static constexpr uint64_t EventId=UINT64_MAX;
     // The porters of the week (from Monday, UTC), worked out each time from the runs, matches and boards kept anyway. account: whose own row goes with it.
     json::Value week(const Policy&,const std::string& account,int64_t seconds) const;
-    // World events: with a job that grows with the players on the list, the rule job_events is a timetable instead: every so many minutes by the
+    // World events: with a job that is fit for one on the list, the rule job_events is a timetable instead: every so many minutes by the
     // server's clock one of those jobs, each in turn. Players sign up before (in memory; the signed-up games bring their players there and begin it, the
     // first on the list first). It is told until EventOnSeconds after its start, then the next one is.
     static constexpr int64_t EventOnSeconds=60,EventLateSeconds=900,EventEarlySeconds=30;static constexpr size_t EventSignedMax=1000;   // Late: a run begun up to so long after counts as the event

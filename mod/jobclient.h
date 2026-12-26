@@ -61,7 +61,7 @@ std::optional<Crews> crewsOf(const std::string& body);                    // nul
 std::string rankText(const OnSide&);                                  // "Raider", "" for nobody's
 std::optional<Standing> standingOf(const std::string& body);          // nothing: a server without it
 // The next world event (docs/reference/features/world-events.md): at: when it begins by this game's clock (ms); who: whoever signed up, the first first (the first 32 of `signedUp`).
-struct WorldEvent { std::string id,name,digest;int64_t start=0;uint64_t at=0;unsigned signedUp=0;bool me=false;std::vector<std::pair<uint64_t,std::string>> who; };
+struct WorldEvent { std::string id,name,digest,mode="coop";int64_t start=0;uint64_t at=0;unsigned signedUp=0;bool me=false;std::vector<std::pair<uint64_t,std::string>> who; };
 // The places that stay in the server's world (places.h). same: nothing changed since the answer whose number was sent along, `all` is empty then.
 struct PlacesAnswer { int64_t serial=0,homes=0;bool same=false,owner=false;std::vector<places::Listed> all; };
 struct WalksAnswer { int64_t now=0,most=0;std::vector<passers::Way> ways; };

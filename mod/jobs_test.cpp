@@ -2019,10 +2019,10 @@ void teamMatch(){
 // A match between the sides of the server (../common/factions.h): everybody plays for the one they are on, whoever is on none is dealt out, and who comes later says his own too.
 void sidesOfTheServer(){
     const std::string text=R"({"format":8,"name":"Against","start":{"at":[0,10,0],"countdown":false},"modes":["race"],"areas":[{"id":"z1","circle":{"at":[20,10,0],"radius":5},"capture":true},{"id":"b1","circle":{"at":[-60,10,0],"radius":9},"side":1},{"id":"b2","circle":{"at":[60,10,0],"radius":9},"side":2},{"id":"b3","circle":{"at":[0,10,60],"radius":9},"side":3}],"stages":[{"id":"s1","objectives":[{"points":{"to":20,"teams":3,"factions":true}}]}]})";
-    std::string why;const auto j=parse(text,&why);CHECK(j&&pointsOf(*j)->factions&&formatOf(*j)==8&&workOf(*j)==factions::Shared);if(!j){std::puts(why.c_str());return;}
+    std::string why;const auto j=parse(text,&why);CHECK(j&&pointsOf(*j)->factions&&formatOf(*j)==8&&workOf(*j)==factions::Shared&&eventMode(*j).empty()&&eventMode(must(replaceOnce(text,"\"to\":20","\"to\":20,\"seconds\":300")))=="race");if(!j){std::puts(why.c_str());return;}
     const auto c=canonical(*j);CHECK(canonical(must(c))==c&&c.find(R"("teams":3,"factions":true,)")!=std::string::npos);
     CHECK(refusal(replaceOnce(text,"\"teams\":3","\"teams\":2")).find("needs teams 3")!=std::string::npos&&!refusal(replaceOnce(text,"\"factions\":true","\"factions\":1")).empty());
-    const auto plain=must(replaceOnce(text,"\"factions\":true","\"factions\":false"));CHECK(canonical(plain).find("factions")==std::string::npos&&workOf(plain)==1);
+    const auto plain=must(replaceOnce(text,"\"factions\":true","\"factions\":false"));CHECK(canonical(plain).find("factions")==std::string::npos&&workOf(plain)==1&&eventMode(plain).empty());
     CHECK(sideName(*j,1)=="MULEs"&&sideName(*j,1,true)=="MULE"&&sideName(*j,2)=="The Drowned"&&sideName(plain,1)=="Orange"&&sideName(plain,1,true)=="Orange");
     std::vector<Runner> r;for(uint64_t id:{1,2,3,4})r.emplace_back(*j,id,Mode::Race);
     const int on[4]={2,1,-1,2};for(size_t k=0;k<4;++k)r[k].faction(on[k]);

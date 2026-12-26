@@ -1534,6 +1534,7 @@ Sign up
 Do not come
 Press to sign up
 The more of you come, the more there is to fight.
+Everyone plays for the side they are on.
 Shortly before it begins you are taken there.
 You are signed up and will be taken there
 You are not on the list any more.

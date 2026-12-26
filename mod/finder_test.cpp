@@ -66,6 +66,7 @@ int main(){
      Run r;r.is=Run::Is::Ready;r.digest=9;r.name="Storm";CHECK(q.eventStep(r,at+79000).line.empty()&&q.eventStep(r,at+80100).line.empty()&&q.eventStep(r,at+86100).line=="go"&&q.eventStep(r,at+86300).line.empty());   // Bea is first; she did not
      Run in=r;in.is=Run::Is::Running;CHECK(q.eventStep(in,at+99000).line.empty());
      Finder b(8,"F11");b.event(ev(10,true,two));Run l=r;l.is=Run::Is::Loaded;CHECK(b.eventStep(l,at).go);CHECK(b.eventStep(r,at+10050).line=="go");
+     {auto battle=ev(30,true,two);CHECK(battle->mode=="coop");battle=eventOf(R"({"event":{"id":"aaaaaaaaaaa9","name":"Battle","digest":"0000000900000000","mode":"race","start":1200,"in":30,"me":true}})",at);CHECK(battle&&battle->mode=="race");Finder m(7,"F11");m.event(battle);CHECK(m.eventStep(o,at).line=="fetch aaaaaaaaaaa9 race");}   // the sides against each other
      Finder d(7,"F11");d.event(ev(10,false,two));CHECK(d.eventStep(r,at+20000).line.empty());
      Finder p(7,"F11");p.came(Came::Deliver);p.event(ev(80,false,""));p.hello(1);CHECK(!p.hint(o,at).ask);}
     // The porters of the week: the ten best and he himself, wherever he stands; Enter goes on to the jobs.

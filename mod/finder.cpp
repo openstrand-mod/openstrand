@@ -177,7 +177,7 @@ Act Finder::eventStep(const Run& run,uint64_t now){
     const auto& e=*event_;const bool his=run.digest&&run.digest==jobs::digest32(e.digest);
     if(now+EventAheadMs<e.at||run.is==Is::Starting||run.is==Is::Running)return a;
     if(eventTaken_!=e.start&&now<e.at+EventAheadMs){eventTaken_=e.start;
-        if(!his){goWhenLoaded_=true;join_.reset();shown_=false;search_.clear();last_={e.id,"coop"};a.line="fetch "+e.id+" coop";}else if(run.is==Is::Loaded)a.go=true;
+        if(!his){goWhenLoaded_=true;join_.reset();shown_=false;search_.clear();last_={e.id,e.mode};a.line="fetch "+e.id+" "+e.mode;}else if(run.is==Is::Loaded)a.go=true;
         say(e.name+" begins soon.",now,true);return a;}
     if(!his||run.is!=Is::Ready||now<e.at||now<eventGo_)return a;
     size_t turn=0;while(turn<e.who.size()&&e.who[turn].first!=self_)++turn;
@@ -393,7 +393,7 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
             k.verb=his?"Who is here":crews_->mine?"Not now":r.asked&&!called?"Asked":called||r.open?"Join":"Ask to join";k.also={pad_?"X":"Del",his?crews_->leads?"open, close or leave it":"leave it":called?"no thanks, or report its name":"report its name"};
             c.cards.push_back(k);continue;}
         if(i.is==Item::Is::Event){const auto& e=*event_;const jobclient::Listed* j=nullptr;for(auto& x:jobs_)if(x.id==e.id)j=&x;
-            k.name=e.name;k.tag=when(e.at-now);k.icon=icons::Star;k.tint=Violet;k.text=j&&!j->text.empty()?j->text:"The more of you come, the more there is to fight.";k.about="World event for everyone";
+            k.name=e.name;k.tag=when(e.at-now);k.icon=icons::Star;k.tint=Violet;k.text=j&&!j->text.empty()?j->text:e.mode=="race"?"Everyone plays for the side they are on.":"The more of you come, the more there is to fight.";k.about="World event for everyone";
             k.facts=e.signedUp?std::to_string(e.signedUp)+" signed up":"Nobody has signed up yet";if(e.me)k.facts="You are signed up|"+k.facts;
             std::string names;size_t n=0;for(auto& w:e.who)if(!w.second.empty()&&w.first!=self_&&n<6){names+=(n?", ":"")+w.second;++n;}
             if(n)k.facts+="|"+names;k.facts+="|40 points";if(j)if(const auto m=plans_.find(j->id);m!=plans_.end())k.plan=m->second;

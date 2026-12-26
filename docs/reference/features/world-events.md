@@ -12,9 +12,11 @@ About 45 seconds before the time you are taken to its start. It begins by itself
 
 ## For job makers
 
-Every convoy job can be one. Choose an enemy in the Strandbox and set **More with more players**: for each player after the first, so many percent more of it. A group gets larger, up to the most of its kind; a boss gets tougher.
+Every convoy job can be one, once it grows with its players. Choose an enemy in the Strandbox and set **More with more players**: for each player after the first, so many percent more of it. A group gets larger, up to the most of its kind; a boss gets tougher.
 Under **Begin with**, **MULE storm**, **Night of the whale** and **The titan's guard** are made for it.
 Four MULEs with 50 % are four for one player, six for two, ten for four. It counts who plays at the moment the enemies are called. Those called at the very start come three seconds later, so that every game knows by then who plays. Once published, the job is in the row of events.
+
+A match between the [sides of the server](factions.md) that ends by the clock is one too, played as the match it is: **Side against side**, for example. Then everybody who signed up plays for their side, and whoever is on none is dealt out.
 
 ## For hosts
 

@@ -37,7 +37,7 @@ On a server open to everyone you can play for a side. What you do counts for it,
 
 **Jobs of a side.** Some jobs are only for one side: their card says so. Others can play them together with somebody of that side.
 
-**Side against side.** Some matches are fought by the sides themselves: whoever is a MULE plays for the MULEs, with all the others who are. It counts twice for each of the three. If you are on no side, you are dealt out to one for that match.
+**Side against side.** Some matches are fought by the sides themselves: whoever is a MULE plays for the MULEs, with all the others who are. It counts twice for each of the three, and on a server with a timetable it can be the next [world event](world-events.md). If you are on no side, you are dealt out to one for that match.
 
 **Quest lines.** A job can come after another one. Its card says which, and it opens as soon as you have finished that one, whenever that was. You are told, and the play key offers it next.
 

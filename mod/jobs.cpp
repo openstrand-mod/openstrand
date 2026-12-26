@@ -420,6 +420,9 @@ int workOf(const Job& j){
     for(auto& t:j.triggers)for(auto& a:t.actions){if(a.kind==ActionKind::Catcher||a.kind==ActionKind::BossTrap||(a.kind==ActionKind::Light&&(a.light=="night"||a.light=="dark")))return 2;
         if(a.kind==ActionKind::Spawn)if(const auto* k=spawnkinds::find(a.spawn);k&&(k->family==spawnkinds::Family::Bt||(k->family==spawnkinds::Family::Boss&&k->boss)))return 2;}
     return 0;}
+std::string eventMode(const Job& j){
+    if(grows(j)&&j.has(Mode::Coop))return "coop";
+    const auto* p=pointsOf(j);return p&&p->factions&&p->seconds&&j.has(Mode::Race)?"race":"";}
 unsigned formatOf(const Job& j){bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;bool crates=false;for(auto& s:j.stages)for(auto& o:s.objectives){crates|=o.crate!=0;if(o.factions)return Format;}for(auto& g:j.start.give)if(g.item!="resins")return Format;if(eachBrings(j)||j.calm||j.powers.tied||j.powers.pain||grows(j)||!j.faction.empty()||!j.after.empty())return Format;for(auto& o:j.objects)if(!o.talk.opens.empty())return Format;if(party(j))return FormatParty;for(auto& o:j.objects)if(o.size!=scenerykinds::SizeOwn)return FormatStory;return bases||shoots(j)||lights(j)||moving(j)||crates||peopleOf(j)||camerasOf(j)||picksOf(j)||signsOf(j)||j.falls||sendsBack(j)?FormatStory:wild(j)||gearOf(j)?FormatWild:FormatPlain;}
 Action crowded(const Action& given,unsigned players){
     const int more=given.options.number("crowd",0);if(given.kind!=ActionKind::Spawn||!more)return given;

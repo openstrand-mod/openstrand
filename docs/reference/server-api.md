@@ -971,7 +971,7 @@ Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
   `invites`, those that asked this player along, with `by`; and `mine`, for who belongs to one, also with `place`, `leads`, `members` (`id`, `name`, `here`, `lead`, `points`) and, for who leads it, `asks` (`id`, `name`). `porters` has `crew`, the mark, with everyone under `here` and `best`.
 - **`job-crew`** (`POST`, job token or signature): `do` is `make` (`name`, 3 to 24 characters; one a minute), `join` (`id`; into a closed one it asks), `no` (`id`; turns an invitation down), `leave`, `invite` (`who`), and for who leads it `take`, `refuse` and `out` (`who`), `open` and `closed`.
   The owner of the server has `away` (`id`): that crew is gone. Answers with `crews`; 403 with why, in words for the player.
-- **`event` in `jobs`** (rules `open_play` and `job_events`, with a convoy job that [grows with its players](features/world-events.md) on the list): the next world event: `id`, `name` and `digest` of its job, `start` (Unix seconds), `in`
+- **`event` in `jobs`** (rules `open_play` and `job_events`, with a job on the list that is [fit for one](features/world-events.md)): the next world event: `id`, `name` and `digest` of its job, `mode` it is played in (`coop`, or `race` for a match between the sides), `start` (Unix seconds), `in`
   seconds until then, `every` seconds, `signed` (how many), `who` (the first 32: `id` on the relay as text, `name`) and `me`. It stays for a while after its start, for who is still on the way.
 - **`job-event`** (`POST`, job token, `start` and `on`): signs that player up for the event of that time, or off again; answers with `event`. 404 when there is none at that time.
 <a id="places"></a>

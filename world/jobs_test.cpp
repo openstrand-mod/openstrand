@@ -662,7 +662,11 @@ static void ladders(){
      auto text=doc(3).dump();for(auto& [from,to]:{std::pair<std::string,std::string>{"\"teams\":3","\"teams\":3,\"factions\":true"},{"\"format\":4","\"format\":8"}})text.replace(text.find(from),from.size(),to);const auto own=json::parse(text);const auto p=s.publish(own,a);s.now+=600000;const auto ra=s.start(p,a,"race",5),rb=s.start(p,b,"race",5);s.now+=125000;
      CHECK(run(s,ra,a,p,100,2).status==200&&run(s,rb,b,p,40,0).status==200);
      const auto standing=[&](const std::string& tok){return json::parse(s.call("GET","jobs",Value(),tok).body).get("porters").get("me").get("side").get("standing").integer();};
-     CHECK(standing(a)==factions::Own*(factions::Job+factions::Win)&&standing(b)==factions::Own*factions::Job);}
+     CHECK(standing(a)==factions::Own*(factions::Job+factions::Win)&&standing(b)==factions::Own*factions::Job);
+     // On the timetable it is a world event, played as the match it is: seeing it through counts.
+     CHECK(json::parse(s.call("GET","jobs",Value(),a).body).get("event").isNull());s.policy("job_events=20");s.now=(s.now/1200000+2)*1200000-10000;
+     auto e=json::parse(s.call("GET","jobs",Value(),a).body).get("event");CHECK(e.get("mode").string()=="race"&&e.get("in").integer()==10&&e.get("id").string()==p.get("id").string());
+     const auto t=s.token("ann");const auto was=standing(t);const auto again=s.start(p,t,"race",6);s.now+=125000;CHECK(run(s,again,t,p,100,2).status==200&&standing(t)>=was+factions::Event);}
     // What gives points besides: crystals as often as they come back, the crates of the others, knock-outs; and never more than that.
     {const auto rush=json::parse(R"({"format":6,"name":"Rush","start":{"at":[0,0,0],"countdown":false},"modes":["race"],"objects":[{"id":"o1","asset":"pick:crystal","at":[20,0,0],"worth":100,"back":30}],"stages":[{"id":"s1","objectives":[{"points":{"to":300,"seconds":300,"teams":0}}]}]})"),
         steal=json::parse(R"({"format":6,"name":"Steal","start":{"at":[0,0,0],"countdown":false},"modes":["race"],"areas":[{"id":"b1","circle":{"at":[-60,0,0],"radius":9},"side":1},{"id":"b2","circle":{"at":[60,0,0],"radius":9},"side":2}],"stages":[{"id":"s1","objectives":[{"points":{"to":100,"teams":2,"back":5,"crate":50}}]}]})");
