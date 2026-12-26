@@ -148,8 +148,8 @@
   }
  ],
  "summary": {
-  "Live-proven": 189,
-  "Built not live": 12,
+  "Live-proven": 191,
+  "Built not live": 10,
   "Designed": 8,
   "Not started": 5,
   "Needs research": 22
@@ -2267,8 +2267,8 @@
    "id": "SB-BOSS-005",
    "area": "Boss options",
    "behaviour": "The ghost holds its place.",
-   "status": "Built not live",
-   "evidence": "docs/design/boss-trap-options.md#targeting-and-pathing; game-free tests only",
+   "status": "Live-proven",
+   "evidence": "live 2026-12-27: a ghost with a circle of 10 m was put back on it 400 times in 75 s and never left it",
    "value": 1,
    "size": "M",
    "deps": [
@@ -3778,8 +3778,8 @@
    "id": "SB-CARGO-006",
    "area": "Cargo, orders and objectives",
    "behaviour": "Rules on cargo damage and weight.",
-   "status": "Built not live",
-   "evidence": "jobs.md#handle-with-care (`condition` of a deliver goal; the content's value of the record); weight not built",
+   "status": "Live-proven",
+   "evidence": "jobs.md#handle-with-care; two games 2026-12-27: a crate that fell counted no more at 84 percent of 90, a whole one did",
    "value": 2,
    "size": "L",
    "deps": [],

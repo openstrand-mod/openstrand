@@ -329,9 +329,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Live-proven (value 3, size L) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (held 1.5 min; abandon
   distance 140 to 400 m) | Depends on: SB-ENEMY-001 | Accept: A held quad is within 12 m of its point after 90 s and
   still fighting with the porter 200 m away. | Matrix: yes
-- [ ] **SB-BOSS-005** The ghost holds its place.
-  Built not live (value 1, size M) | docs/design/boss-trap-options.md#targeting-and-pathing; game-free tests only |
-  Depends on: SB-ENEMY-002 | Accept: A held ghost is within 12 m of its point after 60 s. | Matrix: yes
+- [x] **SB-BOSS-005** The ghost holds its place.
+  Live-proven (value 1, size M) | live 2026-12-27: a ghost with a circle of 10 m was put back on it 400 times in 75 s
+  and never left it | Depends on: SB-ENEMY-002 | Accept: A held ghost is within 12 m of its point after 60 s. |
+  Matrix: yes
 - [x] **SB-BOSS-006** The hold radius is an option (1..500 m).
   Live-proven (value 2, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (move.radius=30) |
   Depends on: SB-BOSS-002 | Accept: An octopus held with move.radius=30 stays within 32 m of its point. | Matrix: yes
@@ -561,9 +562,9 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-CARGO-005** Cargo lies at a place to fetch (fetch objective). Live-proven (value 2, size M) | live
   2026-12-22, two copies (`dskit smoke jobmatch`) | Depends on: SB-ASSET-005 | Accept: Picking up the job's crate
   completes the fetch objective. | Matrix: needs `cargostate`
-- [ ] **SB-CARGO-006** Rules on cargo damage and weight.
-  Built not live (value 2, size L) | jobs.md#handle-with-care (`condition` of a deliver goal; the content's value of
-  the record); weight not built | Depends on: none | Accept: unknown until researched | Matrix: no
+- [x] **SB-CARGO-006** Rules on cargo damage and weight.
+  Live-proven (value 2, size L) | jobs.md#handle-with-care; two games 2026-12-27: a crate that fell counted no more at
+  84 percent of 90, a whole one did | Depends on: none | Accept: unknown until researched | Matrix: no
 - [x] **SB-CARGO-007** Carry at least N cases (`min_cases`).
   Live-proven (value 2, size S) | the rule min_cases failed a run with fewer than 40 cases, live 2026-12-23 (`dskit
   probe matrix`): 'put the cargo down' | Depends on: none | Accept: Starting with fewer cases than the rule is refused
@@ -1043,10 +1044,10 @@ SB-PLACE-003 one that waits for its feature.
 |---|---|---|---|---|---|---|
 | Placing and editing | 23 | 0 | 1 | 0 | 0 | 24 |
 | Enemies and bosses: kinds, counts, speed | 26 | 1 | 0 | 0 | 8 | 35 |
-| Boss options | 15 | 2 | 2 | 0 | 11 | 30 |
+| Boss options | 16 | 1 | 2 | 0 | 11 | 30 |
 | Movement, routes and targeting | 16 | 3 | 0 | 1 | 0 | 20 |
 | Structures, props and assets | 8 | 0 | 0 | 1 | 0 | 9 |
-| Cargo, orders and objectives | 13 | 1 | 1 | 0 | 2 | 17 |
+| Cargo, orders and objectives | 14 | 0 | 1 | 0 | 2 | 17 |
 | Weather, time and BT areas | 8 | 0 | 1 | 0 | 0 | 9 |
 | Triggers and logic | 18 | 0 | 0 | 0 | 1 | 19 |
 | Testing a job | 11 | 0 | 0 | 0 | 0 | 11 |
@@ -1054,6 +1055,6 @@ SB-PLACE-003 one that waits for its feature.
 | Save, share and publish | 13 | 2 | 1 | 1 | 0 | 17 |
 | Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
 | Limits and safety | 10 | 2 | 0 | 0 | 0 | 12 |
-| **All** | **189** | **12** | **8** | **5** | **22** | **236** |
+| **All** | **191** | **10** | **8** | **5** | **22** | **236** |
 
-By value: value 3: 88 of 94 Live-proven; value 2: 88 of 100 Live-proven; value 1: 13 of 42 Live-proven.
+By value: value 3: 88 of 94 Live-proven; value 2: 89 of 100 Live-proven; value 1: 14 of 42 Live-proven.

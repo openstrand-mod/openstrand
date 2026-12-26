@@ -374,6 +374,7 @@ Design: [jobs.md](reference/features/jobs.md#hostile-mode).
 - <a id="job-crates"></a>**Live 2026-12-26, a job's crates in everybody's world** (the same smoke, part `crates`, two copies with a player's settings and one server): the three crates of a job stood in both games from the start, before anybody came near them. Whoever took one up had it alone; for the other it was gone.
   In a race the first one home took their crate out with them, and the other played on with the rest. In a convoy whoever left with a crate laid it down where they stood, the one who stayed took it up, and it counted. Whoever had left came back in from the finder, saw the two crates still there, and nobody got a second set. With the last one out nothing was
   left, in neither game nor at the server, and nothing came back. How it works: [A job's crates](design/case-ledger.md#a-jobs-crates). Not checked: a starter who leaves and comes back, two PCs.
+- <a id="job-care"></a>**Live 2026-12-27, handle with care** (the same smoke, part `care`, two copies): with 90 percent asked for, a crate went down with who carried it four times and had 84 percent left; the game told him that it counts no more, and in the finish it did not. The other crate, brought whole by the other player, finished the job in both games.
 - <a id="counted-runs"></a>**Live 2026-12-26, runs in the server's books** (the same smoke): the server took what both players reported of an escort, hide and seek, a match for the other side's crate, one for what lies about (points), a round against a player who is the boss, and a job with people who walk along. All of them came as
   `track-only`, with their places. On the way there it refused two that were right, a winner's with more points than it thought possible and one with a penalty; both are mended (`mod/jobs_test.cpp` hands every run it plays to the server's referee since).
 - <a id="f6-off-the-ground"></a>**Live 2026-12-26, F6 on a trike and in a match** (the same smoke, part `trikes`, two copies with a player's settings): in the middle of a race with somebody else F6 showed that race, with **Leave** on its only card, and the view stayed with him.
@@ -575,6 +576,7 @@ How it works: [places.md](reference/features/places.md).
 - **Live 2026-12-26, two copies:** one built a home with a tent, a container, a sign and somebody who lives there and let it stay; the enemies in the draft were left out. The other found it under **Homes**, went there and talked to that person; hid it and showed it again. Its maker opened it, put a second tent there and sent it again: the other had the new one. Taken down it was gone in both games.
 - **Live 2026-12-27, two copies, the hub:** **A place to meet** stood in both games with its people, tents, boards and lamps; the porter there was spoken to, and the answer **What can I play?** opened the list.
 - **Live 2026-12-27, two copies, a crew's home:** opened to the crew on its card, the other one of the crew changed it and sent it; the card said who did last, and one press brought back what its owner had left.
+- **Live 2026-12-27, two copies, portals in places** (`dskit smoke jobmatch`, part `doors`): a pair led through the home; the one that stands alone in it led to the hub, and the one in the hub to somebody's home. Taken down, all of it was gone in both games.
 - **Not seen yet:** a home after days, many homes near each other, players on different PCs.
 
 <a id="passers"></a>
@@ -593,7 +595,7 @@ How it works: [factions.md](reference/features/factions.md).
 
 - **Game-free:** `make -C world jobs-test`; `make -C mod finder-test`.
 - **Live 2026-12-27, two copies:** the shelf has a card for each side; one joined, and the server kept it. A job that comes after another was closed until its first part was finished, then it was offered under the result and could be played. The points counted for the side.
-- **Live 2026-12-27, two copies, quest lines:** **Medicine**, **Stay in the light** and three more of the first nine were played from their beginning to their end: talked to, fetched, walked along with, brought.
+- **Live 2026-12-27, two copies, quest lines:** **Medicine**, **Stay in the light**, **What they won't miss** and three more of the first nine were played from their beginning to their end: talked to, fetched, walked along with, brought.
 - **Not seen yet:** the ranks over days, a job only for one side with players of two sides, more than two players.
 
 <a id="crews"></a>
