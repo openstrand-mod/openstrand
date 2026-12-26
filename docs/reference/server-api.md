@@ -991,7 +991,10 @@ Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
 **The referee** (a finished run): (1) the track is replayed through the mod's `Runner` (`mod::jobs::verify`: the
 checkpoints, the corridor with its grace, the speeds, the stages, the time limit and the rules a track shows) and the
 claimed time must match it within 3 s (a convoy member's track does not finish alone: their claimed time must be its
-span from the start within 3 s, penalties added); a suspended stretch is refused unless the job uses the allowed
+span from the start within 3 s, penalties added). A track does not show that somebody went down, was caught or put the
+cargo down: in a job where a rule costs time a longer claim is taken, and what it is longer by (in whole seconds) counts
+as penalties. In a points match the score may be no more than all that gives points can give in the time since the start
+(`mod::jobs::pointsMost`). A suspended stretch is refused unless the job uses the allowed
 fallback, where it is taken only where one of the job's `arena` triggers fires, ending within 30 min and 250 m (on
 the ground) of where it began, or the job is a story job's Boss Battle replay (within 30 min; its replay finishes
 only at the track's mark of the boss beaten); (2) the server's clock: the result may not arrive sooner than the line's length at 60 m/s after

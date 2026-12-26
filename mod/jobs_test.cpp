@@ -42,6 +42,12 @@ static std::string example(){
 }
 static Job must(const std::string& s){std::string why;auto j=parse(s,&why);if(!j){std::fprintf(stderr,"refused: %s\n",why.c_str());++failures;return Job{};}return *j;}
 static std::string refusal(const std::string& s){std::string why;auto j=parse(s,&why);return j?std::string():why;}
+// What this finished run would send to a server, read as a server reads it: its track played again, and no more points than its time gives. true: taken.
+static bool taken(const Runner& r){
+    std::string why;const Job& j=r.job();Track t;t.digest32=digest32(j);t.claimedMs=r.result();t.points=r.track();
+    if(const auto back=mod::jobs::decodeTrack(mod::jobs::encodeTrack(t,j.start.at),j.start.at,&why))why=verify(j,*back,r.mode(),r.together());
+    if(why.empty()&&pointsOf(j)&&racing(r.mode())&&r.points()>pointsMost(j,r.elapsed()))why="more points than the time allows";
+    if(!why.empty())std::fprintf(stderr,"%s, played by %llu: %s\n",j.name.c_str(),static_cast<unsigned long long>(r.self()),why.c_str());return why.empty();}
 static std::string replaceOnce(std::string s,const std::string& a,const std::string& b){auto i=s.find(a);if(i==std::string::npos){std::fprintf(stderr,"no %s\n",a.c_str());++failures;return s;}return s.replace(i,a.size(),b);}
 
 // Forces, machines and powers (format 5): written shortest, read back the same, refused where they make no sense; without them a job keeps its format and its digest.
@@ -102,7 +108,7 @@ static void partyThings(){
          a.held("r1",true);feed(30);double stood=a.rolled("r1",double(ms));CHECK(std::fabs(stood-b.rolled("r1",double(ms)))<.3&&a.objectiveLine(at[31]).find("Enemies hold up The wagon: ")==0);feed(10);CHECK(a.rolled("r1",double(ms))==stood);a.held("r1",false);
          go(31,-60,0);feed(20);stood=a.rolled("r1",double(ms));feed(20);CHECK(a.rolled("r1",double(ms))==stood&&b.rolled("r1",double(ms))-stood<.3);                                                // nobody with it: it waits
          go(32,stood-16,-2);go(31,stood,2);feed(5);for(int i=0;i<500&&a.state()==State::Running;++i){at[32].x+=std::clamp(a.rolled("r1",double(ms))-at[32].x,-2.,2.);feed(1,true);}
-         CHECK(a.state()==State::Finished);for(int i=0;i<30&&b.state()==State::Running;++i)feed(1);CHECK(b.state()==State::Finished&&std::fabs(b.rolled("r1",double(ms))-300)<1.5);}}
+         CHECK(a.state()==State::Finished);for(int i=0;i<30&&b.state()==State::Running;++i)feed(1);CHECK(b.state()==State::Finished&&std::fabs(b.rolled("r1",double(ms))-300)<1.5&&taken(a)&&taken(b));}}
     // Events that wait to go out: of where his strand holds only the last word is left, and who was caught goes before the rest.
     {namespace bc=ds::broadcast;using mod::jobrunner::Glue;mod::jobaction::Facts f;f.inWorld=true;f.limit=Tier::Boss;Glue g(1);std::string why;CHECK(g.load(replaceOnce(with("",R"(,"powers":{"strand":120})"),R"("modes":["race","coop"])",R"("modes":["race"])"),"race",f,&why));
      uint64_t ms=1000;const auto tick=[&]{ms+=100;Sample s;s.ms=ms;s.at={0,0,0};s.vitals=Vitals::Ok;s.flagsKnown=true;g.tick(s,f,ms);};for(int i=0;i<30;++i)tick();CHECK(g.go(ms,false).empty());for(int i=0;i<70;++i)tick();CHECK(g.runner()&&g.runner()->state()==State::Running);g.sent(g.signals().size());
@@ -127,8 +133,8 @@ static void partyThings(){
             Out w;c.welcome(w);CHECK(w.send.size()==1&&w.send[0].arg==playerTag(33));all.push_back(&late);late.hold(500,team);late.late(1500);Out q;for(auto* r:{&a,&b,&c}){Out n;TeamEvent e;e.player=r->self();e.seq=900;e.kind=EventKind::Started;late.remote(e,n);}late.remote(w.send[0],q);feed(3);CHECK(late.chaseNow().it==std::set<uint64_t>{33}&&late.chaseNow().free==3);}
         else{   // caught within a second of the last points he told of
             feed(30);const auto step=[&](unsigned by){ms=ms+by-100;feed(1);};for(const unsigned p=c.pointsMine();c.pointsMine()==p;)feed(1);step(960);step(100);step(940);at[31]={39,0,0};step(50);
-            for(auto* r:all)CHECK(r->state()==State::Finished);CHECK(c.pointsMine()>was&&c.pointsMine()>a.pointsMine());                                    // nobody is left: it is over, and who was free longest has won
-            for(auto* r:all)for(auto& x:r->scores())CHECK(x.player!=33||x.points==c.pointsMine());}                                                        // by as much in every game
+            for(auto* r:all)CHECK(r->state()==State::Finished&&taken(*r));CHECK(c.pointsMine()>was&&c.pointsMine()>a.pointsMine());                                    // nobody is left: it is over, and who was free longest has won
+            for(auto* r:all)for(auto& x:r->scores())CHECK(x.player!=33||x.points==c.pointsMine());CHECK(c.pointsMine()+10>pointsMost(k,ms-1000)-13&&c.pointsMine()<=pointsMost(k,ms-1000));}                                                        // by as much in every game
     }
     for(const char* bad:{R"("catch":"all","seconds":60)",R"("catch":"tag")",R"("catch":"tag","seconds":60,"teams":2)",R"("hide":true,"seconds":60)",R"("lead":5,"seconds":60)",R"("catch":"tag","seconds":60,"lead":121)",R"("catch":"tag","seconds":29)"})CHECK(!refusal(replaceOnce(alone,R"({"reach":["c1"]})",std::string(R"({"points":{"to":10000,)")+bad+"}}")).empty());
     CHECK(must(replaceOnce(alone,R"({"reach":["c1"]})",R"({"points":{"to":100,"seconds":60,"catch":"spread","hide":true}})")).stages[0].objectives[0].lead==mod::chase::HideDefault);
@@ -162,7 +168,7 @@ static void skyGates(){
         for(int i=0;i<4;++i)feed();
         return ms;};
     const std::vector<Leg> way{{{120,38,0},60},{{310,40,2},300},{{890,125,0},300},{{950,140,0},300},{{1500,90,0},300},{{1501,40,0},80},{{1700,10,0},200}};
-    {Runner r(j,1,Mode::Race);run(way,r);CHECK(r.state()==State::Finished&&r.has(0)&&r.has(1)&&r.has(2));
+    {Runner r(j,1,Mode::Race);run(way,r);CHECK(r.state()==State::Finished&&taken(r)&&r.has(0)&&r.has(1)&&r.has(2));
      const Track t{digest32(j),r.result(),r.track()};const auto back=mod::jobs::decodeTrack(mod::jobs::encodeTrack(t,j.start.at),j.start.at,nullptr);
      CHECK(back&&verify(j,*back,Mode::Race).empty());
      // A track of hours: what lies on either side of a gate is never thinned out of it.
@@ -211,7 +217,7 @@ static void floorIsTar(){
         for(auto& n:o[0].notes)warned|=n.text.find("The tar has you")==0;
         if(i==50)CHECK(r[2].standing()==3&&r[0].objectiveLine({5,10,0})=="Be the last one standing: 3 of 3 left"&&r[0].tarLine({5,10,0})=="the tar 2 m below you");
         for(size_t k=0;k<3;++k)for(auto& e:o[k].send)for(size_t m=0;m<3;++m)if(m!=k)r[m].remote(e,o[m]);}
-    CHECK(warned&&r[0].state()==State::Failed&&r[0].reason()=="taken by the tar"&&r[1].state()==State::Failed&&r[2].state()==State::Finished&&r[2].standing()==1);
+    CHECK(warned&&r[0].state()==State::Failed&&r[0].reason()=="taken by the tar"&&r[1].state()==State::Failed&&r[2].state()==State::Finished&&taken(r[2])&&r[2].standing()==1);
     CHECK(over[0]>1000+13000&&over[0]<1000+16500&&over[1]>1000+33000&&over[1]<1000+37000&&over[2]>=over[1]&&over[2]<over[1]+500);
     {const Track t{digest32(j),r[2].result(),r[2].track()};CHECK(verify(j,t,Mode::Race,true).empty());auto low=t;for(auto& p:low.points)p.at.y=10;CHECK(verify(j,low,Mode::Race,true).find("taken by the tar")!=std::string::npos);}
     // Up to the neck and out again is not the end; a deep fall into it is, at once.
@@ -324,12 +330,12 @@ void ownCargoRuns(){
     CHECK(r.target()&&r.target()->first=="Cargo"&&r.target()->second.x==20);
     feed(20,{{{20,10,0},true,true},b});CHECK(r.target()&&r.target()->second.x==30);
     for(double x=20;x<=100;x+=0.6)feed(x,{{{x,10,0},true,true},b});CHECK(r.state()==State::Running);   // nine of his own do not count
-    feed(100,{{{97,10,0},true,false},{{100,10,0},true,true}});feed(100,{{{97,10,0},true,false},{{100,10,0},true,true}});CHECK(r.state()==State::Finished);
+    feed(100,{{{97,10,0},true,false},{{100,10,0},true,true}});feed(100,{{{97,10,0},true,false},{{100,10,0},true,true}});CHECK(r.state()==State::Finished&&taken(r));
 }
 static void solo(){
     Job j=must(example());
     {   Walk w(j);w.at(0,0);w.to(20,0);w.to(100,0);w.to(200,0);CHECK(w.r.stage()==1&&w.said("Ridge reached.")&&w.said("Pass reached."));
-        w.to(300,0);CHECK(w.r.state()==State::Finished&&w.said("finished in"));
+        w.to(300,0);CHECK(w.r.state()==State::Finished&&taken(w.r)&&w.said("finished in"));
         CHECK(w.posted(ActionKind::Rain)==1&&w.said("Something is coming."));      // a1 at 150: once
         CHECK(w.posted(ActionKind::Marker)==1);                                    // a2's polygon at 250 (its band 0..50 holds y 10)
         auto ids=w.r.firedIds();CHECK(ids.size()==2);}
@@ -346,7 +352,12 @@ static void solo(){
         Job k=must(replaceOnce(example(),"{\"rule\":\"no_vehicles\",\"on\":\"fail\"}","{\"rule\":\"no_vehicles\",\"on\":\"penalty\",\"penalty\":30}"));
         Walk p(k);p.at(0,0);p.to(20,0);p.at(21,0,10,100,true);p.at(22,0,10,100,true);p.at(23,0);p.at(24,0,10,100,true);
         CHECK(p.r.state()==State::Running&&p.r.penalty()==60000&&p.r.breaches().size()==2);
-        p.to(100,0);p.to(200,0);p.to(300,0);CHECK(p.r.state()==State::Finished&&p.r.result()==p.r.elapsed()+60000);
+        p.to(100,0);p.to(200,0);p.to(300,0);CHECK(p.r.state()==State::Finished&&taken(p.r)&&p.r.result()==p.r.elapsed()+60000);
+        // What a track does not show costs time as well: a server takes his word for it, and only where a rule costs time.
+        {Job d=must(replaceOnce(example(),"{\"rule\":\"no_vehicles\",\"on\":\"fail\"}","{\"rule\":\"no_down\",\"on\":\"penalty\",\"penalty\":45}"));Walk f(d);f.at(0,0);f.to(20,0);
+         Sample s;s.ms=f.ms+=100;s.at={21,10,0};s.vitals=Vitals::Down;s.flagsKnown=true;f.r.feed(s,f.out);f.to(100,0);f.to(200,0);f.to(300,0);CHECK(f.r.state()==State::Finished&&f.r.penalty()==45000&&taken(f.r));
+         const Track t{digest32(d),f.r.result(),f.r.track()};Track quick=t;quick.claimedMs-=50000;CHECK(!verify(d,quick,f.r.mode()).empty());
+         CHECK(unseenPenalty(d,145200,100000)==45000&&unseenPenalty(d,102900,100000)==0&&unseenPenalty(must(example()),145200,100000)==0);}
         Job q=must(replaceOnce(example(),"{\"rule\":\"no_vehicles\",\"on\":\"fail\"}","{\"rule\":\"no_vehicles\",\"on\":\"warn\"}"));
         Walk x(q);x.at(0,0);x.to(20,0);x.at(21,0,10,100,true);CHECK(x.r.state()==State::Running&&x.said("Against the rules"));}
     {   // The time limit; a teleport in a race (no_fast_travel is always on there).
@@ -484,7 +495,7 @@ static void convoy(){
      CHECK(p.a.r.stage()==1&&p.b.r.stage()==1);
      CHECK(p.b.posted(ActionKind::Rain)==1&&p.a.posted(ActionKind::Rain)==1);   // fired by Ann (where: team): Bob's game runs it too, once
      for(int i=201;i<=300;++i)p.both(i,0,100,0);
-     CHECK(p.a.r.state()==State::Finished&&p.b.r.state()==State::Finished);}
+     CHECK(p.a.r.state()==State::Finished&&p.b.r.state()==State::Finished&&taken(p.a.r)&&taken(p.b.r));}
     // by "all": both must reach Ridge; a member failing out (each) is no longer waited for.
     Job k=must(replaceOnce(replaceOnce(example(),"\"countdown\":false","\"countdown\":true"),"\"order\":true","\"order\":true,\"by\":\"all\""));
     {Pair p(k);p.both(0,0,1,0);p.a.r.hold(p.a.ms+300,99);p.b.r.hold(p.b.ms+300,99);for(int i=0;i<5;++i)p.both(0,0,1,0);
@@ -1007,7 +1018,7 @@ static void freeReplay(){
     Runner r(j,1,Mode::Race);Out out;
     for(auto p:std::vector<TrackPoint>{{1000,{9.9,0,0}},{1100,{10.1,0,0}},{3100,{18,0,0}},{6100,{28.1,0,0}}}){
         Sample s;s.ms=p.ms;s.at=p.at;r.feed(s,out);}
-    CHECK(r.state()==State::Finished&&r.result()==5000);
+    CHECK(r.state()==State::Finished&&r.result()==5000&&taken(r));
     CHECK(r.team()!=0&&!r.together());   // relay identity is not a start-together stamp
     mod::jobclient::Reporter reporter(r);auto request=reporter.next(0);
     CHECK(request&&json::parse(request->body).get("team").integer()==0);
@@ -1569,7 +1580,7 @@ static void storyBoss(){
     for(int i=0;i<30;++i)flags(w,FlagBossBattle,9000+i,9000,true);
     CHECK(!w.r.storyDone());
     flags(w,FlagAfterBeat,9000,9000,true);CHECK(w.r.storyDone()&&w.said("Boss beaten."));
-    CHECK(w.r.state()==State::Finished&&w.r.breaches().empty());   // beaten is the job's end
+    CHECK(w.r.state()==State::Finished&&w.r.breaches().empty()&&taken(w.r));   // beaten is the job's end
     // Started in the private room: the replay's code at once, no room request.
     {Walk m(j,Mode::Race);flags(m,FlagPrivateRoom,700,700,false);CHECK(m.r.state()==State::Ready);CHECK(m.r.hold(m.ms+500,7));
      for(int i=0;i<6;++i)flags(m,FlagPrivateRoom,700,700,false);
@@ -1836,7 +1847,7 @@ void pointsMatch(){
         else CHECK(a.points()+b.points()<=first+6);                                      // one of them counts, not both
         xb=100;step(20);CHECK(b.points()==(m==Mode::Race?10u:10u));                      // the checkpoint, once
         step(20);CHECK(b.points()==10);
-        step(300);CHECK(a.state()==State::Finished&&b.state()==State::Finished);
+        step(300);CHECK(a.state()==State::Finished&&b.state()==State::Finished&&taken(a)&&taken(b));
         if(m==Mode::Race)CHECK(a.points()>=30&&b.points()==10&&b.pointsRival()>=30);else CHECK(b.pointsTeam()>=30&&b.pointsTeam()<=32);}
     // Dead in the zone, or in the Seam under it: he neither scores nor contests; back on his feet he does both.
     {Runner a(*j,1,Mode::Race),b(*j,2,Mode::Race);a.hold(500,77);b.hold(500,77);uint64_t ms=1000;uint64_t fb=0;double x=0;bool out=false;
@@ -1846,6 +1857,21 @@ void pointsMatch(){
      fb=0;step(10);const unsigned again=a.points();step(40);CHECK(a.points()<=again+1&&b.points()==0);
      out=true;step(10);const unsigned gone=a.points();step(30);CHECK(a.points()>=gone+2&&b.points()==0);}   // knocked out (comeback.h): the same
     {Runner r(*j,1,Mode::Race);Out o;uint64_t ms=1000;for(int i=0;i<1400;++i){Sample s;s.ms=ms+=100;s.at={i<20?0.0:30.0*0+20,10,0};s.vitals=Vitals::Ok;s.flagsKnown=true;r.feed(s,o);}CHECK(r.state()==State::Finished&&r.points()==0);}   // the time over
+}
+// The most a match can give in a minute, one thing that gives points after another: a server refuses whatever goes beyond it, so nothing may be left out (0.10.0,
+// live ps6: whoever won at hide and seek was turned away).
+void mostPoints(){
+    const std::string base=R"({"format":7,"name":"Hill","start":{"at":[0,10,0],"countdown":false},"modes":["race"]MORE,"stages":[{"id":"s1","objectives":[{"points":{"to":300,"seconds":120GOAL}}]}]})";
+    const auto most=[&](const std::string& more,const std::string& goal="",uint64_t ms=60000){return pointsMost(must(replaceOnce(replaceOnce(base,"MORE",more),"GOAL",goal)),ms);};
+    const std::string plain=R"(,"checkpoints":[{"id":"c1","at":[100,10,0]}])";CHECK(most(plain)==10);
+    CHECK(most(R"(,"areas":[{"id":"z1","circle":{"at":[50,10,0],"radius":20},"capture":true},{"id":"z2","circle":{"at":[90,10,0],"radius":5},"capture":true},{"id":"z3","circle":{"at":[9,10,0],"radius":5}}])")==2*63);
+    CHECK(most(plain,R"(,"catch":"tag","lead":5)")==10+63&&most(plain,R"(,"catch":"spread","hide":true)",0)==10+3);                       // free all the time
+    const auto foes=[](const std::string& kind){return R"(,"triggers":[{"id":"t1","when":{"after":5},"do":[{"spawn":{"kind":")"+kind+R"(","count":1,"at":[20,10,0]}}]},{"id":"t2","when":{"after":6},"do":[{"message":"Look out."}]}])";};
+    CHECK(most(foes("soldier"))==PointsTrap&&most(foes("titan"))==PointsBoss);
+    CHECK(most(R"(,"objects":[{"id":"o1","asset":"pick:crystal","at":[20,10,0],"worth":100,"back":30},{"id":"o2","asset":"pick:crystal","at":[30,10,0],"worth":7}])")==307);
+    CHECK(most(plain,"",60000)+63*PointsKnock==most(plain+R"(,"powers":{"giant":300})")&&most(plain+R"(,"pvp":{"actions":["shoot"]})")==10+63*PointsKnock);
+    CHECK(most(R"(,"areas":[{"id":"b1","circle":{"at":[-60,10,0],"radius":9},"side":1},{"id":"b2","circle":{"at":[60,10,0],"radius":9},"side":2}])",R"(,"teams":2,"crate":50)")==21*50);
+    CHECK(pointsMost(must(example()),60000)>=20);   // no match: what it could be is of no matter
 }
 // Two sides of two: a side scores once however many hold the zone, the other side stops it, and its points count together.
 void teamMatch(){
@@ -1859,7 +1885,7 @@ void teamMatch(){
     to[0]=to[2]=20;step(40);const unsigned was=r[0].pointsMine();step(50);
     CHECK(r[0].pointsMine()>=was+4&&r[0].pointsMine()<=was+6&&r[2].pointsMine()+1>=r[0].pointsMine()&&r[1].pointsRival()+1>=r[0].pointsMine()&&r[1].pointsMine()==0);
     to[1]=20;step(40);const unsigned stop=r[0].pointsMine();step(40);CHECK(r[0].pointsMine()<=stop+1&&r[3].pointsMine()==0&&r[1].objectiveLine({20,10,0}).find("You are Orange")==0);
-    to[1]=0;step(260);for(auto& x:r)CHECK(x.state()==State::Finished);
+    to[1]=0;step(260);for(auto& x:r)CHECK(x.state()==State::Finished&&taken(x));
     CHECK(r[2].sidePlace()==std::make_pair(1u,2u)&&r[3].sidePlace()==std::make_pair(2u,2u));
 }
 // Players who shoot each other (docs/design/shootout.md): who is out says by whom, that one's side has the points, and everyone begins in a base of his own side.
@@ -1879,7 +1905,7 @@ void shootOut(){
     out(1,11);step(12);CHECK(r[0].points()==PointsKnock&&r[2].pointsMine()==PointsKnock&&r[1].pointsRival()==PointsKnock&&r[1].points()==0&&told.empty());   // his own he knows already
     out(0,0);step(12);CHECK(r[1].points()==0&&told.size()==1&&told[0].who==11&&told[0].by==0);          // a fall: nobody has it
     out(0,13);step(12);CHECK(r[2].points()==0&&told.size()==2&&told[1].by==13);                         // his own side: nothing for it
-    out(3,13);step(12);CHECK(r[2].points()==PointsKnock);for(auto& x:r)CHECK(x.state()==State::Finished);  // 40 together
+    out(3,13);step(12);CHECK(r[2].points()==PointsKnock);for(auto& x:r)CHECK(x.state()==State::Finished&&taken(x));  // 40 together
     // Without sides the bases are dealt out one after the other, and a job without any has none.
     const auto alone=must(replaceOnce(text,"\"teams\":2,",""));Runner a(alone,5,Mode::Hostile);CHECK(a.base()&&a.base(5)->id=="b1");CHECK(!Runner(must(R"({"format":4,"name":"W","start":{"at":[0,0,0]},"checkpoints":[{"id":"c1","at":[50,0,0]}],"stages":[{"id":"s1","objectives":[{"reach":["c1"]}]}]})"),5,Mode::Race).base());
     std::set<uint16_t> tags;for(uint64_t id=200;id<232;++id)tags.insert(playerTag(id));CHECK(tags.size()==32&&!tags.count(0)&&playerTag(0)!=0);
@@ -1914,7 +1940,7 @@ void steals(){namespace raid=mod::raid;
     // Whoever leaves the match with one loses it where he was.
     go(3,-58);CHECK(r[0].raid().carries(24)==0u);go(3,0);{TeamEvent e;e.player=24;e.kind=EventKind::Failed;e.arg=0xffff;for(int m=0;m<3;++m){Out x;r[size_t(m)].remote(e,x);}Out x;Sample s;s.ms=ms+=250;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={at[0],10,0};r[0].feed(s,x);}CHECK(r[0].raid().crates()[0].is==raid::Is::Lies&&r[0].raid().crates()[0].at[0]==0);
     // A second one, and blue has won. Alone or as a convoy there are none.
-    go(0,60);go(0,-60);step(4);CHECK(r[0].state()==State::Finished&&r[1].state()==State::Finished&&r[0].sidePlace()==std::make_pair(1u,2u));
+    go(0,60);go(0,-60);step(4);CHECK(r[0].state()==State::Finished&&r[1].state()==State::Finished&&taken(r[0])&&taken(r[1])&&r[0].sidePlace()==std::make_pair(1u,2u));
     Runner lone(*j,5,Mode::Race);lone.hold(500,0);{uint64_t t=1000;for(int i=0;i<30;++i){Out x;Sample s;s.ms=t+=250;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={i<4?0:i<20?60.:-60.,10,0};lone.feed(s,x);}}CHECK(lone.points()==50);   // to try it out by himself
 }
 // People who stand in a job (docs/design/people.md): what a document may say of them, and what follows when somebody has heard one out or given an answer.
@@ -1948,7 +1974,7 @@ void people(){namespace personkinds=mod::personkinds;
     // A race with somebody to hear out: no track shows that, so its time is the track's, neither shorter nor longer, and the rules hold all along.
     {CHECK(endsUnseen(*j)&&!endsUnseen(must(with(R"({"talk":"p1"},{"reach":["c1"]})",R"({"reach":["c1"]})"))));
      const auto ends=must(with(R"({"talk":"p1"},{"reach":["c1"]})",R"({"reach":["c1"]}]},{"id":"s2","objectives":[{"talk":"p1"})"));Runner r(ends,5,Mode::Race);r.hold(500,0);uint64_t ms=1000;Out o;auto at=[&](double x){Sample s;s.ms=ms+=100;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={x,10,0};r.feed(s,o);};
-     for(double x=0;x<=500;x+=.6)at(x);for(double x=500;x>=3;x-=.6)at(x);CHECK(r.state()==State::Running);r.talked("p1",1,o);at(3);CHECK(r.state()==State::Finished);
+     for(double x=0;x<=500;x+=.6)at(x);for(double x=500;x>=3;x-=.6)at(x);CHECK(r.state()==State::Running);r.talked("p1",1,o);at(3);CHECK(r.state()==State::Finished&&taken(r));
      Track t{digest32(ends),r.result(),r.track()};CHECK(verify(ends,t,Mode::Race).empty());auto x=t;x.claimedMs-=10000;CHECK(verify(ends,x,Mode::Race).find("shorter than the track")!=std::string::npos);x=t;x.claimedMs+=10000;CHECK(verify(ends,x,Mode::Race).find("longer than the track")!=std::string::npos);
      x=t;x.points[x.points.size()/2].at.x+=3000;CHECK(!verify(ends,x,Mode::Race).empty());}
     // What they say the next time: an answer that only showed something can be given again; one that brought somebody is final, for the whole convoy.
@@ -2018,7 +2044,7 @@ void walkers(){
         // Who comes later has them where they are by now, not at the beginning of their way.
         if(coop){Runner late(*j,33,mode);late.hold(500,77);{Out o;Sample s;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={0,10,0};s.ms=ms;late.feed(s,o);s.ms=ms+100;late.feed(s,o);}Out had,y;had.send.push_back({31,uint16_t(900),EventKind::Talk,uint16_t(personIndex(*j,"p3"))});late.remote(had.send[0],y);CHECK(late.setOut("p3")>ms-1000);
             Out o;r[0].welcome(o);CHECK(o.send.size()==1&&o.send[0].kind==EventKind::Lead&&o.send[0].arg>>7==5);late.remote(o.send[0],y);CHECK(late.walked("p3")>=9900&&late.walked("p3")<12200&&late.leader("p3")==31u);const auto was=r[1].setOut("p3");Out z;r[1].remote(o.send[0],z);CHECK(r[1].setOut("p3")==was);Out n;r[1].welcome(n);CHECK(n.send.empty());}
-        arrive(0,"p3");arrive(0,"p3");step(3);CHECK(std::count(heard[0].begin(),heard[0].end(),std::string("There it is."))==1&&r[0].state()==State::Finished);CHECK(std::count(heard[0].begin(),heard[0].end(),std::string("Once."))==1&&!std::count(heard[1].begin(),heard[1].end(),std::string("Once.")));CHECK(coop?r[1].state()==State::Finished&&std::count(heard[1].begin(),heard[1].end(),std::string("There it is."))==1:r[1].state()==State::Running);
+        arrive(0,"p3");arrive(0,"p3");step(3);CHECK(std::count(heard[0].begin(),heard[0].end(),std::string("There it is."))==1&&r[0].state()==State::Finished&&taken(r[0]));CHECK(std::count(heard[0].begin(),heard[0].end(),std::string("Once."))==1&&!std::count(heard[1].begin(),heard[1].end(),std::string("Once.")));CHECK(coop?r[1].state()==State::Finished&&std::count(heard[1].begin(),heard[1].end(),std::string("There it is."))==1:r[1].state()==State::Running);
         lead(0,"p1",true);arrive(0,"nobody");}
     // What is said of the very thing a job ends with is heard, however it falls between two looks at the triggers (live pq4: one of two never heard that they were home).
     {const auto home=must(with(R"([{"bring":"p1","to":"finish"},{"bring":"p3","to":"c1"}])",R"([{"bring":"p3","to":"c1"}])"));
@@ -2027,7 +2053,7 @@ void walkers(){
         const auto feed=[&]{Sample s;s.ms=ms;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={x,10,z};Out o;r.feed(s,o);for(auto& n:o.notes)heard.push_back(n.text);};
         const auto said=[&]{return std::count(heard.begin(),heard.end(),std::string("There it is."));};
         for(int i=0;i<6;++i){feed();ms+=100;}Out o;r.talked("p3",0,o);for(int i=0;i<150;++i){x=60*i/149.;z=30*i/149.;feed();ms+=100;}CHECK(r.state()==State::Running&&!said());
-        ms+=late-100;if(person){Out a;r.arrived("p3",a);}else z=33;feed();CHECK(r.state()==State::Finished&&said()==1);ms+=100;feed();CHECK(said()==1);}}
+        ms+=late-100;if(person){Out a;r.arrived("p3",a);}else z=33;feed();CHECK(r.state()==State::Finished&&taken(r)&&said()==1);ms+=100;feed();CHECK(said()==1);}}
 }
 // A guide (strolls.h Guide): the time of their way stands still while they wait; the others hear of it when it adds up, and who comes later has them where they are. And a light with them.
 void guides(){
@@ -2072,7 +2098,7 @@ void pickedUp(){
      go(0,20,0);step(8);CHECK(!r[1].picks().there(0,ms)&&r[1].picks().found()==1&&r[1].objectiveLine({0,10,0})=="Collect the crystals: 1 of 3, the nearest 40 m away"&&!heard(0,"All the red ones."));
      go(1,30,30);CHECK(heard(1,"Nothing hurts you now.")==1&&r[1].picks().left(32,mod::pickkinds::Id::Shield,ms)>9000&&!r[1].picks().left(31,mod::pickkinds::Id::Shield,ms));step(8);CHECK(r[0].picks().left(32,mod::pickkinds::Id::Shield,ms)>7000);
      go(1,40,0);step(8);CHECK(heard(0,"All the red ones.")+heard(1,"All the red ones.")>=1&&r[0].state()==State::Running);
-     go(0,60,0);step(8);CHECK(r[0].state()==State::Finished&&r[1].state()==State::Finished&&took==8);}
+     go(0,60,0);step(8);CHECK(r[0].state()==State::Finished&&r[1].state()==State::Finished&&taken(r[0])&&taken(r[1])&&took==8);}
     // A race: each has his own, and the server's replay finds all of them where he did; one who left one out is not done.
     {uint64_t claimed=0;for(int miss=0;miss<2;++miss){Runner r(j,5,Mode::Race);r.quiet(true);Track t;t.digest32=digest32(j);uint64_t ms=1000;Out o;r.feed(sample(ms,0,0),o);
         const auto to=[&](double x0,double z0,double x1,double z1){const int n=int(std::ceil(std::hypot(x1-x0,z1-z0)/.7));for(int i=1;i<=n&&r.state()!=State::Finished;++i)r.feed(sample(ms+=100,x0+(x1-x0)*i/n,z0+(z1-z0)*i/n),o);};
@@ -2118,7 +2144,7 @@ int main(){
     skyGates();
     floorIsTar();
     teamMatch();
-    pointsMatch();
+    pointsMatch();mostPoints();
     ownCargoRuns();
     format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();objects();spawnTraps();trapOptions();clearedTraps();coopTraps();convoyTraps();lateTraps();joinedLate();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();lastRun();hostileMode();
     if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}

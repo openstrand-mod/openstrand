@@ -256,6 +256,19 @@ static void relayReferee(){
     // New run evidence from another identity cannot verify this player's run.
     CHECK(start<base);
 }
+// Going down cost him time, and no track shows that: taken at his word, and in a race started together it is in his place on the board. Where nothing costs time, a
+// claim longer than the track is a wrong one.
+static void penalties(){
+    for(const bool costs:{true,false}){
+        Server s("public");s.policy("jobs=everyone");auto k=id::makeKeys();const auto tok=s.token(id::account(k.pub),true,&k);auto doc=document();
+        auto rules=doc.get("restrictions");rules.push(json::parse(costs?R"({"rule":"no_down","on":"penalty","penalty":45})":R"({"rule":"no_down","on":"warn"})"));doc.set("restrictions",rules);
+        const auto pub=s.publish(doc,tok);doc=s.fetch(pub);const auto trace=track(doc);const auto job=j::parse(doc.dump());CHECK(job.has_value());if(!job)return;
+        for(const int64_t team:{0,77}){const auto ran=team?trace.last:trace.ms,claimed=ran+45000;const auto text=j::encodeTrack({j::digest32(*job),uint64_t(claimed),trace.points},job->start.at);s.now+=600000;   // (together it counts from the common start)
+            const auto run=s.start(pub,tok,"race",team);const auto go=s.now;for(const auto& pt:trace.points)s.jobs.spot(id::relayId(k.pub),{pt.at.x,pt.at.y,pt.at.z},go+int64_t(pt.ms));
+            s.now+=trace.last;const auto r=s.end(run,tok,text,claimed);CHECK(r.status==(costs?200:403));if(!costs)continue;
+            const auto v=json::parse(r.body);CHECK(v.get("verdict").string()=="verified"&&v.get("ms").integer()==claimed);}
+        CHECK(s.board(pub).items().size()==(costs?1u:0u));}
+}
 // A race through gates in the air at 300 m/s: the server follows his way between the relay's few places, a moment late, and takes it; without
 // anything in the job that gives such a speed it is a teleport, gates or not.
 static void skyRace(){
@@ -625,7 +638,10 @@ static void ladders(){
     // What gives points besides: crystals as often as they come back, the crates of the others, knock-outs; and never more than that.
     {const auto rush=json::parse(R"({"format":6,"name":"Rush","start":{"at":[0,0,0],"countdown":false},"modes":["race"],"objects":[{"id":"o1","asset":"pick:crystal","at":[20,0,0],"worth":100,"back":30}],"stages":[{"id":"s1","objectives":[{"points":{"to":300,"seconds":300,"teams":0}}]}]})"),
         steal=json::parse(R"({"format":6,"name":"Steal","start":{"at":[0,0,0],"countdown":false},"modes":["race"],"areas":[{"id":"b1","circle":{"at":[-60,0,0],"radius":9},"side":1},{"id":"b2","circle":{"at":[60,0,0],"radius":9},"side":2}],"stages":[{"id":"s1","objectives":[{"points":{"to":100,"teams":2,"back":5,"crate":50}}]}]})");
-     for(const auto* d:{&rush,&steal}){Server s;const auto a=s.token("ann"),b=s.token("bob");const auto p=s.publish(*d,a);const int64_t fits=d==&rush?500:2050,most=d==&rush?300:100;
+     // Free while they are caught; and whoever beats the enemies there.
+     const auto tag=json::parse(R"({"format":7,"name":"Tag","start":{"at":[0,0,0],"countdown":false},"modes":["race"],"stages":[{"id":"s1","objectives":[{"points":{"to":300,"seconds":300,"catch":"tag","lead":5}}]}]})"),
+        foes=json::parse(R"({"format":4,"name":"Foes","start":{"at":[0,0,0],"countdown":false},"modes":["race"],"checkpoints":[{"id":"c1","at":[40,0,0]}],"triggers":[{"id":"t1","when":{"after":5},"do":[{"spawn":{"kind":"soldier","count":2,"at":[10,0,5]}}]},{"id":"t2","when":{"after":9},"do":[{"spawn":{"kind":"mule","count":2,"at":[10,0,5]}}]}],"stages":[{"id":"s1","objectives":[{"points":{"to":100,"seconds":300}}]}]})");
+     for(const auto* d:{&rush,&steal,&tag,&foes}){Server s;s.policy("job_actions=boss");const auto a=s.token("ann"),b=s.token("bob");const auto p=s.publish(*d,a);const int64_t fits=d==&rush?500:d==&steal?2050:d==&tag?128:60,most=d==&rush?300:d==&steal?100:d==&tag?120:60;
         s.now+=600000;{const auto ra=s.start(p,a,"race",5),rb=s.start(p,b,"race",5);s.now+=125000;const auto x=run(s,ra,a,p,most,0),y=run(s,rb,b,p,50,1);if(x.status!=200)std::puts(x.body.c_str());CHECK(x.status==200&&y.status==200);}CHECK(ladder(s,p).items().size()==2);
         s.now+=600000;{const auto r=s.start(p,a,"race",6);s.now+=125000;CHECK(run(s,r,a,p,fits+200,0).status==403);}}}
     (void)row;
@@ -662,7 +678,7 @@ static void serverEvents(){
 int main(){
     serverEvents();underWay();
     ladders();
-    for(auto part:{publishAndRead,trials,buildRooms,bestRun,jobOfTheDay,weekOfPorters,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,skyRace,delayedFinish,freeRoundedStart,limitsAndVersions,
+    for(auto part:{publishAndRead,trials,buildRooms,bestRun,jobOfTheDay,weekOfPorters,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,penalties,skyRace,delayedFinish,freeRoundedStart,limitsAndVersions,
                    storageBounds,namesAndConvoys,convoyClaims,convoyRelay,activeRuns,removalAndRoom,documentBytes,storyRuns,hostileRuns,hostileScores})
         try{part();}catch(const std::exception& e){std::fprintf(stderr,"jobs oracle: exception %s\n",e.what());++failures;}
     if(failures)std::fprintf(stderr,"jobs oracle: %u failures\n",failures);else std::puts("jobs: storage, versions, tokens, policy, runs, clocks, relay, boards, limits and persistence passed");return failures?1:0;}

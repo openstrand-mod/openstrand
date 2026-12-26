@@ -416,6 +416,20 @@ bool bossOf(const Job& j){
     for(auto& t:j.triggers)for(auto& a:t.actions)if(boss(a))return true;
     return false;}
 const Objective* pointsOf(const Job& j,unsigned stage){if(stage<j.stages.size())for(auto& o:j.stages[stage].objectives)if(o.kind==ObjectiveKind::Points)return &o;return nullptr;}
+static bool knocksScore(const Job& j){return shoots(j)||bossOf(j)||j.powers.giant;}
+static unsigned beatenWorth(const Trigger& t){for(auto& a:t.actions)if(a.kind==ActionKind::BossTrap||a.kind==ActionKind::Arena||(a.kind==ActionKind::Spawn&&spawnBoss(a)))return PointsBoss;return PointsTrap;}
+uint64_t pointsMost(const Job& j,uint64_t ms){
+    const uint64_t s=ms/1000+3;uint64_t n=j.checkpoints.size()*uint64_t(PointsCheckpoint);          // three seconds more: the player's clock is not the server's
+    for(auto& a:j.areas)if(a.capture)n+=s;
+    for(auto& t:j.triggers)if(std::any_of(t.actions.begin(),t.actions.end(),[](auto& a){return a.kind==ActionKind::BossTrap||a.kind==ActionKind::Arena||a.kind==ActionKind::Spawn||a.kind==ActionKind::MuleTrap||a.kind==ActionKind::Catcher;}))n+=beatenWorth(t);
+    for(auto& o:j.objects)if(const auto* k=pickkinds::find(o.pick);k&&k->id==pickkinds::Id::Crystal)n+=uint64_t(o.worth)*(1+(o.back?ms/(o.back*1000ull):0));
+    if(knocksScore(j))n+=s*PointsKnock;                                                               // knock-outs and the others' crates: as quickly as anybody could
+    for(auto& g:j.stages)for(auto& o:g.objectives)if(o.kind==ObjectiveKind::Points){n+=uint64_t(o.crate)*(ms/3000+1);
+#ifndef MUTANT_JOB_MOST_NOT_FREE
+        if(!o.chase.empty())n+=s;                                                                    // a second in which nobody has caught him is a point
+#endif
+    }
+    return n;}
 unsigned vehiclesOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.vehicle.empty();return n;}
 void adopt(Job& j){
     std::set<std::string> ids;
@@ -1740,8 +1754,7 @@ void Runner::scorePoints(const Sample& s,Out& out){
         points_+=PointsCheckpoint;out.notes.push_back({(job_.checkpoints[c].name.empty()?job_.checkpoints[c].id:job_.checkpoints[c].name)+": +"+std::to_string(PointsCheckpoint)+" points.",false});}
     for(auto t:beaten_)if(pointsTrap_.insert(t).second){
         if(mode_==Mode::Coop){const auto f=convoy_.fired(t);if(f&&f->second!=self_)continue;}
-        bool boss=false;for(auto& a:job_.triggers[t].actions)boss|=a.kind==ActionKind::BossTrap||a.kind==ActionKind::Arena||(a.kind==ActionKind::Spawn&&spawnBoss(a));
-        const unsigned n=boss?PointsBoss:PointsTrap;points_+=n;out.notes.push_back({std::string(boss?"Boss":"Enemies")+" beaten: +"+std::to_string(n)+" points.",false});}
+        const unsigned n=beatenWorth(job_.triggers[t]);points_+=n;out.notes.push_back({std::string(n==PointsBoss?"Boss":"Enemies")+" beaten: +"+std::to_string(n)+" points.",false});}
     stealing(s,up,out);chasing(s,up,dt,out);
     points_=std::min(points_,65535u);
     const auto* goal=pointsOf(job_,stage_);   // the last one always goes out: it ends the match for the others too (live jm1: it did not)
@@ -2089,7 +2102,7 @@ void Runner::remote(const TeamEvent& e,Out& out){
 #endif
         if(e.kind==EventKind::Out){   // whoever hit him last has the points for it
             uint64_t by=0;if(e.arg&&foe(e.player)&&e.arg==playerTag(self_))by=self_;else if(e.arg)for(auto id:field_.members())if(id!=e.player&&playerTag(id)==e.arg)by=id;
-            if(by==self_&&(shoots(job_)||bossOf(job_)||job_.powers.giant)&&pointsOf(job_,stage_))points_=std::min(points_+PointsKnock,65535u);
+            if(by==self_&&knocksScore(job_)&&pointsOf(job_,stage_))points_=std::min(points_+PointsKnock,65535u);
             out.knocks.push_back({e.player,by});return;}
         if(e.kind==EventKind::Raid){const auto w=raid::read(e.arg);const auto at=seen_.find(e.player);if(!w||!raidOn_)return;
             const auto& c=raid_.crates()[w->side];const raid::Vec3 where=at==seen_.end()?c.at:raid::Vec3{at->second.x,at->second.y,at->second.z};
@@ -2315,6 +2328,16 @@ bool endsUnseen(const Job& j){
     for(auto& t:j.triggers){bool ends=false;for(auto& a:t.actions)ends|=a.kind==ActionKind::Succeed||a.kind==ActionKind::Stage;
         if(ends&&(unseen(t.when)||std::any_of(t.also.begin(),t.also.end(),unseen)))return true;}
     return false;}
+// A track shows where he was and whether he rode: not that he went down, was caught or put his cargo down, nor how often he got off and on again between two
+// of its points. Where such things cost time, a claim longer than the track is his to make: it is to his own cost.
+static bool penalised(const Job& j){
+#ifndef MUTANT_JOB_PENALTY_REFUSED
+    return std::any_of(j.restrictions.begin(),j.restrictions.end(),[](auto& r){return r.on==On::Penalty;});
+#else
+    (void)j;return false;
+#endif
+}
+uint64_t unseenPenalty(const Job& j,uint64_t claimedMs,uint64_t replayedMs){return penalised(j)&&claimedMs>replayedMs+ClaimSlackMs?(claimedMs-replayedMs+500)/1000*1000:0;}
 std::string verify(const Job& j,const Track& t,Mode m,bool together){
     if(t.digest32!=digest32(j))return "the track is for another job";
     if(t.points.size()<2)return "the track is too short";
@@ -2333,7 +2356,7 @@ std::string verify(const Job& j,const Track& t,Mode m,bool together){
     if(m==Mode::Coop||pointsOf(j)||outlastOf(j)||endsUnseen(j)){   // nor does a points match, or a last one standing: the others are not in it either
         if(r.state()!=State::Running&&r.state()!=State::Suspended&&!((outlastOf(j)||endsUnseen(j))&&r.state()==State::Finished))return "the replay does not start";
         const uint64_t span=t.points.back().ms-(together?t.points.front().ms:std::min<uint64_t>(t.points.back().ms,t.points[1].ms));
-        if(t.claimedMs>span+r.penalty()+ClaimSlackMs)return "the claimed time "+route::clock(t.claimedMs)+" is longer than the track's "+route::clock(span);
+        if(t.claimedMs>span+r.penalty()+ClaimSlackMs&&!penalised(j))return "the claimed time "+route::clock(t.claimedMs)+" is longer than the track's "+route::clock(span);
 #ifndef MUTANT_JOB_COOP_SPAN
         // Nor shorter: a member's time is the run's, from its start to his last point (the convoy's finish).
         if(t.claimedMs+ClaimSlackMs<span)return "the claimed time "+route::clock(t.claimedMs)+" is shorter than the track's "+route::clock(span);
@@ -2341,7 +2364,7 @@ std::string verify(const Job& j,const Track& t,Mode m,bool together){
         return {};}
     if(r.state()!=State::Finished)return "the replay does not finish";
     const uint64_t replay=r.result();
-    if(t.claimedMs+ClaimSlackMs<replay||t.claimedMs>replay+ClaimSlackMs)
+    if(t.claimedMs+ClaimSlackMs<replay||(t.claimedMs>replay+ClaimSlackMs&&!penalised(j)))
         return "the claimed time "+route::clock(t.claimedMs)+" is not the track's "+route::clock(replay);
     return {};
 }

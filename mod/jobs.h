@@ -262,6 +262,9 @@ double tarSpread(const Job&,uint64_t ms);  // how far from the start it has come
 // The checkpoint whose middle this is (Runner::target and afterNext name places): two gates may stand over one spot.
 const Checkpoint* checkpointAt(const Job&,const Point&);
 const Objective* pointsOf(const Job&,unsigned stage=0);   // the stage's points objective, nullptr none
+// The most one player can have scored in it in so many ms, by the rules the runner gives them by: a server takes no result with more. Whatever new gives points
+// belongs in here too, or the server turns the winner away.
+uint64_t pointsMost(const Job&,uint64_t ms);
 void adopt(Job&);
 void expand(Job&);
 // What the rules digest covers: canonical without name, text, author, forked_from and version.
@@ -619,6 +622,7 @@ std::optional<Track> decodeTrack(const std::string&,const Point& origin,std::str
 // the claimed time is within ClaimSlackMs of the replay's (longer allowed up to the track's span for a start together),
 // else why not. `together`: the run started at the countdown (the replay starts at the first point). A convoy (coop)
 // member's track: the rules over the whole track and the claimed time no longer than its span (the convoy's objectives
-// are the members' together, not in one track).
+// are the members' together, not in one track). In a job whose rules cost time a claim may be longer than that by what the track does not show.
 std::string verify(const Job&,const Track&,Mode,bool together=false);
+uint64_t unseenPenalty(const Job&,uint64_t claimedMs,uint64_t replayedMs);   // that much of it, in whole seconds
 }
