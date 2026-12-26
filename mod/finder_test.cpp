@@ -65,6 +65,10 @@ int main(){
      o.is=Run::Is::Over;e.saw(o,t);e.saw(o,t+9000);CHECK(e.hint(o,t+9000).text=="What next?"&&e.hint(o,t+9000).sub.find("like")!=std::string::npos&&e.hint(o,t+AfterMs).text!="What next?");
      e.press(o,t);auto w=e.catalogue(o,2,t);CHECK(w.cards.size()==2&&w.cards[0].name=="Play again"&&w.cards[1].name=="I liked it");
      e.key(Key::Right,o,t);CHECK(e.key(Key::Enter,o,t).line=="like aaaaaaaaaaa1");w=e.catalogue(o,2,t);CHECK(w.cards.size()==1);CHECK(e.key(Key::Enter,o,t).line=="fetch aaaaaaaaaaa1 race"&&e.takeGoWhenLoaded()&&!e.shown());}
+    // Again comes before the job of the day, and that job is not there a second time when it is the one he has just done.
+    for(const bool same:{false,true}){Finder e(7,"F11");auto hill=job("aaaaaaaaaaa1","Hill","0000000a00000000",{"race"},true,"message",2),dale=job("aaaaaaaaaaa2","Dale","0000000b00000000",{"race"},true,"message",2);(same?hill:dale).today=true;
+     e.jobs({hill,dale});e.builder("F6");e.building({{"b7","Ridge run","Ann",2}});Run o;e.open(t);e.type(U'H');e.type(U'i');CHECK(e.key(Key::Enter,o,t).line=="fetch aaaaaaaaaaa1 race");o.is=Run::Is::Over;o.name="Hill";e.saw(o,t);e.press(o,t);
+     std::string names;const auto w=e.catalogue(o,2,t);for(auto& k:w.cards)names+=k.name+";";CHECK(w.shelf==0&&w.card==0&&names==(same?"Play again;I liked it;Build with Ann;Change it;":"Play again;I liked it;Build with Ann;Dale;Change it;"));}
     // A match starts as what it was made for, however its document lists the modes; a hostile one where the server has that.
     {const std::string row=R"("id":"aaaaaaaaaaa1","version":1,"digest":"0000000a00000000","name":"Hill","text":"","author":"Bea","modes":["coop","race","hostile"],"team":{"min":1,"max":8},"tier":"message","ladder":[])";
      for(const bool on:{true,false}){auto l=mod::jobclient::listOf(std::string(R"({"policy":{"hostile":")")+(on?"on":"off")+"\"},\"jobs\":[{"+row+"}]}");CHECK(l.size()==1);Finder e(7,"F11");e.jobs(l);Run o;e.press(o,t);while(e.shown()&&e.catalogue(o,2,t).shelf!=5)e.key(Key::PageDown,o,t);

@@ -88,10 +88,6 @@ std::optional<Got> jobOf(const std::string& body,std::string* why){
     Got g;g.job=v->get("job").dump();g.digest=v->get("digest").string();g.paste=v->get("paste").string();g.mine=v->get("mine").boolean();return g;
 }
 bool serverId(const std::string& id){return id.size()==12&&id.find_first_not_of("0123456789abcdefghjkmnpqrstvwxyz")==std::string::npos;}
-const char* eventName(jobs::EventKind k){
-    static const char* const n[]={"","started","checkpoint","stage","trigger","delivered","objective","breach","area_in","area_out","finished","failed","trap_life","trap_cleared","trap_gone","trap_despawned","points","out","raid","talk","pick","lead","arrived","shove","strand","caught"};
-    const unsigned i=unsigned(k);return i>=1&&i<=jobs::EventKindLast?n[i]:"";
-}
 std::optional<Verdict> verdictOf(int status,const std::string& body){
     auto v=parsed(body);if(!v||!v->isObject())return std::nullopt;
     Verdict d;
@@ -133,7 +129,7 @@ std::string Reporter::batch(size_t most){
     out_.clear();std::string s="[";
     while(!events_.empty()&&out_.size()<most){auto e=events_.front();events_.pop_front();out_.push_back(e);
         if(out_.size()>1)s+=",";
-        s+="{\"seq\":"+std::to_string(e.e.seq)+",\"kind\":\""+eventName(e.e.kind)+"\",\"arg\":"+std::to_string(e.e.arg)+",\"ms\":"+std::to_string(e.ms)+"}";}
+        s+="{\"seq\":"+std::to_string(e.e.seq)+",\"kind\":\""+jobs::eventName(e.e.kind)+"\",\"arg\":"+std::to_string(e.e.arg)+",\"ms\":"+std::to_string(e.ms)+"}";}
     return s+"]";
 }
 uint64_t backoff(unsigned fails){

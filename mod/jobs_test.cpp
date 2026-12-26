@@ -106,7 +106,11 @@ static void partyThings(){
     // Events that wait to go out: of where his strand holds only the last word is left, and who was caught goes before the rest.
     {namespace bc=ds::broadcast;using mod::jobrunner::Glue;mod::jobaction::Facts f;f.inWorld=true;f.limit=Tier::Boss;Glue g(1);std::string why;CHECK(g.load(replaceOnce(with("",R"(,"powers":{"strand":120})"),R"("modes":["race","coop"])",R"("modes":["race"])"),"race",f,&why));
      uint64_t ms=1000;const auto tick=[&]{ms+=100;Sample s;s.ms=ms;s.at={0,0,0};s.vitals=Vitals::Ok;s.flagsKnown=true;g.tick(s,f,ms);};for(int i=0;i<30;++i)tick();CHECK(g.go(ms,false).empty());for(int i=0;i<70;++i)tick();CHECK(g.runner()&&g.runner()->state()==State::Running);g.sent(g.signals().size());
-     for(uint16_t w:{11,12,13}){g.strand(w);tick();}unsigned strands=0,arg=0;for(auto& x:g.signals())if(x.kind==bc::SignalKind::JobEvent&&bc::jobField(x.target)==uint32_t(EventKind::Strand)){++strands;arg=bc::jobArg(x.target);}CHECK(strands==1&&arg==13);}
+     for(uint16_t w:{11,12,13}){g.strand(w);tick();}unsigned strands=0,arg=0;for(auto& x:g.signals())if(x.kind==bc::SignalKind::JobEvent&&bc::jobField(x.target)==uint32_t(EventKind::Strand)){++strands;arg=bc::jobArg(x.target);}CHECK(strands==1&&arg==13);
+     // None of that is in the report of the run: the server would refuse all of it. Every kind has a name of its own.
+     size_t told=0;for(auto& [e,at]:g.takeOwn()){++told;CHECK(e.kind!=EventKind::Strand&&!convoyOnly(e.kind));}CHECK(told>=1);
+     std::set<std::string> names;for(unsigned i=1;i<=EventKindLast;++i)names.insert(eventName(EventKind(i)));CHECK(names.size()==EventKindLast&&!names.count("")&&!*eventName(EventKind(0))&&!*eventName(EventKind(EventKindLast+1)));
+     for(auto k:{EventKind::Shove,EventKind::Strand,EventKind::Caught,EventKind::Rolls,EventKind::TrapLife})CHECK(convoyOnly(k));}
     // They catch each other: the one who began it catches first, once the others have had their start; a second in which one is free is a point.
     const std::string alone=replaceOnce(with("",""),R"("modes":["race","coop"])",R"("modes":["race"])");CHECK(!refusal(replaceOnce(with("",""),R"({"reach":["c1"]})",R"({"points":{"to":100,"seconds":60,"catch":"tag"}})")).empty());   // together nobody catches anybody
     for(const bool spread:{false,true}){const Job k=must(replaceOnce(alone,R"({"reach":["c1"]})",std::string(R"({"points":{"to":10000,"seconds":120,"catch":")")+(spread?"spread":"tag")+R"(","lead":5}})"));
