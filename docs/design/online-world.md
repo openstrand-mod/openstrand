@@ -1,6 +1,7 @@
 # The online world
 
-What makes a server a place to live in, not only a list of matches. For contributors. Status: a plan, built from top to bottom; each part says how far it is.
+What makes a server a place to live in, not only a list of matches. For contributors. Status: every part of the plan is built and was
+seen live with two players on one PC; what comes later is at the end.
 
 The rule for all of it: **the server is what remembers.** A player's save is how they get in, with whatever gear they like; what they did, what they own, which side they are on and what stands in the world
 belong to the server. So the ready-made save is as good as one's own, and nothing here ever writes into a save.
@@ -9,11 +10,14 @@ belong to the server. So the ready-made save is as good as one's own, and nothin
 |---|---|---|
 | [The way in](../reference/launcher.md#the-save-for-play-online) | Choose a save (everything unlocked, or one's own) and what one came for | Built, seen live |
 | [Porter level](../reference/features/porter-level.md) | Points, levels, titles and medals for good | Built, seen live |
-| [World events](../reference/features/world-events.md) | A time everybody knows, sign up, waves and bosses that grow with the players | Built |
-| [Homes and other places](../reference/features/places.md) | What you build stays in the world for everybody | Built |
-| [Hub](../reference/features/places.md#a-hub) | One place to meet, with people, boards and the way to everything | Built |
-| [Sides and quest lines](../reference/features/factions.md) | Bridges, MULEs, The Drowned: work that counts for them, ranks on the name tag, jobs of their own, jobs that open one after the other | Built |
-| [Crews](../reference/features/crews.md) | Players who belong together for good: a name, a mark before their names, points for all of them each week | Built |
+| [World events](../reference/features/world-events.md) | A time everybody knows, sign up, waves and bosses that grow with the players | Built, seen live |
+| [Homes and other places](../reference/features/places.md) | What you build stays in the world for everybody | Built, seen live |
+| [Hub](../reference/features/places.md#a-hub) | One place to meet, with people, boards and the way to everything | Built, seen live |
+| [Sides and quest lines](../reference/features/factions.md) | Bridges, MULEs, The Drowned: work that counts for them, ranks on the name tag, jobs of their own, jobs that open one after the other | Built, seen live |
+| [Crews](../reference/features/crews.md) | Players who belong together for good: a name, a mark before their names, points for all of them each week | Built, seen live |
+| [People on the way](../reference/features/passers.md) | Porters and preppers on the paths players walked, with news and something to take along | Built, seen live |
+| [The goal of the week](../reference/features/porter-level.md#the-goal-of-the-week) | Everybody on a server works for so many points together | Built |
+| [The world that is ready](../hosting/ready-world.md) | Quests for each side, events and a hub from the first start, on every server that has something to play | Built, seen live |
 
 ## World events
 
@@ -54,3 +58,10 @@ Land around each city and prepper belongs to the side that did most there in a w
 
 Built as [crews](../reference/features/crews.md). One names a crew, asks others along or lets them ask, and what each does counts for all. A crew has no side: its members may play for different ones. Still open: jobs only for a crew, and matches of crew against
 crew.
+
+## Later
+
+- A job only for a crew, and crew against crew.
+- MULE camps a side can hold.
+- Something of a side to wear, not only its name on the name tag.
+- More than one place to meet: one in each part of the map.
