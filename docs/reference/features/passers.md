@@ -14,6 +14,8 @@ The roads are not empty on a server. Now and then somebody comes towards you: a 
 
 **Where they walk** comes from you. When you go some 140 to 420 metres on foot, your game sends that way to the server: the points of the path and nothing else, not your name and not the time of day. Not sent: what you walk during a job, in a vehicle, on a rope or a ladder, or near an enemy. Where somebody walks already, no second path is added.
 
+**You want neither?** In the launcher, **Group settings**, **People on the way** (`people_on_way`). Turned off you meet nobody on the road, and nothing of where you walk is sent.
+
 ## For hosts
 
 The rule [`passers`](../../hosting/server-rules.md) says how many of them walk near each player: 4 unless you change it, 12 at most. `0`: nobody walks, no path is kept, and none is asked for.

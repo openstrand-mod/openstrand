@@ -107,8 +107,9 @@ bool Runtime::homesAnswer(const std::string& tag,const mod::jobclient::Answer& a
         const auto a=ans.status==200?mod::jobclient::walksOf(ans.body):std::nullopt;if(!a)return true;
         // The answer is as old as it took to come: about half of that since the server wrote it. The quickest answer tells the time best.
         const int64_t took=std::max<int64_t>(0,int64_t(now)-v.late),is=a->now+took/2-int64_t(now);if(!v.clock||std::llabs(is-v.clock)>1500||took<=250)v.clock=is;
-        if(!v.walked||v.passers!=size_t(a->most)||v.ways.size()!=a->ways.size())note(("PASSERS "+std::to_string(a->ways.size())+" paths near him, up to "+std::to_string(a->most)+" people\n").c_str());
-        v.walked=true;v.passers=size_t(a->most);v.ways=a->ways;v.nearAt=0;return true;}
+        if(!v.walked||(config.peopleOnWay&&(v.passers!=size_t(a->most)||v.ways.size()!=a->ways.size())))note(("PASSERS "+std::to_string(a->ways.size())+" paths near him, up to "+std::to_string(a->most)+" people\n").c_str());
+        v.walked=true;v.passers=config.peopleOnWay?size_t(a->most):0;v.ways=v.passers?a->ways:std::vector<mod::passers::Way>();   // (switched off he only learns the server's time, which the people in the homes go by)
+        v.nearAt=0;return true;}
     auto& v=*homes;const auto say=[&](const std::string& t,bool good){note(("HOMES "+t+"\n").c_str());if(flyEditing){flySay=t;flyGood=good;flySaidAt=now;flySayUntil=now+8000;}else if(finder)finder->say(t,now,good);};
     const auto no=[&]{return ans.status?mod::jobclient::errorOf(ans.body):std::string("no answer");};
     if(tag=="places"){

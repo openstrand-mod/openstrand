@@ -69,6 +69,7 @@ inline constexpr Text Table[]={
     {"case_markers","Story cases on the map","The cases of your shared story orders show where they lie on the ground, and the map marks each one.","Group settings"},
     {"status_screen","Mod status screen","Press F5 in the game to see what OpenStrand is doing: the server, the features that run, and the ones that do not work and why.","Group settings"},
     {"overlay","Drawing over the game","The card on the title screen, the scoreboard of a match, the job finder and building from the air are drawn over the game's picture.","Group settings"},
+    {"people_on_way","People on the way","Porters and preppers walk the roads of a server, on paths that players walked.","Group settings"},
     {"keep_own_look","Keep my own look in the host's save","Your own glasses, cap, suit colour and worn hats are put back after the host's save loads, and a change at a locker is remembered.","Group settings"},
     {"skip_bt_camera","No camera swing at BTs","When BTs are near, the picture stays where you look; the scanner still points at them.","Group settings"},
     {"skip_results","Pages after a delivery go by themselves","The score, the likes and the grade after a delivery run through without a key.","Group settings"},

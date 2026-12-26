@@ -1405,6 +1405,9 @@ There are not many who still do this.	Il n’y en a plus beaucoup qui font encor
 People on the way	Des gens en chemin
 So many people walk near each player, on paths that players walked before. They greet, talk and know what goes on.	Autant de gens marchent près de chaque joueur, sur des chemins que des joueurs ont pris avant. Ils saluent, parlent et savent ce qui se passe.
 near each player	près de chaque joueur
+Porters and preppers walk the roads of a server, on paths that players walked. Your own way on foot is sent for it, without your name. Off: you meet none, and nothing of where you walk is sent. Needs a server that has them.	Des porteurs et des preppers parcourent les chemins d’un serveur, là où des joueurs sont passés. Ton propre trajet à pied est envoyé pour cela, sans ton nom. Désactivé : tu ne croises personne, et rien de là où tu marches n’est envoyé. Il faut un serveur qui en a.
+On a server with people on its roads you meet porters and preppers, on paths that players walked. The way you go on foot becomes one too: its points are sent, without your name.	Sur un serveur où des gens parcourent les chemins, tu croises des porteurs et des preppers, là où des joueurs sont passés. Ton trajet à pied en devient un aussi : ses points sont envoyés, sans ton nom.
+You meet none of them, and nothing of where you walk is sent.	Tu n’en croises aucun, et rien de là où tu marches n’est envoyé.
 Sit down with me	Assieds-toi avec moi
 I like to know who is around.	J’aime savoir qui est dans le coin.
 Go and see them. Most of them like company.	Va les voir. La plupart aiment la compagnie.

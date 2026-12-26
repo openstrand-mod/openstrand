@@ -40,7 +40,7 @@ const std::vector<Extra>& extras() {
         {"group_replays",&GroupChoices::groupReplays,false},
         {"group_signals",&GroupChoices::groupSignals,true},{"group_shout",&GroupChoices::groupShout,true},{"group_rescue",&GroupChoices::groupRescue,true},
         {"lost_cargo_notices",&GroupChoices::lostCargoNotices,true},{"group_materials",&GroupChoices::groupMaterials,true},{"group_signs",&GroupChoices::groupSigns,true},{"story_panel",&GroupChoices::storyPanel,true},
-        {"case_markers",&GroupChoices::caseMarkers,true},{"status_screen",&GroupChoices::statusScreen,true},{"overlay",&GroupChoices::overlay,true},{"keep_own_look",&GroupChoices::keepOwnLook,true},
+        {"case_markers",&GroupChoices::caseMarkers,true},{"status_screen",&GroupChoices::statusScreen,true},{"overlay",&GroupChoices::overlay,true},{"keep_own_look",&GroupChoices::keepOwnLook,true},{"people_on_way",&GroupChoices::peopleOnWay,true},
         {"skip_bt_camera",&GroupChoices::skipBtCamera,false},{"skip_results",&GroupChoices::skipResults,false},{"skip_loading_wait",&GroupChoices::skipLoadingWait,false},{"skip_known_scenes",&GroupChoices::skipKnownScenes,false},{"skip_all_scenes",&GroupChoices::skipAllScenes,false},
         {"few_cargo_labels",&GroupChoices::fewCargoLabels,false},{"no_cargo_labels",&GroupChoices::noCargoLabels,false}};
     return v;
@@ -285,7 +285,7 @@ std::string joinerConfig(const Session& s) {
 }
 std::string statusScreenConfig(const Session& s) {
 #ifndef MUTANT_STATUS_SCREEN_OFF_DROPPED
-    return (s.choices.statusScreen?std::string():std::string(",\"status_screen\":false"))+(s.choices.overlay?std::string():std::string(",\"overlay\":false"))+(s.language.empty()?std::string():",\"language\":\""+s.language+"\"");
+    return (s.choices.statusScreen?std::string():std::string(",\"status_screen\":false"))+(s.choices.overlay?std::string():std::string(",\"overlay\":false"))+(s.choices.peopleOnWay?std::string():std::string(",\"people_on_way\":false"))+(s.language.empty()?std::string():",\"language\":\""+s.language+"\"");
 #else
     (void)s;return {};
 #endif
@@ -386,7 +386,7 @@ std::string groupChoicesConfig(const Session& s) {
         const bool handover=token&&others;                                        // group_handover, as groupFeaturesConfig writes it
         for(auto& e:extras()){
             std::string k=e.key;
-            if(k=="case_markers"||k=="status_screen"||k=="overlay"||k=="keep_own_look"||veteran(k))continue;   // written by the group config itself, true or false, with the case ledger
+            if(k=="case_markers"||k=="status_screen"||k=="overlay"||k=="people_on_way"||k=="keep_own_look"||veteran(k))continue;   // written by the group config itself, true or false, with the case ledger
             if(!(c.*e.field))continue;
             bool met=true;
             if(k=="group_markers"||k=="parked_vehicles"||k=="group_voidouts"||k=="group_footpaths"||k=="group_wear"||k=="group_board"||k=="group_replays"||k=="lost_cargo_notices"||k=="group_materials"||k=="group_signs")met=token;

@@ -37,6 +37,7 @@ struct GroupChoices {
          skipBtCamera=false,skipResults=false,skipLoadingWait=false,skipKnownScenes=false,skipAllScenes=false,fewCargoLabels=false,noCargoLabels=false,   // "I have played this before" (the mod's skip_bt_camera, skip_results, skip_loading_wait, skip_scenes, cargo_labels): the player's own, in every mode and alone, no style touches them
          keepOwnLook=true,    // keep_own_look: the player's own look is put back after a start from another player's save; on in every mode, written only when turned off
          statusScreen=true,   // status_screen: the mod status screen (F5), on in every mode; written only when turned off (the mod defaults to on)
+         peopleOnWay=true,    // people_on_way: people walk the roads of a server, on the ways players went on foot, the own among them; written only when turned off
          overlay=true,        // overlay: what the mod draws over the game (title card, scoreboard, finder, building from the air); written only when turned off
          caseMarkers=true;   // case_markers: the shared story orders' cases on the HUD and the map (needs the case ledger)
     // Key choices (virtual-key codes): route_record_key (K by default, never off here: the group's race start needs it),
@@ -89,7 +90,7 @@ GroupChoices groupChoicesFromIni(const std::string& ini);
 std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupChoices&);
 // The config keys of the choices for a group session ("" outside group play).
 std::string groupChoicesConfig(const Session&);
-// "status_screen":false when the player turned the mod status screen off, and "overlay":false for the drawing over the game, in any session (the mod's default is on); else nothing.
+// "status_screen":false when the player turned the mod status screen off, "overlay":false for the drawing over the game and "people_on_way":false for the people on the roads, in any session (the mod's default is on); else nothing.
 std::string statusScreenConfig(const Session&);
 // The player's own look (the mod's keep_own_look): "keep_own_look":false when the player turned it off; else "look_player" (the Steam account,
 // when known) and "look_from_other":true when this start loads another player's save (the mod puts the player's look back); else nothing.

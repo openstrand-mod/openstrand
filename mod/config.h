@@ -209,6 +209,7 @@ struct Config {
     std::string playAs;           // play_as: what he came for (finder.h Came): matches, deliver, people or build; "" matches
     std::string jobOpen;          // job_open: the job a link named; the finder opens on it
     bool jobFinder=false;unsigned playKey=0x7a;   // job_finder, play_key (F11): something to play, from the server's jobs (finder.h)
+    bool peopleOnWay=true;       // people_on_way: people walk the paths others walked (passers.h), and his own way on foot is sent to the server for it; false: neither
     bool overlay=true;           // overlay: what is drawn over the game's picture (overlay.h): the title screen's card, the match scoreboard, the editor's screens; false: the game's own captions only
     bool statusScreen=true;      // status_screen: the mod status screen (modstatus.h; on in every mode): what runs, what each feature changes, what is not working and why
     unsigned statusKey=0x74;     // status_key: opens it and turns its pages (F5 by default; 0: no key, the one-time notice still shows)

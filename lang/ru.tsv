@@ -1405,6 +1405,9 @@ There are not many who still do this.	Немногие ещё этим зани�
 People on the way	Люди в пути
 So many people walk near each player, on paths that players walked before. They greet, talk and know what goes on.	Столько людей ходит рядом с каждым игроком по тропам, где раньше прошли игроки. Они здороваются, разговаривают и знают, что происходит.
 near each player	рядом с каждым игроком
+Porters and preppers walk the roads of a server, on paths that players walked. Your own way on foot is sent for it, without your name. Off: you meet none, and nothing of where you walk is sent. Needs a server that has them.	Курьеры и препперы ходят по дорогам сервера, по тропам, которыми прошли игроки. Для этого отправляется и ваш пеший путь, без имени. Выключено: вы никого не встретите, и ничего о том, где вы ходите, не отправляется. Нужен сервер, где они есть.
+On a server with people on its roads you meet porters and preppers, on paths that players walked. The way you go on foot becomes one too: its points are sent, without your name.	На сервере с людьми на дорогах вы встречаете курьеров и препперов на тропах, которыми прошли игроки. Ваш пеший путь тоже становится тропой: отправляются его точки, без имени.
+You meet none of them, and nothing of where you walk is sent.	Вы никого из них не встретите, и ничего о том, где вы ходите, не отправляется.
 Sit down with me	Присядь со мной
 I like to know who is around.	Люблю знать, кто рядом.
 Go and see them. Most of them like company.	Сходи к ним. Почти все рады гостям.

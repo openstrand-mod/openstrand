@@ -1405,6 +1405,9 @@ There are not many who still do this.	아직도 이런 일을 하는 사람은 �
 People on the way	길 위의 사람들
 So many people walk near each player, on paths that players walked before. They greet, talk and know what goes on.	각 플레이어 근처를 걷는 사람 수. 플레이어가 전에 걸은 길을 다니며, 인사하고 이야기하고 무슨 일이 있는지 압니다.
 near each player	각 플레이어 근처에
+Porters and preppers walk the roads of a server, on paths that players walked. Your own way on foot is sent for it, without your name. Off: you meet none, and nothing of where you walk is sent. Needs a server that has them.	배달부와 프레퍼가 플레이어들이 걸었던 길을 따라 서버의 길을 걷습니다. 당신이 걸은 길도 이름 없이 전송됩니다. 끄면 아무도 만나지 않고, 어디를 걸었는지도 전송되지 않습니다. 이 기능이 있는 서버가 필요합니다.
+On a server with people on its roads you meet porters and preppers, on paths that players walked. The way you go on foot becomes one too: its points are sent, without your name.	길에 사람들이 있는 서버에서는 플레이어들이 걸었던 길에서 배달부와 프레퍼를 만납니다. 당신이 걸은 길도 그 길이 됩니다. 길의 지점만 이름 없이 전송됩니다.
+You meet none of them, and nothing of where you walk is sent.	아무도 만나지 않고, 어디를 걸었는지도 전송되지 않습니다.
 Sit down with me	나랑 앉자
 I like to know who is around.	누가 있는지 알아 두는 게 좋아.
 Go and see them. Most of them like company.	가서 만나 봐. 대부분 반가워할 거야.

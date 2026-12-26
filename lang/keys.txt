@@ -1413,6 +1413,9 @@ There are not many who still do this.
 People on the way
 So many people walk near each player, on paths that players walked before. They greet, talk and know what goes on.
 near each player
+Porters and preppers walk the roads of a server, on paths that players walked. Your own way on foot is sent for it, without your name. Off: you meet none, and nothing of where you walk is sent. Needs a server that has them.
+On a server with people on its roads you meet porters and preppers, on paths that players walked. The way you go on foot becomes one too: its points are sent, without your name.
+You meet none of them, and nothing of where you walk is sent.
 Sit down with me
 I like to know who is around.
 Go and see them. Most of them like company.

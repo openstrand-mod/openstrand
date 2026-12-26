@@ -299,6 +299,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `job_open` | string | empty | The job id of a link: the finder opens on it | [doc](features/job-finder.md) |
 | `job_tour` | bool | true | Before a server's job is played for the first time the camera flies along it once; any key ends it | [doc](features/overlay.md#the-flight-along-a-job) |
 | `job_links` | bool | false | On the main server: a published job's web link goes to the clipboard | [doc](features/job-finder.md) |
+| `people_on_way` | bool | true | People walk the roads of a server that has them, and the player's own ways on foot are sent to it as paths. `false`: neither | [doc](features/passers.md) |
 | `overlay` | bool | true | Drawing over the game's picture: the card on the title screen, the scoreboard of a points match and the Strandbox's building screens. `false`: the game's own captions only | [doc](features/overlay.md) |
 | `status_screen` | bool | true | The mod status screen: what runs, what is not working and why; a short notice when a feature stops working | [doc](features/status-screen.md) |
 | `skip_bt_camera` | bool | false | The camera does not swing round to the scanner when BTs come near (the game's own option for it) | [doc](features/veteran.md) |
