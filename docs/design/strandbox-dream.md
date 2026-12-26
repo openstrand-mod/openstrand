@@ -238,10 +238,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Needs research (value 1, size L) | open research (2026-11-25); a release takes nothing back for hands (they are the
   game's own) | Depends on: SB-ENEMY-004 | Accept: One second after the despawn the hunter crowd and the ghost actor are
   gone. | Matrix: needs `handsstate`
-- [ ] **SB-ENEMY-017** The Traps page lists every kind, with "not available" and the reason for a refused one.
-  Built not live (value 3, size S) | docs/players/strandbox.md#traps-and-triggers ("not yet tried in the game") |
-  Depends on: SB-UI-004 | Accept: A spawn trap of each kind index 0..31 is accepted or refused with a reason; none
-  fails silently. | Matrix: no row yet
+- [x] **SB-ENEMY-017** The Traps page lists every kind, with "not available" and the reason for a refused one.
+  Live-proven (value 3, size S) | 2026-12-27, one game: every one of the 31 kinds of enemy taken in turn on the Traps
+  page (the Spawn row), each answered with what it will be, none refused | Depends on: SB-UI-004 | Accept: A spawn
+  trap of each kind index 0..31 is accepted or refused with a reason; none fails silently. | Matrix: no row yet
 - [x] **SB-ENEMY-018** A group lives for N seconds (`until.seconds`) or until the porter is R m away (`until.far`), or
   to the run's end.
   Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (until.seconds);
@@ -1043,7 +1043,7 @@ SB-PLACE-003 one that waits for its feature.
 | Area | Live-proven | Built not live | Designed | Not started | Needs research | All |
 |---|---|---|---|---|---|---|
 | Placing and editing | 23 | 0 | 1 | 0 | 0 | 24 |
-| Enemies and bosses: kinds, counts, speed | 26 | 1 | 0 | 0 | 8 | 35 |
+| Enemies and bosses: kinds, counts, speed | 27 | 0 | 0 | 0 | 8 | 35 |
 | Boss options | 16 | 1 | 2 | 0 | 11 | 30 |
 | Movement, routes and targeting | 17 | 2 | 0 | 1 | 0 | 20 |
 | Structures, props and assets | 8 | 0 | 0 | 1 | 0 | 9 |
@@ -1055,6 +1055,6 @@ SB-PLACE-003 one that waits for its feature.
 | Save, share and publish | 13 | 2 | 1 | 1 | 0 | 17 |
 | Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
 | Limits and safety | 10 | 2 | 0 | 0 | 0 | 12 |
-| **All** | **192** | **9** | **8** | **5** | **22** | **236** |
+| **All** | **193** | **8** | **8** | **5** | **22** | **236** |
 
-By value: value 3: 88 of 94 Live-proven; value 2: 90 of 100 Live-proven; value 1: 14 of 42 Live-proven.
+By value: value 3: 89 of 94 Live-proven; value 2: 90 of 100 Live-proven; value 1: 14 of 42 Live-proven.

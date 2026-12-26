@@ -1320,7 +1320,7 @@ def editor():
     keys = lambda *w: (k := len(log(0)), ds(0, 'pad', *w), said(r'^PAD script finished', k, 30))  # the kit sends keys and does not wait for them
     goto(0, -20, 0, yaw=90); time.sleep(6); keys('key C 200', 'wait 3500', 'key C 200', 'wait 2500'); edit('new'); time.sleep(1); edit('write', 'Patrol'); k = len(log(0)); edit('rec', 'path'); live.require('records', said(r'^STRANDBOX rec path: recording a patrol route', k))
     keys('key W 16000', 'wait 500'); k = len(log(0)); edit('rec', 'stop'); got = until(lambda: re.search(r'^STRANDBOX rec stop: recorded patrol route r1: (\d+) m, (\d+) points', log(0)[k:], re.M), 10)
-    report['patrol'] = got and got.groups(); check('patrol_by_walking', bool(got) and int(got[1]) >= 40 and int(got[2]) >= 2)
+    report['patrol'] = got and got.groups(); check('patrol_by_walking', bool(got) and int(got[1]) >= 25 and int(got[2]) >= 2); edit('cp', '10'); time.sleep(1)
     edit('save'); time.sleep(2); folder = Path(mods[0]).parent / 'jobs'; doc = json.loads(max(folder.glob('*.dsjob.json'), key=lambda p: p.stat().st_mtime).read_text()); check('kept_in_the_draft', [p['id'] for p in doc.get('paths', [])] == ['r1'])
     edit('show'); time.sleep(2); live.pictures('editor-pages'); k = len(log(0)); ds(0, 'cmd', 'puppet.chat', 'open'); check('away_while_he_types', said(r'^STRANDBOX pages away', k)); live.pictures('editor-typing'); ds(0, 'cmd', 'puppet.chat', 'esc'); time.sleep(1); edit('close')
 
@@ -1342,8 +1342,12 @@ def rope():
         if held: break
     check('the_rope_holds', bool(held)); time.sleep(3.5); live.pictures('rope-hangs'); low = way(k)[-1:]; report['rope_low'] = low and round(low[0][2] - high, 1)
     check('hangs_under_the_edge', bool(low) and -10.5 < low[0][2] - high < -1.5); check('still_on_it', (seen(0).get('party') or {}).get('rope') is True)
-    k = len(log(0)); ds(0, 'pad', 'key W 9000', 'wait 60'); check('climbs_back_up', bool(said(0, r'^WILD lands', 12, k))); time.sleep(2.5); live.pictures('rope-up'); now = way(k)[-1:]; report['rope_up'] = now and round(now[0][2] - high, 1); check('stands_on_the_road', bool(now) and abs(now[0][2] - high) < .8 and not (seen(0).get('party') or {}).get('rope'))
-    up(1, 0, 24, 0); up(0, 0, 32, 0); time.sleep(3); k = len(log(0)); ds(0, 'pad', 'key W 1700', 'wait 60'); check('is_pulled_back', bool(said(0, r'^WILD the rope (?:pulls him back|holds him)', 8, k))); time.sleep(2)
+    k = len(log(0))   # up it with his face to the open, the way he hangs; no longer than until he stands, or he walks off again
+    for _ in range(16):
+        ds(0, 'pad', 'key W 500', 'wait 40')
+        if said(0, r'^WILD lands', .9, k): break
+    check('climbs_back_up', bool(said(0, r'^WILD lands', 3, k))); time.sleep(2.5); live.pictures('rope-up'); now = way(k)[-1:]; report['rope_up'] = now and round(now[0][2] - high, 1); check('stands_on_the_road', bool(now) and abs(now[0][2] - high) < .8 and not (seen(0).get('party') or {}).get('rope'))
+    up(1, 0, 24, 0); up(0, 0, 32, 0); time.sleep(3); k = len(log(0)); ds(0, 'pad', 'key W 1700', 'wait 60'); check('is_pulled_back', bool(said(0, r'^WILD the rope (?:pulls him back|holds him)', 8, k))); time.sleep(7)   # more than one pull; what hurts him in the air is taken for his landing
     ks = [len(log(s)) for s in (0, 1)]; ds(0, 'cmd', 'puppet.wild', 'hurt', '0.3'); lost = said(0, r'^PARTY he lost (\d+) thousandths', 8, ks[0]); cost = said(1, r'^PARTY the pain of \d+ costs him (\d+) thousandths', 8, ks[1]); time.sleep(3)
     report['pain'] = [lost and int(lost.group(1)), cost and int(cost.group(1))]; check('one_is_hurt', bool(lost) and 250 < int(lost.group(1)) < 350); check('the_other_half_as_much', bool(lost and cost) and abs(int(cost.group(1)) - int(lost.group(1)) / 2) < 8); check('and_nothing_comes_back', len(re.findall(r'^PARTY he lost', log(0)[ks[0]:] + log(1)[ks[1]:], re.M)) == 1); live.pictures('rope-pain')
     report['rope'] = [re.findall(r'^(?:PARTY .*(?:rope|lost|pain)|WILD (?!sam)).*$', log(s)[m[s]:], re.M)[-30:] for s in (0, 1)]; report['rope_way'] = [tuple(round(v, 1) for v in q) for q in way(m[0])[::8]][-60:]

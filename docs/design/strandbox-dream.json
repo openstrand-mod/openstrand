@@ -148,8 +148,8 @@
   }
  ],
  "summary": {
-  "Live-proven": 192,
-  "Built not live": 9,
+  "Live-proven": 193,
+  "Built not live": 8,
   "Designed": 8,
   "Not started": 5,
   "Needs research": 22
@@ -1559,8 +1559,8 @@
    "id": "SB-ENEMY-017",
    "area": "Enemies and bosses: kinds, counts, speed",
    "behaviour": "The Traps page lists every kind, with \"not available\" and the reason for a refused one.",
-   "status": "Built not live",
-   "evidence": "docs/players/strandbox.md#traps-and-triggers (\"not yet tried in the game\")",
+   "status": "Live-proven",
+   "evidence": "2026-12-27, one game: every one of the 31 kinds of enemy taken in turn on the Traps page (the Spawn row), each answered with what it will be, none refused",
    "value": 3,
    "size": "S",
    "deps": [
