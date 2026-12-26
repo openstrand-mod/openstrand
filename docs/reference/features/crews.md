@@ -1,6 +1,6 @@
 # Crews
 
-Status: In development
+Status: Experimental
 
 A crew is a group of players that stays together on a server: a name, a mark before each of their names, and what one does counts for all. It is there again tomorrow, unlike a group that you play with for an evening.
 

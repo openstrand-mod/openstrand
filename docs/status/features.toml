@@ -491,6 +491,36 @@ needs = "two-pcs"
 priority = 1
 
 [[feature]]
+id = "crews"
+name = "Crews: players who belong together for good, with a mark before their names and points every week"
+pillar = "post-story"
+area = "jobs"
+rules = ["open_play"]
+status = "Experimental"
+verified = "2026-12-27"
+record = "docs/VERIFICATION.md#crews"
+next = "live-test"
+task = "Begin a crew, ask a friend along from Who is here, and play a week for it."
+test = "Setup: two players on a server with the rule open_play. Do: open **F11**, **Crews**, begin one with a name; ask the other along; the other takes the card under **Right now**; one of you finishes a job. Expect: the mark stands before both names, and the job's points are the crew's."
+needs = "two-pcs"
+priority = 1
+
+[[feature]]
+id = "hub"
+name = "A place to meet: people who open the list of things to play, and boards with the next event and the porters of the week"
+pillar = "post-story"
+area = "jobs"
+rules = ["homes"]
+status = "Experimental"
+verified = "2026-12-27"
+record = "docs/VERIFICATION.md#homes"
+next = "live-test"
+task = "Meet at a server's hub, ask the people there what goes on, and say what is missing."
+test = "Setup: two players on a server with the rule open_play. Do: in the Strandbox take **Begin with**, **A place to meet**, then **Save and share**, **Let it stay here**; the other opens **F11**, **Homes**, and goes there. Expect: people and boards stand there for both, and the porter opens the list of things to play."
+needs = "two-pcs"
+priority = 1
+
+[[feature]]
 id = "porter-level"
 name = "Porter level: what you do on a server gives points, levels, titles and medals for good, whatever save you play"
 pillar = "post-story"
