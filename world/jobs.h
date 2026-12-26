@@ -134,6 +134,7 @@ private:
     struct Goal { int64_t week=0,target=0,points=0,met=0; };                       // week: its Monday, days since 1970; points: the most it came to; met: when it was reached (seconds), 0 not yet
     void together(const Policy&,int64_t seconds);
     void reach(const Policy&,int64_t seconds);
+    void ready(const Policy&,int64_t now);std::string readyFor_;                    // the jobs that come with the server (ready_world.h), as these rules want them; readyFor_: the rules looked at last
     static int64_t standing(const Career&,size_t side);
     json::Value sideView(const Career&,int64_t seconds) const;
     std::string locked(const Entry&,const std::string& account) const;   // "faction", "after", or "" for who may play it

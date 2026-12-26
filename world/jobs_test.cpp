@@ -8,6 +8,7 @@
 #include <cctype>
 #include <cstdio>
 #include "../common/factions.h"
+#include "ready_world.h"
 #include "../common/test_support.h"
 using namespace world;
 namespace j=mod::jobs;
@@ -22,7 +23,7 @@ static Value first(const Value& list){return list.items().empty()?Value():list.i
 struct Server {
     World w;Jobs jobs;Front front;int64_t now=Now;
     explicit Server(const char* preset="friends"):w([]{return "pass"+std::to_string(++counter);}),front(w,"secret"){
-        w.setPolicy(presetPolicy(preset));
+        w.setPolicy(presetPolicy(preset));policy("ready_world=off");policy("job_events=0");   // (its own test turns it on: everything else counts what it published itself)
         front.jobs=[this](const Request& r,const std::string& call,const std::string& q,const std::string& signer,int64_t){
             // As main.cpp: the job token, else the token of the dashboard.
             auto t=r.headers.find("x-coop-job-token"),s=r.headers.find("x-coop-signature");if(t==r.headers.end())t=r.headers.find("x-coop-token");
@@ -473,6 +474,26 @@ static void goalOfTheWeek(){
     s.now+=7*int64_t(86400000);a=s.token("ann");CHECK(had(a)==1);const auto next=s.jobs.snapshot().get("goal");CHECK(next.get("points").integer()==0&&next.get("met").integer()==0&&next.get("target").integer()==target(came)&&next.get("week").integer()==saved.get("goal").get("week").integer()+7);
     s.policy("open_play=off");CHECK(view(a).get("week").isNull());
 }
+// The jobs that come with the server: there from the first look, gone with the rule and back with it, the next version of one that changed, and never again one the owner took away.
+static void readyWorld(){
+    Server s;s.policy("open_play=on");const auto all=std::size(ReadyJobs);auto a=s.token("ann");
+    const auto list=[&]{auto r=s.call("GET","jobs",Value(),a);CHECK(r.status==200);std::map<std::string,Value> m;const auto told=json::parse(r.body);for(const auto& j:told.get("jobs").items())m[j.get("id").string()]=j;return m;};
+    CHECK(list().empty());s.policy("ready_world=on");auto l=list();CHECK(l.size()==all&&l.size()>=11);
+    CHECK(l["ready0000b02"].get("locked").string()=="faction"&&l["ready0000e01"].get("locked").isNull());
+    {auto r=s.call("GET","jobs",Value(),a);const auto t=json::parse(r.body).get("today").get("id").string();CHECK(t.rfind("ready0000e",0)==0);}   // the job of the day is one everybody may play
+    for(const auto& r:ReadyJobs){auto d=s.call("GET","job?id="+std::string(r.id),Value(),a);CHECK(d.status==200);}
+    s.policy("open_play=off");CHECK(list().empty());s.policy("open_play=on");CHECK(list().size()==all);s.policy("ready_world=off");CHECK(list().empty());s.policy("ready_world=on");
+    // A restart changes nothing; with another version of the server the job goes on to its next one.
+    CHECK(list().size()==all);auto w=s.jobs.snapshot();CHECK(s.jobs.restore(w)==0&&list().size()==all&&s.jobs.snapshot().get("entries").dump()==w.get("entries").dump());
+    const auto version=[&]{return json::parse(s.call("GET","job?id=ready0000e01",Value(),a).body).get("job").get("version").integer();};CHECK(version()==1);
+    {auto old=Value::array();for(const auto& e:w.get("entries").items()){auto x=e;if(e.get("id").string()=="ready0000e01"){auto v=e.get("versions").items()[0];auto doc=v.get("job");doc.set("name","MULE rain");v.set("job",doc);v.set("digest",jobdoc::parse(doc).digest);auto vs=Value::array();vs.push(v);x.set("versions",vs);}old.push(x);}
+     w.set("entries",old);CHECK(s.jobs.restore(w)==0&&version()==1);CHECK(list()["ready0000e01"].get("name").string()=="MULE storm"&&version()==2);}
+    // The owner's word is the last one.
+    const auto k=id::makeKeys();const auto owner=id::account(k.pub);s.w.setOwner(owner);CHECK(s.call("POST","job-remove",object({{"id","ready0000e01"}}),"",&k).status==200);s.policy("ready_world=off");CHECK(list().empty());s.policy("ready_world=on");CHECK(list().size()==all-1);
+    CHECK(s.jobs.restore(s.jobs.snapshot())==0&&list().size()==all-1);
+    // Nobody is OpenStrand, and a player's play brings it no points.
+    CHECK(s.call("POST","job-token",object({{"player",ReadyAccount},{"publish",true}})).status!=200||s.call("POST","job-publish",object({{"job",document()}}),s.token(ReadyAccount)).status==403);
+}
 // A convoy member's track against the relay over all of it (review: only its first second was compared).
 static void convoyRelay(){
     Server s("public");s.policy("jobs=everyone");auto k=id::makeKeys();const auto who=id::account(k.pub);auto tok=s.token(who,true,&k);
@@ -848,7 +869,7 @@ static void crews(){
 int main(){
     worldEvents();serverEvents();underWay();
     ladders();
-    for(auto part:{crews,sides,heldLand,publishAndRead,trials,buildRooms,bestRun,jobOfTheDay,weekOfPorters,portersForGood,goalOfTheWeek,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,penalties,skyRace,delayedFinish,freeRoundedStart,limitsAndVersions,
+    for(auto part:{crews,sides,heldLand,publishAndRead,trials,buildRooms,bestRun,jobOfTheDay,weekOfPorters,portersForGood,goalOfTheWeek,readyWorld,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,penalties,skyRace,delayedFinish,freeRoundedStart,limitsAndVersions,
                    storageBounds,namesAndConvoys,convoyClaims,convoyRelay,activeRuns,removalAndRoom,documentBytes,storyRuns,hostileRuns,hostileScores})
         try{part();}catch(const std::exception& e){std::fprintf(stderr,"jobs oracle: exception %s\n",e.what());++failures;}
     if(failures)std::fprintf(stderr,"jobs oracle: %u failures\n",failures);else std::puts("jobs: storage, versions, tokens, policy, runs, clocks, relay, boards, limits and persistence passed");return failures?1:0;}

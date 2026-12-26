@@ -202,6 +202,7 @@ http://127.0.0.1:8089/SECRET/t/TICKET/auth/ds    launcher sign-in ticket (requir
 
 - [Hosting on a rented Linux server](rented-server.md)
 - [Server rules and policy](server-rules.md)
+- [The world that is ready](ready-world.md): quests, events and a hub from the start
 - [OpenStrand link (linking servers)](openstrand-link.md)
 - [Server administration and dashboard](administration.md)
 - [Server API and relay reference](../reference/server-api.md)

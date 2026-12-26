@@ -431,6 +431,11 @@ Action crowded(const Action& given,unsigned players){
     const uint64_t of=100+uint64_t(more)*(players-1);
     if(spawnBoss(a)){trapopts::put(a.options,"life",std::to_string(std::min<uint64_t>(1000,uint64_t(a.options.number("life",100))*of/100)));return a;}
     const auto* k=spawnkinds::find(a.spawn);a.count=unsigned(std::min<uint64_t>(k?k->limit:spawnkinds::CountMax,(uint64_t(a.count)*of+99)/100));return a;}
+Action everyones(Action a,Mode mode){
+#ifndef MUTANT_JOB_BOSS_ALONE
+    if(mode==Mode::Coop&&spawnBoss(a)&&a.options.get("games").empty())trapopts::put(a.options,"games","all");
+#endif
+    return a;}
 uint16_t playerTag(uint64_t id){id^=id>>32;id^=id>>16;const auto t=uint16_t(id*0x9e37u);return t?t:uint16_t(1);}
 bool swift(const Job& j){
     if(j.powers.leaps()||j.powers.giant||j.powers.size>100||j.powers.shove||j.powers.tied)return true;

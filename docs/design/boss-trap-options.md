@@ -157,8 +157,8 @@ A trap therefore says which games make it (`games`; a trap cleared or given back
 
 | Option | Values (default) | Status | Difficulty |
 |---|---|---|---|
-| `games` | `trigger`: the game whose porter fired it (default) | Now (`where: self`) | S |
-| | `all`: every convoy member within `range` m (300) of the place, each its own copy, bosses too | Now (live 2026-11-26/27) | Each game its own keyed fight |
+| `games` | `trigger`: the game whose porter fired it (default in a race or a match) | Now (`where: self`) | S |
+| | `all`: every convoy member within `range` m (300) of the place, each its own copy, bosses too (default in co-op, for bosses since 2026-12-27) | Now (live 2026-11-26/27) | Each game its own keyed fight |
 | | `host`: the game of the convoy's starter; `player` with `player`: the named player's game | Now (live 2026-11-26/27) | S |
 | | `nearest`: the member nearest the place | Built (2026-12-27), not seen live | S |
 | | `rival`: in a race or a match, every other runner's game and not his who set it off; in a team match only the other sides'. Once for each trigger while it stands. Alone he gets it himself, to try it | Now (live 2026-12-24, `jobmatch_smoke.py` part `rival`) | M |

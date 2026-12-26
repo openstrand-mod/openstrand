@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 126 | 0 | 0 | 0 | 0 | 126 |
+| [New — please test](#new--please-test) | 128 | 0 | 0 | 0 | 0 | 128 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 56 | 3 | 12 | 6 | 1 | 78 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 193 | 3 | 12 | 6 | 2 | 216 |
+| All | 195 | 3 | 12 | 6 | 2 | 218 |
 
 ## New — please test
 
@@ -45,7 +45,10 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
   - Test: Setup: the launcher, no co-op save needed. Do: **Play online**, **Ready-made: everything unlocked**, one of the four choices below, **Play online**; look around, end the game, and open **Play solo**. Expect: you stand in the open world with all the gear, F11 opens on what you chose, and **Play solo** names your own story again.
 - **World events: at a time everybody knows a job begins for all who signed up, with more enemies and tougher bosses the more of you come (rules `job_events`, `open_play`)** (id `world-events`): Experimental; needs two PCs. [status](../STATUS.md#world-events) · [record](VERIFICATION.md#world-events)
   - Task: Sign up for a world event with as many players as you can get, and say whether it was hard enough and ran smoothly.
-  - Test: Setup: a server with the rules open_play and job_events=20, and one of the beginnings MULE storm, Night of the whale or The titan's guard published there. Do: open **F11**, press **Enter** on the first card, wait. Expect: you are taken there shortly before, it begins by itself, and there are more enemies than for one player.
+  - Test: Setup: a server with the rules open_play and job_events=20, which has two events of its own. Do: open **F11**, press **Enter** on the first card, wait. Expect: you are taken there shortly before, it begins by itself, and there are more enemies than for one player.
+- **The world that is ready: nine quests, world events and a hub come with a server that has something to play for everyone (rules `ready_world`, `open_play`, `job_events`)** (id `ready-world`): Experimental; needs the game. [status](../STATUS.md#ready-world) · [record](VERIFICATION.md#the-world-that-is-ready)
+  - Task: Start an empty server with open_play=on and play through the first quest of a side.
+  - Test: Setup: a new server with the rule open_play=on. Do: open **F11** and look at **Right now**, **Homes** and **Everything**. Expect: a world event to sign up for, **The meeting place** and quests for three sides, all by OpenStrand.
 - **Homes: what you build in the Strandbox stays on the server for everybody, also while you are away (rule `homes`)** (id `homes`): Experimental; needs two PCs. [status](../STATUS.md#homes) · [record](VERIFICATION.md#homes)
   - Task: Build a home, let it stay, come back the next day, and have a friend visit it.
   - Test: Setup: two players on a server with the rule open_play. Do: build a few buildings in the Strandbox (**F6**), open **Save and share**, take **Let it stay here**; the other opens **F11**, **Homes**, and goes there. Expect: both see the same home without a job, and people in it can be talked to.
@@ -136,6 +139,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Strands to swing on, and shoving, in a job (`jobs`; `jobs`)** (id `job-strands`): Experimental; needs two PCs. [status](../STATUS.md#job-strands) · [record](VERIFICATION.md#portals)
   - Task: Swing from one piece of road to the next, and see another player's strand
   - Test: Setup: two players on one server. Do: play **On a strand** together, then **Off the island**. Expect: the jump key pressed again in the air holds on to what you look at and pulls you there, or you swing under it; each sees the other's strand; whoever is shoved flies off and lands unhurt. Report: a strand that holds on to nothing you looked at, and where you got stuck.
+- **Tied together on one rope, and shared pain, in a job (`jobs`; `jobs`)** (id `job-rope`): Experimental; needs two PCs. [status](../STATUS.md#job-rope) · [record](VERIFICATION.md#portals)
+  - Task: Play On one rope with three players or more
+  - Test: Setup: two players or more on one server. Do: play **On one rope** from **Begin with**; let one of you walk off the edge, and climb up again with **W**. Expect: whoever falls hangs from the others, whoever walks off is pulled back, and when one is hurt the others lose half as much. Report: somebody who falls through, or hangs for good.
 - **Catching each other, and hide and seek, as a match (`jobs`; `jobs`)** (id `job-catching`): Experimental; needs two PCs. [status](../STATUS.md#job-catching) · [record](VERIFICATION.md#catching)
   - Task: Play both with three players or more: who catches first, the names that stay hidden, the end when nobody is free
   - Test: Setup: three players or more on one server. Do: play **Catch me**, then **Hide and seek** from **Begin with**. Expect: whoever started it catches first, a touch is enough and both games say so at once, in hide and seek no name is seen, and the scoreboard counts the seconds everyone was free. Report: a touch that did not count or counted from afar, and names that were seen.

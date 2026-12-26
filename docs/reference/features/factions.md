@@ -48,6 +48,7 @@ On a server open to everyone you can play for a side. What you do counts for it,
 Two more rules of a job in the Strandbox, under **Rules**, and on the server's web page:
 
 - **Who it is for**: everyone, or one side.
+- Each side has a line of three jobs that [comes with the server](../../hosting/ready-world.md).
 - **Comes after**: one of the jobs you published on this server. Publish the first part, then the second with **Comes after** on it, and so on. A job that is taken away holds nobody up: what came after it is open.
 
 People who talk can tell the story in each part, and **Opens the list** at the end of what they say leads on ([people](../../design/people.md)). On a [sign](../../design/signs.md), `[the sides]` shows how the three stand this week, and `[the land]` whose land the sign stands in.

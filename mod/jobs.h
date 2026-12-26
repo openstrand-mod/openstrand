@@ -171,6 +171,8 @@ struct Trigger { std::string id;When when;Who who=Who::First;bool once=true;unsi
 constexpr size_t AlsoMax=7;
 // How it comes for so many players (option `crowd`): a group with more in it, a boss with more life; the option itself is used up.
 Action crowded(const Action&,unsigned players);
+// A boss that says nothing about whose it is (the option games) is everybody's in a convoy: made in each game near, with one life. In one game only, whoever's it is would take it along when he dies, and nobody could finish.
+Action everyones(Action,Mode);
 inline bool grows(const Trigger& t){for(auto& a:t.actions)if(a.kind==ActionKind::Spawn&&a.options.has("crowd"))return true;return false;}
 inline bool canWait(WhenKind k){return k==WhenKind::Enter||k==WhenKind::Checkpoint||k==WhenKind::StageStart||k==WhenKind::StageEnd||k==WhenKind::After||k==WhenKind::Cleared||k==WhenKind::Talk||k==WhenKind::Picked||k==WhenKind::Crystals||k==WhenKind::Arrived;}   // a condition of `also`, or beside it
 // Something the job places: `spawn` holds what (kind, count, place, behaviour, spread, options; its `where` and `object`
@@ -587,7 +589,7 @@ public:
     // Whether this action of the trigger is done: all of them, but of a trigger that picks only the one picked.
     bool does(unsigned trigger,size_t action) const;
     // An action of the trigger as it comes for as many as play: who set it off counted them, so it is the same in every game. A trigger that picks has no room to say it: as many as this game knows.
-    Action sized(unsigned trigger,const Action& a) const {return crowded(a,crowd(trigger));}
+    Action sized(unsigned trigger,const Action& a) const {return everyones(crowded(a,crowd(trigger)),mode());}
     unsigned crowd(unsigned trigger) const;
     std::vector<std::string> firedIds() const;
     // This trigger's spawn trap is over: beaten, or given back or taken away in some game of the convoy.

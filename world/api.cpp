@@ -81,6 +81,7 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
     if(key=="hostile_budget")return "Where players can shoot each other, all hits on one player together take at most "+value+" of the player's blood in a second.";
     if(key=="friendly_fire")return value=="on"?"In a hostile race, friends may shove each other too.":"In a hostile race, friends cannot shove each other.";
     if(key=="homes")return value=="0"?"Nothing players build stays in this world.":"What players build may stay here for good: "+(value=="1"?std::string("a home"):value+" homes")+" for each of them.";
+    if(key=="ready_world")return value=="on"?"Quest lines, world events and a place to meet are there from the start, made by OpenStrand.":"Only what players make is here to play.";
     if(key=="passers")return value=="0"?"Nobody but players is on the way.":"People walk where players walked, up to "+value+" of them near each player.";
     if(key=="job_events")return value=="0"?"The server never starts something by itself.":"Every "+value+" minutes the server announces a world event to sign up for, or invites everyone to one of its jobs or matches when at least two are here and nobody else asks (with open_play).";
     if(key=="open_play")return value=="on"?"Everyone who joins can look for something to play in the game: this server's jobs and matches, and the Strandbox to make their own when they may publish. No setting is needed.":

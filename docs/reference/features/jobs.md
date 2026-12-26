@@ -642,7 +642,8 @@ and trigger). `jobrunner.h` (`Glue::handle`) makes this game's part only when it
 ### Spawn traps in a convoy (trapsync)
 
 A `spawn` without the option `games` keeps the rule above: a non-boss kind is made again in each member's game within
-300 m, a boss only in the game of the member who set it off. With `games` ([trap options](spawn-registry.md#trap-options))
+300 m, and so is a boss, as with `games` `all` (`jobs::everyones`, since 2026-12-27): one life for everybody, and who dies does not take
+it along. In a race or a match a boss is only in the game of the member who set it off. With `games` ([trap options](spawn-registry.md#trap-options))
 the trap says which games make it (`Glue::makesHere`):
 
 | `games` | Made in |

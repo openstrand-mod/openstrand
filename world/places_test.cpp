@@ -1,6 +1,7 @@
 // The places that stay (places.h): made of a Strandbox draft, kept for good, changed only by whoever made them, with land between them.
 #include "../mod/forceart.h"
 #include "places.h"
+#include "ready_world.h"
 #include "api.h"
 #include "front.h"
 #include "identity.h"
@@ -16,7 +17,7 @@ static unsigned counter=0;
 struct Server {
     World w;Jobs jobs;Places places;Front front;int64_t now=1800000000000;
     explicit Server(const char* preset="friends"):w([]{return "pass"+std::to_string(++counter);}),front(w,"secret"){
-        w.setPolicy(presetPolicy(preset));const auto tok=[](const Request& r){const auto t=r.headers.find("x-coop-job-token");return t==r.headers.end()?std::string():t->second;};
+        w.setPolicy(presetPolicy(preset));policy("ready_world=off");const auto tok=[](const Request& r){const auto t=r.headers.find("x-coop-job-token");return t==r.headers.end()?std::string():t->second;};
         front.jobs=[this,tok](const Request& r,const std::string& call,const std::string& q,const std::string& signer,int64_t){return jobs.api(w,r.method,call,q,r.body,signer,tok(r),"",now);};
         front.places=[this,tok](const Request& r,const std::string& call,const std::string& q,const std::string& signer,int64_t){return places.api(w,r.method,call,q,r.body,signer,tok(r),now,{},[this](const std::string& who){return jobs.crewOf(who);});};}
     void policy(const char* s){auto p=w.policy();setPolicy(p,s);w.setPolicy(p);}
@@ -93,6 +94,23 @@ static void homes(){
     CHECK(s.put(draft(1000,0,"A new one"),a).status==200&&s.list().get("places").items().size()==2);
     s.policy("homes=0");CHECK(s.call("GET","places").status==404&&s.put(draft(2000,0),a).status==404);
 }
+// The hub that comes with the server: it makes room for the owner's own, is theirs once they change it, stays down when they take it down, and goes with the rule.
+static void hubThatComes(){
+    using world::ReadyName;const auto hubOf=[](Server& s,const std::string& tok){const auto all=s.list(tok);Value h;for(auto& p:all.get("places").items())if(p.get("hub").boolean())h=p;return h;};
+    {Server s;s.policy("open_play=on");auto k=identity::makeKeys();const auto owner=identity::account(k.pub);s.w.setOwner(owner);auto a=s.token("ann"),o=s.token(owner,&k);
+     CHECK(hubOf(s,a).isNull());s.policy("ready_world=on");auto h=hubOf(s,a);CHECK(h.get("by").string()==ReadyName&&!h.has("may")&&hubOf(s,o).get("may").boolean());const auto id=h.get("id").string();
+     auto doc=s.call("GET","place?id="+id,Value(),o);CHECK(doc.status==200);const auto job=json::parse(doc.body).get("job");
+     CHECK(s.put(job,a,id).status==403&&s.put(job,a,"",true).status==403);
+     s.policy("open_play=off");CHECK(hubOf(s,a).isNull());s.policy("open_play=on");CHECK(!hubOf(s,a).isNull());
+     const auto saved=s.places.snapshot();CHECK(s.places.restore(saved)==0&&hubOf(s,a).get("version").integer()==1&&s.places.snapshot().dump()==saved.dump());
+     CHECK(s.put(job,o,id).status==200&&hubOf(s,o).get("mine").boolean());s.policy("ready_world=off");CHECK(!hubOf(s,a).isNull());}   // theirs from then on
+    {Server s;s.policy("open_play=on");s.policy("ready_world=on");s.w.setHostAccount("dan");auto d=s.token("dan");CHECK(!hubOf(s,d).isNull());
+     CHECK(s.put(draft(0,0,"Own hub"),d,"",true).status==200&&hubOf(s,d).get("name").string()=="Own hub"&&s.list(d).get("places").items().size()==1);
+     auto gone=Value::object();gone.set("id",hubOf(s,d).get("id"));CHECK(s.call("POST","place-remove",gone,d).status==200&&hubOf(s,d).isNull());s.policy("ready_world=off");s.list(d);s.policy("ready_world=on");CHECK(hubOf(s,d).isNull());
+     const auto saved=s.places.snapshot();CHECK(s.places.restore(saved)==0&&hubOf(s,d).isNull());}
+    {Server s;s.policy("open_play=on");auto a=s.token("ann");const auto made=mod::places::read(world::ReadyHub,mod::places::HubMetres);CHECK(bool(made));if(!made)return;
+     CHECK(s.put(draft(made->job.start.at.x+30,made->job.start.at.z,"Hers"),a).status==200);s.policy("ready_world=on");CHECK(hubOf(s,a).isNull());}   // somebody lives there already
+}
 static void hub(){
     Server s;auto k=identity::makeKeys();const auto owner=identity::account(k.pub);s.w.setOwner(owner);auto a=s.token("ann"),o=s.token(owner,&k);CHECK(s.put(draft(0,0,"Hub"),a,"",true).status==403);
     CHECK(s.put(draft(0,0,"Hub"),o,"",true).status==200&&s.put(draft(1000,0,"Hub 2"),o,"",true).status==403);
@@ -124,4 +142,4 @@ static void crewHome(){
     CHECK(crew(a,"leave").status==200&&s.put(draft(5,0,"Too late"),b,id).status==403&&!seen(b).get("may").boolean(false));   // its maker is in that crew no more
     CHECK(share(a,id,"crew",false).status==200&&s.put(draft(5,0),a,id).status==200);
 }
-int main(){whatStays();doors();nearest();homes();hub();crewHome();if(failures)return 1;std::puts("places: kept, one each, with land between them, and only its maker changes one");return 0;}
+int main(){whatStays();doors();nearest();homes();hub();hubThatComes();crewHome();if(failures)return 1;std::puts("places: kept, one each, with land between them, and only its maker changes one");return 0;}

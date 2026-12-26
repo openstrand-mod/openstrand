@@ -21,6 +21,8 @@ public:
     void saved(uint64_t generation=UINT64_MAX){std::lock_guard<std::mutex> g(lock_);dirty_.savedUpTo(generation);}
 private:
     mutable std::mutex lock_;std::map<std::string,Place> all_;uint64_t next_=1;int64_t serial_=1;Dirty dirty_;
+    bool hubGone_=false;std::string readyFor_;          // the owner took away the hub that comes with the server (ready_world.h); the rules it was looked at with
+    void ready(const Policy&,int64_t now);
     std::map<std::string,int64_t> put_;                 // in memory: when an account last put one
     size_t bytes() const {size_t n=0;for(const auto& [id,p]:all_)n+=p.document.size()+p.own.size();return n;}
 };

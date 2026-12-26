@@ -30,6 +30,9 @@ late can still join while it is under way. The more players, the more enemies an
 | Getting there | The game of whoever signed up loads the job and goes to its start 45 s before |
 | Beginning | The first of the list whose game stands at the start begins it; if nothing happened after some seconds, the next |
 
+Two events, a line of three jobs for each side and a hub come with every server that has `open_play` ([The world that is
+ready](../hosting/ready-world.md), rule `ready_world`).
+
 With no fit job on the server, `job_events` does what it did before: it asks for an ordinary job.
 
 ## Persistent building and homes

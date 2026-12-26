@@ -111,8 +111,9 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 | `job_fallback` | `on`, `off` | `off` | `off` | `off` |
 | `job_board` | `on`, `off` | `on` | `on` | `on` |
 | `open_play` | `off`, `on` | `off` | `off` | `off` |
-| `job_events` | `0..120` min (`0` = never) | `0` | `0` | `0` |
+| `job_events` | `0..120` min (`0` = never) | `20` | `20` | `20` |
 | `homes` | `0..20` (`0` = nothing stays, no hub either) | `1` | `1` | `1` |
+| `ready_world` | `on`, `off` | `on` | `on` | `on` |
 | `passers` | `0..12` (`0` = nobody walks, no path is kept) | `4` | `4` | `4` |
 | `hostile` | `off`, `on` | `off` | `off` | `off` |
 | `friendly_fire` | `off`, `on` | `off` | `off` | `off` |

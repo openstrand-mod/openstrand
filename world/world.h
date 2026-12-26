@@ -229,8 +229,9 @@ struct Policy {
 #else
     std::string hostile="on";
 #endif
-    int64_t jobEvents=0;            // job_events 0..120: under open_play, every so many minutes the server itself invites everyone to one of its jobs (Jobs::event); 0 never
+    int64_t jobEvents=20;           // job_events 0..120: under open_play, every so many minutes the server itself invites everyone to one of its jobs (Jobs::event); 0 never
     int64_t homes=1;                // homes 0..20: so many places of their own a player may put into this world for good (places.h); 0: none, and no hub
+    std::string readyWorld="on";    // ready_world on|off: quest lines, events and a place to meet that come with the server (ready_world.h), where open_play is on
     int64_t passers=4;              // passers 0..12: so many people are on the way near each player, on paths players walked (passers.h); 0: nobody, and no path is kept
     std::string powers="jobs";      // powers jobs|on: on: everyone leaps, glides and changes any vehicle into a machine, everywhere outside a run (../docs/design/wild.md); jobs: only what a job gives
     std::string openPlay="off";     // open_play on|off: the launcher turns the job finder, jobs and (who may publish) the Strandbox on for everyone who joins, with no setting of their own

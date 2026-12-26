@@ -327,7 +327,7 @@ All of this is in the settings of the enemies you have chosen.
 | It comes | They come when someone is near their place. Or a time after the start, the moment BTs catch someone, or when someone goes down; whoever is caught or down meets them once they are up again. A link (**C**) with an area, a checkpoint or other enemies takes the place of this |
 | Where it comes | At its place, around whoever brings it, or 30 to 200 m ahead on their way, wherever that is |
 | Only one of these comes | With two to eight groups chosen: another one each time the job is played |
-| Who meets them | Each player their own, or the same ones for everybody near. In a race or a match also **Only the others**: whoever gets there first sends them to every other runner, or to the other teams. Alone you get them yourself, to try it |
+| Who meets them | Each player their own, or the same ones for everybody near (a boss in a job you do together is always everybody's, unless you say **Whoever is nearest**). In a race or a match also **Only the others**: whoever gets there first sends them to every other runner, or to the other teams. Alone you get them yourself, to try it |
 | More with more players | For each player after the first, so many percent more of it: a group gets larger, a boss tougher. A job with it can become a [world event](../reference/features/world-events.md) |
 | Waves, Comes back after, Comes after | More of them, one wave after the other; again some time after they are beaten; so many seconds after they are called |
 | Has to be beaten | The job is done only once they are beaten |

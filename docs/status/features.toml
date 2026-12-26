@@ -456,8 +456,23 @@ verified = "2026-12-26"
 record = "docs/VERIFICATION.md#world-events"
 next = "live-test"
 task = "Sign up for a world event with as many players as you can get, and say whether it was hard enough and ran smoothly."
-test = "Setup: a server with the rules open_play and job_events=20, and one of the beginnings MULE storm, Night of the whale or The titan's guard published there. Do: open **F11**, press **Enter** on the first card, wait. Expect: you are taken there shortly before, it begins by itself, and there are more enemies than for one player."
+test = "Setup: a server with the rules open_play and job_events=20, which has two events of its own. Do: open **F11**, press **Enter** on the first card, wait. Expect: you are taken there shortly before, it begins by itself, and there are more enemies than for one player."
 needs = "two-pcs"
+priority = 1
+
+[[feature]]
+id = "ready-world"
+name = "The world that is ready: nine quests, world events and a hub come with a server that has something to play for everyone"
+pillar = "post-story"
+area = "jobs"
+rules = ["ready_world", "open_play", "job_events"]
+status = "Experimental"
+verified = "2026-12-27"
+record = "docs/VERIFICATION.md#the-world-that-is-ready"
+next = "live-test"
+task = "Start an empty server with open_play=on and play through the first quest of a side."
+test = "Setup: a new server with the rule open_play=on. Do: open **F11** and look at **Right now**, **Homes** and **Everything**. Expect: a world event to sign up for, **The meeting place** and quests for three sides, all by OpenStrand."
+needs = "game"
 priority = 1
 
 [[feature]]
@@ -1052,6 +1067,21 @@ record = "docs/VERIFICATION.md#portals"
 next = "live-test"
 task = "Swing from one piece of road to the next, and see another player's strand"
 test = "Setup: two players on one server. Do: play **On a strand** together, then **Off the island**. Expect: the jump key pressed again in the air holds on to what you look at and pulls you there, or you swing under it; each sees the other's strand; whoever is shoved flies off and lands unhurt. Report: a strand that holds on to nothing you looked at, and where you got stuck."
+needs = "two-pcs"
+priority = 2
+
+[[feature]]
+id = "job-rope"
+name = "Tied together on one rope, and shared pain, in a job (`jobs`)"
+pillar = "post-story"
+area = "strandbox"
+keys = ["jobs"]
+status = "Experimental"
+verified = "2026-12-27"
+record = "docs/VERIFICATION.md#portals"
+next = "live-test"
+task = "Play On one rope with three players or more"
+test = "Setup: two players or more on one server. Do: play **On one rope** from **Begin with**; let one of you walk off the edge, and climb up again with **W**. Expect: whoever falls hangs from the others, whoever walks off is pulled back, and when one is hurt the others lose half as much. Report: somebody who falls through, or hangs for good."
 needs = "two-pcs"
 priority = 2
 

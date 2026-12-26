@@ -1,6 +1,7 @@
 #include "jobs.h"
 #include "../common/factions.h"
 #include "../common/weekgoal.h"
+#include "ready_world.h"
 #include "api.h"
 #include "../mod/route.h"   // the document's name rule and the track's base32
 #include "../mod/jobs.h"    // digest32: the relay names a job by its digest's first four bytes
@@ -241,7 +242,7 @@ Value Jobs::board(const Policy& p,const std::string& id,const std::string& diges
 }
 Value Jobs::today(const Policy& p,int64_t seconds) const {
     const int64_t day=seconds/86400,from=day*86400*1000;const Entry* pick=nullptr;uint32_t of=0;bool settled=false;
-    for(const auto& [id,e]:entries_){if(e.removed||e.versions.empty())continue;
+    for(const auto& [id,e]:entries_){if(e.removed||e.versions.empty()||e.versions.back().doc.value.has("faction")||e.versions.back().doc.value.has("after"))continue;   // the job of the day is for everybody
         const bool before=e.versions.front().when<from;const std::string of_=std::to_string(day)+":"+id;const uint32_t h=mod::route::crc32(reinterpret_cast<const uint8_t*>(of_.data()),of_.size());   // one published today does not take the day over
         if(!pick||(before&&!settled)||(before==settled&&h<of)){pick=&e;of=h;settled=before;}}
     if(!pick)return Value();
@@ -300,7 +301,7 @@ std::map<std::string,Jobs::Did> Jobs::did(const Policy& p,int64_t from,int64_t u
     for(const auto& [id,r]:runs_){if(!counts(r)||!ranked(p,r))continue;
         const auto e=entries_.find(r.job);if(e==entries_.end()||e->second.removed)continue;
         if(done.insert({r.account,r.job,r.when/86400000}).second){auto& d=of(r.account,r.name,r.when);++d.jobs;d.crew+=forCrew(r.account,r.when,WeekJob);d.done.insert(r.job);d.standing+=forSide(r.account,r.when,factions::Job,e->second.versions.back().doc.work,e->second.versions.back().doc.land);}
-        if(e->second.account!=r.account&&guests[r.job].insert(r.account).second){auto& m=rows[e->second.account];if(m.name.empty())m.name=e->second.name;m.made+=WeekMade;}}
+        if(e->second.account!=r.account&&e->second.account!=ReadyAccount&&guests[r.job].insert(r.account).second){auto& m=rows[e->second.account];if(m.name.empty())m.name=e->second.name;m.made+=WeekMade;}}
     // A world event seen through: a run of its job, begun when it was due (Run::event). Once for each event.
     if(p.jobEvents){std::set<std::pair<std::string,int64_t>> seen;const int64_t every=p.jobEvents*60;
         for(const auto& [id,r]:runs_){if(!r.event||!counts(r))continue;
@@ -554,6 +555,29 @@ void Jobs::purge(const std::string& job){
     for(auto i=matches_.begin();i!=matches_.end();)if(i->first.compare(0,job.size()+1,job+":")==0)i=matches_.erase(i);else ++i;
     dirty_=true;
 }
+// The jobs that come with the server. Looked at when the rules they hang on have changed, and once after a start: one that is missing is put in, one that
+// has changed gets its next version, and all of them go when the rule does. One the owner took away stays away.
+void Jobs::ready(const Policy& p,int64_t now){
+    const std::string rules=p.readyWorld+"|"+p.openPlay+"|"+p.jobs+"|"+p.jobActions+"|"+p.jobSaves+"|"+p.jobFallback;if(rules==readyFor_)return;
+    readyFor_=rules;const bool on=p.readyWorld=="on"&&p.openPlay=="on"&&p.jobs!="off";
+    for(const auto& r:ReadyJobs){
+        const auto i=entries_.find(r.id);std::optional<jobdoc::Document> d;
+        if(on)try{auto v=json::parse(r.document);auto author=Value::object();author.set("key",ReadyAccount);author.set("name",ReadyName);
+            v.set("id",r.id);v.set("version",i==entries_.end()?int64_t(1):i->second.versions.back().doc.value.get("version").integer());v.set("author",author);auto made=jobdoc::parse(v);allowed(p,made);d=std::move(made);}catch(const std::exception&){}   // more than this server allows: not here
+        if(i!=entries_.end()&&i->second.account!=ReadyAccount)continue;
+        if(!d){if(i!=entries_.end()&&!i->second.removed){i->second.removed=true;i->second.removedBy="author";dirty_=true;}continue;}
+        if(i==entries_.end()){
+            if(entries_.size()>=JobsMax||documentBytes("")+d->canonical.size()>JobDocumentBytesMax)continue;
+            Entry e;e.id=r.id;e.account=ReadyAccount;e.name=ReadyName;e.versions.push_back({std::move(*d),now,""});entries_[e.id]=std::move(e);dirty_=true;continue;}
+        auto& e=i->second;
+#ifndef MUTANT_READY_COMES_BACK
+        if(e.removed&&e.removedBy!="author")continue;
+#endif
+        if(e.removed){e.removed=false;e.removedBy.clear();dirty_=true;}
+        if(e.versions.back().doc.canonical==d->canonical||documentBytes("")+d->canonical.size()>JobDocumentBytesMax)continue;
+        if(e.versions.size()>=JobVersionsMax)e.versions.erase(e.versions.begin());
+        auto next=d->value;next.set("version",next.get("version").integer()+1);e.versions.push_back({jobdoc::parse(next),now,""});dirty_=true;}
+}
 size_t Jobs::documentBytes(const std::string& account) const {
     size_t n=0;
     for(const auto& e:entries_)if(account.empty()||e.second.account==account)for(const auto& v:e.second.versions)n+=v.doc.canonical.size()+v.signature.size();
@@ -578,7 +602,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
         if(!read){if(body.size()>1024*1024)fail(400,"job body too large");in=json::parseBody(body,JobBodyValues);}
         if(call=="jobs"){const auto who=!signer.empty()?signer:token.empty()?std::string():w.jobAccount(token,false,now/1000);
             const bool open=p.openPlay=="on";const auto facts=open?w.porterFacts(now/1000):std::map<std::string,PorterFacts>();
-            std::lock_guard<std::mutex> g(lock_);if(open)tally(p,now/1000);auto out=listingLocked(p,query,false,who);   // counted first: a job just done opens the next one
+            std::lock_guard<std::mutex> g(lock_);ready(p,now);if(open)tally(p,now/1000);auto out=listingLocked(p,query,false,who);   // counted first: a job just done opens the next one
             if(open){out.set("porters",porters(facts,who,p.jobBoard=="on",now/1000));out.set("crews",crews(p,facts,who,now/1000));
                 const auto mine=facts.find(who);if(auto e=worldEvent(p,mine!=facts.end()?mine->second.id:0,now/1000);e.isObject())out.set("event",e);}
             return ok(out);}
@@ -595,7 +619,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
         std::string account=signer;bool publishing=call=="job-publish"||call=="job-trial"||call=="job-build";
         if(account.empty()&&!token.empty())account=w.jobAccount(token,publishing,now/1000);
         if(account.empty()&&!read)fail(403,"a job token or signed call is required");
-        if(!account.empty()&&w.banned(account))fail(403,"player is banned");
+        if(!account.empty()&&(w.banned(account)||account==ReadyAccount))fail(403,"player is banned");
         if(in.has("player")){
             const auto named=str(in,"player");
 #ifndef MUTANT_JOB_SCOPE
@@ -1016,7 +1040,7 @@ Value Jobs::snapshot(uint64_t* generation) const {
     auto pub=Value::object();for(const auto& p:published_)pub.set(p.first,p.second);out.set("published",pub);return out;
 }
 size_t Jobs::restore(const Value& in){
-    if(in.isNull()){std::lock_guard<std::mutex> g(lock_);entries_.clear();runs_.clear();boards_.clear();matches_.clear();published_.clear();careers_.clear();careerDay_=0;goal_={};nextJob_=nextRun_=1;dirty_=false;return 0;}
+    if(in.isNull()){std::lock_guard<std::mutex> g(lock_);entries_.clear();runs_.clear();boards_.clear();matches_.clear();published_.clear();careers_.clear();careerDay_=0;goal_={};readyFor_.clear();nextJob_=nextRun_=1;dirty_=false;return 0;}
     // The top level is strict (an unknown format is another program's); each entry, run, board row and publish time below
     // is read alone and skipped when damaged, so one bad item never keeps the server from starting.
     Jobs next;size_t skipped=0;fields(in,{"format","next_job","next_run","entries","runs","boards","matches","published","careers","career_day","goal","crews"});
@@ -1051,14 +1075,14 @@ size_t Jobs::restore(const Value& in){
 #endif
             if(old)converted[key(e.id,stored)]=x.doc.digest;
 #ifndef MUTANT_JOB_RESTORE
-            if((!old&&x.doc.digest!=stored)||x.doc.value.get("id").string()!=e.id||x.doc.value.get("author").get("key").string()!=e.account||x.doc.value.get("version").integer()!=int64_t(e.versions.size()+1))fail(400,"world file: inconsistent job version");
+            if((!old&&x.doc.digest!=stored)||x.doc.value.get("id").string()!=e.id||x.doc.value.get("author").get("key").string()!=e.account||(e.account==ReadyAccount?!e.versions.empty()&&x.doc.value.get("version").integer()<=e.versions.back().doc.value.get("version").integer():x.doc.value.get("version").integer()!=int64_t(e.versions.size()+1)))fail(400,"world file: inconsistent job version");
 #endif
             e.versions.push_back(x);}
         // Likes: a damaged one or one past JobLikesMax is dropped.
         if(v.get("likes").isArray())for(const auto& a:v.get("likes").items())if(a.isString()&&accountKeyText(a.string())&&e.likes.size()<JobLikesMax)e.likes.insert(a.string());
         uint64_t serial=0;const std::string alphabet="0123456789abcdefghjkmnpqrstvwxyz";
         for(char c:e.id)serial=serial*32+alphabet.find(c);
-        if(next.nextJob_<=serial)fail(400,"world file: job counter reused");
+        if(next.nextJob_<=serial&&e.account!=ReadyAccount)fail(400,"world file: job counter reused");
         if(!e.removed&&counts[e.account]>=JobsPerAuthor)fail(400,"world file: author's jobs limit");
         if(!e.removed)++counts[e.account];
         next.entries_.emplace(e.id,e);
@@ -1131,7 +1155,7 @@ size_t Jobs::restore(const Value& in){
         if(v.has("goals")){c.goals=std::clamp<int64_t>(v.get("goals").integer(),0,porterlevel::Most);c.goalWeek=std::max<int64_t>(0,v.get("goal_week").integer());}
         next.careers_[who]=c;
     }catch(const std::exception& e){skip(e);}
-    std::lock_guard<std::mutex> g(lock_);entries_=std::move(next.entries_);runs_=std::move(next.runs_);boards_=std::move(next.boards_);matches_=std::move(next.matches_);published_=std::move(next.published_);careers_=std::move(next.careers_);crews_=std::move(next.crews_);careerDay_=next.careerDay_;goal_=next.goal_;nextJob_=next.nextJob_;nextRun_=next.nextRun_;dirty_=false;
+    std::lock_guard<std::mutex> g(lock_);entries_=std::move(next.entries_);runs_=std::move(next.runs_);boards_=std::move(next.boards_);matches_=std::move(next.matches_);published_=std::move(next.published_);careers_=std::move(next.careers_);crews_=std::move(next.crews_);careerDay_=next.careerDay_;goal_=next.goal_;readyFor_.clear();nextJob_=next.nextJob_;nextRun_=next.nextRun_;dirty_=false;
     return skipped;
 }
 }

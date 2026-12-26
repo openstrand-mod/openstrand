@@ -58,6 +58,7 @@ storm     a world event: a job that grows is on the server's timetable (job_even
           as large as two make it, and both have the points of one.
 level     the porter level: F11, Porters begins with one's own; six deliveries told to the server make it level 2, which is told once and stands on the card and on the name tag.
 battle    a match between the sides of the server as a world event: each plays for the one they are on, begins in its base, and has the points of the event and twice those of the match;
+ready     the world that is ready (docs/hosting/ready-world.md): on a server nobody published anything to there are quest lines, an event on its timetable and a hub, which stands in both games.
 sides     a side joined at its card, points for it, a job that opens after another one: told, and offered next.
 doors     portals that stay in a home and in the hub (places.md): through the home, to the hub, and from there to a home.
 crewhome  a home its maker opens to the crew: the other changes it, and its maker brings back what was there (places.md).
@@ -251,8 +252,8 @@ TOKENS = {}                                           # slot: the job token of i
 
 def configure(c, slot):
     c.update(jobs=True, job_actions='boss', virtual_pad=True, puppet_probe=True)
-    if {'people', 'opening', 'walkers', 'homes', 'crewhome', 'doors', 'passers', 'sides', 'crews'} & AS: c.update(overlay=True, passenger_key=0x4a, job_tour=True)
-    if PLAYER or {'shoot', 'online', 'opening', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'party', 'rope', 'editor', 'escort', 'crates', 'storm', 'level', 'battle', 'homes', 'crewhome', 'doors', 'passers', 'sides', 'crews'} & AS:   # the server listens by now: a job token for this copy's account, as hostile_smoke (the rules of the server come with it)
+    if {'people', 'opening', 'walkers', 'homes', 'crewhome', 'doors', 'passers', 'sides', 'crews', 'ready'} & AS: c.update(overlay=True, passenger_key=0x4a, job_tour=True)
+    if PLAYER or {'shoot', 'online', 'opening', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'party', 'rope', 'editor', 'escort', 'crates', 'storm', 'level', 'battle', 'homes', 'crewhome', 'doors', 'passers', 'sides', 'crews', 'ready'} & AS:   # the server listens by now: a job token for this copy's account, as hostile_smoke (the rules of the server come with it)
         c.update(hostile=True)
         token = live.http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}, header='X-Coop-Job-Token').get('token', '')
         check(f'job_token_s{slot}', bool(token)); TOKENS[slot] = token
@@ -261,7 +262,7 @@ def configure(c, slot):
     if 'shoot' in AS: c.update(hostile=True, hostile_damage='job', overlay=True)   # (as for whoever joins a server that has it: what the job says)
     if 'powers' in AS: c.update(powers=True)   # (the launcher writes it for whoever joins a server with that rule)
     if {'publish', 'trial', 'change', 'together', 'best', 'homes', 'crewhome', 'doors', 'passers', 'sides', 'crews'} & AS: c.update(strandbox=True)
-    if {'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'crates', 'storm', 'battle', 'homes', 'crewhome', 'doors', 'passers', 'sides', 'crews'} & AS: c.update(job_finder=True, hostile_key=0x55)
+    if {'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'crates', 'storm', 'battle', 'homes', 'crewhome', 'doors', 'passers', 'sides', 'crews', 'ready'} & AS: c.update(job_finder=True, hostile_key=0x55)
 
 
 def write_jobs():
@@ -1330,10 +1331,14 @@ def rope():
     up(0, 0, 37, 0); up(1, 2.5, 34, 20); time.sleep(3)
     for s in (0, 1): ds(s, 'pad', 'key C 200', 'wait 3500', 'key C 200', 'wait 2500')   # whoever nobody plays falls asleep, and a sleeper does not walk
     report['rope_top'] = top; high = Z + top[0]; live.pictures('rope-stand'); report['rope_tied'] = [(seen(s).get('party') or {}) for s in (0, 1)]; check('tied_in_both', all(p.get('tied') == 2 for p in report['rope_tied']))
-    k = len(log(0)); ds(0, 'pad', 'key W 2200', 'wait 60'); check('the_rope_holds', bool(said(0, r'^WILD the rope holds him', 10, k))); time.sleep(3.5); live.pictures('rope-hangs'); low = way(k)[-1:]; report['rope_low'] = low and round(low[0][2] - high, 1)
+    k = len(log(0)); held = None
+    for _ in range(9):   # in short steps: W held on while he hangs would take him back up at once
+        ds(0, 'pad', 'key W 700', 'wait 60'); held = held or said(0, r'^WILD the rope holds him', 1.5, k)
+        if held: break
+    check('the_rope_holds', bool(held)); time.sleep(3.5); live.pictures('rope-hangs'); low = way(k)[-1:]; report['rope_low'] = low and round(low[0][2] - high, 1)
     check('hangs_under_the_edge', bool(low) and -10.5 < low[0][2] - high < -1.5); check('still_on_it', (seen(0).get('party') or {}).get('rope') is True)
     k = len(log(0)); ds(0, 'pad', 'key W 9000', 'wait 60'); check('climbs_back_up', bool(said(0, r'^WILD lands', 12, k))); time.sleep(1.2); live.pictures('rope-up'); now = way(k)[-1:]; report['rope_up'] = now and round(now[0][2] - high, 1); check('stands_on_the_road', bool(now) and abs(now[0][2] - high) < .8)
-    ds(0, 'pad', 'key W 0', 'wait 20'); up(1, 0, 24, 0); up(0, 0, 32, 0); time.sleep(3); k = len(log(0)); ds(0, 'pad', 'key W 1700', 'wait 60'); check('is_pulled_back', bool(said(0, r'^WILD the rope (?:pulls him back|holds him)', 8, k))); time.sleep(2)
+    up(1, 0, 24, 0); up(0, 0, 32, 0); time.sleep(3); k = len(log(0)); ds(0, 'pad', 'key W 1700', 'wait 60'); check('is_pulled_back', bool(said(0, r'^WILD the rope (?:pulls him back|holds him)', 8, k))); time.sleep(2)
     ks = [len(log(s)) for s in (0, 1)]; ds(0, 'cmd', 'puppet.wild', 'hurt', '0.3'); lost = said(0, r'^PARTY he lost (\d+) thousandths', 8, ks[0]); cost = said(1, r'^PARTY the pain of \d+ costs him (\d+) thousandths', 8, ks[1]); time.sleep(3)
     report['pain'] = [lost and int(lost.group(1)), cost and int(cost.group(1))]; check('one_is_hurt', bool(lost) and 250 < int(lost.group(1)) < 350); check('the_other_half_as_much', bool(lost and cost) and abs(int(cost.group(1)) - int(lost.group(1)) / 2) < 8); check('and_nothing_comes_back', len(re.findall(r'^PARTY he lost', log(0)[ks[0]:] + log(1)[ks[1]:], re.M)) == 1); live.pictures('rope-pain')
     report['rope'] = [re.findall(r'^(?:PARTY .*(?:rope|lost|pain)|WILD (?!sam)).*$', log(s)[m[s]:], re.M)[-30:] for s in (0, 1)]; report['rope_way'] = [tuple(round(v, 1) for v in q) for q in way(m[0])[::8]][-60:]
@@ -1497,6 +1502,20 @@ def doors():
     check('doors_gone', bool(both(r'^HOMES 0 of 0 here', 50, m))); report['doors'] = [re.findall(r'^(?:PARTY|HOMES|FINDER he) .*$', log(s)[m[s]:], re.M)[-30:] for s in (0, 1)]
 
 
+def ready():
+    """What comes with a server (docs/hosting/ready-world.md): jobs by OpenStrand on the shelves, an event to sign up for, and the hub in both games."""
+    until(lambda: all('HOMES this server keeps' in log(s) for s in (0, 1)), 60, 2); got = live.http('GET', '/coop/jobs', None, TOKENS[0], 'X-Coop-Job-Token'); jobs = [j for j in got['jobs'] if j.get('by') == 'OpenStrand' or str(j.get('id', '')).startswith('ready')]
+    report['ready_jobs'] = [(j['id'], j['name'], j.get('faction'), j.get('locked')) for j in jobs]; check('quest_lines_for_three', {j.get('faction') for j in jobs} >= {'bridges', 'mules', 'drowned'}); check('later_parts_are_closed', sum(j.get('locked') == 'after' for j in jobs) == 6)
+    live.require('on_the_shelf', bool(shelf(0, 'Everything'))); time.sleep(2); report['ready_shelf'] = state(0); live.pictures('ready-everything')
+    event = until(lambda: '(Sign up' in shelf(0, 'Right now') and state(0), 300, 5); report['ready_event'] = event; check('an_event_by_itself', bool(event)); live.pictures('ready-event')
+    m = [len(log(s)) for s in (0, 1)]
+    for s in (0, 1):
+        live.require('the_hub_is_there', bool(until(lambda: 'on The meeting place (' in shelf(s, 'Homes'), 40, 3))); ds(s, 'cmd', 'puppet.job', 'find', 'key', 'enter'); time.sleep(1)
+        if state(s).startswith('open'): ds(s, 'cmd', 'puppet.job', 'find', 'key', 'back')
+    check('it_stands_in_both', both(r'^HOMES 1 of 1 here, \d+ things', 60, m)); check('somebody_is_there', both(r'^PEOPLE [1-9]\d* of \d+ shown', 60, m)); time.sleep(10); live.pictures('ready-hub')
+    report['ready'] = [re.findall(r'^(?:HOMES|FINDER|PEOPLE \d+ of) .*$', log(s)[m[s]:], re.M)[-20:] for s in (0, 1)]
+
+
 def sides():
     """A side to play for, and a quest line (docs/reference/features/factions.md)."""
     until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2); goto(0, 0, 0); goto(1, 5, 4, yaw=210); time.sleep(6); enter = lambda s: ds(s, 'cmd', 'puppet.job', 'find', 'key', 'enter')
@@ -1638,7 +1657,7 @@ def tidy(stopped):
 
 try:
     on = lambda rule, *parts: ('--policy-set', rule) if set(parts) & AS else ()
-    live.setup(configure, ('--host-account', ACCOUNTS[0], *on('job_actions=enemies', 'limits'), *on('open_play=on', 'limits'), *on('hostile=on', 'shoot', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'level', 'storm', 'battle', 'homes', 'crewhome', 'doors', 'passers', 'sides', 'crews', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best', 'crates'), *on('job_events=2', 'events'), *on('job_events=4', 'storm', 'battle'), *on('powers=on', 'powers')), before_launch=write_jobs)
+    live.setup(configure, ('--host-account', ACCOUNTS[0], '--policy-set', 'job_events=0', *(() if 'ready' in AS else ('--policy-set', 'ready_world=off')), *on('job_actions=enemies', 'limits'), *on('open_play=on', 'limits'), *on('hostile=on', 'shoot', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'level', 'storm', 'battle', 'homes', 'crewhome', 'doors', 'passers', 'sides', 'crews', 'ready', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best', 'crates'), *on('job_events=2', 'events'), *on('job_events=4', 'storm', 'battle', 'ready'), *on('powers=on', 'powers')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
     for part in PARTS:

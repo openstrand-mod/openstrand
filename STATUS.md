@@ -42,11 +42,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 79 | 47 | 0 | 126 |
+| [New — please test](#new--please-test) | 0 | 81 | 47 | 0 | 128 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 38 | 29 | 17 | 84 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 125 | 76 | 17 | 261 |
+| All | 43 | 127 | 76 | 17 | 263 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -67,6 +67,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="story-panel"></a>Story orders on screen: the order strip and the group panel, hold F4 (`story_panel`) | <a id="story-mode"></a><a id="story-together"></a>Story (shared) | Experimental | Partly, 2026-12-05 | [record](docs/VERIFICATION.md#the-group-story-display-story_panel) |
 | <a id="online-save"></a>Play online with a ready-made save where everything is unlocked, or with your own, and say what you came for (`play_as`) | <a id="post-story-mode"></a><a id="post-story-jobs"></a><a id="orders-races-and-jobs"></a>Post-story | Experimental | 2026-12-26 | [record](docs/VERIFICATION.md#online-save) |
 | <a id="world-events"></a>World events: at a time everybody knows a job begins for all who signed up, with more enemies and tougher bosses the more of you come (rules `job_events`, `open_play`) | Post-story | Experimental | 2026-12-26 | [record](docs/VERIFICATION.md#world-events) |
+| <a id="ready-world"></a>The world that is ready: nine quests, world events and a hub come with a server that has something to play for everyone (rules `ready_world`, `open_play`, `job_events`) | Post-story | Experimental | 2026-12-27 | [record](docs/VERIFICATION.md#the-world-that-is-ready) |
 | <a id="homes"></a>Homes: what you build in the Strandbox stays on the server for everybody, also while you are away (rule `homes`) | Post-story | Experimental | 2026-12-26 | [record](docs/VERIFICATION.md#homes) |
 | <a id="passers"></a>People on the way: they walk where players walked, talk to you and hand you small parcels for somebody else (rule `passers`) | Post-story | Experimental | 2026-12-27 | [record](docs/VERIFICATION.md#passers) |
 | <a id="sides"></a>Sides and quest lines: play for Bridges, the MULEs or The Drowned, and jobs that open one after another (rule `open_play`) | Post-story | Experimental | 2026-12-27 | [record](docs/VERIFICATION.md#sides) |
@@ -97,6 +98,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="job-statues"></a>Statues: 73 single meshes of the game as pieces of a job, and a size for every piece that nothing touches (`jobs`) | Post-story | Experimental | 2026-12-25 | [record](docs/VERIFICATION.md#statues) |
 | <a id="job-portals"></a>Portals in a job: in at the one, out at the other, on foot, in the air and at the wheel (`jobs`; `jobs`) | Post-story | Experimental | 2026-12-26 | [record](docs/VERIFICATION.md#portals) |
 | <a id="job-strands"></a>Strands to swing on, and shoving, in a job (`jobs`; `jobs`) | Post-story | Experimental | 2026-12-26 | [record](docs/VERIFICATION.md#portals) |
+| <a id="job-rope"></a>Tied together on one rope, and shared pain, in a job (`jobs`; `jobs`) | Post-story | Experimental | 2026-12-27 | [record](docs/VERIFICATION.md#portals) |
 | <a id="job-catching"></a>Catching each other, and hide and seek, as a match (`jobs`; `jobs`) | Post-story | Experimental | 2026-12-26 | [record](docs/VERIFICATION.md#catching) |
 | <a id="job-routes"></a>Scenery along a route: ferries, trains, a ship in the sky, and a truck that only goes with somebody (`jobs`; `jobs`) | Post-story | Experimental | 2026-12-26 | [record](docs/VERIFICATION.md#routes) |
 | <a id="veteran"></a>I have played this before: no camera swing at BTs, the pages after a delivery, loading screens and cutscenes go by themselves, fewer labels on loaded cargo (`skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`, `cargo_labels`) | Both | Experimental | 2026-12-23 | [record](docs/VERIFICATION.md#veteran) |

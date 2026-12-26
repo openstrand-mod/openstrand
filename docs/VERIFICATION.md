@@ -544,6 +544,7 @@ How it works: [party.md](design/party.md).
 - **Live 2026-12-25 and 26, one copy:** **The short way** played to its end, through every pair of its portals on foot and in the air; a fall into the one on the ground was a shot out of the other at 148 km/h. **On a strand** played to its end by a bot that uses the same keys: through all four gates, 43 s.
 - **Live 2026-12-26, two copies** (`dskit smoke jobmatch`, part `party`): one shoves the other, and both games say so; one goes through a portal and stands before the other one 50 m away, in both games; one hangs on a strand, and the other game knows of it until he lets go.
 - **Live 2026-12-27, two copies, shared pain:** one lost 299 of 1000 blood in a job where half of it is shared; the other lost 149.
+- **Live 2026-12-27, two copies, tied together** (part `rope`): on a road 24 m up, one walked off the edge: the rope held him 10 m from the other, he hung there, climbed back up with **W** held and stood on the road again. Walking away on the road, he was pulled back at 10 m.
 - **Found and fixed that way:** whoever was set down somewhere by the game counted as having gone through every portal on the way; a landing upset the BB for forty seconds, which is all of its nerves; whoever looked where he was going found nothing to hold on to.
 - **Game-free:** `make -C mod portals-test leap-test jobs-test`.
 - **Not seen yet:** a truck through a portal in a job of one's own; **Off the island** with players; two PCs; the Epic and Xbox versions.
@@ -565,7 +566,17 @@ How it works: [world-events.md](reference/features/world-events.md).
 
 - **Game-free:** `make -C world jobs-test` (mutants JOB_EVENT_ANYTIME, JOB_EVENT_ASKS_TOO); `make -C mod finder-test jobs-test`.
 - **Live 2026-12-26, two copies:** one signed up at its card, the other with the play key once it was near; both were taken there, it began by itself, the same four enemies stood in both games (two for one player), and both had the points of an event. The three beginnings were made and played by two: **MULE storm** with thirteen MULEs in both games, **Night of the whale** with a tougher boss, **The titan's guard** with the titan and two groups of five.
-- **Not seen yet:** more than two players; players on different PCs.
+- **Live 2026-12-27, two copies, side against side as an event** (`dskit smoke jobmatch`, part `battle`): two of different sides signed up, were taken there and each began in the base of their own side; the zone counted for the side of whoever stood in it, that side won 20 to 0, and both had the points of the event and twice those of the match for their side.
+- **Not seen yet:** more than two players; players on different PCs; a boss of an event in both games since bosses are everybody's by default (2026-12-27: before, a boss without the setting stood in one game only, and nobody could finish when that player died).
+
+<a id="the-world-that-is-ready"></a>
+### The world that is ready
+
+How it works: [ready-world.md](hosting/ready-world.md).
+
+- **Game-free:** `make -C world jobs-test places-test` (mutant READY_COMES_BACK): every job is accepted and listed, a changed one becomes the next version, one the owner took away stays away, the rule takes all of them out and back in, the hub makes room for the owner's own.
+- **Played live:** see [quest lines](#sides), [world events](#world-events) and the hub under [homes](#homes): the documents are the same.
+- **Not seen yet:** a server that has them by itself, in the game.
 
 <a id="homes"></a>
 ### Homes and other places
@@ -595,7 +606,7 @@ How it works: [factions.md](reference/features/factions.md).
 
 - **Game-free:** `make -C world jobs-test`; `make -C mod finder-test`.
 - **Live 2026-12-27, two copies:** the shelf has a card for each side; one joined, and the server kept it. A job that comes after another was closed until its first part was finished, then it was offered under the result and could be played. The points counted for the side.
-- **Live 2026-12-27, two copies, quest lines:** **Medicine**, **Stay in the light**, **What they won't miss** and three more of the first nine were played from their beginning to their end: talked to, fetched, walked along with, brought.
+- **Live 2026-12-27, two copies, quest lines:** **Medicine**, **Stay in the light**, **What they won't miss** and three more of the nine were played from their beginning to their end: talked to, fetched, walked along with, brought. **This camp is ours** counted every group for both players and brought the next one; it was not played to its hundred points.
 - **Not seen yet:** the ranks over days, a job only for one side with players of two sides, more than two players.
 
 <a id="crews"></a>
