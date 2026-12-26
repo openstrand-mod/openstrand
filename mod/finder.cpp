@@ -76,11 +76,12 @@ std::vector<Finder::Item> Finder::items(const Run& run,uint64_t now) const {
         std::map<const jobclient::Listed*,Item> by;std::vector<const jobclient::Listed*> order;
         for(auto& [id,w]:wants_)if(now<w.at+AskMs)if(auto* j=byDigest(w.digest)){auto& i=by[j];if(!i.job)order.push_back(j);i.job=j;if(!i.want||(i.want->team&&!w.team)||(bool(i.want->team)==bool(w.team)&&w.at>i.want->at))i.want=&w;i.wants+=w.team?0:1;}   // who only wants to begin comes before a run under way
         for(auto* j:order)v.push_back(by[j]);
-        if(!build_.empty()&&run.is!=Run::Is::Starting&&run.is!=Run::Is::Running)for(auto& r:rooms_)v.push_back({Item::Is::Along,nullptr,nullptr,0,&r});   // somebody who waits for others, before what is there all day
-        if(run.is!=Run::Is::Starting&&run.is!=Run::Is::Running)for(auto& j:jobs_)if(j.today&&!by.count(&j)){Item i;i.job=&j;v.push_back(i);}   // always something to do
         const jobclient::Listed* last=nullptr;for(auto& j:jobs_)if(j.id==last_.first)last=&j;
-        if(run.is==Run::Is::Over&&last){v.push_back({Item::Is::Again,last,nullptr,0,nullptr});if(!last->trial&&!liked_.count(last->id))v.push_back({Item::Is::Like,last,nullptr,0,nullptr});}
-        if(last&&!last->trial&&!build_.empty()&&run.is!=Run::Is::Starting&&run.is!=Run::Is::Running)v.push_back({Item::Is::Build,last,nullptr,0,nullptr});
+        const bool over=run.is==Run::Is::Over&&last,open=run.is!=Run::Is::Starting&&run.is!=Run::Is::Running;
+        if(over){v.push_back({Item::Is::Again,last,nullptr,0,nullptr});if(!last->trial&&!liked_.count(last->id))v.push_back({Item::Is::Like,last,nullptr,0,nullptr});}   // what the key said comes next
+        if(open&&!build_.empty())for(auto& r:rooms_)v.push_back({Item::Is::Along,nullptr,nullptr,0,&r});   // somebody who waits for others, before what is there all day
+        if(open)for(auto& j:jobs_)if(j.today&&!by.count(&j)&&!(over&&&j==last)){Item i;i.job=&j;v.push_back(i);}   // always something to do
+        if(open&&last&&!last->trial&&!build_.empty())v.push_back({Item::Is::Build,last,nullptr,0,nullptr});
         if(run.is!=Run::Is::None&&run.is!=Run::Is::Over)v.push_back({Item::Is::Leave,nullptr,nullptr,0,nullptr});
         if(canGoBack_&&run.is!=Run::Is::Running&&run.is!=Run::Is::Starting)v.push_back({Item::Is::GoBack,nullptr,nullptr,0,nullptr});
         return v;}
