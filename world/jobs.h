@@ -130,11 +130,14 @@ private:
     std::map<std::string,Did> did(const Policy&,int64_t from,int64_t until,std::array<lands::Points,lands::Count>* land=nullptr) const;   // land: what each side did in each land
     // For good, by account: jobs, wins, best runs, runs of others of his own jobs, world events; of the days closed and of careerDay_ (days since 1970).
     // And whose side he is on, since when (seconds, 0 never), what he did for each side; and the jobs he finished, for those that open after another.
-    struct Career { std::string name;std::array<int64_t,5> past{},today{};std::string side;int64_t since=0,earnedToday=0;std::array<int64_t,3> earned{};std::set<std::string> done; };
+    struct Career { std::string name;std::array<int64_t,5> past{},today{};std::string side;int64_t since=0,earnedToday=0;std::array<int64_t,3> earned{};std::set<std::string> done;int64_t goals=0,goalWeek=0; };   // goals: of the week, those he helped to reach (common/weekgoal.h); goalWeek: the last of them
+    struct Goal { int64_t week=0,target=0,points=0,met=0; };                       // week: its Monday, days since 1970; points: the most it came to; met: when it was reached (seconds), 0 not yet
+    void together(const Policy&,int64_t seconds);
+    void reach(const Policy&,int64_t seconds);
     static int64_t standing(const Career&,size_t side);
     json::Value sideView(const Career&,int64_t seconds) const;
     std::string locked(const Entry&,const std::string& account) const;   // "faction", "after", or "" for who may play it
-    std::map<std::string,Career> careers_;int64_t careerDay_=0;
+    std::map<std::string,Career> careers_;int64_t careerDay_=0;Goal goal_;
     Crews crews_;std::map<std::string,int64_t> crewMade_;                                                // crews.h; Did::crew: what somebody did since he joined his
     json::Value crews(const Policy&,const std::map<std::string,PorterFacts>&,const std::string& account,int64_t seconds) const;
     void tally(const Policy&,int64_t seconds);

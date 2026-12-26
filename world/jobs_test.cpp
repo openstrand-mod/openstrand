@@ -1,3 +1,4 @@
+#include "../common/weekgoal.h"
 #include "jobs.h"
 #include "../mod/jobs.h"
 #include "front.h"
@@ -453,6 +454,25 @@ static void portersForGood(){
     const auto saved=s.jobs.snapshot();world::Jobs again;CHECK(again.restore(saved)==0&&again.snapshot().get("careers").dump()==saved.get("careers").dump()&&again.snapshot().get("career_day").integer()==saved.get("career_day").integer()&&saved.get("careers").items().size()==2);
     s.policy("open_play=off");CHECK(of(s,b).isNull());
 }
+// The goal of the week: what all of them bring in together. Reached once for each week, for everyone who helped, also after it was; a restart forgets nothing; the next asks for more.
+static void goalOfTheWeek(){
+    using namespace weekgoal;CHECK(target(0)==300&&target(272)==300&&target(280)==350&&target(1000)==1100&&target(1001)==1150&&target(INT64_MAX)==Most&&percent(0,300)==0&&percent(299,300)==99&&percent(300,300)==100&&percent(900,300)==100&&percent(5,0)==0);
+    Server s;s.now=int64_t(std::time(nullptr))*1000;s.policy("open_play=on");auto a=s.token("ann"),b=s.token("bob"),c=s.token("cid");auto pub=s.publish(document(),a),doc=s.fetch(pub);const auto t=track(doc);
+    const auto view=[&](const std::string& tok){auto r=s.call("GET","jobs",Value(),tok);CHECK(r.status==200);return json::parse(r.body);};
+    const auto goal=[&](const std::string& tok){return view(tok).get("week").get("goal");};const auto had=[&](const std::string& tok){return view(tok).get("porters").get("me").get("deeds").get("goals").integer();};
+    const auto run=[&](const std::string& tok){auto r=s.start(pub,tok);s.now+=t.last;CHECK(s.end(r,tok,t.text,t.ms).status==200);};
+    auto g=goal(a);CHECK(g.get("target").integer()==Least&&g.get("points").integer()==0&&!g.get("met").boolean(true)&&!g.get("me").boolean(true)&&g.get("helped").integer()==0);
+    run(a);g=goal(a);CHECK(g.get("points").integer()==WeekJob&&g.get("me").boolean(false)&&!goal(b).get("me").boolean(true)&&g.get("helped").integer()==1&&had(a)==0);
+    // Nearly there: what is missing is set in the world file, as many jobs would do.
+    {auto w=s.jobs.snapshot();auto x=w.get("goal");x.set("target",20);w.set("goal",x);CHECK(s.jobs.restore(w)==0);}CHECK(had(a)==0&&!goal(a).get("met").boolean(true));
+    run(b);g=goal(a);CHECK(g.get("met").boolean(false)&&g.get("points").integer()>=2*WeekJob&&g.get("helped").integer()==2&&had(a)==1&&had(b)==1&&had(c)==0);
+    CHECK(view(b).get("porters").get("me").get("points").integer()>=WeekJob+50);run(c);CHECK(had(c)==1&&had(a)==1&&had(b)==1);   // cid came after it, the same week
+    const auto saved=s.jobs.snapshot();world::Jobs again;CHECK(again.restore(saved)==0&&again.snapshot().get("goal").dump()==saved.get("goal").dump()&&again.snapshot().get("careers").dump()==saved.get("careers").dump());CHECK(s.jobs.restore(saved)==0&&had(a)==1);
+    const auto came=goal(a).get("points").integer();CHECK(s.call("POST","job-remove",object({{"id",pub.get("id")}}),a).status==200&&goal(a).get("met").boolean(false)&&goal(a).get("points").integer()==came);   // a job that is removed takes nothing away
+    // The next week begins at nothing and asks for a tenth more than this one brought.
+    s.now+=7*int64_t(86400000);a=s.token("ann");CHECK(had(a)==1);const auto next=s.jobs.snapshot().get("goal");CHECK(next.get("points").integer()==0&&next.get("met").integer()==0&&next.get("target").integer()==target(came)&&next.get("week").integer()==saved.get("goal").get("week").integer()+7);
+    s.policy("open_play=off");CHECK(view(a).get("week").isNull());
+}
 // A convoy member's track against the relay over all of it (review: only its first second was compared).
 static void convoyRelay(){
     Server s("public");s.policy("jobs=everyone");auto k=id::makeKeys();const auto who=id::account(k.pub);auto tok=s.token(who,true,&k);
@@ -828,7 +848,7 @@ static void crews(){
 int main(){
     worldEvents();serverEvents();underWay();
     ladders();
-    for(auto part:{crews,sides,heldLand,publishAndRead,trials,buildRooms,bestRun,jobOfTheDay,weekOfPorters,portersForGood,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,penalties,skyRace,delayedFinish,freeRoundedStart,limitsAndVersions,
+    for(auto part:{crews,sides,heldLand,publishAndRead,trials,buildRooms,bestRun,jobOfTheDay,weekOfPorters,portersForGood,goalOfTheWeek,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,penalties,skyRace,delayedFinish,freeRoundedStart,limitsAndVersions,
                    storageBounds,namesAndConvoys,convoyClaims,convoyRelay,activeRuns,removalAndRoom,documentBytes,storyRuns,hostileRuns,hostileScores})
         try{part();}catch(const std::exception& e){std::fprintf(stderr,"jobs oracle: exception %s\n",e.what());++failures;}
     if(failures)std::fprintf(stderr,"jobs oracle: %u failures\n",failures);else std::puts("jobs: storage, versions, tokens, policy, runs, clocks, relay, boards, limits and persistence passed");return failures?1:0;}

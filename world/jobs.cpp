@@ -1,5 +1,6 @@
 #include "jobs.h"
 #include "../common/factions.h"
+#include "../common/weekgoal.h"
 #include "api.h"
 #include "../mod/route.h"   // the document's name rule and the track's base32
 #include "../mod/jobs.h"    // digest32: the relay names a job by its digest's first four bytes
@@ -263,6 +264,8 @@ Value Jobs::week(const Policy& p,const std::string& account,int64_t seconds) con
     auto out=Value::object(),list=Value::array();out.set("left",(monday+7)*86400-seconds);out.set("players",int64_t(l.size()));
     for(size_t i=0;i<l.size();++i){if(i<10)list.push(view(i));if(!account.empty()&&l[i].first==account)out.set("me",view(i));}
     out.set("rows",list);
+    // What all of them do together (common/weekgoal.h).
+    if(goal_.week==monday){auto v=Value::object();const auto me=rows.find(account);v.set("points",goal_.points);v.set("target",goal_.target);v.set("met",goal_.met>0);v.set("helped",int64_t(l.size()));v.set("me",me!=rows.end()&&me->second.points()>0);out.set("goal",v);}
     // The sides' week: what their players did for them since Monday.
     std::array<std::pair<int64_t,int64_t>,factions::Count> sides{};for(const auto& [who,d]:rows)if(d.standing>0)if(const auto c=careers_.find(who);c!=careers_.end())if(const int s=factions::index(c->second.side);s>=0){sides[size_t(s)].first+=d.standing;++sides[size_t(s)].second;}
     auto all=Value::array();for(size_t i=0;i<factions::Count;++i){auto v=Value::object();v.set("id",factions::Sides[i].id);v.set("points",sides[i].first);v.set("players",sides[i].second);all.push(v);}out.set("sides",all);
@@ -342,6 +345,32 @@ void Jobs::tally(const Policy& p,int64_t seconds){
 #endif
             c.today[i]=0;}
         dirty_=true;}
+    together(p,seconds);
+}
+// The goal of the week (../common/weekgoal.h). The week before is looked at once more as the new one begins: what was done after the last look counts.
+void Jobs::together(const Policy& p,int64_t seconds){
+    const int64_t monday=(seconds/86400+3)/7*7-3;if(monday<goal_.week)return;
+    if(monday!=goal_.week){
+        if(goal_.week)reach(p,seconds);
+        int64_t before=goal_.week==monday-7?goal_.points:0;
+        if(!goal_.week)for(const auto& [who,d]:did(p,(monday-7)*86400000,monday*86400000))before+=std::max<int64_t>(0,d.points());
+        goal_={monday,weekgoal::target(before),0,0};dirty_=true;}
+    reach(p,seconds);
+}
+void Jobs::reach(const Policy& p,int64_t seconds){
+    const auto rows=did(p,goal_.week*86400000,(goal_.week+7)*86400000);int64_t all=0;for(const auto& [who,d]:rows)all+=std::max<int64_t>(0,d.points());
+    if(all>goal_.points){goal_.points=all;dirty_=true;}                              // a job that is removed takes nothing away
+#ifndef MUTANT_GOAL_BEFORE_REACHED
+    if(goal_.points<goal_.target)return;
+#endif
+    if(!goal_.met){goal_.met=std::max<int64_t>(1,seconds);dirty_=true;}
+    for(const auto& [who,d]:rows){if(d.points()<=0)continue;                         // whoever helps after it is reached belongs to it too
+        auto& c=careers_[who];
+#ifndef MUTANT_GOAL_AGAIN
+        if(c.goalWeek>=goal_.week)continue;
+#endif
+        if(c.name.empty())c.name=d.name;
+        ++c.goals;c.goalWeek=goal_.week;dirty_=true;}
 }
 int64_t Jobs::standing(const Career& c,size_t side){return c.earned[side]+(factions::index(c.side)==int(side)?c.earnedToday:0);}
 Value Jobs::sideView(const Career& c,int64_t seconds) const {
@@ -381,7 +410,7 @@ Value Jobs::porters(const std::map<std::string,PorterFacts>& facts,const std::st
     const auto tell=[&](Value& v,const std::string& who){if(const auto* crew=crews_.of(who))v.set("crew",crew->mark);const auto c=careers_.find(who);if(c==careers_.end())return;const int s=factions::index(c->second.side);if(s>=0){v.set("faction",c->second.side);v.set("standing",standing(c->second,size_t(s)));}};
     struct Row {const PorterFacts* f;porterlevel::Deeds deeds;int64_t points;std::string who;};std::vector<Row> rows;auto out=Value::object();
     for(const auto& [who,f]:facts){Row r{&f,f.deeds,0,who};
-        if(const auto c=careers_.find(who);c!=careers_.end()){size_t i=0;for(auto k:{porterlevel::Jobs,porterlevel::Wins,porterlevel::Best,porterlevel::Made,porterlevel::Events}){r.deeds[k]+=c->second.past[i]+c->second.today[i];++i;}}
+        if(const auto c=careers_.find(who);c!=careers_.end()){size_t i=0;for(auto k:{porterlevel::Jobs,porterlevel::Wins,porterlevel::Best,porterlevel::Made,porterlevel::Events}){r.deeds[k]+=c->second.past[i]+c->second.today[i];++i;}r.deeds[porterlevel::Goals]+=c->second.goals;}
         r.points=porterlevel::points(r.deeds);
         if(who==account){auto me=Value::object(),deeds=Value::object();for(size_t i=0;i<porterlevel::Count;++i)if(r.deeds[i])deeds.set(porterlevel::Keys[i],r.deeds[i]);me.set("points",r.points);me.set("deeds",deeds);if(const auto c=careers_.find(who);c!=careers_.end())me.set("side",sideView(c->second,seconds));out.set("me",me);}
 #ifndef MUTANT_CAREER_TELLS_ALL
@@ -982,15 +1011,15 @@ Value Jobs::snapshot(uint64_t* generation) const {
     auto matches=Value::array();for(const auto& x:matches_)for(const auto& m:x.second){auto v=Value::object(),l=Value::array();v.set("key",x.first);v.set("mode",m.mode);v.set("team",m.team);v.set("start",m.start);v.set("when",m.when);
         for(const auto& q:m.players){auto o=Value::object();o.set("account",q.account);o.set("name",q.name);o.set("points",q.points);o.set("side",q.side);o.set("verified",q.verified);l.push(o);}v.set("players",l);matches.push(v);}
     out.set("matches",matches);
-    auto careers=Value::array();for(const auto& [who,c]:careers_){auto v=Value::object(),past=Value::array(),day=Value::array();v.set("account",who);v.set("name",c.name);for(auto n:c.past)past.push(n);for(auto n:c.today)day.push(n);v.set("past",past);v.set("today",day);if(c.since||!c.side.empty()){auto e=Value::array();for(auto n:c.earned)e.push(n);v.set("side",c.side);v.set("since",c.since);v.set("earned",e);v.set("earned_today",c.earnedToday);}if(!c.done.empty()){auto l=Value::array();for(const auto& x:c.done)l.push(x);v.set("done",l);}careers.push(v);}
-    out.set("careers",careers);out.set("career_day",careerDay_);out.set("crews",crews_.save());
+    auto careers=Value::array();for(const auto& [who,c]:careers_){auto v=Value::object(),past=Value::array(),day=Value::array();v.set("account",who);v.set("name",c.name);for(auto n:c.past)past.push(n);for(auto n:c.today)day.push(n);v.set("past",past);v.set("today",day);if(c.goals){v.set("goals",c.goals);v.set("goal_week",c.goalWeek);}if(c.since||!c.side.empty()){auto e=Value::array();for(auto n:c.earned)e.push(n);v.set("side",c.side);v.set("since",c.since);v.set("earned",e);v.set("earned_today",c.earnedToday);}if(!c.done.empty()){auto l=Value::array();for(const auto& x:c.done)l.push(x);v.set("done",l);}careers.push(v);}
+    out.set("careers",careers);out.set("career_day",careerDay_);if(goal_.week){auto v=Value::object();v.set("week",goal_.week);v.set("target",goal_.target);v.set("points",goal_.points);v.set("met",goal_.met);out.set("goal",v);}out.set("crews",crews_.save());
     auto pub=Value::object();for(const auto& p:published_)pub.set(p.first,p.second);out.set("published",pub);return out;
 }
 size_t Jobs::restore(const Value& in){
-    if(in.isNull()){std::lock_guard<std::mutex> g(lock_);entries_.clear();runs_.clear();boards_.clear();matches_.clear();published_.clear();careers_.clear();careerDay_=0;nextJob_=nextRun_=1;dirty_=false;return 0;}
+    if(in.isNull()){std::lock_guard<std::mutex> g(lock_);entries_.clear();runs_.clear();boards_.clear();matches_.clear();published_.clear();careers_.clear();careerDay_=0;goal_={};nextJob_=nextRun_=1;dirty_=false;return 0;}
     // The top level is strict (an unknown format is another program's); each entry, run, board row and publish time below
     // is read alone and skipped when damaged, so one bad item never keeps the server from starting.
-    Jobs next;size_t skipped=0;fields(in,{"format","next_job","next_run","entries","runs","boards","matches","published","careers","career_day","crews"});
+    Jobs next;size_t skipped=0;fields(in,{"format","next_job","next_run","entries","runs","boards","matches","published","careers","career_day","goal","crews"});
     if(number(in,"format",1,1)!=1)fail(400,"world file: unknown jobs format");
     next.nextJob_=uint64_t(number(in,"next_job",1,INT64_MAX));next.nextRun_=uint64_t(number(in,"next_run",1,INT64_MAX));
     if(!in.get("entries").isArray()||!in.get("runs").isArray()||!in.get("boards").isArray()||!in.get("published").isObject())fail(400,"world file: malformed jobs");
@@ -1091,6 +1120,7 @@ size_t Jobs::restore(const Value& in){
     }catch(const std::exception& e){skip(e);}
     for(const auto& p:in.get("published").members()){if(accountKeyText(p.first)&&p.second.isInt()&&p.second.integer()>=0)next.published_[p.first]=p.second.integer();else ++skipped;}
     if(in.has("career_day"))try{next.careerDay_=number(in,"career_day",0,1000000);}catch(const std::exception& e){skip(e);}
+    if(in.has("goal"))try{const auto& v=in.get("goal");next.goal_={number(v,"week",1,1000000),number(v,"target",1,weekgoal::Most),number(v,"points",0,INT64_MAX/2),number(v,"met",0,INT64_MAX/2)};}catch(const std::exception& e){skip(e);}
     if(in.has("crews"))skipped+=next.crews_.load(in.get("crews"));
     for(const auto& v:in.get("careers").items())try{
         Career c;const auto who=str(v,"account");if(!accountKeyText(who))fail(400,"world file: malformed career");c.name=v.get("name").isString()?v.get("name").string().substr(0,200):std::string();
@@ -1098,9 +1128,10 @@ size_t Jobs::restore(const Value& in){
         if(v.has("side")){c.side=v.get("side").string();if(!c.side.empty()&&factions::index(c.side)<0)c.side.clear();c.since=std::max<int64_t>(0,v.get("since").integer());c.earnedToday=std::clamp<int64_t>(v.get("earned_today").integer(),0,porterlevel::Most);
             const auto& e=v.get("earned").items();for(size_t i=0;i<c.earned.size()&&i<e.size();++i)c.earned[i]=std::clamp<int64_t>(e[i].integer(),0,porterlevel::Most);}
         for(const auto& x:v.get("done").items())if(x.isString()&&x.string().size()==12&&c.done.size()<JobsDoneMost)c.done.insert(x.string());
+        if(v.has("goals")){c.goals=std::clamp<int64_t>(v.get("goals").integer(),0,porterlevel::Most);c.goalWeek=std::max<int64_t>(0,v.get("goal_week").integer());}
         next.careers_[who]=c;
     }catch(const std::exception& e){skip(e);}
-    std::lock_guard<std::mutex> g(lock_);entries_=std::move(next.entries_);runs_=std::move(next.runs_);boards_=std::move(next.boards_);matches_=std::move(next.matches_);published_=std::move(next.published_);careers_=std::move(next.careers_);crews_=std::move(next.crews_);careerDay_=next.careerDay_;nextJob_=next.nextJob_;nextRun_=next.nextRun_;dirty_=false;
+    std::lock_guard<std::mutex> g(lock_);entries_=std::move(next.entries_);runs_=std::move(next.runs_);boards_=std::move(next.boards_);matches_=std::move(next.matches_);published_=std::move(next.published_);careers_=std::move(next.careers_);crews_=std::move(next.crews_);careerDay_=next.careerDay_;goal_=next.goal_;nextJob_=next.nextJob_;nextRun_=next.nextRun_;dirty_=false;
     return skipped;
 }
 }

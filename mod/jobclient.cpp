@@ -67,6 +67,7 @@ std::optional<Week> weekOf(const std::string& body){
     auto row=[&](const json::Value& r){Porter p;p.place=unsigned(count(r,"place"));p.name=unicode::first(r.get("name").string(),48);p.points=count(r,"points");p.jobs=count(r,"jobs");p.wins=count(r,"wins");p.best=count(r,"best");p.made=count(r,"made");if(r.get("id").isString())p.id=std::strtoull(r.get("id").string().c_str(),nullptr,10);return p;};
     for(auto& r:w.get("rows").items())if(out.rows.size()<10&&r.isObject())out.rows.push_back(row(r));
     if(const auto& m=w.get("me");m.isObject()){auto p=row(m);p.mine=true;bool there=false;for(auto& x:out.rows)if(x.place==p.place)there=x.mine=true;if(!there&&p.place)out.rows.push_back(p);}
+    if(const auto& g=w.get("goal");g.isObject())out.goal={std::clamp<int64_t>(g.get("points").integer(),0,1000000000),std::clamp<int64_t>(g.get("target").integer(),0,weekgoal::Most),count(g,"helped"),g.get("met").boolean(false),g.get("me").boolean(false)};
     for(auto& x:w.get("sides").items())if(const int s=factions::index(x.get("id").string());s>=0){out.sided=true;out.sides[size_t(s)]={count(x,"points"),count(x,"players")};}
     for(auto& x:w.get("lands").items())if(const int l=lands::index(x.get("id").string());l>=0)out.held[size_t(l)]=factions::index(x.get("side").string());
     return out;}

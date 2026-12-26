@@ -1694,6 +1694,22 @@ Bridges: {1}	브리지스: {1}
 MULEs: {1}	뮬: {1}
 The Drowned: {1}	익사자들: {1}
 No sides here	여기엔 진영이 없어요
+Everyone together	모두 함께
+Reached	달성
+{#1} player helped	{#1}명이 도움
+{#1} of {#2} points this week, by all of you.	이번 주에 모두가 함께 {#1}/{#2}점.
+It is reached: 50 points for everyone who helped, and for whoever still does.	달성했습니다. 도운 모두에게, 그리고 지금부터 돕는 사람에게도 50점.
+When it is reached, everyone who helped gets 50 points.	달성하면 도운 모두가 50점을 받습니다.
+{#1} players helped	{#1}명이 도움
+You helped	당신도 도왔습니다
+Everything you do counts: jobs, matches, best runs, world events.	하는 일은 모두 셉니다: 임무, 대결, 최고 기록, 월드 이벤트.
+{1} left.	{1} 남음.
+{#1} of {#2} points	{#1}/{#2}점
+No goal here	여기엔 목표가 없어요
+This week's goal is reached.	이번 주 목표를 달성했습니다.
+50 points for you.	당신에게 50점.
+Whoever still helps gets 50 points too.	지금부터 돕는 사람도 50점을 받습니다.
+All together	다 함께
 Recruit	신입
 Carrier	짐꾼
 Pathfinder	길잡이

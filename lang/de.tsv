@@ -1694,6 +1694,22 @@ Bridges: {1}	Bridges: {1}
 MULEs: {1}	MULEs: {1}
 The Drowned: {1}	Die Ertrunkenen: {1}
 No sides here	Hier gibt es keine Seiten
+Everyone together	Alle zusammen
+Reached	Erreicht
+{#1} player helped	{#1} Spieler hat geholfen
+{#1} of {#2} points this week, by all of you.	{#1} von {#2} Punkten diese Woche, von euch allen.
+It is reached: 50 points for everyone who helped, and for whoever still does.	Es ist geschafft: 50 Punkte für alle, die geholfen haben, und für alle, die noch helfen.
+When it is reached, everyone who helped gets 50 points.	Ist es geschafft, bekommen alle, die geholfen haben, 50 Punkte.
+{#1} players helped	{#1} Spieler haben geholfen
+You helped	Du hast geholfen
+Everything you do counts: jobs, matches, best runs, world events.	Alles, was du tust, zählt: Jobs, Duelle, Bestzeiten, Weltereignisse.
+{1} left.	Noch {1}.
+{#1} of {#2} points	{#1} von {#2} Punkten
+No goal here	Hier gibt es kein Ziel
+This week's goal is reached.	Das Ziel dieser Woche ist erreicht.
+50 points for you.	50 Punkte für dich.
+Whoever still helps gets 50 points too.	Wer jetzt noch hilft, bekommt auch 50 Punkte.
+All together	Alle gemeinsam
 Recruit	Rekrut
 Carrier	Träger
 Pathfinder	Pfadfinder

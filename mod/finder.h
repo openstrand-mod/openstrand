@@ -35,7 +35,7 @@ public:
     explicit Finder(uint64_t self,std::string keyName):self_(self),key_(std::move(keyName)){}
     void jobs(std::vector<jobclient::Listed>);                                     // the server's list
     void asking(const std::vector<jobclient::Asking>&,uint64_t now);               // and who wants to play
-    void week(std::optional<jobclient::Week> w){week_=std::move(w);}               // the porters of the week
+    void week(std::optional<jobclient::Week> w);                                  // the porters of the week, and what all of them do together
     const std::optional<jobclient::Week>& week() const {return week_;}
     // The porter levels. What he reached since the last answer is told once (takeReached): the first answer tells nothing, he had it before.
     void standing(std::optional<jobclient::Standing>);
@@ -86,7 +86,7 @@ public:
     size_t plan(const std::string& id,const std::string& job);                  // how many places it shows
 private:
     struct Want { std::string name;uint32_t digest=0;std::string mode;uint64_t at=0;bool no=false,event=false;uint32_t team=0;uint64_t began=0;unsigned players=0; };   // team: a run under way, begun at `began`
-    struct Item { enum class Is : uint8_t { Job,Leave,GoBack,Again,Like,Build,Along,Porter,Person,Choice,Me,Ever,Event,Home,Side,Pick,Crew,Begin,Asks,Mate,Named } is=Is::Job;const jobclient::Listed* job=nullptr;const Want* want=nullptr;unsigned wants=0;const jobclient::Building* room=nullptr;const travel::Here* person=nullptr;const jobclient::Porter* porter=nullptr;const char* choice="";const places::Listed* home=nullptr;int side=-1;const jobclient::Crew* crew=nullptr;const jobclient::Mate* mate=nullptr;const std::pair<uint64_t,std::string>* asks=nullptr;std::string word={}; };   // choice: quiet, words, play, broken, back
+    struct Item { enum class Is : uint8_t { Job,Leave,GoBack,Again,Like,Build,Along,Porter,Person,Choice,Me,Ever,Goal,Event,Home,Side,Pick,Crew,Begin,Asks,Mate,Named } is=Is::Job;const jobclient::Listed* job=nullptr;const Want* want=nullptr;unsigned wants=0;const jobclient::Building* room=nullptr;const travel::Here* person=nullptr;const jobclient::Porter* porter=nullptr;const char* choice="";const places::Listed* home=nullptr;int side=-1;const jobclient::Crew* crew=nullptr;const jobclient::Mate* mate=nullptr;const std::pair<uint64_t,std::string>* asks=nullptr;std::string word={}; };   // choice: quiet, words, play, broken, back
     struct About { uint64_t player=0;std::string job,name;size_t card=0;std::string home={};bool mine=false;int side=-1;uint64_t crew=0;bool naming=false,mate=false; };   // what the choices are about; card: where he was
     int holds(int land) const {return week_&&week_->sided&&land>=0?week_->held[size_t(land)]:-1;}   // the side, -1 nobody
     int land_=-1,told_=-1;uint64_t landAt_=0,landUntil_=0;                         // the land he is in, since when; the last one he was told of, shown until

@@ -1702,6 +1702,22 @@ Bridges: {1}
 MULEs: {1}
 The Drowned: {1}
 No sides here
+Everyone together
+Reached
+{#1} player helped
+{#1} of {#2} points this week, by all of you.
+It is reached: 50 points for everyone who helped, and for whoever still does.
+When it is reached, everyone who helped gets 50 points.
+{#1} players helped
+You helped
+Everything you do counts: jobs, matches, best runs, world events.
+{1} left.
+{#1} of {#2} points
+No goal here
+This week's goal is reached.
+50 points for you.
+Whoever still helps gets 50 points too.
+All together
 Recruit
 Carrier
 Pathfinder

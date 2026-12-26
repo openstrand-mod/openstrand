@@ -1694,6 +1694,22 @@ Bridges: {1}	Bridges: {1}
 MULEs: {1}	MULAS: {1}
 The Drowned: {1}	Los Ahogados: {1}
 No sides here	Aquí no hay bandos
+Everyone together	Todos juntos
+Reached	Alcanzado
+{#1} player helped	{#1} jugador ha ayudado
+{#1} of {#2} points this week, by all of you.	{#1} de {#2} puntos esta semana, entre todos.
+It is reached: 50 points for everyone who helped, and for whoever still does.	Conseguido: 50 puntos para quienes ayudaron y para quien aún ayude.
+When it is reached, everyone who helped gets 50 points.	Al conseguirlo, todos los que ayudaron reciben 50 puntos.
+{#1} players helped	{#1} jugadores han ayudado
+You helped	Has ayudado
+Everything you do counts: jobs, matches, best runs, world events.	Todo lo que haces cuenta: trabajos, partidas, mejores tiempos, eventos mundiales.
+{1} left.	Quedan {1}.
+{#1} of {#2} points	{#1} de {#2} puntos
+No goal here	Aquí no hay objetivo
+This week's goal is reached.	Objetivo de la semana conseguido.
+50 points for you.	50 puntos para ti.
+Whoever still helps gets 50 points too.	Quien aún ayude también recibe 50 puntos.
+All together	Todos a una
 Recruit	Recluta
 Carrier	Cargador
 Pathfinder	Explorador

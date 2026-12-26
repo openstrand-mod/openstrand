@@ -1694,6 +1694,22 @@ Bridges: {1}	«Бриджес»: {1}
 MULEs: {1}	МУЛы: {1}
 The Drowned: {1}	Утонувшие: {1}
 No sides here	Здесь нет сторон
+Everyone together	Все вместе
+Reached	Достигнуто
+{#1} player helped	Помог игрок: {#1}
+{#1} of {#2} points this week, by all of you.	На этой неделе все вместе: {#1} из {#2} очков.
+It is reached: 50 points for everyone who helped, and for whoever still does.	Цель достигнута: 50 очков всем, кто помог, и тем, кто ещё поможет.
+When it is reached, everyone who helped gets 50 points.	Когда цель будет достигнута, все, кто помог, получат по 50 очков.
+{#1} players helped	Помогли игроков: {#1}
+You helped	Вы помогли
+Everything you do counts: jobs, matches, best runs, world events.	Засчитывается всё: задания, матчи, лучшие результаты, мировые события.
+{1} left.	Осталось {1}.
+{#1} of {#2} points	{#1} из {#2} очков
+No goal here	Здесь нет цели
+This week's goal is reached.	Цель недели достигнута.
+50 points for you.	Вам 50 очков.
+Whoever still helps gets 50 points too.	Кто ещё поможет, тоже получит 50 очков.
+All together	Общими силами
 Recruit	Новобранец
 Carrier	Носильщик
 Pathfinder	Первопроходец

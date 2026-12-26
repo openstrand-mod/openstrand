@@ -49,6 +49,7 @@ std::string Finder::board(const std::string& what,uint64_t now) const {
     if(what=="the crews"){std::string t;if(crews_)for(size_t i=0;i<crews_->rows.size()&&i<3;++i)t+=(i?"|":"")+std::to_string(i+1)+".  "+crews_->rows[i].name+"  "+std::to_string(crews_->rows[i].points);return t.empty()?say("No crews yet"):t;}
     if(what=="the sides"){std::string t;if(week_&&week_->sided)for(size_t i=0;i<factions::Count;++i)t+=(i?"|":"")+say(factions::Sides[i].name)+"  "+std::to_string(week_->sides[i].first);return t.empty()?say("No sides here"):t;}
     if(what=="the land"){if(land_<0)return say("Nobody's land");const int s=holds(land_);return say(lands::All[size_t(land_)].name)+"|"+say(s<0?std::string("Held by nobody yet"):std::string("Held by ")+factions::Sides[size_t(s)].name);}
+    if(what=="the goal"){if(!week_||!week_->goal.target)return say("No goal here");const auto& g=week_->goal;return say("Everyone together")+"|"+(g.met?say("Reached"):say(grouped(g.points)+" of "+grouped(g.target)+" points"));}
     if(what!="porters of the week")return {};
     std::string t=say("Porters of the week");if(week_)for(size_t i=0;i<week_->rows.size()&&i<2;++i)t+="|"+std::to_string(i+1)+".  "+week_->rows[i].name+"  "+std::to_string(week_->rows[i].points);
     return t;}
@@ -149,6 +150,7 @@ std::vector<Finder::Item> Finder::items(const Run& run,uint64_t now) const {
         if(standing_&&standing_->me){Item i;i.is=Item::Is::Me;v.push_back(i);}
         if(week_&&week_->sided&&standing_&&standing_->me){const int his=standing_->his.side;   // his own side first
             for(int n=-1;n<int(factions::Count);++n){const int s=n<0?his:n;if(s<0||(n>=0&&n==his))continue;Item i;i.is=Item::Is::Side;i.side=s;v.push_back(i);}}
+        if(week_&&week_->goal.target){Item i;i.is=Item::Is::Goal;v.push_back(i);}
         if(week_)for(auto& p:week_->rows){Item i;i.is=Item::Is::Porter;i.porter=&p;v.push_back(i);}
         if(standing_)for(auto& p:standing_->best){Item i;i.is=Item::Is::Ever;i.porter=&p;v.push_back(i);}
         return v;}
@@ -248,7 +250,7 @@ Act Finder::key(Key k,const Run& run,uint64_t now){
             if(c=="quiet"){a.quiet=it.player;a.name=it.name;say(quiet_.count(it.player)?"You hear "+it.name+" again.":it.name+" is silent for you now.",now,true);}
             else if(c!="back"){a.report=it.player?"{\"player\":\""+std::to_string(it.player)+"\",\"why\":\""+c+"\"}":"{\"job\":\""+it.job+"\",\"why\":\""+c+"\"}";say("Telling the owner of this server...",now,true);}   // a server's job id: letters and digits
             break;}
-        if(i.is==Item::Is::Porter||i.is==Item::Is::Me||i.is==Item::Is::Ever){shelf_=All;card_=0;break;}
+        if(i.is==Item::Is::Porter||i.is==Item::Is::Me||i.is==Item::Is::Ever||i.is==Item::Is::Goal){shelf_=All;card_=0;break;}
         if(i.is==Item::Is::Pick){shelf_=Porters;card_=standing_&&standing_->me?1:0;break;}
         if(i.is==Item::Is::Begin){about_=About{0,"","A crew of your own",card_};about_->naming=true;typed_.clear();card_=0;break;}
         if(i.is==Item::Is::Named){
@@ -353,6 +355,14 @@ size_t Finder::plan(const std::string& id,const std::string& job){
 void Finder::homes(std::vector<places::Listed> v,std::set<std::string> hidden){
     homes_=std::move(v);hidden_=std::move(hidden);const auto rank=[](const places::Listed& p){return p.hub?0:p.mine?1:2;};   // the hub, his own, then the nearest
     std::stable_sort(homes_.begin(),homes_.end(),[&](auto& a,auto& b){const auto x=rank(a),y=rank(b);return x!=y?x<y:(a.away<0?1e9:a.away)<(b.away<0?1e9:b.away);});}
+void Finder::week(std::optional<jobclient::Week> w){
+#ifndef MUTANT_GOAL_TOLD_AGAIN
+    if(w&&week_&&w->goal.met&&!week_->goal.met&&week_->goal.target)
+#else
+    if(w&&w->goal.met)
+#endif
+        reached_.push_back(w->goal.me?"This week's goal is reached. 50 points for you.":"This week's goal is reached. Whoever still helps gets 50 points too.");
+    week_=std::move(w);}
 void Finder::standing(std::optional<jobclient::Standing> s){
     if(s&&s->me&&standing_&&standing_->me){
         const auto was=porterlevel::level(standing_->points),is=porterlevel::level(s->points);
@@ -364,13 +374,18 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
     overlay::Catalogue c;c.open=shown_;c.title=about_?about_->name:"Find something to play";c.search=about_&&about_->naming?typed_:search_;c.shelf=shelf_;
     size_t matches=0,deliveries=0,fights=0,all=0;for(auto& j:jobs_){if(j.trial)continue;++all;matches+=j.match;fights+=fight(j);deliveries+=!j.match&&!fight(j);}
     const auto v=items(run,now);
-    {auto copy=*this;copy.search_.clear();copy.about_.reset();copy.shelf_=Now;c.shelves={{"Right now",icons::Hands,Green,copy.items(run,now).size()},{"Who is here",icons::People,Mint,here_.size()},{"Matches",icons::Capture,Amber,matches},{"Deliveries and races",icons::Delivery,Ice,deliveries},{"Fights",icons::Skull,Coral,fights},{"Everything",icons::Route,Violet,all},{"Homes",icons::House,Green,homes_.size()},{"Porters",icons::Trophy,Amber,(week_?week_->rows.size():0)+(standing_?standing_->best.size()+standing_->me:0)+(week_&&week_->sided&&standing_&&standing_->me?factions::Count:0)}};if(crews_)c.shelves.push_back({"Crews",icons::Flag,Violet,crews_->rows.size()});}
+    {auto copy=*this;copy.search_.clear();copy.about_.reset();copy.shelf_=Now;c.shelves={{"Right now",icons::Hands,Green,copy.items(run,now).size()},{"Who is here",icons::People,Mint,here_.size()},{"Matches",icons::Capture,Amber,matches},{"Deliveries and races",icons::Delivery,Ice,deliveries},{"Fights",icons::Skull,Coral,fights},{"Everything",icons::Route,Violet,all},{"Homes",icons::House,Green,homes_.size()},{"Porters",icons::Trophy,Amber,(week_?week_->rows.size()+(week_->goal.target>0):0)+(standing_?standing_->best.size()+standing_->me:0)+(week_&&week_->sided&&standing_&&standing_->me?factions::Count:0)}};if(crews_)c.shelves.push_back({"Crews",icons::Flag,Violet,crews_->rows.size()});}
     for(auto& i:v){
         overlay::Card k;
         if(i.is==Item::Is::Me){const auto& s=*standing_;const auto l=porterlevel::level(s.points);
             k.name=jobclient::levelText(s.points);k.tag="You";k.icon=icons::Trophy;k.tint=Mint;k.text=l>=porterlevel::LevelMost?grouped(s.points)+" points":grouped(porterlevel::from(l+1)-s.points)+" more points to level "+std::to_string(l+1)+".";k.text+=" Your porter level stays for good, whatever save you play. Jobs, matches, deliveries, building, the way you walk and drive, and the likes of others all count.";
             for(auto& m:porterlevel::medals(s.deeds))k.facts+=(k.facts.empty()?"":"|")+medalText(m);
             if(!k.facts.empty())k.about="Medals";k.verb="Find a job";c.cards.push_back(k);continue;}
+        if(i.is==Item::Is::Goal){const auto& g=week_->goal;const auto h=(week_->left+1800)/3600;
+            k.name="Everyone together";k.tag=g.met?std::string("Reached"):std::to_string(weekgoal::percent(g.points,g.target))+" %";k.icon=icons::People;k.tint=g.met?Mint:Ice;
+            k.text=grouped(g.points)+" of "+grouped(g.target)+" points this week, by all of you. ";k.text+=g.met?"It is reached: 50 points for everyone who helped, and for whoever still does.":"When it is reached, everyone who helped gets 50 points.";
+            k.facts=count(g.helped,"player","players")+" helped";if(g.me)k.facts+="|You helped";
+            k.about="Everything you do counts: jobs, matches, best runs, world events. "+(h>48?std::to_string(h/24)+" days":count(std::max<int64_t>(1,h),"hour","hours"))+" left.";k.verb="Find a job";c.cards.push_back(k);continue;}
         if(i.is==Item::Is::Pick){k.name="Choose a side";k.text="Bridges, MULEs or The Drowned: what you do counts for them, and earns you a rank that others see on your name.";k.icon=icons::Flag;k.tint=Violet;k.verb="Have a look";c.cards.push_back(k);continue;}
         if(i.is==Item::Is::Side){const size_t n=size_t(i.side);const auto& f=factions::Sides[n];const auto& he=standing_->his;const bool his=he.side==i.side;
             k.name=f.name;k.icon=n==0?icons::Delivery:n==1?icons::Mule:icons::Skull;k.tint=n==0?Ice:n==1?Amber:Violet;k.tag=his?"Your side":"";

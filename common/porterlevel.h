@@ -8,11 +8,11 @@
 #include <cstdint>
 #include <vector>
 namespace porterlevel {
-// jobs: each once a day; made: runs of others of his jobs; built, raised: structures; walked, driven: whole km; events: world events seen through.
-enum Deed : size_t { Jobs,Wins,Best,Made,Deliveries,Built,Raised,Walked,Driven,Likes,Mules,Events,Count };
+// jobs: each once a day; made: runs of others of his jobs; built, raised: structures; walked, driven: whole km; events: world events seen through; goals: goals of the week he helped to reach (weekgoal.h).
+enum Deed : size_t { Jobs,Wins,Best,Made,Deliveries,Built,Raised,Walked,Driven,Likes,Mules,Events,Goals,Count };
 using Deeds=std::array<int64_t,Count>;
-inline constexpr std::array<const char*,Count> Keys{{"jobs","wins","best","made","deliveries","built","raised","walked","driven","likes","mules","events"}};
-inline constexpr std::array<int64_t,Count> Worth{{10,15,25,2,10,2,3,2,1,1,1,40}};   // points each
+inline constexpr std::array<const char*,Count> Keys{{"jobs","wins","best","made","deliveries","built","raised","walked","driven","likes","mules","events","goals"}};
+inline constexpr std::array<int64_t,Count> Worth{{10,15,25,2,10,2,3,2,1,1,1,40,50}};   // points each
 constexpr int64_t Most=1000000000;   // of any one deed; 1e9 of all of them stays far inside 64 bits
 inline int64_t points(const Deeds& d){int64_t n=0;for(size_t i=0;i<Count;++i)n+=std::clamp<int64_t>(d[i],0,Most)*Worth[i];return n;}
 constexpr unsigned LevelMost=999;
@@ -25,7 +25,7 @@ inline const char* title(unsigned level){const char* t=Titles[0].name;for(auto& 
 inline bool titleAt(unsigned level){for(auto& x:Titles)if(x.level==level)return level>1;return false;}   // a new title begins with this level
 struct Medal { Deed deed;const char* name;std::array<int64_t,3> at; };   // bronze, silver, gold
 inline constexpr Medal Medals[]={{Jobs,"Job runner",{10,100,500}},{Wins,"Match winner",{5,50,250}},{Deliveries,"Deliverer",{10,100,500}},{Walked,"On foot",{50,250,1000}},{Driven,"On the road",{100,500,2000}},
-    {Built,"Builder",{10,100,500}},{Made,"Job maker",{5,50,250}},{Likes,"Well liked",{100,1000,10000}},{Mules,"MULE breaker",{25,250,1000}},{Events,"Event regular",{3,25,100}}};
+    {Built,"Builder",{10,100,500}},{Made,"Job maker",{5,50,250}},{Likes,"Well liked",{100,1000,10000}},{Mules,"MULE breaker",{25,250,1000}},{Events,"Event regular",{3,25,100}},{Goals,"All together",{1,5,20}}};
 struct Won { const Medal* medal;unsigned grade; };   // grade: 1 bronze, 2 silver, 3 gold
 inline std::vector<Won> medals(const Deeds& d){
     std::vector<Won> out;for(auto& m:Medals){unsigned g=0;while(g<3&&d[m.deed]>=m.at[g])++g;if(g)out.push_back({&m,g});}

@@ -1697,6 +1697,22 @@ Bridges: {1}	ブリッジズ：{1}
 MULEs: {1}	ミュール：{1}
 The Drowned: {1}	溺れし者たち：{1}
 No sides here	ここに陣営はない
+Everyone together	みんなで一緒に
+Reached	達成
+{#1} player helped	{#1}人が協力
+{#1} of {#2} points this week, by all of you.	今週はみんなで{#1}／{#2}ポイント。
+It is reached: 50 points for everyone who helped, and for whoever still does.	達成しました。手伝った全員と、これから手伝う人にも50ポイント。
+When it is reached, everyone who helped gets 50 points.	達成すると、手伝った全員に50ポイント。
+{#1} players helped	{#1}人が協力
+You helped	あなたも協力した
+Everything you do counts: jobs, matches, best runs, world events.	することはすべて数えられる：ジョブ、対戦、最速記録、ワールドイベント。
+{1} left.	残り{1}。
+{#1} of {#2} points	{#1}／{#2}ポイント
+No goal here	ここに目標はない
+This week's goal is reached.	今週の目標を達成しました。
+50 points for you.	あなたに50ポイント。
+Whoever still helps gets 50 points too.	これから手伝う人にも50ポイント。
+All together	みんなの力
 Recruit	新入り
 Carrier	担ぎ手
 Pathfinder	道を拓く者

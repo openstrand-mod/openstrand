@@ -1694,6 +1694,22 @@ Bridges: {1}	Bridges : {1}
 MULEs: {1}	MULEs : {1}
 The Drowned: {1}	Les Noyés : {1}
 No sides here	Pas de camps ici
+Everyone together	Tous ensemble
+Reached	Atteint
+{#1} player helped	{#1} joueur a aidé
+{#1} of {#2} points this week, by all of you.	{#1} points sur {#2} cette semaine, à vous tous.
+It is reached: 50 points for everyone who helped, and for whoever still does.	C’est atteint : 50 points pour tous ceux qui ont aidé, et pour ceux qui aident encore.
+When it is reached, everyone who helped gets 50 points.	Une fois atteint, tous ceux qui ont aidé reçoivent 50 points.
+{#1} players helped	{#1} joueurs ont aidé
+You helped	Vous avez aidé
+Everything you do counts: jobs, matches, best runs, world events.	Tout ce que vous faites compte : missions, matchs, meilleurs temps, événements mondiaux.
+{1} left.	Encore {1}.
+{#1} of {#2} points	{#1} points sur {#2}
+No goal here	Pas d’objectif ici
+This week's goal is reached.	L’objectif de la semaine est atteint.
+50 points for you.	50 points pour vous.
+Whoever still helps gets 50 points too.	Ceux qui aident encore reçoivent aussi 50 points.
+All together	Tous unis
 Recruit	Recrue
 Carrier	Porteuse de charge
 Pathfinder	Éclaireur

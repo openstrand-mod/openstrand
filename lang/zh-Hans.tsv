@@ -1697,6 +1697,22 @@ Bridges: {1}	布里吉斯：{1}
 MULEs: {1}	米尔人：{1}
 The Drowned: {1}	溺亡者：{1}
 No sides here	这里没有阵营
+Everyone together	众志成城
+Reached	已达成
+{#1} player helped	{#1}名玩家出了力
+{#1} of {#2} points this week, by all of you.	本周大家一起得了{#1}/{#2}分。
+It is reached: 50 points for everyone who helped, and for whoever still does.	目标已达成：出过力的人各得50分，之后出力的人也有。
+When it is reached, everyone who helped gets 50 points.	达成后，每个出过力的人得50分。
+{#1} players helped	{#1}名玩家出了力
+You helped	你出了力
+Everything you do counts: jobs, matches, best runs, world events.	你做的一切都算数：任务、对战、最佳成绩、世界事件。
+{1} left.	还剩{1}。
+{#1} of {#2} points	{#1}/{#2}分
+No goal here	这里没有目标
+This week's goal is reached.	本周目标已达成。
+50 points for you.	你得到50分。
+Whoever still helps gets 50 points too.	之后出力的人也得50分。
+All together	齐心协力
 Recruit	新兵
 Carrier	搬运者
 Pathfinder	开路者

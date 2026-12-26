@@ -2160,7 +2160,7 @@ build/finder-test: finder_test.cpp finder.cpp finder.h overlay.h jobclient.cpp p
 	$(CXX) $(FLAGS) finder_test.cpp finder.cpp jobclient.cpp passers.cpp jobs.cpp raid.cpp picks.cpp ../common/characters.cpp route.cpp jobrunner.cpp jobaction.cpp hostile.cpp hostiledmg.cpp commands.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c -o $@
 finder-test: build/finder-test
 	./build/finder-test
-	python3 -B mutants.py --sources "finder_test.cpp finder.cpp jobclient.cpp passers.cpp jobs.cpp raid.cpp picks.cpp ../common/characters.cpp route.cpp jobrunner.cpp jobaction.cpp hostile.cpp hostiledmg.cpp commands.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c" --prefix build/mutant-finder- LAND_EDGE && echo KILLED 1 finder mutant
+	python3 -B mutants.py --sources "finder_test.cpp finder.cpp jobclient.cpp passers.cpp jobs.cpp raid.cpp picks.cpp ../common/characters.cpp route.cpp jobrunner.cpp jobaction.cpp hostile.cpp hostiledmg.cpp commands.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c" --prefix build/mutant-finder- LAND_EDGE GOAL_TOLD_AGAIN && echo KILLED 2 finder mutants
 .PHONY: finder-test
 test: finder-test
 TOUR_SRC = tour_test.cpp tour.cpp flycam.cpp groundz.cpp discovery.cpp jobs.cpp raid.cpp picks.cpp ../common/characters.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c

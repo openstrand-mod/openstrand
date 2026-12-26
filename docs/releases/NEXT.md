@@ -25,6 +25,7 @@ keys are kept. Everyone in a group needs this version, and a server of your own 
 - **Play online with everything unlocked.** A ready-made save with the whole map, every road and all the gear. Your own story is put away meanwhile and is back afterwards. Or play with your own save, as before.
 - **What did you come for?** People, matches, building, or deliveries in peace: the launcher asks once and the game opens on that.
 - **Your porter level** stays for good, whatever save you play: points for jobs, matches, deliveries, building, walking and likes, with titles and medals. It stands behind your name.
+- **One goal for everybody.** Each week all of you on a server work for so many points together, and everyone who helped is rewarded.
 - **World events.** Sign up under **F11**; when it is time you are taken there and it begins. The more of you, the more enemies, and the tougher the bosses.
 - **A home that stays.** Build it in the Strandbox and take **Let it stay here**: it stands on the server for everybody, also while you are away. **F11**, **Homes**, takes you to anybody's. A portal in it leads to the hub.
 - **You are not alone out there.** People walk on paths that players took. Stop one, and they tell you what goes on, or give you something to take along for them.
