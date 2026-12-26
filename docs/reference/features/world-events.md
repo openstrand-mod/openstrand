@@ -1,6 +1,6 @@
 # World events
 
-A time everybody knows, a list to sign up on, and enemies that grow with the number of players. For players, job makers, hosts and contributors. Status: In development.
+A time everybody knows, a list to sign up on, and enemies that grow with the number of players. For players, job makers, hosts and contributors. Status: Experimental.
 
 ## For players
 

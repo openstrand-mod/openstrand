@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 122 | 0 | 0 | 0 | 0 | 122 |
+| [New — please test](#new--please-test) | 123 | 0 | 0 | 0 | 0 | 123 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 56 | 3 | 12 | 6 | 1 | 78 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 189 | 3 | 12 | 6 | 2 | 212 |
+| All | 190 | 3 | 12 | 6 | 2 | 213 |
 
 ## New — please test
 
@@ -49,6 +49,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Homes: what you build in the Strandbox stays on the server for everybody, also while you are away (rule `homes`)** (id `homes`): Experimental; needs two PCs. [status](../STATUS.md#homes) · [record](VERIFICATION.md#homes)
   - Task: Build a home, let it stay, come back the next day, and have a friend visit it.
   - Test: Setup: two players on a server with the rule open_play. Do: build a few buildings in the Strandbox (**F6**), open **Save and share**, take **Let it stay here**; the other opens **F11**, **Homes**, and goes there. Expect: both see the same home without a job, and people in it can be talked to.
+- **Sides and quest lines: play for Bridges, the MULEs or The Drowned, and jobs that open one after another (rule `open_play`)** (id `sides`): Experimental; needs two PCs. [status](../STATUS.md#sides) · [record](VERIFICATION.md#sides)
+  - Task: Join a side, finish jobs for a few days, and say whether the rank and the points feel right.
+  - Test: Setup: two players on a server with the rule open_play. Do: open **F11**, **Porters**, join a side each; publish two jobs, the second with **Comes after** the first, and finish the first. Expect: the second is closed until then, afterwards the play key offers it; both see the other's side on the name tag.
 - **Porter level: what you do on a server gives points, levels, titles and medals for good, whatever save you play (rule `open_play`)** (id `porter-level`): Experimental; needs the game. [status](../STATUS.md#porter-level) · [record](VERIFICATION.md#porter-level)
   - Task: See the level on another player's name tag, the first card of F11, Porters, and the line when a level is reached.
   - Test: Setup: two players on a server with the rule open_play. Do: finish a job together, open **F11**, **Porters**. Expect: the first card has your level, title and medals, the other player's level stands behind their name, and a line says when you reach the next level.

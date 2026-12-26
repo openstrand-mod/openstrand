@@ -1,6 +1,6 @@
 # Homes and other places that stay
 
-What you build in the Strandbox can stay in a server's world for good: everybody sees it, also while you are away, and nobody has to play a job for it. For players, hosts and contributors. Status: In development.
+What you build in the Strandbox can stay in a server's world for good: everybody sees it, also while you are away, and nobody has to play a job for it. For players, hosts and contributors. Status: Experimental.
 
 ## For players
 

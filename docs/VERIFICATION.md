@@ -574,6 +574,15 @@ How it works: [places.md](reference/features/places.md).
 - **Live 2026-12-26, two copies:** one built a home with a tent, a container, a sign and somebody who lives there and let it stay; the enemies in the draft were left out. The other found it under **Homes**, went there and talked to that person; hid it and showed it again. Its maker opened it, put a second tent there and sent it again: the other had the new one. Taken down it was gone in both games.
 - **Not seen yet:** a home after days, many homes near each other, players on different PCs.
 
+<a id="sides"></a>
+### Sides and quest lines
+
+How it works: [factions.md](reference/features/factions.md).
+
+- **Game-free:** `make -C world jobs-test`; `make -C mod finder-test`.
+- **Live 2026-12-27, two copies:** the shelf has a card for each side; one joined, and the server kept it. A job that comes after another was closed until its first part was finished, then it was offered under the result and could be played. The points counted for the side.
+- **Not seen yet:** the ranks over days, a job only for one side with players of two sides, more than two players.
+
 <a id="porter-level"></a>
 ### Porter level
 

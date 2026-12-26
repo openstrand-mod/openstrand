@@ -1,6 +1,6 @@
 # Sides and quest lines
 
-Status: In development
+Status: Experimental
 
 On a server open to everyone you can play for a side. What you do counts for it, and earns you a rank that others read beside your name.
 

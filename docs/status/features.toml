@@ -476,6 +476,21 @@ needs = "two-pcs"
 priority = 1
 
 [[feature]]
+id = "sides"
+name = "Sides and quest lines: play for Bridges, the MULEs or The Drowned, and jobs that open one after another"
+pillar = "post-story"
+area = "jobs"
+rules = ["open_play"]
+status = "Experimental"
+verified = "2026-12-27"
+record = "docs/VERIFICATION.md#sides"
+next = "live-test"
+task = "Join a side, finish jobs for a few days, and say whether the rank and the points feel right."
+test = "Setup: two players on a server with the rule open_play. Do: open **F11**, **Porters**, join a side each; publish two jobs, the second with **Comes after** the first, and finish the first. Expect: the second is closed until then, afterwards the play key offers it; both see the other's side on the name tag."
+needs = "two-pcs"
+priority = 1
+
+[[feature]]
 id = "porter-level"
 name = "Porter level: what you do on a server gives points, levels, titles and medals for good, whatever save you play"
 pillar = "post-story"

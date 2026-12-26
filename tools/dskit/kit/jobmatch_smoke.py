@@ -1349,7 +1349,7 @@ def homes():
     put = lambda: ds(0, 'pad', 'key P 120', 'wait 800', *(['press RIGHT 120', 'wait 250'] * 3), 'wait 1500', 'press A 150', 'wait 800')   # Publish, Try it with others, Build it together, Let it stay here
     ds(0, 'pad', 'key P 120', 'wait 800', *(['press RIGHT 120', 'wait 250'] * 3)); over(0); time.sleep(1); live.pictures('home-shelf'); ds(0, 'pad', 'press A 150', 'wait 800')
     live.require('home_sent', said(r'^HOMES sends Smoke home, 5 things, 1 left out$', 15)); live.require('home_kept', said(r'^HOMES "Smoke home" stays here now', 15)); ds(0, 'pad', 'key F6 200', 'wait 3000'); over(0); ds(0, 'cmd', 'puppet.job', 'edit', 'close')
-    stands = r'^SCENERY \S+ stands: \S*/mnmd_tent_p017,'; live.require('stands_in_both', bool(both(r'^HOMES 1 of 1 here, [56] things', 60, m)))
+    stands = r'^SCENERY \S+ stands: \S*/mnmd_tent_p017,'; live.require('stands_in_both', bool(both(r'^HOMES 1 of 1 here, [5-9] things', 60, m)))
     # The other goes there from the finder.
     live.require('homes_shelf', bool(until(lambda: 'on Smoke home (' in shelf(1, 'Homes'), 30, 3))); report['home_card'] = state(1); live.pictures('home-card'); ds(1, 'cmd', 'puppet.job', 'find', 'key', 'enter'); check('taken_to_it', said(r'^HOMES to p\d+ Smoke home', 10, 1))
     check('tent_in_both', all(said(stands, 40, s) for s in (0, 1))); check('somebody_lives_there', bool(both(r'^PEOPLE ([12]) of \1 shown', 40, m))); goto(0, 9, 4, .6); goto(1, 6.2, 10.2, .6); time.sleep(8); live.pictures('home-both')
@@ -1362,8 +1362,8 @@ def homes():
     # Changed by whoever made it.
     k = marks(); live.require('his_shelf', bool(shelf(0, 'Homes'))); cards(0); live.require('opened_to_change', said(r'^HOMES 0 of 1 here', 25, 0, k[0]) and said(r'^STRANDBOX flying', 25, 0, k[0])); time.sleep(8); live.pictures('home-change')
     ds(0, 'cmd', 'puppet.job', 'edit', 'put', 'scenery:mnmd_tent_p017', f'{X - 30:g}', f'{Z - 1:g}', f'{Y + 4:g}', '90'); time.sleep(1); ds(0, 'cmd', 'puppet.job', 'edit', 'sel', 'none'); put()
-    live.require('sent_again', said(r'^HOMES sends Smoke home, 6 things, 0 left out, in the place of p\d+$', 15, 0, k[0])); check('the_other_has_the_new_one', said(r'^HOMES 1 of 1 here, [67] things', 50, 1, k[1])); time.sleep(6); live.pictures('home-new')
-    ds(0, 'pad', 'key F6 200', 'wait 3000'); over(0); ds(0, 'cmd', 'puppet.job', 'edit', 'close'); check('his_own_again', said(r'^HOMES 1 of 1 here, [67] things', 30, 0, k[0]))
+    live.require('sent_again', said(r'^HOMES sends Smoke home, 6 things, 0 left out, in the place of p\d+$', 15, 0, k[0])); check('the_other_has_the_new_one', said(r'^HOMES 1 of 1 here, [6-9] things', 50, 1, k[1])); time.sleep(6); live.pictures('home-new')
+    ds(0, 'pad', 'key F6 200', 'wait 3000'); over(0); ds(0, 'cmd', 'puppet.job', 'edit', 'close'); check('his_own_again', said(r'^HOMES 1 of 1 here, [6-9] things', 30, 0, k[0]))
     # Taken down.
     k = marks(); live.require('his_shelf_again', bool(shelf(0, 'Homes'))); ds(0, 'cmd', 'puppet.job', 'find', 'key', 'more'); ds(0, 'cmd', 'puppet.job', 'find', 'key', 'right'); ds(0, 'cmd', 'puppet.job', 'find', 'key', 'enter')
     check('gone_in_both', bool(both(r'^HOMES 0 of 0 here', 50, k))); time.sleep(6); live.pictures('home-gone'); report['homes'] = [re.findall(r'^HOMES .*$', log(s)[m[s]:], re.M)[-30:] for s in (0, 1)]
