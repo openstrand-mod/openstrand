@@ -43,7 +43,7 @@ class TickCalls(unittest.TestCase):
             self.assertEqual(uncalled(texts), [name])
 
     def test_mutant_the_perceive_row_taken_out_is_found(self):
-        texts = [t.replace('Feature("tickPerceive",When::Game,[](Runtime& r,uint64_t now,bool){r.tickPerceive(now);},[](const Runtime& r){return r.config.groupEnemyPerceive&&r.config.groupEnemyAuthority;}),', '') for t in sources()]
+        texts = [re.sub(r'(?m)^ *Feature\("tickPerceive",.*$', '', t) for t in sources()]   # its whole row, whatever it asks for
         self.assertEqual(uncalled(texts), ['tickPerceive'])
 
     def test_the_perceive_tick_does_not_check_the_pins_again(self):

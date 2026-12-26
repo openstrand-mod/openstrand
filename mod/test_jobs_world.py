@@ -288,10 +288,10 @@ def serverRound(library,world_):
             walk([a,b],[[(0,0,5),(41,0,5),(61,0,5)],[(2,0,5),(20,0,5)]],8)
             oracle(run(games,8,lambda:all(jobs(g.status())['verdict'] for g in games)),('no verdict',[jobs(g.status()) for g in games],a.log()[-1200:]))
             sa,sb=jobs(a.status()),jobs(b.status())
-            oracle(sa['state']=='finished' and 'place 1' in sa['verdict'] and 'like' in sa['verdict'],('Ann\'s verdict',sa))
-            oracle('track-only' in sb['verdict'] or 'verified' in sb['verdict'],('Bob\'s verdict',sb))
+            oracle(sa['state']=='finished' and 'Number 1' in sa['verdict'] and 'like' in sa['verdict'],('Ann\'s verdict',sa))
+            oracle(sb['verdict'].startswith(('Done','Number ')),('Bob\'s verdict',sb))
             telop=c.create_string_buffer(512)
-            def caption():a.lib.mod_test_telop(telop,512);return b'place 1' in telop.value
+            def caption():a.lib.mod_test_telop(telop,512);return b'Number 1' in telop.value
             oracle(run(games,3,caption),('the verdict in the caption',telop.value))   # the caption shows at most once a second
             command(a,'board');oracle(run(games,4,lambda:'JOB board 1: ' in a.log()),('no board',a.log()[-600:]))
             status,board=call('GET','job-board?id=%s&digest=%s'%(ident,sa['digest']))
