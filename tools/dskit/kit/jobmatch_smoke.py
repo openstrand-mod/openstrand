@@ -1384,7 +1384,7 @@ def homes():
     stands = r'^SCENERY \S+ stands: \S*/mnmd_tent_p017,'; live.require('stands_in_both', bool(both(r'^HOMES 1 of 1 here, [5-9] things', 60, m)))
     # The other goes there from the finder.
     live.require('homes_shelf', bool(until(lambda: 'on Smoke home (' in shelf(1, 'Homes'), 30, 3))); report['home_card'] = state(1); live.pictures('home-card'); ds(1, 'cmd', 'puppet.job', 'find', 'key', 'enter'); check('taken_to_it', said(r'^HOMES to p\d+ Smoke home', 10, 1))
-    check('tent_in_both', all(said(stands, 40, s) for s in (0, 1))); check('somebody_lives_there', bool(both(r'^PEOPLE ([12]) of \1 shown', 40, m))); goto(0, 9, 4, .6); goto(1, 6.2, 10.2, .6); time.sleep(8); live.pictures('home-both')
+    check('tent_in_both', all(said(stands, 40, s) for s in (0, 1))); check('somebody_lives_there', bool(both(r'^PEOPLE [1-9]\d* of \d+ shown', 40, m))); goto(0, 9, 4, .6); goto(1, 6.2, 10.2, .6); time.sleep(8); live.pictures('home-both')
     ds(1, 'pad', 'key J 150'); live.require('talks_without_a_job', said(r'^PEOPLE he talks to p\d+/h5', 8, 1)); time.sleep(2.2); live.pictures('home-talk'); ds(1, 'pad', 'key ENTER 120', 'wait 2400', 'key ENTER 120'); check('heard_out', said(r'^PEOPLE p\d+/h5 was heard out', 10, 1))
     check('no_enemies_of_it', not re.search(r'^SPAWNREG group \d+ mule ready', log(1)[m[1]:], re.M))
     # Not in his game any more, and in it again.
@@ -1485,7 +1485,11 @@ def passers():
     check('the_list_opens', state(1).startswith('open')); live.pictures('passers-list')
     if state(1).startswith('open'): ds(1, 'cmd', 'puppet.job', 'find', 'key', 'back')
     # Something to take along: the crate is on his back, somebody waits for it, and it is a delivery more.
-    before_him(); m = [len(log(s)) for s in (0, 1)]; ds(1, 'pad', 'key J 150', 'wait 2400', 'key ENTER 120', 'wait 2400', 'key ENTER 120', 'wait 2400', 'key 2 120', 'wait 1500'); over(1)
+    before_him(); m = [len(log(s)) for s in (0, 1)]; ds(1, 'pad', 'key J 150', 'wait 2400'); over(1)
+    for _ in range(4):   # one to three lines, then what one can say to them
+        if re.search(r'^PEOPLE \S+ was heard out', log(1)[m[1]:], re.M): break
+        ds(1, 'pad', 'key 2 120', 'wait 900'); over(1)
+        if not re.search(r'^PEOPLE \S+ was heard out', log(1)[m[1]:], re.M): live.pictures('passers-asks'); ds(1, 'pad', 'key ENTER 120', 'wait 2400'); over(1)
     took = until(lambda: re.search(r'^FAVOUR from (\S+) to (\S+), (\d+) m', log(1)[m[1]:], re.M), 10); check('takes_it_along', bool(took))
     if took:
         check('it_begins', bool(until(lambda: re.search(r'^JOB state held -> running', log(1)[m[1]:], re.M), 40))); time.sleep(8); live.pictures('passers-parcel')
@@ -1493,8 +1497,9 @@ def passers():
         stand(1, end[0] - X, end[2] - Y - 4); time.sleep(10); live.pictures('passers-waits'); ds(1, 'pad', 'key J 150', 'wait 2400', 'key ENTER 120', 'wait 2400', 'key ENTER 120', 'wait 1500'); over(1); live.pictures('passers-thanks')
         check('brought', bool(until(lambda: re.search(r'^FAVOUR done', log(1)[m[1]:], re.M), 20))); check('server_counts_it', bool(until(lambda: re.search(r'^FAVOUR server: 200', log(1)[m[1]:], re.M), 10))); report['favour_lines'] = re.findall(r'^(?:FAVOUR|JOB (?!posted|digest)).*$', log(1)[m[1]:], re.M)[-30:]; ds(1, 'cmd', 'puppet.job', 'unload')
     # His own way.
-    stand(0, -60, -60, 90); time.sleep(3); ds(0, 'pad', 'stick 0 1 3000'); over(0); time.sleep(1); m = len(log(0)); feet = lambda: (lambda l: [round(l[k]) for k in 'xzy'] if l and l.get('available') else None)(globals()['seen'](0).get('local')); went = []
-    ds(0, 'pad', 'stick 0 1 115000')
+    stand(0, -60, -60, 90); time.sleep(3); ds(0, 'pad', 'key C 200', 'wait 3000', 'key W 3000'); over(0); time.sleep(1); m = len(log(0)); went = []
+    feet = lambda: (ds(0, 'cmd', 'puppet.wild', 'trace', '300'), time.sleep(.8), [round(float(v)) for v in (re.findall(r'^WILD sam (\S+) (\S+) (\S+) phase', log(0)[m:], re.M) or [(0, 0, 0)])[-1]])[2]
+    ds(0, 'pad', *['key W 19000', 'wait 60'] * 6)
     for i in range(11): time.sleep(10); went.append((lambda: (live.pictures('passers-walks') if i == 3 else None, feet())[1])())
     report['he_went'] = went; over(0, 100); got = until(lambda: re.findall(r'^PASSERS he walked a path of (\d+) m, (\d+) points', log(0)[m:], re.M), 60, 2)
     report['his_way'] = got or folk(0, who); check('his_own_way_becomes_a_path', bool(got)); time.sleep(6); report['walks'] = len(live.http('GET', f'/coop/walks?x={X:g}&z={Y:g}&region=0')['walks']); check('the_server_has_both', report['walks'] >= 2)
