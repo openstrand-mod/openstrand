@@ -58,6 +58,7 @@ struct Facts {
     hostiledmg::Level hostileLevel=hostiledmg::Level::Stamina;     // the level that applies: the server's, once it said, only when the consent covers it
     float hostileHitCap=hostiledmg::AmountCap,hostileBudget=hostiledmg::BudgetPerWindow,hostileRoundBlood=0;   // the server's hostile_hit_cap and hostile_budget
     bool inWorld=false,inEvent=false,down=false;
+    int faction=-1;                         // the side of the server he plays for (../common/factions.h), -1 none
 };
 class Gate {
 public:

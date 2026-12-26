@@ -118,9 +118,9 @@ Objective objective(const V& v,const std::string& w){
         if(!d.has("area")||!d.has("seconds"))bad(w+".hold needs area and seconds");
         o.area=ident(d.get("area"),w+".hold.area");o.players=whole(d,"players",w+".hold",1,TeamMax,1);o.seconds=whole(d.get("seconds"),w+".hold.seconds",1,SecondsMax);
     }else if(v.has("points")){
-        only(v,w,{"points"});o.kind=ObjectiveKind::Points;const V& d=v.get("points");only(d,w+".points",{"to","seconds","teams","back","crate","catch","hide","lead"});
+        only(v,w,{"points"});o.kind=ObjectiveKind::Points;const V& d=v.get("points");only(d,w+".points",{"to","seconds","teams","factions","back","crate","catch","hide","lead"});
         if(!d.has("to"))bad(w+".points needs to");
-        o.cases=whole(d.get("to"),w+".points.to",PointsMin,PointsLimit);o.sides=whole(d,"teams",w+".points",0,SidesMax,0);if(o.sides==1)bad(w+".points.teams must be 0 or 2 to 4");o.seconds=whole(d,"seconds",w+".points",0,SecondsMax,0);o.back=whole(d,"back",w+".points",0,BackMax,BackDefault);
+        o.cases=whole(d.get("to"),w+".points.to",PointsMin,PointsLimit);o.sides=whole(d,"teams",w+".points",0,SidesMax,0);if(o.sides==1)bad(w+".points.teams must be 0 or 2 to 4");o.factions=flag(d,"factions",w+".points",false);if(o.factions&&o.sides!=factions::Count)bad(w+".points.factions needs teams 3");o.seconds=whole(d,"seconds",w+".points",0,SecondsMax,0);o.back=whole(d,"back",w+".points",0,BackMax,BackDefault);
         if(d.has("crate")&&!(number(d.get("crate"))&&d.get("crate").real()==0))o.crate=whole(d.get("crate"),w+".points.crate",raid::PointsLeast,raid::PointsMost);
         if(o.crate&&!o.sides)bad(w+".points.crate needs teams");
         if(d.has("catch")&&!d.get("catch").isNull()){const V& c=d.get("catch");if(!c.isString()||!chase::find(c.string()))bad(w+".points.catch is tag or spread");o.chase=c.string();if(o.sides)bad(w+".points.catch goes without teams");if(o.seconds<chase::SecondsLeast)bad(w+".points.catch needs seconds, 30 or more");}
@@ -411,6 +411,7 @@ bool characterKnown(const std::string& asset){const auto k=personkinds::key(asse
 bool moving(const Job& j){for(auto& o:j.objects)if(o.moves.any())return true;return false;}
 int workOf(const Job& j){
     if(!j.faction.empty())return factions::index(j.faction);
+    if(const auto* p=pointsOf(j);p&&p->factions)return factions::Shared;
     // Against each other: a raid, a chase, a match with sides, or everyone may be hurt.
     if(j.has(Mode::Hostile))return 1;
     for(auto& s:j.stages)for(auto& o:s.objectives)if(o.crate||o.sides>1||!o.chase.empty())return 1;
@@ -419,7 +420,7 @@ int workOf(const Job& j){
     for(auto& t:j.triggers)for(auto& a:t.actions){if(a.kind==ActionKind::Catcher||a.kind==ActionKind::BossTrap||(a.kind==ActionKind::Light&&(a.light=="night"||a.light=="dark")))return 2;
         if(a.kind==ActionKind::Spawn)if(const auto* k=spawnkinds::find(a.spawn);k&&(k->family==spawnkinds::Family::Bt||(k->family==spawnkinds::Family::Boss&&k->boss)))return 2;}
     return 0;}
-unsigned formatOf(const Job& j){bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;bool crates=false;for(auto& s:j.stages)for(auto& o:s.objectives)crates|=o.crate!=0;for(auto& g:j.start.give)if(g.item!="resins")return Format;if(eachBrings(j)||j.calm||j.powers.tied||j.powers.pain||grows(j)||!j.faction.empty()||!j.after.empty())return Format;for(auto& o:j.objects)if(!o.talk.opens.empty())return Format;if(party(j))return FormatParty;for(auto& o:j.objects)if(o.size!=scenerykinds::SizeOwn)return FormatStory;return bases||shoots(j)||lights(j)||moving(j)||crates||peopleOf(j)||camerasOf(j)||picksOf(j)||signsOf(j)||j.falls||sendsBack(j)?FormatStory:wild(j)||gearOf(j)?FormatWild:FormatPlain;}
+unsigned formatOf(const Job& j){bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;bool crates=false;for(auto& s:j.stages)for(auto& o:s.objectives){crates|=o.crate!=0;if(o.factions)return Format;}for(auto& g:j.start.give)if(g.item!="resins")return Format;if(eachBrings(j)||j.calm||j.powers.tied||j.powers.pain||grows(j)||!j.faction.empty()||!j.after.empty())return Format;for(auto& o:j.objects)if(!o.talk.opens.empty())return Format;if(party(j))return FormatParty;for(auto& o:j.objects)if(o.size!=scenerykinds::SizeOwn)return FormatStory;return bases||shoots(j)||lights(j)||moving(j)||crates||peopleOf(j)||camerasOf(j)||picksOf(j)||signsOf(j)||j.falls||sendsBack(j)?FormatStory:wild(j)||gearOf(j)?FormatWild:FormatPlain;}
 Action crowded(const Action& given,unsigned players){
     const int more=given.options.number("crowd",0);if(given.kind!=ActionKind::Spawn||!more)return given;
     auto a=given;trapopts::put(a.options,"crowd","0");if(players<2)return a;
@@ -833,7 +834,7 @@ std::string objectiveJson(const Objective& o){
     case ObjectiveKind::Collect:return "{\"collect\":"+quote(o.to)+",\"count\":"+u(o.cases)+"}";
     case ObjectiveKind::Survive:return "{\"survive\":{\"seconds\":"+u(o.seconds)+",\"in\":"+(o.area.empty()?std::string("null"):quote(o.area))+"}}";
     case ObjectiveKind::Hold:return "{\"hold\":{\"area\":"+quote(o.area)+",\"players\":"+u(o.players)+",\"seconds\":"+u(o.seconds)+"}}";
-    case ObjectiveKind::Points:return "{\"points\":{\"to\":"+u(o.cases)+",\"seconds\":"+u(o.seconds)+",\"teams\":"+u(o.sides)+",\"back\":"+u(o.back)+(o.crate?",\"crate\":"+u(o.crate):std::string())+(o.chase.empty()?std::string():",\"catch\":\""+o.chase+"\""+(o.hide?",\"hide\":true":"")+",\"lead\":"+u(o.lead))+"}}";
+    case ObjectiveKind::Points:return "{\"points\":{\"to\":"+u(o.cases)+",\"seconds\":"+u(o.seconds)+",\"teams\":"+u(o.sides)+(o.factions?",\"factions\":true":"")+",\"back\":"+u(o.back)+(o.crate?",\"crate\":"+u(o.crate):std::string())+(o.chase.empty()?std::string():",\"catch\":\""+o.chase+"\""+(o.hide?",\"hide\":true":"")+",\"lead\":"+u(o.lead))+"}}";
     case ObjectiveKind::Story:return "{\"story\":true}";}
     return "{}";
 }
@@ -1366,6 +1367,9 @@ void Runner::start(const Sample& s,uint64_t at,Out& out){
     if(lateFrom_){startMs_=stageMs_=std::min(at,lateFrom_);lateArg_=1;
         if(const unsigned n=sides()){std::vector<std::pair<size_t,unsigned>> on(n);for(auto id:field_.active()){auto& x=on[side(id)];++x.first;x.second+=field_.points(id);}   // the smallest, then the one with fewer points
             lateArg_=1+unsigned(std::min_element(on.begin(),on.end())-on.begin());}}
+#ifndef MUTANT_JOB_FACTION_SIDE
+    if(const auto* p=racing(mode_)?pointsOf(job_):nullptr;p&&p->factions&&faction_>=0)lateArg_=1+unsigned(faction_);   // (whoever is on none is dealt out, or helps the smallest)
+#endif
     if(!team_)team_=teamId(self_,digest32(digest_));
     if(ready_)keep(*ready_,true);
     through_.assign(job_.checkpoints.size(),0);swift_=swift(job_);
@@ -1677,11 +1681,17 @@ bool Runner::objectiveDone(unsigned si,unsigned oi) const {
     }
 }
 unsigned Runner::sides() const {const auto* p=racing(mode_)?pointsOf(job_,stage_<job_.stages.size()?stage_:0):nullptr;return p?p->sides:0;}
+unsigned Runner::chosen(uint64_t player) const {
+    if(player!=self_)return field_.late(player);
+    if(lateArg_||state_==State::Running)return lateArg_;
+    const auto* p=racing(mode_)?pointsOf(job_):nullptr;return p&&p->factions&&faction_>=0?1+unsigned(faction_):0;}   // before the start: what he will say
+std::string sideName(const Job& j,unsigned side,bool before){
+    const auto* p=pointsOf(j);if(p&&p->factions){const auto& f=factions::Sides[side%factions::Count];return before?f.mark:f.name;}
+    return SideNames[side%SidesMax];}
 unsigned Runner::side(uint64_t player) const {
     const unsigned n=sides();if(!n)return 0;
-    const auto late=[&](uint64_t id){return id==self_?lateArg_:field_.late(id);};
-    if(const unsigned l=late(player))return (l-1)%n;                       // who came later said his own
-    auto all=field_.members();all.insert(self_);unsigned i=0;for(auto id:all){if(late(id))continue;if(id==player)return i%n;++i;}return 0;}
+    if(const unsigned l=chosen(player))return (l-1)%n;                     // who came later said his own, and so does everybody in a match between the sides of the server
+    auto all=field_.members();all.insert(self_);unsigned i=0;for(auto id:all){if(chosen(id))continue;if(id==player)return i%n;++i;}return 0;}
 const Area* Runner::base(uint64_t player) const {
     std::vector<const Area*> all;for(auto& a:job_.areas)if(a.side)all.push_back(&a);
     if(all.empty())return nullptr;
@@ -2320,7 +2330,7 @@ std::optional<std::pair<std::string,Point>> Runner::target(unsigned* which) cons
                 if(raid_.carries(self_)){for(auto& a:job_.areas)if(a.side==side()+1)return std::make_pair(std::string("Your base"),mid(a));}
                 const raid::Crate* c=nullptr;unsigned whose=0;Point to;for(unsigned i=0;i<raid::SidesMost;++i){const auto& x=raid_.crates()[i];if(!x.there||(i==side()?x.is==raid::Is::Home:x.is==raid::Is::Carried&&ally(x.by)))continue;
                     const Point p{x.at[0],x.at[1],x.at[2]};if(!c||route::ground(p,here_)<route::ground(to,here_)){c=&x;whose=i;to=p;}}
-                if(c&&(!z||route::ground(to,here_)<route::ground(mid(*z),here_)))return std::make_pair(whose==side()?std::string("Your crate"):std::string(SideNames[whose])+" crate",to);}
+                if(c&&(!z||route::ground(to,here_)<route::ground(mid(*z),here_)))return std::make_pair(whose==side()?std::string("Your crate"):sideName(job_,whose,true)+" crate",to);}
             if(z)return std::make_pair(std::string("Zone"),mid(*z));
             for(unsigned c=0;c<job_.checkpoints.size();++c)if(!pointsCp_.count(c))return std::make_pair(callName(job_.checkpoints[c],c),middle(job_.checkpoints[c]));
             break;}
@@ -2377,7 +2387,7 @@ std::string Runner::objectiveLine(const Point& here) const {
     if(state_==State::Ready)return "At the start";
     if(state_==State::Held)return "Starting together...";
     if(const auto* p=pointsOf(job_,stage_)){const bool race=racing(mode_);
-        std::string l=(sides()?std::string("You are ")+SideNames[side()]+": ":std::string())+std::to_string(race?pointsMine():convoy_.pointsAll())+" of "+std::to_string(p->cases)+" points";
+        std::string l=(sides()?(p->factions?"You play for ":"You are ")+sideName(job_,side())+": ":std::string())+std::to_string(race?pointsMine():convoy_.pointsAll())+" of "+std::to_string(p->cases)+" points";
         if(race&&pointsRival())l+=std::string(sides()?" (their best ":" (best rival ")+std::to_string(pointsRival())+")";
         if(p->seconds)l+=", "+minutes(pointsLeft())+" left";
         return l+(contested_?" - contested!":holding_?" - holding":" - "+t->first+": "+metres(d));}

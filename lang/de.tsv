@@ -772,6 +772,17 @@ Two	Zwei
 Three	Drei
 Four	Vier
 Sides are dealt out when it starts, and a side's points count together.	Die Seiten werden beim Start ausgelost, und die Punkte einer Seite zählen zusammen.
+The sides of the server	Die Seiten des Servers
+Everyone plays for the side they are on: blue is Bridges, orange the MULEs, green The Drowned. Whoever is on none is dealt out.	Jeder spielt für seine Seite: Blau ist Bridges, Orange sind die MULEs, Grün die Ertrunkenen. Wer keine hat, wird zugelost.
+Side against side	Seite gegen Seite
+Bridges, the MULEs and The Drowned: a base for each, and four zones between them. Everyone plays for the side they are on.	Bridges, die MULEs und die Ertrunkenen: für jeden eine Basis und vier Zonen dazwischen. Jeder spielt für seine Seite.
+Bridges base	Basis von Bridges
+MULE base	MULE-Basis
+Drowned base	Basis der Ertrunkenen
+Bridges crate	Kiste von Bridges
+MULE crate	MULE-Kiste
+Drowned crate	Kiste der Ertrunkenen
+Drowned	Ertrunkenen
 Knocked out for	K. o. für
 Who is beaten stands at the start again after this long. 0: the game's own way back, about two minutes.	Wer besiegt wird, steht nach dieser Zeit wieder am Start. 0: der spieleigene Rückweg, etwa zwei Minuten.
 The Seam	Die Fuge

@@ -772,6 +772,17 @@ Two	Deux
 Three	Trois
 Four	Quatre
 Sides are dealt out when it starts, and a side's points count together.	Les camps sont tirés au départ, et les points d’un camp s’additionnent.
+The sides of the server	Les camps du serveur
+Everyone plays for the side they are on: blue is Bridges, orange the MULEs, green The Drowned. Whoever is on none is dealt out.	Chacun joue pour son camp : bleu pour Bridges, orange pour les MULEs, vert pour les Noyés. Qui n’en a pas est tiré au sort.
+Side against side	Camp contre camp
+Bridges, the MULEs and The Drowned: a base for each, and four zones between them. Everyone plays for the side they are on.	Bridges, les MULEs et les Noyés : une base pour chacun, et quatre zones au milieu. Chacun joue pour son camp.
+Bridges base	Base de Bridges
+MULE base	Base des MULEs
+Drowned base	Base des Noyés
+Bridges crate	Caisse de Bridges
+MULE crate	Caisse des MULEs
+Drowned crate	Caisse des Noyés
+Drowned	Noyés
 Knocked out for	KO pendant
 Who is beaten stands at the start again after this long. 0: the game's own way back, about two minutes.	Qui est battu revient au départ après ce délai. 0 : le retour normal du jeu, environ deux minutes.
 The Seam	L’Abysse

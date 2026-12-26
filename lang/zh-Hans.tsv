@@ -775,6 +775,17 @@ Two	两支
 Three	三支
 Four	四支
 Sides are dealt out when it starts, and a side's points count together.	开始时随机分边，同一边的分数合计。
+The sides of the server	服务器的阵营
+Everyone plays for the side they are on: blue is Bridges, orange the MULEs, green The Drowned. Whoever is on none is dealt out.	每个人为自己的阵营而战：蓝色是布里吉斯，橙色是米尔人，绿色是溺亡者。没有阵营的人会被随机分配。
+Side against side	阵营对决
+Bridges, the MULEs and The Drowned: a base for each, and four zones between them. Everyone plays for the side they are on.	布里吉斯、米尔人和溺亡者：各有一个基地，中间有四个区域。每个人为自己的阵营而战。
+Bridges base	布里吉斯基地
+MULE base	米尔人基地
+Drowned base	溺亡者基地
+Bridges crate	布里吉斯的箱子
+MULE crate	米尔人的箱子
+Drowned crate	溺亡者的箱子
+Drowned	溺亡者
 Knocked out for	被击晕后等待
 Who is beaten stands at the start again after this long. 0: the game's own way back, about two minutes.	被打倒的人过这么久会回到起点。0：用游戏自带的复活方式，约两分钟。
 The Seam	冥滩边界

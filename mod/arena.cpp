@@ -55,7 +55,7 @@ bool Painter::paint(const Facts& f,overlay::Scene& s){
         const uint32_t c=f.ready||z.who==Who::Free?Free:z.who==Who::Fought?Fought:z.teams?cards::sideColor(z.side):z.who==Who::Mine?cards::mineColor():cards::rivalColor();
         if(a.circle)ring("zone"+std::to_string(i),p,r,c,inside?1.2f:5.f,z.who==Who::Fought||z.who==Who::Mine);
         else edge(a,c);
-        if(!inside)label(p,3.5,name+(f.ready?"":z.who==Who::Fought?": contested":z.who==Who::Mine?": yours":z.who==Who::Rival?z.teams?std::string(": ")+jobs::SideNames[z.side%jobs::SidesMax]:": taken":": free"),metres(p,r),c,icons::Flag,1);}
+        if(!inside)label(p,3.5,name+(f.ready?"":z.who==Who::Fought?": contested":z.who==Who::Mine?": yours":z.who==Who::Rival?z.teams?": "+jobs::sideName(*f.job,z.side):": taken":": free"),metres(p,r),c,icons::Flag,1);}
     // What sends whoever gets in there back to the last checkpoint: red, so that nobody walks into it unwarned.
     for(auto& t:f.job->triggers)if(t.when.kind==jobs::WhenKind::Enter)for(auto& x:t.actions)if(x.kind==jobs::ActionKind::Back)for(auto& a:f.job->areas){if(a.id!=t.when.ref)continue;
         constexpr uint32_t Red=0xff6a5cff;const auto p=middle(a);if(away(p)-(a.circle?a.radius:0)>FarMetres)continue;
@@ -65,13 +65,13 @@ bool Painter::paint(const Facts& f,overlay::Scene& s){
     for(size_t i=0;i<f.job->areas.size();++i){const auto& a=f.job->areas[i];if(!a.side||!a.circle)continue;
         const auto p=at(a.at);const double r=a.radius;if(away(p)-r>FarMetres)continue;const bool mine=f.base&&f.base->id==a.id,inside=away(p)<r;const uint32_t c=cards::sideColor(a.side-1);
         ring("base"+std::to_string(i),p,r,c,inside?.6f:2.5f,mine);
-        if(!inside)label(p,3.5,mine?std::string("Your base"):std::string(jobs::SideNames[(a.side-1)%jobs::SidesMax])+" base",metres(p,r),c,icons::Shield,mine?1:0);}
+        if(!inside)label(p,3.5,mine?std::string("Your base"):jobs::sideName(*f.job,a.side-1,true)+" base",metres(p,r),c,icons::Shield,mine?1:0);}
     // Their crates: which is where, and a light over the one there is something to do about.
     bool isCrate=false,isBase=false;
     for(auto& c:f.crates){const bool next=f.next&&!f.ready&&std::hypot(f.next->second.x-c.at[0],f.next->second.z-c.at[1])<1.5;isCrate|=next;if(c.his||away(c.at)>FarMetres)continue;
         const uint32_t col=cards::sideColor(c.side);const bool gone=c.is!=raid::Is::Home;std::string sub=c.is==raid::Is::Carried?(c.by.empty()?std::string("taken"):c.by+" has it"):c.is==raid::Is::Lies?"goes home in "+std::to_string(c.left)+" s":std::string();
         if(const auto m=metres(c.at,0);!m.empty())sub+=(sub.empty()?"":", ")+m;
-        label(c.at,1.2,c.own?std::string("Your crate"):std::string(jobs::SideNames[c.side%jobs::SidesMax])+" crate",sub,col,icons::Crate,gone&&c.own?2:next||gone?1:0);
+        label(c.at,1.2,c.own?std::string("Your crate"):jobs::sideName(*f.job,c.side,true)+" crate",sub,col,icons::Crate,gone&&c.own?2:next||gone?1:0);
         if(next||gone){overlay::Line up;up.color=(col&0xffffff)|0x90000000;up.width=3;up.points={{c.at[0],c.at[1],c.at[2]+1.6},{c.at[0],c.at[1],c.at[2]+std::clamp(away(c.at)*.12,8.,45.)}};s.lines.push_back(std::move(up));}}
     if(f.next&&!f.ready&&f.base&&!f.crates.empty()&&f.base->circle&&std::hypot(f.next->second.x-f.base->at.x,f.next->second.z-f.base->at.z)<1.5){   // he has one: that is where it goes
         isBase=true;const auto p=at(f.base->at);overlay::Line up;up.color=(cards::sideColor(f.base->side-1)&0xffffff)|0x90000000;up.width=3;up.points={{p[0],p[1],p[2]+1},{p[0],p[1],p[2]+std::clamp(away(p)*.12,8.,45.)}};s.lines.push_back(std::move(up));}

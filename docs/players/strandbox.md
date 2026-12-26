@@ -132,6 +132,10 @@ A match without weapons, for two players or twenty. **Catch me** and **Hide and 
 
 Leaps, strands, portals and things that make you quicker go well with it. Buildings, ruins and evening light are good to hide in.
 
+### Side against side
+
+**Teams** in the rules of a match can be **The sides of the server**: Bridges, the MULEs and The Drowned, each with those who play for them. **Side against side** on the shelf **Begin with** is a whole match of it, with a base for each and four zones between them. Whoever is on no side is dealt out.
+
 ### Crates to steal
 
 Every side has a crate in its base, and wants the others'. **Steal the crate** on the shelf **Begin with** is a whole match of it; **Crates to steal** in the rules adds it to any match with **Teams** and a **Base** for each of them.

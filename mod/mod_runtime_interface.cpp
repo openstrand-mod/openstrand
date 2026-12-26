@@ -116,6 +116,7 @@ namespace mod_runtime {
         const bool pose=cache.available&&!cache.gated;const bool event=gameEvent?gameEvent():inEvent;
         f.inWorld=pose&&!event;f.inEvent=event;f.down=(cache.local.flags&(ds::Down|ds::Caught))!=0;
         f.hostile=config.hostile;f.hostileConsent=mod::hostiledmg::levelOf(config.hostileDamage).value_or(mod::hostiledmg::Level::Stamina);   // this player's consent and its level; the server's policy over it once it said (apply)
+        if(finder&&finder->standing())f.faction=finder->standing()->his.side;
         mod::jobclient::apply(jobPolicy,f);   // the server's job policy over the config, once it said it
         return f;}
     bool Runtime::jobLoad(const std::string& what,const std::string& mode){

@@ -11,6 +11,7 @@
 #include "trapopts.h"
 #include "buildkinds.h"
 #include "chase.h"
+#include "../common/factions.h"
 #include "forcekinds.h"
 #include "gate.h"
 #include "scenerykinds.h"
@@ -108,6 +109,7 @@ struct Objective {
     std::string trigger;                                              // defeat: the trigger whose boss trap or arena it is
     unsigned seconds=0;std::string area;unsigned players=1;           // survive (area optional), hold
     unsigned sides=0,back=BackDefault;   // Points; back: seconds until who is knocked out plays on (comeback.h), 0: the game's own way back
+    bool factions=false;                 // Points with three sides: they are the sides of the server (../common/factions.h), and everybody plays for the one they are on
     unsigned crate=0;                    // Points, with sides: what a crate stolen from another side is worth once it is home (raid.h); 0: there are none
     std::string chase;bool hide=false;unsigned lead=0;   // Points without sides: they catch each other (chase.h: "tag", "spread", "" not), and a second in which one is free is a point. hide: nobody sees where the others are; lead: seconds before whoever catches may go
 };
@@ -216,7 +218,7 @@ struct Job {
     std::vector<Object> objects;   // what the job places; a `place` action is held as one Spawn action per object, with its id and a copy of it
     bool has(Mode m) const {for(auto x:modes)if(x==m)return true;return false;}
 };
-int workOf(const Job&);           // which side's own kind of work it is (../common/factions.h, by its number)
+int workOf(const Job&);           // which side's own kind of work it is (../common/factions.h, by its number, or Shared)
 inline bool grows(const Job& j){for(auto& t:j.triggers)if(grows(t))return true;return false;}   // fit for a world event: the more play, the more there is to do
 // The document's checks: nullopt with `why` (one sentence naming the field) for anything outside the format: unknown fields
 // or kinds, wrong types, out of range, a reference to an id that does not exist, a rule or action this build cannot check
@@ -272,6 +274,7 @@ double tarSpread(const Job&,uint64_t ms);  // how far from the start it has come
 // The checkpoint whose middle this is (Runner::target and afterNext name places): two gates may stand over one spot.
 const Checkpoint* checkpointAt(const Job&,const Point&);
 const Objective* pointsOf(const Job&,unsigned stage=0);   // the stage's points objective, nullptr none
+std::string sideName(const Job&,unsigned side,bool before=false);   // Blue, Orange..., or a side of the server; before: the short form that stands before another word ("MULE base")
 // The most one player can have scored in it in so many ms, by the rules the runner gives them by: a server takes no result with more. Whatever new gives points
 // belongs in here too, or the server turns the winner away.
 uint64_t pointsMost(const Job&,uint64_t ms);
@@ -537,6 +540,7 @@ public:
     unsigned sides() const;               // of the points match under way; 0 none
     unsigned side(uint64_t player) const; // the runners in the order of their ids, dealt out one by one
     unsigned side() const {return side(self_);}
+    void faction(int side){faction_=side>=0&&side<int(factions::Count)?side:-1;}   // the side of the server he is on, -1 none: his in a match between them (Objective::factions), told as he starts
     const Area* base(uint64_t player) const;   // where he begins and comes back: his side's, or without sides one dealt out to him; nullptr: the job has none for him
     const Area* base() const {return base(self_);}
     bool sheltered(uint64_t player,const Point&) const;   // that player stands there in a base that is his: his side's own, not another's; without sides any
@@ -622,7 +626,7 @@ private:
     Job doc_,job_;std::string digest_;uint64_t self_=0;Mode mode_;State state_=State::Loaded;Team convoy_;uint32_t team_=0;uint16_t seq_=0;
     unsigned stage_=0;uint64_t startMs_=0,endMs_=0,goMs_=0,lastMs_=0,stageMs_=0,result_=0,penaltyMs_=0,triggerAt_=0,trackAt_=0,suspendedSince_=0;
     bool together_=false,quiet_=false,trust_=false,casesVerified_=true;std::string reason_;
-    uint64_t lateFrom_=0;unsigned lateArg_=0;
+    uint64_t lateFrom_=0;unsigned lateArg_=0;int faction_=-1;unsigned chosen(uint64_t player) const;   // chosen: 1 + the side somebody said is theirs, 0 dealt out
     std::optional<Sample> prev_,speedFrom_,footFrom_,ready_;uint16_t failedRule_=0xffff;std::set<unsigned> beaten_;std::optional<std::vector<Sample::Piece>> cargo_;Point here_;unsigned points_=0,pointsSent_=0;uint64_t pointsAt_=0,pointsSentAt_=0,heldMs_=0;int lastCp_=-1;std::set<unsigned> pointsCp_,pointsTrap_;bool contested_=false,holding_=false;void scorePoints(const Sample&,Out&);Team field_;std::vector<bool> everIn_;double progress_=0,total_=0;
     std::vector<uint64_t> episode_;                     // per restriction: when the breach began (0 none)
     std::vector<bool> broken_;                          // per restriction: this episode already acted on

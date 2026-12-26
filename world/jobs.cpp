@@ -278,7 +278,7 @@ std::map<std::string,Jobs::Did> Jobs::did(const Policy& p,int64_t from,int64_t u
 #ifndef MUTANT_FACTION_BEFORE
         if(when<c->second.since*1000)return 0;
 #endif
-        const int64_t n=worth*(work==side?factions::Own:1);if(land&&where>=0)(*land)[size_t(where)][size_t(side)]+=n;return n;};
+        const int64_t n=worth*(work==side||work==factions::Shared?factions::Own:1);if(land&&where>=0)(*land)[size_t(where)][size_t(side)]+=n;return n;};
     // And what it brings his crew: what he did since he belongs to it.
     const auto forCrew=[&](const std::string& who,int64_t when,int64_t worth)->int64_t{const auto* c=crews_.of(who);if(!c)return 0;
 #ifndef MUTANT_CREW_BEFORE

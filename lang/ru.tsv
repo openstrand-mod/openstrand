@@ -772,6 +772,17 @@ Two	Две
 Three	Три
 Four	Четыре
 Sides are dealt out when it starts, and a side's points count together.	Стороны распределяются при старте, очки стороны суммируются.
+The sides of the server	Стороны сервера
+Everyone plays for the side they are on: blue is Bridges, orange the MULEs, green The Drowned. Whoever is on none is dealt out.	Каждый играет за свою сторону: синие — «Бриджес», оранжевые — МУЛы, зелёные — Утонувшие. Кто ни за кого, того распределят.
+Side against side	Сторона на сторону
+Bridges, the MULEs and The Drowned: a base for each, and four zones between them. Everyone plays for the side they are on.	«Бриджес», МУЛы и Утонувшие: у каждых своя база, а между ними четыре зоны. Каждый играет за свою сторону.
+Bridges base	База «Бриджес»
+MULE base	База МУЛов
+Drowned base	База Утонувших
+Bridges crate	Ящик «Бриджес»
+MULE crate	Ящик МУЛов
+Drowned crate	Ящик Утонувших
+Drowned	Утонувшие
 Knocked out for	Выбывает на
 Who is beaten stands at the start again after this long. 0: the game's own way back, about two minutes.	Побеждённый снова оказывается на старте через это время. 0: обычный путь назад в игре, около двух минут.
 The Seam	Шов

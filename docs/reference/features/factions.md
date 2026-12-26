@@ -37,11 +37,15 @@ On a server open to everyone you can play for a side. What you do counts for it,
 
 **Jobs of a side.** Some jobs are only for one side: their card says so. Others can play them together with somebody of that side.
 
+**Side against side.** Some matches are fought by the sides themselves: whoever is a MULE plays for the MULEs, with all the others who are. It counts twice for each of the three. If you are on no side, you are dealt out to one for that match.
+
 **Quest lines.** A job can come after another one. Its card says which, and it opens as soon as you have finished that one, whenever that was. You are told, and the play key offers it next.
 
 ## For whoever builds
 
-Two rules of a job in the Strandbox, under **Rules**, and on the server's web page:
+**Teams**, **The sides of the server**, in the rules of a match makes its teams the three sides. **Side against side** on the shelf **Begin with** is a whole one: a base for each, and four zones between them.
+
+Two more rules of a job in the Strandbox, under **Rules**, and on the server's web page:
 
 - **Who it is for**: everyone, or one side.
 - **Comes after**: one of the jobs you published on this server. Publish the first part, then the second with **Comes after** on it, and so on. A job that is taken away holds nobody up: what came after it is open.

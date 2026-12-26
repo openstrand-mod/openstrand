@@ -772,6 +772,17 @@ Two	Duas
 Three	Três
 Four	Quatro
 Sides are dealt out when it starts, and a side's points count together.	Os lados são sorteados ao começar e os pontos de cada lado somam juntos.
+The sides of the server	Os lados do servidor
+Everyone plays for the side they are on: blue is Bridges, orange the MULEs, green The Drowned. Whoever is on none is dealt out.	Cada um joga pelo seu lado: azul é a Bridges, laranja os MULAs, verde os Afogados. Quem não tem lado é sorteado.
+Side against side	Lado contra lado
+Bridges, the MULEs and The Drowned: a base for each, and four zones between them. Everyone plays for the side they are on.	Bridges, os MULAs e os Afogados: uma base para cada um e quatro zonas no meio. Cada um joga pelo seu lado.
+Bridges base	Base da Bridges
+MULE base	Base dos MULAs
+Drowned base	Base dos Afogados
+Bridges crate	Caixa da Bridges
+MULE crate	Caixa dos MULAs
+Drowned crate	Caixa dos Afogados
+Drowned	Afogados
 Knocked out for	Nocauteado por
 Who is beaten stands at the start again after this long. 0: the game's own way back, about two minutes.	Quem é derrotado volta ao início depois desse tempo. 0: o retorno do próprio jogo, cerca de dois minutos.
 The Seam	A Emenda

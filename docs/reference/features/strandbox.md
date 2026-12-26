@@ -119,7 +119,7 @@ whether it can be played (top left), what is at hand (the bar at the bottom) and
   other enemy is in it, and it is over when they are beaten. Sam begins 25 m (a boss: 55 m) beyond the group's edge, on the side the camera looked from. The draft does not change and need not be ready.
 - **Unhurt while you try it** (`set unhurt 1`) is the player's, not the job's: a dry run then keeps him from harm; the document does not change.
 - **Compete:** a capture zone gives a point a second to whoever holds it alone; checkpoints give 10, beaten enemies 25, a boss 100.
-  The rules set the points to win, the time, two to four teams, and race or hostile race.
+  The rules set the points to win, the time, two to four teams or the [sides of the server](factions.md), and race or hostile race.
 - Only settings that work on the thing are listed (`flyedit-test` turns every one of them both ways).
 - A job with a name of its own is saved when you land or play it.
 - **Save and share** is the catalogue's last shelf. A card that cannot be used yet says why; publishing or saving a job without a name asks for it

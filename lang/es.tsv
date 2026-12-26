@@ -772,6 +772,17 @@ Two	Dos
 Three	Tres
 Four	Cuatro
 Sides are dealt out when it starts, and a side's points count together.	Los bandos se reparten al empezar y los puntos de cada bando se suman.
+The sides of the server	Los bandos del servidor
+Everyone plays for the side they are on: blue is Bridges, orange the MULEs, green The Drowned. Whoever is on none is dealt out.	Cada cual juega para su bando: azul es Bridges, naranja las MULAS, verde los Ahogados. A quien no tiene, se le asigna uno.
+Side against side	Bando contra bando
+Bridges, the MULEs and The Drowned: a base for each, and four zones between them. Everyone plays for the side they are on.	Bridges, las MULAS y los Ahogados: una base para cada uno y cuatro zonas en medio. Cada cual juega para su bando.
+Bridges base	Base de Bridges
+MULE base	Base de las MULAS
+Drowned base	Base de los Ahogados
+Bridges crate	Caja de Bridges
+MULE crate	Caja de las MULAS
+Drowned crate	Caja de los Ahogados
+Drowned	Ahogados
 Knocked out for	Noqueado durante
 Who is beaten stands at the start again after this long. 0: the game's own way back, about two minutes.	Quien cae vuelve al inicio pasado este tiempo. 0: la vuelta normal del juego, unos dos minutos.
 The Seam	La Grieta

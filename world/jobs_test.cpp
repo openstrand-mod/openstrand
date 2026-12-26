@@ -657,6 +657,12 @@ static void ladders(){
     {Server s;std::vector<std::string> t;for(int i=0;i<4;++i)t.push_back(s.token("p"+std::to_string(i)));const auto p=s.publish(doc(2),t[0]);s.now+=600000;std::vector<Value> r;for(auto& x:t)r.push_back(s.start(p,x,"race",5));s.now+=125000;
      const int64_t pts[]={60,90,55,10};for(int i=3;i>=0;--i)CHECK(run(s,r[size_t(i)],t[size_t(i)],p,pts[i],i%2).status==200);
      int won=0,lost=0;const auto table=ladder(s,p);for(const auto& x:table.items()){won+=x.get("wins").integer()==1&&(x.get("best").integer()==60||x.get("best").integer()==55);lost+=x.get("wins").integer()==0;}CHECK(won==2&&lost==2);}
+    // The sides of the server against each other: that is the own work of every one of them.
+    {Server s;const auto a=s.token("ann"),b=s.token("bob");s.policy("open_play=on");const std::pair<const std::string*,const char*> who[]={{&a,"drowned"},{&b,"bridges"}};for(auto& [tok,side]:who)CHECK(s.call("POST","job-faction",object({{"faction",side}}),*tok).status==200);
+     auto text=doc(3).dump();for(auto& [from,to]:{std::pair<std::string,std::string>{"\"teams\":3","\"teams\":3,\"factions\":true"},{"\"format\":4","\"format\":8"}})text.replace(text.find(from),from.size(),to);const auto own=json::parse(text);const auto p=s.publish(own,a);s.now+=600000;const auto ra=s.start(p,a,"race",5),rb=s.start(p,b,"race",5);s.now+=125000;
+     CHECK(run(s,ra,a,p,100,2).status==200&&run(s,rb,b,p,40,0).status==200);
+     const auto standing=[&](const std::string& tok){return json::parse(s.call("GET","jobs",Value(),tok).body).get("porters").get("me").get("side").get("standing").integer();};
+     CHECK(standing(a)==factions::Own*(factions::Job+factions::Win)&&standing(b)==factions::Own*factions::Job);}
     // What gives points besides: crystals as often as they come back, the crates of the others, knock-outs; and never more than that.
     {const auto rush=json::parse(R"({"format":6,"name":"Rush","start":{"at":[0,0,0],"countdown":false},"modes":["race"],"objects":[{"id":"o1","asset":"pick:crystal","at":[20,0,0],"worth":100,"back":30}],"stages":[{"id":"s1","objectives":[{"points":{"to":300,"seconds":300,"teams":0}}]}]})"),
         steal=json::parse(R"({"format":6,"name":"Steal","start":{"at":[0,0,0],"countdown":false},"modes":["race"],"areas":[{"id":"b1","circle":{"at":[-60,0,0],"radius":9},"side":1},{"id":"b2","circle":{"at":[60,0,0],"radius":9},"side":2}],"stages":[{"id":"s1","objectives":[{"points":{"to":100,"teams":2,"back":5,"crate":50}}]}]})");

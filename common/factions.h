@@ -20,5 +20,6 @@ inline const char* rankName(size_t side,int64_t standing){return Sides[side].ran
 inline int64_t next(size_t side,int64_t standing){for(auto& r:Sides[side].ranks)if(r.from>standing)return r.from;return 0;}   // what the next one begins at; 0: there is none
 // What finished work is worth to one's side: twice as much when it is that side's own kind of work.
 constexpr int64_t Job=10,Win=15,Event=40,Own=2;
+constexpr int Shared=int(Count);                                                // a kind of work that is every side's own: a match between them
 constexpr int64_t ChangeSeconds=3*86400;                                       // so long somebody stays before they may change
 }

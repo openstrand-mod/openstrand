@@ -284,7 +284,7 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
         else if(t.gives==pickkinds::Id::Giant){const auto i=names_.find(t.who);say((i==names_.end()||i->second.empty()?std::string("Somebody"):i->second)+" is a giant"+for_+".",jobs::racing(runner_->mode()));}}
     for(auto& r:o.raids){   // the crates of the sides
         const auto name=[&](uint64_t id){const auto i=names_.find(id);return i==names_.end()||i->second.empty()?std::string("Somebody"):i->second;};
-        const auto* p=jobs::pointsOf(runner_->job());const bool me=r.who==self_,ours=r.what.side==runner_->side();const std::string whose=jobs::SideNames[r.what.side],crate=ours?"your crate":"the "+whose+" crate",worth=p?std::to_string(p->crate):"0";
+        const auto* p=jobs::pointsOf(runner_->job());const bool me=r.who==self_,ours=r.what.side==runner_->side();const std::string whose=jobs::sideName(runner_->job(),r.what.side,true),crate=ours?"your crate":"the "+whose+" crate",worth=p?std::to_string(p->crate):"0";
         switch(r.what.did){
             case raid::Did::Took:say(me?"You have "+crate+". Bring it to your base.":name(r.who)+" has "+crate+".",ours);break;
             case raid::Did::Dropped:say(me?"You lost "+crate+".":name(r.who)+" lost "+crate+".",me);break;
@@ -572,7 +572,7 @@ void Glue::fallTick(const jobs::Sample& s,uint64_t now){
 }
 void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
     if(!runner_)return;
-    last_=s;hostileOk_=f.hostile;hostileLevel_=hostiledmg::of(f.hostileLevel,jobs::shoots(runner_->job()));hostileHitCap_=f.hostileHitCap;hostileBudget_=f.hostileBudget;hostileRoundBlood_=f.hostileRoundBlood;down_=f.down;
+    last_=s;hostileOk_=f.hostile;hostileLevel_=hostiledmg::of(f.hostileLevel,jobs::shoots(runner_->job()));hostileHitCap_=f.hostileHitCap;hostileBudget_=f.hostileBudget;hostileRoundBlood_=f.hostileRoundBlood;down_=f.down;runner_->faction(f.faction);
     arenaOk_=f.arenaBosses&&f.spawner&&f.cargoCommands&&jobaction::tierOf(jobs::ActionKind::BossTrap)<=f.limit;
     lies_=s.vitals==jobs::Vitals::Caught||s.vitals==jobs::Vitals::Down||s.vitals==jobs::Vitals::Dead;
     if(s.inWorld)way_.at(s.at);
@@ -738,7 +738,7 @@ void Glue::standing(uint64_t source,jobs::EventKind k,uint16_t seq,uint16_t arg,
     else if(k==jobs::EventKind::Finished&&!r.finished&&!r.out){r.finished=true;r.finishedAt=arg&&arg!=0xffff&&beganAt_?beganAt_+uint64_t(arg)*100:now;}
     else if(k==jobs::EventKind::Failed&&!r.finished){if(!r.out)r.outAt=now;r.out=true;}}
 std::string Glue::nameOf(const jobs::Runner::Score& x) const {
-    if(runner_&&runner_->sides())return jobs::SideNames[x.side%jobs::SidesMax];
+    if(runner_&&runner_->sides())return jobs::sideName(runner_->job(),x.side);
     if(x.mine)return selfName_.empty()?"You":selfName_;
     const auto it=names_.find(x.player);return it==names_.end()?"A player":it->second;}
 std::string Glue::outcome() const {

@@ -772,6 +772,17 @@ Two	2팀
 Three	3팀
 Four	4팀
 Sides are dealt out when it starts, and a side's points count together.	시작할 때 팀이 나뉘고, 같은 팀의 점수는 합산돼요.
+The sides of the server	서버의 진영
+Everyone plays for the side they are on: blue is Bridges, orange the MULEs, green The Drowned. Whoever is on none is dealt out.	모두 자기 진영으로 싸워요. 파랑은 브리지스, 주황은 뮬, 초록은 익사자들. 진영이 없으면 나뉘어 들어가요.
+Side against side	진영 대 진영
+Bridges, the MULEs and The Drowned: a base for each, and four zones between them. Everyone plays for the side they are on.	브리지스, 뮬, 익사자들. 저마다 기지가 있고 그 사이에 구역이 네 개. 모두 자기 진영으로 싸워요.
+Bridges base	브리지스 기지
+MULE base	뮬 기지
+Drowned base	익사자들 기지
+Bridges crate	브리지스 상자
+MULE crate	뮬 상자
+Drowned crate	익사자들 상자
+Drowned	익사자들
 Knocked out for	기절 시간
 Who is beaten stands at the start again after this long. 0: the game's own way back, about two minutes.	쓰러진 사람은 이 시간 뒤 출발점에서 다시 시작해요. 0: 게임 기본 방식, 약 2분.
 The Seam	경계

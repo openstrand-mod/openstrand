@@ -934,8 +934,9 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
         if(points)points->seconds=unsigned(*num)*60;else rule(jobs::Rule::TimeLimit,*num>0,unsigned(*num)*60);
         line=*num?value+(*num==1?" minute":" minutes"):"no time limit";}
     else if(k=="teams"){if(!points)return refuse("teams play for points: set the points first");
-        if(!whole(0,jobs::SidesMax)||*num==1)return refuse("teams: 0 for none, or 2 to 4");
-        points->sides=unsigned(*num);if(!*num)points->crate=0;if(*num){points->chase.clear();points->hide=false;points->lead=0;}if(*num&&j.modes.front()==M::Coop)j.modes={M::Race,M::Coop};line=*num?value+" teams":"everyone for himself";}
+        const bool own=value=="server";if(!own&&(!whole(0,jobs::SidesMax)||*num==1))return refuse("teams: 0 for none, 2 to 4, or server for its sides");
+        const unsigned many=own?unsigned(factions::Count):unsigned(*num);
+        points->factions=own;points->sides=many;if(!many)points->crate=0;else{points->chase.clear();points->hide=false;points->lead=0;}if(many&&j.modes.front()==M::Coop)j.modes={M::Race,M::Coop};line=own?std::string("the sides of the server against each other"):many?value+" teams":"everyone for himself";}
     else if(k=="back"){if(!points)return refuse("the quick return is for a points match: set the points first");
         if(!whole(0,jobs::BackMax))return refuse("back: 0 for the game's own way, to 60 seconds");points->back=unsigned(*num);line=*num?"knocked out: back after "+value+" s":"knocked out: the game's own way back";}
     else if(k=="crate"){if(!points)return refuse("crates to steal are for a points match: set the points first");
@@ -944,7 +945,7 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
     else if(k=="catch"){   // they catch each other: a race for the most seconds in which one is free
         const auto* way=chase::find(value);if(!way&&value!="off")return refuse("catch: off, tag or spread");if(!managed_)return refuse("this job has its own stages");
         auto& l=j.stages[0].objectives;if(!points&&way){jobs::Objective o;o.kind=jobs::ObjectiveKind::Points;o.cases=jobs::PointsLimit;o.seconds=300;l={o};points=&l[0];}
-        if(way){if(points->chase.empty()){points->cases=jobs::PointsLimit;points->lead=chase::LeadDefault;}points->chase=value;points->sides=points->crate=0;points->seconds=std::max(points->seconds,300u);j.modes.erase(std::remove(j.modes.begin(),j.modes.end(),M::Coop),j.modes.end());if(j.modes.empty())j.modes={M::Race};line=std::string("they catch each other: ")+way->title;}
+        if(way){if(points->chase.empty()){points->cases=jobs::PointsLimit;points->lead=chase::LeadDefault;}points->chase=value;points->sides=points->crate=0;points->factions=false;points->seconds=std::max(points->seconds,300u);j.modes.erase(std::remove(j.modes.begin(),j.modes.end(),M::Coop),j.modes.end());if(j.modes.empty())j.modes={M::Race};line=std::string("they catch each other: ")+way->title;}
         else{scenejob::noChase(j);points=nullptr;}
         if(!way)line="nobody catches the others";}
     else if(k=="hide"){if(!points||points->chase.empty())return refuse("hide goes with catching each other");if(!whole(0,1))return refuse("hide: 0 or 1");
@@ -1338,7 +1339,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
         if(k=="teams"){
             if(!managed_)return refuse("this job has its own stages");
             remember();auto& l=draft_.stages[0].objectives;if(!jobs::pointsOf(draft_)){jobs::Objective o;o.kind=jobs::ObjectiveKind::Points;o.cases=100;o.seconds=600;l={o};}
-            auto& n=l[0].sides;n=!n?2:n<jobs::SidesMax?n+1:0;if(!n)l[0].crate=0;if(n&&draft_.modes.front()==M::Coop)draft_.modes={M::Race,M::Coop};
+            auto& n=l[0].sides;n=!n?2:n<jobs::SidesMax?n+1:0;l[0].factions=false;if(!n)l[0].crate=0;if(n&&draft_.modes.front()==M::Coop)draft_.modes={M::Race,M::Coop};
             return set(n?std::to_string(n)+" teams: a zone is held against the others, and a team's points count together":"no teams: everyone for himself");}
         if(k=="points"){
             if(!managed_)return refuse("this job has its own stages");

@@ -773,6 +773,17 @@ Two
 Three
 Four
 Sides are dealt out when it starts, and a side's points count together.
+The sides of the server
+Everyone plays for the side they are on: blue is Bridges, orange the MULEs, green The Drowned. Whoever is on none is dealt out.
+Side against side
+Bridges, the MULEs and The Drowned: a base for each, and four zones between them. Everyone plays for the side they are on.
+Bridges base
+MULE base
+Drowned base
+Bridges crate
+MULE crate
+Drowned crate
+Drowned
 Knocked out for
 Who is beaten stands at the start again after this long. 0: the game's own way back, about two minutes.
 The Seam

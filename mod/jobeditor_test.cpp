@@ -827,6 +827,8 @@ int main(){
         assert(say("new")&&!w.valid()&&!say("set hide 1")&&say("set catch spread")&&w.valid()&&jobs::pointsOf(w.draft())->chase=="spread"&&w.draft().modes==std::vector<jobs::Mode>{jobs::Mode::Race}&&jobs::pointsOf(w.draft())->lead==mod::chase::LeadDefault&&jobs::formatOf(w.draft())==jobs::FormatParty);
         assert(say("set hide 1")&&jobs::pointsOf(w.draft())->lead==mod::chase::HideDefault&&say("set lead 45")&&say("set hide 0")&&jobs::pointsOf(w.draft())->lead==45&&say("set minutes 3")&&jobs::pointsOf(w.draft())->seconds==180&&w.valid()&&!say("set catch all"));
         assert(say("set teams 2")&&jobs::pointsOf(w.draft())->chase.empty()&&say("set catch tag")&&!jobs::pointsOf(w.draft())->sides&&say("set catch off")&&!jobs::pointsOf(w.draft())&&!w.valid());
+        // The sides of the server against each other.
+        assert(say("set points 100")&&say("set teams server")&&jobs::pointsOf(w.draft())->factions&&jobs::pointsOf(w.draft())->sides==3&&jobs::formatOf(w.draft())==jobs::Format&&say("set teams 3")&&!jobs::pointsOf(w.draft())->factions&&say("set teams server")&&say("set teams 0")&&!jobs::pointsOf(w.draft())->factions&&say("set teams server")&&say("set catch tag")&&!jobs::pointsOf(w.draft())->factions&&say("set catch off"));
         // Strands and shoving are the job's.
         assert(say("set strand 120")&&w.draft().powers.strand==120&&!say("set strand 5")&&say("set shove 12")&&w.draft().powers.shove==12&&!say("set shove 101")&&say("set strand 0")&&say("set shove 0")&&w.draft().powers.none());
         assert(say("set pain 50")&&w.draft().powers.pain==50&&!say("set pain 5")&&say("set pain 0")&&w.draft().powers.none());

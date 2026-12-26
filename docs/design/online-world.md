@@ -34,18 +34,18 @@ With no fit job on the server, `job_events` does what it did before: it asks for
 
 ## Persistent building and homes
 
-Built as [places](../reference/features/places.md): a circle of ground whose middle is the start of a Strandbox draft. Still open: things that move and people who walk (they need one clock for everybody). [Portals](../reference/features/places.md#portals) lead from a home to the hub, and from there to the homes. A home can be
+Built as [places](../reference/features/places.md): a circle of ground whose middle is the start of a Strandbox draft. People walk about in them by the server's clock. Still open: scenery that moves. [Portals](../reference/features/places.md#portals) lead from a home to the hub, and from there to the homes. A home can be
 opened to the crew of whoever made it (`place-crew`); what they had before is kept, so nobody can spoil it for good.
 
 ## Hub
 
 A place that belongs to the server: made with the same tools by its owner, with people who open the list on the right page and signs that tell the news. Still open: a portal to the next event. [People on the way](../reference/features/passers.md), who walk where players walked, greet and tell what goes on, make the rest of the
-world less empty. Still open: small deliveries they ask for.
+world less empty, and hand over small parcels for somebody else.
 
 ## Factions and quest lines
 
 Built as [sides and quest lines](../reference/features/factions.md): three sides with ranks, jobs for one side only (`faction`), and jobs that open after another (`after`). What a rank gives is a name and work, never power over others.
-Land around each city and prepper belongs to the side that did most there in a week. Still open: a look for each side, the land shown on the game's own map, matches in which the sides of the match are the sides of the server, and ready-made quest lines that come with the mod.
+Land around each city and prepper belongs to the side that did most there in a week. In a match with `factions` the teams are the sides themselves. Still open: a look for each side, the land shown on the game's own map, and ready-made quest lines that come with the mod.
 
 ## Crews
 

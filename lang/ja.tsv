@@ -775,6 +775,17 @@ Two	2
 Three	3
 Four	4
 Sides are dealt out when it starts, and a side's points count together.	開始時にチームが振り分けられ、ポイントは合算される。
+The sides of the server	サーバーの陣営
+Everyone plays for the side they are on: blue is Bridges, orange the MULEs, green The Drowned. Whoever is on none is dealt out.	全員が自分の陣営で戦う。青はブリッジズ、オレンジはミュール、緑は溺れし者たち。無所属の人は振り分けられる。
+Side against side	陣営対抗戦
+Bridges, the MULEs and The Drowned: a base for each, and four zones between them. Everyone plays for the side they are on.	ブリッジズ、ミュール、溺れし者たち。それぞれに拠点があり、間に4つのゾーン。全員が自分の陣営で戦う。
+Bridges base	ブリッジズの拠点
+MULE base	ミュールの拠点
+Drowned base	溺れし者たちの拠点
+Bridges crate	ブリッジズの箱
+MULE crate	ミュールの箱
+Drowned crate	溺れし者たちの箱
+Drowned	溺れし者たち
 Knocked out for	戦闘不能の時間
 Who is beaten stands at the start again after this long. 0: the game's own way back, about two minutes.	倒されると、この時間のあとスタートに戻る。0：ゲーム標準の復帰（約2分）。
 The Seam	結び目

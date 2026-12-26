@@ -2016,6 +2016,28 @@ void teamMatch(){
     to[1]=0;step(260);for(auto& x:r)CHECK(x.state()==State::Finished&&taken(x));
     CHECK(r[2].sidePlace()==std::make_pair(1u,2u)&&r[3].sidePlace()==std::make_pair(2u,2u));
 }
+// A match between the sides of the server (../common/factions.h): everybody plays for the one they are on, whoever is on none is dealt out, and who comes later says his own too.
+void sidesOfTheServer(){
+    const std::string text=R"({"format":8,"name":"Against","start":{"at":[0,10,0],"countdown":false},"modes":["race"],"areas":[{"id":"z1","circle":{"at":[20,10,0],"radius":5},"capture":true},{"id":"b1","circle":{"at":[-60,10,0],"radius":9},"side":1},{"id":"b2","circle":{"at":[60,10,0],"radius":9},"side":2},{"id":"b3","circle":{"at":[0,10,60],"radius":9},"side":3}],"stages":[{"id":"s1","objectives":[{"points":{"to":20,"teams":3,"factions":true}}]}]})";
+    std::string why;const auto j=parse(text,&why);CHECK(j&&pointsOf(*j)->factions&&formatOf(*j)==8&&workOf(*j)==factions::Shared);if(!j){std::puts(why.c_str());return;}
+    const auto c=canonical(*j);CHECK(canonical(must(c))==c&&c.find(R"("teams":3,"factions":true,)")!=std::string::npos);
+    CHECK(refusal(replaceOnce(text,"\"teams\":3","\"teams\":2")).find("needs teams 3")!=std::string::npos&&!refusal(replaceOnce(text,"\"factions\":true","\"factions\":1")).empty());
+    const auto plain=must(replaceOnce(text,"\"factions\":true","\"factions\":false"));CHECK(canonical(plain).find("factions")==std::string::npos&&workOf(plain)==1);
+    CHECK(sideName(*j,1)=="MULEs"&&sideName(*j,1,true)=="MULE"&&sideName(*j,2)=="The Drowned"&&sideName(plain,1)=="Orange"&&sideName(plain,1,true)=="Orange");
+    std::vector<Runner> r;for(uint64_t id:{1,2,3,4})r.emplace_back(*j,id,Mode::Race);
+    const int on[4]={2,1,-1,2};for(size_t k=0;k<4;++k)r[k].faction(on[k]);
+    CHECK(r[0].side()==2&&r[0].base()->id=="b3"&&r[1].side()==1&&r[1].base()->id=="b2");   // before it begins he is told where he will be
+    for(auto& x:r)x.hold(500,77);
+    uint64_t ms=1000;double at[4]={0,0,0,0},to[4]={0,0,0,0};
+    auto step=[&](int n){for(int i=0;i<n;++i){ms+=100;std::vector<Out> o(4);for(int k=0;k<4;++k){at[k]+=std::clamp(to[k]-at[k],-0.6,0.6);Sample s;s.ms=ms;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={at[k],10,0};r[size_t(k)].feed(s,o[size_t(k)]);}
+        for(int k=0;k<4;++k)for(auto& e:o[size_t(k)].send)for(int m=0;m<4;++m)if(m!=k)r[size_t(m)].remote(e,o[size_t(m)]);}};
+    step(20);for(auto& x:r){CHECK(x.side(1)==2&&x.side(2)==1&&x.side(3)==0&&x.side(4)==2);CHECK(x.base(4)->id=="b3");}   // everybody knows everybody's
+    CHECK(r[0].ally(4)&&!r[0].ally(2)&&r[1].objectiveLine({0,10,0}).find("You play for MULEs: ")==0);
+    r[1].faction(0);step(5);CHECK(r[1].side()==1&&r[0].side(2)==1);   // who changes meanwhile plays this one to its end
+    to[0]=to[3]=20;step(330);for(auto& x:r)CHECK(x.state()==State::Finished&&taken(x));
+    CHECK(r[3].sidePlace().first==1&&r[1].sidePlace().first!=1);
+    Runner alone(plain,1,Mode::Race);alone.faction(2);CHECK(alone.side()==0);Runner odd(*j,1,Mode::Race);odd.faction(7);CHECK(odd.side()==0);
+}
 // Players who shoot each other (docs/design/shootout.md): who is out says by whom, that one's side has the points, and everyone begins in a base of his own side.
 void shootOut(){
     const std::string text=R"({"format":6,"name":"Shoot-out","start":{"at":[0,10,0],"countdown":false},"modes":["hostile"],"areas":[{"id":"b1","circle":{"at":[-60,10,0],"radius":9},"side":1},{"id":"b2","circle":{"at":[60,10,0],"radius":9},"side":2}],"stages":[{"id":"s1","objectives":[{"points":{"to":40,"teams":2,"back":5}}]}],"pvp":{"actions":["shoot"]}})";
@@ -2274,7 +2296,7 @@ int main(){
     wildThings();partyThings();
     skyGates();
     floorIsTar();
-    teamMatch();
+    teamMatch();sidesOfTheServer();
     pointsMatch();mostPoints();
     ownCargoRuns();
     givenRuns();

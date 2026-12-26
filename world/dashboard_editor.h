@@ -83,9 +83,9 @@ function objective(v,w){
  if(has(v,'collect')){only(v,w,['collect','count']);const to=ident(v.collect,w+'.collect');if(!isTint(to))bad(w+'.collect: a colour of crystals, or any');return {kind:'collect',to,count:wholeKey(v,'count',w,0,10000,0)};}
  if(has(v,'hold')){only(v,w,['hold']);const d=v.hold;only(d,w+'.hold',['area','players','seconds']);if(!has(d,'area')||!has(d,'seconds'))bad(w+'.hold needs area and seconds');
   const area=ident(d.area,w+'.hold.area'),players=wholeKey(d,'players',w+'.hold',1,L.TeamMax,1);return {kind:'hold',area,players,seconds:whole(d.seconds,w+'.hold.seconds',1,L.SecondsMax)};}
- if(has(v,'points')){only(v,w,['points']);const d=v.points;only(d,w+'.points',['to','seconds','teams','back','crate','catch','hide','lead']);if(!has(d,'to'))bad(w+'.points needs to');
-  const to=whole(d.to,w+'.points.to',10,10000),teams=wholeKey(d,'teams',w+'.points',0,4,0);if(teams===1)bad(w+'.points.teams must be 0 or 2 to 4');
-  const o={kind:'points',to,teams,seconds:wholeKey(d,'seconds',w+'.points',0,L.SecondsMax,0),back:wholeKey(d,'back',w+'.points',0,60,8)};
+ if(has(v,'points')){only(v,w,['points']);const d=v.points;only(d,w+'.points',['to','seconds','teams','factions','back','crate','catch','hide','lead']);if(!has(d,'to'))bad(w+'.points needs to');
+  const to=whole(d.to,w+'.points.to',10,10000),teams=wholeKey(d,'teams',w+'.points',0,4,0);if(teams===1)bad(w+'.points.teams must be 0 or 2 to 4');const factions=flag(d,'factions',w+'.points',false);if(factions&&teams!==3)bad(w+'.points.factions needs teams 3');
+  const o={kind:'points',to,teams,seconds:wholeKey(d,'seconds',w+'.points',0,L.SecondsMax,0),back:wholeKey(d,'back',w+'.points',0,60,8)};if(factions)o.factions=true;
   if(has(d,'crate')&&d.crate!==0)o.crate=whole(d.crate,w+'.points.crate',10,500);if(o.crate&&!teams)bad(w+'.points.crate needs teams');
   if(has(d,'catch')&&d.catch!==null){if(d.catch!=='tag'&&d.catch!=='spread')bad(w+'.points.catch is tag or spread');o.chase=d.catch;if(teams)bad(w+'.points.catch goes without teams');if(o.seconds<30)bad(w+'.points.catch needs seconds, 30 or more');}
   const hide=flag(d,'hide',w+'.points',false);if(!o.chase&&(hide||has(d,'lead')))bad(w+'.points: hide and lead go with catch');if(o.chase){o.hide=hide;o.lead=wholeKey(d,'lead',w+'.points',0,120,hide?30:10);}return o;}
@@ -458,7 +458,7 @@ function objectiveJson(o){
  case 'defeat':return '{"defeat":'+q(o.trigger)+'}';
  case 'survive':return '{"survive":{"seconds":'+o.seconds+',"in":'+(o.area?q(o.area):'null')+'}}';
  case 'hold':return '{"hold":{"area":'+q(o.area)+',"players":'+o.players+',"seconds":'+o.seconds+'}}';
- case 'points':return '{"points":{"to":'+o.to+',"seconds":'+o.seconds+',"teams":'+o.teams+',"back":'+o.back+(o.crate?',"crate":'+o.crate:'')+(o.chase?',"catch":'+q(o.chase)+(o.hide?',"hide":true':'')+',"lead":'+o.lead:'')+'}}';
+ case 'points':return '{"points":{"to":'+o.to+',"seconds":'+o.seconds+',"teams":'+o.teams+(o.factions?',"factions":true':'')+',"back":'+o.back+(o.crate?',"crate":'+o.crate:'')+(o.chase?',"catch":'+q(o.chase)+(o.hide?',"hide":true':'')+',"lead":'+o.lead:'')+'}}';
  case 'outlast':return '{"outlast":true}';
  case 'talk':return '{"talk":'+q(o.to)+'}';
  case 'escort':return '{"escort":'+q(o.to)+'}';
@@ -509,7 +509,7 @@ const isWild=j=>powered(j)||!!j.tar||j.objects.some(led)||j.triggers.some(t=>t.a
 const shoots=j=>!!(j.pvp&&j.pvp.shoot);
 const lights=j=>j.objects.some(o=>o.shine)||j.triggers.some(t=>t.actions.some(a=>a.kind==='light'));
 const givenOf=j=>j.start.give.reduce((n,g)=>n+g.count,0),eachBrings=j=>j.stages.some(s=>s.objectives.some(o=>o.kind==='deliver'&&o.all));   // mod/jobs.cpp givenOf, eachBrings
-const formatOf=j=>j.start.give.some(g=>g.item!=='resins')||eachBrings(j)||j.calm||(j.powers&&(j.powers.tied||j.powers.pain))||j.faction||j.after?L.Format:party(j)?L.FormatParty:shoots(j)||lights(j)||j.objects.some(o=>o.moves||o.size)||j.areas.some(a=>a.side)||j.stages.some(s=>s.objectives.some(o=>o.crate))||j.objects.some(o=>o.person||o.camera||o.pick||o.sign)||j.falls||j.triggers.some(t=>t.actions.some(a=>a.kind==='back'))?L.FormatStory:isWild(j)||hasArms(j)?L.FormatWild:L.FormatPlain;   // mod/jobs.cpp formatOf
+const formatOf=j=>j.start.give.some(g=>g.item!=='resins')||eachBrings(j)||j.calm||(j.powers&&(j.powers.tied||j.powers.pain))||j.faction||j.after||j.stages.some(s=>s.objectives.some(o=>o.factions))?L.Format:party(j)?L.FormatParty:shoots(j)||lights(j)||j.objects.some(o=>o.moves||o.size)||j.areas.some(a=>a.side)||j.stages.some(s=>s.objectives.some(o=>o.crate))||j.objects.some(o=>o.person||o.camera||o.pick||o.sign)||j.falls||j.triggers.some(t=>t.actions.some(a=>a.kind==='back'))?L.FormatStory:isWild(j)||hasArms(j)?L.FormatWild:L.FormatPlain;   // mod/jobs.cpp formatOf
 const machineJson=m=>plainMachine(m)?'':',"machine":{'+[m.jets?'"jets":'+m.jets:'',m.wings?'"wings":true':'',m.hover?'"hover":true':'',m.wheels!==10?'"wheels":'+m.wheels:'',m.train?'"train":'+m.train:'',m.changes?'"changes":true':''].filter(Boolean).join(',')+'}';
 const namesJson=(o,rules)=>rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):'');
 const talkJson=t=>!t.lines.length&&!t.call?'':',"talk":{"lines":['+t.lines.map(q).join(',')+'],"answers":['+t.answers.map(q).join(',')+'],"call":'+q(t.call)+'}';

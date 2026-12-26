@@ -26,9 +26,9 @@ keys are kept. Everyone in a group needs this version, and a server of your own 
 - **What did you come for?** People, matches, building, or deliveries in peace: the launcher asks once and the game opens on that.
 - **Your porter level** stays for good, whatever save you play: points for jobs, matches, deliveries, building, walking and likes, with titles and medals. It stands behind your name.
 - **World events.** Sign up under **F11**; when it is time you are taken there and it begins. The more of you, the more enemies, and the tougher the bosses.
-- **A home that stays.** Build it in the Strandbox and take **Let it stay here**: it stands on the server for everybody, also while you are away. **F11**, **Homes**, takes you to anybody's.
+- **A home that stays.** Build it in the Strandbox and take **Let it stay here**: it stands on the server for everybody, also while you are away. **F11**, **Homes**, takes you to anybody's. A portal in it leads to the hub.
 - **You are not alone out there.** People walk on paths that players took. Stop one, and they tell you what goes on, or give you something to take along for them.
-- **A side to play for.** Bridges, the MULEs or The Drowned: your rank stands behind your name, and together you hold the land round cities and preppers.
+- **A side to play for.** Bridges, the MULEs or The Drowned: your rank stands behind your name, together you hold the land round cities and preppers, and you can meet the others in a match.
 - **Crews.** A name of your own, a mark before all your names, points that all of you bring in, and a home you can build on together.
 - **Quest lines.** Some jobs open only after another one; the play key offers you the next.
 - **A place to meet.** Servers can have a hub, with people who show you what there is to play and boards with the news.
