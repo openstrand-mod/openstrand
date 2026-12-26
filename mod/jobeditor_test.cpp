@@ -829,6 +829,7 @@ int main(){
         assert(say("set teams 2")&&jobs::pointsOf(w.draft())->chase.empty()&&say("set catch tag")&&!jobs::pointsOf(w.draft())->sides&&say("set catch off")&&!jobs::pointsOf(w.draft())&&!w.valid());
         // Strands and shoving are the job's.
         assert(say("set strand 120")&&w.draft().powers.strand==120&&!say("set strand 5")&&say("set shove 12")&&w.draft().powers.shove==12&&!say("set shove 101")&&say("set strand 0")&&say("set shove 0")&&w.draft().powers.none());
+        assert(say("set pain 50")&&w.draft().powers.pain==50&&!say("set pain 5")&&say("set pain 0")&&w.draft().powers.none());
         assert(say("set tied 15")&&w.draft().powers.tied==15&&jobs::formatOf(w.draft())==jobs::Format&&!say("set tied 4")&&!say("set tied 61")&&say("set tied 0")&&w.draft().powers.none());}
        assert(say("new")&&say("put launch_pad 10 5 0")&&w.draft().objects.size()==1&&w.draft().objects[0].force=="launch_pad"&&w.draft().objects[0].strength==120&&w.draft().objects[0].tilt==45&&w.draft().objects[0].spawn.spread==4);
        assert(say("set strength 5000")&&w.draft().objects[0].strength==1000&&say("set tilt 99")&&w.draft().objects[0].tilt==85&&say("set yaw 90")&&w.draft().objects[0].yaw==90&&say("set size 9")&&w.draft().objects[0].spawn.spread==9);

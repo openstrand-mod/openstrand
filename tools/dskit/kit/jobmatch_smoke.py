@@ -198,7 +198,7 @@ JOBS['pickspoints'] = job('Smoke picks points', format=6, modes=['race'], object
 # They catch each other; two portals, a piece of road over their heads for a strand, and everybody can shove. And a truck that only goes with somebody beside it.
 JOBS['party'] = job('Smoke catch', format=7, modes=['race'], powers=dict(strand=120, shove=12, leap=40), objects=[dict(id='in', asset='portal', at=at(-16, 0, -1.2), yaw=90, radius=3, to='out'), dict(id='out', asset='portal', at=at(34, 6, 1), yaw=90, radius=3, to='in'),
                     dict(id='o1', asset='scenery:mnmd_road_b006_c002', at=at(0, 34, 36), yaw=0)], stages=[dict(id='s1', objectives=[dict(points=dict(to=10000, seconds=600, catch='tag', lead=12))])])
-JOBS['rope'] = job('Smoke rope', format=8, powers=dict(tied=10), objects=[dict(id='o1', asset='scenery:mnmd_road_b006_c002', at=at(0, 32, 24), yaw=0)], stages=[dict(id='s1', objectives=[dict(points=dict(to=10000, seconds=600))])])
+JOBS['rope'] = job('Smoke rope', format=8, powers=dict(tied=10, pain=50), objects=[dict(id='o1', asset='scenery:mnmd_road_b006_c002', at=at(0, 32, 24), yaw=0)], stages=[dict(id='s1', objectives=[dict(points=dict(to=10000, seconds=600))])])
 JOBS['hide'] = job('Smoke hide and seek', format=7, modes=['race'], stages=[dict(id='s1', objectives=[dict(points=dict(to=10000, seconds=600, catch='spread', hide=True, lead=14))])])
 JOBS['escort'] = job('Smoke escort', format=7, objects=[dict(id='w1', name='Big Blue', asset='scenery:gmrl_vhcl_b002_c002', at=at(14, 0), yaw=90, moves={'as': 'route', 'path': 'r1', 'pace': 9, 'with': 12})],
                      paths=[dict(id='r1', mode='once', points=challenge('Path', [at(14, 0), at(40, 4), at(64, 0)]))], stages=[dict(id='s1', objectives=[dict(escort='w1')])])
@@ -1265,7 +1265,9 @@ def rope():
     check('hangs_under_the_edge', bool(low) and -10.5 < low[0][2] - high < -1.5); check('still_on_it', (seen(0).get('party') or {}).get('rope') is True)
     k = len(log(0)); ds(0, 'pad', 'key W 9000', 'wait 60'); check('climbs_back_up', bool(said(0, r'^WILD lands', 12, k))); time.sleep(1.2); live.pictures('rope-up'); now = way(k)[-1:]; report['rope_up'] = now and round(now[0][2] - high, 1); check('stands_on_the_road', bool(now) and abs(now[0][2] - high) < .8)
     ds(0, 'pad', 'key W 0', 'wait 20'); up(1, 0, 24, 0); up(0, 0, 32, 0); time.sleep(3); k = len(log(0)); ds(0, 'pad', 'key W 1700', 'wait 60'); check('is_pulled_back', bool(said(0, r'^WILD the rope (?:pulls him back|holds him)', 8, k))); time.sleep(2)
-    report['rope'] = [re.findall(r'^(?:PARTY .*rope|WILD (?!sam)).*$', log(s)[m[s]:], re.M)[-30:] for s in (0, 1)]; report['rope_way'] = [tuple(round(v, 1) for v in q) for q in way(m[0])[::8]][-60:]
+    ks = [len(log(s)) for s in (0, 1)]; ds(0, 'cmd', 'puppet.wild', 'hurt', '0.3'); lost = said(0, r'^PARTY he lost (\d+) thousandths', 8, ks[0]); cost = said(1, r'^PARTY the pain of \d+ costs him (\d+) thousandths', 8, ks[1]); time.sleep(3)
+    report['pain'] = [lost and int(lost.group(1)), cost and int(cost.group(1))]; check('one_is_hurt', bool(lost) and 250 < int(lost.group(1)) < 350); check('the_other_half_as_much', bool(lost and cost) and abs(int(cost.group(1)) - int(lost.group(1)) / 2) < 8); check('and_nothing_comes_back', len(re.findall(r'^PARTY he lost', log(0)[ks[0]:] + log(1)[ks[1]:], re.M)) == 1); live.pictures('rope-pain')
+    report['rope'] = [re.findall(r'^(?:PARTY .*(?:rope|lost|pain)|WILD (?!sam)).*$', log(s)[m[s]:], re.M)[-30:] for s in (0, 1)]; report['rope_way'] = [tuple(round(v, 1) for v in q) for q in way(m[0])[::8]][-60:]
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
 
 

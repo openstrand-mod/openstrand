@@ -8,6 +8,7 @@ Things for jobs that are only about the fun of moving, and of meeting each other
 - **Strands** are something everyone can do in a job (**Strand** in its settings). Press the jump key once more in the air and hold it: a strand holds on to what you look at and pulls you there. From something over your head you swing; hold **W** for more of it and let go on the way up. Hanging still, **W** and **S** take you up and down it. Let go, and you fly on.
 - **Shoving** too: the key for a blow (**V**) throws whoever stands before you a few metres. It hurts nobody.
 - **Tied together**: everyone is on one rope. Whoever falls hangs from the others, and climbs up again with **W**. Ready job: **On one rope**. (Not in v0.10.0 yet.)
+- **Shared pain**: when one is hurt, all are. It never kills anybody. (Not in v0.10.0 yet.)
 - **They catch each other** (in the job's settings, for whoever plays against the others). Whoever starts the job catches first, once the others have had their head start; a touch is enough. **One at a time**: whoever is caught catches next. **It spreads**: they catch too, and the last one who is free wins. Every second in which one is free is a point. Whoever catches goes about in a red light.
 - **Hide and seek** with it: nobody sees the names of the others, on the display or over their heads, and whoever seeks stands in the dark until the head start is over.
 
@@ -24,6 +25,8 @@ The others see it: event 24 of a job says which way it goes from him, a degree e
 **A rope** (`mod/tether.h`, pure). Those of a run are tied in the order of their numbers, `tied` metres from one to the next; in a match with sides each side by itself. Nothing is sent: every game moves its own Sam only, and goes by where it sees the others. He is held by a neighbour with ground under his feet, or by one who hangs himself from somebody who has; of two by the one further away. When nobody stands, nobody is held.
 Past the end of the rope, with nothing under his feet, he hangs from it (`Leaper::hang`, as on a strand that swings): it takes him in again where it ran out too far, forward and back take him 2.6 m/s up and down it, and along a wall he goes. On the ground, 0.8 m further than it is long and on his way off, it pulls him back with a hop. If something solid is between him and whoever holds him, the rope lies over the edge he fell from: he hangs right before the place he stood on last, and steps back on to it (`tether::bent`).
 Whoever drives or rides is on no rope, and neither is one who is 25 m further off than it is long (a load, a journey). While he hangs, `falls` does not count.
+
+**Shared pain** (`mod/pain.h`, pure). Every game looks at its own Sam's blood ten times a second. What he loses, from a hundredth of all of it on, it says (event 28, thousandths), at most every 0.6 s; the others take `pain` percent of that from theirs, down to 12 percent of all of it and no further. What another's pain took from him is not said again. Healing is not shared.
 
 **A shove** (`mod/shove.h`). His game sees who stands within 3.4 m before him and tells them (event 23). Theirs checks that he is near enough, and throws them away from him. Falls hurt nobody in such a job's flights.
 
@@ -51,6 +54,7 @@ Whoever joins later hears the last such event. The objective `{"escort": "o3"}` 
 - `radius` 2 to 20 m, `tilt` -90 (it looks down) to 90 (it lies on the ground), `lift` its lower edge in decimetres over its place, `strength` how fast one comes out in percent of one's speed. Without `to` it is shut: one can only come out of it.
 - `strand` 20 to 300 m, `shove` 3 to 100 m; 0 or left out: none.
 - `tied` 5 to 60 m from one player to the next; 0 or left out: no rope. Such a job is format 8.
+- `pain` 10 to 100 percent of what one loses, for all the others; 0 or left out: everybody only feels their own. Format 8 as well.
 - `{"points": {"to": 10000, "seconds": 300, "catch": "spread", "hide": true, "lead": 30}}` is a stage's objective: `catch` is `tag` or `spread`, `lead` the head start in seconds (0 to 120; 10, or 30 with `hide`). It needs `seconds`, 30 or more, and goes without `teams`.
 - Such a job is format 7.
 

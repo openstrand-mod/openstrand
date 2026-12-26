@@ -10,6 +10,7 @@
 #include "portals.h"
 #include "shove.h"
 #include "tether.h"
+#include "pain.h"
 #include "vehiclekinds.h"
 #include "worldlight.h"
 #include <algorithm>
@@ -30,7 +31,8 @@ struct Runtime::Party {
     struct Car { uint64_t entity=0;uint8_t kind=0;V3 to{};std::array<float,3> v{};uint64_t until=0,there=0; };std::optional<Car> car;
     bool key=false;uint64_t shovedAt=0,flewAt=0,since=0,foesAt=0;unsigned shoves=0;                              // shoving: his key, when he last did it; since: when he could, for the words that say so
     struct Rope { uint16_t word=mod::shove::NoStrand;V3 to{};std::string on;mod::puppet::Transform rel; };std::map<uint64_t,Rope> ropes;std::vector<mod::overlay::Cord> cords;
-    std::vector<mod::tether::One> tied;std::map<uint64_t,bool> stands;uint64_t stoodAt=0;std::optional<mod::leap::Tie> tie,edge;std::optional<V3> stood;uint64_t ropeAt=0;   // tied together: everyone on his rope, who of them stood when that was last looked at, and what holds him
+    std::vector<mod::tether::One> tied;std::map<uint64_t,bool> stands;uint64_t stoodAt=0;std::optional<mod::leap::Tie> tie,edge;std::optional<V3> stood;uint64_t ropeAt=0;mod::pain::Pain pain;uint64_t bloodAt=0,painSaid=0;unsigned pains=0;   // pain: his own losses, and what the others' took from him
+      // tied together: everyone on his rope, who of them stood when that was last looked at, and what holds him
 };
 // Whether he may be moved now: not in a scene, a load, the air of a flight or somebody's vehicle.
 bool Runtime::partyMay(uint64_t now){return inWorldNow()&&!inEvent&&!flyEditing&&!filmOn()&&!talkView()&&!beastSits()&&!rider.riding()&&!jobBack.left(now);}
@@ -41,9 +43,9 @@ void Runtime::tickParty(uint64_t now){
     if(!on){if(party){party.reset();partyLamps.clear();}return;}
     if(!party)party=std::make_shared<Party>();
     auto& p=*party;if(p.run!=jobGlue->serial()||p.digest!=run->digest()){p=Party();p.run=jobGlue->serial();p.digest=run->digest();p.doors=mod::forceart::doors(run->job());if(!p.doors.all.empty())note(("PARTY "+std::to_string(p.doors.all.size())+" portals\n").c_str());}
-    partyLamps.clear();const auto shoves=jobGlue->takeShoves();if(run->state()!=S::Running)return;   // (one that came while it did not go on is over)
+    partyLamps.clear();const auto shoves=jobGlue->takeShoves();const auto pains=jobGlue->takePains();if(run->state()!=S::Running)return;   // (one that came while it did not go on is over)
     if(!p.since)p.since=now;
-    partyChase(now);
+    partyChase(now);if(run->job().powers.pain)partyPain(now,pains);
     // What goes along with somebody stands while an enemy is beside it: whoever is with it has to deal with them first.
     if(!run->rolling().empty()&&now>=p.foesAt){p.foesAt=now+300;std::vector<FoeUp> foes;
         for(auto& r:run->rolling()){if(!r.roll.on())continue;
@@ -61,6 +63,18 @@ void Runtime::tickParty(uint64_t now){
     if(run->job().powers.shove){const bool busy=chatTyping.load()||statusOpen||listKey.load()||(finder&&finder->shown());const bool key=!busy&&(rawKeyDown('V')||(flyPad().buttons&0x8000));const bool pressed=key&&!p.key;p.key=key;
         if(pressed&&now>=p.shovedAt+mod::shove::EveryMs&&partyMay(now)&&!(localVehicle.riding&&localVehicle.at+1500>now))partyShove(now);}
 }
+// Shared pain: what he lost is said, and what the others lost he loses too, but for what keeps him alive.
+void Runtime::partyPain(uint64_t now,const std::vector<std::pair<uint64_t,uint16_t>>& theirs){
+    auto& p=*party;if(theirs.empty()&&now<p.bloodAt+100)return;
+    p.bloodAt=now;if(!rescueReady())return;
+    const auto me=anchorNow();const uint64_t status=me.entity&&inWorldNow()&&!inEvent?rescueApi->status(me.entity):0;float v=0,m=0;if(!status||!rescueApi->read(status,v,m)||!(m>0)){p.pain.step(now,std::nullopt);return;}
+    if(const auto w=p.pain.step(now,double(v/m))){jobGlue->pain(*w);note(("PARTY he lost "+std::to_string(*w)+" thousandths of his blood: the others hear of it\n").c_str());}
+    if(theirs.empty()||v<=0||godmode.isOn()||picksGive(mod::pickkinds::Id::Shield))return;
+    double share=double(v/m);const double was=share;for(auto& [by,word]:theirs)share=mod::pain::left(share,mod::pain::partOf(word),jobGlue->runner()->job().powers.pain);
+    if(was-share<.001)return;
+    rescueApi->set(status,float(share*m));p.pain.took(was-share,now);++p.pains;const uint64_t by=theirs.back().first;const auto n=jobGlue->nameOf(by);
+    note(("PARTY the pain of "+std::to_string(by)+" costs him "+std::to_string(int((was-share)*1000+.5))+" thousandths\n").c_str());
+    if(now>p.painSaid+15000){p.painSaid=now;jobSay((n.empty()?std::string("Somebody"):n)+" is hurt, and so are you.");}}
 // Who caught whom is said to everybody, the last one too, with whom it is over (live 2026-12-26: nobody was told of that one).
 void Runtime::partyCaught(){
     const auto* run=jobGlue?jobGlue->runner():nullptr;if(!run)return;
@@ -176,7 +190,7 @@ bool Runtime::partyPaint(mod::overlay::Scene& scene,std::string& key){
 // For the tools: how often he went through, and whose strands are seen.
 std::string Runtime::partyStatus() const {
     if(!party)return "null";
-    const auto c=wildCord();char b[200];std::snprintf(b,sizeof b,"{\"portals\":%zu,\"passed\":%u,\"shoves\":%u,\"strand\":%s,\"strands\":%zu,\"rope\":%s,\"tied\":%zu}",party->doors.all.size(),party->passed,party->shoves,c?"true":"false",size_t(std::count_if(party->ropes.begin(),party->ropes.end(),[](const auto& r){return r.second.word!=mod::shove::NoStrand;})),wildRoped()?"true":"false",party->tied.size());
+    const auto c=wildCord();char b[200];std::snprintf(b,sizeof b,"{\"portals\":%zu,\"passed\":%u,\"shoves\":%u,\"strand\":%s,\"strands\":%zu,\"rope\":%s,\"tied\":%zu,\"pains\":%u}",party->doors.all.size(),party->passed,party->shoves,c?"true":"false",size_t(std::count_if(party->ropes.begin(),party->ropes.end(),[](const auto& r){return r.second.word!=mod::shove::NoStrand;})),wildRoped()?"true":"false",party->tied.size(),party->pains);
     std::string o=b;const auto* run=jobGlue?jobGlue->runner():nullptr;if(run&&!run->rolling().empty()){o.pop_back();o+=",\"rolls\":[";bool any=false;
         for(auto& r:run->rolling())if(r.roll.on()){std::snprintf(b,sizeof b,"%s{\"path\":\"%s\",\"metres\":%.2f,\"left\":%.2f,\"with\":%zu,\"held\":%s}",any?",":"",r.path.c_str(),r.roll.metres(),r.roll.left(),r.with,r.held?"true":"false");o+=b;any=true;}
         o+="]}";}

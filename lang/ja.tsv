@@ -5482,8 +5482,64 @@ Up and down the rope	ロープを上り下り
 tied: 0 for no rope, or 5 to 60 m	tied：0でロープなし、または5～60 m
 everyone is on one rope, {#1} m from one to the next	全員が一本のロープでつながる。隣との長さは{#1} m
 no rope between them	ロープなし
+Shared pain	痛みの共有
+Half of it	半分
+All of it	すべて
+When one of you is hurt, all of you are. It never kills anybody.	誰かが傷つけば、全員が傷つく。これで死ぬことはない。
+pain: 0 for none, or 10 to 100 percent	pain：0でなし、または10～100パーセント
+when one is hurt, the others lose {#1} percent of that	誰かが傷つくと、ほかの人もその{#1}パーセントを失う
+everyone only feels their own pain	自分の痛みだけを感じる
+{1} is hurt, and so are you.	{1}が傷つき、あなたも傷ついた。
 One rope|Nobody is left behind	一本のロープ|誰も置いていかない
 Together!	みんなで！
+Medicine	薬
+A porter sits beside a dead truck. MULEs have what was in it, and a doctor is waiting for it.	動かないトラックのそばに配達人が座っている。積み荷はミュールに奪われ、医者がそれを待っている。
+The missing porter	帰らない配達人
+A light has been left on every night for somebody who did not come back. Go and look.	帰ってこない誰かのために、毎晩明かりが灯されている。探しに行こう。
+Hold the shelter	シェルターを守れ
+The MULEs have followed the one you brought home. Two shelters, one generator, and you.	ミュールが、あなたの連れ帰った人のあとをつけてきた。シェルターが二つ、発電機が一つ、そしてあなた。
+They are coming!	来るぞ！
+You brought me home, and I have brought them here. They followed our tracks.	あなたは私を連れ帰ってくれた。その私が奴らをここへ連れてきた。足跡をたどられたんだ。
+They want what the doctor has. All of it, this time.	狙いは医者の持っているものだ。今度は全部。
+We only have to stand until they have had enough. Take what lies there.	奴らが諦めるまで持ちこたえればいい。そこにあるものを使ってくれ。
+Is anybody hurt?	けが人はいる？
+I have patients in there who cannot be moved.	中には動かせない患者がいるの。
+So we are not moving either.	だから私たちも動かない。
+I count more of them every time I look.	見るたびに数が増えている。
+What they won't miss	なくなっても困らないもの
+Another camp has more than it can carry. That can be helped.	別のキャンプは運びきれないほど持っている。手を貸してやろう。
+You there. New one.	そこの新入り。
+So you want to run with us. Everybody says that.	俺たちと走りたいって？ みんなそう言う。
+That camp over there took a load that should have been ours. Metal, ceramics, resin.	あそこのキャンプが、俺たちのものになるはずの荷を取った。金属、セラミック、樹脂だ。
+Bring it here, all of it. Then we will talk about your name.	全部ここへ持ってこい。名前の話はそれからだ。
+Through their camps	奴らのキャンプを抜けて
+Four crates on your back and three camps on the way. Whoever is in front has the right of way.	背中に箱が四つ、道中にキャンプが三つ。先頭を行く者が優先だ。
+Straight through!	まっすぐ突っ切れ！
+You brought it all back. Nobody here thought you would.	全部持って帰ってきたな。ここの誰も信じちゃいなかった。
+Now we see how you run. Straight on, right through all three of them.	次は走りを見せてもらう。まっすぐ、三つとも突っ切れ。
+Pushing is allowed. We are not Bridges.	突き飛ばしてもいい。俺たちはブリッジズじゃない。
+This camp is ours	このキャンプは俺たちのものだ
+Somebody with guns wants the hill, and they do not take crates. They take everything.	銃を持った連中がこの丘を狙っている。奪うのは箱じゃない。何もかもだ。
+You came. Good.	来たか。よし。
+Those are no porters, and no MULEs. Nobody knows what they are.	あれは配達人でもミュールでもない。何者なのか誰も知らない。
+They came out of the fog, and they shoot at everything that breathes.	霧の中から現れて、息をするものすべてを撃つ。
+You are one of us now. So this is your camp too. Hold it.	お前はもう仲間だ。だからここはお前のキャンプでもある。守れ。
+Somebody crosses here every night, right through the middle of them. Tonight you may come along.	毎晩、奴らのただ中を渡っていく人がいる。今夜は一緒に行ける。
+What they left behind	彼らが遺したもの
+A box, a valley full of the dead, and somebody on the other side who asks for no name.	箱が一つ、死者であふれる谷、そして向こう側に、名を尋ねない誰か。
+Come closer. Quietly.	近くへ。静かに。
+You have walked beside them, and you did not run. Few can say that.	あなたは彼らのそばを歩き、逃げなかった。そう言える者は少ない。
+This belonged to one of those out there. Carry it across, to those who still remember.	これは外にいる誰かのものだった。まだ覚えている人たちのもとへ、向こうまで運んで。
+If they take hold of you, do not fight the tar. It listens.	捕まっても、タールに抗わないで。タールは聞いている。
+Over here.	こっちだ。
+So it came back after all.	とうとう戻ってきたか。
+Put it down there. They will be quiet tonight.	そこに置いてくれ。今夜は彼らも静かだろう。
+The one from the deep	深みから来るもの
+It has been under the tar longer than anybody has a name for it. Tonight it comes up.	名を知る者もいないほど昔から、それはタールの下にいた。今夜、浮かび上がる。
+Do you hear it?	聞こえる？
+I called, and something answered.	呼んだら、何かが応えた。
+It is old, and it is angry. It has forgotten the way down.	それは古く、怒っている。帰り道を忘れてしまった。
+Hurt it until it remembers. Then let it go.	思い出すまで痛めつけて。それから、行かせてあげて。
 choose a piece of scenery first	先に背景を選んでください
 choose an enemy, a person or a piece of scenery first, then point at where it should go	先に敵、人、背景のどれかを選び、行き先を指してください
 it goes to that point and back: move it, or place more	その地点まで行って戻る。地点を動かすか、増やそう

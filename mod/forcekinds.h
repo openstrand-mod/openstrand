@@ -23,5 +23,6 @@ constexpr unsigned SizeMin=25,SizeMax=600,GiantMin=150,GiantMax=800;            
 constexpr unsigned LeapMin=10,LeapMax=1000,AgainMax=5;                                // a whole leap, metres; leaps in the air
 constexpr unsigned StrandMin=20,StrandMax=300,StrandDefault=120;                      // how far a strand reaches, metres (leap.h)
 constexpr unsigned TiedMin=5,TiedMax=60,TiedDefault=15;                              // the rope from one player to the next, metres (tether.h)
+constexpr unsigned PainMin=10,PainMax=100;                                           // how much of what one loses of his blood the others lose, percent (pain.h)
 constexpr unsigned ShoveMin=3,ShoveMax=100,ShoveDefault=12;                           // how far whoever is shoved flies, metres (shove.h)
 }

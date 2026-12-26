@@ -192,7 +192,8 @@ public:
     std::optional<jobs::LightNow> takeLight(){auto v=light_;light_.reset();return v;}   // the light from now on
     bool takeBack(){const bool b=back_;back_=false;return b;}   // something sends him back to his last checkpoint now
     void held(const std::string& route,bool on){if(runner_)runner_->held(route,on);}   // an enemy stands beside what goes along it (escort.h)
-    void shove(uint64_t player);void strand(uint16_t word);   // he shoves somebody; where his strand holds now (shove.h)
+    void shove(uint64_t player);void strand(uint16_t word);void pain(uint16_t word);std::vector<std::pair<uint64_t,uint16_t>> takePains(){auto v=std::move(pains_);pains_.clear();return v;}   // he shoves somebody; where his strand holds now (shove.h)
+    std::vector<std::pair<uint64_t,uint16_t>> pains_;   // whose pain has not been felt yet (pain.h)
     std::vector<uint64_t> takeShoves(){auto v=std::move(shoved_);shoved_.clear();return v;}   // who shoved him since the last look
     std::vector<std::pair<uint64_t,uint64_t>> takeCatches(){auto v=std::move(catches_);catches_.clear();return v;}   // who caught whom since the last look (chase.h)
     const std::map<uint64_t,uint16_t>& strands() const {return strands_;}   // where the others' strands hold, as they last said

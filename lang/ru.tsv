@@ -5479,8 +5479,64 @@ Up and down the rope	Вверх и вниз по верёвке
 tied: 0 for no rope, or 5 to 60 m	tied: 0 — без верёвки, или от 5 до 60 м
 everyone is on one rope, {#1} m from one to the next	все на одной верёвке, {#1} м друг от друга
 no rope between them	без верёвки между ними
+Shared pain	Общая боль
+Half of it	Половина
+All of it	Вся
+When one of you is hurt, all of you are. It never kills anybody.	Если ранен один, ранены все. От этого никто не умирает.
+pain: 0 for none, or 10 to 100 percent	pain: 0 — нет, или от 10 до 100 процентов
+when one is hurt, the others lose {#1} percent of that	когда ранят одного, остальные теряют {#1} процентов от этого
+everyone only feels their own pain	каждый чувствует только свою боль
+{1} is hurt, and so are you.	{1}: ранение, и вам тоже больно.
 One rope|Nobody is left behind	Одна верёвка|Никто не останется позади
 Together!	Вместе!
+Medicine	Лекарства
+A porter sits beside a dead truck. MULEs have what was in it, and a doctor is waiting for it.	Возле заглохшего грузовика сидит курьер. Груз у МУЛов, а врач его ждёт.
+The missing porter	Пропавший курьер
+A light has been left on every night for somebody who did not come back. Go and look.	Каждую ночь горит свет для того, кто не вернулся. Сходите посмотрите.
+Hold the shelter	Удержать укрытие
+The MULEs have followed the one you brought home. Two shelters, one generator, and you.	МУЛы пошли следом за тем, кого вы привели домой. Два укрытия, один генератор и вы.
+They are coming!	Они идут!
+You brought me home, and I have brought them here. They followed our tracks.	Вы привели меня домой, а я — их сюда. Они шли по нашим следам.
+They want what the doctor has. All of it, this time.	Им нужно то, что есть у врача. На этот раз всё.
+We only have to stand until they have had enough. Take what lies there.	Нужно лишь продержаться, пока им не надоест. Берите, что лежит там.
+Is anybody hurt?	Есть раненые?
+I have patients in there who cannot be moved.	Там мои пациенты, их нельзя перевозить.
+So we are not moving either.	Значит, и мы никуда не уйдём.
+I count more of them every time I look.	Каждый раз, как смотрю, их всё больше.
+What they won't miss	Чего они не хватятся
+Another camp has more than it can carry. That can be helped.	В другом лагере добра больше, чем могут унести. Это поправимо.
+You there. New one.	Эй, новенький.
+So you want to run with us. Everybody says that.	Значит, хочешь бегать с нами. Все так говорят.
+That camp over there took a load that should have been ours. Metal, ceramics, resin.	Вон тот лагерь взял груз, который должен был стать нашим. Металл, керамика, смола.
+Bring it here, all of it. Then we will talk about your name.	Тащи сюда, всё. Потом поговорим о твоём имени.
+Through their camps	Сквозь их лагеря
+Four crates on your back and three camps on the way. Whoever is in front has the right of way.	Четыре ящика за спиной и три лагеря на пути. Кто впереди, тот и прав.
+Straight through!	Напрямик!
+You brought it all back. Nobody here thought you would.	Ты принёс всё. Никто здесь в это не верил.
+Now we see how you run. Straight on, right through all three of them.	Теперь посмотрим, как ты бегаешь. Прямо, сквозь все три.
+Pushing is allowed. We are not Bridges.	Толкаться можно. Мы не «Бриджес».
+This camp is ours	Этот лагерь наш
+Somebody with guns wants the hill, and they do not take crates. They take everything.	Кто-то с оружием хочет этот холм, и берут они не ящики. Они берут всё.
+You came. Good.	Ты здесь. Хорошо.
+Those are no porters, and no MULEs. Nobody knows what they are.	Это не курьеры и не МУЛы. Никто не знает, кто они.
+They came out of the fog, and they shoot at everything that breathes.	Они вышли из тумана и стреляют во всё, что дышит.
+You are one of us now. So this is your camp too. Hold it.	Теперь ты один из нас. Значит, это и твой лагерь. Держи его.
+Somebody crosses here every night, right through the middle of them. Tonight you may come along.	Кто-то каждую ночь проходит здесь, прямо посреди них. Сегодня можно пойти вместе.
+What they left behind	Что они оставили
+A box, a valley full of the dead, and somebody on the other side who asks for no name.	Ящик, долина, полная мертвецов, и кто-то на той стороне, кто не спрашивает имён.
+Come closer. Quietly.	Подойдите. Тихо.
+You have walked beside them, and you did not run. Few can say that.	Вы шли рядом с ними и не побежали. Немногие могут так сказать.
+This belonged to one of those out there. Carry it across, to those who still remember.	Это принадлежало одному из тех, кто там. Отнесите на ту сторону, тем, кто ещё помнит.
+If they take hold of you, do not fight the tar. It listens.	Если вас схватят, не боритесь со смолой. Она слушает.
+Over here.	Сюда.
+So it came back after all.	Значит, всё-таки вернулось.
+Put it down there. They will be quiet tonight.	Поставьте там. Сегодня ночью они будут тихи.
+The one from the deep	Тот, кто из глубины
+It has been under the tar longer than anybody has a name for it. Tonight it comes up.	Оно под смолой дольше, чем кто-либо помнит его имя. Сегодня ночью оно поднимется.
+Do you hear it?	Слышите?
+I called, and something answered.	Я звала, и что-то ответило.
+It is old, and it is angry. It has forgotten the way down.	Оно старое, и оно в ярости. Оно забыло дорогу вниз.
+Hurt it until it remembers. Then let it go.	Делайте ему больно, пока не вспомнит. Потом отпустите.
 choose a piece of scenery first	сначала выберите элемент декора
 choose an enemy, a person or a piece of scenery first, then point at where it should go	сначала выберите врага, человека или элемент декора, затем укажите, куда ему идти
 it goes to that point and back: move it, or place more	едет до этой точки и обратно: передвиньте её или поставьте ещё

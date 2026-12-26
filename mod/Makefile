@@ -2196,6 +2196,13 @@ portals-test: build/portals-test
 	python3 -B mutants.py --sources "portals_test.cpp" --prefix build/mutant-portals- PORTALS_FEET PORTALS_RIM PORTALS_CARRIED && echo KILLED 3 portal mutants
 .PHONY: portals-test
 test: portals-test
+build/pain-test: pain_test.cpp pain.h | build
+	$(CXX) $(FLAGS) pain_test.cpp -o $@
+pain-test: build/pain-test
+	./build/pain-test
+	python3 -B mutants.py --sources "pain_test.cpp" --prefix build/mutant-pain- PAIN_ECHO && echo KILLED 1 pain mutant
+.PHONY: pain-test
+test: pain-test
 TETHER_SRC = tether_test.cpp leap.cpp field.cpp
 TETHER_MUTANTS = LEAP_NO_ROPE
 build/tether-test: $(TETHER_SRC) tether.h leap.h field.h forcekinds.h | build

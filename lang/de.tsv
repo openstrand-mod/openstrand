@@ -5479,8 +5479,64 @@ Up and down the rope	Auf und ab am Seil
 tied: 0 for no rope, or 5 to 60 m	tied: 0 für kein Seil oder 5 bis 60 m
 everyone is on one rope, {#1} m from one to the next	alle hängen an einem Seil, {#1} m vom einen zum nächsten
 no rope between them	kein Seil zwischen ihnen
+Shared pain	Geteilter Schmerz
+Half of it	Die Hälfte
+All of it	Alles
+When one of you is hurt, all of you are. It never kills anybody.	Wird jemand von euch verletzt, trifft es alle. Daran stirbt niemand.
+pain: 0 for none, or 10 to 100 percent	pain: 0 für keinen oder 10 bis 100 Prozent
+when one is hurt, the others lose {#1} percent of that	wird jemand verletzt, verlieren die anderen {#1} Prozent davon
+everyone only feels their own pain	alle spüren nur ihren eigenen Schmerz
+{1} is hurt, and so are you.	{1} ist verletzt, und du auch.
 One rope|Nobody is left behind	Ein Seil|Niemand bleibt zurück
 Together!	Zusammen!
+Medicine	Medizin
+A porter sits beside a dead truck. MULEs have what was in it, and a doctor is waiting for it.	Ein Porter sitzt neben einem toten Laster. MULEs haben die Ladung, und eine Ärztin wartet darauf.
+The missing porter	Der vermisste Porter
+A light has been left on every night for somebody who did not come back. Go and look.	Jede Nacht brennt ein Licht für jemanden, der nicht zurückkam. Geh nachsehen.
+Hold the shelter	Haltet den Unterstand
+The MULEs have followed the one you brought home. Two shelters, one generator, and you.	Die MULEs sind dem gefolgt, den du heimgebracht hast. Zwei Unterstände, ein Generator und du.
+They are coming!	Sie kommen!
+You brought me home, and I have brought them here. They followed our tracks.	Du hast mich heimgebracht, und ich habe sie hergeführt. Sie sind unseren Spuren gefolgt.
+They want what the doctor has. All of it, this time.	Sie wollen, was die Ärztin hat. Diesmal alles.
+We only have to stand until they have had enough. Take what lies there.	Wir müssen nur stehen, bis sie genug haben. Nimm, was dort liegt.
+Is anybody hurt?	Ist jemand verletzt?
+I have patients in there who cannot be moved.	Da drin liegen Leute, die ich nicht verlegen kann.
+So we are not moving either.	Also gehen wir auch nicht.
+I count more of them every time I look.	Jedes Mal, wenn ich hinsehe, sind es mehr.
+What they won't miss	Was ihnen nicht fehlen wird
+Another camp has more than it can carry. That can be helped.	Ein anderes Lager hat mehr, als es tragen kann. Da kann man helfen.
+You there. New one.	Du da. Neu hier.
+So you want to run with us. Everybody says that.	Du willst also mit uns laufen. Das sagen alle.
+That camp over there took a load that should have been ours. Metal, ceramics, resin.	Das Lager da drüben hat sich eine Ladung geholt, die uns zustand. Metall, Keramik, Harz.
+Bring it here, all of it. Then we will talk about your name.	Bring es her, alles. Dann reden wir über deinen Namen.
+Through their camps	Durch ihre Lager
+Four crates on your back and three camps on the way. Whoever is in front has the right of way.	Vier Kisten auf dem Rücken und drei Lager auf dem Weg. Wer vorn ist, hat Vorfahrt.
+Straight through!	Mitten durch!
+You brought it all back. Nobody here thought you would.	Du hast alles gebracht. Das hätte hier niemand gedacht.
+Now we see how you run. Straight on, right through all three of them.	Jetzt sehen wir, wie du läufst. Geradeaus, mitten durch alle drei.
+Pushing is allowed. We are not Bridges.	Schubsen ist erlaubt. Wir sind nicht Bridges.
+This camp is ours	Dieses Lager gehört uns
+Somebody with guns wants the hill, and they do not take crates. They take everything.	Jemand mit Gewehren will den Hügel, und die nehmen keine Kisten. Die nehmen alles.
+You came. Good.	Du bist da. Gut.
+Those are no porters, and no MULEs. Nobody knows what they are.	Das sind keine Porter und keine MULEs. Niemand weiß, was die sind.
+They came out of the fog, and they shoot at everything that breathes.	Sie kamen aus dem Nebel und schießen auf alles, was atmet.
+You are one of us now. So this is your camp too. Hold it.	Du gehörst jetzt zu uns. Also ist das auch dein Lager. Halt es.
+Somebody crosses here every night, right through the middle of them. Tonight you may come along.	Jemand geht hier jede Nacht hinüber, mitten durch sie hindurch. Heute darfst du mit.
+What they left behind	Was sie zurückließen
+A box, a valley full of the dead, and somebody on the other side who asks for no name.	Eine Kiste, ein Tal voller Toter und jemand auf der anderen Seite, der nach keinem Namen fragt.
+Come closer. Quietly.	Komm näher. Leise.
+You have walked beside them, and you did not run. Few can say that.	Du bist neben ihnen gegangen und nicht gerannt. Das können wenige sagen.
+This belonged to one of those out there. Carry it across, to those who still remember.	Das gehörte jemandem von denen da draußen. Trag es hinüber, zu denen, die sich noch erinnern.
+If they take hold of you, do not fight the tar. It listens.	Wenn sie dich greifen, kämpf nicht gegen den Teer. Er hört zu.
+Over here.	Hier drüben.
+So it came back after all.	Es ist also doch zurückgekommen.
+Put it down there. They will be quiet tonight.	Stell es dort ab. Heute Nacht werden sie still sein.
+The one from the deep	Das aus der Tiefe
+It has been under the tar longer than anybody has a name for it. Tonight it comes up.	Es liegt länger unter dem Teer, als irgendwer einen Namen dafür hat. Heute Nacht kommt es herauf.
+Do you hear it?	Hörst du es?
+I called, and something answered.	Ich habe gerufen, und etwas hat geantwortet.
+It is old, and it is angry. It has forgotten the way down.	Es ist alt, und es ist wütend. Es hat den Weg hinunter vergessen.
+Hurt it until it remembers. Then let it go.	Tu ihm weh, bis es sich erinnert. Dann lass es gehen.
 choose a piece of scenery first	wähle zuerst ein Kulissenteil
 choose an enemy, a person or a piece of scenery first, then point at where it should go	wähle zuerst einen Gegner, eine Person oder ein Kulissenteil und zeig dann, wohin es soll
 it goes to that point and back: move it, or place more	es fährt zu diesem Punkt und zurück: verschiebe ihn oder setze weitere

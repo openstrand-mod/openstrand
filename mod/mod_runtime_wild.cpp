@@ -556,6 +556,7 @@ void Runtime::tickWild(uint64_t now){
         std::vector<std::pair<double,std::string>> near;const double r=num(1,0);if(p.available)for(double x=-r;x<=r&&r>0;x+=1)for(double y=-r;y<=r;y+=1){const auto v=look(p.position[0]+x,p.position[1]+y,12,20);double land=-1e9;for(auto& [z,l]:v)if(l==mod::groundz::LandLayer)land=std::max(land,z);
             if(!v.empty()&&v[0].second!=mod::groundz::LandLayer&&land>-1e8&&v[0].first>land+.5){std::ostringstream t;t<<std::fixed<<std::setprecision(1)<<" | "<<p.position[0]+x<<" "<<p.position[1]+y<<" "<<v[0].first<<" layer "<<v[0].second<<" over "<<v[0].first-land;near.push_back({std::hypot(x,y),t.str()});}}
         std::sort(near.begin(),near.end());for(size_t i=0;i<near.size()&&i<12;++i)o<<near[i].second;}
+    else if(verb=="hurt"){wildHurt(float(num(1,.2)),"the lab",now);o<<"hurt "<<what;}
     else if(verb=="trace"){w.traceUntil=now+uint64_t(num(1,5000));o<<"trace "<<what;}
     else if(verb!="status"){note("WILD unknown line\n");return;}
     // What the game has now: his mover, the world, and the vehicle's own numbers.

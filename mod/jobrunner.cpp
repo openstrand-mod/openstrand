@@ -132,6 +132,7 @@ void Glue::knockedOut(uint64_t by){if(!runner_)return;jobs::Out o;runner_->knock
 void Glue::talked(const std::string& person,unsigned answer){if(!runner_)return;jobs::Out o;runner_->talked(person,answer,o);pending_.push_back(std::move(o));}
 void Glue::lead(const std::string& person,bool comes){if(!runner_)return;jobs::Out o;runner_->lead(person,comes,o);pending_.push_back(std::move(o));}
 void Glue::shove(uint64_t player){if(!runner_)return;jobs::Out o;runner_->shove(player,o);pending_.push_back(std::move(o));}
+void Glue::pain(uint16_t word){if(!runner_)return;jobs::Out o;runner_->pain(word,o);pending_.push_back(std::move(o));}
 void Glue::strand(uint16_t word){if(!runner_)return;jobs::Out o;runner_->strand(word,o);pending_.push_back(std::move(o));}
 void Glue::arrived(const std::string& person){if(!runner_)return;jobs::Out o;runner_->arrived(person,o);pending_.push_back(std::move(o));}
 void Glue::abandon(const std::string& why,uint64_t now){
@@ -145,6 +146,7 @@ void Glue::ended(jobs::Out& o,const std::string& why,uint64_t now){
     if(shots_.size()<64)shots_.insert(shots_.end(),o.shots.begin(),o.shots.end());
     back_|=o.back;if(picked_.size()<512)picked_.insert(picked_.end(),o.picks.begin(),o.picks.end());
     if(shoved_.size()<32)shoved_.insert(shoved_.end(),o.shoves.begin(),o.shoves.end());
+    if(pains_.size()<64)pains_.insert(pains_.end(),o.pains.begin(),o.pains.end());
     for(auto& x:o.strands)strands_[x.first]=x.second;
     if(catches_.size()<64)catches_.insert(catches_.end(),o.catches.begin(),o.catches.end());
     for(auto& e:o.send){mine(e);queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});if(!jobs::convoyOnly(e.kind)&&own_.size()<4096)own_.push_back({e,runner_->elapsed()});}
@@ -203,7 +205,7 @@ void Glue::queue(SignalOut s){
 #endif
     if(out_.size()<SendQueueMax)out_.push_back(s);else ++dropped_;}
 void Glue::remember(const jobs::TeamEvent& e){
-    using E=jobs::EventKind;if(e.kind==E::Out||e.kind==E::Shove||e.kind==E::Strand||e.kind==E::Caught)return;   // whoever was knocked out plays on; the others are over in a moment
+    using E=jobs::EventKind;if(e.kind==E::Out||e.kind==E::Shove||e.kind==E::Strand||e.kind==E::Caught||e.kind==E::Pain)return;   // whoever was knocked out plays on; the others are over in a moment
     auto same=[&](const jobs::TeamEvent& x){
         if(e.kind==E::AreaIn||e.kind==E::AreaOut)return (x.kind==E::AreaIn||x.kind==E::AreaOut)&&x.arg==e.arg;
         if(x.kind!=e.kind)return false;
@@ -262,6 +264,7 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
     if(shots_.size()<64)shots_.insert(shots_.end(),o.shots.begin(),o.shots.end());
     back_|=o.back;if(picked_.size()<512)picked_.insert(picked_.end(),o.picks.begin(),o.picks.end());
     if(shoved_.size()<32)shoved_.insert(shoved_.end(),o.shoves.begin(),o.shoves.end());
+    if(pains_.size()<64)pains_.insert(pains_.end(),o.pains.begin(),o.pains.end());
     for(auto& x:o.strands)strands_[x.first]=x.second;
     if(catches_.size()<64)catches_.insert(catches_.end(),o.catches.begin(),o.catches.end());
     for(auto& e:o.send){++eventsOut_;mine(e);remember(e);queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});

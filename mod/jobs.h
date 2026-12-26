@@ -192,8 +192,8 @@ inline bool standing(const std::string& asset){return buildkinds::find(asset)||s
 inline float standingRadius(const std::string& asset){if(const auto* b=buildkinds::find(asset))return b->radius;if(const auto* s=scenerykinds::find(asset))return s->radius();return 1;}
 struct Content { std::string catalogue,entry; };   // a story job's entry in the story catalogue
 // What everyone is and can do in this job: how far a whole leap goes (0 none), how many more in the air, gliding; how large they are, and whoever starts it (0: as the others), percent.
-// strand: how far one reaches that pulls them to where they look, or that they swing on; shove: how far they throw whoever stands before them; tied: all on one rope, so far from one to the next (tether.h); metres, 0 none.
-struct Powers { unsigned leap=0,again=0;bool glide=false;unsigned size=100,giant=0,strand=0,shove=0,tied=0;bool leaps() const {return leap||glide||strand;}bool sized() const {return size!=100||giant;}bool party() const {return strand||shove||tied;}bool none() const {return !leaps()&&!sized()&&!shove&&!tied;} };
+// strand: how far one reaches that pulls them to where they look, or that they swing on; shove: how far they throw whoever stands before them; tied: all on one rope, so far from one to the next (tether.h); metres, 0 none. pain: when one is hurt the others are, so many percent of it (pain.h).
+struct Powers { unsigned leap=0,again=0;bool glide=false;unsigned size=100,giant=0,strand=0,shove=0,tied=0,pain=0;bool leaps() const {return leap||glide||strand;}bool sized() const {return size!=100||giant;}bool party() const {return strand||shove||tied||pain;}bool none() const {return !leaps()&&!sized()&&!shove&&!tied&&!pain;} };
 // The tar of a job, which takes whoever it has for a moment. It comes `wait` seconds after the run began, in one of these ways:
 //  it rises: a level over the whole job, `from` metres over the start (less than 0: under it), then `rise` metres a minute as far as `to`; it has who is
 //    under it over his head;
@@ -332,14 +332,14 @@ Job storyJob(const StoryEntry&);
 // to the server.
 enum class EventKind : uint8_t { Started=1, Checkpoint=2, StageDone=3, Trigger=4, Delivered=5, ObjectiveDone=6, Breach=7,
                                  AreaIn=8, AreaOut=9, Finished=10, Failed=11, TrapLife=12, TrapCleared=13, TrapGone=14,
-                                 TrapDespawned=15, Points=16, Out=17, Raid=18, Talk=19, Pick=20, Lead=21, Arrived=22, Shove=23, Strand=24, Caught=25, Rolls=26, Brought=27 };   // Points: the sender's points so far. Out: he is knocked out; by whom (playerTag), 0 nobody. Raid: what he did with a crate (raid.h word). Talk: whom he has heard out (personIndex, 6 bits), and his answer (2 bits). Pick: which of eleven things he has taken (picks.h word)
-constexpr uint8_t EventKindLast=27;   // Brought: which of the job's crates he has brought to a place, eight of them at a time (broughtArg). Rolls: how far something is along its route that only goes on while somebody is with it (escort.h word), said by the first of those who are. Caught: he has caught somebody (playerTag); himself: he is one of those who catch. Shove: he shoves somebody (playerTag). Strand: where his strand holds now, or nowhere (shove.h strandWord). Nobody who joins later needs either. Lead: somebody who goes along with players (personIndex, 6 bits) comes with him from now on (bit 6), or waits; of somebody who was sent off (said to whoever joins later): how long they have been on their way, in twos of seconds (the high 9 bits). Arrived: a person has come to where the job wants them, or to the end of their way
+                                 TrapDespawned=15, Points=16, Out=17, Raid=18, Talk=19, Pick=20, Lead=21, Arrived=22, Shove=23, Strand=24, Caught=25, Rolls=26, Brought=27, Pain=28 };   // Points: the sender's points so far. Out: he is knocked out; by whom (playerTag), 0 nobody. Raid: what he did with a crate (raid.h word). Talk: whom he has heard out (personIndex, 6 bits), and his answer (2 bits). Pick: which of eleven things he has taken (picks.h word)
+constexpr uint8_t EventKindLast=28;   // Pain: so much of his blood he has lost (pain.h word); of this moment only. Brought: which of the job's crates he has brought to a place, eight of them at a time (broughtArg). Rolls: how far something is along its route that only goes on while somebody is with it (escort.h word), said by the first of those who are. Caught: he has caught somebody (playerTag); himself: he is one of those who catch. Shove: he shoves somebody (playerTag). Strand: where his strand holds now, or nowhere (shove.h strandWord). Nobody who joins later needs either. Lead: somebody who goes along with players (personIndex, 6 bits) comes with him from now on (bit 6), or waits; of somebody who was sent off (said to whoever joins later): how long they have been on their way, in twos of seconds (the high 9 bits). Arrived: a person has come to where the job wants them, or to the end of their way
 uint16_t playerTag(uint64_t player);   // a player's number in an event's argument: never 0
 inline bool trapSync(EventKind k){return k==EventKind::TrapLife||k==EventKind::TrapCleared||k==EventKind::TrapGone||k==EventKind::TrapDespawned;}
 const char* eventName(EventKind);   // as the report of a run names it; "" none
 // What only the others in the run need: never in its report. The server takes every other kind by its name and refuses a report that has anything else.
 #ifndef MUTANT_JOB_CONVOY_REPORTED
-inline bool convoyOnly(EventKind k){return trapSync(k)||k==EventKind::Shove||k==EventKind::Strand||k==EventKind::Caught||k==EventKind::Rolls;}
+inline bool convoyOnly(EventKind k){return trapSync(k)||k==EventKind::Shove||k==EventKind::Strand||k==EventKind::Caught||k==EventKind::Rolls||k==EventKind::Pain;}
 #else
 inline bool convoyOnly(EventKind k){return trapSync(k);}   // the mutant: a strand in a race costs its result
 #endif
@@ -460,7 +460,7 @@ constexpr unsigned StoryTrigger=0xffff;                 // a story start's Dispa
 struct TrapSync { unsigned trigger=0;int member=-1;float percent=100;bool despawn=false;EventKind cause=EventKind::TrapGone; };
 struct Raided { uint64_t who=0;raid::Said what; };   // somebody of this run did something with a crate
 struct Knock { uint64_t who=0,by=0; };   // somebody of this run is knocked out, and whoever hit him last (0 nobody)
-struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<TeamEvent> send;std::vector<TrapSync> traps;std::vector<unsigned> songs;std::vector<LightNow> lights;std::vector<Knock> knocks;std::vector<std::string> told;std::vector<Raided> raids;std::vector<std::string> shots;bool back=false;std::vector<picks::Took> picks;std::vector<uint64_t> shoves;std::vector<std::pair<uint64_t,uint16_t>> strands;std::vector<std::pair<uint64_t,uint64_t>> catches; };   // songs: what begins to play now in this game, 0 silence; shoves: who shoved him; strands: whose strand holds where now (shove.h); catches: who caught whom
+struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<TeamEvent> send;std::vector<TrapSync> traps;std::vector<unsigned> songs;std::vector<LightNow> lights;std::vector<Knock> knocks;std::vector<std::string> told;std::vector<Raided> raids;std::vector<std::string> shots;bool back=false;std::vector<picks::Took> picks;std::vector<uint64_t> shoves;std::vector<std::pair<uint64_t,uint16_t>> strands;std::vector<std::pair<uint64_t,uint64_t>> catches;std::vector<std::pair<uint64_t,uint16_t>> pains; };   // songs: what begins to play now in this game, 0 silence; shoves: who shoved him; strands: whose strand holds where now (shove.h); catches: who caught whom
 struct Breach { unsigned restriction=0;uint64_t ms=0;std::string why; };
 struct TrackPoint { uint64_t ms=0;Point at;bool vehicle=false,suspended=false,story=false,kept=false; };   // kept: never thinned out (either side of a gate)
 constexpr uint64_t TrackEveryMs=2000;constexpr size_t TrackPointsMax=1024;
@@ -481,6 +481,7 @@ public:
     const std::set<uint64_t>& players() const {return (racing(mode_)?field_:convoy_).members();}   // who is in this run, as far as this game knows
     void fall(const std::string& why,uint64_t ms,Out&);   // he is out of it: somebody or something had him
     void shove(uint64_t player,Out&);         // he shoves somebody who plays (shove.h); what comes of it is for their game to say
+    void pain(uint16_t word,Out&);            // so much of his blood he has lost (pain.h)
     void strand(uint16_t word,Out&);          // his strand holds there now (shove.h strandWord), or no longer
     bool comesBack(uint64_t player){auto& t=racing(mode_)?field_:convoy_;if(player==self_||!t.members().count(player))return false;t.forget(player);return true;}
     bool joinable() const;                    // others may still come in: a convoy or a points match under way, not full

@@ -5479,8 +5479,64 @@ Up and down the rope	Subir e descer pela corda
 tied: 0 for no rope, or 5 to 60 m	tied: 0 para nenhuma corda, ou 5 a 60 m
 everyone is on one rope, {#1} m from one to the next	todos ficam numa só corda, a {#1} m um do outro
 no rope between them	nenhuma corda entre eles
+Shared pain	Dor compartilhada
+Half of it	Metade
+All of it	Tudo
+When one of you is hurt, all of you are. It never kills anybody.	Quando alguém se fere, todos se ferem. Isso nunca mata ninguém.
+pain: 0 for none, or 10 to 100 percent	pain: 0 para nenhuma, ou 10 a 100 por cento
+when one is hurt, the others lose {#1} percent of that	quando alguém se fere, os outros perdem {#1} por cento disso
+everyone only feels their own pain	cada um sente só a própria dor
+{1} is hurt, and so are you.	{1} se feriu, e você também.
 One rope|Nobody is left behind	Uma corda|Ninguém fica para trás
 Together!	Juntos!
+Medicine	Remédios
+A porter sits beside a dead truck. MULEs have what was in it, and a doctor is waiting for it.	Alguém que faz entregas está ao lado de um caminhão parado. Os MULAs estão com a carga, e uma médica espera por ela.
+The missing porter	Alguém não voltou
+A light has been left on every night for somebody who did not come back. Go and look.	Toda noite uma luz fica acesa por alguém que não voltou. Vá procurar.
+Hold the shelter	Defenda o abrigo
+The MULEs have followed the one you brought home. Two shelters, one generator, and you.	Os MULAs seguiram a pessoa que você trouxe. Dois abrigos, um gerador e você.
+They are coming!	Eles estão vindo!
+You brought me home, and I have brought them here. They followed our tracks.	Você me trouxe para casa, e eu trouxe eles para cá. Seguiram o nosso rastro.
+They want what the doctor has. All of it, this time.	Querem o que a médica tem. Tudo, desta vez.
+We only have to stand until they have had enough. Take what lies there.	Só precisamos aguentar até eles cansarem. Pegue o que está ali.
+Is anybody hurt?	Alguém se feriu?
+I have patients in there who cannot be moved.	Tenho pacientes lá dentro que não podem ser removidos.
+So we are not moving either.	Então nós também não saímos daqui.
+I count more of them every time I look.	Cada vez que olho, conto mais deles.
+What they won't miss	O que não vai fazer falta
+Another camp has more than it can carry. That can be helped.	Outro acampamento tem mais do que consegue carregar. Dá para resolver.
+You there. New one.	Ei, você. Carne nova.
+So you want to run with us. Everybody says that.	Então você quer correr com a gente. Todo mundo diz isso.
+That camp over there took a load that should have been ours. Metal, ceramics, resin.	Aquele acampamento ali levou uma carga que devia ser nossa. Metal, cerâmica, resina.
+Bring it here, all of it. Then we will talk about your name.	Traga para cá, tudo. Depois falamos do seu nome.
+Through their camps	Pelos acampamentos deles
+Four crates on your back and three camps on the way. Whoever is in front has the right of way.	Quatro caixas nas costas e três acampamentos no caminho. Quem vai na frente tem a preferência.
+Straight through!	Direto pelo meio!
+You brought it all back. Nobody here thought you would.	Você trouxe tudo. Ninguém aqui acreditava.
+Now we see how you run. Straight on, right through all three of them.	Agora vamos ver como você corre. Reto, pelo meio dos três.
+Pushing is allowed. We are not Bridges.	Vale empurrar. Nós não somos a Bridges.
+This camp is ours	Este acampamento é nosso
+Somebody with guns wants the hill, and they do not take crates. They take everything.	Gente armada quer a colina, e não leva caixas. Leva tudo.
+You came. Good.	Você veio. Ótimo.
+Those are no porters, and no MULEs. Nobody knows what they are.	Aquilo não são entregadores, nem MULAs. Ninguém sabe o que são.
+They came out of the fog, and they shoot at everything that breathes.	Saíram da névoa e atiram em tudo que respira.
+You are one of us now. So this is your camp too. Hold it.	Agora você é um de nós. Então este acampamento também é seu. Segure-o.
+Somebody crosses here every night, right through the middle of them. Tonight you may come along.	Alguém atravessa aqui toda noite, bem no meio deles. Hoje você pode ir junto.
+What they left behind	O que eles deixaram
+A box, a valley full of the dead, and somebody on the other side who asks for no name.	Uma caixa, um vale cheio de mortos e alguém do outro lado que não pergunta nomes.
+Come closer. Quietly.	Chegue mais perto. Em silêncio.
+You have walked beside them, and you did not run. Few can say that.	Você andou ao lado deles e não correu. Poucos podem dizer isso.
+This belonged to one of those out there. Carry it across, to those who still remember.	Isto era de um daqueles lá fora. Leve para o outro lado, para quem ainda se lembra.
+If they take hold of you, do not fight the tar. It listens.	Se eles pegarem você, não lute contra o piche. Ele escuta.
+Over here.	Por aqui.
+So it came back after all.	Então voltou, afinal.
+Put it down there. They will be quiet tonight.	Ponha ali. Esta noite eles vão ficar quietos.
+The one from the deep	Aquilo que vem do fundo
+It has been under the tar longer than anybody has a name for it. Tonight it comes up.	Está sob o piche há mais tempo do que alguém lembra um nome para ele. Esta noite, sobe.
+Do you hear it?	Está ouvindo?
+I called, and something answered.	Eu chamei, e algo respondeu.
+It is old, and it is angry. It has forgotten the way down.	É velho e está furioso. Esqueceu o caminho de volta para baixo.
+Hurt it until it remembers. Then let it go.	Machuque até ele se lembrar. Depois, deixe-o ir.
 choose a piece of scenery first	escolha primeiro uma peça de cenário
 choose an enemy, a person or a piece of scenery first, then point at where it should go	escolha primeiro um inimigo, uma pessoa ou uma peça de cenário e aponte para onde deve ir
 it goes to that point and back: move it, or place more	vai até esse ponto e volta: mova-o ou coloque mais

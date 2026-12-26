@@ -5482,8 +5482,64 @@ Up and down the rope	沿绳上下
 tied: 0 for no rope, or 5 to 60 m	tied：0 表示没有绳子，或 5 到 60 米
 everyone is on one rope, {#1} m from one to the next	所有人系在同一条绳上，相邻两人相隔 {#1} 米
 no rope between them	他们之间没有绳子
+Shared pain	共同承受伤痛
+Half of it	一半
+All of it	全部
+When one of you is hurt, all of you are. It never kills anybody.	一人受伤，所有人都会受伤。但不会因此丧命。
+pain: 0 for none, or 10 to 100 percent	pain：0 表示没有，或 10 到 100（百分比）
+when one is hurt, the others lose {#1} percent of that	一人受伤时，其他人会损失其中的 {#1}%
+everyone only feels their own pain	每个人只感受自己的伤痛
+{1} is hurt, and so are you.	{1}受伤了，你也一样。
 One rope|Nobody is left behind	一条绳|不丢下任何人
 Together!	一起！
+Medicine	药品
+A porter sits beside a dead truck. MULEs have what was in it, and a doctor is waiting for it.	一名信使坐在抛锚的卡车旁。货物被米尔人抢走了，而医生正等着它。
+The missing porter	失踪的信使
+A light has been left on every night for somebody who did not come back. Go and look.	每晚都为一个没有回来的人留着灯。去找找看。
+Hold the shelter	守住避难所
+The MULEs have followed the one you brought home. Two shelters, one generator, and you.	米尔人跟着你带回来的人找来了。两个避难所，一台发电机，还有你。
+They are coming!	他们来了！
+You brought me home, and I have brought them here. They followed our tracks.	你带我回了家，我却把他们引来了。他们是跟着我们的脚印来的。
+They want what the doctor has. All of it, this time.	他们要医生手里的东西。这次是全部。
+We only have to stand until they have had enough. Take what lies there.	我们只要撑到他们受够为止。那边的东西你拿去用。
+Is anybody hurt?	有人受伤吗？
+I have patients in there who cannot be moved.	里面有不能移动的病人。
+So we are not moving either.	所以我们也不走。
+I count more of them every time I look.	每看一次，他们就又多几个。
+What they won't miss	他们不会在意的东西
+Another camp has more than it can carry. That can be helped.	另一个营地的东西多得搬不动。这好办。
+You there. New one.	喂，新来的。
+So you want to run with us. Everybody says that.	所以你想跟我们一起跑。谁都这么说。
+That camp over there took a load that should have been ours. Metal, ceramics, resin.	那边的营地抢走了本该归我们的货。金属、陶瓷、树脂。
+Bring it here, all of it. Then we will talk about your name.	全都带回来。然后我们再谈你的名字。
+Through their camps	穿过他们的营地
+Four crates on your back and three camps on the way. Whoever is in front has the right of way.	背上四个箱子，路上三个营地。谁在前面谁先走。
+Straight through!	直接穿过去！
+You brought it all back. Nobody here thought you would.	你全带回来了。这里没人想到你能做到。
+Now we see how you run. Straight on, right through all three of them.	现在看看你跑得怎么样。一直往前，三个营地全穿过去。
+Pushing is allowed. We are not Bridges.	可以推人。我们又不是布里吉斯。
+This camp is ours	这个营地是我们的
+Somebody with guns wants the hill, and they do not take crates. They take everything.	有一伙带枪的人想要这座山头，他们抢的不是箱子，是一切。
+You came. Good.	你来了。很好。
+Those are no porters, and no MULEs. Nobody knows what they are.	那些不是信使，也不是米尔人。没人知道他们是什么。
+They came out of the fog, and they shoot at everything that breathes.	他们从雾里来，见到活物就开枪。
+You are one of us now. So this is your camp too. Hold it.	你现在是我们的人了，所以这也是你的营地。守住它。
+Somebody crosses here every night, right through the middle of them. Tonight you may come along.	每晚都有人从它们中间穿过去。今晚你可以同行。
+What they left behind	他们留下的东西
+A box, a valley full of the dead, and somebody on the other side who asks for no name.	一个箱子，一座满是亡者的山谷，对面有个从不问名字的人。
+Come closer. Quietly.	靠近些。轻一点。
+You have walked beside them, and you did not run. Few can say that.	你走在它们身边，却没有逃跑。没几个人能这么说。
+This belonged to one of those out there. Carry it across, to those who still remember.	这曾属于外面那些亡者中的一个。把它带到对面，交给还记得的人。
+If they take hold of you, do not fight the tar. It listens.	要是被它们抓住，别和焦油对抗。它在听。
+Over here.	这边。
+So it came back after all.	它终究还是回来了。
+Put it down there. They will be quiet tonight.	放在那儿吧。今晚它们会安静的。
+The one from the deep	来自深处的东西
+It has been under the tar longer than anybody has a name for it. Tonight it comes up.	它在焦油之下太久了，久到没人叫得出它的名字。今晚它要上来了。
+Do you hear it?	你听见了吗？
+I called, and something answered.	我呼唤了，有什么东西回应了。
+It is old, and it is angry. It has forgotten the way down.	它很古老，也很愤怒。它忘了回去的路。
+Hurt it until it remembers. Then let it go.	让它痛，直到它想起来。然后放它走。
 choose a piece of scenery first	请先选择一件布景
 choose an enemy, a person or a piece of scenery first, then point at where it should go	请先选择一个敌人、一个人物或一件布景，然后指向它该去的地方
 it goes to that point and back: move it, or place more	它走到那个点再返回：移动它，或再放置更多

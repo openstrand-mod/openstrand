@@ -25,6 +25,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 ### New: on one rope
 
 - **Tied together**, in the rules of a job: everyone is on one rope. Whoever falls hangs from the others and climbs back up; whoever walks off is pulled back. If all of you fall, you all fall.
+- **Shared pain**, in the rules of a job too: when one of you is hurt, all of you are. It never kills anybody.
 - New ready job: **On one rope**, an obstacle course thirty metres up.
 
 ### New: a load of your own

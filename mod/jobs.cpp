@@ -419,7 +419,7 @@ int workOf(const Job& j){
     for(auto& t:j.triggers)for(auto& a:t.actions){if(a.kind==ActionKind::Catcher||a.kind==ActionKind::BossTrap||(a.kind==ActionKind::Light&&(a.light=="night"||a.light=="dark")))return 2;
         if(a.kind==ActionKind::Spawn)if(const auto* k=spawnkinds::find(a.spawn);k&&(k->family==spawnkinds::Family::Bt||(k->family==spawnkinds::Family::Boss&&k->boss)))return 2;}
     return 0;}
-unsigned formatOf(const Job& j){bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;bool crates=false;for(auto& s:j.stages)for(auto& o:s.objectives)crates|=o.crate!=0;for(auto& g:j.start.give)if(g.item!="resins")return Format;if(eachBrings(j)||j.calm||j.powers.tied||grows(j)||!j.faction.empty()||!j.after.empty())return Format;for(auto& o:j.objects)if(!o.talk.opens.empty())return Format;if(party(j))return FormatParty;for(auto& o:j.objects)if(o.size!=scenerykinds::SizeOwn)return FormatStory;return bases||shoots(j)||lights(j)||moving(j)||crates||peopleOf(j)||camerasOf(j)||picksOf(j)||signsOf(j)||j.falls||sendsBack(j)?FormatStory:wild(j)||gearOf(j)?FormatWild:FormatPlain;}
+unsigned formatOf(const Job& j){bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;bool crates=false;for(auto& s:j.stages)for(auto& o:s.objectives)crates|=o.crate!=0;for(auto& g:j.start.give)if(g.item!="resins")return Format;if(eachBrings(j)||j.calm||j.powers.tied||j.powers.pain||grows(j)||!j.faction.empty()||!j.after.empty())return Format;for(auto& o:j.objects)if(!o.talk.opens.empty())return Format;if(party(j))return FormatParty;for(auto& o:j.objects)if(o.size!=scenerykinds::SizeOwn)return FormatStory;return bases||shoots(j)||lights(j)||moving(j)||crates||peopleOf(j)||camerasOf(j)||picksOf(j)||signsOf(j)||j.falls||sendsBack(j)?FormatStory:wild(j)||gearOf(j)?FormatWild:FormatPlain;}
 Action crowded(const Action& given,unsigned players){
     const int more=given.options.number("crowd",0);if(given.kind!=ActionKind::Spawn||!more)return given;
     auto a=given;trapopts::put(a.options,"crowd","0");if(players<2)return a;
@@ -528,13 +528,14 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
             j.tar.rise=whole(t,"rise","tar",0,TarRiseMax,j.tar.ground||j.tar.spread?0:d.rise);j.tar.wait=whole(t,"wait","tar",0,TarWaitMax,d.wait);
             if(j.tar.spread&&(j.tar.rise||j.tar.ground))bad("tar.spread goes alone");
             if(!j.tar.spread&&!j.tar.rise&&!j.tar.ground)bad("tar: it rises, spreads, or the ground is tar");}
-        if(v.has("powers")&&!v.get("powers").isNull()){const V& m=v.get("powers");only(m,"powers",{"leap","again","glide","size","giant","strand","shove","tied"});
+        if(v.has("powers")&&!v.get("powers").isNull()){const V& m=v.get("powers");only(m,"powers",{"leap","again","glide","size","giant","strand","shove","tied","pain"});
             j.powers.leap=whole(m,"leap","powers",0,forcekinds::LeapMax,0);if(j.powers.leap&&j.powers.leap<forcekinds::LeapMin)bad("powers.leap is 0 or 10 to 1000");
             j.powers.again=whole(m,"again","powers",0,forcekinds::AgainMax,0);j.powers.glide=flag(m,"glide","powers",false);if(!j.powers.leap)j.powers.again=0;
             j.powers.size=whole(m,"size","powers",forcekinds::SizeMin,forcekinds::SizeMax,100);j.powers.giant=whole(m,"giant","powers",0,forcekinds::GiantMax,0);if(j.powers.giant&&j.powers.giant<forcekinds::GiantMin)bad("powers.giant is 0 or 150 to 800");
             j.powers.strand=whole(m,"strand","powers",0,forcekinds::StrandMax,0);if(j.powers.strand&&j.powers.strand<forcekinds::StrandMin)bad("powers.strand is 0 or 20 to 300");
             j.powers.shove=whole(m,"shove","powers",0,forcekinds::ShoveMax,0);if(j.powers.shove&&j.powers.shove<forcekinds::ShoveMin)bad("powers.shove is 0 or 3 to 100");
-            j.powers.tied=whole(m,"tied","powers",0,forcekinds::TiedMax,0);if(j.powers.tied&&j.powers.tied<forcekinds::TiedMin)bad("powers.tied is 0 or 5 to 60");}
+            j.powers.tied=whole(m,"tied","powers",0,forcekinds::TiedMax,0);if(j.powers.tied&&j.powers.tied<forcekinds::TiedMin)bad("powers.tied is 0 or 5 to 60");
+            j.powers.pain=whole(m,"pain","powers",0,forcekinds::PainMax,0);if(j.powers.pain&&j.powers.pain<forcekinds::PainMin)bad("powers.pain is 0 or 10 to 100");}
         if(v.has("modes")){
             const V& m=v.get("modes");if(!m.isArray()||m.items().empty()||m.items().size()>3)bad("modes must list coop, race or hostile");
             bool seen[4]={};for(auto& x:m.items()){int i=pick(x,"modes",ModeNames,1);if(seen[i])bad("modes: each once");seen[i]=true;}
@@ -983,7 +984,7 @@ std::string write(const Job& given,bool rules,bool id){
     if(!j.faction.empty())o+=",\"faction\":\""+j.faction+"\"";
     if(!j.after.empty())o+=",\"after\":\""+j.after+"\"";
     if(j.tar.on)o+=",\"tar\":{\"from\":"+std::to_string(j.tar.from)+",\"to\":"+std::to_string(j.tar.to)+",\"rise\":"+u(j.tar.rise)+",\"wait\":"+u(j.tar.wait)+(j.tar.ground?",\"ground\":true":"")+(j.tar.spread?",\"spread\":"+u(j.tar.spread):"")+"}";
-    if(!j.powers.none())o+=std::string(",\"powers\":{\"leap\":")+u(j.powers.leap)+",\"again\":"+u(j.powers.again)+",\"glide\":"+b(j.powers.glide)+(j.powers.size!=100?",\"size\":"+u(j.powers.size):"")+(j.powers.giant?",\"giant\":"+u(j.powers.giant):"")+(j.powers.strand?",\"strand\":"+u(j.powers.strand):"")+(j.powers.shove?",\"shove\":"+u(j.powers.shove):"")+(j.powers.tied?",\"tied\":"+u(j.powers.tied):"")+"}";
+    if(!j.powers.none())o+=std::string(",\"powers\":{\"leap\":")+u(j.powers.leap)+",\"again\":"+u(j.powers.again)+",\"glide\":"+b(j.powers.glide)+(j.powers.size!=100?",\"size\":"+u(j.powers.size):"")+(j.powers.giant?",\"giant\":"+u(j.powers.giant):"")+(j.powers.strand?",\"strand\":"+u(j.powers.strand):"")+(j.powers.shove?",\"shove\":"+u(j.powers.shove):"")+(j.powers.tied?",\"tied\":"+u(j.powers.tied):"")+(j.powers.pain?",\"pain\":"+u(j.powers.pain):"")+"}";
     o+="}";
     return o;
 }
@@ -1162,7 +1163,7 @@ std::optional<Job> decodePaste(const std::string& s,std::string* why){
 
 // ---- A convoy's merged state ------------------------------------------------------------------------------------------
 const char* eventName(EventKind k){
-    static const char* const n[]={"","started","checkpoint","stage","trigger","delivered","objective","breach","area_in","area_out","finished","failed","trap_life","trap_cleared","trap_gone","trap_despawned","points","out","raid","talk","pick","lead","arrived","shove","strand","caught","rolls","brought"};
+    static const char* const n[]={"","started","checkpoint","stage","trigger","delivered","objective","breach","area_in","area_out","finished","failed","trap_life","trap_cleared","trap_gone","trap_despawned","points","out","raid","talk","pick","lead","arrived","shove","strand","caught","rolls","brought","pain"};
     static_assert(sizeof n/sizeof*n==EventKindLast+1,"every kind has a name");
     const unsigned i=unsigned(k);return i<=EventKindLast?n[i]:"";
 }
@@ -1200,7 +1201,7 @@ bool Team::apply(const TeamEvent& e){
     case EventKind::Points:{auto& p=points_[e.player];p=std::max<unsigned>(p,e.arg);break;}
     case EventKind::Finished:finished_=true;out_.insert(e.player);break;
     case EventKind::Failed:out_.insert(e.player);break;
-    case EventKind::TrapLife:case EventKind::TrapCleared:case EventKind::TrapGone:case EventKind::TrapDespawned:case EventKind::Out:case EventKind::Raid:case EventKind::Pick:case EventKind::Lead:case EventKind::Arrived:case EventKind::Shove:case EventKind::Strand:case EventKind::Caught:case EventKind::Rolls:break;   // the runner acts on them (remote)
+    case EventKind::TrapLife:case EventKind::TrapCleared:case EventKind::TrapGone:case EventKind::TrapDespawned:case EventKind::Out:case EventKind::Raid:case EventKind::Pick:case EventKind::Lead:case EventKind::Arrived:case EventKind::Shove:case EventKind::Strand:case EventKind::Caught:case EventKind::Rolls:case EventKind::Pain:break;   // the runner acts on them (remote)
     case EventKind::Talk:talks_[e.arg&63u]|=1u|1u<<(e.arg>>6&3u);break;
     }
     return true;
@@ -1333,6 +1334,7 @@ void Runner::keep(const Sample& s,bool force){
     if(!track_.empty()&&track_.back().ms==s.ms)return;
     trackAt_=s.ms;track_.push_back({s.ms,s.at,s.vehicle,state_==State::Suspended,storyDone_});
 }
+void Runner::pain(uint16_t word,Out& out){if(state_==State::Running&&job_.powers.pain&&word)send(EventKind::Pain,word,out);}
 void Runner::shove(uint64_t player,Out& out){if(state_==State::Running&&job_.powers.shove&&player!=self_)send(EventKind::Shove,playerTag(player),out);}
 void Runner::strand(uint16_t word,Out& out){if(state_==State::Running)send(EventKind::Strand,word,out);}
 bool Runner::hold(uint64_t goMs,uint32_t team){
@@ -2154,8 +2156,9 @@ void Runner::remote(const TeamEvent& e,Out& out){
         if(!whom||(whom!=e.player&&chase_.catches(whom)&&chase_.kind()==chase::Kind::Spread))return;
         chase_.caught(e.player,whom,lastMs_);if(whom!=e.player&&state_==State::Running)out.catches.push_back({e.player,whom});
         return;}
-    if(e.kind==EventKind::Shove||e.kind==EventKind::Strand){   // of this moment only, and the same however they play
+    if(e.kind==EventKind::Shove||e.kind==EventKind::Strand||e.kind==EventKind::Pain){   // of this moment only, and the same however they play
         if(!(racing(mode_)?field_:convoy_).apply(e)||state_!=State::Running)return;
+        if(e.kind==EventKind::Pain){if(job_.powers.pain&&e.arg&&(!sides()||side(e.player)==side()))out.pains.push_back({e.player,e.arg});return;}   // in a match with sides his own side's only
         if(e.kind==EventKind::Strand)out.strands.push_back({e.player,e.arg});else if(job_.powers.shove&&e.arg==playerTag(self_))out.shoves.push_back(e.player);
         return;}
     if(racing(mode_)){   // a race: others' progress is only shown, but for the traps they send the others (games=rival)

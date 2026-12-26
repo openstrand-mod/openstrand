@@ -5479,8 +5479,64 @@ Up and down the rope	밧줄 오르내리기
 tied: 0 for no rope, or 5 to 60 m	tied: 0은 밧줄 없음, 또는 5~60 m
 everyone is on one rope, {#1} m from one to the next	모두가 한 밧줄에 묶임, 옆 사람까지 {#1} m
 no rope between them	밧줄 없음
+Shared pain	고통 나누기
+Half of it	절반
+All of it	전부
+When one of you is hurt, all of you are. It never kills anybody.	누군가 다치면 모두가 다칩니다. 이걸로 죽지는 않습니다.
+pain: 0 for none, or 10 to 100 percent	pain: 0은 없음, 또는 10~100퍼센트
+when one is hurt, the others lose {#1} percent of that	누군가 다치면 나머지는 그 {#1}퍼센트를 잃음
+everyone only feels their own pain	각자 자기 고통만 느낌
+{1} is hurt, and so are you.	{1} 님이 다쳤고, 당신도 다쳤습니다.
 One rope|Nobody is left behind	밧줄 하나|아무도 두고 가지 않는다
 Together!	함께!
+Medicine	약
+A porter sits beside a dead truck. MULEs have what was in it, and a doctor is waiting for it.	멈춘 트럭 옆에 배달부가 앉아 있습니다. 짐은 뮬이 가져갔고, 의사가 그것을 기다립니다.
+The missing porter	돌아오지 않은 배달부
+A light has been left on every night for somebody who did not come back. Go and look.	돌아오지 않은 누군가를 위해 매일 밤 불이 켜져 있습니다. 가서 찾아보세요.
+Hold the shelter	대피소를 지켜라
+The MULEs have followed the one you brought home. Two shelters, one generator, and you.	뮬이 당신이 데려온 사람을 따라왔습니다. 대피소 둘, 발전기 하나, 그리고 당신.
+They are coming!	그들이 온다!
+You brought me home, and I have brought them here. They followed our tracks.	당신은 나를 집에 데려다줬는데, 나는 그들을 여기로 데려왔어요. 우리 발자국을 따라왔어요.
+They want what the doctor has. All of it, this time.	의사가 가진 걸 노려요. 이번엔 전부를.
+We only have to stand until they have had enough. Take what lies there.	그들이 질릴 때까지만 버티면 돼요. 거기 있는 걸 가져가요.
+Is anybody hurt?	다친 사람 있나요?
+I have patients in there who cannot be moved.	안에 옮길 수 없는 환자들이 있어요.
+So we are not moving either.	그러니 우리도 안 움직여요.
+I count more of them every time I look.	볼 때마다 더 많아져요.
+What they won't miss	없어져도 모를 것
+Another camp has more than it can carry. That can be helped.	다른 캠프에 나르지 못할 만큼 많답니다. 도와주면 되죠.
+You there. New one.	거기, 신입.
+So you want to run with us. Everybody says that.	우리랑 뛰고 싶다고. 다들 그렇게 말하지.
+That camp over there took a load that should have been ours. Metal, ceramics, resin.	저쪽 캠프가 우리 것이 될 짐을 채 갔어. 금속, 세라믹, 레진.
+Bring it here, all of it. Then we will talk about your name.	전부 여기로 가져와. 이름 얘기는 그다음이야.
+Through their camps	그들의 캠프를 뚫고
+Four crates on your back and three camps on the way. Whoever is in front has the right of way.	등에는 상자 네 개, 길에는 캠프 셋. 앞선 사람이 우선입니다.
+Straight through!	곧장 뚫어!
+You brought it all back. Nobody here thought you would.	전부 가져왔군. 여기선 아무도 못 할 줄 알았어.
+Now we see how you run. Straight on, right through all three of them.	이제 네가 뛰는 걸 보자. 곧장, 셋 다 뚫고.
+Pushing is allowed. We are not Bridges.	밀쳐도 돼. 우린 브리지스가 아니야.
+This camp is ours	이 캠프는 우리 것
+Somebody with guns wants the hill, and they do not take crates. They take everything.	총을 든 자들이 이 언덕을 노립니다. 상자가 아니라 전부를 빼앗습니다.
+You came. Good.	왔군. 좋아.
+Those are no porters, and no MULEs. Nobody knows what they are.	저건 배달부도 뮬도 아니야. 정체를 아무도 몰라.
+They came out of the fog, and they shoot at everything that breathes.	안개 속에서 나와 숨 쉬는 모든 것에 총을 쏴.
+You are one of us now. So this is your camp too. Hold it.	넌 이제 우리 편이야. 그러니 여긴 네 캠프이기도 해. 지켜.
+Somebody crosses here every night, right through the middle of them. Tonight you may come along.	매일 밤 누군가 그들 한가운데를 건넙니다. 오늘 밤은 함께 가도 됩니다.
+What they left behind	그들이 남긴 것
+A box, a valley full of the dead, and somebody on the other side who asks for no name.	상자 하나, 망자로 가득한 골짜기, 그리고 이름을 묻지 않는 건너편의 누군가.
+Come closer. Quietly.	가까이 와요. 조용히.
+You have walked beside them, and you did not run. Few can say that.	당신은 그들 곁을 걸었고 도망치지 않았어요. 그런 사람은 드물죠.
+This belonged to one of those out there. Carry it across, to those who still remember.	이건 저 밖에 있는 누군가의 것이었어요. 아직 기억하는 이들에게 건네주세요.
+If they take hold of you, do not fight the tar. It listens.	그들에게 붙잡히면 타르와 싸우지 마세요. 타르는 듣고 있어요.
+Over here.	이쪽이에요.
+So it came back after all.	결국 돌아왔군요.
+Put it down there. They will be quiet tonight.	거기 내려놔요. 오늘 밤은 그들도 조용할 거예요.
+The one from the deep	깊은 곳에서 온 것
+It has been under the tar longer than anybody has a name for it. Tonight it comes up.	아무도 이름을 모를 만큼 오래 타르 아래에 있었습니다. 오늘 밤 그것이 올라옵니다.
+Do you hear it?	들리나요?
+I called, and something answered.	내가 불렀고, 무언가가 답했어요.
+It is old, and it is angry. It has forgotten the way down.	그것은 오래됐고, 화가 나 있어요. 내려가는 길을 잊었어요.
+Hurt it until it remembers. Then let it go.	기억해 낼 때까지 아프게 하세요. 그런 다음 보내 주세요.
 choose a piece of scenery first	먼저 구조물을 고르세요
 choose an enemy, a person or a piece of scenery first, then point at where it should go	먼저 적, 사람, 구조물 중 하나를 고른 다음 갈 곳을 가리키세요
 it goes to that point and back: move it, or place more	그 지점까지 갔다가 돌아와요. 지점을 옮기거나 더 놓으세요
