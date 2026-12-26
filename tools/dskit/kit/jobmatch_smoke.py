@@ -1406,7 +1406,7 @@ def crews():
     check('both_have_the_mark', bool(until(lambda: [x.get('crew') for x in view(0)['porters']['here']] == ['NGH', 'NGH'], 30, 2))); goto(0, -6, 0, .6, 90); goto(1, 0, 1, .6, 90); time.sleep(50); live.pictures('crews-tag')
     m = len(log(1)); ds(1, 'cmd', 'puppet.job', 'find', 'press'); ds(1, 'cmd', 'puppet.job', 'find', 'type', task); time.sleep(1); key(1, 'enter'); live.require('crew_fetched', told(1, m, r'^JOB state loaded -> ready', 40)); ds(1, 'cmd', 'puppet.job', 'go')
     live.require('crew_begun', told(1, m, r'^JOB state held -> running', 40)); goto(1, 40, 0); live.require('crew_done', told(1, m, r'^JOB state running -> finished', 40)); check('counts_for_the_crew', bool(until(lambda: view(0)['crews']['mine']['points'] == 10, 20, 2)))
-    shelf(0, 'Crews'); report['crew_card'] = state(0); live.pictures('crews-points'); key(0, 'back'); m = len(log(1)); shelf(1, 'Crews'); key(1, 'more'); time.sleep(.5); key(1, 'enter'); check('left_it', told(1, m, r'^FINDER crew: 200') and bool(until(lambda: len(view(0)['crews']['mine']['members']) == 1, 10, 1)))
+    shelf(0, 'Crews'); report['crew_card'] = state(0); live.pictures('crews-points'); key(0, 'back'); until(lambda: 'F11: ' not in state(1), 90, 3); m = len(log(1)); shelf(1, 'Crews'); key(1, 'more'); time.sleep(.5); key(1, 'enter'); check('left_it', told(1, m, r'^FINDER crew: 200') and bool(until(lambda: len(view(0)['crews']['mine']['members']) == 1, 10, 1)))
     if state(1).startswith('open'): key(1, 'back')
 
 
@@ -1416,14 +1416,16 @@ def passers():
         out = []
         for x in xs: k = len(log(s)); ds(s, 'cmd', 'puppet.cargo', 'groundz', f'{X + x:g}', f'{Y + y:g}'); z = until(lambda: re.findall(r'^GROUNDZ \S+ \S+ (-?[\d.]+)', log(s)[k:], re.M), 5); out.append([X + x, float(z[-1]) if z else Z, Y + y])
         return out
+    ways = lambda: {w['id']: w['points'] for w in live.http('GET', f'/coop/walks?x={X:g}&z={Y:g}&region=0')['walks']}
+    def there(p): return next((k for k, w in ways().items() if min(math.dist(w[0][::2], q[::2]) for q in (p[0], p[-1])) < 2), None)   # the one that is kept, also from an earlier run
+    def level(s, xs, sides):   # no cliff in it: somebody has to be able to walk it
+        return min((path(s, xs, y) for y in sides), key=lambda p: max(abs(a[1] - b[1]) for a, b in zip(p, p[1:])))
     # Another path further off, at whose ends somebody can wait for a parcel.
-    second = None
-    for y in (24, -40, 90):
-        goto(1, -340, y, 40); time.sleep(8); sent = live.http('POST', '/coop/walk-put', dict(region=0, points=path(1, range(-420, -259, 10), y)), TOKENS[1], 'X-Coop-Job-Token'); report.setdefault('second_way', []).append(sent)
-        if sent.get('kept'): second = True; break
-    check('second_path', bool(second)); way = path(0, range(-120, 37, 12), 24); report['passers_way'] = way
-    sent = live.http('POST', '/coop/walk-put', dict(region=0, points=way), TOKENS[0], 'X-Coop-Job-Token'); live.require('path_kept', bool(sent.get('kept')))
-    live.require('path_known_in_both', bool(both(r'^PASSERS [1-9]\d* paths near him', 150, [0, 0]))); who = 'w2/p' if second else 'w1/p'; goto(0, -20, 0, .6); goto(1, 20, 0, .6)
+    goto(1, -340, 0, 40); time.sleep(8); far = level(1, range(-420, -259, 10), (24, -40, 90, 0)); report['second_way'] = far
+    live.http('POST', '/coop/walk-put', dict(region=0, points=far), TOKENS[1], 'X-Coop-Job-Token'); check('second_path', bool(there(far)))
+    way = level(0, range(-120, 37, 12), (-23, -10, 0, 12, -36)); report['passers_way'] = way
+    live.http('POST', '/coop/walk-put', dict(region=0, points=way), TOKENS[0], 'X-Coop-Job-Token'); live.require('path_kept', bool(there(way))); who = there(way) + '/p'
+    live.require('path_known_in_both', bool(both(r'^PASSERS [1-9]\d* paths near him', 150, [0, 0]))); goto(0, -20, 0, .6); goto(1, 20, 0, .6)
     live.require('somebody_walks_in_both', bool(until(lambda: all(folk(s, who) and folk(s, who)[3] for s in (0, 1)), 40, 2))); seen = []
     for _ in range(8): a, b = folk(0, who), folk(1, who); seen.append((a[:3], b[:3], round(math.hypot(a[0] - b[0], a[1] - b[1]), 2))); time.sleep(4)
     report['passers_seen'] = seen; check('at_the_same_place', max(x[2] for x in seen) < 3.5); check('they_walk', math.dist(seen[0][0][:2], seen[-1][0][:2]) > 8 or math.dist(seen[2][0][:2], seen[5][0][:2]) > 8)
@@ -1444,7 +1446,7 @@ def passers():
     took = until(lambda: re.search(r'^FAVOUR from (\S+) to (\S+), (\d+) m', log(1)[m[1]:], re.M), 10); check('takes_it_along', bool(took))
     if took:
         check('it_begins', bool(until(lambda: re.search(r'^JOB state held -> running', log(1)[m[1]:], re.M), 40))); time.sleep(8); live.pictures('passers-parcel')
-        ways = {w['id']: w['points'] for w in live.http('GET', f'/coop/walks?x={X:g}&z={Y:g}&region=0')['walks']}; to = took.group(2); report['favour'] = took.group(0); end = ways[to[:-1]][0 if to[-1] == 'a' else -1]
+        to = took.group(2); report['favour'] = took.group(0); end = ways()[to[:-1]][0 if to[-1] == 'a' else -1]
         stand(1, end[0] - X, end[2] - Y - 4); time.sleep(10); live.pictures('passers-waits'); ds(1, 'pad', 'key J 150', 'wait 2400', 'key ENTER 120', 'wait 2400', 'key ENTER 120', 'wait 1500'); over(1); live.pictures('passers-thanks')
         check('brought', bool(until(lambda: re.search(r'^FAVOUR done', log(1)[m[1]:], re.M), 20))); check('server_counts_it', bool(until(lambda: re.search(r'^FAVOUR server: 200', log(1)[m[1]:], re.M), 10))); report['favour_lines'] = re.findall(r'^(?:FAVOUR|JOB (?!posted|digest)).*$', log(1)[m[1]:], re.M)[-30:]; ds(1, 'cmd', 'puppet.job', 'unload')
     # His own way.
