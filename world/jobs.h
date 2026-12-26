@@ -69,6 +69,7 @@ public:
     // Runs under way that take others (their members say so every ten seconds), told in the list as `running` until RunningSeconds after the last.
     static constexpr int64_t RunningSeconds=25;
     void running(uint64_t relayId,const std::string& name,uint32_t digest,uint8_t mode,uint32_t team,int64_t now);
+    void ranOut(uint64_t relayId,uint32_t digest,uint32_t team);   // over for him; with the last one the run leaves the list at once
     // The rule job_events: now and then the server asks by itself, for EventSeconds, for the job that waited longest for it (then the most
     // liked). Only with two players or more, and never while a player asks or for a match in which players may be shoved. The name of what
     // it asked for now, "" none. Called every few seconds.

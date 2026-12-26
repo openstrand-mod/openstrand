@@ -934,6 +934,7 @@ static void runUnderWay(){
         CHECK(a.client->signal(bc::SignalKind::JobJoin,7,bc::jobTarget(0,2,bc::JobStateNone,0),{0,0,0},a.clock(s.now)));s.step(1000);const auto n=f.client->takeSignals();CHECK(n.size()==1&&bc::jobArg(n[0].target)==0&&gone==std::vector<uint64_t>{107});}
     for(const bool open:{true,false}){
         RelayConfig c;std::vector<std::string> told;c.askEveryone=[open]{return open;};c.running=[&](uint64_t id,const std::string& name,uint32_t digest,uint8_t mode,uint32_t team){told.push_back(std::to_string(id)+name+std::to_string(digest)+"/"+std::to_string(mode)+"/"+std::to_string(team));};
+        std::vector<std::string> out;c.ranOut=[&](uint64_t id,uint32_t digest,uint32_t team){out.push_back(std::to_string(id)+"/"+std::to_string(digest)+"/"+std::to_string(team));};
         Sim s(c);auto& a=s.add(1,"Ann",{0,0,0});auto& f=s.add(3,"Fay",{9000,0,0});auto& x=s.add(4,"Xi",{9000,0,20});s.run(1500);
         CHECK(a.client->signal(bc::SignalKind::JobJoin,7,bc::jobTarget(77,2,bc::JobStateHeld,0),{0,0,0},a.clock(s.now)));s.step(1000);CHECK(told.empty());
         CHECK(a.client->signal(bc::SignalKind::JobJoin,7,bc::jobTarget(77,2,bc::JobStateRunning,0),{0,0,0},a.clock(s.now)));s.step(1000);CHECK(told==(open?std::vector<std::string>{"1Ann7/2/77"}:std::vector<std::string>{}));
@@ -942,7 +943,10 @@ static void runUnderWay(){
         CHECK(a.client->takeSignals().size()==size_t(open));                                     // Ann hears that he comes
         CHECK(a.client->signal(bc::SignalKind::JobEvent,7,bc::jobTarget(77,16,5,3),{0,0,0},a.clock(s.now)));s.step(1000);CHECK(f.client->takeSignals().size()==size_t(open));
         CHECK(f.client->signal(bc::SignalKind::JobEvent,7,bc::jobTarget(77,1,0,1),{9000,0,0},f.clock(s.now)));s.step(1000);CHECK(a.client->takeSignals().size()==size_t(open));
-        bool stranger=false;for(auto& k:x.client->takeSignals())stranger|=k.source==1;CHECK(!stranger);}
+        bool stranger=false;for(auto& k:x.client->takeSignals())stranger|=k.source==1;CHECK(!stranger);
+        // Through with it: the list hears that at once, once, and not from one who was not in it.
+        CHECK(out.empty()&&x.client->signal(bc::SignalKind::JobLeave,7,bc::jobTarget(77,3,0,0),{9000,0,20},x.clock(s.now)));s.step(1000);CHECK(out.empty());
+        for(int i=0;i<2;++i){CHECK(a.client->signal(bc::SignalKind::JobLeave,7,bc::jobTarget(77,3,0,0),{0,0,0},a.clock(s.now)));s.step(1000);}CHECK(out==std::vector<std::string>{"1/7/77"});}
 }
 static void jobRelay(){
     Sim s;

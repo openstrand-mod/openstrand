@@ -11,6 +11,7 @@ mod::finder::Run Runtime::finderRun(uint64_t now) const {
     mod::finder::Run r;const auto* run=jobGlue?jobGlue->runner():nullptr;if(!run)return r;
     using S=mod::jobs::State;using Is=mod::finder::Run::Is;const auto st=run->state();const auto& j=run->job();r.name=j.name;r.digest=mod::jobs::digest32(run->digest());r.min=run->mode()==mod::jobs::Mode::Coop?j.teamMin:1;
     r.is=st==S::Loaded?Is::Loaded:st==S::Ready?Is::Ready:st==S::Held?Is::Starting:st==S::Running||st==S::Suspended?Is::Running:Is::Over;
+    if(st==S::Finished||st==S::Failed)r.team=run->team();
     const auto& at=cache.local.position;r.metres=j.start.anywhere?0:mod::route::ground(mod::jobs::Point{at[0],at[1],at[2]},j.start.at);
     r.reachable=!j.start.region||!gameArea||j.start.region==gameArea;r.here=jobGlue->here(now);r.coming=jobGlue->coming(now);
     if(cache.local.flags&(ds::Vehicle|ds::Passenger))r.why="Get off your vehicle first.";

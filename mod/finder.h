@@ -20,7 +20,7 @@ constexpr uint64_t AskMs=45000,HelloMs=15000,SayMs=6000,AfterMs=40000;   // how 
 inline std::string linkOf(const std::string& id,const std::string& name={}){const auto n=unicode::slug(name);return "https://openstrand-mod.github.io/openstrand/join/#job="+id+(n.empty()?"":"/"+n);}   // as the launcher's jobLinkOf; the name is for who reads the link
 constexpr double GoMetres=60;                              // farther from the start than this the key takes him there
 // The job loaded in this game, as the key needs it.
-struct Run { enum class Is : uint8_t { None,Loaded,Ready,Starting,Running,Over } is=Is::None;std::string name,why;double metres=0;unsigned here=0,coming=0,min=1;bool reachable=true;uint32_t digest=0; };   // why: he cannot go there now
+struct Run { enum class Is : uint8_t { None,Loaded,Ready,Starting,Running,Over } is=Is::None;std::string name,why;double metres=0;unsigned here=0,coming=0,min=1;bool reachable=true;uint32_t digest=0,team=0; };   // why: he cannot go there now; team: the convoy of a run that is over for him, 0 when he dropped it (he may come back)
 struct Act { std::string line,say;bool go=false,back=false,refresh=false;std::string build,along;uint64_t visit=0,quiet=0;std::string name,report; };   // line: for puppet.job; go: to the loaded job's start; back: where he came from; build: open this job in the Strandbox; visit: to this player; along: build along with those who build this one; quiet: turn this player (name) silent or not; report: to send to the host (api::Report)
 enum class Key : uint8_t { Up,Down,Left,Right,Enter,Back,PageUp,PageDown,Erase,More };   // More: what else there is to do about the card: silence a player, report him or a job
 class Finder {
@@ -48,7 +48,7 @@ public:
     void builder(std::string keyName){build_=std::move(keyName);}                 // the key that builds a job here, "" none: told after the finder's own
     void hello(uint64_t now){if(!firstAt_)firstAt_=now;}                           // in the world for the first time: the key is shown for a while
     void movedFrom(bool yes){canGoBack_=yes;}
-    void saw(const Run& r,uint64_t now){if(r.is!=Run::Is::Over)overAt_=0;else if(!overAt_)overAt_=now;}   // every tick: when a run ended
+    void saw(const Run&,uint64_t now);                                             // every tick: when a run ended; he is not asked back into that one
     void say(const std::string& t,uint64_t now,bool good=false){say_=t;good_=good;sayUntil_=now+SayMs;}   // good: it went well, not a warning
     overlay::Catalogue catalogue(const Run&,unsigned region,uint64_t now) const;
     overlay::Hint hint(const Run&,uint64_t now) const;                             // on: false when there is nothing to tell
@@ -68,7 +68,7 @@ private:
     Act load(const jobclient::Listed&,const std::string& mode);
     uint64_t self_;std::string key_;std::vector<jobclient::Listed> jobs_;std::vector<jobclient::Building> rooms_;std::vector<travel::Here> here_;std::optional<jobclient::Week> week_;std::map<uint64_t,Want> wants_;std::map<std::string,std::string> mode_;
     std::pair<std::string,std::string> last_;std::set<std::string> liked_;std::map<std::string,std::shared_ptr<const overlay::Plan>> plans_;std::optional<std::pair<uint32_t,uint64_t>> join_;std::string peeked_;uint64_t peekedAt_=0;   // the job he loaded last here (id, mode); those he has liked
-    bool shown_=false,canGoBack_=false;size_t shelf_=0,card_=0;std::string search_,link_,say_,build_;std::set<uint64_t> quiet_;std::optional<About> about_;bool pad_=false,good_=false;std::function<std::string(const std::string&)> words_;uint64_t overAt_=0,sayUntil_=0,openedAt_=0,firstAt_=0,readAt_=0;bool goWhenLoaded_=false;
+    bool shown_=false,canGoBack_=false;size_t shelf_=0,card_=0;std::string search_,link_,say_,build_;std::set<uint64_t> quiet_;std::optional<About> about_;bool pad_=false,good_=false;std::function<std::string(const std::string&)> words_;uint64_t overAt_=0,sayUntil_=0,openedAt_=0,firstAt_=0,readAt_=0;bool goWhenLoaded_=false;std::set<uint32_t> done_;   // done_: the convoys whose run is over for him
 public:
     // The run under way he chose to join: its convoy and when it began, once he stands at the start.
     std::optional<std::pair<uint32_t,uint64_t>> takeJoin(){auto j=join_;join_.reset();return j;}
