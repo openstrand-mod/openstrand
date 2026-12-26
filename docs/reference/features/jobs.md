@@ -198,7 +198,7 @@ actions, run in order). Conditions:
 | `stage` | a stage starts or ends |
 | `after` | seconds since the start or since the stage began; with `once: false` again every `every` seconds |
 | `down`, `caught` | a runner is down or caught by BTs |
-| `cases_below` | carried cases fall below N (phase 1); `damage_above` N % (phase 2) |
+| `cases_below` | a runner who carried N cases or more carries fewer now (whoever never had so many has lost nothing) (phase 1); `damage_above` N % (phase 2) |
 
 `pick: true`: of what the trigger places only one comes, chosen anew each time the job is played. Whoever sets it off picks, and the others are told with the event (its argument's bits above the trigger's index).
 Only with `once`, and with two things to place or more.

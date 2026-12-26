@@ -368,6 +368,13 @@ static void triggerShapes(){
     {Job k=must(replaceOnce(example(),"\"who\":\"first\",\"once\":true","\"who\":\"first\",\"once\":false,\"every\":10"));
      Walk w(k);w.at(0,0);w.to(20,0);w.to(150,0);w.to(120,0);w.to(150,0);CHECK(w.posted(ActionKind::Rain)==1);
      w.to(120,0);for(int i=0;i<100;++i)w.at(120,0);w.to(150,0);CHECK(w.posted(ActionKind::Rain)==2);}
+    // Cargo that was lost: not while he never had so many, once he has fewer than before, and with `every` each time again.
+    for(const bool again:{false,true}){
+        Job k=must(replaceOnce(example(),"\"when\":{\"enter\":\"a2\"}",std::string("\"when\":{\"cases_below\":2}")+(again?",\"once\":false,\"every\":10":"")));
+        Walk w(k);double x=0;auto with=[&](std::optional<unsigned> cases,int steps=5){for(int i=0;i<steps;++i){Sample q;q.ms=w.ms+=100;q.at={x,10,0};q.cases=cases;q.vitals=Vitals::Ok;q.flagsKnown=true;w.r.feed(q,w.out);}return w.posted(ActionKind::Marker);};
+        with(0);for(;x<20;x+=.6)with(0,1);CHECK(w.r.state()==State::Running&&with(0)==0&&with(1)==0&&with(2)==0&&with(std::nullopt)==0);
+        CHECK(with(1)==1&&with(2)==1);with(2,110);CHECK(with(0)==(again?2u:1u));
+    }
     // A clock that repeats: 1 s after the start and every 10 s from then on; `once` it comes a single time.
     for(const bool again:{true,false}){
         Job k=must(std::string(R"({"format":1,"name":"Clock","modes":["race"],"start":{"at":[0,10,0],"radius":10,"countdown":false},"checkpoints":[{"id":"c1","at":[0,10,500],"radius":5}],"stages":[{"id":"s1","objectives":[{"reach":["c1"]}]}],"triggers":[{"id":"t1","when":{"after":1},)")+(again?"\"once\":false,\"every\":10,":"")+R"("do":[{"message":"Again."}]}]})");

@@ -484,7 +484,7 @@ A new trap or trigger fires once, for the first runner who sets it off (change t
 | Caught by BTs | None |
 | Trap cleared | The trigger's number of a spawn trap (0: the last spawn trap): every group of it beaten, its waves and respawns too |
 | Stage starts, Stage ends | The stage's number (0: the last stage) |
-| Cases below | The number in the seconds picker (1 to 40): the runner carries fewer cases |
+| Cases below | The number in the seconds picker (1 to 40): a runner who had that many cases carries fewer now |
 
 **Traps** (page Traps), placed where your porter stands or at a chosen checkpoint:
 

@@ -1856,7 +1856,11 @@ void Runner::triggers(const Sample& s,Out& out){
         case WhenKind::After:now=s.ms>=(w.sinceStage?stageMs_:startMs_)+uint64_t(w.seconds)*1000;break;
         case WhenKind::Down:now=s.vitals==Vitals::Down||s.vitals==Vitals::Dead;break;
         case WhenKind::Caught:now=s.vitals==Vitals::Caught;break;
+#ifndef MUTANT_JOB_LOST_UNHAD
+        case WhenKind::CasesBelow:if(s.cases&&*s.cases>=w.cases)everIn_[t]=true;now=s.cases&&everIn_[t]&&*s.cases<w.cases;break;   // he had so many: whoever never did has lost nothing (it came as the run began)
+#else
         case WhenKind::CasesBelow:now=s.cases&&*s.cases<w.cases;break;
+#endif
         case WhenKind::Cleared:now=isBeaten(w);break;
         case WhenKind::Talk:for(auto& x:talkNow_)now|=int(x.first)==personIndex(job_,w.ref)&&(!w.answer||x.second==w.answer);break;
         case WhenKind::Picked:for(auto i:pickNow_)now|=int(i)==pickIndex(job_,w.ref);break;
