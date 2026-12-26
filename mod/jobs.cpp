@@ -365,6 +365,13 @@ bool getsThere(const Job& j,const Object& o,const std::string& to){
     l.insert(l.begin(),o.spawn.at);
     for(size_t i=1;i<l.size();++i){const double x=l[i].x-l[i-1].x,z=l[i].z-l[i-1].z,n=x*x+z*z,k=n>0?std::clamp(((at.x-l[i-1].x)*x+(at.z-l[i-1].z)*z)/n,0.,1.):0;if(std::hypot(l[i-1].x+x*k-at.x,l[i-1].z+z*k-at.z)<=double(radius))return true;}
     return false;}
+std::string callName(const Checkpoint& c,size_t index){
+#ifndef MUTANT_JOB_CP_NAME
+    const bool numbered=c.name.size()>3&&c.name.rfind("CP ",0)==0&&c.name.find_first_not_of("0123456789",3)==std::string::npos;
+#else
+    const bool numbered=false;
+#endif
+    return c.name.empty()||numbered?"Checkpoint "+std::to_string(index+1):c.name;}
 std::string callName(const Object& o){if(!o.name.empty())return o.name;const auto k=personkinds::key(o.person);const auto* b=characters::findByKey(k.c_str());std::string n=b?b->label:k;const auto at=n.find(" (");return at==std::string::npos?n:n.substr(0,at);}
 bool sendsBack(const Job& j){for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==ActionKind::Back)return true;return false;}
 unsigned signsOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.sign.text.empty();return n;}
@@ -1777,7 +1784,7 @@ void Runner::scorePoints(const Sample& s,Out& out){
     for(unsigned c=0;c<job_.checkpoints.size();++c){if(!up||pointsCp_.count(c)||!reaches(c,s))continue;
         pointsCp_.insert(c);lastCp_=int(c);if(mode_==Mode::Coop&&convoy_.reachedAny(c))continue;
         if(!convoy_.reached(c,self_))send(EventKind::Checkpoint,uint16_t(c),out);
-        points_+=PointsCheckpoint;out.notes.push_back({(job_.checkpoints[c].name.empty()?job_.checkpoints[c].id:job_.checkpoints[c].name)+": +"+std::to_string(PointsCheckpoint)+" points.",false});}
+        points_+=PointsCheckpoint;out.notes.push_back({callName(job_.checkpoints[c],c)+": +"+std::to_string(PointsCheckpoint)+" points.",false});}
     for(auto t:beaten_)if(pointsTrap_.insert(t).second){
         if(mode_==Mode::Coop){const auto f=convoy_.fired(t);if(f&&f->second!=self_)continue;}
         const unsigned n=beatenWorth(job_.triggers[t]);points_+=n;out.notes.push_back({std::string(n==PointsBoss?"Boss":"Enemies")+" beaten: +"+std::to_string(n)+" points.",false});}
@@ -1806,7 +1813,7 @@ void Runner::objectives(const Sample& s,Out& out){
                 const bool mine=convoy_.reached(i,self_);
                 if(!mine&&reaches(i,s)){
                     lastCp_=int(i);send(EventKind::Checkpoint,uint16_t(i),out);keep(s,true);
-                    const std::string name=job_.checkpoints[i].name.empty()?job_.checkpoints[i].id:job_.checkpoints[i].name;
+                    const std::string name=callName(job_.checkpoints[i],i);
                     out.notes.push_back({name+" reached.",false,true});}
                 // In order: the next one counts only once this one is done by the objective's rule.
                 const bool ok=racing(mode_)?convoy_.reached(i,self_):(o.all?convoy_.reachedAll(i):convoy_.reachedAny(i));
@@ -2258,7 +2265,7 @@ std::optional<std::pair<std::string,Point>> Runner::target(unsigned* which) cons
         switch(o.kind){
         case ObjectiveKind::Reach:for(auto& id:o.checkpoints)for(unsigned c=0;c<job_.checkpoints.size();++c)if(job_.checkpoints[c].id==id){
                 const bool ok=racing(mode_)?convoy_.reached(c,self_):(o.all?convoy_.reached(c,self_):convoy_.reachedAny(c));
-                if(!ok)return std::make_pair(job_.checkpoints[c].name.empty()?id:job_.checkpoints[c].name,middle(job_.checkpoints[c]));}
+                if(!ok)return std::make_pair(callName(job_.checkpoints[c],c),middle(job_.checkpoints[c]));}
             break;
         case ObjectiveKind::Follow:return std::make_pair(std::string("Finish"),job_.finish?job_.finish->at:job_.line->decoded.back());
         case ObjectiveKind::Deliver:{Point at;unsigned r=0;if(!deliverPlace(o.to,at,r))break;
@@ -2281,7 +2288,7 @@ std::optional<std::pair<std::string,Point>> Runner::target(unsigned* which) cons
                     const Point p{x.at[0],x.at[1],x.at[2]};if(!c||route::ground(p,here_)<route::ground(to,here_)){c=&x;whose=i;to=p;}}
                 if(c&&(!z||route::ground(to,here_)<route::ground(mid(*z),here_)))return std::make_pair(whose==side()?std::string("Your crate"):std::string(SideNames[whose])+" crate",to);}
             if(z)return std::make_pair(std::string("Zone"),mid(*z));
-            for(unsigned c=0;c<job_.checkpoints.size();++c)if(!pointsCp_.count(c))return std::make_pair(job_.checkpoints[c].name.empty()?job_.checkpoints[c].id:job_.checkpoints[c].name,middle(job_.checkpoints[c]));
+            for(unsigned c=0;c<job_.checkpoints.size();++c)if(!pointsCp_.count(c))return std::make_pair(callName(job_.checkpoints[c],c),middle(job_.checkpoints[c]));
             break;}
         case ObjectiveKind::Defeat:for(auto& g:job_.triggers)if(g.id==o.trigger)for(auto& a:g.actions)if((a.kind==ActionKind::Spawn&&!a.options.has("near"))||a.kind==ActionKind::BossTrap)return std::make_pair(std::string("Enemies"),a.at);   // near: they come to him, there is no way to show
             break;
@@ -2289,7 +2296,7 @@ std::optional<std::pair<std::string,Point>> Runner::target(unsigned* which) cons
             break;
         case ObjectiveKind::Bring:if(const auto* p=personOf(job_,o.to)){Point at;unsigned radius=0;   // to them, until they are on the way; then to where they have to get
             if(toFetch(*p))return std::make_pair(callName(*p),folkAt(*p));   // (or where they were left)
-            if(placeOf(job_,o.area,at,radius)){std::string name=o.area=="finish"?std::string("Finish"):o.area;for(auto& c:job_.checkpoints)if(c.id==o.area&&!c.name.empty())name=c.name;return std::make_pair(name,at);}}
+            if(placeOf(job_,o.area,at,radius)){std::string name=o.area=="finish"?std::string("Finish"):o.area;for(size_t c=0;c<job_.checkpoints.size();++c)if(job_.checkpoints[c].id==o.area)name=callName(job_.checkpoints[c],c);return std::make_pair(name,at);}}
             break;
         case ObjectiveKind::Escort:for(auto& x:job_.objects)if(const auto* r=x.id==o.to?rolling(x.moves.path):nullptr){const auto at=r->roll.at();return std::make_pair(x.name.empty()?std::string("the transport"):x.name,Point{at[0],at[2],at[1]});}
             break;

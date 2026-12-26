@@ -17,6 +17,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - A crate of a job more than 300 m from whoever had started it was there only once they came nearer. Now it is there as soon as any of you is near it, and once for all of you.
 - Of a job's crates each counts once, whoever brings it: two of you with the same crate bring one, and one counts too when you set it down in the zone or drive it there on a truck or a floating carrier.
 - The finder shows somebody who builds and waits for others before the job of the day.
+- A checkpoint nobody named is **Checkpoint 1** while you play, as it is while you build. It was "CP 1" there, in every language.
 
 ## Unreleased (v0.10.0, alpha)
 

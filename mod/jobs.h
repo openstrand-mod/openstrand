@@ -257,6 +257,7 @@ bool placeOf(const Job&,const std::string& to,Point& at,unsigned& radius);   // 
 bool getsThere(const Job&,const Object& person,const std::string& to);   // whether their way ever comes to that place, or, "", to an end
 bool characterKnown(const std::string& asset);              // somebody this build can show (common/characters.h)
 std::string callName(const Object& person);                 // what players call them: their name in the job, else whose body it is
+std::string callName(const Checkpoint&,size_t index);       // its name, else its number: "CP 3", which the building view writes for one nobody named, is no name
 unsigned formatOf(const Job&);   // what it is written as
 bool bossOf(const Job&);         // one of the players is its monster (option lead=boss), and the others have to beat it
 double tarLevel(const Job&,uint64_t ms);   // how high the tar stands so long after the run began (y up)

@@ -49,7 +49,7 @@ int main(){
     // The way out of it: where the race goes on, faint, and an arrow towards it from the one to reach.
     {const auto w=job(R"({"format":4,"name":"Bend","start":{"at":[0,10,0],"countdown":false},"modes":["race"],"checkpoints":[{"id":"c1","at":[60,10,0],"radius":8},{"id":"c2","at":[60,10,80],"radius":9}],"stages":[{"id":"s1","objectives":[{"reach":["c1","c2"],"order":true,"by":"any"}]}]})");
      Runner n(w,1,Mode::Race);CHECK(!n.afterNext());n.hold(100,9);for(uint64_t m=200;m<900;m+=100){Out o;Sample v;v.ms=m;v.vitals=Vitals::Ok;v.flagsKnown=true;v.at={0,10,0};n.feed(v,o);}
-     const auto then=n.afterNext();CHECK(then&&then->first.z==80&&then->second==9&&n.target()->first=="c1");
+     const auto then=n.afterNext();CHECK(then&&then->first.z==80&&then->second==9&&n.target()->first=="Checkpoint 1");
      arena::Facts h;h.job=&w;h.next=n.target();h.nextRadius=8;h.then=then;arena::Painter e;overlay::Scene u;CHECK(e.paint(h,u)&&u.rings.size()==2&&u.rings[1].radius==9&&u.lines.size()==2&&u.lines[1].arrow&&u.lines[1].points[1][1]>u.lines[1].points[0][1]&&std::fabs(u.lines[1].points[1][0]-60)<.01);}
     // Crates to steal: where each is and who has it, a light over what there is something to do about; not the one he carries, and then his base has the light.
     {const auto w=job(R"({"format":6,"name":"Steal","start":{"at":[0,10,0]},"modes":["race"],"areas":[{"id":"b1","circle":{"at":[-60,10,0],"radius":9},"side":1},{"id":"b2","circle":{"at":[60,12,0],"radius":9},"side":2}],"stages":[{"id":"s1","objectives":[{"points":{"to":100,"teams":2,"crate":50}}]}]})");

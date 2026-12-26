@@ -432,6 +432,10 @@ void numberedCrates(){
 }
 static void solo(){
     Job j=must(example());
+    {   // One nobody named has its number, in the words of the building view, whatever that wrote for it; a name is a name.
+        Job k=j;k.checkpoints[0].name="CP 7";k.checkpoints[1].name="";Walk w(k);w.at(0,0);w.to(20,0);CHECK(w.r.objectiveLine({20,10,0}).rfind("Reach Checkpoint 1: ",0)==0);
+        w.to(100,0);CHECK(w.said("Checkpoint 1 reached.")&&w.r.objectiveLine({100,10,0}).rfind("Reach Checkpoint 2: ",0)==0);w.to(200,0);CHECK(w.said("Checkpoint 2 reached."));
+        for(const char* n:{"CP rally","CP ","CP 2b","7"}){Checkpoint c;c.name=n;CHECK(callName(c,3)==n);}}
     {   Walk w(j);w.at(0,0);w.to(20,0);w.to(100,0);w.to(200,0);CHECK(w.r.stage()==1&&w.said("Ridge reached.")&&w.said("Pass reached."));
         w.to(300,0);CHECK(w.r.state()==State::Finished&&taken(w.r)&&w.said("finished in"));
         CHECK(w.posted(ActionKind::Rain)==1&&w.said("Something is coming."));      // a1 at 150: once
