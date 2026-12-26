@@ -675,6 +675,7 @@ int main(int argc,char** argv){
         relayConfig.asked=[](uint64_t id,const std::string& name,uint32_t digest,uint8_t mode){jobs.ask(id,name,digest,mode,int64_t(std::time(nullptr)));};
         relayConfig.askedNoMore=[](uint64_t id,uint32_t digest){jobs.askNoMore(id,digest);};
         relayConfig.running=[](uint64_t id,const std::string& name,uint32_t digest,uint8_t mode,uint32_t team){jobs.running(id,name,digest,mode,team,int64_t(std::time(nullptr)));};
+        relayConfig.ranOut=[](uint64_t id,uint32_t digest,uint32_t team){jobs.ranOut(id,digest,team);};
         relayConfig.askEveryone=[&w]{return w.policy().openPlay=="on";};
         relayConfig.everyFew=[&w](size_t players){const auto what=jobs.event(w.policy(),players,int64_t(std::time(nullptr)));if(!what.empty())line("the server invites everyone to \""+what+"\" (job_events)");};
         relayConfig.online=[&w](std::vector<std::string> names){directoryPlayers=int(names.size());w.setOnline(std::move(names));};   // who is on, for the policy

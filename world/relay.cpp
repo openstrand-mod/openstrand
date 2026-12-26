@@ -893,7 +893,7 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
         if(k.kind==bc::SignalKind::JobJoin&&team&&s.jobTeam==team&&s.jobDigest==k.serial)s.jobMode=bc::jobField(k.target);
         const uint64_t group=s.jobGroup;const bool routed=(open||k.kind!=bc::SignalKind::JobJoin)&&team&&s.jobTeam==team&&s.jobDigest==k.serial;
         if(routed&&k.kind==bc::SignalKind::JobJoin&&bc::jobArg(k.target)==bc::JobStateRunning&&config_.running)config_.running(s.id,s.nickname,k.serial,bc::jobField(k.target),team);
-        if(k.kind==bc::SignalKind::JobLeave&&routed){s.jobTeam=0;s.jobDigest=0;s.jobGroup=0;s.jobMode=0;}
+        if(k.kind==bc::SignalKind::JobLeave&&routed){if(config_.ranOut)config_.ranOut(s.id,k.serial,team);s.jobTeam=0;s.jobDigest=0;s.jobGroup=0;s.jobMode=0;}
         if(s.jobTeam!=team0||s.jobDigest!=digest0){   // another convoy: who comes first for him, and for those near him, changed
             select(s);flush(s);for(auto id:s.nearby){auto it=players_.find(id);if(it!=players_.end()&&!it->second.link){select(it->second);flush(it->second);}}}
         Buffer b=bc::encodeSignalled(out);std::set<uint64_t> told;

@@ -632,6 +632,9 @@ static void underWay(){
     s.jobs.ask(1,"Ann",9,2,t);s.jobs.ask(5,"Di",9,2,t);s.jobs.running(1,"Ann",9,2,77,t-60);CHECK(list().isNull());s.policy("open_play=on");CHECK(list().items().empty()&&json::parse(s.jobs.listing(s.w.policy()).dump()).get("asking").items().size()==1);   // an old one; and Ann asks no more
     s.jobs.running(1,"Ann",9,2,77,t-20);s.jobs.running(1,"Ann",9,2,77,t-10);s.jobs.running(2,"Bob",9,2,77,t-5);s.jobs.running(3,"Cy",9,1,78,t);
     const auto v=list().items();CHECK(v.size()==2&&v[0].get("team").integer()==77&&v[0].get("digest").integer()==9&&v[0].get("name").string()=="Ann"&&v[0].get("mode").string()=="race"&&v[0].get("players").integer()==2&&v[0].get("since").integer()>=20&&v[0].get("since").integer()<=22&&v[1].get("mode").string()=="coop");
+    // Whoever is through is not counted any more, and with the last one the run is off the list at once.
+    s.jobs.ranOut(1,9,78);s.jobs.ranOut(1,8,77);s.jobs.ranOut(6,9,77);CHECK(list().items().size()==2&&list().items()[0].get("players").integer()==2);
+    s.jobs.ranOut(1,9,77);CHECK(list().items().size()==2&&list().items()[0].get("players").integer()==1);s.jobs.ranOut(2,9,77);CHECK(list().items().size()==1&&list().items()[0].get("team").integer()==78);
 }
 // The rule job_events: the server invites everyone by itself, one job after another, and never over a player's own wish.
 static void serverEvents(){

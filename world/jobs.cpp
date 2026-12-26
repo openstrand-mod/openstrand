@@ -342,6 +342,10 @@ void Jobs::running(uint64_t relayId,const std::string& name,uint32_t digest,uint
     if(i==under_.end()){if(under_.size()>=AsksMax)return;i=under_.emplace(key,Under{name.empty()?std::string("A player"):name,mode,now,now,{}}).first;}
     i->second.at=now;if(i->second.who.size()<size_t(mod::jobs::TeamMax)*2||i->second.who.count(relayId))i->second.who[relayId]=now;
 }
+void Jobs::ranOut(uint64_t relayId,uint32_t digest,uint32_t team){
+    std::lock_guard<std::mutex> g(lock_);const auto i=under_.find({team,digest});
+    if(i!=under_.end()&&i->second.who.erase(relayId)&&i->second.who.empty())under_.erase(i);
+}
 std::string Jobs::event(const Policy& p,size_t players,int64_t now){
     std::lock_guard<std::mutex> g(lock_);
     if(p.openPlay!="on"||p.jobs=="off"||!p.jobEvents){asks_.erase(EventId);eventNext_=0;return {};}
