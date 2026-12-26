@@ -68,9 +68,10 @@ void Leaper::hang(double dt,const In& in,const Tune& t,const World& w,const fiel
     const auto loose=[&](const Vec3& v){phase_=Phase::Air;v_=v;air_=loose_=0;weight_=1;down_=1e9;out.loose=true;};
     since2_+=dt;const Vec3 body{at_[0],at_[1],at_[2]+Body},d=from(body,anchor_);const double far=std::max(len(d),1e-6);const Vec3 n{d[0]/far,d[1]/far,d[2]/far};
     if(roped_?!in.tie:!in.strand||t.strand<=0){auto v=v_;if(!roped_)v[2]+=2.2;loose(v);roped_=false;return;}
-    if(far<NearM||(!roped_&&stuck_>StuckS)){const double l=std::max(.1,std::hypot(n[0],n[1]));Vec3 v{n[0]/l*3.2,n[1]/l*3.2,std::max(6.4,v_[2]*.3)};
+    const bool lies=roped_&&in.tie&&in.tie->onto;   // over an edge right above him: up on to it when he wants to, not by itself
+    if((far<NearM&&(!lies||in.forward>.3))||(!roped_&&stuck_>StuckS)){const double l=std::max(.1,std::hypot(n[0],n[1]));Vec3 v{n[0]/l*3.2,n[1]/l*3.2,std::max(6.4,v_[2]*.3)};
         if(roped_&&in.tie->onto){   // back on to the edge the rope lies over: up, and down again right there
-            const auto to=from(at_,*in.tie->onto);const double on_=std::hypot(to[0],to[1]),high=std::max(0.,to[2])+.7,up=std::sqrt(2*field::G*high),s=(up+std::sqrt(2*field::G*(high-std::max(0.,to[2]))))/field::G;v={to[0]/std::max(on_,.01)*(on_+.3)/s,to[1]/std::max(on_,.01)*(on_+.3)/s,up};}
+            const auto to=from(at_,*in.tie->onto);const double on_=std::hypot(to[0],to[1]),high=std::max(0.,to[2])+.7,up=std::sqrt(2*field::G*high),s=(up+std::sqrt(2*field::G*(high-std::max(0.,to[2]))))/field::G;v={to[0]/std::max(on_,.01)*(on_+.3)/s,to[1]/std::max(on_,.01)*(on_+.3)/s,up};yank_=0;}
         roped_=false;loose(v);return;}
     const auto ahead=field::heading(in.yaw,0),side=field::heading(in.yaw+90,0);
     // Whoever swings holds forward for the way. Pressed once he has hung about still for a moment it takes him up the strand; back always lets him down.
@@ -109,7 +110,11 @@ Out Leaper::step(double dt,const Vec3& sam,const In& in,const Tune& t,const Worl
     // Tied to somebody: past the end of the rope he hangs from it as soon as nothing is under his feet, and else it pulls him back when he is the one who goes.
     yank_+=dt;if(!flying()){if(was2_&&dt>0){Vec3 v;for(size_t i=0;i<3;++i)v[i]=(sam[i]-(*was2_)[i])/dt;if(len(v)>70)own_={};else own_=on(own_,from(own_,v),1-std::exp(-dt*14));}was2_=sam;}else{was2_.reset();own_={};}
 #ifndef MUTANT_LEAP_NO_ROPE
-    if(roped_&&in.tie)anchor_=in.tie->to;
+    if(roped_&&in.tie){
+#ifndef MUTANT_LEAP_ROPE_SLACK
+        if(len(from(anchor_,in.tie->to))>1.5)rope_=std::min(rope_,len(from({at_[0],at_[1],at_[2]+Body},in.tie->to)));   // it lies over an edge now: from there it is as long as he is away, and does not let him fall once more
+#endif
+        anchor_=in.tie->to;}
     if(in.tie&&!roped_&&phase_!=Phase::Barrel&&phase_!=Phase::Strand){
         const Vec3 me=flying()?at_:sam;const auto d=from({me[0],me[1],me[2]+Body},in.tie->to);const double far=len(d);
         if(far>in.tie->metres){

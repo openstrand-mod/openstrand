@@ -2207,7 +2207,7 @@ pain-test: build/pain-test
 .PHONY: pain-test
 test: pain-test
 TETHER_SRC = tether_test.cpp leap.cpp field.cpp
-TETHER_MUTANTS = LEAP_NO_ROPE
+TETHER_MUTANTS = LEAP_NO_ROPE LEAP_ROPE_SLACK
 build/tether-test: $(TETHER_SRC) tether.h leap.h field.h forcekinds.h | build
 	$(CXX) $(FLAGS) $(TETHER_SRC) -o $@
 tether-test: build/tether-test

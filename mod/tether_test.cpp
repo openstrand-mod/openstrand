@@ -36,13 +36,14 @@ int main(){
     // Off a slab in the sky: he hangs before its edge, not under it, and steps back on to it.
     {const auto in_=[](const Vec3& p){return p[1]<0&&p[1]>-20&&p[2]<0&&p[2]>-1.5;};leap::World s;s.ground=[](double,double y,double z)->std::optional<double>{if(y<=0&&y>=-20&&z>=0)return 0.;if(z-45<-200)return -200.;return std::nullopt;};
      s.hit=[&](const Vec3& a,const Vec3& b)->std::optional<Vec3>{for(int i=0;i<=200;++i){Vec3 q;for(size_t k=0;k<3;++k)q[k]=a[k]+(b[k]-a[k])*i/200;if(in_(q))return q;}return std::nullopt;};
-     const auto blocked=[&](const Vec3& a,const Vec3& b){return s.hit(a,b).has_value();};const leap::Tie hold{{0,-5,1},10};
+     const auto blocked=[&](const Vec3& a,const Vec3& b){return s.hit(a,b).has_value();};
+     for(const double other:{-5.,-8.5,-9.6}){const leap::Tie hold{{0,other,1},10};   // with rope to spare, and with it all out at the edge
      leap::Leaper l;leap::In in;in.yaw=180;in.tie=hold;Vec3 p{0,-.2,0},v{0,2.5,0},stood=p;std::optional<leap::Tie> edge;bool under=false,stands=false,held=false;
      for(int i=0;i<60*22&&!stands;++i){if(!l.flying()){v[2]-=p[1]>0?9.81/60:0;for(size_t k=0;k<3;++k)p[k]+=v[k]/60;if(p[1]<=0)stood=p;}
-         in.tie=l.roped()&&edge?*edge:hold;in.forward=i>60*6?1:0;const auto r=l.step(1./60,p,in,none,s);if(r.held){held=true;edge=tether::bent(hold,stood,l.at(),blocked);CHECK(edge->onto&&edge->metres<6&&edge->to[1]>.5&&edge->to[1]<1.2);}
-         if(l.flying())p=l.at();if(held)under|=in_(p)||in_({p[0],p[1],p[2]+1.6});if(i==60*6)CHECK(l.roped()&&p[1]>.1&&p[2]<-3&&p[2]>-9);stands=r.landed;}
-     CHECK(held&&stands&&!under&&p[1]<=0&&std::fabs(p[2])<.1);
-     const auto same=tether::bent(hold,{0,-5,0},{0,-5,8},blocked);CHECK(same.to==hold.to&&!same.onto);}
+         in.tie=l.roped()&&edge?*edge:hold;in.forward=i>60*6?1:0;const auto r=l.step(1./60,p,in,none,s);held|=r.held;if(l.roped()&&!edge&&i%7==0){const auto e=tether::bent(hold,stood,l.at(),blocked);if(e.onto){edge=e;CHECK(e.metres<6&&e.to[1]>.5&&e.to[1]<1.2);}}
+         if(l.flying()||r.landed)p=l.at();if(held)under|=in_(p)||in_({p[0],p[1],p[2]+1.6});if(i==60*6)CHECK(l.roped()&&p[1]>.1&&p[2]<-1.5&&p[2]>-9);stands=r.landed;}
+     CHECK(held&&edge&&stands&&!under&&p[1]<=0&&std::fabs(p[2])<.1);}
+     const leap::Tie hold{{0,-5,1},10};const auto same=tether::bent(hold,{0,-5,0},{0,-5,8},blocked);CHECK(same.to==hold.to&&!same.onto);}
     // On the ground: whoever walks off is pulled back, once in a while; whoever stands while the other goes is not.
     {leap::Leaper l;leap::In in;in.tie=leap::Tie{{0,-30,1},15};Vec3 p{0,-16,0};unsigned pulls=0;double far=0;for(int i=0;i<60*12;++i){if(!l.flying())p[1]+=2./60;const auto r=l.step(1./60,p,in,none,w);pulls+=r.pulled;if(l.flying())p=l.at();far=std::max(far,gap(p,in.tie->to));}
      CHECK(pulls>=2&&pulls<=8&&far<16.4&&p[1]<-13);

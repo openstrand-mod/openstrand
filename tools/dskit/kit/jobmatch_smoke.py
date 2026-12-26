@@ -1317,7 +1317,7 @@ def party():
 def editor():
     """The Strandbox pages on the ground (docs/players/strandbox.md): a patrol recorded by walking it, and the pages out of the way of whoever types."""
     said = lambda rx, k, seconds=10: bool(until(lambda: re.search(rx, log(0)[k:], re.M), seconds)); edit = lambda *w: ds(0, 'cmd', 'puppet.job', 'edit', *w)
-    goto(0, -20, 0, yaw=90); time.sleep(6); edit('new'); time.sleep(1); edit('write', 'Patrol'); k = len(log(0)); edit('rec', 'path'); live.require('records', said(r'^STRANDBOX rec path: recording a patrol route', k))
+    goto(0, -20, 0, yaw=90); time.sleep(6); ds(0, 'pad', 'key C 200', 'wait 3500', 'key C 200', 'wait 2500'); edit('new'); time.sleep(1); edit('write', 'Patrol'); k = len(log(0)); edit('rec', 'path'); live.require('records', said(r'^STRANDBOX rec path: recording a patrol route', k))
     ds(0, 'pad', 'key W 16000', 'wait 500'); k = len(log(0)); edit('rec', 'stop'); got = until(lambda: re.search(r'^STRANDBOX rec stop: recorded patrol route r1: (\d+) m, (\d+) points', log(0)[k:], re.M), 10)
     report['patrol'] = got and got.groups(); check('patrol_by_walking', bool(got) and int(got[1]) >= 40 and int(got[2]) >= 2)
     edit('save'); time.sleep(2); folder = Path(mods[0]).parent / 'jobs'; doc = json.loads(max(folder.glob('*.dsjob.json'), key=lambda p: p.stat().st_mtime).read_text()); check('kept_in_the_draft', [p['id'] for p in doc.get('paths', [])] == ['r1'])
@@ -1341,7 +1341,7 @@ def rope():
         if held: break
     check('the_rope_holds', bool(held)); time.sleep(3.5); live.pictures('rope-hangs'); low = way(k)[-1:]; report['rope_low'] = low and round(low[0][2] - high, 1)
     check('hangs_under_the_edge', bool(low) and -10.5 < low[0][2] - high < -1.5); check('still_on_it', (seen(0).get('party') or {}).get('rope') is True)
-    k = len(log(0)); ds(0, 'pad', 'key W 9000', 'wait 60'); check('climbs_back_up', bool(said(0, r'^WILD lands', 12, k))); time.sleep(1.2); live.pictures('rope-up'); now = way(k)[-1:]; report['rope_up'] = now and round(now[0][2] - high, 1); check('stands_on_the_road', bool(now) and abs(now[0][2] - high) < .8)
+    k = len(log(0)); ds(0, 'pad', 'key W 9000', 'wait 60'); check('climbs_back_up', bool(said(0, r'^WILD lands', 12, k))); time.sleep(2.5); live.pictures('rope-up'); now = way(k)[-1:]; report['rope_up'] = now and round(now[0][2] - high, 1); check('stands_on_the_road', bool(now) and abs(now[0][2] - high) < .8 and not (seen(0).get('party') or {}).get('rope'))
     up(1, 0, 24, 0); up(0, 0, 32, 0); time.sleep(3); k = len(log(0)); ds(0, 'pad', 'key W 1700', 'wait 60'); check('is_pulled_back', bool(said(0, r'^WILD the rope (?:pulls him back|holds him)', 8, k))); time.sleep(2)
     ks = [len(log(s)) for s in (0, 1)]; ds(0, 'cmd', 'puppet.wild', 'hurt', '0.3'); lost = said(0, r'^PARTY he lost (\d+) thousandths', 8, ks[0]); cost = said(1, r'^PARTY the pain of \d+ costs him (\d+) thousandths', 8, ks[1]); time.sleep(3)
     report['pain'] = [lost and int(lost.group(1)), cost and int(cost.group(1))]; check('one_is_hurt', bool(lost) and 250 < int(lost.group(1)) < 350); check('the_other_half_as_much', bool(lost and cost) and abs(int(cost.group(1)) - int(lost.group(1)) / 2) < 8); check('and_nothing_comes_back', len(re.findall(r'^PARTY he lost', log(0)[ks[0]:] + log(1)[ks[1]:], re.M)) == 1); live.pictures('rope-pain')
@@ -1467,6 +1467,7 @@ def battle():
     until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2); ask = lambda s, call, **body: live.http('POST', '/coop/' + call, body, TOKENS[s], 'X-Coop-Job-Token'); standing = lambda s: live.http('GET', '/coop/jobs', None, TOKENS[s], 'X-Coop-Job-Token')['porters']['me']['side']['standing']
     on_the_server('battle')
     for s, side_ in ((0, 'drowned'), (1, 'mules')): ask(s, 'job-faction', faction=side_)
+    had = [standing(0), standing(1)]   # (the part `sides` may have left them some)
     goto(0, 200, 0, 40); goto(1, -200, 0, 40); time.sleep(6); m = [len(log(s)) for s in (0, 1)]
     for s in (0, 1):
         live.require('on_the_list', bool(until(lambda: 'on Smoke battle (Sign up' in shelf(s, 'Right now'), 300, 5))); live.pictures('battle-card') if not s else None; ds(s, 'cmd', 'puppet.job', 'find', 'key', 'enter'); time.sleep(3)
@@ -1478,7 +1479,7 @@ def battle():
     check('each_begins_in_its_base', [re.findall(r'^JOBBASE (b\d): he begins', log(s)[m[s]:], re.M)[-1:] for s in (0, 1)] == [['b3'], ['b2']]); live.pictures('battle-bases')
     goto(0, 40, 0); time.sleep(9); live.pictures('battle-zone'); report['battle_sides'] = [of(0), of(1)]
     check('fought_to_the_end', both(r'^JOB state running -> finished', 90, m)); time.sleep(3); live.pictures('battle-over')
-    check('its_points', bool(until(lambda: [standing(0), standing(1)] == [40 + 2 * (10 + 15), 40 + 2 * 10], 40, 3))); report['battle_standing'] = [standing(0), standing(1)]
+    check('its_points', bool(until(lambda: [standing(0), standing(1)] == [had[0] + 40 + 2 * (10 + 15), had[1] + 40 + 2 * 10], 40, 3))); report['battle_standing'] = [standing(0), standing(1)]
     report['battle'] = [re.findall(r'^(?:JOB (?:result|caption|side|He|They|You)|JOBBASE|FINDER world).*$', log(s)[m[s]:], re.M)[-16:] for s in (0, 1)]
 
 
@@ -1565,8 +1566,8 @@ def sides():
         if 'on Everyone together' in state(1): break
         ds(1, 'cmd', 'puppet.job', 'find', 'key', k)
     time.sleep(1); report['goal_card'] = state(1); check('goal_of_the_week', bool(re.search(r'on Everyone together \(Find a job, [1-9]\d* %', state(1)))); live.pictures('sides-goal'); ds(1, 'cmd', 'puppet.job', 'find', 'key', 'back')
-    me = mine_()['porters']['me']['side']; report['side'] = me; check('points_for_the_side', me['standing'] == 10); ds(1, 'cmd', 'puppet.job', 'find', 'press'); time.sleep(1); report['next_card'] = state(1); live.pictures('sides-next-card')
-    goto(1, 0, 0); time.sleep(4); m = len(log(1)); enter(1); check('and_it_can_be_played', bool(until(lambda: re.search(r'^JOB state loaded -> ready', log(1)[m:], re.M), 60))); ds(1, 'cmd', 'puppet.job', 'unload'); goto(0, -6, 0, .6, 90); goto(1, 0, 1, .6, 90); time.sleep(12); live.pictures('sides-tag')
+    me = mine_()['porters']['me']['side']; report['side'] = me; check('points_for_the_side', me['standing'] == 10); m = len(log(1)); ds(1, 'cmd', 'puppet.job', 'find', 'press'); time.sleep(1); report['next_card'] = state(1); live.pictures('sides-next-card')
+    goto(1, 0, 0); time.sleep(4); enter(1) if state(1).startswith('open') else None; check('and_it_can_be_played', bool(until(lambda: re.search(r'^JOB state loaded -> ready', log(1)[m:], re.M), 60))); ds(1, 'cmd', 'puppet.job', 'unload'); goto(0, -6, 0, .6, 90); goto(1, 0, 1, .6, 90); time.sleep(12); live.pictures('sides-tag')
 
 
 def crewhome():

@@ -267,7 +267,7 @@ void Runtime::wildStep(){
     if(o.landed){if(w.held){passengerApi.move(anchor.entity,place());w.standsUntil=now+StandMs;}
         note(("WILD lands at "+std::to_string(int(o.fall*3.6))+" km/h, "+std::to_string(int(w.top-w.leaper.at()[2]))+" m under the top\n").c_str());}
     // His weight on his own feet: the place's, or what the lab says.
-    if(!w.held&&w.lightUntil&&now>=w.lightUntil)w.lightUntil=0;
+    if(w.lightUntil&&now>=w.lightUntil)w.lightUntil=0;   // (held again meanwhile: that alone keeps him)
     wildSafe(anchor.entity,w.held||w.lightUntil||shield);
     {const auto low=!w.held&&world.ground?world.ground(sam[0],sam[1],sam[2]+.5):std::nullopt;if(w.held||!low||sam[2]-*low>1.2)w.upUntil=now+1500;}   // in the air: a fall of his own as well
     wildBaby(anchor.entity,now<w.upUntil);

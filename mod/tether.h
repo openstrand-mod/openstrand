@@ -32,9 +32,10 @@ inline std::optional<leap::Tie> holds(const std::vector<One>& all,uint64_t me,do
         const double d=apart(all[size_t(at)].at,all[size_t(j)].at);if(d>most){most=d;const auto& q=all[size_t(j)].at;best=leap::Tie{{q[0],q[1],q[2]+Hand},metres};}}
     return best;}
 // Over an edge: whoever fell off something hangs from its edge, right before the place he stood on last, and not from inside of what is over him. `blocked`: something solid is between the two points.
-constexpr double Out=1.1,Least=2.5;                           // so far before that place; and so much rope he has left at the least
+// (Asked again for as long as nothing is: in the first moment he is still beside the edge and sees over it. The rope may have been all out as he stood there, and a little more: live ps47.)
+constexpr double Out=1.1,Least=2.5,More=3;                    // so far before that place; so much rope he has left at the least; and so much further than it is long he may have stood
 inline leap::Tie bent(const leap::Tie& t,const Vec3& stood,const Vec3& me,const std::function<bool(const Vec3&,const Vec3&)>& blocked){
-    const Vec3 hand{me[0],me[1],me[2]+Hand};if(!blocked||apart(stood,t.to)>t.metres||!blocked(t.to,hand))return t;
+    const Vec3 hand{me[0],me[1],me[2]+Hand};if(!blocked||apart(stood,t.to)>t.metres+More||!blocked(t.to,hand))return t;
     double x=me[0]-stood[0],y=me[1]-stood[1],l=std::hypot(x,y);if(l<.05){x=stood[0]-t.to[0];y=stood[1]-t.to[1];l=std::hypot(x,y);}if(l<.05)return t;
     leap::Tie b;b.to={stood[0]+x/l*Out,stood[1]+y/l*Out,stood[2]+Hand};b.metres=std::max(Least,t.metres-apart(stood,t.to));b.onto=stood;return b;}
 // The rope as it is seen: straight when it is tight, else it hangs through, and lies on the ground where that is higher (`ground`: under each of its points, from outside).

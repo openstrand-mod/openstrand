@@ -31,7 +31,7 @@ struct Runtime::Party {
     struct Car { uint64_t entity=0;uint8_t kind=0;V3 to{};std::array<float,3> v{};uint64_t until=0,there=0; };std::optional<Car> car;
     bool key=false;uint64_t shovedAt=0,flewAt=0,since=0,foesAt=0;unsigned shoves=0;                              // shoving: his key, when he last did it; since: when he could, for the words that say so
     struct Rope { uint16_t word=mod::shove::NoStrand;V3 to{};std::string on;mod::puppet::Transform rel; };std::map<uint64_t,Rope> ropes;std::vector<mod::overlay::Cord> cords;
-    std::vector<mod::tether::One> tied;std::map<uint64_t,bool> stands;uint64_t stoodAt=0;std::optional<mod::leap::Tie> tie,edge;std::optional<V3> stood;uint64_t ropeAt=0;mod::pain::Pain pain;uint64_t bloodAt=0,painSaid=0;unsigned pains=0;   // pain: his own losses, and what the others' took from him
+    std::vector<mod::tether::One> tied;std::map<uint64_t,bool> stands;uint64_t stoodAt=0;std::optional<mod::leap::Tie> tie,edge;std::optional<V3> stood;bool hung=false;uint64_t ropeAt=0;mod::pain::Pain pain;uint64_t bloodAt=0,painSaid=0;unsigned pains=0;   // pain: his own losses, and what the others' took from him
       // tied together: everyone on his rope, who of them stood when that was last looked at, and what holds him
 };
 // Whether he may be moved now: not in a scene, a load, the air of a flight or somebody's vehicle.
@@ -156,9 +156,9 @@ std::optional<mod::leap::Tie> Runtime::partyTie(uint64_t now,const std::array<do
     if(t&&p.tie&&apart(t->to,p.tie->to)<3){const double k=std::min(1.,dt*12);for(size_t i=0;i<3;++i)t->to[i]=p.tie->to[i]+(t->to[i]-p.tie->to[i])*k;}
     p.tie=t;
     // Off an edge with something solid between them: the rope lies over that edge, as long as he hangs.
-    if(!wildHeld()){p.edge.reset();if(const auto z=world.ground(here[0],here[1],here[2]+.5);z&&here[2]-*z<.4)p.stood=here;}
-    else if(t&&wildRoped()&&!p.edge){p.edge=p.stood?mod::tether::bent(*t,*p.stood,here,[&](const V3& a,const V3& b){return world.hit&&world.hit(a,b).has_value();}):*t;if(p.edge->onto)note(("PARTY the rope lies over an edge, "+std::to_string(int(p.edge->metres*10))+" dm of it left\n").c_str());}
-    if(t&&wildRoped()&&p.edge&&p.edge->onto)return p.edge;
+    if(!wildHeld()){p.edge.reset();p.hung=false;if(const auto z=world.ground(here[0],here[1],here[2]+.5);z&&here[2]-*z<.4)p.stood=here;}
+    else if(t&&wildRoped()&&!p.edge&&p.stood&&(look||!p.hung)){const auto e=mod::tether::bent(*t,*p.stood,here,[&](const V3& a,const V3& b){return world.hit&&world.hit(a,b).has_value();});p.hung=true;if(e.onto)p.edge=e;if(p.edge)note(("PARTY the rope lies over an edge, "+std::to_string(int(p.edge->metres*10))+" dm of it left\n").c_str());}
+    if(t&&wildRoped()&&p.edge)return p.edge;
     return t;}
 // The strands that are seen: his own, and the others' to where their games say they hold. How far that is this game sees for itself, once.
 std::vector<mod::overlay::Cord> Runtime::partyCords(){
