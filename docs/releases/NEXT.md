@@ -71,6 +71,6 @@ The rest is in the [changelog](https://github.com/openstrand-mod/openstrand/blob
 
 - All of this was tested with one and two copies of the game on one PC, world events, bosses and team matches with three. Tell us what breaks with more players.
 - Jobs with a load of their own or with **Undisturbed** need this version: they do not start in an older one.
-- The new parts were not tested on the Epic Games Store and Xbox app versions. On Xbox there is no building from the air.
+- On the Xbox app version, only homes, the rope and shared pain were tested of the new parts; on the Epic Games Store version, none. On Xbox there is no building from the air.
 - The cards and the building screens are drawn over the game. If they do not show, the picture flickers or the game stops at the start,
   turn off **Drawing over the game** in the launcher (**Settings**, **Group settings**, **Show every setting**) and tell us your graphics card and whether HDR is on.
