@@ -480,7 +480,7 @@ int main(){
          const auto none=creator::room(v,at,33,[](double,double){return L();});CHECK(none.heading==33&&none.steep()==0);}
      CHECK(jobs_>=30&&level>=5);
      const auto slope=[&](double x,double){return L(50+(x-at.x)*.3);};const auto wall=[&](double,double z){return L(z>at.z+30?120:50);};const auto bowl=[&](double x,double z){return L(50+std::max(0.,std::hypot(x-at.x,z-at.z)-8)*.9);};
-     for(const char* id:{"start:sumo","start:strands","start:portals","start:course"}){const auto v=creator::parts(id);
+     for(const char* id:{"start:sumo","start:strands","start:portals","start:course","start:rope"}){const auto v=creator::parts(id);
          const auto up=creator::lie(v,at,90,slope);CHECK(up.steep()>0);const auto a=creator::room(v,at,90,slope);if(a.steep()>0)std::printf("%s on a slope: %.0f, steep %.2f\n",id,a.heading,a.steep());CHECK(a.steep()==0&&a.heading!=90&&std::fabs(a.heading-90)<=180);
          {creator::Room r;r.begin(v,at,90);unsigned waits=0;while(!r.step(slope,[]{return false;}))++waits;CHECK(waits>0&&r.done()&&r.found().heading==a.heading);r.begin(v,at,90,false);CHECK(r.step(slope,[]{return false;})&&r.found().heading==90&&r.found().up==up.up);}   // a try at a time; and a scene is not turned
          const auto b=creator::room(v,at,0,wall);CHECK(b.steep()==0&&b.heading!=0);

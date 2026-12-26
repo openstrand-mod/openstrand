@@ -185,6 +185,7 @@ std::vector<Kind>& table(){
             {"start:dead","Through the BTs","One small crate, and the dead between you and its place.","",Bt,Ice,"Begin with"},
             {"start:boss","Boss fight","A titan, launchers at the start, a shelter to hide in, and points for beating it.","Boss",Titan,Ice,"Begin with"},
             {"start:course","Obstacle course","Up with the lift, past a sweeping beam, over a gorge, between the pistons, across the stones. Whoever falls begins again.","",Trophy,Ice,"Begin with"},
+            {"start:rope","On one rope","Everyone on one rope, thirty metres up, over an obstacle course. Whoever falls hangs from the others and climbs back up.","New",Strands,Ice,"Begin with"},
             {"start:strands","On a strand","Pieces of road hang in the sky. Swing from one to the next, through the gates between them.","New",Strands,Ice,"Begin with"},
             {"start:portals","The short way","In at one portal, out at another high up. A fall into the next one is a shot over the plain.","New",Hoop,Ice,"Begin with"},
             {"start:sumo","Off the island","A piece of road in a sea of tar, and everyone can shove. The last one on it wins.","New",Push,Ice,"Begin with"},
@@ -412,6 +413,7 @@ void ring(std::vector<Part>& v,double ahead,double aside,double r,int n){for(int
 // What stands around the ready-made jobs, and what is written there.
 void dress(std::vector<Part>& v,const std::string& id){
     auto says=[&](const char* text,double ahead,double aside,int lift,int letters,std::vector<std::string> then={},int turn=-1,bool level=false){then.push_back("set letters "+std::to_string(letters));then.push_back(std::string("write ")+text);then.push_back("sel none");v.push_back({signkinds::Asset,ahead,aside,std::move(then),turn,lift,level});};
+    if(id=="start:rope"){says("One rope|Nobody is left behind",11,8,30,4,{"set tint gold"});says("Together!",83,0,340,6,{"set tint gold"},-1,true);}
     if(id=="start:course"){says("Up with the lift|and do not look down",11,8,30,4);says("Jump!",83,0,100,6,{"set tint gold"},-1,true);}
     else if(id=="start:tar")says("Do not touch|the ground",12,-8,30,6,{"set tint violet"});
     else if(id=="start:rush")says("Crystal rush",0,0,150,28,{"set tint gold"});
@@ -688,17 +690,17 @@ std::vector<Part> bare(const std::string& id){
     if(id=="start:dusk")return {{"start",0,0,{}},{"trike",5,-6,{}},{"trike",5,-2,{}},{"trike",5,2,{}},{"trike",5,6,{}},{"checkpoint",140,30,{"set size 14","set light night","set lightover 25"}},{"mule",215,0,{"set count 3","set size 12"}},{"checkpoint",290,-25,{"set size 14","set light dark","set lightover 20"}},{"btarea",365,0,{"set size 50"}},
         {"checkpoint",440,30,{"set size 14","set light night","set lightover 15"}},{"checkpoint",540,-10,{"set size 14","set light dawn","set lightover 25"}},{"finish",600,0,{"set size 18"}},{"",0,0,{"sel none","set light evening"}}};
     if(id=="start:night")return {{"start",-20,0,{}},{"resins_small",-14,3,{}},{"hematic_grenades",-14,-3,{"set count 2"}},{"blood_bag",-17,-6,{"set count 2"}},{"btarea",92,0,{"set size 65"}},{"finish",190,0,{"set size 15"}},{"",0,0,{"sel none","set light dark"}}};
-    if(id=="start:course"){   // all of it on one level over the start: up, and from there on nobody touches the ground
-        std::vector<Part> l{{"start",0,0,{}}};const int top=60;
+    if(id=="start:course"||id=="start:rope"){   // all of it on one level over the start: up, and from there on nobody touches the ground. On one rope it is so high up that they hang in the air
+        std::vector<Part> l{{"start",0,0,{}}};const bool rope=id=="start:rope";const int top=rope?300:60;
         auto put=[&](const char* piece,double ahead,double aside,int turn,int lift,std::vector<std::string> then={}){l.push_back({std::string(scenerykinds::Prefix)+piece,ahead,aside,std::move(then),turn,lift,true});};
         auto gate=[&](double ahead){l.push_back({scene::Gate,ahead,0,{"set size 6"},0,(top/10+4)*10,true});};
-        put(Slab,14,0,0,5,{"set moves slide","set moveon 0","set moveup "+std::to_string(top-4),"set movefor 5","set moverest 4"});
+        put(Slab,14,0,0,5,{"set moves slide","set moveon 0","set moveup "+std::to_string(top-4),rope?"set movefor 12":"set movefor 5","set moverest 4"});
         put(Road,29.3,0,0,top);for(int s:{-1,1})put(Bar,29.3+s*4.1,0,s<0?0:180,top+6,{"set moves round","set moveon 41","set movefor 7"});gate(38);
         put(Slab,44.5,0,0,top+1,{"set moves slide","set moveon 120","set movefor 5","set moverest 3"});
         put(Road,71.8,0,0,top);for(int i=0;i<3;++i)put("assh_cntn_b101_c001",65.2+i*6.6,i%2?14:-14,i%2?270:90,top+6,{"set moves slide","set moveon 100","set movefor 2","set moverest 2","set moveafter "+std::to_string(i*2)});gate(81);
         for(int i=0;i<4;++i)put(Stone,84.6+i*4.9,0,0,top,{"set moves slide","set moveon 0","set moveup -60","set movefor 2","set moverest 3","set moveafter "+std::to_string(i)});
         put(Road,112,0,0,top);for(int i=0;i<2;++i)put(Beam,108+i*.1,0,0,top+95,{"set moves mill","set movefor 12","set moveafter "+std::to_string(i*3)});gate(121);
-        l.push_back({"",0,0,{"sel none","set mode race","set falls 4"}});return l;}
+        if(rope)l.push_back({"",0,0,{"sel none","set tied 12","set falls 25"}});else l.push_back({"",0,0,{"sel none","set mode race","set falls 4"}});return l;}
     if(id=="start:strands"){   // each piece of road some fifty metres on from the last, the gates where whoever lets go on the way up flies through between them (flyedit_test.cpp swings through it: 15 seconds for the quickest)
         std::vector<Part> l{{"start",0,0,{}}};auto road=[&](double ahead,double aside,int up){l.push_back({std::string(scenerykinds::Prefix)+Road,ahead,aside,{},0,up*10,true});};auto gate=[&](double ahead,double aside,int up){l.push_back({scene::Gate,ahead,aside,{"set size 20"},0,up*10,true});};
         road(45,0,46);gate(74,0,21);road(101,6,50);gate(130,3,23);road(157,-6,50);gate(186,-3,27);road(213,0,50);gate(242,0,31);
@@ -860,6 +862,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
          r.toggle("Gliding","glide",w.glide,"Hold the jump button on the way down.",w.glide);
          {const int s=int(w.strand);r.number("Strand","strand",s,0,int(forcekinds::StrandMax)," m","A strand to whatever you look at: it pulls you there, and from something overhead you swing.",s>=100?20:s?10:int(forcekinds::StrandDefault),s>0);if(!s)r.v.back().look.value="Off";else if(s==int(forcekinds::StrandDefault))r.v.back().less="set strand 0";}
          {const int s=int(w.shove);r.number("Shoving","shove",s,0,int(forcekinds::ShoveMax)," m","Everyone can throw whoever stands before them this far. It hurts nobody.",s>=30?10:s>=10?5:s?1:int(forcekinds::ShoveDefault),s>0);if(!s)r.v.back().look.value="Off";else if(s==int(forcekinds::ShoveDefault))r.v.back().less="set shove 0";}
+         {const int s=int(w.tied);r.number("Tied together","tied",s,0,int(forcekinds::TiedMax)," m","Everyone is on one rope, this far from one to the next. Whoever falls hangs from it and climbs back up.",s>=30?10:s?5:int(forcekinds::TiedDefault),s>0);if(!s)r.v.back().look.value="Off";else if(s<=int(forcekinds::TiedMin))r.v.back().less="set tied 0";}
          const auto near=[](unsigned v,std::initializer_list<unsigned> all){unsigned best=*all.begin();for(unsigned x:all)if(std::abs(int(x)-int(v))<std::abs(int(best)-int(v)))best=x;return std::to_string(best);};
          r.choice("Everyone's size","body",near(w.size,{35,60,100,200,400}),{{"35","Tiny"},{"60","Small"},{"100","As they are"},{"200","Large"},{"400","Giants"}},w.size<100?"Harder to see, and harder to hit.":w.size>100?"Steps as long as their legs, and a view from up there.":"Their bodies and all they carry.",w.size!=100);
          r.choice("One of them is a giant","giant",w.giant?near(w.giant,{300,500,800}):"0",{{"0","Nobody"},{"300","Three times"},{"500","Five times"},{"800","Eight times"}},"Whoever starts the job. Anyone under the giant's feet is thrown, and loses blood.",w.giant>0);}

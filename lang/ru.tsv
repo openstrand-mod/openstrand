@@ -5471,6 +5471,16 @@ no strand	нити нет
 shove: 0 for nobody, or 3 to 100 m	shove: 0 — никто, или от 3 до 100 м
 everyone can shove the others {#1} m	каждый может отбросить остальных на {#1} м
 nobody shoves	никто не толкается
+On one rope	На одной верёвке
+Everyone on one rope, thirty metres up, over an obstacle course. Whoever falls hangs from the others and climbs back up.	Все на одной верёвке, на высоте тридцати метров, на полосе препятствий. Кто сорвался, повисает на остальных и взбирается обратно.
+Tied together	В одной связке
+Everyone is on one rope, this far from one to the next. Whoever falls hangs from it and climbs back up.	Все на одной верёвке, на таком расстоянии друг от друга. Кто сорвался, повисает на ней и взбирается обратно.
+Up and down the rope	Вверх и вниз по верёвке
+tied: 0 for no rope, or 5 to 60 m	tied: 0 — без верёвки, или от 5 до 60 м
+everyone is on one rope, {#1} m from one to the next	все на одной верёвке, {#1} м друг от друга
+no rope between them	без верёвки между ними
+One rope|Nobody is left behind	Одна верёвка|Никто не останется позади
+Together!	Вместе!
 choose a piece of scenery first	сначала выберите элемент декора
 choose an enemy, a person or a piece of scenery first, then point at where it should go	сначала выберите врага, человека или элемент декора, затем укажите, куда ему идти
 it goes to that point and back: move it, or place more	едет до этой точки и обратно: передвиньте её или поставьте ещё

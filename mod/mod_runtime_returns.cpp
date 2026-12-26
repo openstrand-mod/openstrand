@@ -20,7 +20,7 @@ void Runtime::tickReturns(uint64_t now){
     const auto me=anchorNow();if(!me.pose.available)return;
     const auto& p=me.pose.position;const auto g=groundUnder(p[0],p[1],p[2]+.6);
     mod::returns::Seen s;s.now=now;s.z=p[2];if(g.found)s.ground=double(g.z);
-    s.counts=now>=r.heldUntil&&inWorldNow()&&!flyEditing&&!(cache.local.flags&(ds::Vehicle|ds::Down|ds::Caught|ds::Passenger))&&!beastSits()&&!jobBack.left(now)&&!filmOn()&&!talkView();
+    s.counts=now>=r.heldUntil&&!wildRoped()&&inWorldNow()&&!flyEditing&&!(cache.local.flags&(ds::Vehicle|ds::Down|ds::Caught|ds::Passenger))&&!beastSits()&&!jobBack.left(now)&&!filmOn()&&!talkView();
     const bool fell=r.falls.step(s,run->job().falls);
     if(run->lastCheckpoint()!=r.checkpoint){r.checkpoint=run->lastCheckpoint();r.wants=true;}
     if(r.wants&&r.falls.stands()&&s.counts){                                                            // from here on he comes back to this place

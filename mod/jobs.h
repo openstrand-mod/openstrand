@@ -192,8 +192,8 @@ inline bool standing(const std::string& asset){return buildkinds::find(asset)||s
 inline float standingRadius(const std::string& asset){if(const auto* b=buildkinds::find(asset))return b->radius;if(const auto* s=scenerykinds::find(asset))return s->radius();return 1;}
 struct Content { std::string catalogue,entry; };   // a story job's entry in the story catalogue
 // What everyone is and can do in this job: how far a whole leap goes (0 none), how many more in the air, gliding; how large they are, and whoever starts it (0: as the others), percent.
-// strand: how far one reaches that pulls them to where they look, or that they swing on; shove: how far they throw whoever stands before them; metres, 0 none.
-struct Powers { unsigned leap=0,again=0;bool glide=false;unsigned size=100,giant=0,strand=0,shove=0;bool leaps() const {return leap||glide||strand;}bool sized() const {return size!=100||giant;}bool party() const {return strand||shove;}bool none() const {return !leaps()&&!sized()&&!shove;} };
+// strand: how far one reaches that pulls them to where they look, or that they swing on; shove: how far they throw whoever stands before them; tied: all on one rope, so far from one to the next (tether.h); metres, 0 none.
+struct Powers { unsigned leap=0,again=0;bool glide=false;unsigned size=100,giant=0,strand=0,shove=0,tied=0;bool leaps() const {return leap||glide||strand;}bool sized() const {return size!=100||giant;}bool party() const {return strand||shove||tied;}bool none() const {return !leaps()&&!sized()&&!shove&&!tied;} };
 // The tar of a job, which takes whoever it has for a moment. It comes `wait` seconds after the run began, in one of these ways:
 //  it rises: a level over the whole job, `from` metres over the start (less than 0: under it), then `rise` metres a minute as far as `to`; it has who is
 //    under it over his head;

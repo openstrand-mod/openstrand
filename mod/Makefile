@@ -2196,6 +2196,15 @@ portals-test: build/portals-test
 	python3 -B mutants.py --sources "portals_test.cpp" --prefix build/mutant-portals- PORTALS_FEET PORTALS_RIM PORTALS_CARRIED && echo KILLED 3 portal mutants
 .PHONY: portals-test
 test: portals-test
+TETHER_SRC = tether_test.cpp leap.cpp field.cpp
+TETHER_MUTANTS = LEAP_NO_ROPE
+build/tether-test: $(TETHER_SRC) tether.h leap.h field.h forcekinds.h | build
+	$(CXX) $(FLAGS) $(TETHER_SRC) -o $@
+tether-test: build/tether-test
+	./build/tether-test
+	python3 -B mutants.py --sources "$(TETHER_SRC)" --prefix build/mutant-tether- $(TETHER_MUTANTS) && echo KILLED $(words $(TETHER_MUTANTS)) tether mutants
+.PHONY: tether-test
+test: tether-test
 LEAP_SRC = leap_test.cpp leap.cpp field.cpp
 LEAP_MUTANTS = LEAP_LONG_STRAND LEAP_LOOK_UP LEAP_DRAGS
 build/leap-test: $(LEAP_SRC) leap.h field.h shove.h | build

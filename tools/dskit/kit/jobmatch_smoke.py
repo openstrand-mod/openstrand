@@ -748,8 +748,8 @@ def saves():
     all_of_it = lambda: sum((runtime.reader(1, 'groupstate.py', 'carry') or {}).values())
     stands = lambda: sum(math.hypot(p[1] - X - 6, p[2] - Y - 14) < 6 for p in (runtime.reader(1, 'structure_places.py') or {}).get('places', []))
     def settle(k):   # the game has written it: nothing asked for, and a newer save than before
-        old = lambda: re.search(r'^STORY test: asking for a checkpoint; before: .*? time=(\d+)', log(1)[k:], re.M); new = lambda: re.findall(r'^STORY watch: .*?requests=0 pending_type=255 .*?newest=autosave(\d+) .*?time=(\d+)', log(1)[k:], re.M)[-1:]
-        return until(lambda: old() and new() and int(new()[0][1]) > int(old().group(1)) and new()[0], 60, 2)
+        old = lambda: re.search(r'^STORY test: asking for a checkpoint; before: .*? newest=(.*)$', log(1)[k:], re.M); new = lambda: re.findall(r'^STORY watch: .*?requests=0 pending_type=255 .*?newest=(autosave(\d+) .*)$', log(1)[k:], re.M)[-1:]
+        return until(lambda: old() and new() and new()[0][0] != old().group(1) and (new()[0][1],), 60, 2)   # (before the first save of all there is none)
     def load(slot):
         k = len(log(1)); ds(1, 'cmd', 'puppet.story', 'load', str(400 + slot)); asked = until(lambda: re.search(r'^STORY test: load (?:result|not asked).*$', log(1)[k:], re.M), 20); report.setdefault('saves_load', []).append(asked and asked.group(0)[:120])
         time.sleep(12); live.require('back_in_the_world', bool(until(lambda: re.findall(r'^STORY watch: porter=(\d) event=(\d)', log(1)[k:], re.M)[-1:] == [('1', '0')], 150, 3))); time.sleep(10); return k

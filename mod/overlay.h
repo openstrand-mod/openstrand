@@ -91,7 +91,7 @@ struct Scene {
 struct Part { std::vector<Vec3> at;float round=0; };
 // A jet's flame: its mouth, the way it blows, how wide it is there and how long it is now (metres). Read in the same moment as the camera, as it moves with a vehicle.
 struct Flame { Vec3 at{},back{};float wide=.2f,length=3;uint32_t color=0xffffb060; };
-struct Cord { Vec3 from{},to{};uint32_t color=0xff5ad1ff;float width=3; };   // a strand somebody hangs on: drawn where both ends are in this frame
+struct Cord { Vec3 from{},to{};uint32_t color=0xff5ad1ff;float width=3;double metres=0; };   // a strand somebody hangs on: drawn where both ends are in this frame; metres: a rope that long between two of them (tether.h)
 struct Camera { Vec3 at{};std::array<float,9> rotation{1,0,0,0,1,0,0,0,1};float fov=70;std::vector<Part> solid={};bool outline=false;std::vector<Flame> flames={};std::vector<Cord> cords={}; };   // rows right, forward, up; the field of view across, degrees; solid: read in the same moment; outline: they are drawn too (the lab)
 void publish(std::shared_ptr<const Scene>);     // nullptr: nothing is drawn. Said in the player's language (common/tongue.h)
 void speak(Scene&);                             // every line of it in that language; names, songs and what players wrote stay

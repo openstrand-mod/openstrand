@@ -5471,6 +5471,16 @@ no strand	스트랜드 없음
 shove: 0 for nobody, or 3 to 100 m	shove: 0은 아무도 없음, 또는 3~100 m
 everyone can shove the others {#1} m	모두가 다른 사람을 {#1}m 밀칠 수 있어요
 nobody shoves	아무도 밀치지 않아요
+On one rope	한 밧줄에
+Everyone on one rope, thirty metres up, over an obstacle course. Whoever falls hangs from the others and climbs back up.	모두가 한 밧줄에 묶여 30미터 높이의 장애물 코스를 건넙니다. 떨어진 사람은 동료에게 매달렸다가 다시 기어오릅니다.
+Tied together	서로 묶임
+Everyone is on one rope, this far from one to the next. Whoever falls hangs from it and climbs back up.	모두가 한 밧줄에 묶이며, 옆 사람과의 길이입니다. 떨어진 사람은 매달렸다가 다시 기어오릅니다.
+Up and down the rope	밧줄 오르내리기
+tied: 0 for no rope, or 5 to 60 m	tied: 0은 밧줄 없음, 또는 5~60 m
+everyone is on one rope, {#1} m from one to the next	모두가 한 밧줄에 묶임, 옆 사람까지 {#1} m
+no rope between them	밧줄 없음
+One rope|Nobody is left behind	밧줄 하나|아무도 두고 가지 않는다
+Together!	함께!
 choose a piece of scenery first	먼저 구조물을 고르세요
 choose an enemy, a person or a piece of scenery first, then point at where it should go	먼저 적, 사람, 구조물 중 하나를 고른 다음 갈 곳을 가리키세요
 it goes to that point and back: move it, or place more	그 지점까지 갔다가 돌아와요. 지점을 옮기거나 더 놓으세요

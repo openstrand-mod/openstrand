@@ -5474,6 +5474,16 @@ no strand	无丝线
 shove: 0 for nobody, or 3 to 100 m	shove：0为无人，或3到100米
 everyone can shove the others {#1} m	每个人都能把别人推出{#1}米
 nobody shoves	没有人推搡
+On one rope	同一条绳上
+Everyone on one rope, thirty metres up, over an obstacle course. Whoever falls hangs from the others and climbs back up.	所有人系在同一条绳上，在三十米高空穿越障碍赛道。掉下去的人会吊在队友身上，再爬回来。
+Tied together	系在一起
+Everyone is on one rope, this far from one to the next. Whoever falls hangs from it and climbs back up.	所有人系在同一条绳上，相邻两人之间相隔这么远。掉下去的人会吊在绳上，再爬回来。
+Up and down the rope	沿绳上下
+tied: 0 for no rope, or 5 to 60 m	tied：0 表示没有绳子，或 5 到 60 米
+everyone is on one rope, {#1} m from one to the next	所有人系在同一条绳上，相邻两人相隔 {#1} 米
+no rope between them	他们之间没有绳子
+One rope|Nobody is left behind	一条绳|不丢下任何人
+Together!	一起！
 choose a piece of scenery first	请先选择一件布景
 choose an enemy, a person or a piece of scenery first, then point at where it should go	请先选择一个敌人、一个人物或一件布景，然后指向它该去的地方
 it goes to that point and back: move it, or place more	它走到那个点再返回：移动它，或再放置更多

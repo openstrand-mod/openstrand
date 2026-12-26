@@ -5471,6 +5471,16 @@ no strand	kein Strang
 shove: 0 for nobody, or 3 to 100 m	shove: 0 für niemanden oder 3 bis 100 m
 everyone can shove the others {#1} m	alle können die anderen {#1} m weit schubsen
 nobody shoves	niemand schubst
+On one rope	An einem Seil
+Everyone on one rope, thirty metres up, over an obstacle course. Whoever falls hangs from the others and climbs back up.	Alle an einem Seil, dreißig Meter hoch, über einen Hindernisparcours. Wer fällt, hängt an den anderen und klettert wieder hinauf.
+Tied together	Aneinandergebunden
+Everyone is on one rope, this far from one to the next. Whoever falls hangs from it and climbs back up.	Alle hängen an einem Seil, so weit vom einen zum nächsten. Wer fällt, hängt daran und klettert wieder hinauf.
+Up and down the rope	Auf und ab am Seil
+tied: 0 for no rope, or 5 to 60 m	tied: 0 für kein Seil oder 5 bis 60 m
+everyone is on one rope, {#1} m from one to the next	alle hängen an einem Seil, {#1} m vom einen zum nächsten
+no rope between them	kein Seil zwischen ihnen
+One rope|Nobody is left behind	Ein Seil|Niemand bleibt zurück
+Together!	Zusammen!
 choose a piece of scenery first	wähle zuerst ein Kulissenteil
 choose an enemy, a person or a piece of scenery first, then point at where it should go	wähle zuerst einen Gegner, eine Person oder ein Kulissenteil und zeig dann, wohin es soll
 it goes to that point and back: move it, or place more	es fährt zu diesem Punkt und zurück: verschiebe ihn oder setze weitere

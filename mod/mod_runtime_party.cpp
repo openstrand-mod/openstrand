@@ -9,6 +9,7 @@
 #include "lamps.h"
 #include "portals.h"
 #include "shove.h"
+#include "tether.h"
 #include "vehiclekinds.h"
 #include "worldlight.h"
 #include <algorithm>
@@ -29,6 +30,7 @@ struct Runtime::Party {
     struct Car { uint64_t entity=0;uint8_t kind=0;V3 to{};std::array<float,3> v{};uint64_t until=0,there=0; };std::optional<Car> car;
     bool key=false;uint64_t shovedAt=0,flewAt=0,since=0,foesAt=0;unsigned shoves=0;                              // shoving: his key, when he last did it; since: when he could, for the words that say so
     struct Rope { uint16_t word=mod::shove::NoStrand;V3 to{};std::string on;mod::puppet::Transform rel; };std::map<uint64_t,Rope> ropes;std::vector<mod::overlay::Cord> cords;
+    std::vector<mod::tether::One> tied;std::map<uint64_t,bool> stands;uint64_t stoodAt=0;std::optional<mod::leap::Tie> tie,edge;std::optional<V3> stood;uint64_t ropeAt=0;   // tied together: everyone on his rope, who of them stood when that was last looked at, and what holds him
 };
 // Whether he may be moved now: not in a scene, a load, the air of a flight or somebody's vehicle.
 bool Runtime::partyMay(uint64_t now){return inWorldNow()&&!inEvent&&!flyEditing&&!filmOn()&&!talkView()&&!beastSits()&&!rider.riding()&&!jobBack.left(now);}
@@ -119,6 +121,26 @@ void Runtime::partyFrame(uint64_t now){
         mod::puppet::Transform t;t.position=feet;t.rotation=mod::puppet::turned(o->yaw/Deg);if(!movePorter(t,false)){noteLimited("portal-move",5000,"PARTY he could not go through");return;}
         wildToss(feet,v);cameraBehind(&t.rotation);behindAt=now+120;}
     note(("PARTY through portal "+p.doors.all[o->in].id+" out of "+p.doors.all[o->out].id+(drives?" at the wheel":"")+", "+std::to_string(int(std::sqrt(mod::portals::dot(o->speed,o->speed))*3.6))+" km/h\n").c_str());}
+// Tied together: who is on the rope with him (in a match with sides his own side), and where it is held if he falls now. Where the others are is where they are seen.
+std::optional<mod::leap::Tie> Runtime::partyTie(uint64_t now,const std::array<double,3>& here,const mod::leap::World& world,double dt){
+    auto& p=*party;const auto* run=jobGlue?jobGlue->runner():nullptr;const unsigned metres=run?run->job().powers.tied:0;p.tied.clear();
+    if(!metres||run->state()!=mod::jobs::State::Running||!world.ground||!partyMay(now)){p.tie.reset();return std::nullopt;}
+    const uint64_t self=jobGlue->self();const unsigned mine=run->side(self);const bool look=now>=p.stoodAt+120;if(look)p.stoodAt=now;
+    p.tied.push_back({self,here,true,false});
+    for(auto& [id,at]:run->beside()){if(run->sides()&&run->side(id)!=mine)continue;
+        const auto* s=shownOf(id);if(!s||!s->visible)continue;
+        const auto& q=s->render.state;mod::tether::One o;o.id=id;o.at=mod::puppet::fromState(q.position,q.yaw).position;o.seated=(q.flags&(ds::Vehicle|ds::Passenger))!=0;
+        if(look||!p.stands.count(id)){const auto z=world.ground(o.at[0],o.at[1],o.at[2]+.5);p.stands[id]=z&&o.at[2]-*z<1.2&&!(q.flags&(ds::Down|ds::Caught));}
+        o.stands=p.stands[id];p.tied.push_back(o);}
+    p.tied=mod::tether::line(p.tied);auto t=mod::tether::holds(p.tied,self,metres);
+    // They are seen some moments apart, and what he hangs from must not jump: it goes after them.
+    if(t&&p.tie&&apart(t->to,p.tie->to)<3){const double k=std::min(1.,dt*12);for(size_t i=0;i<3;++i)t->to[i]=p.tie->to[i]+(t->to[i]-p.tie->to[i])*k;}
+    p.tie=t;
+    // Off an edge with something solid between them: the rope lies over that edge, as long as he hangs.
+    if(!wildHeld()){p.edge.reset();if(const auto z=world.ground(here[0],here[1],here[2]+.5);z&&here[2]-*z<.4)p.stood=here;}
+    else if(t&&wildRoped()&&!p.edge){p.edge=p.stood?mod::tether::bent(*t,*p.stood,here,[&](const V3& a,const V3& b){return world.hit&&world.hit(a,b).has_value();}):*t;if(p.edge->onto)note(("PARTY the rope lies over an edge, "+std::to_string(int(p.edge->metres*10))+" dm of it left\n").c_str());}
+    if(t&&wildRoped()&&p.edge&&p.edge->onto)return p.edge;
+    return t;}
 // The strands that are seen: his own, and the others' to where their games say they hold. How far that is this game sees for itself, once.
 std::vector<mod::overlay::Cord> Runtime::partyCords(){
     std::vector<mod::overlay::Cord> v;if(const auto c=wildCord())v.push_back(*c);
@@ -131,6 +153,12 @@ std::vector<mod::overlay::Cord> Runtime::partyCords(){
             r.on=moversMet(from,r.to);mod::puppet::Transform t;t.position=r.to;t.rotation=mod::puppet::turned(0);if(const auto* is=r.on.empty()?nullptr:moversIs(r.on))r.rel=mod::motion::on(*is,t);}
         if(const auto* is=r.on.empty()?nullptr:moversIs(r.on))r.to=mod::motion::from(*is,r.rel).position;
         mod::overlay::Cord c;c.from=from;c.to=r.to;v.push_back(c);}
+    // The rope from one to the next: everybody's, his own side's in the light and the others' too.
+    if(const unsigned metres=run->job().powers.tied){std::map<unsigned,std::vector<mod::tether::One>> ropes;const auto me=anchorNow();const auto flight=wildFlight();
+        if(me.pose.available&&!(localVehicle.riding&&localVehicle.at+1500>mod::nowMs()))ropes[run->side()].push_back({jobGlue->self(),flight?flight->at:me.pose.position});
+        for(auto& [id,at]:run->beside())if(const auto* s=shownOf(id);s&&s->visible&&!(s->render.state.flags&(ds::Vehicle|ds::Passenger)))ropes[run->sides()?run->side(id):run->side()].push_back({id,mod::puppet::fromState(s->render.state.position,s->render.state.yaw).position});
+        for(auto& [side,all]:ropes){const auto line=mod::tether::line(all);for(size_t i=1;i<line.size();++i)if(mod::tether::tied(line[i-1],line[i],metres)){
+            mod::overlay::Cord c;c.from=line[i-1].at;c.to=line[i].at;c.from[2]+=mod::tether::Hand;c.to[2]+=mod::tether::Hand;c.metres=metres;c.width=2.4f;c.color=mod::tether::apart(c.from,c.to)>metres-.5?0xff5ad1ff:0xffb4d8e8;v.push_back(c);}}}
     return v;}
 bool Runtime::partyPaint(mod::overlay::Scene& scene,std::string& key){
     if(!party)return false;
@@ -142,11 +170,13 @@ bool Runtime::partyPaint(mod::overlay::Scene& scene,std::string& key){
         if(!c.hide&&!c.lead)for(const auto id:c.it)if(const auto* s=id==jobGlue->self()?nullptr:shownOf(id);s&&s->visible){const V3 at=mod::puppet::fromState(s->render.state.position,s->render.state.yaw).position;
             mod::overlay::Ring g;g.at=at;g.at[2]+=.06;g.radius=1.1f;g.color=0xff7881ff;g.width=3;g.wall=1.2f;g.strong=true;scene.rings.push_back(g);mod::overlay::Line up;up.color=0x907881ff;up.width=3;up.points={{at[0],at[1],at[2]+2.4},{at[0],at[1],at[2]+14}};scene.lines.push_back(up);any=true;}}
     if(run&&run->state()==mod::jobs::State::Running&&run->job().powers.shove&&!p.shoves&&p.since&&now<p.since+ShoveShownMs&&!(localVehicle.riding&&localVehicle.at+1500>now)){const bool pad=flyPad().buttons||false;scene.keys.push_back({pad?"Y":"V","Shove whoever stands before you"});any=true;}
+    if(run&&run->state()==mod::jobs::State::Running&&run->job().powers.tied&&!filmOn()){scene.play=any=true;const bool pad=flyPad().buttons||false;
+        if(wildRoped()){if(!p.ropeAt)p.ropeAt=now;if(now<p.ropeAt+60000)scene.keys.push_back({pad?"Stick":"W S","Up and down the rope"});}}
     return any;}
 // For the tools: how often he went through, and whose strands are seen.
 std::string Runtime::partyStatus() const {
     if(!party)return "null";
-    const auto c=wildCord();char b[200];std::snprintf(b,sizeof b,"{\"portals\":%zu,\"passed\":%u,\"shoves\":%u,\"strand\":%s,\"strands\":%zu}",party->doors.all.size(),party->passed,party->shoves,c?"true":"false",size_t(std::count_if(party->ropes.begin(),party->ropes.end(),[](const auto& r){return r.second.word!=mod::shove::NoStrand;})));
+    const auto c=wildCord();char b[200];std::snprintf(b,sizeof b,"{\"portals\":%zu,\"passed\":%u,\"shoves\":%u,\"strand\":%s,\"strands\":%zu,\"rope\":%s,\"tied\":%zu}",party->doors.all.size(),party->passed,party->shoves,c?"true":"false",size_t(std::count_if(party->ropes.begin(),party->ropes.end(),[](const auto& r){return r.second.word!=mod::shove::NoStrand;})),wildRoped()?"true":"false",party->tied.size());
     std::string o=b;const auto* run=jobGlue?jobGlue->runner():nullptr;if(run&&!run->rolling().empty()){o.pop_back();o+=",\"rolls\":[";bool any=false;
         for(auto& r:run->rolling())if(r.roll.on()){std::snprintf(b,sizeof b,"%s{\"path\":\"%s\",\"metres\":%.2f,\"left\":%.2f,\"with\":%zu,\"held\":%s}",any?",":"",r.path.c_str(),r.roll.metres(),r.roll.left(),r.with,r.held?"true":"false");o+=b;any=true;}
         o+="]}";}

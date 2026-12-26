@@ -419,7 +419,7 @@ int workOf(const Job& j){
     for(auto& t:j.triggers)for(auto& a:t.actions){if(a.kind==ActionKind::Catcher||a.kind==ActionKind::BossTrap||(a.kind==ActionKind::Light&&(a.light=="night"||a.light=="dark")))return 2;
         if(a.kind==ActionKind::Spawn)if(const auto* k=spawnkinds::find(a.spawn);k&&(k->family==spawnkinds::Family::Bt||(k->family==spawnkinds::Family::Boss&&k->boss)))return 2;}
     return 0;}
-unsigned formatOf(const Job& j){bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;bool crates=false;for(auto& s:j.stages)for(auto& o:s.objectives)crates|=o.crate!=0;for(auto& g:j.start.give)if(g.item!="resins")return Format;if(eachBrings(j)||j.calm||grows(j)||!j.faction.empty()||!j.after.empty())return Format;for(auto& o:j.objects)if(!o.talk.opens.empty())return Format;if(party(j))return FormatParty;for(auto& o:j.objects)if(o.size!=scenerykinds::SizeOwn)return FormatStory;return bases||shoots(j)||lights(j)||moving(j)||crates||peopleOf(j)||camerasOf(j)||picksOf(j)||signsOf(j)||j.falls||sendsBack(j)?FormatStory:wild(j)||gearOf(j)?FormatWild:FormatPlain;}
+unsigned formatOf(const Job& j){bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;bool crates=false;for(auto& s:j.stages)for(auto& o:s.objectives)crates|=o.crate!=0;for(auto& g:j.start.give)if(g.item!="resins")return Format;if(eachBrings(j)||j.calm||j.powers.tied||grows(j)||!j.faction.empty()||!j.after.empty())return Format;for(auto& o:j.objects)if(!o.talk.opens.empty())return Format;if(party(j))return FormatParty;for(auto& o:j.objects)if(o.size!=scenerykinds::SizeOwn)return FormatStory;return bases||shoots(j)||lights(j)||moving(j)||crates||peopleOf(j)||camerasOf(j)||picksOf(j)||signsOf(j)||j.falls||sendsBack(j)?FormatStory:wild(j)||gearOf(j)?FormatWild:FormatPlain;}
 Action crowded(const Action& given,unsigned players){
     const int more=given.options.number("crowd",0);if(given.kind!=ActionKind::Spawn||!more)return given;
     auto a=given;trapopts::put(a.options,"crowd","0");if(players<2)return a;
@@ -428,7 +428,7 @@ Action crowded(const Action& given,unsigned players){
     const auto* k=spawnkinds::find(a.spawn);a.count=unsigned(std::min<uint64_t>(k?k->limit:spawnkinds::CountMax,(uint64_t(a.count)*of+99)/100));return a;}
 uint16_t playerTag(uint64_t id){id^=id>>32;id^=id>>16;const auto t=uint16_t(id*0x9e37u);return t?t:uint16_t(1);}
 bool swift(const Job& j){
-    if(j.powers.leaps()||j.powers.giant||j.powers.size>100||j.powers.shove)return true;
+    if(j.powers.leaps()||j.powers.giant||j.powers.size>100||j.powers.shove||j.powers.tied)return true;
     for(auto& o:j.objects)if(const auto* k=pickkinds::find(o.pick);k&&(k->id==pickkinds::Id::Leap||k->id==pickkinds::Id::Speed||k->id==pickkinds::Id::Giant||k->id==pickkinds::Id::Surprise))return true;
     const auto led=[](const Action& a){return a.kind==ActionKind::Spawn&&a.options.has("lead");};
     for(auto& o:j.objects)if(!o.force.empty()||!o.machine.plain()||led(o.spawn))return true;
@@ -528,12 +528,13 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
             j.tar.rise=whole(t,"rise","tar",0,TarRiseMax,j.tar.ground||j.tar.spread?0:d.rise);j.tar.wait=whole(t,"wait","tar",0,TarWaitMax,d.wait);
             if(j.tar.spread&&(j.tar.rise||j.tar.ground))bad("tar.spread goes alone");
             if(!j.tar.spread&&!j.tar.rise&&!j.tar.ground)bad("tar: it rises, spreads, or the ground is tar");}
-        if(v.has("powers")&&!v.get("powers").isNull()){const V& m=v.get("powers");only(m,"powers",{"leap","again","glide","size","giant","strand","shove"});
+        if(v.has("powers")&&!v.get("powers").isNull()){const V& m=v.get("powers");only(m,"powers",{"leap","again","glide","size","giant","strand","shove","tied"});
             j.powers.leap=whole(m,"leap","powers",0,forcekinds::LeapMax,0);if(j.powers.leap&&j.powers.leap<forcekinds::LeapMin)bad("powers.leap is 0 or 10 to 1000");
             j.powers.again=whole(m,"again","powers",0,forcekinds::AgainMax,0);j.powers.glide=flag(m,"glide","powers",false);if(!j.powers.leap)j.powers.again=0;
             j.powers.size=whole(m,"size","powers",forcekinds::SizeMin,forcekinds::SizeMax,100);j.powers.giant=whole(m,"giant","powers",0,forcekinds::GiantMax,0);if(j.powers.giant&&j.powers.giant<forcekinds::GiantMin)bad("powers.giant is 0 or 150 to 800");
             j.powers.strand=whole(m,"strand","powers",0,forcekinds::StrandMax,0);if(j.powers.strand&&j.powers.strand<forcekinds::StrandMin)bad("powers.strand is 0 or 20 to 300");
-            j.powers.shove=whole(m,"shove","powers",0,forcekinds::ShoveMax,0);if(j.powers.shove&&j.powers.shove<forcekinds::ShoveMin)bad("powers.shove is 0 or 3 to 100");}
+            j.powers.shove=whole(m,"shove","powers",0,forcekinds::ShoveMax,0);if(j.powers.shove&&j.powers.shove<forcekinds::ShoveMin)bad("powers.shove is 0 or 3 to 100");
+            j.powers.tied=whole(m,"tied","powers",0,forcekinds::TiedMax,0);if(j.powers.tied&&j.powers.tied<forcekinds::TiedMin)bad("powers.tied is 0 or 5 to 60");}
         if(v.has("modes")){
             const V& m=v.get("modes");if(!m.isArray()||m.items().empty()||m.items().size()>3)bad("modes must list coop, race or hostile");
             bool seen[4]={};for(auto& x:m.items()){int i=pick(x,"modes",ModeNames,1);if(seen[i])bad("modes: each once");seen[i]=true;}
@@ -982,7 +983,7 @@ std::string write(const Job& given,bool rules,bool id){
     if(!j.faction.empty())o+=",\"faction\":\""+j.faction+"\"";
     if(!j.after.empty())o+=",\"after\":\""+j.after+"\"";
     if(j.tar.on)o+=",\"tar\":{\"from\":"+std::to_string(j.tar.from)+",\"to\":"+std::to_string(j.tar.to)+",\"rise\":"+u(j.tar.rise)+",\"wait\":"+u(j.tar.wait)+(j.tar.ground?",\"ground\":true":"")+(j.tar.spread?",\"spread\":"+u(j.tar.spread):"")+"}";
-    if(!j.powers.none())o+=std::string(",\"powers\":{\"leap\":")+u(j.powers.leap)+",\"again\":"+u(j.powers.again)+",\"glide\":"+b(j.powers.glide)+(j.powers.size!=100?",\"size\":"+u(j.powers.size):"")+(j.powers.giant?",\"giant\":"+u(j.powers.giant):"")+(j.powers.strand?",\"strand\":"+u(j.powers.strand):"")+(j.powers.shove?",\"shove\":"+u(j.powers.shove):"")+"}";
+    if(!j.powers.none())o+=std::string(",\"powers\":{\"leap\":")+u(j.powers.leap)+",\"again\":"+u(j.powers.again)+",\"glide\":"+b(j.powers.glide)+(j.powers.size!=100?",\"size\":"+u(j.powers.size):"")+(j.powers.giant?",\"giant\":"+u(j.powers.giant):"")+(j.powers.strand?",\"strand\":"+u(j.powers.strand):"")+(j.powers.shove?",\"shove\":"+u(j.powers.shove):"")+(j.powers.tied?",\"tied\":"+u(j.powers.tied):"")+"}";
     o+="}";
     return o;
 }

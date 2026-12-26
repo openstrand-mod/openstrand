@@ -1,6 +1,7 @@
 #if defined(_WIN32) || defined(OVERLAY_SHOT)   // the drawing library is in the Windows build and the pictures (overlay_shot.cpp) only
 #include "overlay_ui.h"
 #include "widefonts.h"
+#include "tether.h"
 #include "../common/tongue.h"
 #include "../common/utf8.h"
 #include "signkinds.h"
@@ -109,6 +110,7 @@ struct World {
         d->PrimReserve(6,4);const auto n=ImDrawIdx(d->_VtxCurrentIdx);for(int i:{0,1,2,0,2,3})d->PrimWriteIdx(ImDrawIdx(n+i));for(int i=0;i<4;++i)d->PrimWriteVtx(q[i],uv,i<2?col:(col&0xffffff));}
     // A strand: a thread of light, never quite still, with a knot of light where it holds and sparks that run there.
     void cord(const Cord& q) const {
+        if(q.metres>0){const auto v=tether::drawn(q.from,q.to,q.metres);for(const auto& [k,much]:{std::pair<float,float>{2.6f,.3f},{1.f,1.f}})for(size_t i=1;i<v.size();++i)line(v[i-1],v[i],fade(much==1?q.color:0xff101418,much),q.width*k);return;}
         const Vec3 way{q.to[0]-q.from[0],q.to[1]-q.from[1],q.to[2]-q.from[2]};const double length=std::sqrt(way[0]*way[0]+way[1]*way[1]+way[2]*way[2]);if(length<.2)return;
         const double flat=std::max(.01,std::hypot(way[0],way[1])),wide=std::min(.16,.02+length*.0016);const Vec3 side{way[1]/flat,-way[0]/flat,0};constexpr int N=28;
         const auto at=[&](double u){const double w=std::sin(u*3.14159265)*wide*(std::sin(u*length*.55-p.t*17)+.5*std::sin(u*length*1.3+p.t*11));return Vec3{q.from[0]+way[0]*u+side[0]*w,q.from[1]+way[1]*u+side[1]*w,q.from[2]+way[2]*u+w*.6};};

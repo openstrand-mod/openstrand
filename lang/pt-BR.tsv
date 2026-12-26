@@ -5471,6 +5471,16 @@ no strand	sem fio
 shove: 0 for nobody, or 3 to 100 m	shove: 0 para ninguém, ou de 3 a 100 m
 everyone can shove the others {#1} m	todos podem empurrar os outros a {#1} m
 nobody shoves	ninguém empurra
+On one rope	Numa só corda
+Everyone on one rope, thirty metres up, over an obstacle course. Whoever falls hangs from the others and climbs back up.	Todos numa só corda, a trinta metros de altura, por uma pista de obstáculos. Quem cai fica pendurado nos outros e sobe de volta.
+Tied together	Amarrados
+Everyone is on one rope, this far from one to the next. Whoever falls hangs from it and climbs back up.	Todos ficam numa só corda, a esta distância um do outro. Quem cai fica pendurado nela e sobe de volta.
+Up and down the rope	Subir e descer pela corda
+tied: 0 for no rope, or 5 to 60 m	tied: 0 para nenhuma corda, ou 5 a 60 m
+everyone is on one rope, {#1} m from one to the next	todos ficam numa só corda, a {#1} m um do outro
+no rope between them	nenhuma corda entre eles
+One rope|Nobody is left behind	Uma corda|Ninguém fica para trás
+Together!	Juntos!
 choose a piece of scenery first	escolha primeiro uma peça de cenário
 choose an enemy, a person or a piece of scenery first, then point at where it should go	escolha primeiro um inimigo, uma pessoa ou uma peça de cenário e aponte para onde deve ir
 it goes to that point and back: move it, or place more	vai até esse ponto e volta: mova-o ou coloque mais

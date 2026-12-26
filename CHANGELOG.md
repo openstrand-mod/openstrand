@@ -22,6 +22,11 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - **Quest lines.** A job can open after another one: **Comes after**, in the rules of a job. Once you have finished the first, the play key offers you the next.
 - For your own jobs: **More with more players** on any enemy. A job that has it can become a world event.
 
+### New: on one rope
+
+- **Tied together**, in the rules of a job: everyone is on one rope. Whoever falls hangs from the others and climbs back up; whoever walks off is pulled back. If all of you fall, you all fall.
+- New ready job: **On one rope**, an obstacle course thirty metres up.
+
 ### New: a load of your own
 
 - **Everyone begins with** crates, in the rules of a job: up to 20 of a kind on every back as it starts, for each to bring. That makes a race with the same load for all, or a convoy in which nobody may lose theirs. What does not fit on a back lies beside it, a crate that breaks lies at the start again, and all of them are gone with the job.

@@ -5474,6 +5474,16 @@ no strand	ストランドなし
 shove: 0 for nobody, or 3 to 100 m	shove：0で誰もなし、または3〜100m
 everyone can shove the others {#1} m	全員が{#1}m先まで突き飛ばせる
 nobody shoves	誰も突き飛ばさない
+On one rope	一本のロープで
+Everyone on one rope, thirty metres up, over an obstacle course. Whoever falls hangs from the others and climbs back up.	全員が一本のロープでつながれ、高さ30メートルの障害物コースを進む。落ちた人は仲間からぶら下がり、登って戻る。
+Tied together	ロープでつながる
+Everyone is on one rope, this far from one to the next. Whoever falls hangs from it and climbs back up.	全員が一本のロープでつながる。隣との長さがこれ。落ちた人はぶら下がり、登って戻る。
+Up and down the rope	ロープを上り下り
+tied: 0 for no rope, or 5 to 60 m	tied：0でロープなし、または5～60 m
+everyone is on one rope, {#1} m from one to the next	全員が一本のロープでつながる。隣との長さは{#1} m
+no rope between them	ロープなし
+One rope|Nobody is left behind	一本のロープ|誰も置いていかない
+Together!	みんなで！
 choose a piece of scenery first	先に背景を選んでください
 choose an enemy, a person or a piece of scenery first, then point at where it should go	先に敵、人、背景のどれかを選び、行き先を指してください
 it goes to that point and back: move it, or place more	その地点まで行って戻る。地点を動かすか、増やそう
