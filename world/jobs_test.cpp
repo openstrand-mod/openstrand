@@ -488,6 +488,10 @@ static void readyWorld(){
     const auto version=[&]{return json::parse(s.call("GET","job?id=ready0000e01",Value(),a).body).get("job").get("version").integer();};CHECK(version()==1);
     {auto old=Value::array();for(const auto& e:w.get("entries").items()){auto x=e;if(e.get("id").string()=="ready0000e01"){auto v=e.get("versions").items()[0];auto doc=v.get("job");doc.set("name","MULE rain");v.set("job",doc);v.set("digest",jobdoc::parse(doc).digest);auto vs=Value::array();vs.push(v);x.set("versions",vs);}old.push(x);}
      w.set("entries",old);CHECK(s.jobs.restore(w)==0&&version()==1);CHECK(list()["ready0000e01"].get("name").string()=="MULE storm"&&version()==2);}
+    // However often it changed, it can be begun: its versions count on beyond the twenty that are kept.
+    {auto far=s.jobs.snapshot();auto es=Value::array();const auto entries=far.get("entries");for(const auto& e:entries.items()){auto x=e;if(e.get("id").string()=="ready0000e01"){const auto kept=e.get("versions");auto v=kept.items().back();auto doc=v.get("job");doc.set("version",int64_t(25));v.set("job",doc);v.set("digest",jobdoc::parse(doc).digest);auto vs=Value::array();vs.push(v);x.set("versions",vs);}es.push(x);}
+     far.set("entries",es);CHECK(s.jobs.restore(far)==0&&version()==25);const auto j=list()["ready0000e01"];CHECK(s.call("POST","job-run-start",object({{"id","ready0000e01"},{"version",25},{"digest",j.get("digest")},{"mode","coop"},{"team",7}}),a).status==200);
+     const auto kept=s.jobs.snapshot();CHECK(s.jobs.restore(kept)==0&&s.jobs.snapshot().get("runs").items().size()==kept.get("runs").items().size()&&kept.get("runs").items().size()>=1);}
     // The owner's word is the last one.
     const auto k=id::makeKeys();const auto owner=id::account(k.pub);s.w.setOwner(owner);CHECK(s.call("POST","job-remove",object({{"id","ready0000e01"}}),"",&k).status==200);s.policy("ready_world=off");CHECK(list().empty());s.policy("ready_world=on");CHECK(list().size()==all-1);
     CHECK(s.jobs.restore(s.jobs.snapshot())==0&&list().size()==all-1);
@@ -533,10 +537,14 @@ static void removalAndRoom(){
      for(const auto& e:snap.get("entries").items())if(e.get("id").string()==pub.get("id").string())sticky=e.get("removed_by").string()=="owner";
      CHECK(sticky);}
     // The server full of entries: ten authors, JobsMax jobs.
-    Server full;std::vector<std::string> tokens;for(int i=0;i<10;++i)tokens.push_back(full.token("au"+std::to_string(i)));
+    // (One of the server's own that the owner took away is among them, the oldest of all: it makes no room, or the next start would bring it back.)
+    Server full;full.policy("open_play=on");full.policy("ready_world=on");full.w.setOwner(owner);const auto had=full.jobs.snapshot().get("entries").items().size();
+    const auto first_=full.token("au0");CHECK(full.call("GET","jobs",Value(),first_).status==200);const size_t own=full.jobs.snapshot().get("entries").items().size();CHECK(!had&&own>=11);
+    CHECK(full.call("POST","job-remove",object({{"id","ready0000e01"}}),"",&k).status==200);
+    std::vector<std::string> tokens;for(int i=0;i<10;++i)tokens.push_back(full.token("au"+std::to_string(i)));
     std::vector<Value> pubs;
-    for(size_t n=0;n<JobsMax;){for(int i=0;i<10&&n<JobsMax;++i,++n)pubs.push_back(full.publish(document(200+double(n)),tokens[size_t(i)]));full.now+=60000;}
-    CHECK(full.call("POST","job-publish",object({{"job",document(900)}}),tokens[0]).status==403);   // his 50, and the server's 500
+    for(size_t n=own;n<JobsMax;){for(int i=0;i<10&&n<JobsMax;++i,++n)pubs.push_back(full.publish(document(200+double(n)),tokens[size_t(i)]));full.now+=60000;}
+    CHECK(full.call("POST","job-publish",object({{"job",document(900)}}),tokens[0]).status==403);   // the server's 500
     // A finished run on the job about to go, then its author removes it: a new job takes its place.
     auto doomed=pubs[0];auto doomedTrace=track(full.fetch(doomed));auto run=full.start(doomed,tokens[0]);full.now+=doomedTrace.last;
     CHECK(full.end(run,tokens[0],doomedTrace.text,doomedTrace.ms).status==200);

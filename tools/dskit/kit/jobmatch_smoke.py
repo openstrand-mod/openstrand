@@ -64,6 +64,7 @@ doors     portals that stay in a home and in the hub (places.md): through the ho
 crewhome  a home its maker opens to the crew: the other changes it, and its maker brings back what was there (places.md).
 crews     a crew (docs/reference/features/crews.md): s0 begins one with a name typed, asks s1 along from their card; s1 is told, joins under Right now; its mark is on both names, a job done counts for it.
 lab       a part from a file of one's own (JOBMATCH_LAB=FILE), run each time the file changes until it sets `over = True`; JOBMATCH_AS=PARTS: set up as for these.
+three     three copies (dskit trio deploy TAG first): a world event all three sign up for is as large as three make it, and a boss of a job for a group is one for all.
 teams     three copies, two sides: a mate's points count for both, two mates in the zone score once, the other side stops them,
           one mate is knocked out and comes back, and the two win. dskit trio deploy TAG first.
 PASS: every check of the parts run; both alive. Saves compared and slots verified by the standard ending."""
@@ -82,7 +83,7 @@ for (one, other), why in CLASH.items():
 if 'starters' in PARTS and not os.environ.get('STARTERS'): sys.exit('starters needs STARTERS=FOLDER, the jobs of a new server')
 AS = set(PARTS) | set(filter(None, os.environ.get('JOBMATCH_AS', '').split(',')))   # (lab: set up as for these parts)
 PLAYER = os.environ.get('DSKIT_PLAYER') == '1'       # with all that a player has switched on (addconfig.py): its job finder needs a job token
-ALL = (0, 1, 2) if 'teams' in PARTS else (0, 1)     # a team match takes a third copy (deployed with dskit trio deploy)
+ALL = (0, 1, 2) if {'teams', 'three'} & set(PARTS) else (0, 1)     # these take a third copy (deployed with dskit trio deploy)
 live = Live('jobmatch', sys.argv[1], 47987, slots=ALL)
 runtime, mods, originals = live.runtime, live.mods, live.originals
 check, report, log = live.check, live.report, live.since
@@ -226,6 +227,9 @@ JOBS['give']['start']['give'] = [dict(item='resins_small', count=3)]
 # A world event: a camp that grows by its whole size for each player after the first.
 JOBS['storm'] = job('Smoke storm', format=8, checkpoints=[dict(id='c1', name='End', at=at(0, 60), radius=10)], stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])],
                     objects=[dict(id='o1', asset='mule', count=2, at=at(30, -30), spread=6, options=dict(aware='calm', crowd=100))], triggers=[dict(id='t1', when=dict(near=200), do=[dict(place=['o1'])])])
+# A boss of a job for a group, with nothing said about it: it is everybody's (docs/reference/features/jobs.md).
+JOBS['whose'] = job('Smoke whose', format=5, objects=[dict(id='o1', asset='titan', count=1, at=at(0, 32), behaviour='roam')],
+                    triggers=[dict(id='t1', when=dict(near=200), do=[dict(place=['o1'])])], stages=[dict(id='s1', objectives=[dict(defeat='t1')])])
 # A home (docs/reference/features/places.md): what of it stays by itself, and enemies, which do not.
 JOBS['errand'] = job('Smoke errand', checkpoints=[dict(id='c1', name='Post', at=at(40, 0), radius=12)], stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
 JOBS['errand']['start']['region'] = 200   # known, so that what is done there counts for its land (common/lands.h: the Junk Dealer is the nearest)
@@ -253,16 +257,16 @@ TOKENS = {}                                           # slot: the job token of i
 def configure(c, slot):
     c.update(jobs=True, job_actions='boss', virtual_pad=True, puppet_probe=True)
     if {'people', 'opening', 'walkers', 'homes', 'crewhome', 'doors', 'passers', 'sides', 'crews', 'ready'} & AS: c.update(overlay=True, passenger_key=0x4a, job_tour=True)
-    if PLAYER or {'shoot', 'online', 'opening', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'party', 'rope', 'editor', 'escort', 'crates', 'storm', 'level', 'battle', 'homes', 'crewhome', 'doors', 'passers', 'sides', 'crews', 'ready'} & AS:   # the server listens by now: a job token for this copy's account, as hostile_smoke (the rules of the server come with it)
+    if PLAYER or {'shoot', 'online', 'opening', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'party', 'rope', 'editor', 'escort', 'crates', 'storm', 'three', 'level', 'battle', 'homes', 'crewhome', 'doors', 'passers', 'sides', 'crews', 'ready'} & AS:   # the server listens by now: a job token for this copy's account, as hostile_smoke (the rules of the server come with it)
         c.update(hostile=True)
         token = live.http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}, header='X-Coop-Job-Token').get('token', '')
         check(f'job_token_s{slot}', bool(token)); TOKENS[slot] = token
         c.update(online_server=f'http://127.0.0.1:{live.port}/{live.key}/k/{ACCOUNTS[slot]}/auth/ds', job_token=token)
-    if {'wild', 'trikes', 'giant', 'boss', 'tar', 'arms', 'powers', 'starters'} & AS: c.update(passenger_key=0x4a, others_vehicles=True, rider_pose=True, job_arena_bosses=True)   # as the launcher sets them for whoever may play jobs with bosses
+    if {'wild', 'trikes', 'giant', 'boss', 'three', 'tar', 'arms', 'powers', 'starters'} & AS: c.update(passenger_key=0x4a, others_vehicles=True, rider_pose=True, job_arena_bosses=True)   # as the launcher sets them for whoever may play jobs with bosses
     if 'shoot' in AS: c.update(hostile=True, hostile_damage='job', overlay=True)   # (as for whoever joins a server that has it: what the job says)
     if 'powers' in AS: c.update(powers=True)   # (the launcher writes it for whoever joins a server with that rule)
     if {'publish', 'trial', 'change', 'together', 'best', 'homes', 'crewhome', 'doors', 'passers', 'sides', 'crews'} & AS: c.update(strandbox=True)
-    if {'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'crates', 'storm', 'battle', 'homes', 'crewhome', 'doors', 'passers', 'sides', 'crews', 'ready'} & AS: c.update(job_finder=True, hostile_key=0x55)
+    if {'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'crates', 'storm', 'three', 'battle', 'homes', 'crewhome', 'doors', 'passers', 'sides', 'crews', 'ready'} & AS: c.update(job_finder=True, hostile_key=0x55)
 
 
 def write_jobs():
@@ -1434,6 +1438,30 @@ def storm():
     check('seen_through', both(r'^JOB state running -> finished', 40, m)); check('its_points', bool(until(lambda: all(re.search(r'^PORTER Porter level 2$', log(s)[m[s]:], re.M) for s in (0, 1)), 70))); live.pictures('storm-over')
 
 
+def three():
+    """Three players: a world event that all of them sign up for is as large as three make it, and a boss of a job for a group is one and the same for all three."""
+    until(lambda: all('JOBS server policy' in log(s) for s in ALL), 40, 2); on_the_server('storm')
+    for s in ALL: goto(s, 200 * (s - 1), 40, 40)
+    time.sleep(6); m = [len(log(s)) for s in ALL]
+    for s in ALL:
+        live.require('on_the_list', bool(until(lambda: 'on Smoke storm (Sign up' in shelf(s, 'Right now'), 300, 5))); ds(s, 'cmd', 'puppet.job', 'find', 'key', 'enter'); time.sleep(3)
+        if state(s).startswith('open'): ds(s, 'cmd', 'puppet.job', 'find', 'key', 'back')
+    check('three_signed_up', bool(until(lambda: '3 ' in state(0) and state(0), 40, 4))); report['three_signed'] = [state(s) for s in ALL]; live.pictures('three-signed')
+    live.require('taken_there', both(r'^JOB state loaded -> ready', 300, m)); time.sleep(4); live.pictures('three-there')
+    live.require('begins_by_itself', both(r'^JOB state held -> running', 120, m)); time.sleep(8); calls = [re.findall(r'^JOB action spawn .*spawn mule (\d+) ', log(s)[m[s]:], re.M) for s in ALL]
+    report['three_calls'] = calls; check('as_large_as_three_make_it', calls == [['6']] * 3); live.pictures('three-on')
+    for s in ALL: goto(s, 4 * s, 60)
+    check('seen_through', both(r'^JOB state running -> finished', 40, m)); check('its_points', both(r'^PORTER Porter level 2$', 70, m)); live.pictures('three-over')
+    for s in ALL: ds(s, 'cmd', 'puppet.job', 'unload')
+    m = begin('whose', 'coop', listed=True)
+    for s in ALL: goto(s, 14 * (s - 1), -6, yaw=90)
+    check('boss_in_all', both(r'^SPAWNREG group \d+ \w+ ready', 60, m)); time.sleep(17); live.pictures('three-boss')
+    tag = re.findall(r'^JOB (?:posted|action \S+ ->) .*?spawn titan .*? tag (\d+)', log(1)[m[1]:], re.M); ds(1, 'cmd', 'puppet.cargo', 'traplife', tag[-1] if tag else '1', '0', '64')
+    lives = lambda s: re.findall(r'^TRAPSYNC traplife .*?-> (\d+)%', log(s)[m[s]:], re.M); check('one_life_for_three', bool(until(lambda: all(lives(s) and int(lives(s)[-1]) <= 65 for s in (0, 2)), 15))); report['three_lives'] = [lives(s) for s in ALL]
+    ds(2, 'cmd', 'puppet.cargo', 'killgroup', 'trap', 't1'); check('beaten_for_all', both(r'^JOB state running -> finished', 30, m)); counts('three_counts', m); time.sleep(3); live.pictures('three-beaten')
+    report['three_boss'] = [re.findall(r'^(?:BOSSSTATE|TRAPSYNC|KILLGROUP|JOB (?:result|warning|caption)).*$', log(s)[m[s]:], re.M)[-10:] for s in ALL]
+
+
 def battle():
     """The sides of the server against each other, as a world event (docs/reference/features/factions.md, world-events.md)."""
     until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2); ask = lambda s, call, **body: live.http('POST', '/coop/' + call, body, TOKENS[s], 'X-Coop-Job-Token'); standing = lambda s: live.http('GET', '/coop/jobs', None, TOKENS[s], 'X-Coop-Job-Token')['porters']['me']['side']['standing']
@@ -1661,7 +1689,7 @@ def tidy(stopped):
 
 try:
     on = lambda rule, *parts: ('--policy-set', rule) if set(parts) & AS else ()
-    live.setup(configure, ('--host-account', ACCOUNTS[0], '--policy-set', 'job_events=0', *(() if 'ready' in AS else ('--policy-set', 'ready_world=off')), *on('job_actions=enemies', 'limits'), *on('open_play=on', 'limits'), *on('hostile=on', 'shoot', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'level', 'storm', 'battle', 'homes', 'crewhome', 'doors', 'passers', 'sides', 'crews', 'ready', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best', 'crates'), *on('job_events=2', 'events'), *on('job_events=4', 'storm', 'battle', 'ready'), *on('powers=on', 'powers')), before_launch=write_jobs)
+    live.setup(configure, ('--host-account', ACCOUNTS[0], '--policy-set', 'job_events=0', *(() if 'ready' in AS else ('--policy-set', 'ready_world=off')), *on('job_actions=enemies', 'limits'), *on('open_play=on', 'limits'), *on('hostile=on', 'shoot', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'level', 'storm', 'three', 'battle', 'homes', 'crewhome', 'doors', 'passers', 'sides', 'crews', 'ready', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best', 'crates'), *on('job_events=2', 'events'), *on('job_events=4', 'storm', 'three', 'battle', 'ready'), *on('powers=on', 'powers')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
     for part in PARTS:

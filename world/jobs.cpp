@@ -752,7 +752,11 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
 #endif
             while((existing==entries_.end()&&entries_.size()>=JobsMax)||documentBytes("")+adding>JobDocumentBytesMax){
                 const Entry* old=nullptr;
-                for(const auto& v:entries_)if(v.second.removed&&v.first!=e.id&&(!old||v.second.versions.back().when<old->versions.back().when))old=&v.second;
+                for(const auto& v:entries_)if(v.second.removed&&v.first!=e.id&&
+#ifndef MUTANT_READY_FORGOTTEN
+                    !(v.second.account==ReadyAccount&&v.second.removedBy!="author")&&   // (forgotten, it would come back with the next start)
+#endif
+                    (!old||v.second.versions.back().when<old->versions.back().when))old=&v.second;
 #ifndef MUTANT_JOB_PURGE
                 if(!old)
 #endif
@@ -793,7 +797,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
         }
         if(call=="job-run-start"){
             fields(in,{"id","version","digest","mode","team"});auto& e=entry(str(in,"id"));if(e.removed)fail(404,"job is hidden");
-            const auto& v=version(e,number(in,"version",1,20));const auto digest=str(in,"digest",32),mode=str(in,"mode",8);const int64_t team=number(in,"team",0,0xffffff);
+            const auto& v=version(e,number(in,"version",1,JobVersionLast));const auto digest=str(in,"digest",32),mode=str(in,"mode",8);const int64_t team=number(in,"team",0,0xffffff);
 #ifndef MUTANT_JOB_DIGEST
             if(digest!=v.doc.digest)fail(403,"job digest does not match version");
 #endif
@@ -1089,7 +1093,7 @@ size_t Jobs::restore(const Value& in){
     }catch(const std::exception& e){skip(e);}
     auto readRun=[&](const Value& v,bool row){
         fields(v,{"id","job","account","name","version","digest","mode","team","start","last_event","last_seq","last_client","done","outcome","verdict","ms","when","events","track","stamps","reason","convoy","score","event","closed"});
-        Run r;r.event=v.get("event").boolean();r.closed=v.get("closed").boolean();r.id=str(v,"id",64);r.job=str(v,"job",12);r.account=str(v,"account");r.name=jobName(v.get("name").isString()?v.get("name").string():std::string());r.version=number(v,"version",1,20);r.digest=now(r.job,str(v,"digest",32));r.mode=str(v,"mode",8);r.team=number(v,"team",0,0xffffff);r.start=number(v,"start",0,INT64_MAX-JobRunMaxMs);
+        Run r;r.event=v.get("event").boolean();r.closed=v.get("closed").boolean();r.id=str(v,"id",64);r.job=str(v,"job",12);r.account=str(v,"account");r.name=jobName(v.get("name").isString()?v.get("name").string():std::string());r.version=number(v,"version",1,JobVersionLast);r.digest=now(r.job,str(v,"digest",32));r.mode=str(v,"mode",8);r.team=number(v,"team",0,0xffffff);r.start=number(v,"start",0,INT64_MAX-JobRunMaxMs);
         r.lastEvent=number(v,"last_event",0,INT64_MAX);r.lastSeq=number(v,"last_seq",0,1000000000);r.lastClient=number(v,"last_client",0,JobRunMaxMs);r.ms=number(v,"ms",0,JobRunMaxMs);r.when=number(v,"when",0,INT64_MAX);r.done=v.get("done").boolean();r.outcome=str(v,"outcome",16,true);r.verdict=str(v,"verdict",16,true);
         r.reason=v.get("reason").isString()?v.get("reason").string().substr(0,200):std::string();
         // Trimmed to what the API keeps: the convoy's names (each once, at most JobConvoyMax), the first events, the stamps.

@@ -455,8 +455,9 @@ bool Glue::makesHere(const jobs::Dispatch& d,double away,std::string& why) const
         if(selfName_.empty()||lower(selfName_)!=lower(name)){why="games player: "+name+"'s game makes it";return false;}
 #endif
         return true;}
-    if(games=="nearest"){   // whoever of them is nearest its place. Two games never see the same place at the same moment: when it is close both make it rather than neither
-        const auto with=runner_?runner_->players():std::set<uint64_t>{};
+    if(games=="nearest"&&runner_&&jobs::racing(runner_->mode()))return true;   // (in a race the others never hear of it: his alone, as one that says nothing)
+    if(games=="nearest"){   // whoever of them is nearest its place, of those who still play. Two games never see the same place at the same moment: when it is close both make it rather than neither
+        const auto with=runner_?runner_->playing():std::set<uint64_t>{};
         for(const auto& [id,at]:others_){if(id==self_||!with.count(id))continue;const double nearer=away-route::ground(at,d.action.at);
 #ifndef MUTANT_JOB_NEAREST_NEITHER
             const bool his=nearer>NearestClearMetres||(std::fabs(nearer)<=NearestClearMetres/2&&id<self_);

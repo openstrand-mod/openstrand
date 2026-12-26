@@ -488,6 +488,7 @@ public:
     bool isLate() const {return lateFrom_!=0;}
     // A player of the convoy stands at its start again: he left, or his game was started anew. false: he was not in it.
     const std::set<uint64_t>& players() const {return (racing(mode_)?field_:convoy_).members();}   // who is in this run, as far as this game knows
+    std::set<uint64_t> playing() const;       // those of them who are not out of it, and this player
     void fall(const std::string& why,uint64_t ms,Out&);   // he is out of it: somebody or something had him
     void shove(uint64_t player,Out&);         // he shoves somebody who plays (shove.h); what comes of it is for their game to say
     void pain(uint16_t word,Out&);            // so much of his blood he has lost (pain.h)
@@ -617,7 +618,7 @@ private:
     void advance(const Sample&,Out&);
     void breach(unsigned r,const std::string& why,uint64_t ms,Out&);
     void end(State,const std::string& why,uint64_t ms,Out&);
-    void send(EventKind,uint16_t arg,Out&);void tells(const TeamEvent&,Out&);void stealing(const Sample&,bool up,Out&);void picking(const Sample&,Out&);void chasing(const Sample&,bool up,uint64_t dt,Out&);void escorting(const Sample&,Out&);void setOff(const std::string& piece,Out&);std::vector<Rolling> rolls_;std::set<uint64_t> playing() const;std::optional<uint64_t> starter() const;chase::Chase chase_;uint64_t freeMs_=0,chaseFrom_=0;bool chaseSaid_=false;std::map<uint64_t,uint64_t> seenAt_;picks::Picks picks_;std::vector<unsigned> pickNow_;raid::Raid raid_;bool raidOn_=false;std::map<uint64_t,Point> seen_;std::vector<std::pair<unsigned,unsigned>> talkNow_;
+    void send(EventKind,uint16_t arg,Out&);void tells(const TeamEvent&,Out&);void stealing(const Sample&,bool up,Out&);void picking(const Sample&,Out&);void chasing(const Sample&,bool up,uint64_t dt,Out&);void escorting(const Sample&,Out&);void setOff(const std::string& piece,Out&);std::vector<Rolling> rolls_;std::optional<uint64_t> starter() const;chase::Chase chase_;uint64_t freeMs_=0,chaseFrom_=0;bool chaseSaid_=false;std::map<uint64_t,uint64_t> seenAt_;picks::Picks picks_;std::vector<unsigned> pickNow_;raid::Raid raid_;bool raidOn_=false;std::map<uint64_t,Point> seen_;std::vector<std::pair<unsigned,unsigned>> talkNow_;
     void keep(const Sample&,bool force=false);
     bool inArea(unsigned a,const Point&) const;
     bool inZone(const Point& at,unsigned radius,const Point& p) const;

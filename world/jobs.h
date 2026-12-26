@@ -29,6 +29,7 @@ Replay replay(const Document&,const json::Value& track,int64_t claimed,const std
 // Entries (removed ones included; the oldest removed is purged for a new one), the live ones per author, versions, ended
 // runs, rows per board.
 constexpr size_t JobsMax=500,JobsPerAuthor=50,JobVersionsMax=20,JobRunsMax=1000,JobBoardMax=100;
+constexpr int64_t JobVersionLast=1000000;   // the highest number a version has: a job of the server's own drops its oldest and counts on
 constexpr size_t JobEventsMax=4096,JobEventBatchMax=64,JobTrackMax=8192,JobActiveMax=1024;
 // What the world file keeps of jobs is bounded (jobs.cpp checks the worst case against MaxWorldFileBytes): a run's first
 // JobEventsKept events (the rest are checked, not kept), a track only for a finished run the referee took (canonical, at

@@ -1776,7 +1776,7 @@ void Runner::stealing(const Sample& s,bool up,Out& out){
     raid::Self me{self_,side(),{s.at.x,s.at.y,s.at.z},fit,false,!up};for(unsigned a=0;a<job_.areas.size();++a)me.home|=job_.areas[a].side==side()+1&&inArea(a,s.at);
     for(auto& d:raid_.step(me,s.ms)){send(EventKind::Raid,raid::word(d),out);if(!d.again)out.raids.push_back({self_,d});if(d.did==raid::Did::Brought)points_+=p->crate;}}
 // They catch each other (chase.h). Everybody who plays, he with them; and who began it: the run's number comes from him.
-std::set<uint64_t> Runner::playing() const {auto all=field_.active();all.insert(self_);return all;}
+std::set<uint64_t> Runner::playing() const {auto all=(racing(mode_)?field_:convoy_).active();all.insert(self_);return all;}
 std::map<uint64_t,Point> Runner::beside() const {
     std::map<uint64_t,Point> v;const auto in=(racing(mode_)?field_:convoy_).active();
     for(auto& [id,at]:seen_)if(const auto t=seenAt_.find(id);id!=self_&&in.count(id)&&t!=seenAt_.end()&&lastMs_<t->second+1500)v[id]=at;

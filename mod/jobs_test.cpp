@@ -1245,7 +1245,10 @@ static void joinedLate(){
     {const auto one=replaceOnce(coop,"\"count\":3,","\"count\":3,\"options\":{\"games\":\"nearest\"},");const auto of=[&](double first,double second,double firstSeen,double secondSeen){
         Net n{{},1000,{},{},{},f,{}};n.add(one,"coop",0);n.add(one,"coop",0);n.run(30);CHECK(n.g[0]->go(n.ms,true).empty());n.run(60);n.g[0]->others({{2,{secondSeen,10,0}}});n.g[1]->others({{1,{firstSeen,10,0}}});n.x[0]=first;n.x[1]=second;n.run(20);
         std::pair<unsigned,unsigned> m{};for(auto& p:n.posts[0])m.first+=p.rfind("spawn mule 3",0)==0;for(auto& p:n.posts[1])m.second+=p.rfind("spawn mule 3",0)==0;return m;};
-     using P=std::pair<unsigned,unsigned>;const auto a=of(0,140,0,140),b=of(140,60,140,60),c=of(140,140,140,140),d=of(140,142.5,139.5,143),e=of(140,141.5,140,142.5);CHECK(a==P(0,1)&&b==P(1,0)&&c==P(1,0)&&d==P(1,1)&&e==P(1,0));}
+     using P=std::pair<unsigned,unsigned>;const auto a=of(0,140,0,140),b=of(140,60,140,60),c=of(140,140,140,140),d=of(140,142.5,139.5,143),e=of(140,141.5,140,142.5);CHECK(a==P(0,1)&&b==P(1,0)&&c==P(1,0)&&d==P(1,1)&&e==P(1,0));
+     // One who gave up stands nearer: they are not his any more. In a race it is his who met it, wherever the others are.
+     const auto met=[&](const char* mode,bool leaves){Net n{{},1000,{},{},{},f,{}};n.add(one,mode,0);n.add(one,mode,0);n.run(30);CHECK(n.g[0]->go(n.ms,true).empty());n.run(60);n.g[0]->others({{2,{148,10,0}}});if(leaves)n.g[1]->abandon("gone",n.ms);n.run(10);n.walk(0,140);n.run(20);
+        unsigned m=0;for(auto& p:n.posts[0])m+=p.rfind("spawn mule 3",0)==0;return m;};CHECK(met("coop",false)==0&&met("coop",true)==1&&met("race",false)==1);}
     // A boss that says nothing is everybody's: made in each game near, and for who joins late. In a race it is his alone who met it.
     {const auto boss=replaceOnce(coop,"\"kind\":\"mule\",\"count\":3,","\"kind\":\"octopus\",\"count\":1,");const auto made=[](const Net& n,size_t i){unsigned m=0;for(auto& p:n.posts[i])m+=p.rfind("spawn octopus 1",0)==0;return m;};
      auto arenas=f;arenas.arenaBosses=true;Net n{{},1000,{},{},{},arenas,{}};n.add(boss,"coop",0);n.add(boss,"coop",0);n.run(30);CHECK(n.g[0]->go(n.ms,true).empty());n.run(60);const uint64_t began=n.ms-1000;n.walk(0,140);n.run(20);CHECK(made(n,0)==1&&made(n,1)==1);
