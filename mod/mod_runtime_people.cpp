@@ -389,7 +389,7 @@ bool Runtime::talkBegin(uint64_t now){
     std::optional<double> front;{using P=mod::personkinds::Pose;const auto& o=i->second;const bool sits=o.pose==P::Sit||o.pose==P::Ground||o.pose==P::Lie||o.pose==P::Kneel||o.pose==P::Lean;if(sits&&!(o.strolls&&o.up>.5))front=std::atan2(double(o.at.rotation[3]),double(o.at.rotation[4]));}   // whoever sits does not turn round to him
     const auto shot=mod::talkview::shot(face,{p[0],p[1],p[2]+1.62},face[2]-i->second.at.position[2],free,front);if(!shot){note("PEOPLE there is no room for a camera here\n");return false;}
     std::string why;flyBlood.reset();flyBloodAt=0;if(!flycamStart(std::nullopt,why)){note(("PEOPLE no camera for the talk: "+why+"\n").c_str());return false;}
-    for(auto& l:t.lines)l=common::tongue::say(l);for(auto& a:t.answers)a=common::tongue::say(a);
+    for(auto& l:t.lines)l=mod::signkinds::spoken(common::tongue::say(l),[this](const std::string& what){return finder?finder->board(what,mod::nowMs()):std::string();});for(auto& a:t.answers)a=common::tongue::say(a);
     sceneLock(now);
     v.view.emplace();auto& w=*v.view;w.talk=mod::talkview::Talk(t.lines,t.answers,now+mod::talkview::InMs*3/5);w.from=flycamView;w.shot=*shot;w.face=face;w.body=i->second.at.position;w.metres=apart(face,shot->at);w.at=now;w.who=i->second.name;
     v.with=v.near;v.near.clear();v.shownAt=now;cardsAt=0;note(("PEOPLE he talks to "+v.with+"\n").c_str());return true;}

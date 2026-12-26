@@ -691,7 +691,7 @@ std::vector<Part> bare(const std::string& id){
             if(yes){p.then.push_back("set field answer1");p.then.push_back(std::string("write ")+yes);p.then.push_back("set field answer2");p.then.push_back(std::string("write ")+no);}
             p.then.push_back("set field call");p.then.push_back(std::string("write ")+call);p.then.push_back(std::string("set opens ")+opens);return p;};
         std::vector<Part> v{{"start",-14,0,{}}};
-        v.push_back(one("porter",2,3,180,"hips","New here?",{"Welcome. This is where everybody meets.","I know everything that goes on here."},"What can I play?","I am just looking","now"));v.back().then.push_back("set goal 1");
+        v.push_back(one("porter",2,3,180,"hips","New here?",{"Welcome. This is where everybody meets.","I know everything that goes on here.","What comes next, you ask? [next event]."},"What can I play?","I am just looking","now"));v.back().then.push_back("set goal 1");
         v.push_back(one("guard",10,-12,90,"folded","Looking for a fight?",{"There is always somebody out there who needs a beating."},"Show me","Not today","fights"));
         v.push_back(one("porter_plain",10,12,270,"stand","Got a free hand?",{"More cargo than people to carry it, as always."},"What is there to carry?","My back hurts","deliveries"));
         v.push_back(one("prepper",24,-9,135,"ground","Sit down with me",{"I like to know who is around.","Go and see them. Most of them like company."},"Who is here?","Later","people"));

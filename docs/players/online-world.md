@@ -41,7 +41,7 @@ The ready-made save gives away how the story ends. If you do not want that, take
 - **Your [porter level](../reference/features/porter-level.md).** Nearly everything counts: jobs, matches, deliveries, building, walking, likes. It stands behind your name.
 - **[A side](../reference/features/factions.md).** Bridges, the MULEs or The Drowned: **F11** held, **Porters**. What you do counts for your side, its own kind of work twice. You rise in its ranks, and together you hold the land round cities and preppers.
 - **[A crew](../reference/features/crews.md).** **F11** held, **Crews**: a name of your own, a mark before all your names, and points that all of you bring in. Your home can be open to them, so that you build on it together.
-- **Quest lines.** Some jobs open only after another one. Their cards say which, and the play key offers you the next.
+- **Quest lines.** Each side has one from the start: **Medicine** for Bridges, **What they won't miss** for the MULEs, **Stay in the light** for The Drowned, and two more after each. Some jobs open only after another one. Their cards say which, and the play key offers you the next.
 - **[People on the way](../reference/features/passers.md).** Porters and preppers walk the paths that players walked. Stop one, and ask whether you can take something along for them.
 
 ## The first evening
@@ -50,9 +50,15 @@ A way through it, if you would like one:
 
 1. Look at the hub, and talk to whoever stands there.
 2. Play the **job of the day**. Everybody has the same one, and its board starts again each day.
-3. Join a side.
+3. Join a side, and play its first quest: **F11** held, **Everything**.
 4. Sign up for the next world event.
 5. Walk there instead of travelling. You meet people on the way.
+
+## The same with your friends
+
+Your own server can have all of this too. In the launcher, under **Host a game**, turn on **More to play**: quests, world
+events, homes and a hub are there for everyone who joins, beside the story you play together. More for hosts:
+[The world that is ready](../hosting/ready-world.md).
 
 ## Is it safe, and what is sent?
 

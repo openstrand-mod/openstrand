@@ -1380,6 +1380,7 @@ Welcome|[players here]
 New here?
 Welcome. This is where everybody meets.
 I know everything that goes on here.
+What comes next, you ask? [next event].
 What can I play?
 I am just looking
 Looking for a fight?

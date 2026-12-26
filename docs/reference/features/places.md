@@ -30,7 +30,7 @@ A server has one hub, the place where its people meet. **F11** offers the way th
 If the server is yours, or you host the group, **Save and share** has one more card: **Make it the hub**. A hub may be larger than a home, 200 m to each side. **Begin with**, **A place to meet**, is one to start from. What makes a hub useful also works in a home and in a job:
 
 - **People who show the way.** Give somebody something to say and choose **Opens the list**: once they were heard out, the list of what there is to play opens on that page. If they ask something, the first answer opens it.
-- **Boards with the news.** On a sign, `[next event]`, `[porters of the week]` and `[players here]` are replaced by what is true right now, in the language of whoever reads it.
+- **Boards with the news.** On a sign, `[next event]`, `[porters of the week]` and `[players here]` are replaced by what is true right now, in the language of whoever reads it. The same words also work in what somebody says: "What comes next, you ask? [next event]."
 
 Some things only work in a job and stay out of a home: enemies, things to pick up, vehicles, areas, and scenery that moves. People may walk about their place, or on a route within it. The Strandbox says how many were left out. Everything has to stand within 60 m of the start; 300 things and 12 people fit.
 

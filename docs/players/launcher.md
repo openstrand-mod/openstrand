@@ -185,6 +185,9 @@ Structures brought in across an OpenStrand link from another server are not list
      starts from it the first time and then continues their own.
    - **Each our own story:** everyone plays their own story with their own saves.
 
+   **More to play** below adds quests, world events, homes and a place to meet to either of them, for everyone who joins
+   ([The world that is ready](../hosting/ready-world.md)).
+
    Copy the `DSG-...` group invite shown there for your players. Delete the `group_secret` line in `launcher.ini` if you
    want to generate a new invite key.
 3. Choose **Start the shared story** or **Start the game**. The launcher starts `openstrand-server.exe` on port 49100 (by default, TCP and UDP)

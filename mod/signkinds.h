@@ -33,6 +33,9 @@ inline constexpr const char* Live[]={"next event","porters of the week","the sid
 template<class Said> std::string filled(const std::string& text,Said&& said){
     std::string out=text;for(const char* k:Live){const std::string key=std::string("[")+k+"]";const auto at=out.find(key);if(at!=std::string::npos)out.replace(at,key.size(),said(std::string(k)));}
     return out;}
+// The same in what somebody says: a board's lines one after another, without the end of a sentence twice.
+template<class Said> std::string spoken(const std::string& text,Said&& said){
+    return filled(text,[&](const std::string& what){std::string out;for(auto& l:lines(said(what)))out+=(out.empty()?"":", ")+l;while(!out.empty()&&out.back()=='.')out.pop_back();return out;});}
 inline bool live(const std::string& text){for(const char* k:Live)if(text.find(std::string("[")+k+"]")!=std::string::npos)return true;return false;}
 // From how far it can still be read, metres: letters of half a metre from 200 m.
 inline double far(unsigned size){return 60+double(size)*28;}
