@@ -1436,7 +1436,7 @@ def battle():
     for s, side_ in ((0, 'drowned'), (1, 'mules')): ask(s, 'job-faction', faction=side_)
     goto(0, 200, 0, 40); goto(1, -200, 0, 40); time.sleep(6); m = [len(log(s)) for s in (0, 1)]
     for s in (0, 1):
-        live.require('on_the_list', bool(until(lambda: 'on Smoke battle (' in shelf(s, 'Right now'), 90, 5))); live.pictures('battle-card') if not s else None; ds(s, 'cmd', 'puppet.job', 'find', 'key', 'enter'); time.sleep(3)
+        live.require('on_the_list', bool(until(lambda: 'on Smoke battle (Sign up' in shelf(s, 'Right now'), 300, 5))); live.pictures('battle-card') if not s else None; ds(s, 'cmd', 'puppet.job', 'find', 'key', 'enter'); time.sleep(3)
         if state(s).startswith('open'): ds(s, 'cmd', 'puppet.job', 'find', 'key', 'back')
     check('both_signed_up', all(re.search(r'^FINDER world event: signs up', log(s)[m[s]:], re.M) for s in (0, 1)))
     live.require('taken_there', both(r'^JOB state loaded -> ready', 300, m)); time.sleep(3); live.pictures('battle-there')
