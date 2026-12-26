@@ -46,6 +46,8 @@ Both come with **MULEs and BTs react to every Sam** in the launcher, which is on
 ## New for your own jobs
 
 - **Everyone begins with.** Up to 20 crates of a kind on every back as the job starts, for each to bring: a race with the same load for all, or a convoy in which nobody may lose theirs. Ready job: **Delivery race**.
+- **Handle with care.** A crate counts only when enough of what is in it arrives unharmed. Ready job: **Eggshells**, with rubble in the way and wind from the side.
+- **Side against side.** A match between the sides themselves, everyone for the one they are on. It can be a world event too.
 - **Tied together.** Everyone is on one rope: whoever falls hangs from the others. Ready job: **On one rope**. And **Shared pain**: when one is hurt, all of you are.
 - **Guards look where you turn them.** Whoever holds a post has **Facing** in their settings.
 - **Undisturbed.** The MULEs and others who live out there take no notice of whoever plays, and their scan poles give nobody away, so a race may lead straight through a camp. The enemies you place notice everybody as before, and so do BTs.
@@ -54,6 +56,8 @@ Both come with **MULEs and BTs react to every Sam** in the launcher, which is on
 
 - A crate of a job is there as soon as any of you is near it, however far from whoever started the job.
 - Two of you with the same crate bring one, not two. One counts too when you set it down in the zone, or drive it there on a truck or a floating carrier.
+- No crate of a job is gone for good any more because the MULE who had it was beaten in another player's game.
+- What was damaged in a crate while it lay on the ground stays damaged, in every player's game.
 - The finder shows somebody who builds and waits for others before the job of the day.
 - The settings on the Strandbox pages show what they are set to. Before, they changed without a word.
 - A checkpoint nobody named is called **Checkpoint 1** while you play, as it is while you build.

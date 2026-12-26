@@ -764,11 +764,11 @@ JOBS['care'] = job('Smoke care', format=8, modes=['coop'], objects=[dict(id='o1'
 def care():
     """Handle with care (docs/reference/features/jobs.md#handle-with-care): a crate that fell too often does not count, in either game; one that is whole does."""
     left = lambda s: [float(v) for v in re.findall(r'^JOBCARGO crate 1: ([\d.]+) percent', log(s)[m[s]:], re.M)][-1:]
-    m = begin('care', 'coop'); live.require('care_crate_taken', fetch('o1', m)); falls = 0
-    for falls in range(1, 13):   # the container goes first, then what is in it
-        ds(0, 'cmd', 'puppet.ride', 'goto', f'{X:g}', f'{Y:g}', f'{Z + 7 + min(falls, 5):g}'); time.sleep(6)
+    m = begin('care', 'coop'); live.require('care_crate_taken', fetch('o1', m)); falls = 0; mine_ = lambda: (re.findall(r'^JOBCARGO \d of \d there, (\d) carried', log(0)[m[0]:], re.M) or ['0'])[-1] != '0'
+    for falls in range(1, 13):   # let go in the air: the container goes first, then what is in it
+        if not mine_(): live.require('care_crate_back', fetch('o1', m), essential=False)
+        ds(0, 'cmd', 'puppet.ride', 'place', f'{X:g}', f'{Y:g}', f'{Z + 6 + min(falls, 6):g}', '0'); time.sleep(7)
         if left(0) and left(0)[0] < 85: break
-        if not re.search(r'^JOBCARGO \d of \d there, [1-9] carried', log(0)[m[0]:].splitlines(True)[-1], re.M) and not any(held(0).values()): live.require('care_crate_back', fetch('o1', m), essential=False)
     report['care_falls'] = [falls, left(0)]; check('a_fall_harms_it', bool(left(0)) and left(0)[0] < 90); live.pictures('care-damaged')
     check('he_is_told', bool(until(lambda: re.search(r'^JOB (?:caption |warning: )?This crate is too damaged to count', log(0)[m[0]:], re.M), 10)))
     check('the_other_game_knows', bool(until(lambda: left(1) and abs(left(1)[0] - left(0)[0]) < 6, 25, 1))); report['care_left'] = [left(0), left(1)]
