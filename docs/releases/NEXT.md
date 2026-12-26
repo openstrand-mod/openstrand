@@ -52,6 +52,7 @@ Any piece of the scenery can go along a route you draw, over hills and round ben
 - A ready job that is longer than a few hundred metres stands on the ground all the way: far lamps could float or sink. It turns to where it has room, on a slope as well as beside a building, and no part of it ends up inside the hill.
 - Lost in a job? An arrow at the edge of the screen points to the next place, with its name and how far it is.
 - While you build, every short press of a key or of the mouse counts. Some were lost before, most of all in the first seconds.
+- **F6** on a trike or at the wheel tells you to get off and takes you up to build once you have. An old menu came up before, and it swallowed the very key you get off with. In the middle of a match F6 shows that match now; from the air one saw where the others were.
 - You can jump on a platform that moves, and from one to the next. Until now a jump there did nothing.
 - When a job ends high up in the air, you come down from there unhurt.
 - After some loading screens the MULEs of a job stayed behind, and the log grew without end. They are given back now.

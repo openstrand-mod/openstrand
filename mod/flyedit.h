@@ -59,6 +59,17 @@ enum class Key : uint8_t { Up, Down, Left, Right, ShelfNext, ShelfBefore, Take, 
 constexpr double DragMetres=0.5,TurnDegrees=15;
 constexpr uint64_t RowHeldMs=450,DragEveryMs=66,RepeatFirstMs=350,RepeatMs=90;
 constexpr size_t BarSlots=9,CatalogueColumns=4;
+// He wants to build from the air, and what keeps him there passes: he gets off his vehicle, gets up again, the scene is over. The view opens by
+// itself then. (The older menu came instead before, and it takes the very key he gets off with: tried out 2026-12-26.) Not for ever: for AskMs after
+// the key, for BackMs after a job of his own he tried (from the sky he lands first).
+struct Wish {
+    enum class Step : uint8_t { Open, Wait, Over };
+    static constexpr uint64_t AskMs=30000,BackMs=300000,SettleMs=1200;             // settle: off the vehicle he still climbs down for a moment
+    uint64_t since=0,kept=0;                                                       // since 0: nothing has kept him
+    bool waits() const {return since!=0;}
+    void again(uint64_t now){if(since)since=now?now:1;}                            // the key once more: he still wants to
+    Step step(bool keeps,uint64_t now,uint64_t most=AskMs);
+};
 class Hand {
 public:
     explicit Hand(std::vector<Item> items,std::vector<std::string> bar={});

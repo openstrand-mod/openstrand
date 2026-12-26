@@ -405,12 +405,12 @@ def find():
     """The finder: s0 looks for the match by name and is taken to its start 300 m away; s1, 500 m off, is asked and joins with the real key;
     s0 begins, both play, and s1 goes back to where he was."""
     until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2)
-    if 'publish' in PARTS: time.sleep(60)   # one publish a minute per player
+    if {'publish', 'change'} & set(PARTS): time.sleep(60)   # one publish a minute per player
     mark = len(log(0)); ds(0, 'cmd', 'puppet.job', 'publish', 'online')
     live.require('find_published', bool(until(lambda: re.search(r'^JOB published ', log(0)[mark:], re.M), 20)))
     goto(0, 300, 0, 40); goto(1, -500, 0, 60); time.sleep(12); m = [len(log(s)) for s in (0, 1)]
     ds(0, 'pad', 'tap F11', 'wait 1500'); time.sleep(3); report['find_open'] = state(0); live.pictures('find')
-    check('finder_opens_with_the_job', 'open' in report['find_open'] and 'Smoke online match' in report['find_open'])
+    check('finder_opens_with_the_job', 'open' in report['find_open'] and ('Smoke online match' in report['find_open'] or 'Today' in report['find_open']))   # with others on the server, the one of the day
     ds(0, 'cmd', 'puppet.job', 'find', 'type', 'online'); ds(0, 'cmd', 'puppet.job', 'find', 'key', 'enter')
     live.require('find_loaded', bool(until(lambda: re.search(r'^JOB loaded ', log(0)[m[0]:], re.M), 15)))
     report['find_hint'] = state(0); check('told_to_go', 'Go to the start' in report['find_hint'])
@@ -793,14 +793,27 @@ def trikes():
     """One rides a trike of the job and leaves it. The other game shows him on one and off it again, both keep their own two, and nobody is offered the one he left."""
     m = begin('trikes', 'race'); said = lambda s, rx, seconds, at0=0: until(lambda: re.search(rx, log(s)[max(m[s], at0):], re.M), seconds)
     check('two_in_both', bool(both(r'^JOBVEHICLE o1 stands there', 30, m)) and bool(both(r'^JOBVEHICLE o2 stands there', 30, m))); exact(1, 20, -14, 330)
-    for dx, h in ((1.1, 270), (-1.1, 90)):
-        exact(0, 12 + dx, 0, h, .5); time.sleep(2); live.pad_done(0, ('key F 300', 'wait 7000'))
-        if said(0, r'^RIDE local kind=1', 1): break
-    check('s0_rides', bool(said(0, r'^RIDE local kind=1', 1))); live.pictures('trikes-on'); ds(0, 'pad', 'key W 1500', 'wait 300', 'key S 900', 'wait 100'); time.sleep(1); live.pictures('trikes-rides'); time.sleep(4)
-    check('s1_sees_him_ride', bool(said(1, r'^VEHICLES player \d+ rides', 5))); live.pad_done(0, ('key F 300', 'wait 9000')); live.pictures('trikes-left')
+    def gets_on(y=0):
+        for dx, h in ((1.1, 270), (-1.1, 90)):
+            k = len(log(0)); exact(0, 12 + dx, y, h, .5); time.sleep(2); live.pad_done(0, ('key F 300', 'wait 7000'))
+            if said(0, r'^RIDE local kind=1', 1, k): return True
+        return False
+    gets_on(); check('s0_rides', bool(said(0, r'^RIDE local kind=1', 1))); live.pictures('trikes-on'); ds(0, 'pad', 'key W 1500', 'wait 300', 'key S 900', 'wait 100'); time.sleep(1); live.pictures('trikes-rides'); time.sleep(4)
+    check('s1_sees_him_ride', bool(said(1, r'^VEHICLES player \d+ rides', 5)))
+    # The builder's key in the middle of a job with others: that job, to leave it or to go on, not the view from the air.
+    k = len(log(0)); live.pad_done(0, ('key F6 250', 'wait 1500')); ds(0, 'cmd', 'puppet.job', 'find', 'state'); time.sleep(1.5); live.pictures('trikes-f6'); x = log(0)[k:]
+    check('f6_shows_the_job', 'STRANDBOX not from the air' in x and 'FINDER state open' in x and 'STRANDBOX flying' not in x); ds(0, 'cmd', 'puppet.job', 'find', 'key', 'back'); time.sleep(1)
+    live.pad_done(0, ('key F 300', 'wait 9000')); live.pictures('trikes-left')
     kept = [re.findall(r'^(?:JOBVEHICLE|PARKED (?!the server|reads)|VEHICLES|VEHICLE-DRIVE (?:attached|removed|gave|let)).*$', log(s)[m[s]:], re.M) for s in (0, 1)]; report['trikes'] = [x[-14:] for x in kept]
     check('they_stay_the_jobs', not any('yjob-' in l and l.startswith('PARKED') or 'left their vehicle' in l or 'taken away' in l for x in kept for l in x) and all(sum('asked for as' in l for l in x) == 2 for x in kept))
-    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
+    # Alone in it and on a trike: the view opens by itself once he is off, and until then a line says so; no older menu, which would take the key he gets off with.
+    ds(1, 'cmd', 'puppet.job', 'abandon'); time.sleep(5); again = gets_on(6); check('on_the_other_one', again)
+    if again:
+        k = len(log(0)); live.pad_done(0, ('key F6 250', 'wait 2500')); live.pictures('trikes-waits'); x = log(0)[k:]
+        check('waits_until_he_is_off', 'STRANDBOX the view opens once he is off the vehicle' in x and 'STRANDBOX flying' not in x and 'cannot leave Sam' not in x)
+        menu = seen(0).get('strandbox', {}); report['trikes_menu'] = menu; check('no_older_menu', menu.get('active') is True and menu.get('shown') is False)
+        live.pad_done(0, ('key F 300', 'wait 6000')); check('flies_once_he_is_off', bool(said(0, r'^STRANDBOX flying', 5, k))); live.pictures('trikes-flies'); live.pad_done(0, ('key F6 150', 'wait 4000'))
+    ds(0, 'cmd', 'puppet.job', 'abandon')
     check('gone_with_the_job', bool(both(r'^JOBVEHICLE o1 taken away', 15, m)) and bool(both(r'^JOBVEHICLE o2 taken away', 15, m)))
 
 

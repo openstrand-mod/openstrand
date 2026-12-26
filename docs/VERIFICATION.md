@@ -357,6 +357,8 @@ Design: [jobs.md](reference/features/jobs.md#hostile-mode).
   left, in neither game nor at the server, and nothing came back. How it works: [A job's crates](design/case-ledger.md#a-jobs-crates). Not checked: a starter who leaves and comes back, two PCs.
 - <a id="counted-runs"></a>**Live 2026-12-26, runs in the server's books** (the same smoke): the server took what both players reported of an escort, hide and seek, a match for the other side's crate, one for what lies about (points), a round against a player who is the boss, and a job with people who walk along. All of them came as
   `track-only`, with their places. On the way there it refused two that were right, a winner's with more points than it thought possible and one with a penalty; both are mended (`mod/jobs_test.cpp` hands every run it plays to the server's referee since).
+- <a id="f6-off-the-ground"></a>**Live 2026-12-26, F6 on a trike and in a match** (the same smoke, part `trikes`, two copies with a player's settings): in the middle of a race with somebody else F6 showed that race, with **Leave** on its only card, and the view stayed with him.
+  Alone in it and on a trike, a line said to get off and the older menu stayed away; the game's own key took him down, and a moment later the view left him by itself, beside the trike. Unit tests: the wait and its end (`flyedit_test.cpp`, one mutant).
 - **Without the game, same day:** four simulated players in a team match through the real relay; 100 simulated players in one spot used 5 % of a core,
   27 MB and 16 Mbit/s on the server, 200 spread out 3 %.
 - **Not checked:** more than two real players, Epic and Xbox copies, HDR, a boss match won with a weapon.

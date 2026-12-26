@@ -56,6 +56,8 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - Whoever fell or turned round in a job lost sight of the way. When the next place to reach is out of the picture, an arrow at its edge points there, with its name and how far it is.
 - The outline of a piece of scenery you have chosen follows the land. Before, it lay flat and went into every slope.
 - When you came back to building from a job you had tried, the catalogue flashed up over the screen once more.
+- **F6 on a trike or at the wheel** opened an old menu, which took the very key you get off with; so did the end of a try of your own job. Now one line says to get off, and you are back to building by yourself once you have.
+- In the middle of a match F6 let you leave Sam and look from the air where the others were. In a job with others it shows that job now, to go on with it or to leave it.
 
 ## v0.9.0 (2026-12-25, alpha)
 

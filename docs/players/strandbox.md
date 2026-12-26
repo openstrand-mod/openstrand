@@ -25,7 +25,7 @@ Engineering details: [Strandbox (reference)](../reference/features/strandbox.md)
 
 On the main server (**Play online** in the launcher) and in **Play solo** this is on by itself. On another server see [Requirements](#requirements). Alone you build, try and save; publishing needs a server.
 
-1. In the world, press **F6**, or both sticks of a controller. Your view leaves Sam and you fly. Sam stays where he is; if he is hurt, you are back with him.
+1. In the world, press **F6**, or both sticks of a controller. Your view leaves Sam and you fly. Sam stays where he is; if he is hurt, you are back with him. On a vehicle get off first, also after trying your job: your view leaves him by itself then. In the middle of a job with others **F6** shows that job instead, to go on with it or to leave it.
 2. An empty job opens the catalogue on **Begin with**: a whole delivery, race, team battle, capture match, ambush, last stand,
    heist, way through BTs, boss fight or one of the [wild ones](#the-wild-things), or **Surprise me**: another job every time. **Ctrl** and **Enter** on its card, and you play it.
    **Enter** takes it in your hand, to be put where you want it and changed. Or close the catalogue and start with nothing.
@@ -56,7 +56,7 @@ On your first flights a small list, **First steps**, names five things to try an
 | Play it from where you look | **Ctrl** and **Enter** | |
 | Play a ready job at once | Its card under **Begin with** in the catalogue: **Ctrl** and **Enter**. It begins where you look; what was open is saved first | Start |
 | Try only the enemies you have chosen | **Ctrl** and **Enter** while they are chosen | |
-| End the try | **F6** | Both sticks pressed |
+| End the try, back to the same view | **F6** | Both sticks pressed |
 | Publish, save, copy, open | **P** | Back, then the last shelf |
 | Every key on one card, and away again | **H** | |
 | Larger or smaller words on the screen; kept for next time | **+**, **-** | |

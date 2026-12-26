@@ -488,6 +488,15 @@ int main(){
      const auto h=creator::room(hunt,at,90,slope);CHECK(walls==5&&h.heading==90&&h.apart&&std::fabs(*h.apart-low)<1e-9&&low>75&&h.up==0&&h.rise>1&&h.rise<=2);
      const auto cliff=[&](double x,double z){const double d=x-at.x;return L(50+(std::fabs(z-at.z)<30&&d>95?(d-95)*2:0));};const auto k=creator::room(hunt,at,90,cliff);CHECK(creator::lie(hunt,at,90,cliff).steep()>0&&k.steep()==0&&k.heading!=90);   // where one would step over its walls it does not stand
      const auto ship=creator::parts("start:ship");const auto hills=[&](double x,double z){return L(x<at.x-60&&std::fabs(z-at.z)<150?95:50);};CHECK(creator::lie(ship,at,0,hills).in>5&&creator::room(ship,at,0,hills).steep()==0);}   // nor does it begin with its hull in the mountain
+    // From Sam into the air: at once, or as soon as nothing keeps him any more (he sits on a trike), and not hours later.
+    {using flyedit::Wish;using S=Wish::Step;Wish w;CHECK(w.step(false,5000)==S::Open&&!w.waits());
+     CHECK(w.step(true,5000)==S::Wait&&w.waits()&&w.step(true,20000)==S::Wait);
+     CHECK(w.step(false,20500)==S::Wait&&w.step(false,20000+Wish::SettleMs)==S::Open&&!w.waits());                      // he has climbed down
+     CHECK(w.step(true,30000)==S::Wait&&w.step(false,30100)==S::Wait&&w.step(true,30900)==S::Wait&&w.step(false,31500)==S::Wait);   // on it again
+     CHECK(w.step(true,30000+Wish::AskMs-1)==S::Wait&&w.step(true,30000+Wish::AskMs)==S::Over&&!w.waits());
+     CHECK(w.step(true,200000)==S::Wait);w.again(220000);CHECK(w.step(true,200000+Wish::AskMs)==S::Wait&&w.step(true,220000+Wish::AskMs)==S::Over);   // asked once more
+     CHECK(w.step(true,300000,Wish::BackMs)==S::Wait&&w.step(true,300000+Wish::AskMs,Wish::BackMs)==S::Wait&&w.step(true,300000+Wish::BackMs,Wish::BackMs)==S::Over);
+     w.again(700000);CHECK(!w.waits());Wish z;CHECK(z.step(true,0)==S::Wait&&z.waits());}
     if(!failures)std::puts("flyedit: place, choose, drag as one undo, settings, the bar, the catalogue and its search, every thing and every setting of it, whole jobs, the picture, play and leave");
     return failures?1:0;
 }

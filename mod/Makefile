@@ -2364,7 +2364,7 @@ test: buildalong-test
 test: flow-test
 # Building from the air (flyedit.h): the free camera's buttons as edits, against the real draft.
 FLYEDIT_SRC = flyedit_test.cpp leap.cpp field.cpp flyedit.cpp creator.cpp kits.cpp jobeditor.cpp buildmerge.cpp scenejob.cpp scene.cpp commands.cpp jobaction.cpp jobs.cpp raid.cpp picks.cpp ../common/characters.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
-FLYEDIT_MUTANTS = SCENEJOB_ONLY_ONE FLYEDIT_HELD_COUNTS FLYEDIT_CLICK_DRAGS FLYEDIT_DRAG_OPEN FLYEDIT_WHOLE_WAITS FLYEDIT_ROOM_NONE FLYEDIT_ROOM_BUILT FLYEDIT_ROOM_SIGHT
+FLYEDIT_MUTANTS = SCENEJOB_ONLY_ONE FLYEDIT_HELD_COUNTS FLYEDIT_CLICK_DRAGS FLYEDIT_DRAG_OPEN FLYEDIT_WHOLE_WAITS FLYEDIT_ROOM_NONE FLYEDIT_ROOM_BUILT FLYEDIT_ROOM_SIGHT FLYEDIT_WISH_STAYS
 build/flyedit-test: $(FLYEDIT_SRC) leap.h strandbot.h creator.h icons.h overlay.h flyedit.h jobeditor.h scenejob.h scene.h jobs.h route.h | build
 	$(CXX) $(FLAGS) $(FLYEDIT_SRC) -o $@
 flyedit-test: build/flyedit-test

@@ -636,6 +636,10 @@ namespace mod_runtime {
 #ifndef MOD_FAKE_NETWORK
             // It leaves Sam's body, to build from the air (flyOpen); the pages of the menu are F7's.
             if(editorDry){editorDryEnd=now>9000?now-9000:1;note("STRANDBOX the player ended the dry run\n");}   // at once back to building
+            else if(flyWish.waits())flyWish.again(now);
+            // In the middle of a job with others: that job, to go on with it or to leave it. From the air whoever seeks would see where they hide, and
+            // the enemies of whoever began it go by where he is.
+            else if(finder&&amongOthers()){note("STRANDBOX not from the air: a job with others is under way\n");if(!finder->shown()&&!inEvent)finderDo(finder->press(finderRun(now),now),now);}
             else{if(!editor->active())strandboxEdit(open,now);flyWanted=editor->active();}
 #else
             if(!strandboxToggle())strandboxEdit(open,now);   // the fake world has no camera: the menu
@@ -653,10 +657,12 @@ namespace mod_runtime {
                 if(!editorDryEnd)editorDryEnd=now;
                 if(now>=editorDryEnd+(editorTrial&&st!=mod::jobs::State::Abandoned&&r?9000:3000)){   // the others' result is worth a look
                     const std::string line=!r?"stopped":st==mod::jobs::State::Finished?"finished in "+mod::route::clock(r->result()):st==mod::jobs::State::Failed?"failed: "+r->reason():"abandoned";
-                    note(("STRANDBOX dry run "+routeJson(line)+"\n").c_str());jobGlue->unload();editorDry=editorTrial=false;editorDryEnd=0;editor->dryRunOver(line);strandboxShow();
+                    note(("STRANDBOX dry run "+routeJson(line)+"\n").c_str());jobGlue->unload();editorDry=editorTrial=false;editorDryEnd=0;editor->dryRunOver(line);
 #ifndef MOD_FAKE_NETWORK
                     if(flyResume)flyWanted=true;   // played from the air: back up to the same view
+                    else
 #endif
+                    strandboxShow();
                 }}}
         // Keys while shown: the keyboard (typing on a text row) and the pad's D-pad, A, B, LB, RB.
         const bool shown=editor->shown();
