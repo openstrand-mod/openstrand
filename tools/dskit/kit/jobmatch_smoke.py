@@ -1224,7 +1224,7 @@ def escort():
 
 def lab():
     """A part from a file of one's own (JOBMATCH_LAB=FILE), run each time the file changes until it sets `over`: for finding out how a part has to go, with both copies up."""
-    path, seen, env = Path(os.environ['JOBMATCH_LAB']), None, dict(globals())
+    path, seen, env = Path(os.environ['JOBMATCH_LAB']), None, dict(globals(), over=False)   # the kit has a helper of that name
     while not env.get('over'):
         if path.exists() and path.stat().st_mtime != seen:
             seen = path.stat().st_mtime

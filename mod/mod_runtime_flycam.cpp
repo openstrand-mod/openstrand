@@ -971,11 +971,11 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(now<jobCargoAt+500||!sampler)return;
         jobCargoAt=now;
         using mod::jobcrates::Books;
-        const mod::jobs::Job* job=nullptr;bool began=true,shared=false,draft=false;uint64_t run=0;   // began: he started this run; shared: somebody else is in it, or may be
+        const mod::jobs::Job* job=nullptr;bool began=true,shared=false,draft=false,counting=false;uint64_t run=0;   // began: he started this run; shared: somebody else is in it, or may be
         const auto any=[](const mod::jobs::Job& j){return mod::jobs::ownCargo(j)||mod::jobs::gearOf(j)||mod::jobs::givenOf(j);};bool settled=true;   // settled: he stands where he begins (a side goes to its base first)
         if(jobGlue&&jobGlue->runner()){using S=mod::jobs::State;const auto& r=*jobGlue->runner();const auto st=r.state();
             if((st==S::Held||st==S::Running||st==S::Suspended)&&any(r.job())){job=&r.job();settled=!r.sides()||(st!=S::Held&&r.elapsed()>2500);}
-            run=jobGlue->serial();began=jobGlue->mayHost()&&!r.isLate();shared=!began||r.others();}
+            run=jobGlue->serial();began=jobGlue->mayHost()&&!r.isLate();counting=st==S::Held;shared=!began||counting||r.others();}   // counted down: who comes along is heard of once it runs, and the crates are to be known by then
         if(!job&&flyShowsAll()&&any(editor->draft())){job=&editor->draft();draft=began=true;shared=false;run=0;}   // looked at while it is built
         if(job&&run!=jobCargoRun){if(jobCargoSet.idle()&&jobGearSet.idle()){jobCargoRun=run;jobCargoShared=false;jobCrates.clear();jobRides.clear();jobRiding=0;}else job=nullptr;}   // the last run's goes first
         if(job&&shared)jobCargoShared=true;   // the case ledger has them for everyone in this run (mod_runtime_cases.cpp)
@@ -1015,7 +1015,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         const auto books=!jobCargoShared||!caseCore||!caseCore->sharing()?Books::Own:caseCore->runKnown()?Books::Known:Books::Asked;
         const auto ledger=books==Books::Known?caseCore->crates():mod::jobcrates::Ledger{};
         if(job&&!draft){std::vector<mod::jobcrates::Other> others;for(auto& [id,at]:jobGlue->runner()->beside())others.push_back({id,{at.x,at.z,at.y}});
-            jobCrates.turns(books,began,wants,ledger,eye,others,jobGlue->host(),now);jobRidesNow();}
+            jobCrates.turns(books,began,wants,ledger,eye,others,jobGlue->host(),now,counting);jobRidesNow();}
         const auto step=jobCargoSet.step(wants,job!=nullptr,seen,eye,now);
         for(auto i:step.remove){cargoDelete(i);note(("JOBCARGO record "+std::to_string(i)+" taken away\n").c_str());}
         for(auto& w:step.make){create(w);note(("JOBCARGO "+w.id+" asked for\n").c_str());}

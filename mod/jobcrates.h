@@ -20,8 +20,9 @@ class Crates {
 public:
     // Which of them this game does not make now (Want::wait). What the ledger has is made or gone for good. What it has not: whoever began the run makes it as soon as
     // he is near its place, anybody else a little later, and later still while somebody who comes first is there: the one who began it, or whoever is nearer. (All of
-    // them would make it at once, and all but one of those would be taken away again.)
-    void turns(Books books,bool began,std::vector<cargoset::Want>& wants,const Ledger& ledger,const Vec3& me,const std::vector<Other>& others,uint64_t starter,uint64_t now){
+    // them would make it at once, and all but one of those would be taken away again.) While it is counted down (counting) only whoever began it makes any: who is in it
+    // with him is heard of once it runs, so nobody could be seen to come first.
+    void turns(Books books,bool began,std::vector<cargoset::Want>& wants,const Ledger& ledger,const Vec3& me,const std::vector<Other>& others,uint64_t starter,uint64_t now,bool counting=false){
         for(auto& w:wants){
             const double far=ground(w.at,me);if(far>cargoset::NearMetres)near_.erase(w.number);
             const uint64_t since=far<=cargoset::NearMetres?near_.emplace(w.number,now).first->second:now;
@@ -31,6 +32,11 @@ public:
 #endif
 #ifndef MUTANT_JOBCRATES_MADE_AGAIN
             if(ledger.count(w.number)){w.wait=true;continue;}
+#endif
+#ifndef MUTANT_JOBCRATES_WHILE_COUNTING
+            if(counting&&!began){w.wait=true;near_[w.number]=now;continue;}
+#else
+            (void)counting;
 #endif
             bool first=false;for(auto& o:others){const double d=ground(w.at,o.at);first|=d<far||(o.id==starter&&d<=cargoset::NearMetres);}
 #ifndef MUTANT_JOBCRATES_ALL_AT_ONCE

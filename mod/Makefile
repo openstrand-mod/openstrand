@@ -2271,7 +2271,7 @@ cargoset-test: build/cargoset-test
 test: cargoset-test
 # The crates of a job that everybody in its run shares (jobcrates.h): who makes one, and what the run is told of each.
 JOBCRATES_SRC = jobcrates_test.cpp
-JOBCRATES_MUTANTS = JOBCRATES_UNASKED JOBCRATES_MADE_AGAIN JOBCRATES_ALL_AT_ONCE JOBCRATES_HAD_FOR_GOOD
+JOBCRATES_MUTANTS = JOBCRATES_UNASKED JOBCRATES_MADE_AGAIN JOBCRATES_ALL_AT_ONCE JOBCRATES_HAD_FOR_GOOD JOBCRATES_WHILE_COUNTING
 build/jobcrates-test: $(JOBCRATES_SRC) jobcrates.h cargoset.h caseledger.h cargo.h orders.h worldcargo.h jobs.h | build
 	$(CXX) $(FLAGS) $(JOBCRATES_SRC) -o $@
 jobcrates-test: build/jobcrates-test

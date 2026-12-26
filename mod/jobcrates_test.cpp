@@ -13,6 +13,9 @@ static void turns(){
     c.clear();c.turns(Books::Known,false,w,{},me,{},9,1000);CHECK(waits()=="www");c.turns(Books::Known,false,w,{},me,{},9,3900);CHECK(waits()=="www");c.turns(Books::Known,false,w,{},me,{},9,4000);CHECK(waits()=="mmw");
     c.turns(Books::Known,false,w,{},me,{{5,{25,0,100}}},9,4000);CHECK(waits()=="mww");c.turns(Books::Known,false,w,{},me,{{9,{-200,0,100}}},9,4000);CHECK(waits()=="www");c.turns(Books::Known,false,w,{},me,{{5,{-200,0,100}}},9,4000);CHECK(waits()=="mmw");
     c.turns(Books::Known,false,w,{},me,{{9,{-200,0,100}}},9,16000);CHECK(waits()=="mmw");
+    // Counted down: who began it makes them, nobody else, however long it takes; and the while begins with the run.
+    c.clear();c.turns(Books::Known,true,w,{},me,{},9,1000,true);CHECK(waits()=="mmm");c.clear();c.turns(Books::Known,false,w,{},me,{},9,1000,true);CHECK(waits()=="www");c.turns(Books::Known,false,w,{},me,{},9,30000,true);CHECK(waits()=="www");
+    c.turns(Books::Known,false,w,{},me,{},9,32000);CHECK(waits()=="www");c.turns(Books::Known,false,w,{},me,{},9,33000);CHECK(waits()=="mmw");
     // Gone from there, the while begins anew.
     c.turns(Books::Known,false,w,{},{5000,0,100},{},9,17000);c.turns(Books::Known,false,w,{},me,{},9,18000);CHECK(waits()=="www");
 }

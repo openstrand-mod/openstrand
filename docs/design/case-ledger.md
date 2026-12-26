@@ -249,9 +249,11 @@ crates, whichever game made them:
 - **Whoever is near makes it** (`mod/jobcrates.h`). The ground is there, and a crate can lie on it, within 300 m of a porter.
   Many are near as a run begins, so they take turns: whoever began it makes a crate at once, anybody else 3 s after they came
   near, or 15 s as long as whoever began it is near too, or somebody nearer. Until the server has said which crates of the run
-  have been made, only the game of whoever began it makes any. A crate that falls through the ground is put back, not made anew.
+  have been made, and while the run is counted down, only the game of whoever began it makes any. A crate that falls through the
+  ground is put back, not made anew.
 - **`make` says a crate as soon as it lies still**, wherever it lies: the others see it before anybody has been near it. The
-  crates of a draft and of a job somebody plays alone are nobody else's and are never said. With the first one who joins in they are.
+  crates of a draft and of a job somebody plays alone are nobody else's and are never said. With the first one who joins in they
+  are, and from the countdown on in a job that has one: who else is in it is heard of only once it runs.
 - **Only the games in that run show them.** Nobody else on the server has them in the way, and nobody takes one by accident.
 - **They are there for as long as anybody is in the run**, also when whoever made them is out of it first (a race). Who
   leaves it with one on their back leaves it where they stood, for those who go on. With the last one out all of them are
