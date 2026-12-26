@@ -1233,8 +1233,9 @@ def posts():
         named = dict(re.findall(r'^LIFESTATE row=group key=(\d+) .*?owner=tag:(\d+)', log(0)[k:], re.M)); back = {t: o for o, t in tags.items()}
         return {back[named[g]]: v for g, v in keys.items() if named.get(g) in back}
     right = lambda w: len(w) == 4 and all(y != '-' and abs((float(y) - FACES[o] + 180) % 360 - 180) <= 8 for o, v in w.items() for y in v)
-    check('they_face_the_way_asked', bool(until(lambda: (report['posts'].update(first=ways()), right(report['posts']['first']))[1], 90, 5))); goto(0, 45, 6, .6, 20); time.sleep(5); live.pictures('posts-mules'); goto(0, 14, 44, .6, 20); time.sleep(4); live.pictures('posts-gun')
-    goto(0, 0, 0); time.sleep(25); report['posts']['later'] = ways(); check('and_still_do', right(report['posts']['later']))
+    check('they_face_the_way_asked', bool(until(lambda: (report['posts'].update(first=ways()), right(report['posts']['first']))[1], 90, 5))); goto(0, 45, 6, .6, 20); time.sleep(5); live.pictures('posts-mules'); exact(0, 14, 44, 20, .6); time.sleep(4); live.pictures('posts-gun')
+    # Whoever is awake looks about after that; who was told to be calm, and a gun, stay as they are.
+    goto(0, 0, 0); time.sleep(25); report['posts']['later'] = ways(); check('the_calm_and_the_gun_stay', all(report['posts']['later'].get(o) == [str(FACES[o])] for o in ('o2', 'o3')))
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
 
 
