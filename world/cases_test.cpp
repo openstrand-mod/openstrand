@@ -813,8 +813,9 @@ static void jobCrates(){
         auto put=l.step(two,"put");put.set("where","ground");put.set("x",2);put.set("y",0);put.set("z",0);put.set("area",1);CHECK(l.say("ann",put).status==200);
         pass(cases::JobIdleSeconds,true);l.s.playing("cee",7,l.now);CHECK(has2("ground",""));
         // All of them out of reach (the server's own connection, say): the run is not over by that for a good while.
-        CHECK(l.move("ann",two,"take").status==200);pass(cases::JobOverSeconds-1,false);CHECK(l.s.find(one)->where=="ground"&&l.s.find(two)->where!="gone");
-        pass(1,false);CHECK(l.s.find(one)->where=="gone"&&l.s.find(two)->where=="gone");}
+        CHECK(l.move("ann",two,"take").status==200);const auto where=[&](const std::string& c){const auto* is=l.s.find(c);return is?is->where:std::string("nowhere");};
+        pass(cases::JobOverSeconds-1,false);CHECK(where(one)=="ground"&&where(two)!="gone"&&where(two)!="nowhere");
+        pass(1,false);CHECK(where(one)=="gone"&&where(two)=="gone");}
     // One who never comes back is out of it in the end, and the last one with him.
     {   Lab l;l.s.playing("bob",7,l.now);const auto one=id(l.say("ann",body(1,7)));l.now+=300;l.s.playing("bob",7,l.now);l.now+=300;l.s.maintain(l.now,l.absent,l.lookup());
         CHECK(l.s.find(one)->where=="ground");l.s.playing("bob",0,l.now);CHECK(l.s.find(one)->where=="gone");}
