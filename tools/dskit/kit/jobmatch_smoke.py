@@ -198,6 +198,7 @@ JOBS['pickspoints'] = job('Smoke picks points', format=6, modes=['race'], object
 # They catch each other; two portals, a piece of road over their heads for a strand, and everybody can shove. And a truck that only goes with somebody beside it.
 JOBS['party'] = job('Smoke catch', format=7, modes=['race'], powers=dict(strand=120, shove=12, leap=40), objects=[dict(id='in', asset='portal', at=at(-16, 0, -1.2), yaw=90, radius=3, to='out'), dict(id='out', asset='portal', at=at(34, 6, 1), yaw=90, radius=3, to='in'),
                     dict(id='o1', asset='scenery:mnmd_road_b006_c002', at=at(0, 34, 36), yaw=0)], stages=[dict(id='s1', objectives=[dict(points=dict(to=10000, seconds=600, catch='tag', lead=12))])])
+JOBS['rope'] = job('Smoke rope', format=8, powers=dict(tied=10), objects=[dict(id='o1', asset='scenery:mnmd_road_b006_c002', at=at(0, 32, 24), yaw=0)], stages=[dict(id='s1', objectives=[dict(points=dict(to=10000, seconds=600))])])
 JOBS['hide'] = job('Smoke hide and seek', format=7, modes=['race'], stages=[dict(id='s1', objectives=[dict(points=dict(to=10000, seconds=600, catch='spread', hide=True, lead=14))])])
 JOBS['escort'] = job('Smoke escort', format=7, objects=[dict(id='w1', name='Big Blue', asset='scenery:gmrl_vhcl_b002_c002', at=at(14, 0), yaw=90, moves={'as': 'route', 'path': 'r1', 'pace': 9, 'with': 12})],
                      paths=[dict(id='r1', mode='once', points=challenge('Path', [at(14, 0), at(40, 4), at(64, 0)]))], stages=[dict(id='s1', objectives=[dict(escort='w1')])])
@@ -234,7 +235,7 @@ TOKENS = {}                                           # slot: the job token of i
 def configure(c, slot):
     c.update(jobs=True, job_actions='boss', virtual_pad=True, puppet_probe=True)
     if {'people', 'opening', 'walkers', 'homes', 'passers', 'sides', 'crews'} & AS: c.update(overlay=True, passenger_key=0x4a, job_tour=True)
-    if PLAYER or {'shoot', 'online', 'opening', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'party', 'escort', 'crates', 'storm', 'level', 'homes', 'passers', 'sides', 'crews'} & AS:   # the server listens by now: a job token for this copy's account, as hostile_smoke (the rules of the server come with it)
+    if PLAYER or {'shoot', 'online', 'opening', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'party', 'rope', 'escort', 'crates', 'storm', 'level', 'homes', 'passers', 'sides', 'crews'} & AS:   # the server listens by now: a job token for this copy's account, as hostile_smoke (the rules of the server come with it)
         c.update(hostile=True)
         token = live.http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}, header='X-Coop-Job-Token').get('token', '')
         check(f'job_token_s{slot}', bool(token)); TOKENS[slot] = token
@@ -1251,6 +1252,23 @@ def party():
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
 
 
+def rope():
+    """Tied together (docs/design/party.md): whoever walks off the edge hangs from the other, climbs back up, and is pulled back on the ground."""
+    m = begin('rope', 'coop'); said = lambda s, rx, seconds, k: until(lambda: re.search(rx, log(s)[k:], re.M), seconds); top = []
+    check('road_in_both', bool(both(r'^SCENERY o1 stands', 40, m))); ds(0, 'cmd', 'puppet.wild', 'trace', '240000')
+    way = lambda k=0: [tuple(map(float, q)) for q in re.findall(r'^WILD sam (\S+) (\S+) (\S+) phase', log(0)[k:], re.M)]
+    def up(s, dx, dy, yaw):   # on the road in the sky, which is found from right above it
+        k = len(log(s)); ds(s, 'cmd', 'puppet.cargo', 'groundz', f'{X + dx:.2f}', f'{Y + dy:.2f}', f'{Z + 32:.2f}'); got = until(lambda: re.findall(r'^GROUNDZ \S+ \S+ (-?[\d.]+)', log(s)[k:], re.M), 5); z = float(got[-1]) if got else Z + 25; top.append(round(z - Z, 1))
+        ds(s, 'cmd', 'puppet.ride', 'place', f'{X + dx:.2f}', f'{Y + dy:.2f}', f'{z + .3:.2f}', f'{90 - yaw:g}'); time.sleep(.4); ds(s, 'cmd', 'puppet.flycam', 'behind', f'{yaw:g}')
+    up(0, 0, 37, 0); up(1, 2.5, 34, 20); time.sleep(4); report['rope_top'] = top; high = Z + top[0]; live.pictures('rope-stand'); report['rope_tied'] = [(seen(s).get('party') or {}) for s in (0, 1)]; check('tied_in_both', all(p.get('tied') == 2 for p in report['rope_tied']))
+    k = len(log(0)); ds(0, 'pad', 'key W 2200', 'wait 60'); check('the_rope_holds', bool(said(0, r'^WILD the rope holds him', 10, k))); time.sleep(3.5); live.pictures('rope-hangs'); low = way(k)[-1:]; report['rope_low'] = low and round(low[0][2] - high, 1)
+    check('hangs_under_the_edge', bool(low) and -10.5 < low[0][2] - high < -1.5); check('still_on_it', (seen(0).get('party') or {}).get('rope') is True)
+    k = len(log(0)); ds(0, 'pad', 'key W 9000', 'wait 60'); check('climbs_back_up', bool(said(0, r'^WILD lands', 12, k))); time.sleep(1.2); live.pictures('rope-up'); now = way(k)[-1:]; report['rope_up'] = now and round(now[0][2] - high, 1); check('stands_on_the_road', bool(now) and abs(now[0][2] - high) < .8)
+    ds(0, 'pad', 'key W 0', 'wait 20'); up(1, 0, 24, 0); up(0, 0, 32, 0); time.sleep(3); k = len(log(0)); ds(0, 'pad', 'key W 1700', 'wait 60'); check('is_pulled_back', bool(said(0, r'^WILD the rope (?:pulls him back|holds him)', 8, k))); time.sleep(2)
+    report['rope'] = [re.findall(r'^(?:PARTY .*rope|WILD (?!sam)).*$', log(s)[m[s]:], re.M)[-30:] for s in (0, 1)]; report['rope_way'] = [tuple(round(v, 1) for v in q) for q in way(m[0])[::8]][-60:]
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
+
+
 def escort():
     """What only goes on with somebody beside it (docs/design/party.md, moving.md): as far on its way in both games, and done for both."""
     m = begin('escort', 'coop', listed=True); rolls = lambda s: ((seen(s).get('party') or {}).get('rolls') or [{}])[0]; way = report['escort'] = []; note = lambda what: way.append([what, *[rolls(s) for s in (0, 1)]]) or way[-1]
@@ -1482,7 +1500,7 @@ try:
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
     for part in PARTS:
-        try: dict(sides=sides, crews=crews, level=level, storm=storm, homes=homes, passers=passers, crates=crates, far=far, give=give, saves=saves, stages=stages, routes=routes, limits=limits, match=match, delivery=delivery, online=online, wild=wild, trikes=trikes, giant=giant, boss=boss, tar=tar, night=night, moves=moves, people=people, walkers=walkers, opening=opening, picks=picks, raid=raid, party=party, escort=escort, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
+        try: dict(rope=rope, sides=sides, crews=crews, level=level, storm=storm, homes=homes, passers=passers, crates=crates, far=far, give=give, saves=saves, stages=stages, routes=routes, limits=limits, match=match, delivery=delivery, online=online, wild=wild, trikes=trikes, giant=giant, boss=boss, tar=tar, night=night, moves=moves, people=people, walkers=walkers, opening=opening, picks=picks, raid=raid, party=party, escort=escort, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
         except RuntimeError as e:   # a check this part could not go on without (it counts as failed): the others are run all the same
             report.setdefault('stopped', {})[part] = str(e); live.pictures('stopped-' + part)
         tidy(part in report.get('stopped', {}))
