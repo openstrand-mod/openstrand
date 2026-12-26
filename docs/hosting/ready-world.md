@@ -11,7 +11,7 @@ program.
 | Bridges | Three jobs that open one after another: **Medicine**, **The missing porter**, **Hold the shelter** | **F11**, for whoever joined that [side](../reference/features/factions.md) |
 | MULEs | **What they won't miss**, **Through their camps**, **This camp is ours** | the same |
 | The Drowned | **Stay in the light**, **What they left behind**, **The one from the deep** | the same |
-| World events | **MULE storm** and **Night of the whale**, in turns, every 20 minutes (`job_events`) | the first card of **F11**, with **Sign up** |
+| World events | **MULE storm**, **Night of the whale** and **The titan's guard**, in turns, every 20 minutes (`job_events`) | the first card of **F11**, with **Sign up** |
 | A hub | **The meeting place**: people to talk to, boards with the next event and the porters of the week, portals to homes | **F11**, **Homes** |
 
 What your server does not allow is not there: with `job_actions=enemies`, for example, nothing with a boss.
