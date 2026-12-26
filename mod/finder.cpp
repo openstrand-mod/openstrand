@@ -44,7 +44,7 @@ void Finder::jobs(std::vector<jobclient::Listed> v){
 void Finder::show(const std::string& id){link_=id;}
 std::string Finder::board(const std::string& what,uint64_t now) const {
     const auto say=[&](const std::string& t){return words_?words_(t):t;};
-    if(what=="players here")return say(count(int64_t(here_.size())+1,"player","players")+" here");
+    if(what=="players here")return say(count(int64_t(std::max(here_.size()+1,standing_?standing_->here.size():0)),"player","players")+" here");
     if(what=="next event")return event_&&now<event_->at?event_->name+"|"+say(when(event_->at-now)):say("No event is planned");
     if(what=="the crews"){std::string t;if(crews_)for(size_t i=0;i<crews_->rows.size()&&i<3;++i)t+=(i?"|":"")+std::to_string(i+1)+".  "+crews_->rows[i].name+"  "+std::to_string(crews_->rows[i].points);return t.empty()?say("No crews yet"):t;}
     if(what=="the sides"){std::string t;if(week_&&week_->sided)for(size_t i=0;i<factions::Count;++i)t+=(i?"|":"")+say(factions::Sides[i].name)+"  "+std::to_string(week_->sides[i].first);return t.empty()?say("No sides here"):t;}

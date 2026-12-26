@@ -1517,6 +1517,11 @@ This one opens after {1}.	{1} 다음에 열려요.
 With somebody who has it open you can play it now.	이미 열린 사람과 함께라면 지금 할 수 있어요.
 For {1}	{1}용
 Comes next	다음 차례
+Number {#1} on this server	이 서버에서 {#1}위
+Number {#1} on this server's ladder	이 서버 순위표에서 {#1}위
+The server did not take this result	서버가 이 결과를 받지 않았어요
+The server did not take this result: {1}	서버가 이 결과를 받지 않았어요: {1}
+The server could not keep this result	서버가 이 결과를 저장하지 못했어요
 Crews	크루
 Begin a crew	크루 만들기
 A crew stays together on this server for good: a name, a mark before each of your names, and what you do counts for all of you.	크루는 이 서버에서 계속 함께해요. 이름이 있고, 모두의 이름 앞에 약자가 붙고, 당신이 한 일은 모두의 몫이 돼요.

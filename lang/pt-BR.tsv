@@ -1517,6 +1517,11 @@ This one opens after {1}.	Este abre depois de {1}.
 With somebody who has it open you can play it now.	Com alguém que já o tenha aberto, você pode jogar agora.
 For {1}	Para {1}
 Comes next	Vem a seguir
+Number {#1} on this server	Número {#1} neste servidor
+Number {#1} on this server's ladder	Número {#1} na classificação deste servidor
+The server did not take this result	O servidor não aceitou este resultado
+The server did not take this result: {1}	O servidor não aceitou este resultado: {1}
+The server could not keep this result	O servidor não conseguiu guardar este resultado
 Crews	Equipes
 Begin a crew	Criar uma equipe
 A crew stays together on this server for good: a name, a mark before each of your names, and what you do counts for all of you.	Uma equipe fica junta neste servidor para sempre: um nome, uma sigla antes do nome de cada um, e o que você faz conta para todos.

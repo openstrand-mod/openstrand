@@ -76,7 +76,7 @@ inline bool trialId(const std::string& id){return id.rfind("try",0)==0;}   // a 
 bool serverId(const std::string& id);                     // a published job's id (12 of the server's base32)
 struct Verdict { std::string verdict,reason;int64_t place=0,likes=0;std::vector<std::string> convoy; };
 std::optional<Verdict> verdictOf(int status,const std::string& body);
-std::string text(const Verdict&);                         // "verified, place 1" / "refused: ..."
+std::string text(const Verdict&);                         // what the player reads: "Number 1 on this server. 2 likes"; how it was checked is only in the log
 std::string errorOf(const std::string& body);             // the server's {"error": ...}, or ""
 
 // One run's reports. The caller sends what next() gives and hands its answer to answer(). A call with no answer, a 429

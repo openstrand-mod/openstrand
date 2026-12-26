@@ -1517,6 +1517,11 @@ This one opens after {1}.	Este se abre después de {1}.
 With somebody who has it open you can play it now.	Con alguien que ya lo tenga abierto puedes jugarlo ahora.
 For {1}	Para {1}
 Comes next	Es lo siguiente
+Number {#1} on this server	Número {#1} en este servidor
+Number {#1} on this server's ladder	Número {#1} en la clasificación de este servidor
+The server did not take this result	El servidor no ha aceptado este resultado
+The server did not take this result: {1}	El servidor no ha aceptado este resultado: {1}
+The server could not keep this result	El servidor no ha podido guardar este resultado
 Crews	Cuadrillas
 Begin a crew	Crear una cuadrilla
 A crew stays together on this server for good: a name, a mark before each of your names, and what you do counts for all of you.	Una cuadrilla sigue unida en este servidor para siempre: un nombre, unas siglas delante de los vuestros, y lo que haces cuenta para todos.

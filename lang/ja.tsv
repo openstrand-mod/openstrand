@@ -1520,6 +1520,11 @@ This one opens after {1}.	これは「{1}」のあとに開く。
 With somebody who has it open you can play it now.	すでに開いている人と一緒なら、今すぐ遊べる。
 For {1}	{1}向け
 Comes next	次はこれ
+Number {#1} on this server	このサーバーで{#1}位
+Number {#1} on this server's ladder	このサーバーのランキングで{#1}位
+The server did not take this result	サーバーはこの結果を受け付けなかった
+The server did not take this result: {1}	サーバーはこの結果を受け付けなかった：{1}
+The server could not keep this result	サーバーはこの結果を保存できなかった
 Crews	クルー
 Begin a crew	クルーを作る
 A crew stays together on this server for good: a name, a mark before each of your names, and what you do counts for all of you.	クルーはこのサーバーでずっと続く仲間。名前と、全員の名前の前に付く印を持ち、やったことは全員の成果になる。

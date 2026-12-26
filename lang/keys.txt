@@ -1525,6 +1525,11 @@ This one opens after {1}.
 With somebody who has it open you can play it now.
 For {1}
 Comes next
+Number {#1} on this server
+Number {#1} on this server's ladder
+The server did not take this result
+The server did not take this result: {1}
+The server could not keep this result
 Crews
 Begin a crew
 A crew stays together on this server for good: a name, a mark before each of your names, and what you do counts for all of you.

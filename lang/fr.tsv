@@ -1517,6 +1517,11 @@ This one opens after {1}.	Celle-ci s’ouvre après {1}.
 With somebody who has it open you can play it now.	Avec quelqu’un qui y a déjà accès, tu peux y jouer maintenant.
 For {1}	Pour {1}
 Comes next	La suite
+Number {#1} on this server	Numéro {#1} sur ce serveur
+Number {#1} on this server's ladder	Numéro {#1} au classement de ce serveur
+The server did not take this result	Le serveur n’a pas accepté ce résultat
+The server did not take this result: {1}	Le serveur n’a pas accepté ce résultat : {1}
+The server could not keep this result	Le serveur n’a pas pu garder ce résultat
 Crews	Équipages
 Begin a crew	Fonder un équipage
 A crew stays together on this server for good: a name, a mark before each of your names, and what you do counts for all of you.	Un équipage reste uni sur ce serveur pour de bon : un nom, un sigle devant chacun des vôtres, et ce que tu fais compte pour vous tous.

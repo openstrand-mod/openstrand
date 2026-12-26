@@ -1517,6 +1517,11 @@ This one opens after {1}.	Откроется после «{1}».
 With somebody who has it open you can play it now.	С тем, у кого оно открыто, можно сыграть уже сейчас.
 For {1}	Для стороны «{1}»
 Comes next	Дальше
+Number {#1} on this server	Место на этом сервере: {#1}
+Number {#1} on this server's ladder	Место в таблице этого сервера: {#1}
+The server did not take this result	Сервер не принял этот результат
+The server did not take this result: {1}	Сервер не принял этот результат: {1}
+The server could not keep this result	Сервер не смог сохранить этот результат
 Crews	Команды
 Begin a crew	Создать команду
 A crew stays together on this server for good: a name, a mark before each of your names, and what you do counts for all of you.	Команда остаётся вместе на этом сервере навсегда: название, метка перед именем каждого, а всё, что ты делаешь, идёт в общий зачёт.

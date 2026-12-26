@@ -1037,7 +1037,7 @@ static void server(){
     r.end("finished",15000,"DJT1-ABC");
     q=r.next(2200);CHECK(q&&q->tag=="run-result"&&events(q->body)==36&&q->body.find("\"track\":\"DJT1-ABC\"")!=std::string::npos&&q->body.find("\"ms\":15000")!=std::string::npos);
     r.answer(*q,{200,R"({"verdict":"track-only","place":1,"likes":1,"convoy":["Ann","Bob"]})"},4000);
-    CHECK(r.done()&&r.verdict()&&r.verdict()->place==1&&r.verdict()->convoy.size()==2&&text(*r.verdict())=="track-only, place 1, 1 like"&&r.sent()==100);
+    CHECK(r.done()&&r.verdict()&&r.verdict()->place==1&&r.verdict()->convoy.size()==2&&text(*r.verdict())=="Number 1 on this server. 1 like"&&r.sent()==100);
     {Reporter s("ab12cd34ef56",1,"00","race",0);auto a=s.next(0);s.answer(*a,{403,"{\"status\":\"403\",\"code\":403,\"message\":\"job above the server settings\"}"},0);CHECK(s.done()&&s.refused().find("403")!=std::string::npos);}
     {Reporter s("ab12cd34ef56",1,"00","race",0);auto a=s.next(0);s.answer(*a,{200,"{\"run\":\"run-2\"}"},0);s.end("finished",9000,"DJT1-X");a=s.next(5000);
      s.answer(*a,{403,"{\"status\":\"403\",\"code\":403,\"message\":\"the claimed time does not match the track\"}"},5000);CHECK(s.done()&&s.verdict()->verdict=="refused"&&text(*s.verdict()).find("claimed time")!=std::string::npos);}

@@ -1520,6 +1520,11 @@ This one opens after {1}.	这个在{1}之后开放。
 With somebody who has it open you can play it now.	和已经开放它的人一起，现在就能玩。
 For {1}	面向{1}
 Comes next	接下来
+Number {#1} on this server	本服务器第 {#1} 名
+Number {#1} on this server's ladder	本服务器排行榜第 {#1} 名
+The server did not take this result	服务器没有接受这个成绩
+The server did not take this result: {1}	服务器没有接受这个成绩：{1}
+The server could not keep this result	服务器没能保存这个成绩
 Crews	小队
 Begin a crew	建立小队
 A crew stays together on this server for good: a name, a mark before each of your names, and what you do counts for all of you.	小队会一直留在这个服务器上：有自己的名字，每个人的名字前都有标记，你做的事算在大家头上。
