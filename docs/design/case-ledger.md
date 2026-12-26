@@ -271,7 +271,7 @@ crates, whichever game made them:
 - **`hello` never matches a crate of a run the caller is not in.** What their save has on their back may be their own.
 
 Tests: `world/cases_test.cpp`, `mod/caseledger_test.cpp` (`jobCrates`), `mod/jobcrates_test.cpp` (who makes which, what counts for
-whom), `mod/jobs_test.cpp` (`numberedCrates`); two games: `jobmatch_smoke.py`, part `crates`.
+whom), `mod/jobs_test.cpp` (`numberedCrates`); two games: `jobmatch_smoke.py`, parts `crates` and `far`.
 
 ## Story units in the ledger
 
