@@ -42,6 +42,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - Whoever is brought back to a checkpoint or to a friend has gone through no portal on the way.
 - In a talk with somebody who sits against a wall the camera showed their back.
 - At the end of a match your screen could show a point less for somebody else than theirs did. Everybody reads the same result now.
+- After a match F11 first offered to join that same match, as if it still went on, and only then **Play again**. A match is off the list the moment its last player is through.
 - While you build, a short press of a key or of the mouse was lost at times, most of all in the first seconds of the first flight. Each one counts now, and that first flight stutters less.
 - Sam fell asleep while you built for a few minutes, and a job you tried then began with him asleep. He stays on his feet now.
 - On a hillside a part of a ready job could end up inside the hill, where nobody gets at it. Each part stands on the land now.
