@@ -985,6 +985,7 @@ Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
 
 - **`walks`** (`GET`, `x`, `z`, `region`; rule `passers`): the paths [people walk on](features/passers.md) within 1,500 m, the nearest 40: `walks`, each with `id`, `region` and `points` (`[x, y, z]`, y up), `passers` (how many people at most near one player) and `now`, the server's time in milliseconds. 404 while the rule is 0.
 - **`walk-put`** (`POST`, job token or signature): `region` and 2 to 48 `points`, 140 to 420 m long, its ends 90 m apart. `kept: false` where somebody walks already. One a minute from each player; nothing of who sent it is kept.
+- **`favour`** (`POST`, job token or signature): something was taken along for somebody on the path `walk` to `to` (`[x, z]`), 20 to 2,000 m from it: `counted` says whether it is a delivery more on that player's [porter level](features/porter-level.md) (20 a day). 429 before a minute is over, or sooner than anybody gets there.
 - **`running` and `trials` in `jobs`** (rule `open_play`): `running` has the runs under way that take others (`team`, `digest`, `name`, `mode`, `since` seconds, `players`), told by
   their members' JobJoin with the state running and gone 25 s after the last; `trials` the drafts tried with others.
 - **`job`:** `job` is the canonical document, `paste` its `DSJ1-` string.

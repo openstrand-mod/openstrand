@@ -25,7 +25,7 @@ constexpr const char* Owner="/coop/owner/",*OwnerPlayers="/coop/owner/players",*
 // Jobs and route challenges (world/jobs.h, world/challenges.h)
 constexpr const char* Jobs="/coop/jobs",*Job="/coop/job",*JobBoard="/coop/job-board",*JobBest="/coop/job-best",*JobToken="/coop/job-token",
     *JobPublish="/coop/job-publish",*JobTrial="/coop/job-trial",*JobBuild="/coop/job-build",*JobLike="/coop/job-like",*JobRemove="/coop/job-remove",*JobRunStart="/coop/job-run-start",
-    *JobRunEvent="/coop/job-run-event",*JobEvent="/coop/job-event",*JobFaction="/coop/job-faction",*JobCrew="/coop/job-crew",*Places="/coop/places",*Place="/coop/place",*PlacePut="/coop/place-put",*PlaceRemove="/coop/place-remove",*Walks="/coop/walks",*WalkPut="/coop/walk-put",*JobRunResult="/coop/job-run-result",*Challenges="/coop/challenges",
+    *JobRunEvent="/coop/job-run-event",*JobEvent="/coop/job-event",*JobFaction="/coop/job-faction",*JobCrew="/coop/job-crew",*Places="/coop/places",*Place="/coop/place",*PlacePut="/coop/place-put",*PlaceRemove="/coop/place-remove",*Favour="/coop/favour",*Walks="/coop/walks",*WalkPut="/coop/walk-put",*JobRunResult="/coop/job-run-result",*Challenges="/coop/challenges",
     *ChallengePublish="/coop/challenge-publish",*ChallengeResult="/coop/challenge-result";
 // Between linked servers (world/link.h) and the game's gateway
 constexpr const char* LinkPull="/link/pull",*LinkEvents="/link/events",*GateVersion="/gate/e/getVersion";

@@ -19,7 +19,7 @@ std::optional<mod::passers::Way> wayOf(const Value& in,std::string* why=nullptr)
     if(!mod::passers::usable(w.points,why))return std::nullopt;
     return w;}
 }
-bool passerCall(const std::string& c){return c=="walks"||c=="walk-put";}
+bool passerCall(const std::string& c){return c=="walks"||c=="walk-put"||c=="favour";}
 Reply Passers::api(World& w,const std::string& method,const std::string& call,const std::string& query,const std::string& body,const std::string& signer,const std::string& token,int64_t now){
     try{
         const bool read=call=="walks";if(!passerCall(call)||method!=(read?"GET":"POST"))return error(404,"not found");
@@ -36,6 +36,21 @@ Reply Passers::api(World& w,const std::string& method,const std::string& call,co
             out.set("walks",list);return ok(out);}
         if(account.empty())fail(403,"a job token or signed call is required");
         if(body.size()>16384)fail(400,"that is too much for one path");
+        if(call=="favour"){
+            // Something taken along for somebody on a path (../mod/favours.h): one delivery more for whoever did it. His game says so, and it has to be possible:
+            // a path of this server, whoever waited far enough from it, and time enough to get there since the last one.
+            const auto in=json::parseBody(body,16);const auto walk=in.get("walk").string();const auto& to=in.get("to");
+            if(to.kind()!=Value::Array||to.items().size()!=2)fail(400,"to is two numbers");
+            const double x=to.items()[0].real(),z=to.items()[1].real();if(!std::isfinite(x)||!std::isfinite(z))fail(400,"to is nowhere");
+            std::lock_guard<std::mutex> g(lock_);double far=-1;for(const auto& [id,k]:all_)if(k.way.id==walk)far=mod::passers::apart(k.way.points,x,z);
+            if(far<0)fail(404,"nobody walks there");
+            if(far<FavourLeastM||far>FavourMostM)fail(400,"nobody waits there");
+            if(helped_.size()>10000)helped_.clear();
+            auto& h=helped_[account];const int64_t day=now/86400000;if(h.day!=day){h.day=day;h.count=0;}
+#ifndef MUTANT_PASSERS_FAVOUR_FAST
+            if(h.at&&now-h.at<std::max<int64_t>(FavourEveryMs,int64_t(far/FavourQuickest*1000)))fail(429,"that was quick: nobody gets there so soon");
+#endif
+            h.at=now;auto out=Value::object();const bool counted=h.count<FavoursADay&&w.delivered(account);if(counted)++h.count;out.set("counted",counted);return ok(out);}
         std::string why;auto way=wayOf(json::parseBody(body,512),&why);if(!way)fail(400,why);
         std::lock_guard<std::mutex> g(lock_);auto out=Value::object();
         if(auto& last=sent_[account];last&&now-last<WalkEveryMs)fail(429,"one moment: a path was sent just now");else last=now;

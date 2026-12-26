@@ -37,6 +37,13 @@ int main(){
     s.now+=WalkRenewsS*1000;{const auto dan=s.token("Dan");CHECK(json::parse(s.call("POST","walk-put",path(5,20),dan).body).get("kept").boolean());a=s.near(0,0);CHECK(a.get("walks").items().size()==2&&a.get("walks").items()[0].get("id").string()=="w1");}
     // What nobody can walk is refused.
     s.now+=61000;const auto eve=s.token("Eve");for(const auto& bad:{path(0,900,20),path(0,900,1,3),std::string("{}"),std::string("{\"points\":[[1,2],[3,4]]}"),std::string("{\"points\":7}"),std::string("no")})CHECK(s.call("POST","walk-put",bad,eve).status==400);
+    // Something taken along for somebody on one of them: one delivery more, once a minute or as long as the way takes, to somebody who can have waited there.
+    {const auto fay=s.token("Fay");const auto who=s.w.jobAccount(fay,false,s.now/1000);s.w.signIn(who,"Fay","g");const auto favour=[&](const char* walk,double x,double z,const std::string& tok){return s.call("POST","favour","{\"walk\":\""+std::string(walk)+"\",\"to\":["+std::to_string(x)+","+std::to_string(z)+"]}",tok);};
+     const auto done=[&]{int64_t n=-1;for(auto& [k,f]:s.w.porterFacts(s.now/1000))if(k==who)n=f.deeds[porterlevel::Deliveries];return n;};
+     CHECK(favour("w1",900,0,"").status==403&&favour("w99",900,0,fay).status==404&&favour("w1",5,20,fay).status==400&&favour("w1",9000,0,fay).status==400);CHECK(s.call("POST","favour","{\"walk\":\"w1\"}",fay).status==400);
+     const auto r1=favour("w1",900,0,fay);CHECK(r1.status==200&&json::parse(r1.body).get("counted").boolean()&&done()==1);
+     s.now+=59000;CHECK(favour("w1",900,0,fay).status==429&&done()==1);s.now+=2000;CHECK(favour("w1",900,0,fay).status==200&&done()==2);
+     for(int i=0;i<30;++i){s.now+=70000;CHECK(favour("w1",900,0,fay).status==200);}CHECK(done()<=2*FavoursADay&&done()>=FavoursADay);}   // so many a day, and it may be another day by now
     // Kept in the world's file; a damaged one is left out.
     auto saved=s.passers.snapshot();Passers again;CHECK(again.restore(saved)==0&&again.snapshot().dump()==saved.dump());
     {auto bad=json::parse(saved.dump());auto list=Value::array();for(auto& v:bad.get("list").items())list.push(v);auto x=Value::object();x.set("id",int64_t(9));x.set("points",7);list.push(x);bad.set("list",list);Passers b;CHECK(b.restore(bad)==1&&b.snapshot().get("list").items().size()==3);}

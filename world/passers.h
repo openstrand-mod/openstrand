@@ -8,6 +8,7 @@
 #include <mutex>
 namespace world {
 constexpr size_t WalksMax=3000,WalksToldMost=40;constexpr int64_t WalkEveryMs=60000,WalkRenewsS=14*86400;constexpr double WalksToldM=1500;
+constexpr double FavourLeastM=20,FavourMostM=2000,FavourQuickest=30;constexpr int64_t FavourEveryMs=60000,FavoursADay=20;   // metres from the path to whoever waits, metres a second
 class Passers {
 public:
     struct Walk { mod::passers::Way way;int64_t when=0; };
@@ -19,6 +20,7 @@ public:
     void saved(uint64_t generation=UINT64_MAX){std::lock_guard<std::mutex> g(lock_);dirty_.savedUpTo(generation);}
 private:
     mutable std::mutex lock_;std::map<uint64_t,Walk> all_;uint64_t next_=1;Dirty dirty_;
+    struct Helped { int64_t at=0,day=0,count=0; };std::map<std::string,Helped> helped_;   // in memory: when an account last took something along, and how often today
     std::map<std::string,int64_t> sent_;                // in memory: when an account last sent one
 };
 bool passerCall(const std::string&);

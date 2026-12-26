@@ -1386,24 +1386,40 @@ def crews():
 
 def passers():
     """People on the way (docs/reference/features/passers.md)."""
-    ground = {}
-    for x in range(-120, 37, 12):
-        k = len(log(0)); ds(0, 'cmd', 'puppet.cargo', 'groundz', f'{X + x:g}', f'{Y + 24:g}'); z = until(lambda: re.findall(r'^GROUNDZ \S+ \S+ (-?[\d.]+)', log(0)[k:], re.M), 5); ground[x] = float(z[-1]) if z else Z
-    way = [[X + x, z, Y + 24] for x, z in sorted(ground.items())]; report['passers_way'] = way
+    def path(s, xs, y):
+        out = []
+        for x in xs: k = len(log(s)); ds(s, 'cmd', 'puppet.cargo', 'groundz', f'{X + x:g}', f'{Y + y:g}'); z = until(lambda: re.findall(r'^GROUNDZ \S+ \S+ (-?[\d.]+)', log(s)[k:], re.M), 5); out.append([X + x, float(z[-1]) if z else Z, Y + y])
+        return out
+    # Another path further off, at whose ends somebody can wait for a parcel.
+    second = None
+    for y in (24, -40, 90):
+        goto(1, -340, y, 40); time.sleep(8); sent = live.http('POST', '/coop/walk-put', dict(region=0, points=path(1, range(-420, -259, 10), y)), TOKENS[1], 'X-Coop-Job-Token'); report.setdefault('second_way', []).append(sent)
+        if sent.get('kept'): second = True; break
+    check('second_path', bool(second)); way = path(0, range(-120, 37, 12), 24); report['passers_way'] = way
     sent = live.http('POST', '/coop/walk-put', dict(region=0, points=way), TOKENS[0], 'X-Coop-Job-Token'); live.require('path_kept', bool(sent.get('kept')))
-    live.require('path_known_in_both', bool(both(r'^PASSERS [1-9]\d* paths near him', 150, [0, 0]))); who = 'w1/p'; goto(0, -20, 0, .6); goto(1, 20, 0, .6)
+    live.require('path_known_in_both', bool(both(r'^PASSERS [1-9]\d* paths near him', 150, [0, 0]))); who = 'w2/p' if second else 'w1/p'; goto(0, -20, 0, .6); goto(1, 20, 0, .6)
     live.require('somebody_walks_in_both', bool(until(lambda: all(folk(s, who) and folk(s, who)[3] for s in (0, 1)), 40, 2))); seen = []
     for _ in range(8): a, b = folk(0, who), folk(1, who); seen.append((a[:3], b[:3], round(math.hypot(a[0] - b[0], a[1] - b[1]), 2))); time.sleep(4)
     report['passers_seen'] = seen; check('at_the_same_place', max(x[2] for x in seen) < 3.5); check('they_walk', math.dist(seen[0][0][:2], seen[-1][0][:2]) > 8 or math.dist(seen[2][0][:2], seen[5][0][:2]) > 8)
     for s in (0, 1): ds(s, 'pad', 'key C 200', 'wait 4000', 'key C 200', 'wait 4000')   # a Sam nobody plays sits down and falls asleep
     over(0); over(1); goto(1, 20, 0, .6); time.sleep(2)
-    a = folk(1, who); b = (time.sleep(1), folk(1, who))[1]; l = math.hypot(b[0] - a[0], b[1] - a[1]) or 1; ahead = [(b[i] - a[i]) / l * 5 for i in (0, 1)]
-    stand(1, b[0] + ahead[0] - X, b[1] + ahead[1] - Y); goto(0, b[0] - X + 6, b[1] - Y - 7, .8); time.sleep(3.5); live.pictures('passers-meet'); m = [len(log(s)) for s in (0, 1)]
-    ds(1, 'pad', 'key J 150'); check('he_talks', bool(until(lambda: re.search(r'^PEOPLE he talks to w1/p', log(1)[m[1]:], re.M), 8))); time.sleep(2.2); live.pictures('passers-talk')
+    def before_him():
+        a = folk(1, who); b = (time.sleep(1), folk(1, who))[1]; l = math.hypot(b[0] - a[0], b[1] - a[1]) or 1; ahead = [(b[i] - a[i]) / l * 5 for i in (0, 1)]
+        stand(1, b[0] + ahead[0] - X, b[1] + ahead[1] - Y); goto(0, b[0] - X + 6, b[1] - Y - 7, .8); time.sleep(3.5)
+    before_him(); live.pictures('passers-meet'); m = [len(log(s)) for s in (0, 1)]
+    ds(1, 'pad', 'key J 150'); check('he_talks', bool(until(lambda: re.search(r'^PEOPLE he talks to ' + who, log(1)[m[1]:], re.M), 8))); time.sleep(2.2); live.pictures('passers-talk')
     ds(1, 'pad', 'key ENTER 120', 'wait 2400', 'key ENTER 120', 'wait 2400'); over(1); live.pictures('passers-asked'); ds(1, 'pad', 'key 1 120', 'wait 1500'); over(1)
     if not state(1).startswith('open'): ds(1, 'pad', 'key ENTER 120', 'wait 1500'); over(1)
     check('the_list_opens', state(1).startswith('open')); live.pictures('passers-list')
     if state(1).startswith('open'): ds(1, 'cmd', 'puppet.job', 'find', 'key', 'back')
+    # Something to take along: the crate is on his back, somebody waits for it, and it is a delivery more.
+    before_him(); m = [len(log(s)) for s in (0, 1)]; ds(1, 'pad', 'key J 150', 'wait 2400', 'key ENTER 120', 'wait 2400', 'key ENTER 120', 'wait 2400', 'key 2 120', 'wait 1500'); over(1)
+    took = until(lambda: re.search(r'^FAVOUR from (\S+) to (\S+), (\d+) m', log(1)[m[1]:], re.M), 10); check('takes_it_along', bool(took))
+    if took:
+        check('it_begins', bool(until(lambda: re.search(r'^JOB state held -> running', log(1)[m[1]:], re.M), 40))); time.sleep(8); live.pictures('passers-parcel')
+        ways = {w['id']: w['points'] for w in live.http('GET', f'/coop/walks?x={X:g}&z={Y:g}&region=0')['walks']}; to = took.group(2); report['favour'] = took.group(0); end = ways[to[:-1]][0 if to[-1] == 'a' else -1]
+        stand(1, end[0] - X, end[2] - Y - 4); time.sleep(10); live.pictures('passers-waits'); ds(1, 'pad', 'key J 150', 'wait 2400', 'key ENTER 120', 'wait 2400', 'key ENTER 120', 'wait 1500'); over(1); live.pictures('passers-thanks')
+        check('brought', bool(until(lambda: re.search(r'^FAVOUR done', log(1)[m[1]:], re.M), 20))); check('server_counts_it', bool(until(lambda: re.search(r'^FAVOUR server: 200', log(1)[m[1]:], re.M), 10))); report['favour_lines'] = re.findall(r'^(?:FAVOUR|JOB (?!posted|digest)).*$', log(1)[m[1]:], re.M)[-30:]; ds(1, 'cmd', 'puppet.job', 'unload')
     # His own way.
     stand(0, -60, -60, 90); time.sleep(3); m = len(log(0)); ds(0, 'pad', 'stick 0 1 75000'); live.pictures('passers-walks'); over(0, 100); got = until(lambda: re.findall(r'^PASSERS he walked a path of (\d+) m, (\d+) points', log(0)[m:], re.M), 60, 2)
     report['his_way'] = got or folk(0, who); check('his_own_way_becomes_a_path', bool(got)); time.sleep(6); report['walks'] = len(live.http('GET', f'/coop/walks?x={X:g}&z={Y:g}&region=0')['walks']); check('the_server_has_both', report['walks'] >= 2)
@@ -1427,7 +1443,7 @@ try:
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
     for part in PARTS:
-        try: dict(sides=sides, level=level, storm=storm, homes=homes, passers=passers, crates=crates, far=far, give=give, stages=stages, routes=routes, limits=limits, match=match, delivery=delivery, online=online, wild=wild, trikes=trikes, giant=giant, boss=boss, tar=tar, night=night, moves=moves, people=people, walkers=walkers, opening=opening, picks=picks, raid=raid, party=party, escort=escort, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
+        try: dict(sides=sides, crews=crews, level=level, storm=storm, homes=homes, passers=passers, crates=crates, far=far, give=give, stages=stages, routes=routes, limits=limits, match=match, delivery=delivery, online=online, wild=wild, trikes=trikes, giant=giant, boss=boss, tar=tar, night=night, moves=moves, people=people, walkers=walkers, opening=opening, picks=picks, raid=raid, party=party, escort=escort, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
         except RuntimeError as e:   # a check this part could not go on without (it counts as failed): the others are run all the same
             report.setdefault('stopped', {})[part] = str(e); live.pictures('stopped-' + part)
         tidy(part in report.get('stopped', {}))

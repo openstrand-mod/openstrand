@@ -29,8 +29,11 @@ constexpr const char* Calls[]={"Hey there!","Still on your feet?","A face, at la
 constexpr const char* Lines[]={"One more hill. It is always one more hill.","Somebody walked this way before me, and I walk where they walked.","You carry all that by yourself?","I count my steps. I always lose count at the river.",
     "Somebody left a ladder where I needed one, and I never met them.","Quiet today. I do not trust it.","If it starts to rain, do not wait for me.","I took a wrong turn once. Best view of my life.",
     "They say it gets lonely out here after dark. They are right.","My back wants a rest, my cargo does not.","I have not met anybody since this morning.","There is always a longer way round, and it is usually the better one."};
-template<size_t N> const char* pick(const char* const (&of)[N],uint64_t seed,unsigned which){uint64_t h=seed+which*0x9e3779b97f4a7c15ull;h^=h>>30;h*=0xbf58476d1ce4e5b9ull;h^=h>>27;h*=0x94d049bb133111ebull;h^=h>>31;return of[h%N];}
+template<size_t N> const char* pick(const char* const (&of)[N],uint64_t seed,unsigned which){return of[mixed(seed,which)%N];}
 }
+uint64_t mixed(uint64_t seed,unsigned which){uint64_t h=seed+which*0x9e3779b97f4a7c15ull;h^=h>>30;h*=0xbf58476d1ce4e5b9ull;h^=h>>27;h*=0x94d049bb133111ebull;return h^(h>>31);}
+std::string nameOf(uint64_t seed,unsigned which){return pick(Names,seed,which);}
+std::string bodyOf(uint64_t seed,unsigned which){return std::string(personkinds::Prefix)+pick(Folk,seed,which);}
 double metres(const std::vector<Point>& v){double m=0;for(size_t i=1;i<v.size();++i)m+=flat(v[i-1],v[i]);return m;}
 double apart(const std::vector<Point>& v,double x,double z){double d=1e18;for(auto& p:v)d=std::min(d,std::hypot(p.x-x,p.z-z));return d;}
 bool usable(const std::vector<Point>& v,std::string* why){
@@ -74,10 +77,10 @@ jobs::Job walking(const std::vector<const Way*>& ways,int64_t serverMs){
     for(const auto* w:ways){if(w->points.size()<2)continue;
         const uint64_t seed=common::fnv1a64(w->id+"."+std::to_string(serverMs/TurnMs));
         jobs::Path r;r.id=w->id+"/r";r.decoded=w->points;r.mode=jobs::PathMode::Pingpong;
-        jobs::Object o;o.id=w->id+"/p";o.person=std::string(personkinds::Prefix)+pick(Folk,seed,1);o.name=pick(Names,seed,2);o.pose="stand";o.looks=true;o.spawn.at=w->points.front();
+        jobs::Object o;o.id=w->id+"/p";o.person=bodyOf(seed,1);o.name=nameOf(seed,2);o.pose="stand";o.looks=true;o.spawn.at=w->points.front();
         o.walks.as="route";o.walks.pace="walk";o.walks.path=r.id;o.walks.wait=unsigned(5+seed%16);
         const char* a=pick(Lines,seed,3);const char* b=pick(Lines,seed,4);o.talk.lines={a};if(b!=a)o.talk.lines.push_back(b);
-        o.talk.answers={"What is going on around here?","Take care"};o.talk.opens="now";if(seed%2)o.talk.call=pick(Calls,seed,5);
+        o.talk.answers={"What is going on around here?","Can I take something along for you?","Take care"};o.talk.opens="now";if(seed%2)o.talk.call=pick(Calls,seed,5);
         j.paths.push_back(std::move(r));j.objects.push_back(std::move(o));}
     return j;}
 }

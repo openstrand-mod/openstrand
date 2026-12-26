@@ -311,6 +311,8 @@ public:
     // The game's leaderboards with names (README "Rankings"; rankings.h), gated by a notice token: the boards this
     // player has a score on (`all`: every board), the first ten of each and his own line; names only under stats=everyone.
     Reply rankingsRead(const std::string& token,bool all,int64_t now);
+    // One delivery more for that account (something taken along for somebody on the way, passers.cpp); false: nobody of that account is known here.
+    bool delivered(const std::string& account);
     // What the porter level is made of besides the jobs (jobs.h Jobs::porters), by account: everybody who is not banned.
     std::map<std::string,PorterFacts> porterFacts(int64_t now) const;
     // TEST-ONLY fast-timers mode (--test-fast-timers, default off; refused/ignored in COOP_RELEASE).

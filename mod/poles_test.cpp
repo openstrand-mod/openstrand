@@ -8,6 +8,7 @@
 #include <memory>
 #include "../common/test_support.h"
 using namespace mod::poles;
+static const auto& Entry=SteamEntry;
 int main(){
     const uint64_t base=0x140000000;std::map<uint64_t,uint8_t> mem;
     for(const auto& p:pins())for(size_t i=0;i<p.bytes.size();++i)mem[base+p.rva+i]=p.bytes[i]<0?uint8_t(0x5a):uint8_t(p.bytes[i]);
@@ -28,8 +29,13 @@ int main(){
     CHECK(std::memcmp(t,Entry.data(),Entry.size())==0&&t[Entry.size()]==0xff&&back==base+Alarm+Entry.size());
     CHECK(g.restore()&&mem==before);
     mem[base+Alarm+3]^=1;uint64_t e2=1;CHECK(!installOn(g,code,arena,base,1,e2,why)&&why.find("differs")!=std::string::npos&&!e2);mem[base+Alarm+3]^=1;
-    // The Xbox app's build has none of it mapped: refused, and the poles stay as they are.
-    {auto img=std::make_unique<mod::fakexbox::Image>();CHECK(!mod::codepins::check(img->sampler,pins()).empty());}
+    // The Xbox app's build: its own opening, one byte longer, and the way back after it. The pinned build's bytes there are refused.
+    {auto img=std::make_unique<mod::fakexbox::Image>();CHECK(!mod::codepins::check(img->sampler,pins()).empty());img->put(pins());CHECK(mod::codepins::check(img->sampler,pins()).empty());
+        for(size_t i=0;i<XboxEntry.size();++i)CHECK(int16_t(XboxEntry[i])==pins()[0].builds[0].bytes[i]);
+        std::map<uint64_t,uint8_t> at;const uint64_t site=img->sampler.base+Alarm;for(size_t i=0;i<XboxEntry.size()+8;++i)at[site+i]=img->mem.at(site-img->at_+i);
+        mod::codepatch::MapMemory xc(at);mod::hotload::PatchTable xt;mod::codepatch::Group xg("poles",xc,xt);mod::codepatch::Arena xa(xc,0);uint64_t e=0;std::string no;
+        CHECK(installOn(xg,xc,xa,img->sampler.base,Hook,e,no)&&no.empty()&&e);const auto* x=reinterpret_cast<const uint8_t*>(e);uint64_t to=0;std::memcpy(&to,x+XboxEntry.size()+6,8);
+        CHECK(std::memcmp(x,XboxEntry.data(),XboxEntry.size())==0&&to==site+XboxEntry.size());CHECK(xg.restore());}
     quiet(true);quiet(false);CHECK(!installed()&&counts().calls==0);uninstall();
     if(!failures)std::puts("scan pole checks passed");
     return failures?1:0;

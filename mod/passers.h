@@ -27,6 +27,9 @@ private:
 struct Way { std::string id;unsigned region=0;std::vector<jobs::Point> points; };   // as the server keeps it
 constexpr double ShowM=450,DropM=650;constexpr int64_t TurnMs=3*3600*1000;     // a path is walked by somebody else after so long
 std::vector<const Way*> near(const std::vector<Way>&,const jobs::Point& me,unsigned region,const std::vector<std::string>& shown,size_t most);
+// A number, a name and a body that follow from a seed alone.
+uint64_t mixed(uint64_t seed,unsigned which);std::string nameOf(uint64_t seed,unsigned which);std::string bodyOf(uint64_t seed,unsigned which);
+constexpr unsigned FavourAnswer=2;                                             // of what one can say to them: "Can I take something along for you?" (favours.h)
 // Who walks there now, as things of one job for whoever shows people: PATH/p, and the route PATH/r they go to and fro on.
 jobs::Job walking(const std::vector<const Way*>&,int64_t serverMs);
 }

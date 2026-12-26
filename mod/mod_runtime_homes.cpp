@@ -2,6 +2,7 @@
 // whoever shows the scenery, the buildings, the signs and the people of a job (homesJob). One is made in the Strandbox and sent from its shelf "Save and share".
 #include "runtime.h"
 #include "creator.h"
+#include "favours.h"
 #include "passers.h"
 #include "places.h"
 #include <fstream>
@@ -23,6 +24,8 @@ struct Runtime::Homes {
     std::string open;uint64_t openDraft=0,sentDraft=0;                         // the one that lies open in the Strandbox, and in which draft; the draft that was sent
     // Whoever is on the way (passers.h).
     std::vector<mod::passers::Way> ways;std::vector<std::string> onWay;mod::passers::Trodden trodden;size_t passers=0;bool walked=true;uint64_t walksAt=0,sentAt=0,foesAt=0;bool foes=false;std::string cast;mod::jobs::Point askedAt;
+    // What he takes along for somebody on the way (favours.h): asked at which path, for whom; it begins by itself once the job is there, and the server hears of it once it is done.
+    struct Favour { std::string walk;mod::jobs::Point to;uint64_t at=0;bool went=false,told=false; };std::optional<Favour> favour;
     int64_t clock=0,late=0;                                                    // the server's time less this game's; how long its answer took
     const mod::places::Listed* find(const std::string& id) const {for(auto& p:all)if(p.id==id)return &p;return nullptr;}
 };
@@ -41,13 +44,34 @@ void Runtime::tickPassers(uint64_t now){
         note(("PASSERS he walked a path of "+std::to_string(int(mod::passers::metres(*way)))+" m, "+std::to_string(way->size())+" points\n").c_str());
         bool there=false;for(auto& w:v.ways)there|=mod::passers::beside(*way,w.points);
         if(!there&&(!v.sentAt||now>=v.sentAt+WalkSentMs)){v.sentAt=now;v.walksAt=std::min(v.walksAt,now+4000);jobWorker->post({"walk-put","POST",api::WalkPut,mod::jobclient::walkText(gameArea,*way)});}}}
+// He asked one of them whether he can take something along; true: it was one, and he did.
+bool Runtime::favourAsk(const std::string& id,unsigned answer,uint64_t now){
+    if(!homes||!jobGlue||answer!=mod::passers::FavourAnswer||id.size()<3||id.compare(id.size()-2,2,"/p")!=0)return false;
+    auto& v=*homes;const auto walk=id.substr(0,id.size()-2);if(std::find(v.onWay.begin(),v.onWay.end(),walk)==v.onWay.end())return false;
+    const auto say=[&](const std::string& t){if(finder)finder->say(t,now);note(("FAVOUR "+t+"\n").c_str());};
+    using S=mod::jobs::State;if(const auto* r=jobGlue->runner();r&&r->state()!=S::Finished&&r->state()!=S::Failed&&r->state()!=S::Abandoned){say("You have a job already. Finish it first.");return true;}
+    std::string who;for(auto& o:v.merged.objects)if(o.id==id)who=o.name;
+    const auto& p=cache.local.position;const mod::jobs::Point me{p[0],p[1],p[2]};std::vector<mod::favours::Goal> goals;
+    for(auto& x:v.all)if(!x.region||!gameArea||x.region==gameArea)goals.push_back({x.id,{x.at.x,x.at.y,x.at.z}});
+    for(auto& w:v.ways)if(w.id!=walk&&w.points.size()>1&&(!w.region||!gameArea||w.region==gameArea)){goals.push_back({w.id+"a",w.points.front()});goals.push_back({w.id+"b",w.points.back()});}
+    const uint64_t seed=now^(uint64_t(config.playerId)<<20);const auto goal=mod::favours::choose(goals,me,seed);
+    if(!goal){say("Not today, but thank you for asking.");return true;}
+    std::string why;if(!jobGlue->load(mod::jobs::canonical(mod::favours::parcel(who,me,*goal,seed)),"coop",jobFacts(),&why)){note(("FAVOUR not loaded: "+why+"\n").c_str());say("Not today, but thank you for asking.");return true;}
+    v.favour=Homes::Favour{walk,goal->at,now,false,false};note(("FAVOUR from "+id+" to "+goal->id+", "+std::to_string(int(std::hypot(goal->at.x-me.x,goal->at.z-me.z)))+" m\n").c_str());return true;}
+void Runtime::tickFavour(uint64_t now){
+    auto& v=*homes;if(!v.favour)return;
+    auto& f=*v.favour;const auto* r=jobGlue?jobGlue->runner():nullptr;using S=mod::jobs::State;
+    if(!r||r->job().id!=mod::favours::JobId){if(now>f.at+3000)v.favour.reset();return;}
+    if(!f.went&&r->state()==S::Ready){const auto no=jobGlue->go(now,false);f.went=no.empty();if(!f.went&&now>f.at+30000)v.favour.reset();return;}
+    if(!f.told&&r->state()==S::Finished){f.told=true;char b[120];std::snprintf(b,sizeof b,",\"to\":[%.1f,%.1f]}",f.to.x,f.to.z);
+        if(jobWorker)jobWorker->post({"favour","POST",api::Favour,"{\"walk\":"+::json::quote(f.walk)+b});note("FAVOUR done\n");v.favour.reset();}}
 void Runtime::tickHomes(uint64_t now){
     if(!config.jobFinder||!jobWorker||!finder||!inWorldNow())return;
     if(!homes)homes=std::make_shared<Homes>();
     auto& v=*homes;
     if(!v.hiddenRead&&!modFolder.empty()){v.hiddenRead=true;std::ifstream f(modFolder/"hidden_homes.txt");for(std::string id;std::getline(f,id);)if(!id.empty()&&v.hidden.size()<1000)v.hidden.insert(id);}
     if(now>=v.listAt){v.listAt=now+(v.known||v.serial<0?ListMs:ListLateMs);jobWorker->post({"places","GET",std::string(api::Places)+"?since="+std::to_string(v.serial),""});}
-    tickPassers(now);
+    tickPassers(now);tickFavour(now);
     if((!v.known&&!v.passers)||now<v.nearAt)return;
     v.nearAt=now+NearMs;
     const auto& p=cache.local.position;const mod::jobs::Point me=flyEditing?worldPoint(flycamView.at):mod::jobs::Point{p[0],p[1],p[2]};
@@ -74,9 +98,10 @@ void Runtime::tickHomes(uint64_t now){
     note(("HOMES "+std::to_string(stand.size())+" of "+std::to_string(v.all.size())+" here, "+std::to_string(v.merged.objects.size())+" things, "+std::to_string(onWay.size())+" on the way: "+key+"\n").c_str());}
 // An answer about them; true: it was one.
 bool Runtime::homesAnswer(const std::string& tag,const mod::jobclient::Answer& ans,uint64_t now){
-    if(tag.rfind("place",0)!=0&&tag!="walks"&&tag!="walk-put")return false;
+    if(tag.rfind("place",0)!=0&&tag!="walks"&&tag!="walk-put"&&tag!="favour")return false;
     if(!homes)return true;
     if(tag=="walk-put"){if(ans.status!=200)note(("PASSERS his path was not taken: "+(ans.status?mod::jobclient::errorOf(ans.body):std::string("no answer"))+"\n").c_str());return true;}
+    if(tag=="favour"){note(("FAVOUR server: "+std::to_string(ans.status)+" "+(ans.status==200?std::string():mod::jobclient::errorOf(ans.body))+"\n").c_str());return true;}
     if(tag=="walks"){
         auto& v=*homes;if(ans.status==404){v.walked=false;v.passers=0;v.ways.clear();v.nearAt=0;return true;}
         const auto a=ans.status==200?mod::jobclient::walksOf(ans.body):std::nullopt;if(!a)return true;

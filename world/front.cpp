@@ -224,7 +224,7 @@ Reply Front::handle(const Request& r,int64_t now){
             auto t=r.headers.find("x-coop-token");
             return world_.storyStateRead(t==r.headers.end()?std::string():t->second,signer,now,query(q,"since"));}
 
-        if(places&&(call=="places"||call=="place"||call.compare(0,6,"place-")==0||call=="walks"||call=="walk-put"))return places(r,call,q,signer,now);
+        if(places&&(call=="places"||call=="place"||call.compare(0,6,"place-")==0||call=="walks"||call=="walk-put"||call=="favour"))return places(r,call,q,signer,now);
         if(jobs&&(call=="jobs"||call=="job"||call.compare(0,4,"job-")==0))return jobs(r,call,q,signer,now);
 
         if(challenges&&(call=="challenges"||call.compare(0,10,"challenge-")==0))return challenges(r.method,call,r.body,signer,now);

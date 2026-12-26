@@ -1654,6 +1654,9 @@ Reply World::statsRead(const std::string& token,int64_t now){
     for(auto& p:players_)if(!p.second.banned&&(policy_.stats=="everyone"||(me&&p.second.id==me->id)))players.push_back({p.second.id,p.second.name,p.second.stats.values});
     return Reply{200,stats::leaderboard(players,me?me->id:std::string(),policy_.stats=="everyone").dump()};
 }
+bool World::delivered(const std::string& account){
+    std::lock_guard<std::mutex> g(lock_);const auto p=players_.find(account);if(p==players_.end())return false;
+    p->second.stats.add(stats::Deliveries);dirty_=true;++changes_;return true;}
 std::map<std::string,PorterFacts> World::porterFacts(int64_t now) const {
     std::lock_guard<std::mutex> g(lock_);std::map<std::string,PorterFacts> out;
     for(const auto& [key,p]:players_){if(p.banned)continue;

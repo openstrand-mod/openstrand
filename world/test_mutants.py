@@ -106,7 +106,7 @@ families.append(('jobs_test.cpp',['jobs.cpp','crews.cpp','job_document.cpp','../
 families.append(('places_test.cpp',['places.cpp','../mod/places.cpp','jobs.cpp','crews.cpp','job_document.cpp','../mod/jobs.cpp','../mod/raid.cpp','../mod/picks.cpp','../mod/route.cpp','front.cpp','dashboard.cpp','api.cpp','link.cpp','world.cpp','../common/characters.cpp','collections.cpp','collection.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],
  ['PLACE_ANYONES','PLACE_MANY','PLACE_ON_ANOTHER']))
 families.append(('passers_test.cpp',['passers.cpp','../mod/passers.cpp','jobs.cpp','crews.cpp','job_document.cpp','../mod/jobs.cpp','../mod/raid.cpp','../mod/picks.cpp','../mod/route.cpp','front.cpp','dashboard.cpp','api.cpp','link.cpp','world.cpp','../common/characters.cpp','collections.cpp','collection.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],
- ['PASSERS_TWICE','PASSERS_CLIFF']))
+ ['PASSERS_TWICE','PASSERS_CLIFF','PASSERS_FAVOUR_FAST']))
 families.append(('persist_test.cpp',['persist.cpp','world.cpp','../common/characters.cpp','collections.cpp','collection.cpp'],['FILE_SIZE','FILE_UNCHECKED','FILE_REMOVE_FIRST','SAVE_GENERATION','SAVER_NEVER','SAVER_STOP_UNSAVED']))
 families.append(('rate_limits_test.cpp',['front.cpp','api.cpp','link.cpp','world.cpp','../common/characters.cpp','collections.cpp','collection.cpp','identity.cpp','signatures.cpp','../vendor/monocypher/monocypher.c','../vendor/monocypher/monocypher-ed25519.c'],
  ['PLAYER_RATE','PLAYER_ADDRESS','PLAYER_CREDENTIALS','PLAYER_EXPIRED','PLAYER_TRACKED','PLAYER_LOOPBACK','ACCOUNT_CAP','ACCOUNT_WINDOW','ACCOUNT_TRACKED','ACCOUNT_LOOPBACK']))

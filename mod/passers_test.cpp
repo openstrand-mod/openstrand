@@ -1,5 +1,7 @@
 // passers.h with strolls.h: which walks become a path, who is on one, and that they are at the same place in every game at the same moment of the server's clock.
 #include "passers.h"
+#include "favours.h"
+#include "cargokinds.h"
 #include "strolls.h"
 #include "../common/characters.h"
 #include "../common/test_support.h"
@@ -43,4 +45,13 @@ int main(){
         for(double t=0;t<2.2*r;t+=.25){const auto is=one.place(std::fmod(t,r)),then=two.place(std::fmod(t+40*r,r));for(int i=0;i<3;++i)most=std::max(most,std::fabs(is[size_t(i)]-then[size_t(i)]));step=std::max(step,std::hypot(is[0]-was[0],is[1]-was[1]));was=is;}
         CHECK(most<.2&&step<.6);}                                              // and nobody jumps where one round goes over into the next
     {walkkinds::Walks x;x.as="route";CHECK(strolls::Way(x,{{0,0,0},{50,0,0}},strolls::Ends::Once,0,1).round()==0&&strolls::Way().round()==0);}
+    // Something to take along: to a place far enough and not too far, the same for the same seed; a job like any other, which this build reads back as it is.
+    {const std::vector<favours::Goal> all{{"p1",{100,5,0}},{"p2",{600,8,0}},{"w3a",{-900,20,200}},{"w3b",{3000,0,0}}};std::set<std::string> to;
+     for(uint64_t s=0;s<60;++s){const auto g=favours::choose(all,{0,0,0},s);CHECK(g&&(g->id=="p2"||g->id=="w3a"));if(g)to.insert(g->id);}CHECK(to.size()==2);
+     CHECK(!favours::choose({all[0],all[3]},{0,0,0},1)&&!favours::choose({},{0,0,0},1));
+     std::set<std::string> goods,names;for(uint64_t s=0;s<60;++s){const auto j=favours::parcel("Ada",{0,0,0},all[1],s);std::string no;const auto back=jobs::parse(jobs::canonical(j),&no);CHECK(back&&no.empty());if(!back){std::puts(no.c_str());break;}
+        CHECK(back->id==favours::JobId&&back->start.give.size()==1&&back->start.give[0].count==1&&cargokinds::find(back->start.give[0].item)&&!cargokinds::own(back->start.give[0].item)&&back->finish&&back->finish->at.x==600&&back->stages.size()==2);
+        CHECK(back->objects.size()==1&&back->objects[0].talk.lines.size()==2&&back->objects[0].name!="Ada"&&back->name=="A parcel for "+back->objects[0].name&&characters::findByKey(personkinds::key(back->objects[0].person).c_str()));goods.insert(back->start.give[0].item);names.insert(back->objects[0].name);}
+     CHECK(goods.size()>3&&names.size()>10);
+     passers::Way x;x.id="w1";x.points=way;const auto who=passers::walking({&x},clock);CHECK(who.objects[0].talk.answers.size()>passers::FavourAnswer&&who.objects[0].talk.answers[passers::FavourAnswer-1]=="Can I take something along for you?");}
     std::puts("passers: which walks become a path, who is on it, and the same place for everyone");return failures?1:0;}

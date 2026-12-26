@@ -1396,6 +1396,20 @@ Still on your feet?
 A face, at last!
 What is going on around here?
 Take care
+Can I take something along for you?
+A parcel for {1}
+{1} asked you to take it along.
+Not today, but thank you for asking.
+You have a job already. Finish it first.
+You really brought it. I had stopped looking down the road.
+It is not even scratched. Who are you?
+I waited three days for this. It was worth every one of them.
+All that way, for me? Sit down for a moment.
+Now I can finish what I began. Thank you.
+Tell them it arrived, if you see them again.
+Mind the way back. It is longer than it looks.
+If you ever need something, you know where I am.
+There are not many who still do this.
 People on the way
 So many people walk near each player, on paths that players walked before. They greet, talk and know what goes on.
 near each player

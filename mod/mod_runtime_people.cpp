@@ -329,6 +329,7 @@ mod::personkinds::Talk Runtime::personSays(const std::string& id) const {
     const auto i=people->all.find(id);return i==people->all.end()?mod::personkinds::Talk{}:i->second.talk;}
 // The list he is sent to by whoever he heard out (Talk::opens): with answers by the first of them.
 void Runtime::personOpens(const std::string& id,unsigned answer,uint64_t now){
+    if(favourAsk(id,answer,now))return;
     const auto i=people->all.find(id);if(i==people->all.end()||!finder)return;const int n=mod::personkinds::shelf(i->second.talk.opens);
     if(n<0||answer>1)return;
     finder->openAt(size_t(n),now);cardsAt=0;note(("PEOPLE "+id+" shows what there is: "+i->second.talk.opens+"\n").c_str());}
