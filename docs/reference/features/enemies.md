@@ -200,12 +200,13 @@ body (Stranded Together's issue #30). `enemysep.h` (game-free; `enemysep_test.cp
 ## Gazers that notice every Sam (group_gazer_authority)
 
 Configuration: `group_gazer_authority` (off by default; needs `group_enemy_authority`; not in the launcher). Status: In development,
-following and sleeping run live with two copies on one PC, a hunt or grab with two Sams not run
+following, sleeping and a whole hunt of one Sam beside another run live with two copies on one PC
 ([STATUS.md](../../../STATUS.md#group-enemy-authority-gazers)).
 
-**What keeps this off by default (2026-12-22 audit; the default is unchanged).** Nothing game-free is wrong; what is missing is a live run: (1) a hunt and a
-grab with two Sams in one BT area (the puppet's actor update runs detection phase `+0x1a8`, whose effect on a puppet is unknown); (2) the hand-over with three
-players and release/wake when the owner leaves; (3) the held breath, read since 2026-12-26 from the bit the game's own fact is made of, has not been watched in the game; (4) `dskit smoke gazerhp` with and
+**What keeps this off by default (2026-12-22 audit; the default is unchanged).** Nothing game-free is wrong; what is missing is a live run: (1) both
+Sams near one gazer (the puppet's actor update runs detection phase `+0x1a8`, whose effect on a puppet is unknown); a hunt and a grab of one Sam with the other
+30 m away passed 2026-12-26; (2) the hand-over with three players and release/wake when the owner leaves; (3) whose a gazer is while its Sam holds his breath
+(the breath itself is read right, 2026-12-26); (4) `dskit smoke gazerhp` with and
 without the option; (5) Order 15's BT-area catcher fight with `host_fights` and `join_fights` while it runs. The launcher test asserts the key is never written,
 so the launcher needs a checkbox as well once those pass. A gazer hunt starts through `HuntStart` `0x29b8d60` (pinned in `huntertar.cpp`; Stranded Together's `bt_sense` calls
 the same function when the guest is found).
@@ -269,13 +270,12 @@ notices runs it awake and native, every other game's copy has its AI asleep and 
   gazer through the shared table; mutants ALONE, DEAD, NO_BODY, NO_KEEP, REMOTE_SELF, NO_CAP, TELEPORT, SPEED_STALE, CAUGHT), the
   bit-49 keys in `trapsteer_test.cpp`. The fake world has no gazers: there is no fake-world test.
 - **Not done, unknown.** The catchers and the hunters' hands (not followed). Pitch and roll of a puppet (placed upright by heading).
-  Whether the actor update's detection phase of a puppet has a visible or audible effect. Breath and scan as noise. Everything in the game:
-  no run yet.
+  Whether the actor update's detection phase of a puppet has a visible or audible effect. A scan as noise.
 
 ## Another player's hunt (group_bt_hunts)
 
-Configuration: `group_bt_hunts` (off by default; needs `group_enemy_authority`; not in the launcher). Status: Experimental, not run
-live yet.
+Configuration: `group_bt_hunts` (off by default; needs `group_enemy_authority`; not in the launcher). Status: In development, a whole
+hunt seen from the other game live on 2026-12-26 ([evidence](../../VERIFICATION.md#jobs)).
 
 When gazers find a porter the game makes a *hunter area* round him: the hands, the tar and the rain. It makes one for its own player
 only, so a friend two steps away saw a Sam who struggles with nothing. With the option on, the game of whoever is hunted says so with the

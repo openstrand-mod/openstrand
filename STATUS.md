@@ -42,11 +42,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 71 | 45 | 0 | 116 |
+| [New — please test](#new--please-test) | 0 | 71 | 46 | 0 | 117 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 38 | 29 | 17 | 84 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 117 | 74 | 17 | 251 |
+| All | 43 | 117 | 75 | 17 | 252 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -164,7 +164,8 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="group-ziplines"></a>Zipline networks across players (`group_ziplines`) | Both | In development | — | [record](docs/VERIFICATION.md#zipline-networks-across-players) |
 | <a id="group-footpaths"></a>Footpaths walked together (`group_footpaths`; rules `footpaths`, `footpath_days`) | Both | In development | — | [record](docs/VERIFICATION.md#footpaths-walked-together) |
 | <a id="group-markers"></a>Map markers shared (`group_markers`) | Both | In development | — | [record](docs/VERIFICATION.md#map-markers-shared-in-group-play) |
-| <a id="group-enemy-authority-gazers"></a>The world's gazers notice every Sam: each one is run by the game of the Sam it notices, the other games show an asleep copy that follows it (`group_gazer_authority`) | Both | In development (following and sleeping run live, hunts and grabs not) | — | [reference](docs/reference/features/enemies.md#gazers-that-notice-every-sam-group_gazer_authority) |
+| <a id="group-enemy-authority-gazers"></a>The world's gazers notice every Sam: each one is run by the game of the Sam it notices, the other games show an asleep copy that follows it (`group_gazer_authority`) | Both | In development (following, sleeping and one Sam's hunt run live, two Sams at one gazer not) | — | [reference](docs/reference/features/enemies.md#gazers-that-notice-every-sam-group_gazer_authority) |
+| <a id="group-bt-hunts"></a>Another player's BT hunt is shown where it is: the hands and the tar round him, for everybody near (`group_bt_hunts`) | Both | In development (a whole hunt seen from the other game live) | — | [reference](docs/reference/features/enemies.md#another-players-hunt-group_bt_hunts) |
 | <a id="group-enemy-vitals"></a>A MULE hurt in a fight has the same health and stamina on every screen, and a hurt MULE keeps its damage when its authority's game drops out (`group_enemy_vitals`) | Both | In development (built and tested without a game) | — | [record](docs/VERIFICATION.md#the-same-mule-health-on-every-screen-group_enemy_vitals) |
 | <a id="group-cleared"></a>A catcher's cleared area reaches every player of the shared story, also one who had no copy of the catcher (`group_cleared`) | Both | In development (built and tested without a game) | — | [record](docs/VERIFICATION.md#a-catchers-cleared-area-for-every-player-group_cleared) |
 | <a id="group-gazer-health"></a>A gazer another player hurt loses the same share of life in your game, and what several players take adds up (`group_gazer_health`) | Both | Experimental (two copies on one PC; blows of both players add up) | 2026-12-23 | [record](docs/VERIFICATION.md#a-gazer-another-player-hurt-group_gazer_health) |

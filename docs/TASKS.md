@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 116 | 0 | 0 | 0 | 0 | 116 |
+| [New — please test](#new--please-test) | 117 | 0 | 0 | 0 | 0 | 117 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 56 | 3 | 12 | 6 | 1 | 78 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 183 | 3 | 12 | 6 | 2 | 206 |
+| All | 184 | 3 | 12 | 6 | 2 | 207 |
 
 ## New — please test
 
@@ -337,9 +337,12 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Map markers shared (`group_markers`)** (id `group-markers`): In development; needs two PCs. [status](../STATUS.md#group-markers) · [record](VERIFICATION.md#map-markers-shared-in-group-play)
   - Task: Check in two real games that a player's map pins appear on the other's map as a custom marker with their name (not run live); then add it to the launcher's group config.
   - Test: Developer test: the launcher does not write `group_markers` yet, so both games need it on in a hand-written group config. Do: player A puts a pin on their map; player B opens their map. Expect: within about 20 s B's map shows the pin labelled with A's name; removing it removes it for B.
-- **The world's gazers notice every Sam: each one is run by the game of the Sam it notices, the other games show an asleep copy that follows it (`group_gazer_authority`)** (id `group-enemy-authority-gazers`): In development (following and sleeping run live, hunts and grabs not); needs two PCs. [status](../STATUS.md#group-enemy-authority-gazers) · [reference](reference/features/enemies.md#gazers-that-notice-every-sam-group_gazer_authority)
+- **The world's gazers notice every Sam: each one is run by the game of the Sam it notices, the other games show an asleep copy that follows it (`group_gazer_authority`)** (id `group-enemy-authority-gazers`): In development (following, sleeping and one Sam's hunt run live, two Sams at one gazer not); needs two PCs. [status](../STATUS.md#group-enemy-authority-gazers) · [reference](reference/features/enemies.md#gazers-that-notice-every-sam-group_gazer_authority)
   - Task: Run two games in one BT area (rain) with the option on and check that each gazer reacts to the Sam it can hear, that the copy in the other game sleeps, follows in place and pose and does not hunt or grab this game's Sam (the actor update's detection phase is unknown), the hand-over, a hit on a puppet, and that nothing stays asleep or wrapped when a game leaves.
   - Test: Developer test: a hand-written `mod.json` with `group_enemies`, `group_enemy_authority` and `group_gazer_authority` on in both games (the launcher does not write this key). Do: two players stand in one BT area, one walks toward a gazer while the other stays crouched and far, then the walker leaves. Expect: the gazer notices the walker in their game and floats the same way in the other game, the other game's copy does not attack its Sam, and it wakes when the walker leaves.
+- **Another player's BT hunt is shown where it is: the hands and the tar round him, for everybody near (`group_bt_hunts`)** (id `group-bt-hunts`): In development (a whole hunt seen from the other game live); needs two PCs. [status](../STATUS.md#group-bt-hunts) · [reference](reference/features/enemies.md#another-players-hunt-group_bt_hunts)
+  - Task: Stand in the middle of another player's shown hunt, load a save while one is up, and have two players hunted at once; then a switch in the launcher.
+  - Test: Developer test: a hand-written `mod.json` with `group_enemies`, `group_enemy_authority` and `group_bt_hunts` on in both games (the launcher does not write this key). Do: two players stand 30 m apart in one BT area with rain, one lets a gazer find them. Expect: the other sees the hands and the tar where that player is, moving with them, and they are gone when the hunt ends.
 - **A MULE hurt in a fight has the same health and stamina on every screen, and a hurt MULE keeps its damage when its authority's game drops out (`group_enemy_vitals`)** (id `group-enemy-vitals`): In development (built and tested without a game); needs two PCs. [status](../STATUS.md#group-enemy-vitals) · [record](VERIFICATION.md#the-same-mule-health-on-every-screen-group_enemy_vitals)
   - Task: Two copies at one MULE: hurt it, read the health in both games during the fight, then silence the authority's game and read the health in the other.
   - Test: Developer test: two players in group play at one MULE camp (the lab verb `authority mute` silences a game). Do: hit a MULE with one player, watch its health bar in the other game, then make the first game go silent. Expect: both games show the same health during the fight and the MULE does not go back to full health when the other game takes it over.

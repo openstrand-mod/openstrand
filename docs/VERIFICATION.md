@@ -259,6 +259,20 @@ Design and interfaces: [jobs.md](reference/features/jobs.md); calls: [server-api
 > games list the same 74 gazers with the same locator UUIDs and places; AI sleep, placing (0.07 m deviation) and pose
 > writes (0.03 degrees) work on one. Result: passed for the probe.
 
+> **2026-12-26, live, two copies on one PC, one server, `group_gazer_authority` and `group_bt_hunts` on.** In a BT area
+> with rain both games follow the same 11 gazers, each claimed by one of them; near a porter (about 50 m) the other game's
+> copy sleeps and follows (0.0 and 0.11 m apart), farther off a copy not yet asleep is 2.4 to 4.2 m away. A held breath is
+> read right (on while held, off after). A whole real hunt: one Sam 5 m from a gazer of his game, the other 30 m away. He
+> is found, held by the hands, pulled about 30 m through the tar to the catcher and dies in a voidout. The other game
+> shows the hunt where he is: hands, then the tar (radius 3.5 m) that follows him, then its end; the catcher's copy
+> comes and goes with it. No fault in either game. Result: passed for one hunted Sam; not run: the hand-over among three
+> players, a gazer while its Sam holds his breath, a hit on a puppet with the option on.
+
+> **2026-12-26, live, one copy, pictures: somebody else's hunt.** `huntshow` far from any BT area: hands, then tar that
+> grows from 1 to 3.5 m, moves when told to and is gone when it ends, with the blackened ground of the game's own. The
+> Sam of this game walks up to its edge: not held, no music, his controls his own. Result: passed. Not run: standing in
+> the middle of it, a load while it is up.
+
 <a id="launcher-jobs-tab"></a>
 ### Launcher Jobs tab
 
