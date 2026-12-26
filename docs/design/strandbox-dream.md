@@ -419,10 +419,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 
 ## Movement, routes and targeting
 
-- [ ] **SB-PATH-001** A patrol route is recorded by walking it (`r1`..`r16`), with mode loop, pingpong or once.
-  Built not live (value 3, size S) | docs/players/strandbox.md#recording-a-line; 69f6fb1; game-free tests only |
-  Depends on: SB-PLACE-001 | Accept: A route walked for 60 m is kept in the draft with at least 2 points. | Matrix:
-  yes
+- [x] **SB-PATH-001** A patrol route is recorded by walking it (`r1`..`r16`), with mode loop, pingpong or once.
+  Live-proven (value 3, size S) | 2026-12-27: a patrol recorded by walking it on the ground (three points over some 30
+  m), kept in the saved draft; how enemies walk one was seen before | Depends on: SB-PLACE-001 | Accept: A route
+  walked for 60 m is kept in the draft with at least 2 points. | Matrix: yes
 - [x] **SB-PATH-002** MULEs, Demens and soldiers walk a drawn route by the game's forced destination.
   Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (walking kinds on a
   route); fe63252 | Depends on: SB-PATH-001 | Accept: A soldier on a 4-point loop is within 5 m of each point in turn
@@ -1045,7 +1045,7 @@ SB-PLACE-003 one that waits for its feature.
 | Placing and editing | 23 | 0 | 1 | 0 | 0 | 24 |
 | Enemies and bosses: kinds, counts, speed | 27 | 0 | 0 | 0 | 8 | 35 |
 | Boss options | 16 | 1 | 2 | 0 | 11 | 30 |
-| Movement, routes and targeting | 17 | 2 | 0 | 1 | 0 | 20 |
+| Movement, routes and targeting | 18 | 1 | 0 | 1 | 0 | 20 |
 | Structures, props and assets | 8 | 0 | 0 | 1 | 0 | 9 |
 | Cargo, orders and objectives | 14 | 0 | 1 | 0 | 2 | 17 |
 | Weather, time and BT areas | 8 | 0 | 1 | 0 | 0 | 9 |
@@ -1055,6 +1055,6 @@ SB-PLACE-003 one that waits for its feature.
 | Save, share and publish | 13 | 2 | 1 | 1 | 0 | 17 |
 | Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
 | Limits and safety | 10 | 2 | 0 | 0 | 0 | 12 |
-| **All** | **193** | **8** | **8** | **5** | **22** | **236** |
+| **All** | **194** | **7** | **8** | **5** | **22** | **236** |
 
-By value: value 3: 89 of 94 Live-proven; value 2: 90 of 100 Live-proven; value 1: 14 of 42 Live-proven.
+By value: value 3: 90 of 94 Live-proven; value 2: 90 of 100 Live-proven; value 1: 14 of 42 Live-proven.

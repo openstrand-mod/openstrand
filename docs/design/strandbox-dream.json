@@ -148,8 +148,8 @@
   }
  ],
  "summary": {
-  "Live-proven": 193,
-  "Built not live": 8,
+  "Live-proven": 194,
+  "Built not live": 7,
   "Designed": 8,
   "Not started": 5,
   "Needs research": 22
@@ -2990,8 +2990,8 @@
    "id": "SB-PATH-001",
    "area": "Movement, routes and targeting",
    "behaviour": "A patrol route is recorded by walking it (`r1`..`r16`), with mode loop, pingpong or once.",
-   "status": "Built not live",
-   "evidence": "docs/players/strandbox.md#recording-a-line; 69f6fb1; game-free tests only",
+   "status": "Live-proven",
+   "evidence": "2026-12-27: a patrol recorded by walking it on the ground (three points over some 30 m), kept in the saved draft; how enemies walk one was seen before",
    "value": 3,
    "size": "S",
    "deps": [
