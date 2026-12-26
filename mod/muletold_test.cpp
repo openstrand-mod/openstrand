@@ -39,8 +39,9 @@ int main(){
     // Which notices are held back: those about the porter, in the stores named, and only while some are named.
     constexpr uint64_t A=0x20000000,B=0x30000000;
     CHECK(!held(A+ListsAt,0x01));
-    hold({A});CHECK(held(A+ListsAt,0x01)&&held(A+ListsAt,0x55)&&held(A+ListsAt,0x5d)&&held(A+ListsAt,0x33)&&held(A+ListsAt,0x54));
+    hold({A});CHECK(held(A+ListsAt,0x01)&&held(A+ListsAt,0x57)&&held(A+ListsAt,0x5d)&&held(A+ListsAt,0x33)&&held(A+ListsAt,0x54));
     CHECK(!held(B+ListsAt,0x01)&&!held(A,0x01));                                              // a job's own enemy, a BT: as the game does it
+    for(uint8_t k:OwnKinds)CHECK(!held(A+ListsAt,k));                                          // his own search for him
     CHECK(!held(A+ListsAt,0x5b)&&!held(A+ListsAt,0x87)&&!held(A+ListsAt,0x35)&&!held(A+ListsAt,0x51)&&!held(A+ListsAt,0x84));   // timefall, a BT near, a friend's noise, a blow, a gazer's
     hold({});CHECK(!held(A+ListsAt,0x01));
     CHECK(!installed()&&counts().calls==0&&counts().held==0);uninstall();

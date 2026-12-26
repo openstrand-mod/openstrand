@@ -21,6 +21,7 @@ namespace mod_runtime {
     namespace {
     constexpr uint64_t EveryMs=100,OwnMs=300;
     constexpr unsigned SettleCalls=6;          // three seconds of asking: a camp that stays as it is then is not moved by the call
+    constexpr uint64_t SearchMs=60000;         // a MULE whose alarm was taken back is not asked again before that
     constexpr uint64_t AiNoticeStore=0x3ad8;   // an AI's DSAINoticeAndKnowledge: what the sensor detour is called with
     }
     void Runtime::stopPerceive(){
@@ -30,13 +31,13 @@ namespace mod_runtime {
         if(st.hooked){try{pc::hook::uninstall();}catch(...){}st.hooked=false;st.sensorHooked=false;}
         if(st.sensor)st.sensor->clear();
         st.sensor.reset();st.stim.reset();st.bound=false;
-        if(st.polesIn){mod::poles::uninstall();st.polesIn=false;}if(st.toldIn){mod::muletold::uninstall();st.toldIn=false;}st.calm.clear();st.own.clear();st.stays.clear();st.knew.clear();}
+        if(st.polesIn){mod::poles::uninstall();st.polesIn=false;}if(st.toldIn){mod::muletold::uninstall();st.toldIn=false;}st.calm.clear();st.own.clear();st.stays.clear();st.knew.clear();st.emptied.clear();}
     bool Runtime::calmRun()const{
         const auto* run=jobGlue?jobGlue->runner():nullptr;
         return run&&run->state()==mod::jobs::State::Running&&run->job().calm;}
     bool Runtime::calmTicks()const{return calmRun()||!perceive->calm.empty();}
     // Whoever begins such a job with a camp after him already: its alarm is taken back, the camp's own and what each of its MULEs near him knows.
-    void Runtime::settle(){
+    void Runtime::settle(uint64_t now){
         auto& st=*perceive;const auto anchor=anchorNow();if(!anchor.pose.available||!inWorldNow())return;
         if(!st.settleTried){st.settleTried=true;
             try{st.campSettle=censusWriter(mod::enemies::nativeSettle(*sampler));const auto api=mod::muleengage::native(*sampler);st.forget=api.calm;st.drop=api.drop;}
@@ -65,7 +66,9 @@ namespace mod_runtime {
             uint32_t phase=0;uint64_t n=0;if(!sampler->read(m->address+mod::muleengage::ActorPhase,&phase,4)||!sampler->read(ai+AiNoticeStore,&n,8))continue;
             std::string what;for(const auto& k:mod::muleengage::known(*sampler,n)){char t[64];std::snprintf(t,sizeof t," %02x:%x@%.0f",k.kind,k.actor,std::hypot(k.at[0]-me[0],k.at[1]-me[1]));what+=t;}
             if(auto& was=st.knew[m->address];was!=what){was=what;note(("CALM a MULE in phase "+std::to_string(phase)+" "+std::to_string(int(std::hypot(m->position[0]-me[0],m->position[1]-me[1])))+" m away knows"+(what.empty()?" nothing":what)+"\n").c_str());}
+            auto& last=st.emptied[m->address];if(last&&now<last+SearchMs)continue;last=now;   // from here on he looks for him where he lost him, finds nobody and goes home
             for(uint8_t k:mod::muletold::HeldKinds)st.drop(ai,k);
+            for(uint8_t k:mod::muletold::OwnKinds)st.drop(ai,k);
             if(st.forget(ai,m->address).empty())++st.forgot;}}
     // The players the enemies of the world leave alone: this porter while his job says so, and every other who says it of himself (ds::Calm).
     // The job's own enemies, the ones the mod made here, notice everybody. Nobody left alone: the sensor and the poles do as the game does.
@@ -86,13 +89,13 @@ namespace mod_runtime {
             for(const auto& [key,m]:regState->spawnMules)for(const auto& b:m.batches)for(const auto& o:b.actors)add(o.actor);
             for(const auto& o:warriorMade.owned)add(o.actor);}
         if(st.sensor)st.sensor->leaveAlone(calm,st.own);
-        if(mine&&sampler&&now>=st.settleAt+500){st.settleAt=now;settle();}
+        if(mine&&sampler&&now>=st.settleAt+500){st.settleAt=now;settle(now);}
         const uint64_t left=st.sensor?st.sensor->counters().leftAlone:0;
         if(calm!=st.calm||(left+st.settled+st.forgot!=st.leftNoted&&now>=st.calmNoteAt+10000)){st.calmNoteAt=now;st.leftNoted=left+st.settled+st.forgot;const auto p=mod::poles::counts();const auto t=mod::muletold::counts();
             std::string kinds;for(size_t k=0;k<t.kinds.size();++k)if(t.kinds[k]){char b[40];std::snprintf(b,sizeof b," %02x:%llu",unsigned(k),static_cast<unsigned long long>(t.kinds[k]));kinds+=b;}
             note(("CALM players left alone "+std::to_string(calm.size())+(mine?" (this one too)":"")+", enemies of jobs "+std::to_string(st.own.size())+", looks that found nobody "+std::to_string(left)
                 +", alarms taken back "+std::to_string(st.settled)+" of camps, "+std::to_string(st.forgot)+" of MULEs, pole alarms "+std::to_string(p.calls)+" held "+std::to_string(p.held)+", notices "+std::to_string(t.calls)+" held "+std::to_string(t.held)+kinds+(st.sensorHooked?"":", no sensor: "+st.why)+"\n").c_str());}
-        if(!mine){st.stays.clear();st.knew.clear();}
+        if(!mine){st.stays.clear();st.knew.clear();st.emptied.clear();}
         st.calm=std::move(calm);}
     void Runtime::tickPerceive(uint64_t now){
         auto& st=*perceive;

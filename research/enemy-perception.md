@@ -37,6 +37,8 @@ MULEs all held `0x55` PlayerLastKnown, `0x54` CPOrder, `0x5a` and `0x5d` InComba
   the actor's `+0xea4` is set; it adds InCombat for as long as the actor's phase (`+0x110`) is 5, and empties a queue of notices
   (`+0x58`/`+0x60`) into the store (`0x2b2ac20`).
 - `0x59` and `0x5a` have no name in `EDSKnowledgeType`.
+- A MULE's own planner makes PlayerLastKnown (`0x55`) and `0x5a` when he lost the porter: he looks there and goes home. With these two held
+  back he makes them again in every frame and stands in his fighting stance for good (live 2026-12-26).
 - A camp's phase is the highest among its members (`0x2b60cc0`), so a camp calms down when they do.
 
 ## Hypotheses and their checks

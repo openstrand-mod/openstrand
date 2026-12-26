@@ -15,10 +15,13 @@
 #include <vector>
 namespace mod::muletold {
 constexpr uint64_t Insert=0x2ea0370,ListsAt=0x568,KindAt=0x18;   // the lists in the store; the kind (i32) in the notice
-// EDSKnowledgeType: PlayerVisual; PlayerNoise, CautionNoise; RaderBaggage; CPOrder, PlayerLastKnown, PlayerIsNonresistance, AngerToPlayer, two the
-// type has no name for (0x59, 0x5a: the porter's place too), Aimed, InCombat, PlayerUnfavorable; the noise repeats, PlayerGotDown, AimedVisual,
+// EDSKnowledgeType: PlayerVisual; PlayerNoise, CautionNoise; RaderBaggage; CPOrder, PlayerIsNonresistance, AngerToPlayer, one the type has no
+// name for (0x59: the porter's place too), Aimed, InCombat, PlayerUnfavorable; the noise repeats, PlayerGotDown, AimedVisual,
 // AlertNoise, LastIndis, RaderBaggageRepete, Aiming, UpperBodyIsAimed.
-constexpr std::array<uint8_t,22> HeldKinds={0x01,0x33,0x36,0x53,0x54,0x55,0x56,0x57,0x59,0x5a,0x5c,0x5d,0x5e,0x8f,0x90,0x91,0x92,0x93,0x95,0x96,0x99,0x9a};
+constexpr std::array<uint8_t,20> HeldKinds={0x01,0x33,0x36,0x53,0x54,0x56,0x57,0x59,0x5c,0x5d,0x5e,0x8f,0x90,0x91,0x92,0x93,0x95,0x96,0x99,0x9a};
+// A MULE's own note of where he lost the porter (PlayerLastKnown, and 0x5a which has no name): his planner makes it himself, looks there and goes
+// home. Held back, he makes it again in every frame and stands in his fighting stance for good. Only emptied with the rest, once.
+constexpr std::array<uint8_t,2> OwnKinds={0x55,0x5a};
 bool heldKind(uint8_t kind);
 const codepins::Table& pins();
 // The whole instructions at the entry that the detour takes: none of them relative to the instruction pointer. The Xbox app's build has its own.

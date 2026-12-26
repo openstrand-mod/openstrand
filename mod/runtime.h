@@ -574,7 +574,7 @@ struct Runtime final {
     void tickPerceive(uint64_t now);
     bool calmRun()const;     // this porter plays a job whose players the world's enemies leave alone (jobs.h calm)
     bool calmTicks()const;   // the same, or the rule still has to be taken back
-    void settle();
+    void settle(uint64_t now);
     void leaveAlone(uint64_t now);   // that rule, given to the sensor and the scan poles
     void stopPerceive();   // every stimulus released and both detours out (the module is going away, or the world changed)
     bool selfViewWantCamera=false;        // the camera is wanted for the self view (selfview.h cameraNear), while the own body may stand in for Sam
