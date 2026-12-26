@@ -183,6 +183,10 @@ static void tokensAndPolicy(){
     auto policy=s.w.policy();for(const char* bad:{"jobs=bad","job_actions=voidout","job_saves=yes","job_board=no","job_fallback=yes"}){bool refused=false;try{setPolicy(policy,bad);}catch(...){refused=true;}CHECK(refused);}
 }
 static void runsAndReferee(){
+    // Every kind of event a game reports is taken, and none that only the others in the run need (the game leaves those out: mod/jobs.h convoyOnly).
+    {Server t;const auto who=t.token("ann");auto kinds=t.start(t.publish(document(),who),who);int64_t seq=0;for(unsigned k=1;k<=mod::jobs::EventKindLast;++k){const auto kind=mod::jobs::EventKind(k);t.now+=1000;auto one=Value::array();one.push(object({{"seq",++seq},{"kind",mod::jobs::eventName(kind)},{"arg",0},{"ms",0}}));
+        CHECK(t.call("POST","job-run-event",object({{"run",kinds.get("run")},{"events",one}}),who).status==(mod::jobs::convoyOnly(kind)?400:200));}
+     CHECK(mod::jobs::convoyOnly(mod::jobs::EventKind::Rolls)&&!mod::jobs::convoyOnly(mod::jobs::EventKind::Arrived));}
     Server s;const auto a=s.token("ann"),b=s.token("bob");const auto pub=s.publish(document(),a),doc=s.fetch(pub);auto trace=track(doc);CHECK(trace.ms>0);
     auto run=s.start(pub,a);CHECK(s.call("GET","job-runs?player=bob",Value(),a).status==403);
     CHECK(s.end(run,b,trace.text,trace.ms).status==403);

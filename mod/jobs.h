@@ -323,6 +323,13 @@ enum class EventKind : uint8_t { Started=1, Checkpoint=2, StageDone=3, Trigger=4
 constexpr uint8_t EventKindLast=26;   // Rolls: how far something is along its route that only goes on while somebody is with it (escort.h word), said by the first of those who are. Caught: he has caught somebody (playerTag); himself: he is one of those who catch. Shove: he shoves somebody (playerTag). Strand: where his strand holds now, or nowhere (shove.h strandWord). Nobody who joins later needs either. Lead: somebody who goes along with players (personIndex, 6 bits) comes with him from now on (bit 6), or waits; of somebody who was sent off (said to whoever joins later): how long they have been on their way, in twos of seconds (the high 9 bits). Arrived: a person has come to where the job wants them, or to the end of their way
 uint16_t playerTag(uint64_t player);   // a player's number in an event's argument: never 0
 inline bool trapSync(EventKind k){return k==EventKind::TrapLife||k==EventKind::TrapCleared||k==EventKind::TrapGone||k==EventKind::TrapDespawned;}
+const char* eventName(EventKind);   // as the report of a run names it; "" none
+// What only the others in the run need: never in its report. The server takes every other kind by its name and refuses a report that has anything else.
+#ifndef MUTANT_JOB_CONVOY_REPORTED
+inline bool convoyOnly(EventKind k){return trapSync(k)||k==EventKind::Shove||k==EventKind::Strand||k==EventKind::Caught||k==EventKind::Rolls;}
+#else
+inline bool convoyOnly(EventKind k){return trapSync(k);}   // the mutant: a strand in a race costs its result
+#endif
 // TrapLife: trigger 6 bits, member 3 bits (the first 8 boss members of a trap share their life), life 0..100 percent.
 constexpr unsigned TrapSharedMembers=8;
 inline uint16_t trapLifeArg(unsigned trigger,unsigned member,unsigned percent){return uint16_t((trigger&63)<<10|(member&7)<<7|(percent>100?100:percent));}

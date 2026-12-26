@@ -1113,6 +1113,11 @@ std::optional<Job> decodePaste(const std::string& s,std::string* why){
 }
 
 // ---- A convoy's merged state ------------------------------------------------------------------------------------------
+const char* eventName(EventKind k){
+    static const char* const n[]={"","started","checkpoint","stage","trigger","delivered","objective","breach","area_in","area_out","finished","failed","trap_life","trap_cleared","trap_gone","trap_despawned","points","out","raid","talk","pick","lead","arrived","shove","strand","caught","rolls"};
+    static_assert(sizeof n/sizeof*n==EventKindLast+1,"every kind has a name");
+    const unsigned i=unsigned(k);return i<=EventKindLast?n[i]:"";
+}
 void Team::forget(uint64_t p){
     for(auto i=seen_.lower_bound({p,0});i!=seen_.end()&&i->first==p;)i=seen_.erase(i);
     members_.erase(p);out_.erase(p);points_.erase(p);late_.erase(p);for(auto& a:inside_)a.second.erase(p);}

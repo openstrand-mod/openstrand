@@ -977,8 +977,10 @@ Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
   [jobs.md](features/jobs.md#hostile-mode)) is refused while the policy `hostile` is off and with `team` 0; it is
   refereed and ranked as a race.
 - **`job-run-event`:** events `{"seq","kind","arg","ms"}` (kinds `started`, `checkpoint`, `stage`, `trigger`,
-  `delivered`, `objective`, `breach`, `area_in`, `area_out`, `finished`, `failed`; `arg` as the convoy's JobEvent
-  carries it); one call a second, the sequence rising, no `ms` ahead of the server's clock.
+  `delivered`, `objective`, `breach`, `area_in`, `area_out`, `finished`, `failed`, `points`, `out`, `raid`, `talk`, `pick`,
+  `lead`, `arrived`; `arg` as the convoy's JobEvent carries it); one call a second, the sequence rising, no `ms` ahead of
+  the server's clock. What only the others in the run need (a trap's state, shoves, strands, who was caught, how far an
+  escort is) is not reported; a call with a kind that is not in this list is refused as a whole.
 - **`job-run-result`:** `finished`, `failed` or `abandoned`; a finished run carries its `DJT1-` track and is refereed.
   `score` is optional (null or missing: none) and only for a run in mode `hostile`: `hits_landed`, `hits_taken`,
   `boss_damage_milli`, `boss_total_milli`, `boss_share_bp` (null: no boss damage observed) and `ms`

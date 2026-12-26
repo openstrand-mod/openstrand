@@ -47,7 +47,6 @@ struct Got { std::string job,digest,paste;bool mine=false; };             // job
 std::optional<Got> jobOf(const std::string& body,std::string* why=nullptr);
 inline bool trialId(const std::string& id){return id.rfind("try",0)==0;}   // a draft tried with others: nobody's published job, so no runs are told, no board, no like
 bool serverId(const std::string& id);                     // a published job's id (12 of the server's base32)
-const char* eventName(jobs::EventKind);
 struct Verdict { std::string verdict,reason;int64_t place=0,likes=0;std::vector<std::string> convoy; };
 std::optional<Verdict> verdictOf(int status,const std::string& body);
 std::string text(const Verdict&);                         // "verified, place 1" / "refused: ..."

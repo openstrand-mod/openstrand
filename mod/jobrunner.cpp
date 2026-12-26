@@ -147,7 +147,7 @@ void Glue::ended(jobs::Out& o,const std::string& why,uint64_t now){
     if(shoved_.size()<32)shoved_.insert(shoved_.end(),o.shoves.begin(),o.shoves.end());
     for(auto& x:o.strands)strands_[x.first]=x.second;
     if(catches_.size()<64)catches_.insert(catches_.end(),o.catches.begin(),o.catches.end());
-    for(auto& e:o.send){mine(e);queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});if(own_.size()<4096)own_.push_back({e,runner_->elapsed()});}
+    for(auto& e:o.send){mine(e);queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});if(!jobs::convoyOnly(e.kind)&&own_.size()<4096)own_.push_back({e,runner_->elapsed()});}
     keepEnd(now);
 }
 void Glue::keepEnd(uint64_t now){
@@ -263,7 +263,7 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
     if(catches_.size()<64)catches_.insert(catches_.end(),o.catches.begin(),o.catches.end());
     for(auto& e:o.send){++eventsOut_;mine(e);remember(e);queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});
 #ifndef MUTANT_JOB_TRAP_SYNC_REPORTED
-        if(jobs::trapSync(e.kind))continue;   // the convoy's only: never reported to the server
+        if(jobs::convoyOnly(e.kind))continue;   // never reported to the server
 #endif
         if(own_.size()<4096)own_.push_back({e,runner_->elapsed()});}
     for(auto& t:o.traps)trapSync(t);
