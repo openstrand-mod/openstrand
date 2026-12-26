@@ -817,6 +817,9 @@ everyone begins with: {1}	全員の持ち出し荷物：{1}
 nobody begins with cargo	最初から荷物を持つ人はいない
 give: first say how many crates	先に箱の数を決めてください
 Delivery race	配達レース
+Eggshells	割れ物
+Three crates that must not get a scratch, rubble in the way, and wind from the side. Slow is fast.	傷ひとつ許されない荷物が3つ、行く手には瓦礫、横からは風。急がば回れ。
+Mind your step	足元注意
 Everyone sets out with four crates of their own, and MULEs want them.	全員が自分の箱を4つ背負って出発。ミュールがそれを狙います。
 Whoever brings all of theirs home first wins.	先に全部届けた人の勝ち。
 Keep your balance	バランスに注意

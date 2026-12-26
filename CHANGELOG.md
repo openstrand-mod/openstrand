@@ -34,7 +34,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 ### New: a load of your own
 
 - **Everyone begins with** crates, in the rules of a job: up to 20 of a kind on every back as it starts, for each to bring. That makes a race with the same load for all, or a convoy in which nobody may lose theirs. What does not fit on a back lies beside it, a crate that breaks lies at the start again, and all of them are gone with the job.
-- New ready job: **Delivery race**.
+- New ready jobs: **Delivery race**, **Eggshells**.
 - **Handle with care**, in the rules of a job: a crate counts only when enough of what is in it arrives unharmed. When too few good ones are left, the job is over.
 
 ### New: BTs for all of you

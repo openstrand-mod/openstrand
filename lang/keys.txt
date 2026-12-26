@@ -815,6 +815,9 @@ everyone begins with: {1}
 nobody begins with cargo
 give: first say how many crates
 Delivery race
+Eggshells
+Three crates that must not get a scratch, rubble in the way, and wind from the side. Slow is fast.
+Mind your step
 Everyone sets out with four crates of their own, and MULEs want them.
 Whoever brings all of theirs home first wins.
 Keep your balance
