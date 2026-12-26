@@ -20,7 +20,7 @@ A match between the [sides of the server](factions.md) that ends by the clock is
 
 ## For hosts
 
-`open_play=on` is enough: `job_events` is 20 unless you change it, and two events [come with the server](../../hosting/ready-world.md). That means every 20 minutes, by the clock (12:00, 12:20, 12:40), so the time is the same for everybody and stays so after a restart. The jobs that are fit take turns. While the server has none,
+`open_play=on` is enough: `job_events` is 20 unless you change it, and three events [come with the server](../../hosting/ready-world.md). That means every 20 minutes, by the clock (12:00, 12:20, 12:40), so the time is the same for everybody and stays so after a restart. The jobs that are fit take turns. While the server has none,
 `job_events` asks for an ordinary job as before ([Something to play](job-finder.md#for-hosts)).
 
 ## How it works

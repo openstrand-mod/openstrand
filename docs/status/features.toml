@@ -456,7 +456,7 @@ verified = "2026-12-26"
 record = "docs/VERIFICATION.md#world-events"
 next = "live-test"
 task = "Sign up for a world event with as many players as you can get, and say whether it was hard enough and ran smoothly."
-test = "Setup: a server with the rules open_play and job_events=20, which has two events of its own. Do: open **F11**, press **Enter** on the first card, wait. Expect: you are taken there shortly before, it begins by itself, and there are more enemies than for one player."
+test = "Setup: a server with the rules open_play and job_events=20, which has three events of its own. Do: open **F11**, press **Enter** on the first card, wait. Expect: you are taken there shortly before, it begins by itself, and there are more enemies than for one player."
 needs = "two-pcs"
 priority = 1
 
