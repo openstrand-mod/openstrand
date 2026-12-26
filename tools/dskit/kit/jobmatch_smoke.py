@@ -666,9 +666,9 @@ def publish():
     finally: os.environ.pop('DS_REAL_KEYS', None)
     check('published', said(r'^JOB published \S+ v1 .*\(Strandbox\)', 20)); time.sleep(1); live.pictures('published')
     check('saved_too', any((Path(mods[0]).parent / 'jobs').glob('draft-ridge*.dsjob.json')))
-    right = ('press RIGHT 120', 'wait 200')
-    ds(0, 'pad', 'key P 120', 'wait 800', *right * 3, 'press A 150', 'wait 1500'); check('copied_as_text', said(r'^STRANDBOX copied DSJ1-', 10))
-    ds(0, 'pad', 'key P 120', 'wait 800', 'press DOWN 120', 'wait 200', *right, 'press A 150', 'wait 1500'); check('opened_from_the_text', said(r'^STRANDBOX opened ridge from the clipboard', 10)); live.pictures('publish-pasted')
+    right, down = ('press RIGHT 120', 'wait 200'), ('press DOWN 120', 'wait 200')   # Publish, Try it with others, Build it together, Save | Copy as text, New job, Open copied text
+    ds(0, 'pad', 'key P 120', 'wait 800', *down, 'press A 150', 'wait 1500'); check('copied_as_text', said(r'^STRANDBOX copied DSJ1-', 10))
+    ds(0, 'pad', 'key P 120', 'wait 800', *down, *right * 2, 'press A 150', 'wait 1500'); check('opened_from_the_text', said(r'^STRANDBOX opened ridge from the clipboard', 10)); live.pictures('publish-pasted')
     ds(0, 'pad', 'key ENTER 150', 'wait 1000'); check('played_as_a_race', said(r'^JOB loaded .* as race$', 60)); report['played'] = re.findall(r'^(?:JOB|STRANDBOX) .*$', log(0)[m[0]:], re.M)[-14:]; time.sleep(4); live.pictures('publish-played')
     ds(0, 'pad', 'key F6 150', 'wait 4000')
     ds(1, 'cmd', 'puppet.job', 'find', 'press'); check('the_other_finds_it', bool(until(lambda: 'ridge' in state(1).lower(), 60, 5))); report['found'] = state(1); check('its_finder_is_open', not report['found'].startswith('closed')); live.pictures('publish-found'); time.sleep(3); live.pictures('publish-plan'); check('its_plan_is_asked', said(r'^FINDER plan of 000000000001: [2-9]', 10, 1))
@@ -1106,14 +1106,15 @@ def teams():
     check('the_mates_won', side(a, m[a])[1] >= 55 and side(foe, m[foe])[2] >= 55 and side(foe, m[foe])[1] == 0)
 
 
-def tidy():
-    """After a part that stopped in the middle: nobody flies or looks into a list, nothing is loaded, the pads are let go."""
+def tidy(stopped):
+    """After every part, and one that stopped in the middle: nobody flies or looks into a list, nothing is loaded, the pads are let go."""
     if not live.alive(): raise SystemExit('a game is gone')
     for s in ALL:
-        ds(s, 'cmd', 'puppet.job', 'abandon'); ds(s, 'cmd', 'puppet.job', 'edit', 'close'); ds(s, 'cmd', 'puppet.flycam', 'off')
+        over(s); ds(s, 'cmd', 'puppet.job', 'abandon'); ds(s, 'cmd', 'puppet.job', 'edit', 'close'); ds(s, 'cmd', 'puppet.flycam', 'off')
         if state(s).startswith('open'): ds(s, 'cmd', 'puppet.job', 'find', 'key', 'back')
-        ds(s, 'cmd', 'puppet.job', 'unload'); goto(s, 4 * s, 4 * s)
-    time.sleep(8)
+        ds(s, 'cmd', 'puppet.job', 'unload')
+        if stopped: goto(s, 4 * s, 4 * s)
+    if stopped: time.sleep(8)
 
 
 try:
@@ -1124,8 +1125,8 @@ try:
     for part in PARTS:
         try: dict(give=give, stages=stages, routes=routes, limits=limits, match=match, delivery=delivery, online=online, wild=wild, trikes=trikes, giant=giant, boss=boss, tar=tar, night=night, moves=moves, people=people, walkers=walkers, opening=opening, picks=picks, raid=raid, party=party, escort=escort, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
         except RuntimeError as e:   # a check this part could not go on without (it counts as failed): the others are run all the same
-            report.setdefault('stopped', {})[part] = str(e); live.pictures('stopped-' + part); tidy()
-        for s in ALL: over(s); ds(s, 'cmd', 'puppet.job', 'edit', 'close'); ds(s, 'cmd', 'puppet.flycam', 'off')   # nobody is still building when the next part begins
+            report.setdefault('stopped', {})[part] = str(e); live.pictures('stopped-' + part)
+        tidy(part in report.get('stopped', {}))
         for s in ALL: check(f'{part}_s{s}_lives', bool(until(lambda: re.findall(r'^VITALS known=1 dead=(\d)', log(s), re.M)[-1:] != ['1'], 40)))   # whoever lies dead spoils the next part
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
