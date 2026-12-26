@@ -91,6 +91,7 @@ private:
     int holds(int land) const {return week_&&week_->sided&&land>=0?week_->held[size_t(land)]:-1;}   // the side, -1 nobody
     int land_=-1,told_=-1;uint64_t landAt_=0,landUntil_=0;                         // the land he is in, since when; the last one he was told of, shown until
     std::vector<Item> items(const Run&,uint64_t now) const;
+    bool joins(const jobclient::Listed& j) const {return j.locked=="faction"&&j.side>=0&&standing_&&standing_->his.side<0;}   // the work of a side, for somebody on none: its card leads to joining them
     const jobclient::Listed* byDigest(uint32_t) const;
     overlay::Hint line(const Run&,uint64_t now) const;                            // the hint without what holding the key does
     std::pair<const Want*,const jobclient::Listed*> newest(uint64_t now) const;

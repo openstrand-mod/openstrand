@@ -75,6 +75,7 @@ Every row is a control of the launcher window or a key of `launcher.ini`, or bot
 | Invite code |  | The code friends paste under Join a friend to join you. Anyone who has it can join, so share it only with people you want. | now | host | none |
 | Copy invite |  | Copies your invite code so you can send it to your friends. | when clicked | me | none |
 | Shared story | `host_story` | This PC runs the group server and everyone plays the same story. A friend who joins starts from your newest save the first time (with no save of yours on the server yet, a New Game together, they join the group's new story empty), then continues their own. Your newest save is kept on the server. | only as host | host | none |
+| More to play | `host_world` | Your server has quests for three sides, world events every 20 minutes, homes that stay and a place to meet, for everyone who joins ([The world that is ready](../hosting/ready-world.md)). In the game F11 opens the list. It goes with a shared story as well as with your own. Off: only the story and what you build. | only as host | host | none |
 | Each our own story |  | This PC runs the group server and everyone plays their own story with their own saves. Players who are near each other see each other. | only as host | host | none |
 | Change playthrough |  | Opens the list of your playthroughs. A playthrough is one story with its own saves. You can switch, start a new one, rename, remove, or undo the last host save. | when clicked | me | none |
 
@@ -177,6 +178,7 @@ Opened by **Change...** on **Play**.
 | Own pace |  | Sets the group settings so that you see each other and play your own stories side by side, nobody waits for anybody and the new co-op features are off. | next game start | me | none |
 | Use the recommended settings |  | Puts every group setting back to the recommended style. Your keys and distances stay as they are. | when clicked | me | none |
 | Everyone uses my choices | `style_for_all` | When you host a group server, everyone who joins uses your group settings for that session. Quick chat, gestures, the player list and keys stay theirs. Their saved settings are not changed. | only as host | host | none |
+| More to play was turned on | `world_was_set` | Remembers that this launcher turned on more to play on your server, so that turning it off can take it back. | only as host | host | none |
 | Style set on the server | `style_was_set` | Remembers that this launcher set the play style of your server, so that turning it off can take it back. | only as host | host | none |
 | Show every setting | `show_all_settings` | Shows each group setting with what your present choice means, and on Settings the ones few players need. Off shows only the style. | now | me | none |
 | Finish story orders | `story_finish` | Finish alone, or meet at your destinations first. Needs Split story cargo. The host may have set this. | next game start | everyone in the group | New — please test |

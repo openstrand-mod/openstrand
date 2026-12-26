@@ -1520,6 +1520,9 @@ It is gone.	なくなりました。
 This server keeps no homes.	このサーバーはホームを残しません。
 Every so many minutes the server announces a world event to sign up for, or invites everyone to one of its jobs or matches. It needs something to play for everyone.	この分数ごとに、サーバーが参加登録制のワールドイベントを告知するか、全員をジョブや対戦に招待します。全員が遊べるものが必要です。
 Homes that stay	残るホーム
+More to play: quests, world events, homes and a place to meet, for everyone who joins	もっと遊ぶ：クエスト、ワールドイベント、ホーム、集会所を、参加する全員に
+More to play	もっと遊ぶ
+Your server has quests for three sides, world events every 20 minutes, homes that stay and a place to meet, for everyone who joins. In the game F11 opens the list. It goes with a shared story as well as with your own. Off: only the story and what you build.	サーバーに、3つの陣営のクエスト、20分ごとのワールドイベント、残り続けるホーム、集会所が用意され、参加する全員が遊べます。ゲーム中はF11で一覧を開きます。共有ストーリーでも、それぞれのストーリーでも使えます。オフ：ストーリーと、みんなが建てたものだけです。
 The world that is ready	用意された世界
 Quest lines for the three sides, world events and a place to meet are there from the start, made by OpenStrand. It needs something to play for everyone.	3つの陣営のクエスト、ワールドイベント、集会所が最初からあります（OpenStrand製）。「全員が遊べるもの」をオンにする必要があります。
 there from the start	最初からある
@@ -1550,6 +1553,7 @@ in {#1}	あと{#1}
 All time	通算
 {#1} more points to level {#2}.	レベル{#2}まであと{#1}ポイント。
 Choose a side	陣営を選ぶ
+Join them	加わる
 Bridges, MULEs or The Drowned: what you do counts for them, and earns you a rank that others see on your name.	ブリッジズ、ミュール、溺れし者たち。やったことはその陣営の成果になり、名前に表示される階級も上がる。
 Have a look	見てみる
 Bridges	ブリッジズ
@@ -4068,6 +4072,8 @@ Remembers that the launcher told you once what staying on the game's own online 
 The normal game explained	通常のゲームの説明
 Remembers that the launcher told you once what a start of the normal game is, so it does not ask again.	通常のゲームの起動がどういうものかを、ランチャーが一度説明したことを覚えて、もう尋ねないようにします。
 Style set on the server	サーバーに設定したスタイル
+More to play was turned on	もっと遊ぶをオンにした
+Remembers that this launcher turned on more to play on your server, so that turning it off can take it back.	このランチャーがサーバーで「もっと遊ぶ」をオンにしたことを覚えておき、オフにしたときに元へ戻せるようにします。
 Remembers that this launcher set the play style of your server, so that turning it off can take it back.	このランチャーがサーバーのプレイスタイルを設定したことを覚えて、オフにしたときに元に戻せるようにします。
 Shows each group setting with what your present choice means, and on Settings the ones few players need.	各グループ設定を、現在の選択の意味とともに表示し、「設定」では必要とする人が少ないものも表示します。
 Off shows only the style.	オフにするとスタイルだけを表示します。

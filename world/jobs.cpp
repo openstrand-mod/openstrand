@@ -529,7 +529,7 @@ std::string Jobs::event(const Policy& p,size_t players,int64_t now){
     for(const auto& a:asks_)if(now-a.second.at<=AskSeconds){eventNext_=now+60;return {};}   // they found something themselves
     const Entry* best=nullptr;std::string mode;std::tuple<int64_t,int64_t> of{};
     for(const auto& e:entries_){if(e.second.removed)continue;const auto& d=e.second.versions.back().doc.value;
-        if(d.get("team").get("min").integer()>int64_t(players))continue;
+        if(d.get("team").get("min").integer()>int64_t(players)||d.has("faction")||d.has("after"))continue;
         std::string m;for(const auto& x:d.get("modes").items())if(x.string()=="race"||x.string()=="coop"){m=x.string();break;}
         if(m.empty())continue;
         const auto i=eventAt_.find(e.first);const std::tuple<int64_t,int64_t> k{i==eventAt_.end()?0:i->second,-(e.second.runs+3*int64_t(e.second.likes.size()))};

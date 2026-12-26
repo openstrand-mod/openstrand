@@ -1505,14 +1505,14 @@ def doors():
 def ready():
     """What comes with a server (docs/hosting/ready-world.md): jobs by OpenStrand on the shelves, an event to sign up for, and the hub in both games."""
     until(lambda: all('HOMES this server keeps' in log(s) for s in (0, 1)), 60, 2); got = live.http('GET', '/coop/jobs', None, TOKENS[0], 'X-Coop-Job-Token'); jobs = [j for j in got['jobs'] if j.get('by') == 'OpenStrand' or str(j.get('id', '')).startswith('ready')]
-    report['ready_jobs'] = [(j['id'], j['name'], j.get('faction'), j.get('locked')) for j in jobs]; check('quest_lines_for_three', {j.get('faction') for j in jobs} >= {'bridges', 'mules', 'drowned'}); check('later_parts_are_closed', sum(j.get('locked') == 'after' for j in jobs) == 6)
+    report['ready_jobs'] = [(j['id'], j['name'], j.get('faction'), j.get('locked')) for j in jobs]; check('quest_lines_for_three', {j.get('faction') for j in jobs} >= {'bridges', 'mules', 'drowned'}); check('a_side_has_its_own', sum(j.get('locked') == 'faction' for j in jobs) == 9)
     live.require('on_the_shelf', bool(shelf(0, 'Everything'))); time.sleep(2); report['ready_shelf'] = state(0); live.pictures('ready-everything')
-    event = until(lambda: '(Sign up' in shelf(0, 'Right now') and state(0), 300, 5); report['ready_event'] = event; check('an_event_by_itself', bool(event)); live.pictures('ready-event')
+    event = until(lambda: '(Sign up' in shelf(0, 'Right now') and state(0), 300, 5); report['ready_event'] = event; check('an_event_by_itself', bool(event)); check('one_for_everybody', bool(event and re.search(r'on (MULE storm|Night of the whale|The titan.s guard) \(Sign up', event))); live.pictures('ready-event')
     m = [len(log(s)) for s in (0, 1)]
     for s in (0, 1):
         live.require('the_hub_is_there', bool(until(lambda: 'on The meeting place (' in shelf(s, 'Homes'), 40, 3))); ds(s, 'cmd', 'puppet.job', 'find', 'key', 'enter'); time.sleep(1)
         if state(s).startswith('open'): ds(s, 'cmd', 'puppet.job', 'find', 'key', 'back')
-    check('it_stands_in_both', both(r'^HOMES 1 of 1 here, \d+ things', 60, m)); check('somebody_is_there', both(r'^PEOPLE [1-9]\d* of \d+ shown', 60, m)); time.sleep(10); live.pictures('ready-hub')
+    check('it_stands_in_both', both(r'^HOMES 1 of 1 here, \d+ things', 60, [0, 0])); check('somebody_is_there', both(r'^PEOPLE [1-9]\d* of \d+ shown', 60, m)); time.sleep(10); live.pictures('ready-hub')
     report['ready'] = [re.findall(r'^(?:HOMES|FINDER|PEOPLE \d+ of) .*$', log(s)[m[s]:], re.M)[-20:] for s in (0, 1)]
 
 

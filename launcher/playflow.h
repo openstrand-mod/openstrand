@@ -19,11 +19,13 @@ namespace launcher::playflow {
 // that still says `legacy_lobby=1` is read as any other, and the key is left in the file untouched.)
 // For a group server: everyone plays the host's story (starting from the host's save), or each player their own.
 enum class Story {Own,Shared};
-struct HostSettings {Story story=Story::Own;};
+struct HostSettings {Story story=Story::Own;bool world=false,worldWasSet=false;};   // world: something to play besides the story (the server's rule open_play); worldWasSet: this launcher turned it on
 // Reads `host_story` from the [launcher] section. The earlier keys (`group`, `legacy_lobby`) are not read: they say
 // nothing about a choice any more.
 HostSettings hostSettings(const std::string& ini);
-std::vector<std::pair<std::string,std::string>> hostPairs(const HostSettings&);   // host_story
+// The rules the host's server still needs for that choice, from what its rules open_play and jobs say now (empty: nothing to change).
+std::vector<std::string> worldRules(const HostSettings&,const std::string& openPlay,const std::string& jobs);
+std::vector<std::pair<std::string,std::string>> hostPairs(const HostSettings&);   // host_story, host_world, world_was_set
 const char* text(Story);                       // "own" / "shared"
 std::optional<Story> storyFrom(const std::string&);
 // The two choices of the Host page, as the player reads them.

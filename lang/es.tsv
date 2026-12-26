@@ -1517,6 +1517,9 @@ It is gone.	Ya no está.
 This server keeps no homes.	Este servidor no conserva hogares.
 Every so many minutes the server announces a world event to sign up for, or invites everyone to one of its jobs or matches. It needs something to play for everyone.	Cada tantos minutos el servidor anuncia un evento mundial al que inscribirse o invita a todos a uno de sus trabajos o partidas. Necesita algo para jugar para todos.
 Homes that stay	Hogares que se quedan
+More to play: quests, world events, homes and a place to meet, for everyone who joins	Más que jugar: misiones, eventos mundiales, hogares y un punto de encuentro, para todos los que se unan
+More to play	Más que jugar
+Your server has quests for three sides, world events every 20 minutes, homes that stay and a place to meet, for everyone who joins. In the game F11 opens the list. It goes with a shared story as well as with your own. Off: only the story and what you build.	Tu servidor tiene misiones para tres bandos, un evento mundial cada 20 minutos, hogares que se quedan y un punto de encuentro, para todos los que se unan. En el juego, F11 abre la lista. Va igual de bien con una historia compartida que con la tuya. Desactivado: solo la historia y lo que construyáis.
 The world that is ready	El mundo ya preparado
 Quest lines for the three sides, world events and a place to meet are there from the start, made by OpenStrand. It needs something to play for everyone.	Series de misiones para los tres bandos, eventos mundiales y un punto de encuentro están ahí desde el principio, hechos por OpenStrand. Necesita que «Algo que jugar para todos» esté activado.
 there from the start	está desde el principio
@@ -1547,6 +1550,7 @@ in {#1}	en {#1}
 All time	Histórico
 {#1} more points to level {#2}.	Faltan {#1} puntos para el nivel {#2}.
 Choose a side	Elige un bando
+Join them	Unirme a ellos
 Bridges, MULEs or The Drowned: what you do counts for them, and earns you a rank that others see on your name.	Bridges, MULAS o los Ahogados: lo que haces cuenta para ellos y te da un rango que los demás ven junto a tu nombre.
 Have a look	Echar un vistazo
 Bridges	Bridges
@@ -4065,6 +4069,8 @@ Remembers that the launcher told you once what staying on the game's own online 
 The normal game explained	Explicación del juego normal
 Remembers that the launcher told you once what a start of the normal game is, so it does not ask again.	Recuerda que el lanzador te explicó una vez qué es iniciar el juego normal, para no volver a preguntar.
 Style set on the server	Estilo fijado en el servidor
+More to play was turned on	Más que jugar se activó
+Remembers that this launcher turned on more to play on your server, so that turning it off can take it back.	Recuerda que este lanzador activó más que jugar en tu servidor, para que al desactivarlo se pueda deshacer.
 Remembers that this launcher set the play style of your server, so that turning it off can take it back.	Recuerda que este lanzador fijó el estilo de juego de tu servidor, para que al desactivarlo pueda quitarlo.
 Shows each group setting with what your present choice means, and on Settings the ones few players need.	Muestra cada ajuste de grupo con lo que significa tu elección actual, y en Ajustes los que pocos jugadores necesitan.
 Off shows only the style.	Desactivado muestra solo el estilo.

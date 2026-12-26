@@ -1525,6 +1525,9 @@ It is gone.
 This server keeps no homes.
 Every so many minutes the server announces a world event to sign up for, or invites everyone to one of its jobs or matches. It needs something to play for everyone.
 Homes that stay
+More to play: quests, world events, homes and a place to meet, for everyone who joins
+More to play
+Your server has quests for three sides, world events every 20 minutes, homes that stay and a place to meet, for everyone who joins. In the game F11 opens the list. It goes with a shared story as well as with your own. Off: only the story and what you build.
 The world that is ready
 Quest lines for the three sides, world events and a place to meet are there from the start, made by OpenStrand. It needs something to play for everyone.
 there from the start
@@ -1555,6 +1558,7 @@ in {#1}
 All time
 {#1} more points to level {#2}.
 Choose a side
+Join them
 Bridges, MULEs or The Drowned: what you do counts for them, and earns you a rank that others see on your name.
 Have a look
 Bridges
@@ -4037,6 +4041,8 @@ Remembers that the launcher told you once what staying on the game's own online 
 The normal game explained
 Remembers that the launcher told you once what a start of the normal game is, so it does not ask again.
 Style set on the server
+More to play was turned on
+Remembers that this launcher turned on more to play on your server, so that turning it off can take it back.
 Remembers that this launcher set the play style of your server, so that turning it off can take it back.
 Shows each group setting with what your present choice means, and on Settings the ones few players need.
 Off shows only the style.

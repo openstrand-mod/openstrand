@@ -1517,6 +1517,9 @@ It is gone.	Его больше нет.
 This server keeps no homes.	Этот сервер не хранит дома.
 Every so many minutes the server announces a world event to sign up for, or invites everyone to one of its jobs or matches. It needs something to play for everyone.	Раз в столько минут сервер объявляет мировое событие с записью или зовёт всех в одно из своих заданий или матчей. Нужно, чтобы было во что играть всем.
 Homes that stay	Дома, которые остаются
+More to play: quests, world events, homes and a place to meet, for everyone who joins	Больше игры: задания, мировые события, дома и место встреч, для всех, кто присоединится
+More to play	Больше игры
+Your server has quests for three sides, world events every 20 minutes, homes that stay and a place to meet, for everyone who joins. In the game F11 opens the list. It goes with a shared story as well as with your own. Off: only the story and what you build.	На вашем сервере есть задания для трёх сторон, мировое событие каждые 20 минут, дома, которые остаются, и место встреч, для всех, кто присоединится. В игре список открывает F11. Подходит и к общей истории, и к своей. Выключено: только история и то, что вы строите.
 The world that is ready	Готовый мир
 Quest lines for the three sides, world events and a place to meet are there from the start, made by OpenStrand. It needs something to play for everyone.	Цепочки заданий для трёх сторон, мировые события и место встреч есть с самого начала, их сделал OpenStrand. Для этого должно быть включено «Во что играть для всех».
 there from the start	есть с самого начала
@@ -1547,6 +1550,7 @@ in {#1}	через {#1}
 All time	За всё время
 {#1} more points to level {#2}.	До уровня {#2} осталось очков: {#1}.
 Choose a side	Выбери сторону
+Join them	Присоединиться
 Bridges, MULEs or The Drowned: what you do counts for them, and earns you a rank that others see on your name.	«Бриджес», МУЛы или Утонувшие: всё, что ты делаешь, идёт им в зачёт и приносит тебе звание, которое видно рядом с именем.
 Have a look	Посмотреть
 Bridges	«Бриджес»
@@ -4065,6 +4069,8 @@ Remembers that the launcher told you once what staying on the game's own online 
 The normal game explained	Обычная игра: пояснение
 Remembers that the launcher told you once what a start of the normal game is, so it does not ask again.	Запоминает, что лаунчер один раз объяснил вам, что такое запуск обычной игры, чтобы не спрашивать снова.
 Style set on the server	Стиль задан на сервере
+More to play was turned on	Больше игры было включено
+Remembers that this launcher turned on more to play on your server, so that turning it off can take it back.	Запоминает, что этот лаунчер включил на вашем сервере больше игры, чтобы при выключении это можно было вернуть.
 Remembers that this launcher set the play style of your server, so that turning it off can take it back.	Запоминает, что этот лаунчер задал стиль игры вашего сервера, чтобы выключение могло его вернуть.
 Shows each group setting with what your present choice means, and on Settings the ones few players need.	Показывает каждую настройку группы с пояснением, что значит ваш выбор, а в «Настройках» — те, что нужны немногим.
 Off shows only the style.	«Выкл» показывает только стиль.

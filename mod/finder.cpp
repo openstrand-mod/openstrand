@@ -281,6 +281,7 @@ Act Finder::key(Key k,const Run& run,uint64_t now){
         if(i.is==Item::Is::Again){goWhenLoaded_=true;join_.reset();a=load(*i.job,last_.second);break;}
         if(i.is==Item::Is::Like){liked_.insert(i.job->id);a.line="like "+i.job->id;say("Thank you: "+i.job->author+" sees it.",now,true);card_=0;break;}
         if(run.is==Run::Is::Running||run.is==Run::Is::Starting){say("You are still in "+run.name+". Leave it first, under Right now.",now);break;}
+        if(!i.want&&joins(*i.job)){const int side=i.job->side;shelf_=Porters;card_=0;search_.clear();const auto all=items(run,now);for(size_t n=0;n<all.size();++n)if(all[n].is==Item::Is::Side&&all[n].side==side)card_=n;break;}   // to the card of the side whose work it is
         if(!i.want&&!i.job->locked.empty()){say(whyLocked(*i.job)+" With somebody who has it open you can play it now.",now);break;}
         goWhenLoaded_=i.want!=nullptr;join_.reset();if(i.want&&i.want->team)join_={i.want->team,i.want->began};a=load(*i.job,i.want&&has(i.job->modes,i.want->mode.c_str())?i.want->mode:modeOf(*i.job));break;}}
     return a;}
@@ -475,14 +476,14 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
         if(j.runs)f.push_back("Played "+count(j.runs,"time","times"));if(j.likes)f.push_back(count(j.likes,"like","likes"));if(!j.best.empty())f.push_back("Best: "+j.best);
         if(j.today){const auto h=(j.todayLeft+1800)/3600;f.push_back(h>1?std::to_string(h)+" h left today":"Its last hour");if(j.todayPlayers)f.push_back(count(j.todayPlayers,"player","players")+" today");}
         if(j.side>=0)f.insert(f.begin(),std::string("For ")+factions::Sides[size_t(j.side)].name);
-        const bool locked=!i.want&&!j.locked.empty();if(locked){k.tag="Not yet";k.tint=Grey;k.about=whyLocked(j);}else if(run.is==Run::Is::Over&&!j.after.empty()&&j.after==last_.first)k.tag="Comes next";
+        const bool locked=!i.want&&!j.locked.empty();const bool side=locked&&joins(j);if(locked){k.tag=side?factions::Sides[size_t(j.side)].name:"Not yet";k.tint=side?j.side==0?Ice:j.side==1?Amber:Violet:Grey;k.about=whyLocked(j);}else if(run.is==Run::Is::Over&&!j.after.empty()&&j.after==last_.first)k.tag="Comes next";
         if(j.place)if(const int l=lands::at(j.region,j.at.x,j.at.z);holds(l)>=0)f.push_back(std::string(lands::All[size_t(l)].name)+", held by "+factions::Sides[size_t(holds(l))].name);
         if(j.trial)f.push_back("Still being built");
         if(j.region&&region&&j.region!=region)f.push_back("On another part of the map");
         for(auto& x:f)k.facts+=(k.facts.empty()?"":"|")+x;
         if(const auto m=plans_.find(j.id);m!=plans_.end())k.plan=m->second;
         if(!j.trial)k.also={pad_?"X":"Del","report"};
-        k.verb=i.want?"Join":locked?"Not yet":"Play";c.cards.push_back(k);}
+        k.verb=i.want?"Join":side?"Join them":locked?"Not yet":"Play";c.cards.push_back(k);}
     c.card=v.empty()?0:std::min(card_,v.size()-1);
     if(c.cards.empty())c.nothing=!search_.empty()?"Nothing here is called that.":shelf_==Crews?std::string("This server keeps no crews."):shelf_==Porters?std::string(week_?"Nobody has points yet this week. Finish a job, win a match or set a best run.":"This server keeps no ranking."):shelf_==Homes?std::string("Nobody has a home here yet. Build one in the Strandbox: Save and share, Let it stay here."):shelf_==People?std::string("Nobody else is here right now. Whoever comes to this server later finds what you build and can beat your runs."):shelf_==Now?"Nobody is looking for players right now. Pick something and others are asked to join you.":jobs_.empty()?build_.empty()?std::string("There is nothing on this server yet."):"There is nothing on this server yet. Close this and press "+build_+" to build the first one.":"Nothing of this kind yet.";
     if(now<sayUntil_){c.nothing=c.say=say_;c.good=good_;}

@@ -22,8 +22,9 @@ It is on by default (`ready_world=on`), and shows as soon as there is something 
 
     policy open_play=on
 
-On a server you host with the launcher, both are in the owner's rules under **Story**: **Something to play for
-everyone** and **The world that is ready**. With `ready_world=off` everything in the table is gone again; what players
+On a server you host with the launcher there is a switch for it: **Host a game**, **More to play** (since v0.11.0). It
+goes with a shared story as well as with each your own. Both rules are also in the owner's rules under **Story**:
+**Something to play for everyone** and **The world that is ready**. With `ready_world=off` everything in the table is gone again; what players
 made stays.
 
 ## Make it yours

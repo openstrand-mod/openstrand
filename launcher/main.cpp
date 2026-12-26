@@ -160,7 +160,7 @@ const std::pair<int,const char*> ExtraControls[]={{GroupPullFree,"group_pull_fre
       {SkipBtCamera,"skip_bt_camera"},{SkipResults,"skip_results"},{SkipLoadingWait,"skip_loading_wait"},{SkipKnownScenes,"skip_known_scenes"},{SkipAllScenes,"skip_all_scenes"},{FewCargoLabels,"few_cargo_labels"},{NoCargoLabels,"no_cargo_labels"}};
 // The comfort switches on the normal game's step: the same choices as under Group settings, I have played this before.
 const std::pair<int,int> NormalControls[]={{NormalBtCamera,SkipBtCamera},{NormalResults,SkipResults},{NormalLoading,SkipLoadingWait},{NormalKnown,SkipKnownScenes},{NormalAll,SkipAllScenes},{NormalFew,FewCargoLabels},{NormalNone,NoCargoLabels}};
-enum {Band=800,HelpLine,ScrollBar,HelpBack,HSaves=810,HTests,HMake,HRun,HRuns,HJobs,HJobImport,HGame,HGroup,HVoice,HLinks,HAbout,HUpdates,HHelp,HStory,HTogether,HOthers,HCutscenes,HMine,HInvite,StepBack=2000,StepTitle,NameFx,HostStyle,HostStyleChange,HostPort,HostShareLine,MainWhat,MainNowLine,PubOther,HOnlineSave,OnlineReady,OnlineOwn,OnlineSaveNote,HOnlineWay,WayMatches,WayDeliver,WayPeople,WayBuild,GameServiceBox,SubGame,SubGroup,SubChallenges,SubJobs,SubAbout};
+enum {Band=800,HelpLine,ScrollBar,HelpBack,HSaves=810,HTests,HMake,HRun,HRuns,HJobs,HJobImport,HGame,HGroup,HVoice,HLinks,HAbout,HUpdates,HHelp,HStory,HTogether,HOthers,HCutscenes,HMine,HInvite,StepBack=2000,StepTitle,NameFx,HostStyle,HostStyleChange,HostPort,HostWorld,HostShareLine,MainWhat,MainNowLine,PubOther,HOnlineSave,OnlineReady,OnlineOwn,OnlineSaveNote,HOnlineWay,WayMatches,WayDeliver,WayPeople,WayBuild,GameServiceBox,SubGame,SubGroup,SubChallenges,SubJobs,SubAbout};
 const std::pair<int,int> SubPages[]={{SubGame,PageSettings},{SubGroup,PageGroup},{SubAbout,PageAbout},{SubChallenges,PageChallenges},{SubJobs,PageJobs}};
 constexpr int SubRow=58;   // the height of the row of tiles above the pages of one tab
 int scrollY[Pages]={},contentBottom=0,viewportH=0,contentTop=0,logicalW=0,logicalH=0,maxScroll=0;
@@ -498,14 +498,25 @@ void shareStyle(const Session& s,const strand::Policy& rules){
     else styleNote=" Your play style could not be set for everyone"+(why.empty()?std::string():" ("+why+")")+": friends choose their own.";
     diagnostic.Line("play style: "+want+(ok?" set":" not set: "+why));
 }
+// Something to play besides the story, as the host chose it: the server's rule open_play. Never in the way of the start.
+void shareWorld(const Session& s,strand::Policy& rules){
+    const auto sets=pf::worldRules(hostSet,rules.value("open_play"),rules.value("jobs"));std::string why;bool ok=true;
+    if(!sets.empty()){ok=false;try{
+        auto t=targetOf(s);auto send=strand::transport(t);strand::Policy fresh;owner::Action a;a.kind="policy";a.sets=sets;
+        if(owner::available(s,keys)&&owner::connect(t,send,fresh,why)){auto done=owner::act(t,send,a);ok=done.ok;why=done.message;if(ok&&owner::connect(t,send,fresh,why))rules=fresh;}
+    }catch(const std::exception& e){why=e.what();}
+        diagnostic.Line(std::string("something to play for everyone: ")+(hostSet.world?"on":"off")+(ok?"":" not set: "+why));}
+    if(ok&&!rules.value("open_play").empty()&&hostSet.worldWasSet!=hostSet.world){hostSet.worldWasSet=hostSet.world;writeSettings();}
+    if(!ok&&hostSet.world)styleNote+=" The quests and events could not be turned on"+(why.empty()?std::string():" ("+why+")")+".";
+}
 // The host's own game on the server his launcher just started: on a server that takes keys, its ticket and relay token.
 void hostIdentity(Session& s){
     auto t=targetOf(s);strand::Passes p;bool keyed=false;std::string why;
     strand::Policy rules;
     const bool serverHere=!options.prepareOnly||options.hostServer;   // this launcher started the group's server (launch_win.h)
     if(!strand::hostPassesOwn(t,strand::transport(t),serverHere?20:1,p,keyed,why,&rules,[&]{return serverHere&&replaceWorldServer(options,s);})){if(options.prepareOnly&&!options.hostServer&&!s.publishJobs)return;throw std::runtime_error(why);}
-    strand::usePolicy(s,rules);   // test mode, when his server's rules say so
-    shareStyle(s,rules);
+    shareStyle(s,rules);shareWorld(s,rules);
+    strand::usePolicy(s,rules);   // what his server's rules say: test mode, something to play
     if(keyed)strand::usePasses(s,p);
     strand::useJobToken(s,p);
     strand::useNoticeToken(s,p);   // what his game is told about his builds there, when the server gave a token
@@ -2066,7 +2077,8 @@ void layoutPlay(int W){
         SendMessageW(child(HostOwn),BM_SETCHECK,hostSet.story==pf::Story::Own?BST_CHECKED:BST_UNCHECKED,0);
         ui::card(child(HostShared),0,L"Everyone plays your story. A friend starts from your save the first time.",hostSet.story==pf::Story::Shared?L"":L"Recommended");
         ui::card(child(HostOwn),0,L"Everyone keeps their own story and saves. You meet in the same world.");
-        const int half=(W-14)/2;at(HostShared,X0,y,half,96);at(HostOwn,X0+half+14,y,half,96);y+=96+22;}
+        const int half=(W-14)/2;at(HostShared,X0,y,half,96);at(HostOwn,X0+half+14,y,half,96);y+=96+12;
+        SendMessageW(child(HostWorld),BM_SETCHECK,hostSet.world?BST_CHECKED:BST_UNCHECKED,0);const int oh=optionH(HostWorld,W);at(HostWorld,X0,y,W,oh);y+=oh+18;}
     if(host||solo){   // which save it starts from, and the way to change it
         set(253,wtext(playLine+(ownSave()||!store||!store->ok()?"":". The game starts a new story. To use a save you have: Saves, Copy my saves.")));ui::tone(child(253),th::toneOfStatus(playLine));
         int h=std::max(th::sizes.labelRow,wrapH(253,W-150));at(253,X0,y+std::max(0,(th::sizes.button-h)/2),W-150,h);at(PlayChange,X0+W-130,y,130,th::sizes.button);y+=std::max<int>(h,th::sizes.button)+12;}
@@ -2904,6 +2916,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id==UpdateInstall)startUpdateDownload(false);
                 if(id==UpdateSkip&&updateOffer){updateSettings.skipped=updateOffer->tag;updateOffer.reset();updateNote="Skipped. You will be told about a newer version.";writeSettings();updateShow();}
                 if(id==UpdateAuto||id==UpdatePre){auto on=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;(id==UpdateAuto?updateSettings.check:updateSettings.prereleases)=on;if(id==UpdatePre)updateSettings.skipped.clear();saveSettings();}
+                if(id==HostWorld){hostSet.world=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();}
                 if(id==BuildReceived||id==PublishJobs||id==PortMapBox||id==HostPort){auto checked=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;if(id==BuildReceived)buildReceived=checked;if(id==PublishJobs)publishJobs=checked;if(id==PortMapBox||id==HostPort){portMapping=checked;for(int box:{int(PortMapBox),int(HostPort)})SendMessageW(child(box),BM_SETCHECK,checked?BST_CHECKED:BST_UNCHECKED,0);if(!checked)stopPortMapping();}saveSettings();}
                 if(id==QuickChatBox||id==Spectate||id==StoryBosses||id==EnemyAuth||id==FightsBox){
                     auto checked=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;auto& g=groupChoices;
@@ -2962,6 +2975,7 @@ void buildControls(){
     control(0,WayMatches,L"BUTTON",way(0).c_str(),BS_AUTORADIOBUTTON|WS_GROUP);control(0,WayDeliver,L"BUTTON",way(1).c_str(),BS_AUTORADIOBUTTON);control(0,WayPeople,L"BUTTON",way(2).c_str(),BS_AUTORADIOBUTTON);control(0,WayBuild,L"BUTTON",way(3).c_str(),BS_AUTORADIOBUTTON);
     control(0,PubOther,L"BUTTON",L"Choose another server from a list",BS_AUTOCHECKBOX);
     control(0,StepBack,L"BUTTON",L"\u2039  Back");label(0,StepTitle,L"");label(0,NameFx,L"");label(0,HostStyle,L"");control(0,HostStyleChange,L"BUTTON",L"Change...");label(0,HostShareLine,L"");heading(0,HInvite,L"Invite your friends");
+    control(0,HostWorld,L"BUTTON",L"More to play: quests, world events, homes and a place to meet, for everyone who joins",BS_AUTOCHECKBOX);
     control(0,HostPort,L"BUTTON",L"My friends are not at my home: open my router's port while I host",BS_AUTOCHECKBOX);
     control(0,GameServiceBox,L"BUTTON",L"Stay on the game's own online service while we play",BS_AUTOCHECKBOX);
     label(0,253,L"");control(0,PlayChange,L"BUTTON",L"Change...");

@@ -57,7 +57,7 @@ server) and every game connects to that server alone.
 
 ### Hosting and joining flow
 
-- **Host:** **Play** → **Host a game** (a group server; `host_story` is `own` or `shared`; `shared` in a launcher that was never started, `own` when a used launcher has no value) and **Settings** → **Rules of a new group world** (`group_policy`:
+- **Host:** **Play** → **Host a game** (a group server; **More to play**, `host_world`, turns the server's rule `open_play` on, and off again only if this launcher turned it on; `host_story` is `own` or `shared`; `shared` in a launcher that was never started, `own` when a used launcher has no value) and **Settings** → **Rules of a new group world** (`group_policy`:
   `friends`, `solo` or `public`; see [server-rules.md](../hosting/server-rules.md)).
   1. Generates `group_secret` once (random nonzero 32-bit integer in `launcher.ini`; delete the line to rotate).
   2. Starts `openstrand-server.exe` before writing `mod.json`: `--port P --bind 0.0.0.0 --prefix wKEY --data world\world.json

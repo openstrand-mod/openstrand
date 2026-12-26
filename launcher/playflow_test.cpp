@@ -56,9 +56,14 @@ static void settings() {
     CHECK(pf::hostSettings("[launcher]\nlegacy_lobby=1\nhost_story=shared\n").story==Story::Shared);   // and lands on the group server with its story
     CHECK(pf::hostSettings("[launcher]\nhost_story=shared\n").story==Story::Shared&&pf::hostSettings("[launcher]\nhost_story=odd\n").story==Story::Own);
     CHECK(pf::hostSettings("[other]\nhost_story=shared\n[launcher]\nplayer_id=1\n").story==Story::Own);            // another section's key is not the player's
+    // More to play (the server's rule open_play): turned on for a server that has it off, taken back only where this launcher turned it on.
+    {pf::HostSettings on;on.world=true;pf::HostSettings off,taken;taken.worldWasSet=true;using L=std::vector<std::string>;
+     CHECK(pf::worldRules(on,"off","everyone")==L{"open_play=on"}&&pf::worldRules(on,"on","everyone").empty()&&pf::worldRules(on,"","everyone").empty()&&(pf::worldRules(on,"off","nobody")==L{"open_play=on","jobs=everyone"}));
+     CHECK(pf::worldRules(off,"on","everyone").empty()&&pf::worldRules(taken,"on","everyone")==L{"open_play=off"}&&pf::worldRules(taken,"off","everyone").empty());
+     std::string ini="[launcher]\n";for(auto& kv:pf::hostPairs(on))ini+=kv.first+"="+kv.second+"\n";CHECK(pf::hostSettings(ini).world&&!pf::hostSettings(ini).worldWasSet&&!pf::hostSettings("").world);}
     for(auto s:{Story::Own,Story::Shared}){   // what is written is what is read
         std::string ini="[launcher]\n";for(auto& kv:pf::hostPairs({s}))ini+=kv.first+"="+kv.second+"\n";
-        CHECK(pf::hostPairs({s}).size()==1&&ini.find("legacy")==std::string::npos);
+        CHECK(pf::hostPairs({s}).size()==3&&ini.find("legacy")==std::string::npos);
         auto back=pf::hostSettings(ini);CHECK(back.story==s);}
     CHECK(std::string(pf::hostLabel(Story::Shared))=="Shared story"&&std::string(pf::hostLabel(Story::Own))=="Each our own story");
     for(auto s:{Story::Own,Story::Shared}){

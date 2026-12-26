@@ -33,10 +33,16 @@ HostSettings hostSettings(const std::string& ini) {
 #ifndef MUTANT_PLAYFLOW_SHARED
     else if(strand::iniGet(ini,"launcher","host_story").empty()&&advice::fresh(ini))h.story=Story::Shared;   // a launcher that was never started; one that was used keeps what it did
 #endif
+    h.world=strand::iniGet(ini,"launcher","host_world")=="1";h.worldWasSet=strand::iniGet(ini,"launcher","world_was_set")=="1";
     return h;
 }
+std::vector<std::string> worldRules(const HostSettings& h,const std::string& openPlay,const std::string& jobs){
+    if(openPlay.empty()||(!h.world&&!h.worldWasSet))return {};   // a server that does not know the rule; one the owner set in another way stays
+    std::vector<std::string> sets;if(openPlay!=(h.world?"on":"off"))sets.push_back(h.world?"open_play=on":"open_play=off");
+    if(h.world&&jobs=="nobody")sets.push_back("jobs=everyone");
+    return sets;}
 std::vector<std::pair<std::string,std::string>> hostPairs(const HostSettings& h) {
-    return {{"host_story",text(h.story)}};
+    return {{"host_story",text(h.story)},{"host_world",h.world?"1":"0"},{"world_was_set",h.worldWasSet?"1":"0"}};
 }
 const char* text(Story s) {return s==Story::Shared?"shared":"own";}
 std::optional<Story> storyFrom(const std::string& v) {

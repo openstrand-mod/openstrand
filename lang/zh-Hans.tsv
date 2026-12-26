@@ -1520,6 +1520,9 @@ It is gone.	已经没有了。
 This server keeps no homes.	此服务器不保留家园。
 Every so many minutes the server announces a world event to sign up for, or invites everyone to one of its jobs or matches. It needs something to play for everyone.	每隔这么多分钟，服务器会公布一个可报名的世界活动，或邀请所有人参加它的某个任务或对战。需要开放所有人可玩的内容。
 Homes that stay	永久家园
+More to play: quests, world events, homes and a place to meet, for everyone who joins	更多玩法：任务、世界事件、家园和集会点，所有加入的人都能玩
+More to play	更多玩法
+Your server has quests for three sides, world events every 20 minutes, homes that stay and a place to meet, for everyone who joins. In the game F11 opens the list. It goes with a shared story as well as with your own. Off: only the story and what you build.	你的服务器有三个阵营的任务、每 20 分钟一次的世界事件、会一直留着的家园和一个集会点，所有加入的人都能玩。在游戏里按 F11 打开列表。共同剧情和各自的剧情都适用。关闭：只有剧情和你们建造的东西。
 The world that is ready	现成的世界
 Quest lines for the three sides, world events and a place to meet are there from the start, made by OpenStrand. It needs something to play for everyone.	三个阵营的任务线、世界事件和一个集会点从一开始就有，由 OpenStrand 制作。需要开启“人人可玩的内容”。
 there from the start	一开始就有
@@ -1550,6 +1553,7 @@ in {#1}	{#1}后
 All time	历史总榜
 {#1} more points to level {#2}.	再得{#1}分升到等级{#2}。
 Choose a side	选择阵营
+Join them	加入他们
 Bridges, MULEs or The Drowned: what you do counts for them, and earns you a rank that others see on your name.	布里吉斯、米尔人或溺亡者：你做的事都算在他们头上，还会让你获得别人能在你名字旁看到的头衔。
 Have a look	看一看
 Bridges	布里吉斯
@@ -4068,6 +4072,8 @@ Remembers that the launcher told you once what staying on the game's own online 
 The normal game explained	普通游戏的说明
 Remembers that the launcher told you once what a start of the normal game is, so it does not ask again.	记住启动器已经告诉过你启动普通游戏是什么意思，所以不会再问。
 Style set on the server	服务器上设置的玩法
+More to play was turned on	已开启更多玩法
+Remembers that this launcher turned on more to play on your server, so that turning it off can take it back.	记住是这个启动器在你的服务器上开启了更多玩法，这样关闭时可以恢复。
 Remembers that this launcher set the play style of your server, so that turning it off can take it back.	记住这个启动器设置过你服务器的玩法，这样关闭它时可以收回。
 Shows each group setting with what your present choice means, and on Settings the ones few players need.	显示每项组设置，以及你当前的选择意味着什么，并在“设置”里显示很少玩家需要的那些。
 Off shows only the style.	关闭则只显示玩法。

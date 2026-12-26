@@ -1517,6 +1517,9 @@ It is gone.	사라졌습니다.
 This server keeps no homes.	이 서버는 집을 보관하지 않습니다.
 Every so many minutes the server announces a world event to sign up for, or invites everyone to one of its jobs or matches. It needs something to play for everyone.	이 간격(분)마다 서버가 신청할 수 있는 월드 이벤트를 알리거나 모두를 임무이나 대결에 초대합니다. 모두를 위한 놀거리가 필요합니다.
 Homes that stay	남는 집
+More to play: quests, world events, homes and a place to meet, for everyone who joins	더 많은 놀 거리: 퀘스트, 월드 이벤트, 집, 만남의 장소를 참가하는 모두에게
+More to play	더 많은 놀 거리
+Your server has quests for three sides, world events every 20 minutes, homes that stay and a place to meet, for everyone who joins. In the game F11 opens the list. It goes with a shared story as well as with your own. Off: only the story and what you build.	서버에 세 진영의 퀘스트, 20분마다 열리는 월드 이벤트, 계속 남는 집, 만남의 장소가 있고, 참가하는 모두가 즐길 수 있습니다. 게임에서 F11을 누르면 목록이 열립니다. 함께하는 스토리든 각자의 스토리든 모두 어울립니다. 끔: 스토리와 여러분이 지은 것만 있습니다.
 The world that is ready	준비된 세계
 Quest lines for the three sides, world events and a place to meet are there from the start, made by OpenStrand. It needs something to play for everyone.	세 진영의 연속 퀘스트, 월드 이벤트, 만남의 장소가 처음부터 있습니다(OpenStrand 제작). ‘모두를 위한 즐길 거리’가 켜져 있어야 합니다.
 there from the start	처음부터 있음
@@ -1547,6 +1550,7 @@ in {#1}	{#1} 후
 All time	전체 기간
 {#1} more points to level {#2}.	레벨 {#2}까지 {#1}점 남았습니다.
 Choose a side	진영 고르기
+Join them	합류하기
 Bridges, MULEs or The Drowned: what you do counts for them, and earns you a rank that others see on your name.	브리지스, 뮬, 익사자들. 당신이 한 일은 그 진영의 몫이 되고, 이름 옆에 보이는 계급도 올라요.
 Have a look	살펴보기
 Bridges	브리지스
@@ -4065,6 +4069,8 @@ Remembers that the launcher told you once what staying on the game's own online 
 The normal game explained	일반 게임 설명 확인
 Remembers that the launcher told you once what a start of the normal game is, so it does not ask again.	일반 게임을 시작하는 것이 무엇인지 런처가 한 번 알려줬다는 걸 기억해서 다시 묻지 않아요.
 Style set on the server	서버에 설정한 스타일
+More to play was turned on	더 많은 놀 거리를 켰음
+Remembers that this launcher turned on more to play on your server, so that turning it off can take it back.	이 런처가 서버에서 더 많은 놀 거리를 켰다는 것을 기억해, 끄면 되돌릴 수 있게 합니다.
 Remembers that this launcher set the play style of your server, so that turning it off can take it back.	이 런처가 내 서버의 플레이 스타일을 정했다는 걸 기억해서, 끄면 되돌릴 수 있어요.
 Shows each group setting with what your present choice means, and on Settings the ones few players need.	각 그룹 설정을 현재 선택의 의미와 함께 보여주고, 설정에서는 소수만 필요한 항목도 보여줘요.
 Off shows only the style.	끄면 스타일만 보여줘요.
