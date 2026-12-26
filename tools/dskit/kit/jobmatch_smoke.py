@@ -1480,14 +1480,15 @@ def homes():
 
 def doors():
     """Portals that stay in a home and in the hub: a pair leads through the home, one alone to the hub, and one there to somebody's home."""
-    until(lambda: all('HOMES this server keeps' in log(s) for s in (0, 1)), 60, 2); goto(0, 6, 2); goto(1, 8, -4); time.sleep(6); m = [len(log(s)) for s in (0, 1)]; ask = lambda call, **body: live.http('POST', '/coop/' + call, body, TOKENS[0], 'X-Coop-Job-Token')
+    until(lambda: all('HOMES this server keeps' in log(s) for s in (0, 1)), 60, 2); goto(0, 6, 2); goto(1, 8, -4); [ds(s, 'pad', 'key C 200', 'wait 4000', 'key C 200', 'wait 4000') for s in (0, 1)]; time.sleep(6); m = [len(log(s)) for s in (0, 1)]; ask = lambda call, **body: live.http('POST', '/coop/' + call, body, TOKENS[0], 'X-Coop-Job-Token')
     said = lambda rx, seconds, s=0, at0=0: bool(until(lambda: re.search(rx, log(s)[max(m[s], at0):], re.M), seconds)); walk = lambda s=0: ds(s, 'pad', 'key W 2600', 'wait 60')
     def grounded(doc):   # each thing on the ground that is there, as whoever builds it puts it
         doc = json.loads(json.dumps(doc))
         for o in [doc['start'], *doc['objects']]:
             k = len(log(0)); ds(0, 'cmd', 'puppet.cargo', 'groundz', f"{o['at'][0]:g}", f"{o['at'][2]:g}"); got = until(lambda: re.findall(r'^GROUNDZ \S+ \S+ (-?[\d.]+)', log(0)[k:], re.M), 6); live.require('ground_of_the_places', bool(got)); o['at'][1] = float(got[-1])
         return doc
-    home, meet = ask('place-put', job=grounded(JOBS['gates'])), ask('place-put', job=grounded(JOBS['meeting']), hub=True); report['doors_places'] = [home, meet]; live.require('doors_stand', bool(home.get('id')) and bool(meet.get('id')) and bool(both(r'^PARTY [34] portals in the places here', 60, m)))
+    home = ask('place-put', job=grounded(JOBS['gates'])); time.sleep(6)   # one place in five seconds (world/places.h PlaceEveryMs)
+    meet = ask('place-put', job=grounded(JOBS['meeting']), hub=True); report['doors_places'] = [home, meet]; live.require('doors_stand', bool(home.get('id')) and bool(meet.get('id')) and bool(both(r'^PARTY [34] portals in the places here', 60, m)))
     exact(0, -4, -6, 300); exact(1, 9, -28, 20); time.sleep(6); live.pictures('doors-home')
     exact(0, -10, 0, 270); time.sleep(2); k = len(log(0)); walk(); check('through_the_home', said(r'^PARTY through portal p\d+/in out of p\d+/out', 8, 0, k)); time.sleep(3); live.pictures('doors-out')
     exact(0, 16, -25, 0); time.sleep(3); live.pictures('doors-alone'); k = len(log(0)); walk(); check('on_to_the_hub', said(r'^PARTY through portal p\d+/on to another place\nHOMES to p\d+ Smoke meeting', 8, 0, k) and said(r'^FINDER he stands there', 25, 0, k)); time.sleep(8); live.pictures('doors-hub')
