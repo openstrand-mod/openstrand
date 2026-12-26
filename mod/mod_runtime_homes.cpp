@@ -21,7 +21,7 @@ struct Runtime::Homes {
     int64_t serial=-1,most=0;bool known=false,hiddenRead=false,owner=false;uint64_t listAt=0,nearAt=0;
     std::vector<mod::places::Listed> all;std::map<std::string,std::pair<int64_t,mod::jobs::Job>> docs;std::map<std::string,uint64_t> asked;std::set<std::string> hidden;
     std::vector<std::string> shown;mod::jobs::Job merged;std::string key;
-    std::string open;uint64_t openDraft=0,sentDraft=0;                         // the one that lies open in the Strandbox, and in which draft; the draft that was sent
+    std::string open;int64_t openVersion=0;uint64_t openDraft=0,sentDraft=0;                         // the one that lies open in the Strandbox, and in which draft; the draft that was sent
     // Whoever is on the way (passers.h).
     std::vector<mod::passers::Way> ways;std::vector<std::string> onWay;mod::passers::Trodden trodden;size_t passers=0;bool walked=true;uint64_t walksAt=0,sentAt=0,foesAt=0;bool foes=false;std::string cast;mod::jobs::Point askedAt;
     // What he takes along for somebody on the way (favours.h): asked at which path, for whom; it begins by itself once the job is there, and the server hears of it once it is done.
@@ -123,9 +123,11 @@ bool Runtime::homesAnswer(const std::string& tag,const mod::jobclient::Answer& a
     if(tag=="place-put"){
         if(ans.status!=200){say(ans.status==404?"This server keeps no homes.":"It could not stay: "+no(),false);return true;}
         const auto p=mod::jobclient::placeOf(ans.body);if(!p){say("The server's answer cannot be read.",false);return true;}
-        if(editor&&editor->active()&&editor->draftSerial()==v.sentDraft){v.open=p->id;v.openDraft=v.sentDraft;}
+        if(editor&&editor->active()&&editor->draftSerial()==v.sentDraft){v.open=p->id;v.openVersion=p->version;v.openDraft=v.sentDraft;}
         say("\""+p->name+"\" stays here now, for everyone",true);v.listAt=0;flyShelf(true);return true;}
     if(tag=="place-remove"){if(ans.status!=200)say("It could not be taken down: "+no(),false);else{say("It is gone.",true);v.open.clear();}v.listAt=0;return true;}
+    if(tag.rfind("place-crew:",0)==0){const auto as=tag.substr(11);
+        say(ans.status!=200?"That did not work: "+no()+".":as=="crew"?std::string("Your crew may build on it now."):as=="back"?std::string("It stands there as you left it."):std::string("Only you change it now."),ans.status==200);v.listAt=0;return true;}
     const auto id=tag.substr(tag.find(':')+1);const auto p=ans.status==200?mod::jobclient::placeOf(ans.body):std::nullopt;std::string why;std::optional<mod::places::Made> made;
     if(p)try{made=mod::places::read(json::parse(ans.body).get("job").dump(),p->metres,&why);}catch(const std::exception& e){why=e.what();}
     if(tag.rfind("place:",0)==0){
@@ -135,8 +137,8 @@ bool Runtime::homesAnswer(const std::string& tag,const mod::jobclient::Answer& a
     // place-open: to change it in the Strandbox.
     if(!made||!editor){say("It could not be opened: "+(p?why:no()),false);return true;}
     flySave();if(!editor->load(mod::jobs::canonical(made->job),&why,true)){say("It could not be opened: "+why,false);return true;}
-    v.open=id;v.openDraft=editor->draftSerial();v.nearAt=0;if(jobGlue&&jobGlue->runner())jobGlue->unload();
-    flySay="Your home: Save and share puts it into the world again";flyGood=true;flySaidAt=now;flySayUntil=now+8000;
+    v.open=id;v.openVersion=p->version;v.openDraft=editor->draftSerial();v.nearAt=0;if(jobGlue&&jobGlue->runner())jobGlue->unload();
+    flySay=p->mine?std::string("Your home: Save and share puts it into the world again"):"The home of "+(p->by.empty()?std::string("your crew"):p->by)+": Save and share puts it into the world again";flyGood=true;flySaidAt=now;flySayUntil=now+8000;
     const auto& s=editor->draft().start.at;mod::flycam::View at;at.at={s.x,s.z-28,s.y+24};at.yaw=0;at.pitch=0.7;flyResume=at;flyWanted=true;return true;}
 // What the finder wants with one of them.
 void Runtime::homesDo(const mod::finder::Act& a,uint64_t now){
@@ -148,13 +150,14 @@ void Runtime::homesDo(const mod::finder::Act& a,uint64_t now){
         const double k=double(config.playerId%16)*0.392699;finderMove={{p->at.x+Off*std::cos(k),p->at.z+Off*std::sin(k),p->at.y},now,now+12000,0,true};note(("HOMES to "+p->id+" "+p->name+"\n").c_str());}
     if(!a.change.empty()&&jobWorker){jobWorker->post({"place-open:"+a.change,"GET",std::string(api::Place)+"?id="+a.change,""});finder->say("Opening it...",now);}
     if(!a.down.empty()&&jobWorker)jobWorker->post({"place-remove","POST",api::PlaceRemove,"{\"id\":"+::json::quote(a.down)+"}"});
+    if(!a.share.empty()&&jobWorker)jobWorker->post({"place-crew:"+a.shareAs,"POST",api::PlaceCrew,"{\"id\":"+::json::quote(a.share)+(a.shareAs=="back"?",\"back\":true}":a.shareAs=="crew"?",\"crew\":true}":",\"crew\":false}")});
     if(!a.hide.empty()){if(!v.hidden.erase(a.hide))v.hidden.insert(a.hide);
         v.nearAt=0;std::string text,why;for(auto& id:v.hidden)text+=id+"\n";if(!modFolder.empty()&&!common::replaceFile(modFolder/"hidden_homes.txt",text,why))note(("HOMES the hidden ones are not kept: "+why+"\n").c_str());}}
 // The card in the Strandbox: whether what lies open may stay here, and as what.
 mod::creator::Stay Runtime::homesStay() const {
     mod::creator::Stay s;if(!homes||!homes->known){s.why="Only on a server that keeps homes: the main server does";return s;}
     s.why.clear();s.owner=homes->owner;for(auto& p:homes->all)if(p.hub)s.hub=p.name;
-    if(!homes->open.empty()&&editor&&editor->draftSerial()==homes->openDraft)if(const auto* p=homes->find(homes->open)){s.id=p->id;s.name=p->name;s.open=true;return s;}
+    if(!homes->open.empty()&&editor&&editor->draftSerial()==homes->openDraft)if(const auto* p=homes->find(homes->open)){s.id=p->id;s.name=p->name;s.open=true;s.crews=!p->mine&&!p->hub;return s;}
     std::vector<const mod::places::Listed*> mine;for(auto& p:homes->all)if(p.mine&&!p.hub)mine.push_back(&p);
     if(homes->most==1&&mine.size()==1){s.id=mine[0]->id;s.name=mine[0]->name;}
     else if(int64_t(mine.size())>=homes->most&&!mine.empty())s.why="You have "+std::to_string(mine.size())+" homes already, the most here: change one, or take it down first";
@@ -171,7 +174,7 @@ void Runtime::homesPut(uint64_t now,bool hub){
     homes->sentDraft=editor->draftSerial();
     say(made->left?"Asking the server... "+std::to_string(made->left)+" things only work in a job and stay out of it":std::string("Asking the server..."),true);
     note(("HOMES sends "+made->job.name+", "+std::to_string(made->job.objects.size())+" things, "+std::to_string(made->left)+" left out"+(s.id.empty()?"":", in the place of "+s.id)+(hub?", as the hub":"")+"\n").c_str());
-    jobWorker->post({"place-put","POST",api::PlacePut,"{\"job\":"+mod::jobs::canonical(made->job)+(s.id.empty()?"":",\"id\":"+::json::quote(s.id))+(hub?",\"hub\":true":"")+"}"});}
+    jobWorker->post({"place-put","POST",api::PlacePut,"{\"job\":"+mod::jobs::canonical(made->job)+(s.id.empty()?"":",\"id\":"+::json::quote(s.id))+(s.open&&s.id==homes->open&&homes->openVersion>0?",\"version\":"+std::to_string(homes->openVersion):std::string())+(hub?",\"hub\":true":"")+"}"});}
 #ifndef _WIN32
 #pragma GCC visibility pop
 #endif

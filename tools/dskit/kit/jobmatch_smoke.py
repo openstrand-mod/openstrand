@@ -176,7 +176,7 @@ JOBS['raid'] = job('Smoke steal the crate', format=6, modes=['hostile'], pvp=dic
 
 # Guards at their posts, each turned another way, and a gun: far enough off that nobody hears the players.
 FACES = {'o1': 90, 'o2': 180, 'o3': 90, 'o4': 0}
-JOBS['posts'] = job('Smoke posts', finish=dict(at=at(0, -900), radius=10), objects=[dict(id='o1', asset='mule', count=2, at=at(55, 30), spread=3, behaviour='hold', options=dict(yaw=90, formation='line')), dict(id='o2', asset='soldier', count=1, at=at(-50, 40), behaviour='hold', options=dict(yaw=180, aware='calm')),
+JOBS['posts'] = job('Smoke posts', checkpoints=[dict(id='c1', name='End', at=at(0, 900), radius=10)], stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])], objects=[dict(id='o1', asset='mule', count=2, at=at(55, 30), spread=3, behaviour='hold', options=dict(yaw=90, formation='line')), dict(id='o2', asset='soldier', count=1, at=at(-50, 40), behaviour='hold', options=dict(yaw=180, aware='calm')),
                     dict(id='o3', asset='gun_ww1', count=1, at=at(20, 60), options=dict(yaw=90)), dict(id='o4', asset='mule', count=1, at=at(-20, 70), behaviour='hold')], triggers=[dict(id=f't{i}', when=dict(near=200), do=[dict(place=[f'o{i}'])]) for i in (1, 2, 3, 4)])
 
 
@@ -204,7 +204,7 @@ JOBS['pickspoints'] = job('Smoke picks points', format=6, modes=['race'], object
 # They catch each other; two portals, a piece of road over their heads for a strand, and everybody can shove. And a truck that only goes with somebody beside it.
 JOBS['party'] = job('Smoke catch', format=7, modes=['race'], powers=dict(strand=120, shove=12, leap=40), objects=[dict(id='in', asset='portal', at=at(-16, 0, -1.2), yaw=90, radius=3, to='out'), dict(id='out', asset='portal', at=at(34, 6, 1), yaw=90, radius=3, to='in'),
                     dict(id='o1', asset='scenery:mnmd_road_b006_c002', at=at(0, 34, 36), yaw=0)], stages=[dict(id='s1', objectives=[dict(points=dict(to=10000, seconds=600, catch='tag', lead=12))])])
-JOBS['rope'] = job('Smoke rope', format=8, powers=dict(tied=10, pain=50), objects=[dict(id='o1', asset='scenery:mnmd_road_b006_c002', at=at(0, 32, 24), yaw=0)], checkpoints=[dict(id='c1', name='End', at=at(0, 900), radius=10)])
+JOBS['rope'] = job('Smoke rope', format=8, powers=dict(tied=10, pain=50), objects=[dict(id='o1', asset='scenery:mnmd_road_b006_c002', at=at(0, 32, 24), yaw=0)], checkpoints=[dict(id='c1', name='End', at=at(0, 900), radius=10)], stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
 JOBS['hide'] = job('Smoke hide and seek', format=7, modes=['race'], stages=[dict(id='s1', objectives=[dict(points=dict(to=10000, seconds=600, catch='spread', hide=True, lead=14))])])
 JOBS['escort'] = job('Smoke escort', format=7, objects=[dict(id='w1', name='Big Blue', asset='scenery:gmrl_vhcl_b002_c002', at=at(14, 0), yaw=90, moves={'as': 'route', 'path': 'r1', 'pace': 9, 'with': 12})],
                      paths=[dict(id='r1', mode='once', points=challenge('Path', [at(14, 0), at(40, 4), at(64, 0)]))], stages=[dict(id='s1', objectives=[dict(escort='w1')])])

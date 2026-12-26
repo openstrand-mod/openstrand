@@ -40,7 +40,7 @@ The ready-made save gives away how the story ends. If you do not want that, take
 
 - **Your [porter level](../reference/features/porter-level.md).** Nearly everything counts: jobs, matches, deliveries, building, walking, likes. It stands behind your name.
 - **[A side](../reference/features/factions.md).** Bridges, the MULEs or The Drowned: **F11** held, **Porters**. What you do counts for your side, its own kind of work twice. You rise in its ranks, and together you hold the land round cities and preppers.
-- **[A crew](../reference/features/crews.md).** **F11** held, **Crews**: a name of your own, a mark before all your names, and points that all of you bring in.
+- **[A crew](../reference/features/crews.md).** **F11** held, **Crews**: a name of your own, a mark before all your names, and points that all of you bring in. Your home can be open to them, so that you build on it together.
 - **Quest lines.** Some jobs open only after another one. Their cards say which, and the play key offers you the next.
 - **[People on the way](../reference/features/passers.md).** Porters and preppers walk the paths that players walked. Stop one, and ask whether you can take something along for them.
 

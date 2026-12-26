@@ -10,6 +10,7 @@ What you build in the Strandbox can stay in a server's world for good: everybody
 That is your home. It is in the game of everybody within 900 m of it. **F11**, **Homes**, lists every place of the server: the hub first, then your own, then the nearest. **Enter** takes you there, **Go back** under **Right now** returns you.
 
 - **Change it:** **Del** (**X** on a controller) on its card, then **Change it**. It opens in the Strandbox; **Put your home back** shows everybody the new one.
+- **Build it with your crew:** **Del** on its card, **My crew may build on it**. Everyone in your [crew](crews.md) can change it then, where it stands. The card says who did so last, and **As I left it** brings back what you had. Only you take it down. **Only I change it** ends it, and so does leaving the crew.
 - **Take it down:** the same way. The draft on your PC is kept if you saved it.
 - **Hide it:** a home you do not want to see is hidden in your game only, the same way.
 

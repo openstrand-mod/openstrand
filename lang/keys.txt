@@ -1447,6 +1447,27 @@ Homes
 Let it stay here
 Let it stay
 Put your home back
+Put their home back
+My crew may build on it
+Everyone in it can change it and put it back into the world. Nobody but you takes it down, and you can always bring back what you had.
+Let them
+Only I change it
+Your crew cannot build on it any more. What they made of it stays.
+Only me
+As I left it
+{1} changed it last. This brings back what you put there yourself.
+Bring it back
+You may build on it: you are in one crew.
+{1} changed it last.
+Your crew may build on it.
+change it or hide it
+Your crew may build on it now.
+It stands there as you left it.
+Only you change it now.
+The home of {1}: Save and share puts it into the world again
+{1} changed it while you did. Open it again: yours is kept as a draft if you save it
+Only who made it moves it that far
+You belong to no crew
 What you changed is seen by everyone from then on
 Your home, for everyone to see, also while you are away: buildings, scenery, signs and people
 Your home, for everyone to see, also while you are away: buildings, scenery, signs and people. You name it first

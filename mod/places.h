@@ -16,7 +16,7 @@ std::optional<Made> of(const jobs::Job& draft,double metres,std::string* why=nul
 std::optional<Made> read(const std::string& document,double metres,std::string* why=nullptr);   // a document or a DSJ1- string
 bool free(double x,double z,double metres,double otherX,double otherZ,double otherMetres);       // two places next to each other
 // What a server tells of one place, and what of all of them is near enough to be shown.
-struct Listed { std::string id,name,by;bool hub=false,mine=false;int64_t version=0;unsigned region=0;jobs::Point at;double metres=HomeMetres,away=-1; };   // away: metres from him, -1 not known
+struct Listed { std::string id,name,by;bool hub=false,mine=false;int64_t version=0;unsigned region=0;jobs::Point at;double metres=HomeMetres,away=-1;bool crew=false,may=false;std::string last={}; };   // away: metres from him, -1 not known; crew: open to its maker's crew; may: he may change it; last: who of them did last
 constexpr double ShowMetres=900,DropMetres=1100;                               // fetched and shown within the first of its middle, gone beyond the second
 constexpr size_t ShownMost=12;                                                 // the nearest
 std::vector<const Listed*> near(const std::vector<Listed>&,const jobs::Point& me,unsigned region,const std::vector<std::string>& shown);

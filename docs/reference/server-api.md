@@ -976,10 +976,12 @@ Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
 - **`job-event`** (`POST`, job token, `start` and `on`): signs that player up for the event of that time, or off again; answers with `event`. 404 when there is none at that time.
 <a id="places"></a>
 
-- **`places`** (`GET`, rule `homes`): the [places that stay](features/places.md): `serial`, `homes` (how many each player may have), `owner` for whoever owns the server, and `places`, each with `id`, `name`, `by`, `hub`, `mine`, `version`, `region`, `at` and `metres`. With
+- **`places`** (`GET`, rule `homes`): the [places that stay](features/places.md): `serial`, `homes` (how many each player may have), `owner` for whoever owns the server, and `places`, each with `id`, `name`, `by`, `hub`, `mine`, `version`, `region`, `at` and `metres`; `crew` when it is open to its maker's crew, `may` when whoever asks may change it, `last` when one of the crew changed it last (their name). With
   `since=SERIAL` of the last answer and nothing changed: `same` and no list. 404 while the rule is 0.
 - **`place`** (`GET`, `id`): one of them and its `job`, a job document of what stands there.
-- **`place-put`** (`POST`, job token for publishing or signature): `job`, a document or a `DSJ1-` string, and `id` to change one's own; `hub: true` is the owner's; what a place is, it stays when it is changed. Whatever does not stay is taken out (`left`: how many). One in 5 s, 48 KB each.
+- **`place-put`** (`POST`, job token for publishing or signature): `job`, a document or a `DSJ1-` string, and `id` to change one's own; `hub: true` is the owner's; what a place is, it stays when it is changed. Whatever does not stay is taken out (`left`: how many). One in 5 s, 48 KB each. One of the crew it is open to
+  changes it the same way, within 60 m of where it is. `version`: the one that was opened; 409 when it was changed since.
+- **`place-crew`** (`POST`, `id`): for whoever made it. `crew: true` opens it to the crew they are in now, `false` closes it; `back: true` brings back what they had put there before one of the crew changed it.
 - **`place-remove`** (`POST`, `id`): for whoever made it, and the owner.
 <a id="people-on-the-way"></a>
 

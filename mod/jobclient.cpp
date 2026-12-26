@@ -104,7 +104,7 @@ std::optional<WorldEvent> eventOf(const std::string& body,uint64_t now){
 namespace {
 std::optional<places::Listed> listedOf(const json::Value& v){
     places::Listed p;p.id=v.get("id").string();if(p.id.empty()||p.id.size()>16||p.id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789")!=std::string::npos||v.get("at").items().size()!=3)return std::nullopt;
-    p.name=unicode::first(v.get("name").string(),jobs::NameMax);p.by=unicode::first(v.get("by").string(),48);p.hub=v.get("hub").boolean(false);p.mine=v.get("mine").boolean(false);p.version=v.get("version").integer();
+    p.name=unicode::first(v.get("name").string(),jobs::NameMax);p.by=unicode::first(v.get("by").string(),48);p.hub=v.get("hub").boolean(false);p.mine=v.get("mine").boolean(false);p.version=v.get("version").integer();p.crew=v.get("crew").boolean(false);p.may=p.mine||v.get("may").boolean(false);if(v.get("last").isString())p.last=unicode::first(v.get("last").string(),48);
     p.region=unsigned(std::clamp<int64_t>(v.get("region").integer(),0,1000));p.metres=double(std::clamp<int64_t>(v.get("metres").integer(),1,1000));
     const auto& at=v.get("at").items();p.at={at[0].real(),at[1].real(),at[2].real()};return p;}
 }

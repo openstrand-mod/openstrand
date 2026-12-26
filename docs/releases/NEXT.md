@@ -29,7 +29,7 @@ keys are kept. Everyone in a group needs this version, and a server of your own 
 - **A home that stays.** Build it in the Strandbox and take **Let it stay here**: it stands on the server for everybody, also while you are away. **F11**, **Homes**, takes you to anybody's.
 - **You are not alone out there.** People walk on paths that players took. Stop one, and they tell you what goes on, or give you something to take along for them.
 - **A side to play for.** Bridges, the MULEs or The Drowned: your rank stands behind your name, and together you hold the land round cities and preppers.
-- **Crews.** A name of your own, a mark before all your names, and points that all of you bring in.
+- **Crews.** A name of your own, a mark before all your names, points that all of you bring in, and a home you can build on together.
 - **Quest lines.** Some jobs open only after another one; the play key offers you the next.
 - **A place to meet.** Servers can have a hub, with people who show you what there is to play and boards with the news.
 

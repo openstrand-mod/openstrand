@@ -34,8 +34,8 @@ With no fit job on the server, `job_events` does what it did before: it asks for
 
 ## Persistent building and homes
 
-Built as [places](../reference/features/places.md): a circle of ground whose middle is the start of a Strandbox draft. Still open: things that move and people who walk (they need one clock for everybody), portals between places, and friends who
-may change a home too.
+Built as [places](../reference/features/places.md): a circle of ground whose middle is the start of a Strandbox draft. Still open: things that move and people who walk (they need one clock for everybody), and portals between places. A home can be
+opened to the crew of whoever made it (`place-crew`); what they had before is kept, so nobody can spoil it for good.
 
 ## Hub
 
@@ -49,5 +49,5 @@ Land around each city and prepper belongs to the side that did most there in a w
 
 ## Crews
 
-Built as [crews](../reference/features/crews.md). One names a crew, asks others along or lets them ask, and what each does counts for all. A crew has no side: its members may play for different ones. Still open: a home that all of a crew may change, jobs only for a crew, and matches of crew against
+Built as [crews](../reference/features/crews.md). One names a crew, asks others along or lets them ask, and what each does counts for all. A crew has no side: its members may play for different ones. Still open: jobs only for a crew, and matches of crew against
 crew.

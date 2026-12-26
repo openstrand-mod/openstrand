@@ -20,6 +20,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - **A side to play for.** Bridges, the MULEs or The Drowned, under **F11**, **Porters**: jobs, matches and world events count for your side, its own kind of work twice, and your rank stands on your name tag. Some jobs are only for one side.
 - **Land to hold.** The country around every city and prepper belongs to the side that did most there in the last seven days. You are told when you come into it, and **F11** says who holds what.
 - **Crews.** Begin one with a name, or join one, under **F11**, **Crews**. Its mark stands before your name for everybody, you ask others along from **Who is here**, and what each of you does counts for all of you every week. Who leads it decides whether anybody may join or has to ask.
+- **Your crew builds with you.** Open your home to them on its card, and everyone in your crew can change it. The card says who did last, and one press brings back what you had.
 - **Quest lines.** A job can open after another one: **Comes after**, in the rules of a job. Once you have finished the first, the play key offers you the next.
 - For your own jobs: **More with more players** on any enemy. A job that has it can become a world event.
 

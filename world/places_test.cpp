@@ -17,7 +17,7 @@ struct Server {
     explicit Server(const char* preset="friends"):w([]{return "pass"+std::to_string(++counter);}),front(w,"secret"){
         w.setPolicy(presetPolicy(preset));const auto tok=[](const Request& r){const auto t=r.headers.find("x-coop-job-token");return t==r.headers.end()?std::string():t->second;};
         front.jobs=[this,tok](const Request& r,const std::string& call,const std::string& q,const std::string& signer,int64_t){return jobs.api(w,r.method,call,q,r.body,signer,tok(r),"",now);};
-        front.places=[this,tok](const Request& r,const std::string& call,const std::string& q,const std::string& signer,int64_t){return places.api(w,r.method,call,q,r.body,signer,tok(r),now);};}
+        front.places=[this,tok](const Request& r,const std::string& call,const std::string& q,const std::string& signer,int64_t){return places.api(w,r.method,call,q,r.body,signer,tok(r),now,{},[this](const std::string& who){return jobs.crewOf(who);});};}
     void policy(const char* s){auto p=w.policy();setPolicy(p,s);w.setPolicy(p);}
     Reply call(const char* method,const std::string& name,const Value& body=Value(),const std::string& token="",const identity::Keys* k=nullptr){
         Request r;r.method=method;r.target="/secret/coop/"+name;r.body=body.isNull()?"":body.dump();r.headers["host"]="localhost";if(!token.empty())r.headers["x-coop-job-token"]=token;
@@ -90,4 +90,23 @@ static void hub(){
     CHECK(!hubId.empty()&&!homeId.empty()&&s.put(wide(0,"Hub"),o,hubId).status==200&&s.put(wide(2000,"His own"),o,homeId,true).status==400);
     auto gone=Value::object();for(auto& p:all.get("places").items())if(p.get("mine").boolean())gone.set("id",p.get("id"));CHECK(s.call("POST","place-remove",gone,o).status==200);   // the owner clears away what does not belong here
 }
-int main(){whatStays();nearest();homes();hub();if(failures)return 1;std::puts("places: kept, one each, with land between them, and only its maker changes one");return 0;}
+// A home its maker opens to the crew: they build on it, where it is; its maker brings back what was there, and one who left changes nothing.
+static void crewHome(){
+    Server s;s.policy("homes=1");s.policy("open_play=on");auto a=s.token("ann"),b=s.token("bob"),c=s.token("cat");const auto crew=[&](const std::string& tok,const char* what,const char* name=nullptr,int64_t id=0){auto v=Value::object();v.set("do",what);if(name)v.set("name",name);if(id)v.set("id",id);s.now+=61000;return s.call("POST","job-crew",v,tok);};
+    const auto share=[&](const std::string& tok,const std::string& id,const char* key,bool on){auto v=Value::object();v.set("id",id);v.set(key,on);return s.call("POST","place-crew",v,tok);};
+    const auto id=json::parse(s.put(draft(0,0),a).body).get("id").string();const auto seen=[&](const std::string& tok){return s.list(tok).get("places").items()[0];};
+    CHECK(share(a,id,"crew",true).status==403&&share(b,id,"crew",true).status==403);                 // no crew of his; not his home
+    CHECK(crew(a,"make","Night Owls").status==200);const int64_t owls=int64_t(s.jobs.crewOf("ann"));CHECK(owls>0&&crew(b,"join",nullptr,owls).status==200&&crew(c,"make","Others").status==200);
+    CHECK(s.put(draft(5,0,"Bob was here"),b,id).status==403&&!seen(b).get("may").boolean(false));      // together in a crew, and still not opened
+    const auto before=s.list(b).get("serial").integer();CHECK(share(a,id,"crew",true).status==200&&s.list(b).get("serial").integer()!=before&&seen(b).get("may").boolean(false)&&!seen(b).get("mine").boolean()&&!seen(c).get("may").boolean(false)&&seen(a).get("crew").boolean(false));
+    CHECK(s.put(draft(5,0,"Cat was here"),c,id).status==403&&s.put(draft(300,0,"Moved away"),b,id).status==403);
+    auto r=s.put(draft(5,0,"Bob was here"),b,id);CHECK(r.status==200&&!json::parse(r.body).get("last").string().empty()&&!json::parse(r.body).get("mine").boolean());
+    CHECK(s.put(draft(9,0,"Bob again"),b,id).status==200&&s.put(draft(1000,0,"His own"),b).status==200);   // it counts as ann's, not as his
+    {auto v=Value::object();v.set("id",id);v.set("job",draft(5,0,"Late"));v.set("version",1);s.now+=PlaceEveryMs;r=s.call("POST","place-put",v,b);CHECK(r.status==409&&r.body.find("changed it while you did")!=std::string::npos);v.set("version",3);s.now+=PlaceEveryMs;CHECK(s.call("POST","place-put",v,b).status==200);}
+    {auto gone=Value::object();gone.set("id",id);CHECK(s.call("POST","place-remove",gone,b).status==403);}
+    Places kept;const auto doc=json::parse(s.places.snapshot().dump());CHECK(kept.restore(doc)==0&&json::parse(kept.snapshot().dump()).dump()==doc.dump());
+    CHECK(share(b,id,"back",true).status==403&&share(a,id,"back",true).status==200&&seen(a).get("name").string()=="My home"&&seen(a).get("last").isNull()&&share(a,id,"back",true).status==404);
+    CHECK(crew(a,"leave").status==200&&s.put(draft(5,0,"Too late"),b,id).status==403&&!seen(b).get("may").boolean(false));   // its maker is in that crew no more
+    CHECK(share(a,id,"crew",false).status==200&&s.put(draft(5,0),a,id).status==200);
+}
+int main(){whatStays();nearest();homes();hub();crewHome();if(failures)return 1;std::puts("places: kept, one each, with land between them, and only its maker changes one");return 0;}

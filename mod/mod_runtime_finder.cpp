@@ -30,7 +30,7 @@ void Runtime::finderDo(const mod::finder::Act& a,uint64_t now){
     if(a.event&&jobWorker){note(("FINDER world event: "+std::string(a.comes?"signs up":"does not come")+"\n").c_str());jobWorker->post({"event","POST",api::JobEvent,"{\"start\":"+std::to_string(a.event)+",\"on\":"+(a.comes?"true":"false")+"}"});}
     if(!a.side.empty()){note(("FINDER plays for "+a.side+"\n").c_str());if(jobWorker)jobWorker->post({"side","POST",api::JobFaction,"{\"faction\":\""+a.side+"\"}"});else finder->sided(0,{},now);}
     if(!a.crew.empty()){note(("FINDER crew: "+a.crew+"\n").c_str());if(jobWorker)jobWorker->post({"crew","POST",api::JobCrew,a.crew});else finder->crewed(0,{},now);}
-    if(!a.home.empty()||!a.change.empty()||!a.down.empty()||!a.hide.empty())homesDo(a,now);
+    if(!a.home.empty()||!a.change.empty()||!a.down.empty()||!a.hide.empty()||!a.share.empty())homesDo(a,now);
     if(a.go)finderGo(now);
     if(a.back&&finderFrom){finderMove={*finderFrom,now,now+12000,0,true};finderFrom.reset();finder->movedFrom(false);note("FINDER back to where he was\n");}}
 // Whom he does not want to hear (quietlist.h), kept in mod/silenced.txt: read once, written as he turns somebody.

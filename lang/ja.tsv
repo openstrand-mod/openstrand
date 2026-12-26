@@ -1442,6 +1442,27 @@ Homes	ホーム
 Let it stay here	ここに残す
 Let it stay	残す
 Put your home back	ホームを戻す
+Put their home back	その人の家を元の場所に戻す
+My crew may build on it	クルーも建てられるようにする
+Everyone in it can change it and put it back into the world. Nobody but you takes it down, and you can always bring back what you had.	クルー全員が変更して、もう一度世界に置けます。取り壊せるのは自分だけで、元の形にはいつでも戻せます。
+Let them	許可する
+Only I change it	変更できるのは自分だけ
+Your crew cannot build on it any more. What they made of it stays.	クルーはもう建てられません。これまでに作ったものは残ります。
+Only me	自分だけ
+As I left it	自分が作ったときの姿に
+{1} changed it last. This brings back what you put there yourself.	最後に変更したのは{1}です。自分が置いたときの姿に戻します。
+Bring it back	元に戻す
+You may build on it: you are in one crew.	同じクルーなので、ここに建てられます。
+{1} changed it last.	最後に変更したのは{1}です。
+Your crew may build on it.	クルーもここに建てられます。
+change it or hide it	変更する、または非表示にする
+Your crew may build on it now.	クルーもここに建てられるようになりました。
+It stands there as you left it.	自分が作ったときの姿に戻りました。
+Only you change it now.	変更できるのは自分だけになりました。
+The home of {1}: Save and share puts it into the world again	{1}の家: 「保存と共有」でもう一度世界に置けます
+{1} changed it while you did. Open it again: yours is kept as a draft if you save it	{1}が同時に変更しました。開き直してください。自分の分は保存すれば下書きに残ります
+Only who made it moves it that far	そこまで遠くへ動かせるのは作った人だけです
+You belong to no crew	どのクルーにも入っていません
 What you changed is seen by everyone from then on	変更は以後みんなに見えます
 Your home, for everyone to see, also while you are away: buildings, scenery, signs and people	あなたのホーム。留守中もみんなに見えます。建物、背景、看板、人物
 Your home, for everyone to see, also while you are away: buildings, scenery, signs and people. You name it first	あなたのホーム。留守中もみんなに見えます。建物、背景、看板、人物。先に名前を付けます

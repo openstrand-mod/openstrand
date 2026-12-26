@@ -14,6 +14,7 @@ A crew is a group of players that stays together on a server: a name, a mark bef
 | Join one | Its card, **Join**. Where one has to ask, whoever leads it answers when they are here |
 | Ask somebody along | **Who is here**, their card, **Del** (X on a controller), **Ask them into your crew**. Everybody in a crew can do that |
 | Answer | The card of whoever asks is under **Right now** and under **Crews**: **Enter** says yes, **Del** no |
+| Build a home together | Whoever has the [home](places.md): **Homes**, its card, **Del**, **My crew may build on it** |
 | Go to somebody of your crew | Their card under **Crews** |
 | Leave it | Your crew's card, **Del**, **Leave this crew** |
 

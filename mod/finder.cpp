@@ -112,7 +112,10 @@ std::vector<Finder::Item> Finder::items(const Run& run,uint64_t now) const {
             if(his)add("leave crew");else{if(!about_->mine)add("no thanks");add("crew words");}
             add("back");return v;}
         if(about_->mate){if(crews_&&crews_->leads&&about_->player!=self_)add("send away");add("back");return v;}
-        if(!about_->home.empty()){if(about_->mine)for(auto c:{"change","down"})add(c);else add("hide");add("back");return v;}
+        if(!about_->home.empty()){const places::Listed* h=nullptr;for(auto& x:homes_)if(x.id==about_->home)h=&x;
+            if(about_->mine){add("change");if(h&&!h->last.empty())add("as it was");if(h&&(h->crew||(crews_&&crews_->mine)))add(h->crew?"mine alone":"crew builds");add("down");}
+            else{if(h&&h->may)add("change");add("hide");}
+            add("back");return v;}
         if(about_->player){if(crews_&&crews_->mine&&std::none_of(crews_->mates.begin(),crews_->mates.end(),[&](auto& m){return m.id==about_->player;}))add("ask along");for(auto c:him)add(c);}else for(auto c:job)add(c);
         return v;}
     if(q.empty()&&shelf_==Now){
@@ -241,7 +244,7 @@ Act Finder::key(Key k,const Run& run,uint64_t now){
                 else if(c=="crew words"){if(crews_)for(auto& r:crews_->rows)if(r.id==it.crew&&r.lead)a.report="{\"player\":\""+std::to_string(r.lead)+"\",\"why\":\"words\"}";if(!a.report.empty())say("Telling the owner of this server...",now,true);}
                 break;}
             if(it.side>=0){if(c!="back"){a.side="none";leaves_=true;say("Leaving that side...",now);}break;}
-            if(!it.home.empty()){if(c=="change"){a.change=it.home;shown_=false;}else if(c=="down"){a.down=it.home;say("Taking it down...",now);}else if(c=="hide"){a.hide=it.home;say(hidden_.count(it.home)?"You see "+it.name+" again.":it.name+" is not shown in your game any more.",now,true);}break;}
+            if(!it.home.empty()){if(c=="change"){a.change=it.home;shown_=false;}else if(c=="down"){a.down=it.home;say("Taking it down...",now);}else if(c=="as it was"||c=="crew builds"||c=="mine alone"){a.share=it.home;a.shareAs=c=="as it was"?"back":c=="crew builds"?"crew":"alone";say("Asking the server...",now);}else if(c=="hide"){a.hide=it.home;say(hidden_.count(it.home)?"You see "+it.name+" again.":it.name+" is not shown in your game any more.",now,true);}break;}
             if(c=="quiet"){a.quiet=it.player;a.name=it.name;say(quiet_.count(it.player)?"You hear "+it.name+" again.":it.name+" is silent for you now.",now,true);}
             else if(c!="back"){a.report=it.player?"{\"player\":\""+std::to_string(it.player)+"\",\"why\":\""+c+"\"}":"{\"job\":\""+it.job+"\",\"why\":\""+c+"\"}";say("Telling the owner of this server...",now,true);}   // a server's job id: letters and digits
             break;}
@@ -405,6 +408,9 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
         if(i.is==Item::Is::Choice){const std::string x=i.choice;const bool him=about_->player!=0,still=quiet_.count(about_->player);k.icon=icons::Warn;k.tint=Coral;k.verb="Report";
             if(x=="change"){k.name="Change it";k.text="Fly over it and build on. Save and share has the card that puts it into the world again.";k.icon=icons::Wand;k.tint=Ice;k.verb="Open";}
             else if(x=="down"){k.name="Take it down";k.text="It is gone for everyone. The draft you made it from is still on your PC, if you saved it.";k.icon=icons::Bin;k.verb="Take it down";}
+            else if(x=="crew builds"){k.name="My crew may build on it";k.text="Everyone in it can change it and put it back into the world. Nobody but you takes it down, and you can always bring back what you had.";k.icon=icons::People;k.tint=Mint;k.verb="Let them";}
+            else if(x=="mine alone"){k.name="Only I change it";k.text="Your crew cannot build on it any more. What they made of it stays.";k.icon=icons::Person;k.tint=Ice;k.verb="Only me";}
+            else if(x=="as it was"){std::string who;for(auto& p:homes_)if(p.id==about_->home)who=p.last;k.name="As I left it";k.text=who+" changed it last. This brings back what you put there yourself.";k.icon=icons::Route;k.tint=Amber;k.verb="Bring it back";}
             else if(x=="leave crew"){k.name="Leave this crew";k.text=crews_->mates.size()<2?"You are the last one: it is gone then.":crews_->leads?"Whoever has been in it longest leads it then.":"You can join again, or begin one of your own.";k.icon=icons::Route;k.verb="Leave";}
             else if(x=="crew open"){k.name="Let anybody join";k.text="Whoever wants to come is in your crew at once.";k.icon=icons::People;k.tint=Mint;k.verb="Open it";}
             else if(x=="crew closed"){k.name="Let them ask first";k.text="Whoever wants to come waits for your answer. Those one of you asks along come in at once.";k.icon=icons::People;k.tint=Ice;k.verb="Close it";}
@@ -422,8 +428,8 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
             c.cards.push_back(k);continue;}
         if(i.is==Item::Is::Home){const auto& h=*i.home;const bool gone=hidden_.count(h.id);
             k.name=h.name;k.icon=h.hub?icons::Star:icons::House;k.tint=gone?Grey:h.hub?Violet:h.mine?Mint:Green;k.tag=gone?"Hidden":h.mine&&!h.hub?"Yours":h.away<0?"":h.away<100?"Near you":far(h.away);
-            k.text=h.hub?"Where the people of this server meet.":h.mine?"Your home. It stays here for everyone, also while you are away.":h.by.empty()?std::string("Somebody's home."):"The home of "+h.by+".";k.text+=" Go back, under Right now, brings you here again.";
-            if(!h.hub)k.also={pad_?"X":"Del",h.mine?"change it or take it down":"hide it"};
+            k.text=h.hub?"Where the people of this server meet.":h.mine?"Your home. It stays here for everyone, also while you are away.":h.by.empty()?std::string("Somebody's home."):"The home of "+h.by+".";if(h.may&&!h.mine&&!h.hub)k.text+=" You may build on it: you are in one crew.";else if(h.mine&&!h.last.empty()&&!h.hub)k.text+=" "+h.last+" changed it last.";else if(h.mine&&h.crew&&!h.hub)k.text+=" Your crew may build on it.";k.text+=" Go back, under Right now, brings you here again.";
+            if(!h.hub)k.also={pad_?"X":"Del",h.mine?"change it or take it down":h.may?"change it or hide it":"hide it"};
             k.verb="Go there";c.cards.push_back(k);continue;}
         if(i.is==Item::Is::Person){const auto& h=*i.person;const auto w=wants_.find(h.id);const auto* j=w==wants_.end()||now>=w->second.at+AskMs?nullptr:byDigest(w->second.digest);const bool can=h.why.empty();
             k.name=h.name;k.icon=icons::Person;k.tint=can?Mint:Grey;k.tag=h.metres<0?"":h.metres<100?"Near you":far(h.metres);

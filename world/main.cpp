@@ -659,7 +659,7 @@ int main(int argc,char** argv){
         auto header=[&](const char* name){auto i=r.headers.find(name);return i==r.headers.end()?std::string():i->second;};
         auto token=header("x-coop-job-token");if(token.empty())token=header("x-coop-token");
         if(world::passerCall(call)){auto o=passers.api(w,r.method,call,q,r.body,signer,token,int64_t(diag::UtcMs()));if(passers.dirty()||w.dirty())saveSoon(w);return o;}
-        auto out=places.api(w,r.method,call,q,r.body,signer,token,int64_t(diag::UtcMs()),r.source);if(places.dirty()||w.dirty())saveSoon(w);return out;};
+        auto out=places.api(w,r.method,call,q,r.body,signer,token,int64_t(diag::UtcMs()),r.source,[](const std::string& who){return jobs.crewOf(who);});if(places.dirty()||w.dirty())saveSoon(w);return out;};
     w.jobNamed=[](const std::string& id){return jobs.named(id);};
     front.dashboardJobs=[&w]{return jobs.listing(w.policy(),"",true);};
     front.challenges=[&w](const std::string& m,const std::string& c,const std::string& b,const std::string& signer,int64_t now){

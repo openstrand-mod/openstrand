@@ -162,6 +162,12 @@ int main(){
      g.key(Key::Right,o,n);g.key(Key::More,o,n);v=g.catalogue(o,2,n);CHECK(v.cards.size()==3);a=g.key(Key::Enter,o,n);CHECK(a.change=="mine"&&a.home.empty()&&!g.shown());
      g.press(o,n);for(int k=0;k<6;++k)g.key(Key::PageDown,o,n);g.key(Key::Right,o,n);g.key(Key::More,o,n);g.key(Key::Right,o,n);CHECK(g.key(Key::Enter,o,n).down=="mine");
      g.close();g.press(o,n);for(int k=0;k<6;++k)g.key(Key::PageDown,o,n);g.key(Key::Right,o,n);g.key(Key::Right,o,n);g.key(Key::More,o,n);v=g.catalogue(o,2,n);CHECK(v.cards.size()==2&&v.cards[0].verb=="Hide");CHECK(g.key(Key::Enter,o,n).hide=="near");
+     // A home of his crew: he may change it too. His own: opened to the crew, closed again, and as he left it once somebody else changed it.
+     {Finder c(7,"F11");auto hers=at("hers",false,false,60),his=at("his",false,true,20);hers.may=hers.crew=true;const auto more=[&](int right){c.close();c.openAt(6,n);for(int k=0;k<right;++k)c.key(Key::Right,o,n);c.key(Key::More,o,n);std::string s;for(auto& x:c.catalogue(o,2,n).cards)s+=x.name+"|";return s;};
+      c.homes({his,hers},{});      c.homes({his,hers},{});CHECK(more(0)=="Change it|Take it down|Never mind|"&&more(1)=="Change it|Hide it|Never mind|"&&c.key(Key::Enter,o,n).change=="hers");
+      mod::jobclient::Crews mine;mine.mine=mod::jobclient::Crew{};mine.mine->id=3;mine.mine->name="Night Owls";c.crews(mine);CHECK(more(0)=="Change it|My crew may build on it|Take it down|Never mind|");c.key(Key::Right,o,n);auto a=c.key(Key::Enter,o,n);CHECK(a.share=="his"&&a.shareAs=="crew"&&a.down.empty());
+      his.crew=true;his.last="Bea";c.homes({his,hers},{});CHECK(more(0)=="Change it|As I left it|Only I change it|Take it down|Never mind|");c.key(Key::Right,o,n);a=c.key(Key::Enter,o,n);CHECK(a.shareAs=="back");more(0);c.key(Key::Right,o,n);c.key(Key::Right,o,n);CHECK(c.key(Key::Enter,o,n).shareAs=="alone");
+      c.close();c.openAt(6,n);CHECK(c.catalogue(o,2,n).cards[0].text.find("Bea changed it last.")!=std::string::npos&&c.catalogue(o,2,n).cards[1].text.find("You may build on it")!=std::string::npos);}
      Finder e(7,"F11");e.press(o,n);CHECK(e.catalogue(o,2,n).cards.empty());e.close();e.openAt(5,n);CHECK(e.shown()&&e.catalogue(o,2,n).shelf==5);
      // What the boards of a hub say.
      CHECK(e.board("next event",n)=="No event is planned"&&e.board("players here",n)=="1 player here"&&e.board("porters of the week",n)=="Porters of the week"&&e.board("x",n).empty());
