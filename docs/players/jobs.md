@@ -44,7 +44,11 @@ What you see on the way:
 - **The card at the top:** your time and the best one, what to do next and how far, your place in a race, the checkpoints.
 - **The best run** runs beside you as a light with its player's name. At each checkpoint you hear how far ahead or behind you are. Beat it, and yours is the one the others see.
 - **The job of the day** stands first in the list: one job for everyone, with who did it best today.
-- **Porters of the week** is the last shelf: the ten with the most points since Monday, and your own place.
+- **World events** stand under **Right now** with their time. Sign up, and you are taken there when it begins; the more of you, the more enemies ([World events](../reference/features/world-events.md)).
+- **Homes** has the places that stay on this server: go to anybody's, or build your own in the Strandbox ([Homes](../reference/features/places.md)).
+- **A side to play for.** Under **Porters** you join Bridges, the MULEs or The Drowned; what you do counts for them, and your rank stands on your name ([Sides and quest lines](../reference/features/factions.md)).
+- **What comes next.** Some jobs open only after another one. Their card says which, and once you have finished that one the play key offers the next.
+- **Porters** is the last shelf: your [porter level](../reference/features/porter-level.md) with its title and medals, which you keep for good, the porters of the week, and who did most of all time.
 
 ## Turning jobs on
 

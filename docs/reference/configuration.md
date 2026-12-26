@@ -295,6 +295,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `story_panel` | bool | false (launcher: on in group play) | Story order strip and held group panel, drawn with the game's own text | [doc](features/story-panel.md) |
 | `job_finder` | bool | false | Something to play from the server's jobs, on one key; needs `jobs`, `online_server` and `job_token` | [doc](features/job-finder.md) |
 | `play_key` | int | 122 (F11) | The finder's key; needs `job_finder` | [doc](features/job-finder.md) |
+| `play_as` | string | empty | What the player came for, chosen in the launcher: `matches` (also when empty), `deliver`, `people` or `build`. It decides the shelf the finder opens on, whether he is asked along, and what the first cards tell | [doc](features/job-finder.md#what-you-came-for) |
 | `job_open` | string | empty | The job id of a link: the finder opens on it | [doc](features/job-finder.md) |
 | `job_tour` | bool | true | Before a server's job is played for the first time the camera flies along it once; any key ends it | [doc](features/overlay.md#the-flight-along-a-job) |
 | `job_links` | bool | false | On the main server: a published job's web link goes to the clipboard | [doc](features/job-finder.md) |

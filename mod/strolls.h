@@ -18,6 +18,7 @@ public:
     bool any() const {return !points_.empty();}
     Aim aim(double seconds,const V3& is);                                             // seconds: since they set out; is: where they are now
     V3 place(double seconds);                                                         // where they should be: for whoever comes to see them later
+    double round() const;                                                             // seconds until all of it begins again; 0: it never does. For whoever has walked there since long before anybody came
     bool over(double seconds);                                                        // a way there and no further: they have arrived
 private:
     struct Leg { V3 from{},to{};double begins=0,arrives=0,until=0;bool last=false; }; // until: they rest there so long

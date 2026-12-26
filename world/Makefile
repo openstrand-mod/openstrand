@@ -214,9 +214,9 @@ build/region-link-test: region_link_test.cpp presence_net.h $(RELAY) $(PLAYER) |
 JOB_SOURCES := jobs.cpp job_document.cpp ../mod/jobs.cpp ../mod/raid.cpp ../mod/picks.cpp ../mod/route.cpp
 JOBS := jobs.cpp jobs.h job_document.cpp ../mod/jobs.cpp ../mod/raid.cpp ../mod/picks.cpp ../mod/jobs.h ../mod/spawnkinds.h ../mod/trapopts.h ../mod/assets.h ../mod/storyjobs.inc ../mod/route.cpp ../mod/route.h
 DIRECTORY := ../directory/protocol.cpp ../directory/protocol.h ../directory/http.cpp ../directory/http.h
-SERVER := $(DIRECTORY) voice.cpp voice.h ../launcher/voice_wire.h ../common/diag_log.h ../common/crash_handler.h ../common/crash_rules.h main.cpp front.cpp front.h limits.h $(API) $(LINK) world.cpp ../common/characters.cpp stats.cpp stats.h world.h ../common/json.h collections.cpp collection.cpp collection.h $(RELAY) $(CHALLENGES) $(JOBS)
+SERVER := $(DIRECTORY) voice.cpp voice.h ../launcher/voice_wire.h ../common/diag_log.h ../common/crash_handler.h ../common/crash_rules.h main.cpp front.cpp front.h limits.h $(API) $(LINK) world.cpp ../common/characters.cpp stats.cpp stats.h world.h ../common/json.h collections.cpp collection.cpp collection.h $(RELAY) $(CHALLENGES) $(JOBS) passers.cpp passers.h ../mod/passers.cpp ../mod/passers.h places.cpp places.h ../mod/places.cpp ../mod/places.h
 SERVER += storysave.h storysave_format.h persist.cpp persist.h dirty.h
-SERVER_SOURCES := ../directory/protocol.cpp ../directory/http.cpp main.cpp persist.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp ../common/characters.cpp stats.cpp collections.cpp collection.cpp relay.cpp voice.cpp identity.cpp signatures.cpp challenges.cpp jobs.cpp job_document.cpp ../mod/jobs.cpp ../mod/raid.cpp ../mod/picks.cpp ../mod/route.cpp $(MONO)
+SERVER_SOURCES := ../directory/protocol.cpp ../directory/http.cpp main.cpp persist.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp ../common/characters.cpp stats.cpp collections.cpp collection.cpp relay.cpp voice.cpp identity.cpp signatures.cpp challenges.cpp jobs.cpp job_document.cpp passers.cpp ../mod/passers.cpp places.cpp ../mod/places.cpp ../mod/jobs.cpp ../mod/raid.cpp ../mod/picks.cpp ../mod/route.cpp $(MONO)
 ZIPLINES := ../mod/zipline_levels.cpp ../mod/ziplines.cpp ../mod/groupevents.cpp ../mod/own_strand.cpp ../mod/structures.cpp ../mod/discovery.cpp
 build/ziplines-test: ziplines_test.cpp $(ZIPLINES) ../mod/zipline_levels.h ../mod/ziplines.h ../mod/ziplines_fixture.h ../mod/groupevents.h ../mod/own_strand.h ../mod/structures.h ../mod/discovery.h front.cpp front.h $(API) $(LINK) world.cpp ../common/characters.cpp stats.cpp stats.h world.h ../common/json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) ziplines_test.cpp $(ZIPLINES) front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp ../common/characters.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
@@ -298,6 +298,8 @@ $(eval $(call wtest,reports-test,build/reports-test,./build/reports-test))
 $(eval $(call wtest,footpaths-test,build/footpaths-test,./build/footpaths-test))
 $(eval $(call wtest,challenges-test,build/challenges-test,$(MAKE) challenges-test))
 $(eval $(call wtest,jobs-test,build/jobs-test,./build/jobs-test))
+$(eval $(call wtest,places-test,build/places-test,./build/places-test))
+$(eval $(call wtest,passers-test,build/passers-test,./build/passers-test))
 $(eval $(call wtest,limits-test,build/limits-test,./build/limits-test))
 $(eval $(call wtest,keys-test,build/keys-test,./build/keys-test))
 $(eval $(call wtest,relay-test,build/relay-test,./build/relay-test))
@@ -457,6 +459,20 @@ build/jobs-test: $(JOBS_TEST_SOURCES) $(JOBS) front.h $(API) $(LINK) world.h sta
 	$(CXX) $(FLAGS) $(JOBS_TEST_SOURCES) -o $@
 jobs-test: build/jobs-test
 	./build/jobs-test
+# The places that stay in the world (places.h): homes and the hub.
+PLACES_TEST_SOURCES := places_test.cpp places.cpp ../mod/places.cpp $(filter-out jobs_test.cpp,$(JOBS_TEST_SOURCES))
+build/places-test: $(PLACES_TEST_SOURCES) $(JOBS) places.h ../mod/places.h front.h $(API) $(LINK) world.h stats.h ../common/json.h collection.h | build
+	$(CXX) $(FLAGS) $(PLACES_TEST_SOURCES) -o $@
+places-test: build/places-test
+	./build/places-test
+.PHONY: places-test
+# The paths people walk on (passers.h).
+PASSERS_TEST_SOURCES := passers_test.cpp passers.cpp ../mod/passers.cpp $(filter-out jobs_test.cpp,$(JOBS_TEST_SOURCES))
+build/passers-test: $(PASSERS_TEST_SOURCES) $(JOBS) passers.h ../mod/passers.h front.h $(API) $(LINK) world.h stats.h ../common/json.h collection.h | build
+	$(CXX) $(FLAGS) $(PASSERS_TEST_SOURCES) -o $@
+passers-test: build/passers-test
+	./build/passers-test
+.PHONY: passers-test
 # The jobs mutants alone (test_mutants.py runs them with every other family in `make test`).
 jobs-mutants:
 	python3 -B test_mutants.py jobs_test.cpp

@@ -434,6 +434,17 @@ while the game runs leaves everything as it is and refuses changes.
   folder down to a save set stops the change.
 - The game running refuses a switch, a take into the active playthrough and an undo of it.
 
+### The save for Play online
+
+`launcher/onlinesave.h` and `onlinesave.cpp` (portable; `make -C launcher onlinesave-test`, 6 `ONLINESAVE_*` mutants). `launcher.ini` keys `online_save` (`ready` or
+`own`; empty until the first start: `own` for whoever has a co-op story, else `ready`) and `play_as` (`matches`, `deliver`, `people`, `build`; the game's `play_as`).
+
+- **Ready-made.** One checkpoint, the asset `TheFile` of the release it names ([release.md](release.md#the-save-for-play-online)), taken only when its size and SHA-256 are the ones in the
+  source. A copy beside the launcher or in `<data>\online-save` is used first. `make` installs it with `takeHostSave` into a playthrough with the field `online_ready`.
+- **Borrowed.** `borrow` notes the playthrough that was active (`online_before`). `giveBack` makes that one active again when the game ends, when the launcher opens, and before
+  any other start. A ready-made playthrough the player chose himself under **Change...** is not borrowed and stays.
+- **On the server.** The start says no to the older strand (`offer_old`), since what stands in that save is nobody's there, and sends no host save's id (`joiner_generation`).
+
 ### Playthroughs on the Play page
 
 Status: In development. `launcher/playflow.h` and `playflow.cpp` (portable; `playflow_test.cpp`, `make -C launcher

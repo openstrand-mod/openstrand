@@ -28,6 +28,11 @@ It is there from the moment the job is loaded, as large in the picture as a thin
 - `yaw`: with it, it stands and shows its front that way; without it, it turns to whoever looks. An arrow always has one.
 - At most 100 in a job. Such a job is format 6.
 
+## News on a sign
+
+Four words in square brackets are replaced by what is true right now, in the language of whoever reads the sign: `[next event]` (its name, and when it starts), `[porters of the week]` (the first two), `[the sides]` (the points of each [side](../reference/features/factions.md) this week) and `[players here]` (how many are on the server). They work wherever a sign does; without a server, or
+with nothing to tell, the sign says so. The text around them stays: `Next up:|[next event]`. The words are `signkinds::Live`; `Finder::board` answers from what the list on F11 already knows, so a sign asks the server for nothing.
+
 ## How it is drawn
 
 By the picture over the game (`overlay.h` `Sign`), as every ring and label: each letter is a piece of the font's picture on a plane in the world, so it gets smaller, leans and turns as a thing there does. Behind a person it stops at their outline (`Cover`), behind the land and houses it is not

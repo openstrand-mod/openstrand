@@ -546,6 +546,43 @@ How it works: [party.md](design/party.md).
 - **Game-free:** `make -C mod portals-test leap-test jobs-test`.
 - **Not seen yet:** a truck through a portal in a job of one's own; **Off the island** with players; two PCs; the Epic and Xbox versions.
 
+<a id="online-save"></a>
+### The save for Play online, and what you came for (`play_as`)
+
+How it works: [launcher.md](reference/launcher.md#the-save-for-play-online), [job-finder.md](reference/features/job-finder.md#what-you-came-for).
+
+- **Game-free:** `make -C launcher onlinesave-test`; `make -C mod finder-test welcome-test`.
+- **Seen live 2026-12-26, one copy, players' build** (`MAINSERVER_PARTS=ready`): the launcher made the ready-made playthrough and started it; Sam stood in Lake Knot City with all the gear, the first line named
+  F11 for who is here, F11 opened there, and after the game the player's own story was active again, unchanged.
+- **Not seen yet:** the download of the save from a release, by a launcher that does not have it.
+
+<a id="world-events"></a>
+### World events
+
+How it works: [world-events.md](reference/features/world-events.md).
+
+- **Game-free:** `make -C world jobs-test` (mutants JOB_EVENT_ANYTIME, JOB_EVENT_ASKS_TOO); `make -C mod finder-test jobs-test`.
+- **Live 2026-12-26, two copies:** one signed up at its card, the other with the play key once it was near; both were taken there, it began by itself, the same four enemies stood in both games (two for one player), and both had the points of an event. The three beginnings were made and played by two: **MULE storm** with thirteen MULEs in both games, **Night of the whale** with a tougher boss, **The titan's guard** with the titan and two groups of five.
+- **Not seen yet:** more than two players; players on different PCs.
+
+<a id="homes"></a>
+### Homes and other places
+
+How it works: [places.md](reference/features/places.md).
+
+- **Game-free:** `make -C world places-test` (mutants PLACE_ANYONES, PLACE_MANY, PLACE_ON_ANOTHER); `make -C mod finder-test`.
+- **Live 2026-12-26, two copies:** one built a home with a tent, a container, a sign and somebody who lives there and let it stay; the enemies in the draft were left out. The other found it under **Homes**, went there and talked to that person; hid it and showed it again. Its maker opened it, put a second tent there and sent it again: the other had the new one. Taken down it was gone in both games.
+- **Not seen yet:** a home after days, many homes near each other, players on different PCs.
+
+<a id="porter-level"></a>
+### Porter level
+
+How it works: [porter-level.md](reference/features/porter-level.md).
+
+- **Game-free:** `make -C world jobs-test` (mutants CAREER_FALLS, CAREER_FORGETS, CAREER_TELLS_ALL); `make -C mod finder-test`.
+- **Live 2026-12-26, two copies:** the first card of **Porters** says level 1, Newcomer; six deliveries told to the server make it level 2, which is said once, and stands on the card and on the name tag the other player sees.
+- **Not seen yet:** the lists of others in a game (the test server knows no player keys).
+
 <a id="undisturbed"></a>
 ### Undisturbed: a camp that leaves whoever plays alone (`jobs`)
 

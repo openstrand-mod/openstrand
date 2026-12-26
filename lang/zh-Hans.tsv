@@ -639,6 +639,8 @@ In a line	排成一线
 As placed	按放置的位置
 Health	生命值
 How much it takes to bring it down.	要打倒它需要多少伤害。
+More with more players	人越多越多
+For each player after the first, so much more of it: a group gets larger, a boss tougher. A job with this can become a world event.	从第二名玩家起，每多一人就增加这么多：一群敌人会变多，头目会更耐打。用了它的任务可以成为世界活动。
 Damage	伤害
 How hard it hits.	一击有多重。
 Speed	速度
@@ -669,7 +671,7 @@ Sink	下沉
 Stay up	保持不沉
 Brings its own rain	自带降雨
 Off: the sky stays as it is.	关闭：天空保持原样。
-Comes after	出现时间
+Comes after	排在其后
 At once	立即
 So long after it is called: when someone is near, gets to its place, or has beaten those before it.	被召唤后经过这么久出现：有人靠近、到达它的位置，或打倒前面的敌人后。
 Waves	波次
@@ -1311,7 +1313,6 @@ Matches	比赛
 Deliveries and races	配送和竞速
 Fights	战斗
 Everything	全部
-Porters of the week	本周派送员
 {#1} across	宽{#1}
 {1}, {#2} wins	{1}，{#2}胜
 {1}, {#2} win	{1}，{#2}胜
@@ -1336,6 +1337,244 @@ Build a job of your own, from the air	从空中制作你自己的任务
 {#1} best run held	保持{#1}项最佳成绩
 {#1} best runs held	保持{#1}项最佳成绩
 Others played their jobs	别人玩了他们的任务
+Porters	派送员榜
+Lv {#1}	Lv {#1}
+Level {#1}	等级{#1}
+Porter level {#1}	派送员等级{#1}
+New title: {1}	新称号：{1}
+New medal	新奖章
+Make it the hub	设为集会点
+Make it the hub now	现在设为集会点
+The place where the people of your server meet: F11 offers the way there to everyone	你服务器玩家聚会的地方：所有人都能用 F11 前往
+In the place of "{1}", your hub until now	取代目前的集会点“{1}”
+Opens the list	打开列表
+What there is to play here, on that page, once they were heard out; with answers, by the first of them.	听他们说完后，在该页打开这里可玩的内容；若有回答，则由第一个回答打开。
+A place to meet	集会之地
+People who know what goes on here and show you the way to it, boards with the news, and lamps all night.	了解这里动态并为你指路的人、写着新消息的告示牌，以及彻夜不灭的灯。
+Let it stay as your home, or as the hub of your server.	可以留作你的家园，或作为你服务器的集会点。
+No event is planned	暂无计划的活动
+Porters of the week	本周派送员
+{#1} player here	这里有{#1}名玩家
+Welcome|[players here]	欢迎|[players here]
+New here?	第一次来？
+Welcome. This is where everybody meets.	欢迎。大家都在这里碰面。
+I know everything that goes on here.	这里发生的事我都知道。
+What can I play?	我能玩什么？
+I am just looking	我只是看看
+Looking for a fight?	想打一架？
+There is always somebody out there who needs a beating.	外面总有人欠揍。
+Show me	让我看看
+Not today	今天不了
+Got a free hand?	有空搭把手吗？
+More cargo than people to carry it, as always.	货总是比搬的人多。
+What is there to carry?	有什么要送的？
+My back hurts	我背疼
+One more hill.	再翻一座山。
+It is always one more hill.	永远都是再翻一座山。
+Somebody walked this way before me, and I walk where they walked.	有人在我之前走过这条路，我就沿着他的脚印走。
+You carry all that by yourself?	这些全是你一个人扛的？
+I count my steps.	我在数自己的步子。
+I always lose count at the river.	每次走到河边就数乱了。
+Somebody left a ladder where I needed one, and I never met them.	有人在我需要的地方留了一架梯子，可我从没见过那个人。
+Quiet today.	今天真安静。
+I do not trust it.	我信不过这种安静。
+If it starts to rain, do not wait for me.	要是下起雨来，别等我。
+I took a wrong turn once.	有一次我走错了路。
+Best view of my life.	却看到了这辈子最美的风景。
+They say it gets lonely out here after dark.	都说天黑以后这外面会很孤单。
+They are right.	说得没错。
+My back wants a rest, my cargo does not.	我的背想歇歇，货物可不答应。
+I have not met anybody since this morning.	从今早到现在，我一个人都没遇到。
+There is always a longer way round, and it is usually the better one.	总有一条更远的路，而且往往更好走。
+Hey there!	嘿，你好！
+Still on your feet?	还走得动吗？
+A face, at last!	总算见到人了！
+What is going on around here?	这附近有什么事？
+Take care	保重
+People on the way	路上的行人
+So many people walk near each player, on paths that players walked before. They greet, talk and know what goes on.	每位玩家附近会有这么多人走动，走的是玩家以前走过的路。他们会打招呼、聊天，也知道发生了什么。
+near each player	在每位玩家附近
+Sit down with me	坐下聊聊
+I like to know who is around.	我喜欢知道附近都有谁。
+Go and see them. Most of them like company.	去见见他们吧，大多数人都喜欢有伴。
+Who is here?	谁在这里？
+Have you seen their homes?	你见过他们的家吗？
+People have begun to build out there. For good.	人们开始在外面建造，永久的那种。
+You could too.	你也可以。
+Take me to one	带我去看看
+Another time	下次吧
+Later	以后再说
+MULE storm	米尔人风暴
+A tower, shelters, weapons for everyone, and MULEs from two sides, wave after wave.	一座塔、几处雨亭、人人有武器，米尔人从两面一波波涌来。
+The more of you, the more of them.	你们人越多，他们也越多。
+Night of the whale	巨鲸之夜
+Pitch dark, the dead all around, and something large swims above them.	一片漆黑，四周都是亡者，还有庞然大物在它们上方游动。
+It lasts longer the more of you there are.	你们人越多，它就越耐打。
+The titan's guard	巨像的卫队
+A titan, and soldiers who guard it.	一个巨像，以及守卫它的士兵。
+Bring everyone you know: both get stronger with each of you.	叫上你认识的所有人：每多一人，两者都会更强。
+{1} stands more than {#2} m from the start	{1}距离起点超过{#2}米
+There is nothing in it yet that can stay: buildings, scenery, signs or people	还没有可以留下的东西：建筑、布景、标牌或人物
+At most {#1} things in one place, this has {#2}	一个地点最多{#1}件，这里有{#2}件
+At most {#1} people in one place, this has {#2}	一个地点最多{#1}人，这里有{#2}人
+It could not stay: {1}	无法留下：{1}
+Too close to {1}: there have to be {#2} m between them	离{1}太近：两者之间需要{#2}米
+You have a home already: change it, or take it down first	你已有一个家园：请修改它，或先拆除
+Homes	家园
+Let it stay here	留在这里
+Let it stay	留下
+Put your home back	把家园放回去
+What you changed is seen by everyone from then on	此后所有人都能看到你的改动
+Your home, for everyone to see, also while you are away: buildings, scenery, signs and people	你的家园，你不在时所有人也能看到：建筑、布景、标牌和人物
+Your home, for everyone to see, also while you are away: buildings, scenery, signs and people. You name it first	你的家园，你不在时所有人也能看到：建筑、布景、标牌和人物。请先命名
+In the place of "{1}", your home until now	取代你目前的家园“{1}”
+Only on a server that keeps homes: the main server does	仅限保留家园的服务器：主服务器支持
+You have {#1} homes already, the most here: change one, or take it down first	你已有{#1}个家园，达到上限：请修改其中一个，或先拆除
+Nothing in it can stay	其中没有可以留下的东西
+It is gone for everyone.	对所有人都会消失。
+The draft you made it from is still on your PC, if you saved it.	如果你保存过草稿，它仍在你的电脑上。
+Fly over it and build on.	飞到上空继续建造。
+Save and share has the card that puts it into the world again.	“保存与分享”中有把它放回世界的卡片。
+Take it down	拆除
+Taking it down...	正在拆除……
+Hide it	隐藏
+Show it again	重新显示
+It stands there again, in your game.	它会重新出现在你的游戏中。
+It does not stand in your game any more.	它不再出现在你的游戏中。
+Others still see it.	其他人仍能看到。
+Hidden	已隐藏
+Where the people of this server meet.	本服务器玩家聚会的地方。
+Your home.	你的家园。
+It stays here for everyone, also while you are away.	你不在时，它也会为所有人留在这里。
+Somebody's home.	某人的家园。
+The home of {1}.	{1}的家园。
+Go back, under Right now, brings you here again.	“此刻”下的“返回”会带你回到这里。
+change it or take it down	修改或拆除
+hide it	隐藏
+Nobody has a home here yet.	这里还没有人安家。
+Build one in the Strandbox: Save and share, Let it stay here.	在 Strandbox 中建造：保存与分享，留在这里。
+{1} is not shown in your game any more.	{1}不再显示在你的游戏中。
+You see {1} again.	你又能看到{1}了。
+"{1}" stays here now, for everyone	“{1}”现在留在这里，所有人可见
+Your home: Save and share puts it into the world again	你的家园：“保存与分享”会把它放回世界
+It is gone.	已经没有了。
+{#1} things only work in a job and stay out of it	{#1}件只能用于任务，不会包含在内
+This server keeps no homes.	此服务器不保留家园。
+Every so many minutes the server announces a world event to sign up for, or invites everyone to one of its jobs or matches. It needs something to play for everyone.	每隔这么多分钟，服务器会公布一个可报名的世界活动，或邀请所有人参加它的某个任务或对战。需要开放所有人可玩的内容。
+Homes that stay	永久家园
+How many places each player may build in the Strandbox and leave in this world for good.	每位玩家可以在 Strandbox 中建造并永久留在这个世界的地点数量。
+for each player	每位玩家
+Your porter level stays for good, whatever save you play.	无论用哪个存档，派送员等级都会永久保留。
+Jobs, matches, deliveries, building, the way you walk and drive, and the likes of others all count.	任务、对战、配送、建造、步行和驾驶的路程，以及别人的点赞都算在内。
+Medals	奖章
+World event for everyone	面向所有人的世界活动
+{#1} signed up	{#1}人已报名
+Nobody has signed up yet	还没有人报名
+You are signed up	你已报名
+Sign up	报名
+Do not come	取消报名
+Press to sign up	按下即可报名
+The more of you come, the more there is to fight.	来的人越多，要打的敌人就越多。
+Shortly before it begins you are taken there.	开始前不久你会被带到那里。
+You are signed up and will be taken there	你已报名，届时会被带到那里
+You are not on the list any more.	你已不在名单上。
+{1} begins soon.	{1}即将开始。
+in {#1} min	{#1}分钟后
+in {#1}	{#1}后
+{1}: in {#2}	{1}：{#2}后
+All time	历史总榜
+{#1} more points to level {#2}.	再得{#1}分升到等级{#2}。
+Choose a side	选择阵营
+Bridges, MULEs or The Drowned: what you do counts for them, and earns you a rank that others see on your name.	布里吉斯、米尔人或溺亡者：你做的事都算在他们头上，还会让你获得别人能在你名字旁看到的头衔。
+Have a look	看一看
+Bridges	布里吉斯
+MULEs	米尔人
+The Drowned	溺亡者
+They carry what others need, and build the way there.	他们运送别人需要的东西，并铺好通往那里的路。
+They take what others carry, because they cannot stop.	他们抢走别人运送的东西，因为他们停不下来。
+They follow the tar, and what lives in it.	他们追随焦油，以及栖息其中的东西。
+Their own work: Deliveries, races, escorts and standing up to MULEs.	他们的本行：送货、竞速、护送，以及对抗米尔人。
+Their own work: Matches against others, raids and stolen cargo.	他们的本行：与他人对战、突袭和偷来的货物。
+Their own work: BTs, nights and everything that comes out of the tar.	他们的本行：BT、黑夜，以及从焦油里冒出来的一切。
+{#1} points this week	本周 {#1} 分
+You: {1}	你：{1}
+{#1} more points to {1}	距离{1}还差 {#1} 分
+The highest rank there is	最高头衔
+Your side	你的阵营
+Change sides	更换阵营
+leave this side	离开这个阵营
+Leave this side	离开这个阵营
+What you did for them stays yours.	你为他们做过的事仍然算你的。
+You can come back, or join another one.	你可以回来，也可以加入别的阵营。
+Leaving that side...	正在离开该阵营……
+You play for nobody now.	你现在不属于任何阵营。
+Joining: {1}	正在加入：{1}
+What you do from now on counts for them.	从现在起，你做的事都算在他们头上。
+You can change sides in {#1} hours.	{#1} 小时后可以更换阵营。
+You can change sides in {#1} hour.	{#1} 小时后可以更换阵营。
+You can change sides in {#1} days.	{#1} 天后可以更换阵营。
+A job done: 10 points, a match won: 15, a world event: 40.	完成任务 10 分，赢得对战 15 分，世界事件 40 分。
+Their own work counts twice.	他们的本行计双倍。
+This one is only for {1}.	这个仅限{1}。
+This one opens after {1}.	这个在{1}之后开放。
+With somebody who has it open you can play it now.	和已经开放它的人一起，现在就能玩。
+For {1}	面向{1}
+Comes next	接下来
+Next: {1}	下一个：{1}
+The story goes on	故事还在继续
+Open now: {1}	现已开放：{1}
+Bridges: {1}	布里吉斯：{1}
+MULEs: {1}	米尔人：{1}
+The Drowned: {1}	溺亡者：{1}
+No sides here	这里没有阵营
+Recruit	新兵
+Carrier	搬运者
+Pathfinder	开路者
+Line keeper	守线人
+Captain	队长
+Pillar of the network	网络支柱
+Stray	流浪者
+Lookout	哨兵
+Raider	掠夺者
+Ringleader	头目
+Camp boss	营地老大
+King of the road	公路之王
+Listener	倾听者
+Wader	涉水者
+Tar walker	焦油行者
+Caller	呼唤者
+Voice of the deep	深渊之声
+Tide bringer	引潮者
+Who it is for	面向谁
+Everyone	所有人
+Everyone, or only those who play for one side: Bridges, MULEs or The Drowned.	所有人，或仅限一个阵营：布里吉斯、米尔人或溺亡者。
+Only they can start it.	只有他们能开始。
+Others can come along with them.	其他人可以跟着他们一起来。
+Another job	另一个任务
+One of the jobs you published here.	你在这里发布过的一个任务。
+This one opens for whoever finished it: that is how a quest line is made.	完成它的人就能开放这个：任务线就是这样做出来的。
+It opens for whoever finished that one, and is offered to them next.	完成那个任务的人可以开放它，并会被推荐为下一个。
+Newcomer	新人
+Runner	跑腿员
+Courier	信使
+Trusted porter	可靠的派送员
+Seasoned porter	老练的派送员
+Veteran porter	资深派送员
+Master porter	派送大师
+Great deliverer	伟大的配送者
+Legend	传奇
+bronze	铜
+silver	银
+gold	金
+Job runner	任务达人
+Match winner	对战赢家
+Deliverer	配送者
+On foot	徒步
+Builder	建造者
+Job maker	任务制作者
+Well liked	深受喜爱
+MULE breaker	米尔人克星
+Event regular	活动常客
 You	你
 A player	一名玩家
 Find a job	找个任务
@@ -1598,7 +1837,7 @@ Fire	发射
 Climb out	爬出
 Throw yourself out	跳出
 Changes its shape	变换形态
-On the road	公路形态
+On the road	驾驶
 Giant wheels	巨轮
 On air	气垫形态
 Booster	加速器
@@ -2158,10 +2397,47 @@ Send this to your friends. They choose Join a friend and paste it.	把这个发�
 No invite yet? Your friend gets one when they choose Host a game.	还没有邀请？你的好友选择“主持游戏”时就会得到一份。
 
 # ==== Launcher: play online page
-Your own story and your own save, in a world you share with everyone here. In the game, press F11 to find something to play: matches, deliveries and fights that other players made.	你自己的剧情和你自己的存档，在与这里所有人共享的世界中。在游戏中按F11找点东西来玩：其他玩家制作的比赛、送货和战斗。
 You opened a link to a job. Your game starts on the main server, and the job is waiting for you there.	你打开了一个任务链接。你的游戏会在主服务器上启动，任务正在那里等你。
 Looking at the main server...	正在查看主服务器...
 You have no co-op save yet, so the game would start a new story, and jobs are out in the open world. Copy a save you have first: Saves, Copy my saves into co-op.	你还没有合作存档，所以游戏会开始新的剧情，而任务在开放世界里。请先复制你已有的存档：存档，复制我的存档到合作。
+A world you share with everyone here. In the game, F11 always finds something to do: matches, deliveries and fights that other players made, and who is around.	你与这里所有人共享的世界。在游戏中按F11，随时能找到可做的事：其他玩家制作的对战、配送和战斗，以及谁在附近。
+Which save do you play with?	你用哪个存档游玩？
+Ready-made: everything unlocked	现成存档：全部解锁
+My own save	我自己的存档
+The whole map and all the gear from the first minute. It gives away how the story ends.	从第一分钟起就有整张地图和全部装备。会透露故事结局。
+Your points, your jobs and what you build for others are kept by the server. Your place and your gear stay in the save you choose, and your ordinary save is never changed.	你的积分、任务和为他人建造的东西由服务器保存。你的位置和装备留在所选的存档里，你平时的存档绝不会被改动。
+What are you here for?	你想来做什么？
+Jobs and matches	任务与对战
+Deliver in peace	安静送货
+Meet people	认识别人
+F11 shows what is being played now, and you are asked along when somebody starts something.	F11显示现在正在玩的内容，有人开始时会邀请你。
+Others are around and their roads and ladders help you. F11 opens on deliveries, and nobody asks you along.	周围有其他人，他们的道路和梯子会帮到你。F11打开配送列表，没有人会邀请你。
+F11 opens on who is here. Go to them, talk, ride along, play a part in a job somebody made.	F11打开在场的人。去找他们，聊天，一起搭车，在别人制作的任务中扮演角色。
+F6 flies you over the world: place anything, try it, and everyone here can play it.	F6让你飞越世界：放置任何东西，试玩，这里的所有人都能玩。
+{1}. You go on where you left it.	{1}。从你上次停下的地方继续。
+A copy of your ordinary save: your progress and your gear. Your ordinary save is not changed.	你平时存档的副本：你的进度和装备。平时的存档不会被改动。
+You have no save on this PC yet, so the game starts a new story.	这台电脑上还没有存档，所以游戏会开始新的故事。
+Getting the ready-made save	正在获取现成存档
+Getting the ready-made save (2 MB). This happens only once.	正在获取现成存档（2 MB）。只需一次。
+No save yet	还没有存档
+You have no save on this PC yet, so the game starts a new story. The first hours of it are played inside, alone, before you reach the others.	这台电脑上还没有存档，所以游戏会开始新的故事。最初几个小时要独自游玩，之后才能遇到其他人。
+Start a new story? With No you can choose the ready-made save instead.	要开始新的故事吗？选择“否”可以改选现成存档。
+Not started: you cancelled before the save was there.	未启动：你在存档到达前取消了。
+You play the ready-made save. Your own story is active again when you stop.	你在使用现成存档游玩。停止后会恢复你自己的故事。
+Not started. Choose the ready-made save to be in the open world at once.	未启动。选择现成存档即可立刻进入开放世界。
+You play a copy of your ordinary save. The ordinary one is not changed.	你在使用平时存档的副本游玩。原存档不会被改动。
+The ready-made save could not be downloaded: no connection to github.com. Try again, or choose your own save.	无法下载现成存档：连接不到github.com。请重试，或选择你自己的存档。
+The ready-made save could not be downloaded (github.com answered {1}). Try again later, or choose your own save.	无法下载现成存档（github.com返回{1}）。请稍后重试，或选择你自己的存档。
+The ready-made save arrived damaged and was not used. Try again.	现成存档到达时已损坏，未使用。请重试。
+Online: everything unlocked	在线：全部解锁
+Find a delivery	找一项配送
+See who is here	看看谁在这里
+Online you play a finished save: the whole map is open and you have all the gear. It gives away how the story ends. It is fetched once (2 MB) and kept apart from your own story, which is active again when you stop.	在线时你使用已通关的存档：整张地图开放，拥有全部装备。会透露故事结局。只需获取一次（2 MB），并与你自己的故事分开保存；停止后会恢复你自己的故事。
+Online you go on with your own co-op story. Without one your ordinary save is copied first; the ordinary one is not changed.	在线时继续你自己的合作故事。如果没有，会先复制你平时的存档；原存档不会被改动。
+F11 opens on what is being played now, else on everything there is. You are asked along when somebody starts something.	F11打开正在进行的内容，否则显示全部。有人开始时会邀请你。
+F11 opens on the deliveries. Nobody asks you along; what others want to play still stands under Right now.	F11打开配送列表。没有人会邀请你；别人想玩的内容仍显示在“此刻”下。
+F11 opens on who is here, and takes you to them.	F11打开在场的人，并带你到他们身边。
+The first thing the game shows you is the key that opens Strandbox, where you build jobs of your own.	游戏首先告诉你打开Strandbox的按键，你可以在那里制作自己的任务。
 
 # ==== Launcher: voice (buttons on the playing page)
 Unmute	取消静音
@@ -4492,7 +4768,6 @@ Job boards and ranks	任务榜和排名
 Whether job boards and ranks are shown.	是否显示任务榜和排名。
 hidden; runs are kept for their players	隐藏；成绩仍为玩家保留
 Events the server starts	服务器发起的活动
-Every so many minutes the server invites everyone to one of its jobs or matches, when at least two players are here and nobody else asks. It needs something to play for everyone.	每隔若干分钟，在至少有两名玩家在线且没人发起其他活动时，服务器会邀请所有人参加它的一个任务或比赛。需要有让所有人都能玩的内容。
 Something to play for everyone	人人可玩的内容
 Whether everyone who joins gets the job finder, jobs and, when they may publish, the Strandbox, without a setting of their own.	所有加入的人是否无需自己设置就能用任务查找、任务，以及在可发布时使用Strandbox。
 only who turned it on	只有自己开启的人

@@ -26,6 +26,7 @@
 #include "advice.h"
 #include "owner_rules.h"
 #include "playflow.h"
+#include "onlinesave.h"
 #include "finishflow.h"
 #include "whatsnew.h"
 #include "settings.h"
@@ -82,7 +83,7 @@ std::string styleNote;                    // what came of it, for the status lin
 bool &showAll=saved.showAll;   // Show every setting: every setting of the Group settings page and the few of Settings most players do not need (one switch, a box on each page)
 // Playthroughs (playthroughs.h, playflow.h, ../docs/reference/launcher.md "Playthroughs on the Play page"): one save set per
 // story, exactly one active. The store is opened before anything reads or changes a save, and it recovers what a crash left half done.
-namespace pf=launcher::playflow;namespace pt=launcher::playthroughs;
+namespace pf=launcher::playflow;namespace on=launcher::onlinesave;namespace pt=launcher::playthroughs;
 namespace ff=launcher::finishflow;namespace cc=launcher::crashcard;
 ff::Session finishContext;std::string finishHostPlaythrough,finishNote;ff::Taken finishTaken;int finishEpoch=0;
 void prepareFinishContext(Session&,const strand::Policy&,bool publisher);
@@ -94,7 +95,7 @@ std::string uiPreview;     // --ui-preview NAME (see preview())
 std::string linkLine;       // what the game says of its link to the server: a refusal in words, or the checklist after 60 s (core/netstats.h)
 std::string playLine;       // "Playing: <name> - <place>, 0:27:51" on the Play page
 void afterSavesChanged();
-void requireStart();
+void requireStart();on::Pick onlinePick();
 bool &buildReceived=saved.buildReceived,&quickChat=saved.quickChat,&publishJobs=saved.publishJobs,pasteGroup=false,initializing=true;
 HWND ringControl=nullptr;   // the control the pad last moved to: the windows frame it (padnav_win.h drawRing)
 unsigned& port=saved.port;
@@ -159,7 +160,7 @@ const std::pair<int,const char*> ExtraControls[]={{GroupPullFree,"group_pull_fre
       {SkipBtCamera,"skip_bt_camera"},{SkipResults,"skip_results"},{SkipLoadingWait,"skip_loading_wait"},{SkipKnownScenes,"skip_known_scenes"},{SkipAllScenes,"skip_all_scenes"},{FewCargoLabels,"few_cargo_labels"},{NoCargoLabels,"no_cargo_labels"}};
 // The comfort switches on the normal game's step: the same choices as under Group settings, I have played this before.
 const std::pair<int,int> NormalControls[]={{NormalBtCamera,SkipBtCamera},{NormalResults,SkipResults},{NormalLoading,SkipLoadingWait},{NormalKnown,SkipKnownScenes},{NormalAll,SkipAllScenes},{NormalFew,FewCargoLabels},{NormalNone,NoCargoLabels}};
-enum {Band=800,HelpLine,ScrollBar,HelpBack,HSaves=810,HTests,HMake,HRun,HRuns,HJobs,HJobImport,HGame,HGroup,HVoice,HLinks,HAbout,HUpdates,HHelp,HStory,HTogether,HOthers,HCutscenes,HMine,HInvite,StepBack=2000,StepTitle,NameFx,HostStyle,HostStyleChange,HostPort,HostShareLine,MainWhat,MainNowLine,PubOther,GameServiceBox,SubGame,SubGroup,SubChallenges,SubJobs,SubAbout};
+enum {Band=800,HelpLine,ScrollBar,HelpBack,HSaves=810,HTests,HMake,HRun,HRuns,HJobs,HJobImport,HGame,HGroup,HVoice,HLinks,HAbout,HUpdates,HHelp,HStory,HTogether,HOthers,HCutscenes,HMine,HInvite,StepBack=2000,StepTitle,NameFx,HostStyle,HostStyleChange,HostPort,HostShareLine,MainWhat,MainNowLine,PubOther,HOnlineSave,OnlineReady,OnlineOwn,OnlineSaveNote,HOnlineWay,WayMatches,WayDeliver,WayPeople,WayBuild,GameServiceBox,SubGame,SubGroup,SubChallenges,SubJobs,SubAbout};
 const std::pair<int,int> SubPages[]={{SubGame,PageSettings},{SubGroup,PageGroup},{SubAbout,PageAbout},{SubChallenges,PageChallenges},{SubJobs,PageJobs}};
 constexpr int SubRow=58;   // the height of the row of tiles above the pages of one tab
 int scrollY[Pages]={},contentBottom=0,viewportH=0,contentTop=0,logicalW=0,logicalH=0,maxScroll=0;
@@ -533,7 +534,7 @@ void shareBeforeStart(const Session& s){
 }
 uint32_t groupKey(){if(!groupSecret){groupSecret=random32();writeSettings();}return groupSecret;}
 // Whether the save this start loads is another player's: the active playthrough still holds the host's save as taken (playthroughs.h stillHostCopy).
-std::string hostGenerationOf(const saves::Account& account){try{return store&&store->ok()&&account.known()?store->hostGeneration(store->active(),account):std::string();}catch(const std::exception& e){launcher::logSwallow("reading the host save's id",e);return {};}}
+std::string hostGenerationOf(const saves::Account& account){try{return store&&store->ok()&&account.known()&&!on::isReady(*store)?store->hostGeneration(store->active(),account):std::string();}catch(const std::exception& e){launcher::logSwallow("reading the host save's id",e);return {};}}
 bool loadsHostSave(const saves::Account& account){try{return store&&store->ok()&&account.known()&&store->stillHostCopy(store->active(),account);}catch(const std::exception& e){launcher::logSwallow("reading whether the save is the host's",e);return false;}}
 // The launcher's language: the player's choice, else the one of Windows; a translator's own table beside the data counts more (../common/tongue.h).
 void useLanguage(){
@@ -542,7 +543,7 @@ void useLanguage(){
     if(code.empty()){wchar_t name[LOCALE_NAME_MAX_LENGTH]={};if(GetUserDefaultLocaleName(name,LOCALE_NAME_MAX_LENGTH)>0)code=common::tongue::closest(utf8(name));}
     std::string own;try{std::ifstream f(std::filesystem::path(settingsFile).parent_path()/"lang.tsv",std::ios::binary);if(f)own.assign(std::istreambuf_iterator<char>(f),{});if(own.size()>2*1024*1024)own.clear();}catch(const std::exception& e){launcher::logSwallow("lang.tsv",e);}
     if(!common::tongue::use(code,own)){saved.language.clear();common::tongue::use("en",own);}}
-Session chosenSession(){Session s;s.language=saved.language;s.gameService=saved.gameService;auto me=gameAccount();s.account=steamAccount();s.noSteam=saveStore()!=saves::Store::Steam;s.lookFromOther=loadsHostSave(me);s.hostGeneration=hostGenerationOf(me);s.name=utf8(player);s.port=port;s.playerId=playerNumber;s.policy=groupPolicy;s.buildReceived=buildReceived;s.quickChat=quickChat;s.othersDrawn=othersDrawn;s.route=challenge;s.publishJobs=publishJobs;s.choices=groupChoices;jobs::use(s,jobs::remembered(readIni()));return s;}
+Session chosenSession(){Session s;s.playAs=on::Ways[on::wayOf(saved.playAs)].key;s.language=saved.language;s.gameService=saved.gameService;auto me=gameAccount();s.account=steamAccount();s.noSteam=saveStore()!=saves::Store::Steam;s.lookFromOther=loadsHostSave(me);s.hostGeneration=hostGenerationOf(me);s.name=utf8(player);s.port=port;s.playerId=playerNumber;s.policy=groupPolicy;s.buildReceived=buildReceived;s.quickChat=quickChat;s.othersDrawn=othersDrawn;s.route=challenge;s.publishJobs=publishJobs;s.choices=groupChoices;jobs::use(s,jobs::remembered(readIni()));return s;}
 void render();
 // ---- A group server's rules (strand.h): the join screen and "My strand on this server", each a window of its own
 // over the launcher, which is disabled while one is open. Built without being seen on a screen (README).
@@ -640,6 +641,7 @@ bool agreeToServer(Session& s,strand::Policy* rulesOut=nullptr,bool mainServer=f
     if(me.known&&!me.offerOld.empty())chosen.offerOld=me.offerOld;
     // On the main server the rules and the two choices are shown the first time; they stay under My strand on this server.
     if(!(mainServer&&me.known&&!me.offerBuilds.empty())&&!choicesScreen(rules,mine,chosen,L"Join with these choices"))return false;
+    if(mainServer&&onlinePick()==on::Pick::Ready)chosen.offerOld="no";   // what stands in the ready-made save is nobody's here
     auto j=strand::join(t,send,readIniForChange(),chosen);atomicWrite(settingsFile,j.ini);
     if(!j.start)throw std::runtime_error(j.message);
     strand::usePolicy(s,j.policy);              // test mode, when the rules he has just seen say so
@@ -1138,6 +1140,12 @@ void afterSavesChanged(){
     refreshPlayLine();
 }
 // The game must not start while the store is blocked or a switch failed (a plain sentence says why).
+// The save for Play online (onlinesave.h): the ready-made one is only borrowed. The player's own story again, when there is something to give back.
+void ownStoryAgain(){
+    if(!store||!store->ok()||store->busy())return;
+    try{if(on::giveBack(*store)){diagnostic.Line("online save: the player's own story is active again");afterSavesChanged();}}
+    catch(const std::exception& e){diagnostic.Line(std::string("online save: not given back: ")+e.what());}}
+on::Pick onlinePick(){return on::pick(saved.onlineSave,store&&store->ok()&&!on::isReady(*store)&&ownSave().has_value());}
 void requireStart(){if(auto why=store?pf::startBlocker(*store):std::string("Your playthroughs are not loaded yet.");!why.empty())throw std::runtime_error(why);}
 void flatBar(HWND bar){
     if(auto lib=LoadLibraryW(L"uxtheme.dll")){auto f=reinterpret_cast<HRESULT(WINAPI*)(HWND,LPCWSTR,LPCWSTR)>(reinterpret_cast<void*>(GetProcAddress(lib,"SetWindowTheme")));if(f)f(bar,L"",L"");}
@@ -1218,8 +1226,46 @@ bool settleSave(bool service,std::string& said){
     if(newest)saves::importOrdinary(from,coopGame(id)/id.folder(),options.data/"backups"/("before-import-"+std::to_string(std::time(nullptr))));
     afterSavesChanged();said="You play a copy of your ordinary save, kept for the game's own online service.";return true;
 }
+// The file of the ready-made save: beside the launcher, or from the release, in a small window that can be left.
+bool fetchReady(std::string& bytes,std::string& why){
+    enum {Info=841,Cancel};
+    on::Got got;update::Job job;const std::vector<fs::path> places{executable.parent_path(),options.data/"online-save"};
+    job.start([&]{got=on::get(places,update::winhttpFetch);});
+    for(int i=0;i<15&&!job.finished();++i)Sleep(20);   // a copy that is here already: no window
+    bool left=false;
+    if(!job.finished()){
+        Popup pop;pop.command=[&](int id){if(id==Cancel){left=true;pop.done=true;}};pop.tick=[&]{if(job.finished())pop.done=true;};
+        runPopup(pop,L"Getting the ready-made save",640,190,[&](HWND h){
+            popupControl(h,Info,L"STATIC",L"Getting the ready-made save (2 MB). This happens only once.",SS_LEFT,20,20,584,60);
+            popupControl(h,Cancel,L"BUTTON",L"Cancel",BS_DEFPUSHBUTTON,404,100,200,38);});
+        if(!job.finished()){left=true;update::stopFetching=true;while(!job.finished())Sleep(30);update::stopFetching=false;}}
+    job.collect();
+    if(left){why="Not started: you cancelled before the save was there.";return false;}
+    if(got.bytes.empty()){why=got.why;return false;}
+    bytes=std::move(got.bytes);return true;}
+// Play online: the save that was chosen, made or switched to. false: the game is not started, `said` tells why.
+bool settleOnline(std::string& said){
+    const auto pick=onlinePick();if(saved.onlineSave.empty()){saved.onlineSave=on::text(pick);saveSettings();}   // from now on it is his choice, whatever other saves he makes
+    if(pick==on::Pick::Ready){
+        const auto p=on::ready(*store);if(p.what==on::Plan::Stay)return true;
+        if(p.what==on::Plan::Switch)on::borrow(*store,p.id);
+        else{const auto id=gameAccount();if(!id.known())throw std::runtime_error(noAccount());
+            std::string bytes;if(!fetchReady(bytes,said))return false;
+            on::make(*store,id,bytes);}
+        afterSavesChanged();said="You play the ready-made save. Your own story is active again when you stop.";return true;}
+    ownStoryAgain();
+    if(ownSave())return true;
+    const auto id=gameAccount();if(!id.known())throw std::runtime_error(noAccount());
+    const auto from=ordinaryGame(id)/id.folder();
+    if(!saves::newest(from)){
+        if(say(window,L"You have no save on this PC yet, so the game starts a new story. The first hours of it are played inside, alone, before you reach the others.\n\nStart a new story? With No you can choose the ready-made save instead.",L"No save yet",MB_YESNO|MB_ICONQUESTION)==IDYES)return true;
+        said="Not started. Choose the ready-made save to be in the open world at once.";return false;}
+    saves::importOrdinary(from,coopGame(id)/id.folder(),options.data/"backups"/("before-import-"+std::to_string(std::time(nullptr))));
+    afterSavesChanged();said="You play a copy of your ordinary save. The ordinary one is not changed.";return true;}
 bool joinStory(const Session& s,const strand::Policy& rules,std::string& said){
     requireStart();
+    if(s.mainServer)return settleSave(false,said)&&settleOnline(said);   // it keeps nobody's story: everyone brings the save he chose
+    ownStoryAgain();
     if(s.gameService&&!s.mainServer&&!s.noSteam&&rules.value("open_play")!="on"){   // on the game's own online service everyone plays their own save: the host's is not taken
         return settleSave(true,said);}
     if(!settleSave(false,said))return false;
@@ -1476,7 +1522,7 @@ void watchGame(){
         normalSeen=said;diagnostic.Line("normal game: "+said);
         normalSaid=said.rfind("on: ",0)==0?"The normal game, with your own saves. On: "+said.substr(4)+".":"The normal game runs, but without the switches: "+(said.rfind("off: ",0)==0?said.substr(5):said)+".";playStatus=normalSaid;render();}
     if(!up&&gameWasUp){
-        normalRuns=false;gameWasUp=false;afterSavesChanged();crashCheck();
+        normalRuns=false;gameWasUp=false;afterSavesChanged();ownStoryAgain();crashCheck();
         if(share.active){share.exiting=true;share.exitDone=false;share.rounds=0;share.next=0;}
         lastState.clear();
     }
@@ -1575,7 +1621,7 @@ void playthroughsView(){
 }
 const char* startedWords(){return xboxCopy()?"Xbox app launch requested":options.direct?"the test copy was started directly":epicCopy()?"Epic Games launch requested":"Steam launch requested";}   // a lab copy (--dev-direct) never goes through Steam
 void startGroup(){
-    requireStart();
+    requireStart();ownStoryAgain();
     std::string settled;if(!settleSave(saved.gameService&&saveStore()==saves::Store::Steam,settled)){playStatus=settled;return;}
     Session s=chosenSession();s.group=Group::Host;s.secret=groupKey();s.ownerKey=world::identity::hex(keys.pub);options.game=gameFolder;
     launchGame(options,s,[&](Session& prepared){hostIdentity(prepared);if(!options.prepareOnly)shareBeforeStart(prepared);s=prepared;});
@@ -1965,6 +2011,18 @@ const std::array<int,5> ModeCards{Host,Join,Solo,PubChoice,Normal};   // by choi
 void goHome(){atHome=true;if(!openJobName.empty()){openJobId.clear();openJobName.clear();}   // the job of the day was chosen here, and left again
     scrollY[PagePlay]=0;if(!gameWasUp)playStatus.clear();}
 void goStep(int mode){if(!gameWasUp&&(atHome||mode!=choice))playStatus.clear();choice=mode;atHome=false;scrollY[PagePlay]=0;}   // what was said about the last start is not said about this one
+const std::array<int,4> WayCards{WayMatches,WayDeliver,WayPeople,WayBuild};   // as on::Ways
+// The player's own save as the card names it: his co-op story, else a copy of his ordinary save, else a new story.
+std::string ownLine(){
+    try{
+        if(store&&store->ok()){
+            const auto b=on::back(*store);const auto id=b.what==on::Plan::Switch?b.id:store->active();
+            if(b.what!=on::Plan::Make&&store->hasProgress(id)){const auto p=store->get(id);const auto s=store->progress(id);const auto t=pf::playTime(s.playSeconds);
+                return (p?p->name:std::string("Your co-op story"))+(s.place.empty()?"":", "+s.place)+(t.empty()?"":", "+t)+". You go on where you left it.";}}
+        const auto a=gameAccount();
+        if(a.known()&&saves::newest(ordinaryGame(a)/a.folder()))return "A copy of your ordinary save: your progress and your gear. Your ordinary save is not changed.";
+    }catch(const std::exception& e){launcher::logSwallow("reading the own save for Play online",e);}
+    return "You have no save on this PC yet, so the game starts a new story.";}
 void layoutPlay(int W){
     bool strandShown=haveStrand,ownerShown=strandShown&&owner::available(strandSession,keys),voiceShown=voiceWorker.running();
     const bool host=!atHome&&choice==0,join=!atHome&&choice==1,solo=!atHome&&choice==2,pub=!atHome&&choice==3,normal=!atHome&&choice==4;
@@ -2024,11 +2082,21 @@ void layoutPlay(int W){
         for(auto& [id,same]:NormalControls){SendMessageW(child(id),BM_SETCHECK,SendMessageW(child(same),BM_GETCHECK,0,0),0);const int oh=optionH(id,W);at(id,X0,y,W,oh);y+=oh+6;}
         y+=6;line(NormalNote,8);}
     if(pub){   // the main server first; other servers' lists only when asked for
-        set(MainWhat,wtext(openJobId.empty()?"Your own story and your own save, in a world you share with everyone here. In the game, press F11 to find something to play: matches, deliveries and fights that other players made."
+        set(MainWhat,wtext(openJobId.empty()?"A world you share with everyone here. In the game, F11 always finds something to do: matches, deliveries and fights that other players made, and who is around."
             :openJobName.empty()?"You opened a link to a job. Your game starts on the main server, and the job is waiting for you there.":"The job of the day: "+openJobName+". Your game starts on the main server, and the job is waiting for you there."));line(MainWhat,10);
         set(MainNowLine,wtext(mainJob.busy()&&!mainSeen?std::string("Looking at the main server..."):mainSeen?pl::mainLine(mainNow):std::string()));
         ui::tone(child(MainNowLine),mainSeen&&!mainNow.why.empty()?th::Tone::Warn:th::Tone::Good);line(MainNowLine,12);
-        if(!ownSave()){set(253,L"You have no co-op save yet, so the game would start a new story, and jobs are out in the open world. Copy a save you have first: Saves, Copy my saves into co-op.");ui::tone(child(253),th::Tone::Warn);line(253,12);}
+        if(otherServers){if(!ownSave()){set(253,L"You have no co-op save yet, so the game would start a new story, and jobs are out in the open world. Copy a save you have first: Saves, Copy my saves into co-op.");ui::tone(child(253),th::Tone::Warn);line(253,12);}}
+        else{
+            const int half=(W-14)/2;const auto pick=onlinePick();
+            at(HOnlineSave,X0,y,W,26);y+=34;
+            SendMessageW(child(OnlineReady),BM_SETCHECK,pick==on::Pick::Ready?BST_CHECKED:BST_UNCHECKED,0);SendMessageW(child(OnlineOwn),BM_SETCHECK,pick==on::Pick::Own?BST_CHECKED:BST_UNCHECKED,0);
+            ui::card(child(OnlineReady),0,L"The whole map and all the gear from the first minute. It gives away how the story ends.",pick==on::Pick::Ready?L"":L"Recommended");
+            ui::card(child(OnlineOwn),0,wtext(ownLine()));
+            at(OnlineReady,X0,y,half,86);at(OnlineOwn,X0+half+14,y,half,86);y+=86+10;line(OnlineSaveNote,16);
+            at(HOnlineWay,X0,y,W,26);y+=34;const size_t way=on::wayOf(saved.playAs);
+            for(size_t i=0;i<WayCards.size();++i){SendMessageW(child(WayCards[i]),BM_SETCHECK,i==way?BST_CHECKED:BST_UNCHECKED,0);ui::card(child(WayCards[i]),0,wtext(on::Ways[i].text));at(WayCards[i],X0+int(i%2)*(half+14),y+int(i/2)*(86+12),half,86);}
+            y+=2*(86+12)+2;}
         SendMessageW(child(PubOther),BM_SETCHECK,otherServers?BST_CHECKED:BST_UNCHECKED,0);int oh=optionH(PubOther,W);at(PubOther,X0,y,W,oh);y+=oh+10;}
     if(pub&&otherServers){
         line(PubLabel,4);at(PubAddr,X0,y,W-120,th::sizes.field);at(PubRefresh,X0+W-110,y,110,th::sizes.field);y+=th::sizes.field+8;
@@ -2378,7 +2446,7 @@ void primary(){
     if(choice==0)startGroup();
     else if(choice==3)joinPublic();
     else if(choice==4)startNormal();
-    else if(choice==2){requireStart();auto s=chosenSession();s.secret=random32();options.game=gameFolder;launchGame(options,s);watchStart();playStatus=options.prepareOnly?"Configuration prepared; no game started.":std::string(storeName())+" launch requested using separate co-op saves.";}
+    else if(choice==2){requireStart();ownStoryAgain();auto s=chosenSession();s.secret=random32();options.game=gameFolder;launchGame(options,s);watchStart();playStatus=options.prepareOnly?"Configuration prepared; no game started.":std::string(storeName())+" launch requested using separate co-op saves.";}
     else {
         auto paste=utf8(text(child(Paste)));
         if(auto job=pl::jobLink(paste);!job.empty()){openJobId=job;openJobName.clear();set(Paste,L"");goStep(3);render();return;}   // a job of the main server
@@ -2794,6 +2862,8 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                     else{saved.gameService=on;if(on)saved.serviceTold=true;saveSettings();}render();}
                 for(auto& [sub,page]:SubPages)if(id==sub&&page!=selectedTab){switchTab(page);focusOn(child(id));}
                 if(id==HostShared||id==HostOwn){hostSet.story=id==HostShared?pf::Story::Shared:pf::Story::Own;saveSettings();render();}
+                if(id==OnlineReady||id==OnlineOwn){saved.onlineSave=on::text(id==OnlineReady?on::Pick::Ready:on::Pick::Own);saveSettings();render();}
+                for(size_t i=0;i<WayCards.size();++i)if(id==WayCards[i]){saved.playAs=on::Ways[i].key;saveSettings();render();}
                 if(id==PlayChange)playthroughsView();
                 if(id==CrashDismiss)acknowledgeCrash();
                 if(id==CrashSend){EnableWindow(child(CrashSend),FALSE);try{auto file=saveDiagnosticsZip();acknowledgeCrash();
@@ -2880,7 +2950,11 @@ void buildControls(){
     label(0,NormalWhat,L"The game as it is: your own saves and the game's own online service. Nothing of co-op is in it. OpenStrand adds only what you turn on here. These are the same switches as in Settings, Group settings, I have played this before.");
     label(0,NormalNote,L"A start from Steam, Epic or the Xbox app itself has none of them.");
     control(0,NormalBtCamera,L"BUTTON",L"No camera swing at BTs",BS_AUTOCHECKBOX);control(0,NormalResults,L"BUTTON",L"Pages after a delivery go by themselves",BS_AUTOCHECKBOX);control(0,NormalLoading,L"BUTTON",L"Loading screens close by themselves",BS_AUTOCHECKBOX);control(0,NormalKnown,L"BUTTON",L"Skip scenes the game repeats",BS_AUTOCHECKBOX);control(0,NormalAll,L"BUTTON",L"Skip every cutscene",BS_AUTOCHECKBOX);control(0,NormalFew,L"BUTTON",L"Fewer labels on loaded cargo",BS_AUTOCHECKBOX);control(0,NormalNone,L"BUTTON",L"No labels on loaded cargo",BS_AUTOCHECKBOX);
-    label(0,MainWhat,L"");label(0,MainNowLine,L"");control(0,PubOther,L"BUTTON",L"Choose another server from a list",BS_AUTOCHECKBOX);
+    label(0,MainWhat,L"");label(0,MainNowLine,L"");heading(0,HOnlineSave,L"Which save do you play with?");control(0,OnlineReady,L"BUTTON",L"Ready-made: everything unlocked",BS_AUTORADIOBUTTON|WS_GROUP);control(0,OnlineOwn,L"BUTTON",L"My own save",BS_AUTORADIOBUTTON);
+    label(0,OnlineSaveNote,L"Your points, your jobs and what you build for others are kept by the server. Your place and your gear stay in the save you choose, and your ordinary save is never changed.");
+    heading(0,HOnlineWay,L"What are you here for?");auto way=[&](size_t i){return wtext(on::Ways[i].title);};
+    control(0,WayMatches,L"BUTTON",way(0).c_str(),BS_AUTORADIOBUTTON|WS_GROUP);control(0,WayDeliver,L"BUTTON",way(1).c_str(),BS_AUTORADIOBUTTON);control(0,WayPeople,L"BUTTON",way(2).c_str(),BS_AUTORADIOBUTTON);control(0,WayBuild,L"BUTTON",way(3).c_str(),BS_AUTORADIOBUTTON);
+    control(0,PubOther,L"BUTTON",L"Choose another server from a list",BS_AUTOCHECKBOX);
     control(0,StepBack,L"BUTTON",L"\u2039  Back");label(0,StepTitle,L"");label(0,NameFx,L"");label(0,HostStyle,L"");control(0,HostStyleChange,L"BUTTON",L"Change...");label(0,HostShareLine,L"");heading(0,HInvite,L"Invite your friends");
     control(0,HostPort,L"BUTTON",L"My friends are not at my home: open my router's port while I host",BS_AUTOCHECKBOX);
     control(0,GameServiceBox,L"BUTTON",L"Stay on the game's own online service while we play",BS_AUTOCHECKBOX);
@@ -3059,8 +3133,8 @@ void buildControls(){
     ui::kind(child(CoopRules),ui::Kind::Heading);headingIds.push_back(CoopRules);
     for(int id:std::initializer_list<int>{202,203,210,211,212,213,220,222,224,230,240,242,243,244,251,JInfo,JQueued,JNote,PubNote,UpdateNote})dim(id);
     for(int id:std::initializer_list<int>{StyleStory,StyleTogether,StyleOwn})ui::role(child(id),ui::Role::Card);
-    for(int id:{int(Host),int(Join),int(Solo),int(PubChoice),int(Normal),int(HostShared),int(HostOwn)})ui::role(child(id),ui::Role::Card);
-    ui::role(child(StepBack),ui::Role::Quiet);ui::kind(child(StepTitle),ui::Kind::Title);ui::kind(child(NameFx),ui::Kind::Caption);dim(HostShareLine);
+    for(int id:{int(Host),int(Join),int(Solo),int(PubChoice),int(Normal),int(HostShared),int(HostOwn),int(OnlineReady),int(OnlineOwn),int(WayMatches),int(WayDeliver),int(WayPeople),int(WayBuild)})ui::role(child(id),ui::Role::Card);
+    ui::role(child(StepBack),ui::Role::Quiet);ui::kind(child(StepTitle),ui::Kind::Title);ui::kind(child(NameFx),ui::Kind::Caption);dim(HostShareLine);dim(OnlineSaveNote);
     for(auto& [id,page]:SubPages)ui::role(child(id),ui::Role::Tile);
     ui::kind(child(Status),ui::Kind::Status);for(int id:{int(PubNote),int(UpdateNote),int(JNote),int(CrashNote),int(MainNowLine)})ui::kind(child(id),ui::Kind::Status);
     ui::role(child(Remove),ui::Role::Danger);
@@ -3220,6 +3294,8 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         player=read(L"name",L"Porter");gameFolder=read(L"game",defaultGame().c_str());
         choice=int(GetPrivateProfileIntW(L"launcher",L"choice",0,settingsFile.c_str()));if(choice<0||choice>4)choice=0;
         saved.language=utf8(read(L"language",L""));useLanguage();
+        saved.onlineSave=utf8(read(L"online_save",L""));if(saved.onlineSave!="ready"&&saved.onlineSave!="own")saved.onlineSave.clear();
+        saved.playAs=utf8(read(L"play_as",L""));if(!saved.playAs.empty())saved.playAs=on::Ways[on::wayOf(saved.playAs)].key;
         saved.newsSeen=utf8(read(L"news_seen",L""));{const bool before=!strand::iniGet(readIni(),"launcher","name").empty();newsDue=launcher::whatsnew::due(saved.newsSeen,COOP_VERSION,before);if(!newsDue)saved.newsSeen=COOP_VERSION;}   // kept with the next save
         saved.normalTold=GetPrivateProfileIntW(L"launcher",L"normal_told",0,settingsFile.c_str())!=0;
         saved.gameService=GetPrivateProfileIntW(L"launcher",L"game_service",0,settingsFile.c_str())!=0;saved.serviceTold=GetPrivateProfileIntW(L"launcher",L"service_told",0,settingsFile.c_str())!=0;
@@ -3319,6 +3395,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         {pt::Config c;c.data=options.data;c.store=[]{return saveStore();};c.gameRunning=[]{return gameRunning(gameFolder,!options.direct);};store=std::make_unique<pt::Store>(std::move(c));store->open();
          if(!store->note().empty()){diagnostic.Line("playthroughs: "+store->note());}
          if(!store->error().empty()){diagnostic.Line("playthroughs: "+store->error());}
+         ownStoryAgain();   // the launcher was closed while the game ran on the ready-made save
          refreshPlayLine();}
         // Headless: write the report and exit (no window), for a player who cannot get as far as the About tab.
         if(diagnosticsZipOnly){options.game=gameFolder;saveDiagnosticsZip();return 0;}
@@ -3363,6 +3440,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
                 } else throw std::runtime_error("--group-join needs a group invite (DSG-...) or the server's numeric address.");
                 // The server's rules and this player's choices before the game connects, without a window: the
                 // remembered choices with the flags over them, sent (also with --prepare-only), and a report.
+                if(groupMode==3&&onlinePick()==on::Pick::Ready)given.offerOld="no";
                 auto t=targetOf(s);auto before=readIniForChange();auto j=strand::join(t,strand::transport(t),before,given);
                 if(j.ini!=before)atomicWrite(settingsFile,j.ini);
                 if(!strandReport.empty()){

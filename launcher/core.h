@@ -68,6 +68,7 @@ struct Session {
     std::string jobToken;
     bool mainServer=false; // the project's own server (publiclist.h mainServer): a job published there has a link anyone can open
     std::string language;  // chosen in the launcher, "": the mod takes the one of Windows
+    std::string playAs;    // what the player came to an open server for (onlinesave.h Ways)
     std::string openJob;   // a job link: the finder opens on it in the game
     bool openPlay=false,openPublish=false;   // the server's rule open_play: jobs and the job finder for everyone who joins; openPublish: and the Strandbox, as everyone may publish there
     bool playJobs=false; // queue opt-in; read/run token, never publishing permission

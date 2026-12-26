@@ -636,6 +636,8 @@ In a line	В линию
 As placed	Как поставлено
 Health	Здоровье
 How much it takes to bring it down.	Сколько нужно, чтобы его победить.
+More with more players	Больше при большем числе игроков
+For each player after the first, so much more of it: a group gets larger, a boss tougher. A job with this can become a world event.	За каждого игрока после первого настолько больше: группа растёт, босс крепче. Задание с этим может стать мировым событием.
 Damage	Урон
 How hard it hits.	Насколько сильно бьёт.
 Speed	Скорость
@@ -666,7 +668,7 @@ Sink	Тонут
 Stay up	Держатся
 Brings its own rain	Приносит свой дождь
 Off: the sky stays as it is.	Выкл: небо остаётся как есть.
-Comes after	Появляется через
+Comes after	Идёт после
 At once	Сразу
 So long after it is called: when someone is near, gets to its place, or has beaten those before it.	Столько времени после вызова: когда кто-то рядом, добрался до места или победил тех, кто перед ним.
 Waves	Волны
@@ -1308,7 +1310,6 @@ Matches	Матчи
 Deliveries and races	Доставки и гонки
 Fights	Бои
 Everything	Всё
-Porters of the week	Курьеры недели
 {#1} across	{#1} в ширину
 {1}, {#2} wins	{1}, побед: {#2}
 {1}, {#2} win	{1}, побед: {#2}
@@ -1333,6 +1334,244 @@ Build a job of your own, from the air	Постройте своё задание
 {#1} best run held	лучших заездов: {#1}
 {#1} best runs held	лучших заездов: {#1}
 Others played their jobs	Другие играли в ваши задания
+Porters	Курьеры
+Lv {#1}	Ур. {#1}
+Level {#1}	Уровень {#1}
+Porter level {#1}	Уровень курьера {#1}
+New title: {1}	Новое звание: {1}
+New medal	Новая медаль
+Make it the hub	Сделать местом встреч
+Make it the hub now	Теперь сделать местом встреч
+The place where the people of your server meet: F11 offers the way there to everyone	Место, где встречаются люди твоего сервера: F11 предлагает всем путь туда
+In the place of "{1}", your hub until now	Вместо "{1}", прежнего места встреч
+Opens the list	Открывает список
+What there is to play here, on that page, once they were heard out; with answers, by the first of them.	Во что здесь можно играть, на этой странице, когда их выслушали; если есть ответы, то по первому.
+A place to meet	Место встреч
+People who know what goes on here and show you the way to it, boards with the news, and lamps all night.	Люди, которые знают, что здесь происходит, и покажут дорогу, доски с новостями и фонари всю ночь.
+Let it stay as your home, or as the hub of your server.	Оставь его как свой дом или как место встреч своего сервера.
+No event is planned	Событий не запланировано
+Porters of the week	Курьеры недели
+{#1} player here	Здесь игроков: {#1}
+Welcome|[players here]	Добро пожаловать|[players here]
+New here?	Впервые здесь?
+Welcome. This is where everybody meets.	Добро пожаловать. Здесь все встречаются.
+I know everything that goes on here.	Я знаю всё, что здесь происходит.
+What can I play?	Во что поиграть?
+I am just looking	Я просто смотрю
+Looking for a fight?	Ищешь драки?
+There is always somebody out there who needs a beating.	Там всегда найдётся, кому надо задать.
+Show me	Покажи
+Not today	Не сегодня
+Got a free hand?	Руки свободны?
+More cargo than people to carry it, as always.	Груза, как всегда, больше, чем рук.
+What is there to carry?	Что нести?
+My back hurts	Спина болит
+One more hill.	Ещё один холм.
+It is always one more hill.	Всегда ещё один холм.
+Somebody walked this way before me, and I walk where they walked.	Кто-то прошёл здесь до меня, и я иду по его следам.
+You carry all that by yourself?	И всё это ты несёшь в одиночку?
+I count my steps.	Я считаю шаги.
+I always lose count at the river.	И каждый раз сбиваюсь у реки.
+Somebody left a ladder where I needed one, and I never met them.	Кто-то оставил лестницу там, где она была мне нужна, а мы так и не встретились.
+Quiet today.	Сегодня тихо.
+I do not trust it.	Не нравится мне это.
+If it starts to rain, do not wait for me.	Если пойдёт дождь, меня не жди.
+I took a wrong turn once.	Однажды я свернул не туда.
+Best view of my life.	Лучший вид в моей жизни.
+They say it gets lonely out here after dark.	Говорят, с темнотой здесь становится одиноко.
+They are right.	Так и есть.
+My back wants a rest, my cargo does not.	Спина просит отдыха, а груз — нет.
+I have not met anybody since this morning.	С самого утра никого не встретил.
+There is always a longer way round, and it is usually the better one.	Всегда есть обходной путь длиннее, и чаще всего он лучше.
+Hey there!	Эй, привет!
+Still on your feet?	Ещё на ногах?
+A face, at last!	Наконец-то живая душа!
+What is going on around here?	Что здесь происходит?
+Take care	Береги себя
+People on the way	Люди в пути
+So many people walk near each player, on paths that players walked before. They greet, talk and know what goes on.	Столько людей ходит рядом с каждым игроком по тропам, где раньше прошли игроки. Они здороваются, разговаривают и знают, что происходит.
+near each player	рядом с каждым игроком
+Sit down with me	Присядь со мной
+I like to know who is around.	Люблю знать, кто рядом.
+Go and see them. Most of them like company.	Сходи к ним. Почти все рады гостям.
+Who is here?	Кто здесь?
+Have you seen their homes?	Ты видел их дома?
+People have begun to build out there. For good.	Люди начали строить там. Насовсем.
+You could too.	Ты тоже можешь.
+Take me to one	Отведи меня к одному
+Another time	В другой раз
+Later	Позже
+MULE storm	Шторм МУЛов
+A tower, shelters, weapons for everyone, and MULEs from two sides, wave after wave.	Башня, укрытия, оружие для всех и МУЛы с двух сторон, волна за волной.
+The more of you, the more of them.	Чем больше вас, тем больше их.
+Night of the whale	Ночь кита
+Pitch dark, the dead all around, and something large swims above them.	Кромешная тьма, вокруг мертвецы, а над ними плывёт что-то огромное.
+It lasts longer the more of you there are.	Чем больше вас, тем дольше он держится.
+The titan's guard	Стража титана
+A titan, and soldiers who guard it.	Титан и солдаты, которые его охраняют.
+Bring everyone you know: both get stronger with each of you.	Зови всех, кого знаешь: с каждым из вас сильнее и он, и они.
+{1} stands more than {#2} m from the start	{1}: дальше {#2} м от старта
+There is nothing in it yet that can stay: buildings, scenery, signs or people	Пока нечего оставить: нужны постройки, декорации, таблички или люди
+At most {#1} things in one place, this has {#2}	Не больше {#1} предметов в одном месте, здесь {#2}
+At most {#1} people in one place, this has {#2}	Не больше {#1} человек в одном месте, здесь {#2}
+It could not stay: {1}	Не удалось оставить: {1}
+Too close to {1}: there have to be {#2} m between them	Слишком близко к {1}: между ними должно быть {#2} м
+You have a home already: change it, or take it down first	У тебя уже есть дом: измени его или сначала убери
+Homes	Дома
+Let it stay here	Оставить здесь
+Let it stay	Оставить
+Put your home back	Вернуть дом на место
+What you changed is seen by everyone from then on	С этого момента изменения видят все
+Your home, for everyone to see, also while you are away: buildings, scenery, signs and people	Твой дом виден всем, даже когда тебя нет: постройки, декорации, таблички и люди
+Your home, for everyone to see, also while you are away: buildings, scenery, signs and people. You name it first	Твой дом виден всем, даже когда тебя нет: постройки, декорации, таблички и люди. Сначала дай ему имя
+In the place of "{1}", your home until now	Вместо "{1}", твоего прежнего дома
+Only on a server that keeps homes: the main server does	Только на сервере, который хранит дома: главный хранит
+You have {#1} homes already, the most here: change one, or take it down first	У тебя уже {#1} домов, больше здесь нельзя: измени один или сначала убери
+Nothing in it can stay	Здесь нечего оставить
+It is gone for everyone.	Он исчезнет для всех.
+The draft you made it from is still on your PC, if you saved it.	Черновик останется на твоём ПК, если ты его сохранил.
+Fly over it and build on.	Лети над ним и строй дальше.
+Save and share has the card that puts it into the world again.	Карточка в «Сохранить и поделиться» вернёт его в мир.
+Take it down	Убрать
+Taking it down...	Убираем...
+Hide it	Скрыть
+Show it again	Показать снова
+It stands there again, in your game.	В твоей игре он снова на месте.
+It does not stand in your game any more.	В твоей игре его больше нет.
+Others still see it.	Другие его по-прежнему видят.
+Hidden	Скрыто
+Where the people of this server meet.	Здесь встречаются люди этого сервера.
+Your home.	Твой дом.
+It stays here for everyone, also while you are away.	Он стоит здесь для всех, даже когда тебя нет.
+Somebody's home.	Чей-то дом.
+The home of {1}.	Дом игрока {1}.
+Go back, under Right now, brings you here again.	«Вернуться» в разделе «Прямо сейчас» вернёт тебя сюда.
+change it or take it down	изменить или убрать
+hide it	скрыть
+Nobody has a home here yet.	Здесь пока ни у кого нет дома.
+Build one in the Strandbox: Save and share, Let it stay here.	Построй его в Strandbox: Сохранить и поделиться, Оставить здесь.
+{1} is not shown in your game any more.	В твоей игре больше не видно: {1}.
+You see {1} again.	Снова видно: {1}.
+"{1}" stays here now, for everyone	"{1}" теперь стоит здесь для всех
+Your home: Save and share puts it into the world again	Твой дом: «Сохранить и поделиться» вернёт его в мир
+It is gone.	Его больше нет.
+{#1} things only work in a job and stay out of it	Работают только в задании и не войдут: {#1}
+This server keeps no homes.	Этот сервер не хранит дома.
+Every so many minutes the server announces a world event to sign up for, or invites everyone to one of its jobs or matches. It needs something to play for everyone.	Раз в столько минут сервер объявляет мировое событие с записью или зовёт всех в одно из своих заданий или матчей. Нужно, чтобы было во что играть всем.
+Homes that stay	Дома, которые остаются
+How many places each player may build in the Strandbox and leave in this world for good.	Сколько мест каждый игрок может построить в Strandbox и навсегда оставить в этом мире.
+for each player	на игрока
+Your porter level stays for good, whatever save you play.	Уровень курьера остаётся навсегда, с любым сохранением.
+Jobs, matches, deliveries, building, the way you walk and drive, and the likes of others all count.	Считаются задания, матчи, доставки, постройки, пройденный и проеханный путь и лайки других.
+Medals	Медали
+World event for everyone	Мировое событие для всех
+{#1} signed up	Записалось: {#1}
+Nobody has signed up yet	Пока никто не записался
+You are signed up	Ты в списке
+Sign up	Записаться
+Do not come	Не приходить
+Press to sign up	Нажми, чтобы записаться
+The more of you come, the more there is to fight.	Чем больше вас придёт, тем больше врагов.
+Shortly before it begins you are taken there.	Незадолго до начала тебя туда доставят.
+You are signed up and will be taken there	Ты в списке, тебя туда доставят
+You are not on the list any more.	Тебя больше нет в списке.
+{1} begins soon.	Скоро начнётся: {1}.
+in {#1} min	через {#1} мин
+in {#1}	через {#1}
+{1}: in {#2}	{1}: через {#2}
+All time	За всё время
+{#1} more points to level {#2}.	До уровня {#2} осталось очков: {#1}.
+Choose a side	Выбери сторону
+Bridges, MULEs or The Drowned: what you do counts for them, and earns you a rank that others see on your name.	«Бриджес», МУЛы или Утонувшие: всё, что ты делаешь, идёт им в зачёт и приносит тебе звание, которое видно рядом с именем.
+Have a look	Посмотреть
+Bridges	«Бриджес»
+MULEs	МУЛы
+The Drowned	Утонувшие
+They carry what others need, and build the way there.	Они несут то, что нужно другим, и строят туда дорогу.
+They take what others carry, because they cannot stop.	Они отбирают то, что несут другие, потому что не могут остановиться.
+They follow the tar, and what lives in it.	Они идут за смолой и за тем, что в ней живёт.
+Their own work: Deliveries, races, escorts and standing up to MULEs.	Их собственное дело: доставки, гонки, сопровождение и отпор МУЛам.
+Their own work: Matches against others, raids and stolen cargo.	Их собственное дело: матчи против других, налёты и краденый груз.
+Their own work: BTs, nights and everything that comes out of the tar.	Их собственное дело: Твари, ночи и всё, что выходит из смолы.
+{#1} points this week	Очков за неделю: {#1}
+You: {1}	Ты: {1}
+{#1} more points to {1}	До звания «{1}» осталось очков: {#1}
+The highest rank there is	Выше звания нет
+Your side	Твоя сторона
+Change sides	Сменить сторону
+leave this side	покинуть эту сторону
+Leave this side	Покинуть эту сторону
+What you did for them stays yours.	Всё, что ты для них сделал(а), остаётся при тебе.
+You can come back, or join another one.	Можно вернуться или примкнуть к другой.
+Leaving that side...	Покидаем эту сторону...
+You play for nobody now.	Теперь ты сам(а) по себе.
+Joining: {1}	Примыкаем: {1}
+What you do from now on counts for them.	Всё, что ты делаешь теперь, идёт им в зачёт.
+You can change sides in {#1} hours.	Сменить сторону можно через {#1} ч.
+You can change sides in {#1} hour.	Сменить сторону можно через {#1} ч.
+You can change sides in {#1} days.	Сменить сторону можно через {#1} дн.
+A job done: 10 points, a match won: 15, a world event: 40.	Выполненное задание: 10 очков, выигранный матч: 15, мировое событие: 40.
+Their own work counts twice.	Их собственное дело засчитывается вдвойне.
+This one is only for {1}.	Только для стороны «{1}».
+This one opens after {1}.	Откроется после «{1}».
+With somebody who has it open you can play it now.	С тем, у кого оно открыто, можно сыграть уже сейчас.
+For {1}	Для стороны «{1}»
+Comes next	Дальше
+Next: {1}	Дальше: {1}
+The story goes on	История продолжается
+Open now: {1}	Теперь открыто: {1}
+Bridges: {1}	«Бриджес»: {1}
+MULEs: {1}	МУЛы: {1}
+The Drowned: {1}	Утонувшие: {1}
+No sides here	Здесь нет сторон
+Recruit	Новобранец
+Carrier	Носильщик
+Pathfinder	Первопроходец
+Line keeper	Хранитель линии
+Captain	Капитан
+Pillar of the network	Опора сети
+Stray	Бродяга
+Lookout	Дозорный
+Raider	Налётчик
+Ringleader	Зачинщик
+Camp boss	Главарь лагеря
+King of the road	Король дороги
+Listener	Слушающий
+Wader	Идущий вброд
+Tar walker	Ходящий по смоле
+Caller	Зовущий
+Voice of the deep	Голос глубин
+Tide bringer	Несущий прилив
+Who it is for	Для кого это
+Everyone	Все
+Everyone, or only those who play for one side: Bridges, MULEs or The Drowned.	Для всех или только для одной стороны: «Бриджес», МУЛы или Утонувшие.
+Only they can start it.	Начать могут только они.
+Others can come along with them.	Остальные могут пойти вместе с ними.
+Another job	Другое задание
+One of the jobs you published here.	Одно из твоих заданий, опубликованных здесь.
+This one opens for whoever finished it: that is how a quest line is made.	Это откроется тем, кто его прошёл: так создаётся цепочка заданий.
+It opens for whoever finished that one, and is offered to them next.	Откроется тем, кто прошёл то задание, и будет предложено следующим.
+Newcomer	Новичок
+Runner	Бегун
+Courier	Посыльный
+Trusted porter	Надёжный курьер
+Seasoned porter	Опытный курьер
+Veteran porter	Курьер-ветеран
+Master porter	Мастер-курьер
+Great deliverer	Великий доставщик
+Legend	Легенда
+bronze	бронза
+silver	серебро
+gold	золото
+Job runner	Исполнитель заданий
+Match winner	Победитель матчей
+Deliverer	Доставщик
+On foot	Пешком
+Builder	Строитель
+Job maker	Создатель заданий
+Well liked	Всеобщий любимец
+MULE breaker	Гроза МУЛов
+Event regular	Завсегдатай событий
 You	Вы
 A player	Игрок
 Find a job	Найти задание
@@ -1595,7 +1834,7 @@ Fire	Огонь
 Climb out	Вылезти
 Throw yourself out	Выбросьте себя
 Changes its shape	Меняет форму
-On the road	На дороге
+On the road	За рулём
 Giant wheels	Гигантские колёса
 On air	По воздуху
 Booster	Ускоритель
@@ -2155,10 +2394,47 @@ Send this to your friends. They choose Join a friend and paste it.	Отправ�
 No invite yet? Your friend gets one when they choose Host a game.	Приглашения ещё нет? Друг получит его, когда выберет «Создать игру».
 
 # ==== Launcher: play online page
-Your own story and your own save, in a world you share with everyone here. In the game, press F11 to find something to play: matches, deliveries and fights that other players made.	Ваша история и ваше сохранение в мире, общем со всеми здесь. В игре нажмите F11, чтобы найти, во что сыграть: матчи, доставки и бои, созданные другими игроками.
 You opened a link to a job. Your game starts on the main server, and the job is waiting for you there.	Вы открыли ссылку на задание. Игра запустится на главном сервере, и задание уже ждёт вас там.
 Looking at the main server...	Ищем главный сервер...
 You have no co-op save yet, so the game would start a new story, and jobs are out in the open world. Copy a save you have first: Saves, Copy my saves into co-op.	У вас ещё нет кооперативного сохранения, поэтому игра начнёт новую историю, а задания находятся в открытом мире. Сначала скопируйте имеющееся сохранение: «Сохранения», «Скопировать мои сохранения в кооператив».
+A world you share with everyone here. In the game, F11 always finds something to do: matches, deliveries and fights that other players made, and who is around.	Мир, который ты делишь со всеми здесь. В игре F11 всегда найдёт занятие: матчи, доставки и бои, созданные другими, и покажет, кто рядом.
+Which save do you play with?	С каким сохранением ты играешь?
+Ready-made: everything unlocked	Готовое: всё открыто
+My own save	Моё сохранение
+The whole map and all the gear from the first minute. It gives away how the story ends.	Вся карта и всё снаряжение с первой минуты. Раскрывает, чем кончается история.
+Your points, your jobs and what you build for others are kept by the server. Your place and your gear stay in the save you choose, and your ordinary save is never changed.	Твои очки, задания и всё, что ты строишь для других, хранит сервер. Место и снаряжение остаются в выбранном сохранении, а обычное сохранение никогда не меняется.
+What are you here for?	Зачем ты здесь?
+Jobs and matches	Задания и матчи
+Deliver in peace	Спокойно доставлять
+Meet people	Встретить людей
+F11 shows what is being played now, and you are asked along when somebody starts something.	F11 показывает, во что играют сейчас, и тебя зовут, когда кто-то что-то начинает.
+Others are around and their roads and ladders help you. F11 opens on deliveries, and nobody asks you along.	Рядом другие, их дороги и лестницы тебе помогают. F11 открывается на доставках, и никто тебя не зовёт.
+F11 opens on who is here. Go to them, talk, ride along, play a part in a job somebody made.	F11 открывается на тех, кто здесь. Иди к ним, говори, езжай вместе, сыграй роль в чьём-то задании.
+F6 flies you over the world: place anything, try it, and everyone here can play it.	F6 поднимает тебя над миром: ставь что угодно, пробуй, и все здесь смогут в это сыграть.
+{1}. You go on where you left it.	{1}. Ты продолжишь с того же места.
+A copy of your ordinary save: your progress and your gear. Your ordinary save is not changed.	Копия обычного сохранения: твой прогресс и снаряжение. Обычное сохранение не меняется.
+You have no save on this PC yet, so the game starts a new story.	На этом ПК ещё нет сохранения, поэтому игра начнёт новую историю.
+Getting the ready-made save	Загрузка готового сохранения
+Getting the ready-made save (2 MB). This happens only once.	Загружается готовое сохранение (2 МБ). Это бывает только один раз.
+No save yet	Сохранения ещё нет
+You have no save on this PC yet, so the game starts a new story. The first hours of it are played inside, alone, before you reach the others.	На этом ПК ещё нет сохранения, поэтому игра начнёт новую историю. Первые часы проходят в одиночку, пока ты не доберёшься до остальных.
+Start a new story? With No you can choose the ready-made save instead.	Начать новую историю? Если выбрать «Нет», можно взять готовое сохранение.
+Not started: you cancelled before the save was there.	Не запущено: ты отменил загрузку сохранения.
+You play the ready-made save. Your own story is active again when you stop.	Ты играешь с готовым сохранением. Когда закончишь, снова будет активна твоя история.
+Not started. Choose the ready-made save to be in the open world at once.	Не запущено. Выбери готовое сохранение, чтобы сразу оказаться в открытом мире.
+You play a copy of your ordinary save. The ordinary one is not changed.	Ты играешь с копией обычного сохранения. Само оно не меняется.
+The ready-made save could not be downloaded: no connection to github.com. Try again, or choose your own save.	Не удалось загрузить готовое сохранение: нет связи с github.com. Попробуй ещё раз или выбери своё сохранение.
+The ready-made save could not be downloaded (github.com answered {1}). Try again later, or choose your own save.	Не удалось загрузить готовое сохранение (github.com ответил {1}). Попробуй позже или выбери своё сохранение.
+The ready-made save arrived damaged and was not used. Try again.	Готовое сохранение пришло повреждённым и не использовано. Попробуй ещё раз.
+Online: everything unlocked	Онлайн: всё открыто
+Find a delivery	Найди доставку
+See who is here	Посмотри, кто здесь
+Online you play a finished save: the whole map is open and you have all the gear. It gives away how the story ends. It is fetched once (2 MB) and kept apart from your own story, which is active again when you stop.	Онлайн ты играешь с пройденным сохранением: открыта вся карта и есть всё снаряжение. Оно раскрывает, чем кончается история. Загружается один раз (2 МБ) и хранится отдельно от твоей истории, которая снова активна, когда ты закончишь.
+Online you go on with your own co-op story. Without one your ordinary save is copied first; the ordinary one is not changed.	Онлайн ты продолжаешь свою совместную историю. Если её нет, сначала копируется обычное сохранение; само оно не меняется.
+F11 opens on what is being played now, else on everything there is. You are asked along when somebody starts something.	F11 открывается на том, во что играют сейчас, а если не играют, на всём, что есть. Тебя зовут, когда кто-то что-то начинает.
+F11 opens on the deliveries. Nobody asks you along; what others want to play still stands under Right now.	F11 открывается на доставках. Никто тебя не зовёт; то, во что хотят играть другие, по-прежнему есть в разделе «Прямо сейчас».
+F11 opens on who is here, and takes you to them.	F11 открывается на тех, кто здесь, и приводит тебя к ним.
+The first thing the game shows you is the key that opens Strandbox, where you build jobs of your own.	Первым делом игра покажет клавишу, открывающую Strandbox, где ты создаёшь свои задания.
 
 # ==== Launcher: voice (buttons on the playing page)
 Unmute	Включить микрофон
@@ -4489,7 +4765,6 @@ Job boards and ranks	Доски заданий и места
 Whether job boards and ranks are shown.	Показываются ли доски заданий и места.
 hidden; runs are kept for their players	скрыто; заезды хранятся за игроками
 Events the server starts	События от сервера
-Every so many minutes the server invites everyone to one of its jobs or matches, when at least two players are here and nobody else asks. It needs something to play for everyone.	Каждые несколько минут сервер приглашает всех на одно из своих заданий или матчей, если здесь хотя бы два игрока и больше никто не зовёт. Нужно, чтобы для всех было во что играть.
 Something to play for everyone	Во что играть для всех
 Whether everyone who joins gets the job finder, jobs and, when they may publish, the Strandbox, without a setting of their own.	Получает ли каждый присоединившийся поиск заданий, задания и, если может публиковать, Strandbox без собственной настройки.
 only who turned it on	только включившие

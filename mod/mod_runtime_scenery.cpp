@@ -41,12 +41,14 @@ constexpr double LetDownMetres=2.5;              // from here on a floor that go
             if(st!=S::Finished)sceneryEndAt=0;else if(!sceneryEndAt)sceneryEndAt=now;
             const bool last=st==S::Finished&&now<sceneryEndAt+(filmOn()?EndMostMs:EndMs);             // finished, it stays for the last look at him
             if(last||(st!=S::Finished&&st!=S::Failed&&st!=S::Abandoned))job=&jobGlue->runner()->job();}
-        if(job){
-            const std::vector<std::string> held=editor&&editor->dragging()?editor->selected():std::vector<std::string>();
-            for(auto& o:job->objects)if(const auto* kind=mod::scenerykinds::find(o.structure)){const auto& p=o.spawn.at;const auto k=mod::scenerykinds::grown(*kind,o.size);
+        const auto stands=[&](const mod::jobs::Job& of,const std::vector<std::string>& held){
+            for(auto& o:of.objects)if(const auto* kind=mod::scenerykinds::find(o.structure)){const auto& p=o.spawn.at;const auto k=mod::scenerykinds::grown(*kind,o.size);
                 const bool lifted=std::find(held.begin(),held.end(),o.id)!=held.end();wants.push_back(mod::scenery::want(o.id,k,{p.x,p.z,p.y},float(o.yaw),o.lift,o.tilt,lifted));shines(k,o.shine);
                 if(const auto& decks=mod::decks::on(k);!lifted&&!decks.empty()){const auto under=wants.back().at;const auto* slab=mod::scenerykinds::find(std::string(mod::scenerykinds::Prefix)+mod::decks::Slab);   // what one stands on there
-                    for(size_t n=0;n<decks.size();++n){auto w=mod::scenery::want(mod::decks::id(o.id,n),*slab,{0,0,0},0);w.at=mod::motion::from(under,decks[n]);w.box={};w.hidden=true;wants.push_back(std::move(w));}}}
+                    for(size_t n=0;n<decks.size();++n){auto w=mod::scenery::want(mod::decks::id(o.id,n),*slab,{0,0,0},0);w.at=mod::motion::from(under,decks[n]);w.box={};w.hidden=true;wants.push_back(std::move(w));}}}};
+        if(const auto* stays=homesJob())stands(*stays,{});   // the homes and the hub near him, whatever else goes on
+        if(job){
+            stands(*job,editor&&editor->dragging()?editor->selected():std::vector<std::string>());
             for(auto& o:job->objects)if(o.force==mod::forcekinds::of(mod::forcekinds::Id::Cannon).name)for(auto& w:cannonWants(o))wants.push_back(std::move(w));
             // The piece in the hand itself, where it would go: seen, but in nobody's way and not in the way of the look at the ground.
             const bool shows=building&&!flyHand->open()&&!flyWriting&&!editor->dragging()&&flyAim.found&&flyAim.thing.empty()&&!sceneryCovers();

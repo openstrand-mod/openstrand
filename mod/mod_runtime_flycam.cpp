@@ -313,7 +313,6 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     }
     // ---- Strandbox from the air ------------------------------------------------------------------------------------------
     namespace {
-    mod::flyedit::Point worldPoint(const mod::flycam::Vec3& g){return {g[0],g[2],g[1]};}   // the game's z up to y up
     constexpr double FlyNearMetres=500;      // Sam's ground stays loaded with the focus this near (game_offsets.md: about 600)
     constexpr uint64_t FlyReturnMs=20000;
     // After a long way the focus stays on the place he comes back to for this long before the camera goes. The ground there is
@@ -407,7 +406,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(!editor||!flyHand)return;
         if(read)flySaved_=strandboxDrafts();
         const std::string why=!jobWorker?"Only on a server that takes jobs: the main server does":jobPolicy&&jobPolicy->jobs=="nobody"?"This server takes no jobs":"";
-        flyDeeds=mod::creator::deeds(*editor,flySaved_,why,config.jobFinder?std::string():"Only where players can find each other: on the main server",[&]{mod::creator::Along a;a.on=along.on();a.mine=along.mine();a.by=along.by();for(auto& b:along.others())a.with.push_back(b.name);a.open=alongOpen;return a;}());{auto all=mod::creator::placed(*editor,worldPoint(flycamView.at));flyDeeds.insert(flyDeeds.begin(),all.begin(),all.end());}flyHand->share(mod::creator::deedItems(flyDeeds));
+        flyDeeds=mod::creator::deeds(*editor,flySaved_,why,config.jobFinder?std::string():"Only where players can find each other: on the main server",[&]{mod::creator::Along a;a.on=along.on();a.mine=along.mine();a.by=along.by();for(auto& b:along.others())a.with.push_back(b.name);a.open=alongOpen;return a;}(),homesStay());{auto all=mod::creator::placed(*editor,worldPoint(flycamView.at));flyDeeds.insert(flyDeeds.begin(),all.begin(),all.end());}flyHand->share(mod::creator::deedItems(flyDeeds));
     }
     void Runtime::flyDeed(const std::string& id,uint64_t now){
         const std::string what=id.substr(3);note(("STRANDBOX taken: "+what+"\n").c_str());
@@ -415,12 +414,13 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(what.rfind("see ",0)==0){editor->apply("sel "+what.substr(4),{},now);flyLook(false);return;}
         if(what.rfind("light ",0)==0){const auto r=editor->apply("set "+what,{},now);say(r.line,r.ok);return;}   // the whole job's, or from the chosen place on
         for(auto& d:flyDeeds)if(d.id==id&&!d.card.tag.empty()){say(d.card.text,false);return;}               // not yet: why
-        if((what=="publish"||what=="save"||what=="trial")&&editor->draft().name=="New job"){editor->apply("sel none",{},now);flyThen=id;flyWrite(true);flyTyped.clear();return;}   // its name first, then on
+        if((what=="publish"||what=="save"||what=="trial"||what=="stay")&&editor->draft().name=="New job"){editor->apply("sel none",{},now);flyThen=id;flyWrite(true);flyTyped.clear();return;}   // its name first, then on
         if(what=="publish"){say("Publishing...",true);strandboxEdit("publish",now);}
         else if(what=="trial"){
             auto j=mod::jobs::parse(editor->document());if(!j){say("The job could not be read back",false);return;}
             say("Asking the server...",true);jobWorker->post({"trial","POST",api::JobTrial,"{\"job\":"+::json::quote(mod::jobs::encodePaste(*j))+"}"});}
         else if(what=="together"){along.open();alongDraft=editor->draftSerial();say("Asking the server...",true);}
+        else if(what=="stay"||what=="hub")homesPut(now,what=="hub");
         else if(what=="alone"){if(auto q=along.leave())jobWorker->post(*q);say("You build alone again",true);}
         else if(what.rfind("along ",0)==0)alongJoin(what.substr(6),now);
         else if(what=="earlier"){   // the version before the one open: what is open now goes to a file of its own first
@@ -828,14 +828,15 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(editor&&editor->active())job=&editor->draft();   // while it is tried too: what stands stays
         else if(jobGlue&&jobGlue->runner()){using S=mod::jobs::State;const auto st=jobGlue->runner()->state();
             if(st!=S::Finished&&st!=S::Failed&&st!=S::Abandoned)job=&jobGlue->runner()->job();}
-        if(!job&&stageSet.idle())return;
+        const mod::jobs::Job* stays=homesJob();if(!job&&!stays&&stageSet.idle())return;
         if(!inWorldNow()&&!flyEditing)return;
 #ifndef MOD_FAKE_NETWORK
         const auto anchor=anchorNow();if(!anchor.entity)return;
         if(stagePorter!=anchor.entity){stagePorter=anchor.entity;stageSet.forget();}   // another world
         // What is dragged is away until it is let go: it is not built again at every step, and the view does not meet it.
         {stageWants.clear();const std::vector<std::string> held=editor&&editor->dragging()?editor->selected():std::vector<std::string>();
-            if(job)for(auto& o:job->objects)if(const auto* k=mod::buildkinds::find(o.structure);k&&std::find(held.begin(),held.end(),o.id)==held.end()){const auto& p=o.spawn.at;stageWants.push_back({o.id,k->type,{p.x,p.z,p.y},float(o.yaw)});}}
+            if(job)for(auto& o:job->objects)if(const auto* k=mod::buildkinds::find(o.structure);k&&std::find(held.begin(),held.end(),o.id)==held.end()){const auto& p=o.spawn.at;stageWants.push_back({o.id,k->type,{p.x,p.z,p.y},float(o.yaw)});}
+            if(stays)for(auto& o:stays->objects)if(const auto* k=mod::buildkinds::find(o.structure)){const auto& p=o.spawn.at;stageWants.push_back({o.id,k->type,{p.x,p.z,p.y},float(o.yaw)});}}
         if(stageWants.empty()&&stageSet.idle())return;
         if(!constructRequest||!liveWrite){
             if(!liveWrite)try{auto writable=mod::mulegoal::nativeWritable();auto poke=mod::mulegoal::nativePoke();

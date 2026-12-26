@@ -39,7 +39,7 @@ public:
     // set (openstrand-server sets it; without it they are not found).
     std::function<Reply(const std::string& method,const std::string& call,const std::string& body,const std::string& signer,int64_t now)> challenges;
     std::function<json::Value()> dashboardHealth;
-    std::function<Reply(const Request&,const std::string& call,const std::string& query,const std::string& signer,int64_t now)> jobs;
+    std::function<Reply(const Request&,const std::string& call,const std::string& query,const std::string& signer,int64_t now)> jobs,places;
     std::function<json::Value()> dashboardJobs;
     storysave::Store storySaves;
 private:

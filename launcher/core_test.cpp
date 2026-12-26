@@ -1,3 +1,4 @@
+#include "onlinesave.h"
 #include "core.h"
 #include "group_features.h"
 #include "advice.h"
@@ -1206,6 +1207,7 @@ int main(int argc,char** argv) {
                 require_exit_msg(!off.jobFinder&&!off.jobs,"without the rule a token alone turns nothing on");
                 o.openPlay=true;auto on=mod::parseConfig(cfgOk(o));
                 require_exit_msg(on.jobFinder&&on.jobs&&on.playKey==0x7a&&!on.strandbox&&on.jobActions=="boss"&&on.jobArenaBosses&&on.hostile&&on.hostileDamage=="stamina"&&on.hostileKey!=0,"the rule turns jobs and the finder on");
+                for(auto& w:launcher::onlinesave::Ways){o.playAs=w.key;require_exit_msg(mod::parseConfig(cfgOk(o)).playAs==w.key,"what the player came for reaches the game");}
                 o.openPublish=true;o.openJob="abcdef012345";on=mod::parseConfig(cfgOk(o));require_exit_msg(on.strandbox&&on.strandboxKey!=0&&on.jobOpen=="abcdef012345","where everyone may publish, the Strandbox too; a job link reaches the game");
                 o.publishJobs=true;on=mod::parseConfig(cfgOk(o));require_exit_msg(on.jobFinder&&on.strandbox,"beside the player's own publishing setting nothing is written twice");
                 o.jobToken.clear();require_exit_msg(!mod::parseConfig(cfgOk(o)).jobFinder,"no token, no finder");

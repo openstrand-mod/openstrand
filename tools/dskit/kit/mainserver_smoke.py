@@ -12,6 +12,8 @@ away); s0 finds the other in F11 under Who is here, goes there, stands beside hi
 MAINSERVER_PARTS=strangers: the same two, a few steps apart, the first named in Cyrillic and Chinese, the second's mod in German: a ready line of the quick chat
 goes from one to the other in his language though nobody can type here; the first silences the second and hears nothing more, reports him and a job, and hears him
 again; the server's owner reads both reports; the second's game, back at the title screen, is let in again.
+MAINSERVER_PARTS=ready: one player who chose the ready-made save and to meet people (launcher.ini online_save=ready, play_as=people; the file of the release is
+ONLINE_SAVE, else beside the launcher): the game stands in the open world with it, F11 opens on who is here, and the launcher's next start has his own story again.
 What the run changed in s0 (mod.json, launcher.ini, player.key, playthroughs, the drafts) is put back. Pictures: TAG-NAME.png."""
 import json, os, re, shutil, subprocess, sys, threading, time
 from pathlib import Path
@@ -33,6 +35,7 @@ ok = True
 RULES = ['identity=keys', 'open_play=on', 'jobs=everyone', 'job_actions=boss', 'hostile=on', 'hostile_damage=job', 'test_mode=off', 'travel=everyone', 'travel_cases=1000', 'travel_cooldown=15']   # deploy/vps/install.sh
 PART = os.environ.get('MAINSERVER_PARTS', ''); MEET = PART in ('meet', 'strangers'); SLOTS = (0, 1) if MEET else (0,)
 NAMES = ('Анна 蓝', 'Bob')
+READY = PART == 'ready'
 class Copy:
     def __init__(self, slot):
         self.slot = slot; self.inst = LAB / f's{slot}'; self.jobs = self.inst / 'redirect-data/mod/jobs'; self.mod = self.inst / 'redirect-data/mod/mod.json'
@@ -65,6 +68,31 @@ def draft():
     """A job that can be published and has no name yet: P asks for the name first. The trike in it has to stay where it stands."""
     return dict(format=4, name='New job', objects=[dict(id='o1', asset='trike', at=[1151, 149, 301], yaw=0)], modes=['coop', 'race'], team=dict(min=1, max=8), start=dict(at=[1145, 149, 295], radius=15),
                 checkpoints=[dict(id='c1', name='CP 1', at=[1145, 149, 395], radius=10)], stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
+
+
+def stories(c):
+    d = json.loads((c.inst / 'playthroughs/index.json').read_text(encoding='utf-8')); act = d.get('active')
+    return act, {p['id']: p for p in d.get('playthroughs', d.get('items', []))}
+
+
+def ready(c, ident):
+    """The ready-made save: in the open world with it, F11 on who is here, and given back at the launcher's next start."""
+    active, all_ = stories(c); report['online'] = all_.get(active); check('plays_the_ready_made', all_.get(active, {}).get('online_ready') == '1' and len(all_) == 2)
+    cfg = json.loads(c.mod.read_text(encoding='utf-8')); report['play_as'] = cfg.get('play_as'); check('came_for_people', cfg.get('play_as') == 'people' and not cfg.get('joiner_generation'))
+    time.sleep(15); ds(0, 'shot', 'ready-world'); check('first_line', said(r'^WELCOME the card of the first visits', 20))
+    keys('tap:7A', 'wait:3000'); ds(0, 'shot', 'ready-f11'); keys('tap:1B', 'wait:800'); ds(0, 'shot', 'ready-out')
+
+
+def given_back(c):
+    active, all_ = stories(c); report['after'] = all_.get(active); check('own_story_again', all_.get(active, {}).get('online_ready') != '1')
+
+
+def launcher(c, *more):
+    from common import load_profile
+    from redirect_support import redirect_env
+    env = redirect_env(load_profile(), c.inst); full = dict(os.environ, **env, WSLENV=':'.join(filter(None, [os.environ.get('WSLENV', '')] + list(env))))
+    return subprocess.run([str(LAUNCHER), '--dev-direct', '--game-dir', win(c.inst), '--data-dir', win(c.inst), '--dev-start', '--prepare-only', *more], env=full, cwd='/mnt/c',
+                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60).returncode
 
 
 def prepare(c, ident):
@@ -192,6 +220,10 @@ try:
         if PART == 'strangers':
             ini = c.inst / 'launcher.ini'; text = ini.read_text(encoding='utf-8') if ini.exists() else '[launcher]\n'
             text = re.sub(r'(?m)^name=.*\n?', '', text).replace('[launcher]\n', f'[launcher]\nname={NAMES[c.slot]}\n', 1); ini.write_text(text, encoding='utf-8')
+        if READY:
+            ini = c.inst / 'launcher.ini'; text = ini.read_text(encoding='utf-8') if ini.exists() else '[launcher]\n'
+            ini.write_text(re.sub(r'(?m)^(online_save|play_as)=.*\n?', '', text).replace('[launcher]\n', '[launcher]\nonline_save=ready\nplay_as=people\n', 1), encoding='utf-8')
+            if os.environ.get('ONLINE_SAVE'): (c.inst / 'online-save').mkdir(exist_ok=True); shutil.copy(os.environ['ONLINE_SAVE'], c.inst / 'online-save')
         c.jobs.mkdir(parents=True, exist_ok=True); (c.jobs / 'autosave.dsjob.json').write_text(json.dumps(draft()))
     shutil.copy(W / 'world/build/openstrand-server.exe', RUN / 'openstrand-server.exe')
     secret = f'w{100000 + int(time.time()) % 800000}'
@@ -207,7 +239,8 @@ try:
     os.environ['DS_NO_PAD'] = '1'
     for c in COPIES: report[f'launch{c.slot}'] = ds(c.slot, 'launch')[-100:]; c.started = True
     for c in COPIES: require(f'in_world{c.slot}', 'AUTO in game' in (ds(c.slot, 'wait', 'AUTO in game', '240') or ''))
-    (strangers if PART == 'strangers' else meet if MEET else alone)()
+    if READY: ready(COPIES[0], ident)
+    else: (strangers if PART == 'strangers' else meet if MEET else alone)()
     check('alive', all(ds(c.slot, 'alive') == 'True' for c in COPIES))
 except SystemExit: ok = False
 except Exception as e: ok = False; report['error'] = repr(e)[-600:]
@@ -216,6 +249,7 @@ finally:
         if not c.started: continue
         report[f'lines{c.slot}'] = [x[:200] for x in modlog(c.slot).splitlines() if x.startswith(('JOBVEHICLE', 'PARKED', 'STRANDBOX', 'JOB ', 'JOBS ', 'FINDER', 'OVERLAY', 'FLYCAM', 'TRAVEL', 'QUICKCHAT', 'SILENCED', 'CHAT')) and 'DSJ1-' not in x][-40:]
         report[f'stop{c.slot}'] = ds(c.slot, 'stop')[-100:]
+        if READY: time.sleep(3); report['next_start'] = launcher(c); given_back(c); shutil.rmtree(c.inst / 'online-save', ignore_errors=True)
     subprocess.run(['powershell.exe', '-NoProfile', '-Command', "Get-Process openstrand-server -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\\mainserver-%s\\*' } | Stop-Process -Force" % tag], capture_output=True, timeout=60)
     for c in COPIES:
         tmp = c.mod.with_suffix('.tmp'); tmp.write_text(c.original); tmp.replace(c.mod)

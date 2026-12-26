@@ -26,6 +26,8 @@
 #include "front.h"
 #include "challenges.h"
 #include "jobs.h"
+#include "passers.h"
+#include "places.h"
 #include "limits.h"
 #include "persist.h"
 #include "relay.h"
@@ -82,13 +84,16 @@ void line(const std::string& text){
     if(!logPath.empty()){std::ofstream f(logPath,std::ios::app);f<<text<<'\n';}}
 int64_t nowSeconds(){return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();}
 world::Jobs jobs;
+world::Places places;world::Passers passers;
 world::Challenges challenges;   // route challenges (challenges.h), saved in the world file beside the world
 // The world file: the world, its route challenges and its jobs (persist.h: written whole or not at all; what changes
 // while it is written stays to be saved).
 void save(world::World& w){
     static const std::vector<world::persist::Part> parts{
         {"challenges",[]{return challenges.dirty();},[](uint64_t& g){return challenges.size()||challenges.dirty()?challenges.snapshot(&g):json::Value();},[](uint64_t g){challenges.saved(g);}},
-        {"jobs",[]{return jobs.dirty();},[](uint64_t& g){return jobs.snapshot(&g);},[](uint64_t g){jobs.saved(g);}}};
+        {"jobs",[]{return jobs.dirty();},[](uint64_t& g){return jobs.snapshot(&g);},[](uint64_t g){jobs.saved(g);}},
+        {"places",[]{return places.dirty();},[](uint64_t& g){return places.snapshot(&g);},[](uint64_t g){places.saved(g);}},
+        {"passers",[]{return passers.dirty();},[](uint64_t& g){return passers.snapshot(&g);},[](uint64_t g){passers.saved(g);}}};
     auto r=world::persist::saveWorld(dataPath,w,parts);
     if(r.tried&&!r.written)line("save failed: "+r.why+"; "+dataPath+" keeps the last save");}
 // The running server saves in the background (persist::Saver, --save-delay-ms): a reply never waits for the world file.
@@ -221,7 +226,9 @@ int loadWorld(world::World& w,bool mustExist){
         w.setServerId(w.serverId());return 0;}   // a new world: its id is saved with the first write
     std::stringstream text;text<<f.rdbuf();
     try{auto doc=json::parseFile(text.str(),world::MaxWorldFileBytes);w.restore(doc);w.noteFileBytes(text.str().size());challenges.restore(doc.get("challenges"));
-        if(const auto skipped=jobs.restore(doc.get("jobs")))std::cerr<<"jobs: "<<skipped<<" damaged items of "<<dataPath<<" skipped\n";}
+        if(const auto skipped=jobs.restore(doc.get("jobs")))std::cerr<<"jobs: "<<skipped<<" damaged items of "<<dataPath<<" skipped\n";
+        if(const auto skipped=places.restore(doc.get("places")))std::cerr<<"places: "<<skipped<<" damaged ones of "<<dataPath<<" skipped\n";
+        if(const auto skipped=passers.restore(doc.get("passers")))std::cerr<<"passers: "<<skipped<<" damaged paths of "<<dataPath<<" skipped\n";}
     catch(const std::exception& e){std::cerr<<"cannot read "<<dataPath<<": "<<e.what()<<" (left untouched; move it away to start a new world)\n";return 1;}
     return 0;
 }
@@ -648,6 +655,11 @@ int main(int argc,char** argv){
         auto out=jobs.api(w,r.method,call,q,r.body,signer,token,header("x-coop-signature"),int64_t(diag::UtcMs()),r.source);
         if(jobs.dirty()||w.dirty())saveSoon(w);
         return out;};
+    front.places=[&w](const world::Request& r,const std::string& call,const std::string& q,const std::string& signer,int64_t){
+        auto header=[&](const char* name){auto i=r.headers.find(name);return i==r.headers.end()?std::string():i->second;};
+        auto token=header("x-coop-job-token");if(token.empty())token=header("x-coop-token");
+        if(world::passerCall(call)){auto o=passers.api(w,r.method,call,q,r.body,signer,token,int64_t(diag::UtcMs()));if(passers.dirty()||w.dirty())saveSoon(w);return o;}
+        auto out=places.api(w,r.method,call,q,r.body,signer,token,int64_t(diag::UtcMs()),r.source);if(places.dirty()||w.dirty())saveSoon(w);return out;};
     w.jobNamed=[](const std::string& id){return jobs.named(id);};
     front.dashboardJobs=[&w]{return jobs.listing(w.policy(),"",true);};
     front.challenges=[&w](const std::string& m,const std::string& c,const std::string& b,const std::string& signer,int64_t now){

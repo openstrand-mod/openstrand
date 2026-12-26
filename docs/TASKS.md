@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 118 | 0 | 0 | 0 | 0 | 118 |
+| [New — please test](#new--please-test) | 122 | 0 | 0 | 0 | 0 | 122 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 56 | 3 | 12 | 6 | 1 | 78 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 185 | 3 | 12 | 6 | 2 | 208 |
+| All | 189 | 3 | 12 | 6 | 2 | 212 |
 
 ## New — please test
 
@@ -40,6 +40,18 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Story orders on screen: the order strip and the group panel, hold F4 (`story_panel`)** (id `story-panel`) (shared): Experimental; needs two PCs. [status](../STATUS.md#story-panel) · [record](VERIFICATION.md#the-group-story-display-story_panel)
   - Task: Check the strip and the panel at 1440p and with three players (two games at 1080p were checked: one row per element, hidden in cutscenes, loading and the pause menu; the hand-in card at the terminal).
   - Test: Setup: two players on one shared story order with the default settings (play style **Story with friends**), one holding a case. Do: look top-left under the order tracker; hold **F4**; open the pause menu while holding **F4**; start a cutscene. Expect: a strip of up to three lines saying who has which case and what the order waits for; the whole panel while **F4** is held, also over the pause menu, with your confirm button shown at the terminal options; nothing drawn in the cutscene.
+- **Play online with a ready-made save where everything is unlocked, or with your own, and say what you came for (`play_as`)** (id `online-save`): Experimental; needs the game. [status](../STATUS.md#online-save) · [record](VERIFICATION.md#online-save)
+  - Task: Start Play online for the first time with the ready-made save, stop, and see that your own story is active again.
+  - Test: Setup: the launcher, no co-op save needed. Do: **Play online**, **Ready-made: everything unlocked**, one of the four choices below, **Play online**; look around, end the game, and open **Play solo**. Expect: you stand in the open world with all the gear, F11 opens on what you chose, and **Play solo** names your own story again.
+- **World events: at a time everybody knows a job begins for all who signed up, with more enemies and tougher bosses the more of you come (rules `job_events`, `open_play`)** (id `world-events`): Experimental; needs two PCs. [status](../STATUS.md#world-events) · [record](VERIFICATION.md#world-events)
+  - Task: Sign up for a world event with as many players as you can get, and say whether it was hard enough and ran smoothly.
+  - Test: Setup: a server with the rules open_play and job_events=20, and one of the beginnings MULE storm, Night of the whale or The titan's guard published there. Do: open **F11**, press **Enter** on the first card, wait. Expect: you are taken there shortly before, it begins by itself, and there are more enemies than for one player.
+- **Homes: what you build in the Strandbox stays on the server for everybody, also while you are away (rule `homes`)** (id `homes`): Experimental; needs two PCs. [status](../STATUS.md#homes) · [record](VERIFICATION.md#homes)
+  - Task: Build a home, let it stay, come back the next day, and have a friend visit it.
+  - Test: Setup: two players on a server with the rule open_play. Do: build a few buildings in the Strandbox (**F6**), open **Save and share**, take **Let it stay here**; the other opens **F11**, **Homes**, and goes there. Expect: both see the same home without a job, and people in it can be talked to.
+- **Porter level: what you do on a server gives points, levels, titles and medals for good, whatever save you play (rule `open_play`)** (id `porter-level`): Experimental; needs the game. [status](../STATUS.md#porter-level) · [record](VERIFICATION.md#porter-level)
+  - Task: See the level on another player's name tag, the first card of F11, Porters, and the line when a level is reached.
+  - Test: Setup: two players on a server with the rule open_play. Do: finish a job together, open **F11**, **Porters**. Expect: the first card has your level, title and medals, the other player's level stands behind their name, and a line says when you reach the next level.
 - **Something to play: one key lists the server's jobs and matches, asks everyone, and takes you to the start (`job_finder`, `play_key`; rule `open_play`)** (id `job-finder`): Experimental; needs two PCs. [status](../STATUS.md#job-finder) · [record](VERIFICATION.md#main-server)
   - Task: Play a match from the finder with three or more players on the main server.
   - Test: Setup: **Play online** in the launcher, with two friends or more. Do: one presses **F11** and picks a match; the others press **F11** when asked. Expect: everyone stands at the start within a few seconds, **F11** starts it, and afterwards **Go back** returns you.

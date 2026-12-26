@@ -639,6 +639,8 @@ In a line	一列
 As placed	置いたまま
 Health	体力
 How much it takes to bring it down.	倒すのにかかる量。
+More with more players	人数が多いほど増える
+For each player after the first, so much more of it: a group gets larger, a boss tougher. A job with this can become a world event.	2人目から1人につき、この割合で増えます。集団は人数が、ボスは体力が増えます。これを使ったジョブはワールドイベントになれます。
 Damage	ダメージ
 How hard it hits.	攻撃の強さ。
 Speed	速さ
@@ -669,7 +671,7 @@ Sink	沈む
 Stay up	沈まない
 Brings its own rain	自分の雨を呼ぶ
 Off: the sky stays as it is.	オフ：空はそのまま。
-Comes after	出現まで
+Comes after	前のジョブ
 At once	すぐ
 So long after it is called: when someone is near, gets to its place, or has beaten those before it.	呼ばれてからこの時間後。誰かが近づく、持ち場に着く、または前の敵を倒したとき。
 Waves	ウェーブ
@@ -986,7 +988,7 @@ up, down	上、下
 the whole job from above, and back	ジョブ全体を上から見る/戻る
 to the next thing, the one before	次のもの、前のもの
 larger or smaller words on the screen	画面の文字を大きく/小さく
-Build	建築
+Build	建てる
 place; pick up, held: drag	置く。持ち上げる、押したまま：ドラッグ
 the catalogue, type to search	カタログ、入力して検索
 take from the bar	バーから取る
@@ -1311,7 +1313,6 @@ Matches	対戦
 Deliveries and races	配達とレース
 Fights	戦闘
 Everything	すべて
-Porters of the week	今週のポーター
 {#1} across	幅{#1}
 {1}, {#2} wins	{1}、{#2}勝
 {1}, {#2} win	{1}、{#2}勝
@@ -1336,6 +1337,244 @@ Build a job of your own, from the air	空から自分のジョブを作る
 {#1} best run held	{#1}件の最高記録保持
 {#1} best runs held	{#1}件の最高記録保持
 Others played their jobs	ほかの人が遊んだジョブ
+Porters	ポーター一覧
+Lv {#1}	Lv {#1}
+Level {#1}	レベル{#1}
+Porter level {#1}	ポーターレベル{#1}
+New title: {1}	新しい称号：{1}
+New medal	新しいメダル
+Make it the hub	集会所にする
+Make it the hub now	今これを集会所にする
+The place where the people of your server meet: F11 offers the way there to everyone	サーバーのみんなが集まる場所。F11で誰でもそこへ行けます
+In the place of "{1}", your hub until now	今までの集会所「{1}」と入れ替わります
+Opens the list	リストを開く
+What there is to play here, on that page, once they were heard out; with answers, by the first of them.	話を聞き終えると、ここで遊べるもののリストがそのページで開きます。答えがある場合は1つ目の答えで開きます。
+A place to meet	集まる場所
+People who know what goes on here and show you the way to it, boards with the news, and lamps all night.	ここの出来事に詳しく、行き方を教えてくれる人たち、最新情報の掲示板、夜通し灯るランプ。
+Let it stay as your home, or as the hub of your server.	自分のホームとして、またはサーバーの集会所として残せます。
+No event is planned	イベントの予定はありません
+Porters of the week	今週のポーター
+{#1} player here	{#1}人がここにいます
+Welcome|[players here]	ようこそ|[players here]
+New here?	ここは初めて？
+Welcome. This is where everybody meets.	ようこそ。みんなここに集まるんだ。
+I know everything that goes on here.	ここのことなら何でも知ってる。
+What can I play?	何ができる？
+I am just looking	見てるだけ
+Looking for a fight?	戦いたいのか？
+There is always somebody out there who needs a beating.	外にはいつだって懲らしめるべき奴がいる。
+Show me	見せてくれ
+Not today	今日はやめとく
+Got a free hand?	手は空いてる？
+More cargo than people to carry it, as always.	相変わらず、運ぶ人より荷物のほうが多い。
+What is there to carry?	何を運べばいい？
+My back hurts	腰が痛くてね
+One more hill.	あと丘ひとつ。
+It is always one more hill.	いつだって、あと丘ひとつなんだ。
+Somebody walked this way before me, and I walk where they walked.	誰かが先にここを歩いた。その足跡をたどっている。
+You carry all that by yourself?	それ全部、一人で運んでるのか？
+I count my steps.	歩数を数えてるんだ。
+I always lose count at the river.	いつも川のところで分からなくなる。
+Somebody left a ladder where I needed one, and I never met them.	欲しい場所に誰かが梯子を残してくれていた。会ったことはないけどね。
+Quiet today.	今日は静かだ。
+I do not trust it.	どうも怪しい。
+If it starts to rain, do not wait for me.	雨が降り出したら、待たなくていい。
+I took a wrong turn once.	一度、道を間違えたことがある。
+Best view of my life.	人生で最高の眺めだった。
+They say it gets lonely out here after dark.	日が暮れるとこの辺りは寂しくなるって言うだろ。
+They are right.	その通りだよ。
+My back wants a rest, my cargo does not.	腰は休みたがってるが、荷物は待ってくれない。
+I have not met anybody since this morning.	今朝から誰にも会ってない。
+There is always a longer way round, and it is usually the better one.	遠回りの道は必ずあるし、たいていはそっちのほうがいい。
+Hey there!	やあ！
+Still on your feet?	まだ歩けるか？
+A face, at last!	やっと人に会えた！
+What is going on around here?	この辺りで何かある？
+Take care	気をつけて
+People on the way	道行く人々
+So many people walk near each player, on paths that players walked before. They greet, talk and know what goes on.	各プレイヤーの近くを歩く人の数。プレイヤーが以前に歩いた道を行き、挨拶をし、話をし、何が起きているかを知っています。
+near each player	各プレイヤーの近くに
+Sit down with me	一緒に座らないか
+I like to know who is around.	誰がいるのか知っておきたくてね。
+Go and see them. Most of them like company.	会いに行くといい。たいていは喜ぶよ。
+Who is here?	誰がいる？
+Have you seen their homes?	みんなの家、もう見た？
+People have begun to build out there. For good.	みんな外に家を建て始めた。ずっと残る家を。
+You could too.	あなたもどう？
+Take me to one	連れて行って
+Another time	また今度
+Later	あとで
+MULE storm	ミュールの嵐
+A tower, shelters, weapons for everyone, and MULEs from two sides, wave after wave.	塔とシェルター、全員分の武器。ミュールが二方向から波のように押し寄せます。
+The more of you, the more of them.	人数が多いほど、敵も増えます。
+Night of the whale	クジラの夜
+Pitch dark, the dead all around, and something large swims above them.	真っ暗闇、辺り一面の死者、その上を巨大な何かが泳ぎます。
+It lasts longer the more of you there are.	人数が多いほど、しぶとくなります。
+The titan's guard	タイタンの衛兵
+A titan, and soldiers who guard it.	タイタンと、それを守る兵士たち。
+Bring everyone you know: both get stronger with each of you.	知り合いを全員連れてきてください。人数が増えるほど、どちらも強くなります。
+{1} stands more than {#2} m from the start	{1}がスタートから{#2} m以上離れています
+There is nothing in it yet that can stay: buildings, scenery, signs or people	残せるものがまだありません：建物、背景、看板、人物
+At most {#1} things in one place, this has {#2}	1つの場所に置けるのは{#1}個まで、ここは{#2}個です
+At most {#1} people in one place, this has {#2}	1つの場所にいられる人物は{#1}人まで、ここは{#2}人です
+It could not stay: {1}	残せませんでした：{1}
+Too close to {1}: there have to be {#2} m between them	{1}に近すぎます。{#2} m離す必要があります
+You have a home already: change it, or take it down first	ホームはすでにあります。変更するか、先に撤去してください
+Homes	ホーム
+Let it stay here	ここに残す
+Let it stay	残す
+Put your home back	ホームを戻す
+What you changed is seen by everyone from then on	変更は以後みんなに見えます
+Your home, for everyone to see, also while you are away: buildings, scenery, signs and people	あなたのホーム。留守中もみんなに見えます。建物、背景、看板、人物
+Your home, for everyone to see, also while you are away: buildings, scenery, signs and people. You name it first	あなたのホーム。留守中もみんなに見えます。建物、背景、看板、人物。先に名前を付けます
+In the place of "{1}", your home until now	今までのホーム「{1}」と入れ替わります
+Only on a server that keeps homes: the main server does	ホームを残すサーバーのみ。メインサーバーは対応しています
+You have {#1} homes already, the most here: change one, or take it down first	ホームはすでに{#1}軒で上限です。1つを変更するか、先に撤去してください
+Nothing in it can stay	残せるものがありません
+It is gone for everyone.	全員の世界から消えます。
+The draft you made it from is still on your PC, if you saved it.	元の下書きは、保存していればPCに残っています。
+Fly over it and build on.	上空を飛びながら作り足せます。
+Save and share has the card that puts it into the world again.	「保存と共有」のカードでもう一度世界に置けます。
+Take it down	撤去する
+Taking it down...	撤去しています...
+Hide it	隠す
+Show it again	また表示する
+It stands there again, in your game.	あなたのゲームでまた表示されます。
+It does not stand in your game any more.	あなたのゲームでは表示されなくなります。
+Others still see it.	ほかの人には見えたままです。
+Hidden	非表示
+Where the people of this server meet.	このサーバーのみんなが集まる場所です。
+Your home.	あなたのホームです。
+It stays here for everyone, also while you are away.	留守中もみんなのためにここに残ります。
+Somebody's home.	誰かのホームです。
+The home of {1}.	{1}のホームです。
+Go back, under Right now, brings you here again.	「いま」の「戻る」でここに戻れます。
+change it or take it down	変更または撤去
+hide it	隠す
+Nobody has a home here yet.	まだ誰のホームもありません。
+Build one in the Strandbox: Save and share, Let it stay here.	Strandboxで作り、「保存と共有」の「ここに残す」を選びます。
+{1} is not shown in your game any more.	{1}はあなたのゲームに表示されなくなりました。
+You see {1} again.	{1}がまた見えます。
+"{1}" stays here now, for everyone	「{1}」はここに残ります。みんなに見えます
+Your home: Save and share puts it into the world again	あなたのホーム：「保存と共有」でもう一度世界に置けます
+It is gone.	なくなりました。
+{#1} things only work in a job and stay out of it	ジョブ専用の{#1}個は含まれません
+This server keeps no homes.	このサーバーはホームを残しません。
+Every so many minutes the server announces a world event to sign up for, or invites everyone to one of its jobs or matches. It needs something to play for everyone.	この分数ごとに、サーバーが参加登録制のワールドイベントを告知するか、全員をジョブや対戦に招待します。全員が遊べるものが必要です。
+Homes that stay	残るホーム
+How many places each player may build in the Strandbox and leave in this world for good.	各プレイヤーがStrandboxで作り、この世界にずっと残せる場所の数。
+for each player	プレイヤーごと
+Your porter level stays for good, whatever save you play.	ポーターレベルは、どのセーブで遊んでもずっと残ります。
+Jobs, matches, deliveries, building, the way you walk and drive, and the likes of others all count.	ジョブ、対戦、配達、建設、歩いた距離と走行距離、もらった「いいね」がすべて数えられます。
+Medals	メダル
+World event for everyone	みんなで挑むワールドイベント
+{#1} signed up	{#1}人が参加予定
+Nobody has signed up yet	まだ参加者はいません
+You are signed up	参加登録済み
+Sign up	参加する
+Do not come	参加をやめる
+Press to sign up	押すと参加登録
+The more of you come, the more there is to fight.	人数が多いほど、敵も増えます。
+Shortly before it begins you are taken there.	開始の少し前に現地へ移動します。
+You are signed up and will be taken there	登録済みです。現地へ移動します
+You are not on the list any more.	リストから外れました。
+{1} begins soon.	{1}がまもなく始まります。
+in {#1} min	{#1}分後
+in {#1}	あと{#1}
+{1}: in {#2}	{1}：あと{#2}
+All time	通算
+{#1} more points to level {#2}.	レベル{#2}まであと{#1}ポイント。
+Choose a side	陣営を選ぶ
+Bridges, MULEs or The Drowned: what you do counts for them, and earns you a rank that others see on your name.	ブリッジズ、ミュール、溺れし者たち。やったことはその陣営の成果になり、名前に表示される階級も上がる。
+Have a look	見てみる
+Bridges	ブリッジズ
+MULEs	ミュール
+The Drowned	溺れし者たち
+They carry what others need, and build the way there.	人が必要とするものを運び、そこへ至る道を築く。
+They take what others carry, because they cannot stop.	人が運ぶものを奪う。もうやめられないから。
+They follow the tar, and what lives in it.	タールと、そこに棲むものを追う。
+Their own work: Deliveries, races, escorts and standing up to MULEs.	本業：配達、レース、護衛、ミュールへの対抗。
+Their own work: Matches against others, raids and stolen cargo.	本業：対戦、襲撃、荷物の強奪。
+Their own work: BTs, nights and everything that comes out of the tar.	本業：BT、夜、そしてタールから現れるすべて。
+{#1} points this week	今週{#1}ポイント
+You: {1}	自分：{1}
+{#1} more points to {1}	{1}まであと{#1}ポイント
+The highest rank there is	これ以上ない最高の階級
+Your side	自分の陣営
+Change sides	陣営を変える
+leave this side	この陣営を抜ける
+Leave this side	この陣営を抜ける
+What you did for them stays yours.	これまでの働きは消えない。
+You can come back, or join another one.	戻ることも、別の陣営に入ることもできる。
+Leaving that side...	陣営を抜けています...
+You play for nobody now.	今はどの陣営にも属していない。
+Joining: {1}	参加中：{1}
+What you do from now on counts for them.	これからの働きはこの陣営の成果になる。
+You can change sides in {#1} hours.	あと{#1}時間で陣営を変えられる。
+You can change sides in {#1} hour.	あと{#1}時間で陣営を変えられる。
+You can change sides in {#1} days.	あと{#1}日で陣営を変えられる。
+A job done: 10 points, a match won: 15, a world event: 40.	ジョブ完了で10ポイント、対戦の勝利で15、ワールドイベントで40。
+Their own work counts twice.	本業は2倍になる。
+This one is only for {1}.	これは{1}専用。
+This one opens after {1}.	これは「{1}」のあとに開く。
+With somebody who has it open you can play it now.	すでに開いている人と一緒なら、今すぐ遊べる。
+For {1}	{1}向け
+Comes next	次はこれ
+Next: {1}	次：{1}
+The story goes on	物語は続く
+Open now: {1}	開放された：{1}
+Bridges: {1}	ブリッジズ：{1}
+MULEs: {1}	ミュール：{1}
+The Drowned: {1}	溺れし者たち：{1}
+No sides here	ここに陣営はない
+Recruit	新入り
+Carrier	担ぎ手
+Pathfinder	道を拓く者
+Line keeper	線の守り手
+Captain	隊長
+Pillar of the network	ネットワークの柱
+Stray	はぐれ者
+Lookout	見張り
+Raider	略奪者
+Ringleader	首謀者
+Camp boss	拠点の主
+King of the road	街道の王
+Listener	耳を澄ます者
+Wader	浅瀬を渡る者
+Tar walker	タールを歩む者
+Caller	呼ぶ者
+Voice of the deep	深淵の声
+Tide bringer	潮を呼ぶ者
+Who it is for	誰のためのものか
+Everyone	全員
+Everyone, or only those who play for one side: Bridges, MULEs or The Drowned.	全員、またはひとつの陣営だけ：ブリッジズ、ミュール、溺れし者たち。
+Only they can start it.	始められるのはその陣営だけ。
+Others can come along with them.	ほかの人も一緒に行ける。
+Another job	別のジョブ
+One of the jobs you published here.	ここで公開した自分のジョブのひとつ。
+This one opens for whoever finished it: that is how a quest line is made.	それを終えた人にこのジョブが開く。こうして連続クエストができる。
+It opens for whoever finished that one, and is offered to them next.	そのジョブを終えた人に開き、次に勧められる。
+Newcomer	新人
+Runner	ランナー
+Courier	クーリエ
+Trusted porter	信頼されるポーター
+Seasoned porter	熟練ポーター
+Veteran porter	ベテランポーター
+Master porter	マスターポーター
+Great deliverer	偉大な配達人
+Legend	伝説
+bronze	銅
+silver	銀
+gold	金
+Job runner	ジョブの達人
+Match winner	対戦の勝者
+Deliverer	配達人
+On foot	徒歩
+Builder	建設者
+Job maker	ジョブ製作者
+Well liked	人気者
+MULE breaker	ミュール退治
+Event regular	イベント常連
 You	あなた
 A player	プレイヤー
 Find a job	ジョブを探す
@@ -1598,7 +1837,7 @@ Fire	発射
 Climb out	降りる
 Throw yourself out	飛び出す
 Changes its shape	変形
-On the road	道路用
+On the road	運転
 Giant wheels	巨大ホイール
 On air	ホバー
 Booster	ブースター
@@ -2158,10 +2397,47 @@ Send this to your friends. They choose Join a friend and paste it.	これを友�
 No invite yet? Your friend gets one when they choose Host a game.	まだ招待がない？友だちが「ゲームをホスト」を選ぶと届きます。
 
 # ==== Launcher: play online page
-Your own story and your own save, in a world you share with everyone here. In the game, press F11 to find something to play: matches, deliveries and fights that other players made.	あなた自身のストーリーとセーブで、ここにいるみんなと共有するワールドを遊びます。ゲーム内でF11を押すと、ほかのプレイヤーが作った対戦、配達、戦闘を探せます。
 You opened a link to a job. Your game starts on the main server, and the job is waiting for you there.	ジョブのリンクを開きました。ゲームはメインサーバーで始まり、そこでジョブが待っています。
 Looking at the main server...	メインサーバーを確認中...
 You have no co-op save yet, so the game would start a new story, and jobs are out in the open world. Copy a save you have first: Saves, Copy my saves into co-op.	コープのセーブがまだないので、ゲームは新しいストーリーで始まり、ジョブはオープンワールドにあります。先に手持ちのセーブをコピーしてください：セーブ、「セーブをコープにコピー」。
+A world you share with everyone here. In the game, F11 always finds something to do: matches, deliveries and fights that other players made, and who is around.	ここにいるみんなと共有するワールドです。ゲーム内のF11で、ほかのプレイヤーが作った対戦、配達、戦闘や、今いる人をいつでも探せます。
+Which save do you play with?	どのセーブで遊びますか？
+Ready-made: everything unlocked	用意されたセーブ：すべて解放済み
+My own save	自分のセーブ
+The whole map and all the gear from the first minute. It gives away how the story ends.	最初から全マップと全装備が使えます。ストーリーの結末がわかってしまいます。
+Your points, your jobs and what you build for others are kept by the server. Your place and your gear stay in the save you choose, and your ordinary save is never changed.	ポイント、ジョブ、みんなのために建てたものはサーバーに残ります。居場所と装備は選んだセーブに残り、通常のセーブは変更されません。
+What are you here for?	何をしに来ましたか？
+Jobs and matches	ジョブと対戦
+Deliver in peace	のんびり配達
+Meet people	人と会う
+F11 shows what is being played now, and you are asked along when somebody starts something.	F11で今遊ばれているものがわかり、誰かが始めると誘われます。
+Others are around and their roads and ladders help you. F11 opens on deliveries, and nobody asks you along.	ほかの人の道やはしごが助けになります。F11は配達から開き、誘いは来ません。
+F11 opens on who is here. Go to them, talk, ride along, play a part in a job somebody made.	F11は今いる人から開きます。会いに行き、話し、同乗し、誰かが作ったジョブで役を演じましょう。
+F6 flies you over the world: place anything, try it, and everyone here can play it.	F6でワールドの上を飛び、何でも置いて試せます。ここにいるみんなが遊べます。
+{1}. You go on where you left it.	{1}。前回の続きから始めます。
+A copy of your ordinary save: your progress and your gear. Your ordinary save is not changed.	通常のセーブのコピーです。進行状況も装備もそのまま。通常のセーブは変更されません。
+You have no save on this PC yet, so the game starts a new story.	このPCにはまだセーブがないため、新しいストーリーが始まります。
+Getting the ready-made save	用意されたセーブを取得中
+Getting the ready-made save (2 MB). This happens only once.	用意されたセーブを取得しています（2 MB）。これは一度だけです。
+No save yet	まだセーブがありません
+You have no save on this PC yet, so the game starts a new story. The first hours of it are played inside, alone, before you reach the others.	このPCにはまだセーブがないため、新しいストーリーが始まります。最初の数時間はひとりで進み、その後みんなに会えます。
+Start a new story? With No you can choose the ready-made save instead.	新しいストーリーを始めますか？「いいえ」なら用意されたセーブを選べます。
+Not started: you cancelled before the save was there.	開始していません：セーブが届く前にキャンセルされました。
+You play the ready-made save. Your own story is active again when you stop.	用意されたセーブで遊びます。やめると自分のストーリーに戻ります。
+Not started. Choose the ready-made save to be in the open world at once.	開始していません。用意されたセーブを選ぶと、すぐにオープンワールドに出られます。
+You play a copy of your ordinary save. The ordinary one is not changed.	通常のセーブのコピーで遊びます。元のセーブは変更されません。
+The ready-made save could not be downloaded: no connection to github.com. Try again, or choose your own save.	用意されたセーブをダウンロードできませんでした：github.comに接続できません。もう一度試すか、自分のセーブを選んでください。
+The ready-made save could not be downloaded (github.com answered {1}). Try again later, or choose your own save.	用意されたセーブをダウンロードできませんでした（github.comの応答：{1}）。後でもう一度試すか、自分のセーブを選んでください。
+The ready-made save arrived damaged and was not used. Try again.	用意されたセーブが壊れて届いたため、使いませんでした。もう一度試してください。
+Online: everything unlocked	オンライン：すべて解放済み
+Find a delivery	配達を探す
+See who is here	今いる人を見る
+Online you play a finished save: the whole map is open and you have all the gear. It gives away how the story ends. It is fetched once (2 MB) and kept apart from your own story, which is active again when you stop.	オンラインではクリア済みのセーブで遊びます。全マップが開き、全装備が使えます。ストーリーの結末がわかってしまいます。一度だけ取得し（2 MB）、自分のストーリーとは別に保存します。やめると自分のストーリーに戻ります。
+Online you go on with your own co-op story. Without one your ordinary save is copied first; the ordinary one is not changed.	オンラインでは自分の協力プレイのストーリーを続けます。なければ通常のセーブを先にコピーします。元のセーブは変更されません。
+F11 opens on what is being played now, else on everything there is. You are asked along when somebody starts something.	F11は今遊ばれているもの、なければすべての一覧から開きます。誰かが始めると誘われます。
+F11 opens on the deliveries. Nobody asks you along; what others want to play still stands under Right now.	F11は配達から開きます。誘いは来ません。ほかの人が遊びたいものは「いま」に出ています。
+F11 opens on who is here, and takes you to them.	F11は今いる人から開き、その人のところへ連れて行きます。
+The first thing the game shows you is the key that opens Strandbox, where you build jobs of your own.	ゲームが最初に教えるのは、自分のジョブを作るStrandboxを開くキーです。
 
 # ==== Launcher: voice (buttons on the playing page)
 Unmute	ミュート解除
@@ -4492,7 +4768,6 @@ Job boards and ranks	ジョブボードとランク
 Whether job boards and ranks are shown.	ジョブボードとランクを表示するかどうかです。
 hidden; runs are kept for their players	非表示。記録は各プレイヤーのために保管される
 Events the server starts	サーバーが始めるイベント
-Every so many minutes the server invites everyone to one of its jobs or matches, when at least two players are here and nobody else asks. It needs something to play for everyone.	ここに2人以上いて、ほかに誰も呼びかけていないとき、サーバーが一定の分数ごとに、ジョブか対戦への参加を全員に呼びかけます。全員が遊べるものが必要です。
 Something to play for everyone	全員が遊べるもの
 Whether everyone who joins gets the job finder, jobs and, when they may publish, the Strandbox, without a setting of their own.	参加した全員が、自分の設定なしで、ジョブ検索とジョブ、公開が許されていればStrandboxを使えるかどうかです。
 only who turned it on	オンにした人だけ

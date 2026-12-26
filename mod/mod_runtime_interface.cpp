@@ -187,12 +187,14 @@ namespace mod_runtime {
         auto& g=*jobGlue;
         for(auto& [req,ans]:jobWorker->take()){
             const std::string& tag=req.tag;
-            if(tag.rfind("run-",0)==0){jobReports_.answer(req,ans,now);continue;}
+            if(tag.rfind("run-",0)==0){jobReports_.answer(req,ans,now);if(tag=="run-result"&&ans.status==200)finderListAt=std::min(finderListAt,now+500);continue;}   // what it opened, and the points, at once
             if(tag=="trial"){strandboxTrial(ans,now);continue;}
             if(tag=="build"){strandboxBuild(ans,now);continue;}
             if(tag=="earlier"){strandboxEarlier(ans,now);continue;}
             if(tag=="along"){alongAnswer(ans,now);continue;}
-            if(tag=="along-left")continue;
+            if(tag=="along-left"||homesAnswer(tag,ans,now))continue;
+            if(tag=="event"){if(ans.status!=200){note(("FINDER world event: the server said "+std::to_string(ans.status)+"\n").c_str());if(finder)finder->say("The server did not take it. Try again in a moment.",now);}else if(finder)finder->event(mod::jobclient::eventOf(ans.body,now));finderListAt=now+2000;continue;}
+            if(tag=="side"){const auto why=ans.status==200?std::string():mod::jobclient::errorOf(ans.body);note(("FINDER side: "+std::to_string(ans.status)+" "+why+"\n").c_str());if(finder)finder->sided(int(ans.status),why,now);finderListAt=0;continue;}
             if(tag=="report"){note(("FINDER report: "+std::to_string(ans.status)+"\n").c_str());if(finder)finder->reported(int(ans.status),ans.body.find("\"again\":true")!=std::string::npos,now);continue;}
             if(tag.rfind("best ",0)==0){rivalAnswer(tag,ans);continue;}
             if(tag=="along-list"){if(ans.status==200){alongOpen=mod::jobclient::buildingOf(ans.body);if(finder)finder->building(alongOpen);}continue;}
@@ -200,7 +202,7 @@ namespace mod_runtime {
             if(tag.rfind("publish-sb:",0)==0||tag=="edit-fetch"){strandboxAnswer(tag,ans);continue;}
             if(ans.status!=200){note(("JOB server "+tag+": "+(ans.status?std::to_string(ans.status)+" "+mod::jobclient::errorOf(ans.body):std::string("no answer"))+"\n").c_str());
                 if(tag!="policy"&&tag!="finder")jobSay("The server said no ("+tag+"): "+(ans.status?mod::jobclient::errorOf(ans.body):std::string("no answer"))+".");continue;}
-            if(tag=="finder"){alongOpen=mod::jobclient::buildingOf(ans.body);if(finder){finder->building(alongOpen);finder->week(mod::jobclient::weekOf(ans.body));finder->jobs(mod::jobclient::listOf(ans.body));finder->asking(mod::jobclient::askingOf(ans.body),now);}continue;}
+            if(tag=="finder"){alongOpen=mod::jobclient::buildingOf(ans.body);if(finder){finder->building(alongOpen);finder->week(mod::jobclient::weekOf(ans.body));finder->standing(mod::jobclient::standingOf(ans.body));finder->event(mod::jobclient::eventOf(ans.body,now));{auto all=mod::jobclient::listOf(ans.body);std::vector<std::pair<std::string,std::string>> his;for(auto& l:all)if(l.mine&&!l.trial)his.push_back({l.id,l.name});mod::creator::published(std::move(his));finder->jobs(std::move(all));}for(auto& l:finder->takeReached()){note(("PORTER "+l+"\n").c_str());jobSay(l+".");finder->say(l,now,true);}finder->asking(mod::jobclient::askingOf(ans.body),now);}continue;}
             if(tag=="policy"||tag=="list"){
                 if(auto p=mod::jobclient::policyOf(ans.body)){jobPolicy=p;jobPolicyAt=now;
                     note(("JOBS server policy: publish "+p->jobs+", actions up to "+mod::jobs::tierName(p->actions)+", saves "+(p->saves?"on":"off")+", fallback "+(p->fallback?"on":"off")+"\n").c_str());

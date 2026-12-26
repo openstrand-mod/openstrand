@@ -7,6 +7,19 @@ verification status is in [STATUS.md](STATUS.md).
 
 Everyone in a group needs this version, and a server of your own has to be updated too.
 
+### New: a world to come back to
+
+- **Play online with everything unlocked.** The launcher offers a ready-made save with the whole map, every road and all the gear, fetched once and checked. Your own story is put away meanwhile and is back afterwards. Or play with your own save, as before.
+- **What did you come for?** Say it in the launcher, and the game opens on that: people, matches, building, or deliveries in peace.
+- **Your porter level.** Jobs, matches, deliveries, building, walking and likes give points, whatever save you play. Levels, titles and medals stay for good, on the server; the level stands behind everybody's name. **F11**, **Porters**.
+- **World events.** At a time everybody knows a job begins for all who signed up: **F11** shows it first, you are taken there, and it starts by itself. The more of you, the more enemies come and the tougher the bosses.
+- **A home that stays.** Build it in the Strandbox and take **Let it stay here**: buildings, scenery, lamps, signs and people stand on the server for everybody, also while you are away. **F11**, **Homes**, takes you to anybody's.
+- **A place to meet.** A server can have a hub: people who know what goes on and open the list for you, boards with the next event and the porters of the week. **Begin with**, **A place to meet**, has one ready.
+- **People on the way.** Porters, crew and preppers walk on paths that players walked before. They greet you, have something to say and know what goes on. A path is sent without your name; a server's rule says how many people there are.
+- **A side to play for.** Bridges, the MULEs or The Drowned, under **F11**, **Porters**: jobs, matches and world events count for your side, its own kind of work twice, and your rank stands on your name tag. Some jobs are only for one side.
+- **Quest lines.** A job can open after another one: **Comes after**, in the rules of a job. Once you have finished the first, the play key offers you the next.
+- For your own jobs: **More with more players** on any enemy. A job that has it can become a world event.
+
 ### New: a load of your own
 
 - **Everyone begins with** crates, in the rules of a job: up to 20 of a kind on every back as it starts, for each to bring. That makes a race with the same load for all, or a convoy in which nobody may lose theirs. What does not fit on a back lies beside it, a crate that breaks lies at the start again, and all of them are gone with the job.

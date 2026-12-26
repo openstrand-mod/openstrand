@@ -45,6 +45,7 @@ inline const Def* table(size_t& n){
         {"aware",Type::Enum,"calm|normal|alert",0,0,"normal","","how alert it starts","enemy"},
         {"detect",Type::Int,"",25,400,"100","","detection distance (% of the kind's)","enemy"},
         {"life",Type::Int,"",10,1000,"100","","life (% of the kind's)","enemy"},
+        {"crowd",Type::Int,"",0,400,"0","","so many % more of it for each player after the first: a group its number, a boss its life","enemy"},
         {"damage",Type::Int,"",10,1000,"100","","damage to the porter (% of the kind's)","enemy"},
         {"mercy",Type::Bool,"",0,0,"false","","a catch never kills","enemy"},
         {"lead",Type::Enum,"no|ride|boss",0,0,"no","titan,whale,octopus,quad","who leads it: its own mind, whoever climbs on its back (ride), or the player who is it (boss)","enemy"},
@@ -208,6 +209,7 @@ inline std::string check(const Options& o,const std::string& kind,spawnkinds::Be
 //   aware=calm, move.engage (bosses)  its AI asleep (MsgSleepAIIndividual) until hurt or the porter within engage
 //   lead         its AI asleep from the start and never woken: a player leads it (docs/design/wild.md, beast.h)
 //   kind.dive=false, kind.fly=false  the whale kept surfaced (EnableAutoSinking 0, SetRising 1) / out of flight (SetFlyMode 0)
+//   crowd        any enemy: the runner makes it of the count or the boss's life as the trigger goes off (jobs.h crowded)
 //   near         any enemy: the job glue puts its place that far ahead of whoever set it off, as it is brought
 //   yaw          guns, launchers, tanks and planes (humanat's facing)
 //   aware, move.mode (route, follow), move.route, move.engage: the walking kinds (soldiers, MULEs, Demens): their AI
@@ -244,7 +246,7 @@ inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::
         else if(name=="aware"||name=="move.mode"||name=="move.route"||name=="move.engage")built=listed(Walking,kind);   // the walking kinds' AI (spawnreg.h patrols, mod.cpp)
         else if(name.rfind("until.",0)==0||name.rfind("respawn.",0)==0||name.rfind("wave.",0)==0||name=="wait")built=true;
         else if(name=="games")built=value!="nearest";   // the job glue's (jobrunner.h Glue: which games make it)
-        else if(name=="player"||name=="range"||name=="owner"||name=="near")built=true;   // near: the glue's too (toRunner)
+        else if(name=="player"||name=="range"||name=="owner"||name=="near"||name=="crowd")built=true;   // near: the glue's too (toRunner); crowd: the runner's
         else if(name=="sync")built=value=="owner"||listed(Walking,kind);   // authority: the walking kinds; syncOf resolves the absent default
         else if(name=="weapon"||name=="speed")built=listed(Walking,kind);
         else if(name=="steal")built=kind=="mule";   // muleat: the group's private unit resource takes MuleType 2

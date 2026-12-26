@@ -103,7 +103,9 @@ std::vector<Rule> build() {
         {{"on","allowed (temporary fallback)"},{"off","off"}}));
     r.push_back(choice("job_board","Job boards and ranks",G::Story,"Whether job boards and ranks are shown.",
         {{"on","shown"},{"off","hidden; runs are kept for their players"}}));
-    r.push_back(number("job_events","Events the server starts",G::Story,"Every so many minutes the server invites everyone to one of its jobs or matches, when at least two players are here and nobody else asks. It needs something to play for everyone.",0,120,"minutes","never"));
+    r.push_back(number("job_events","Events the server starts",G::Story,"Every so many minutes the server announces a world event to sign up for, or invites everyone to one of its jobs or matches. It needs something to play for everyone.",0,120,"minutes","never"));
+    r.push_back(number("homes","Homes that stay",G::Story,"How many places each player may build in the Strandbox and leave in this world for good.",0,20,"for each player","none"));
+    r.push_back(number("passers","People on the way",G::Story,"So many people walk near each player, on paths that players walked before. They greet, talk and know what goes on.",0,12,"near each player","nobody"));
     r.push_back(choice("open_play","Something to play for everyone",G::Story,"Whether everyone who joins gets the job finder, jobs and, when they may publish, the Strandbox, without a setting of their own.",
         {{"off","only who turned it on"},{"on","everyone who joins"}}));
     r.push_back(choice("hostile","Hostile mode",G::Story,"Whether runners of a hostile race may shove each other when both opted in. How hard they can hurt each other is the next rule.",

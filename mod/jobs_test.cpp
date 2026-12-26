@@ -1321,6 +1321,22 @@ static void coopTraps(){
      const Job k=must(p);unsigned at=99;for(unsigned i=0;i<k.triggers.size();++i)if(k.triggers[i].pick)at=i;CHECK(at!=99&&canonical(must(canonical(k)))==canonical(k)&&canonical(k).find("\"pick\":true")!=std::string::npos&&canonical(must(t)).find("pick")==std::string::npos);
      CHECK(refusal(replaceOnce(p,"\"once\":true,\"pick\":true,","\"once\":false,\"every\":30,\"pick\":true,")).find("pick is for once")!=std::string::npos&&refusal(replaceOnce(p,three,"{\"message\":\"a\"},{\"spawn\":{\"kind\":\"mule\",\"count\":1,\"at\":[150,10,0]}}")).find("pick needs two")!=std::string::npos);
      CHECK(triggerOf(triggerArg(499,8))==499&&pickOf(triggerArg(499,8))==8&&pickOf(triggerArg(499,0))==0);
+     // More of them the more play: as whoever set it off counted, the same in both games; a boss gets more life instead. Alone it is as written.
+     {const std::string many=replaceOnce(t,three,"{\"spawn\":{\"kind\":\"mule\",\"count\":3,\"at\":[150,10,0],\"options\":{\"crowd\":50}}}");const Job q=must(many);CHECK(grows(q)&&!grows(must(t))&&formatOf(q)==Format&&canonical(must(canonical(q)))==canonical(q)&&canonical(q).find("\"crowd\":50")!=std::string::npos);
+      Two w;std::string why;w.a.selfName("Ann");w.b.selfName("Bob");CHECK(w.a.load(many,"coop",f,&why)&&w.b.load(many,"coop",f,&why));start(w);for(int i=0;i<5;++i)tick(w,140,60);
+      CHECK(has(w.ga,"spawn mule 5 ")==1&&has(w.gb,"spawn mule 5 ")==1&&has(w.ga,"crowd")==0);
+      {   // What each sends takes a second to the other, and there is something to call as soon as they begin: both call as many.
+          std::string near=replaceOnce(many,"\"when\":{\"enter\"","\"when\":{\"near\"");const auto from=near.find("\"near\":");near.replace(from,near.find('}',from)-from,"\"near\":300");const Job e=must(near);
+          Runner a(e,1,Mode::Coop),b(e,2,Mode::Coop);std::vector<std::pair<uint64_t,TeamEvent>> toA,toB;std::vector<unsigned> ca,cb;uint64_t ms=1000;
+          for(int i=0;i<80;++i){ms+=100;Sample s;s.ms=ms;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at=e.start.at;if(i==5){CHECK(a.hold(ms+500,7)&&b.hold(ms+500,7));}
+              Out oa,ob;a.feed(s,oa);b.feed(s,ob);for(auto& x:oa.send)toB.push_back({ms+1000,x});for(auto& x:ob.send)toA.push_back({ms+1000,x});
+              for(auto& [at,x]:toA)if(at==ms)a.remote(x,oa);
+              for(auto& [at,x]:toB)if(at==ms)b.remote(x,ob);
+              for(auto& x:oa.actions)if(x.action.kind==ActionKind::Spawn)ca.push_back(x.action.count);
+              for(auto& x:ob.actions)if(x.action.kind==ActionKind::Spawn)cb.push_back(x.action.count);}
+          CHECK(a.state()==State::Running&&ca==std::vector<unsigned>{5}&&cb==ca);}
+      Action boss;boss.kind=ActionKind::Spawn;boss.spawn="titan";boss.count=1;mod::trapopts::put(boss.options,"crowd","50");CHECK(crowded(boss,1).options.number("life",100)==100&&crowded(boss,3).options.number("life",100)==200&&crowded(boss,3).count==1&&!crowded(boss,1).options.has("crowd")&&crowded(boss,100).options.number("life",100)==1000);
+      Action mules=boss;mules.spawn="mule";mules.count=4;CHECK(crowded(mules,2).count==6&&crowded(mules,1).count==4&&crowded(mules,4000).count<=mod::spawnkinds::find("mule")->limit);}
      // A song for whoever comes, and one for the whole convoy.
      {std::string sky=replaceOnce(p,three,"{\"song\":21}");sky=replaceOnce(sky,"\"pick\":true,","");const Job q=must(sky);CHECK(canonical(q).find("{\"song\":21,\"where\":\"self\"}")!=std::string::npos&&canonical(must(canonical(q)))==canonical(q)&&actionName(ActionKind::Song)==std::string("song"));
       for(const bool all:{false,true}){Two w;std::string why;w.a.selfName("Ann");w.b.selfName("Bob");const auto x=all?replaceOnce(sky,"{\"song\":21}","{\"song\":21,\"where\":\"team\"}"):sky;CHECK(w.a.load(x,"coop",f,&why)&&w.b.load(x,"coop",f,&why));start(w);for(int i=0;i<5;++i)tick(w,140,60);

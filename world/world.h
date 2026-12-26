@@ -12,6 +12,7 @@
 #include "cases.h"
 #include "footpaths.h"
 #include "identity.h"
+#include "../common/porterlevel.h"
 #include "stats.h"
 #include "colours.h"
 #include "../common/json.h"
@@ -88,6 +89,7 @@ struct Reply { int status=200;std::string body="{}";std::string contentType="app
 struct Refused : std::runtime_error { int status;Refused(int s,const std::string& why):std::runtime_error(why),status(s){} };
 // Collections (../docs/COLLECTIONS.md): where a player's game last was, as the relay heard it (World::noteSpot). Game
 // axes in metres (x, y on the ground, z up); `yaw` the porter's facing in radians (0: +y, pi/2: +x), when known.
+struct PorterFacts { uint64_t id=0;std::string name;bool here=false;porterlevel::Deeds deeds{}; };   // id: his number on the relay; here: his game told its place in the last minute
 struct Spot { double x=0,y=0,z=0;bool haveYaw=false;double yaw=0;int64_t at=0;std::string name;uint32_t area=0; };
 constexpr size_t MaxSpots=1024;
 constexpr int64_t ChatWaitMinMs=2000,ChatWaitMaxMs=10000;   // how often a game reads the chat: every 2 s, up to 10 s in a crowd
@@ -228,6 +230,8 @@ struct Policy {
     std::string hostile="on";
 #endif
     int64_t jobEvents=0;            // job_events 0..120: under open_play, every so many minutes the server itself invites everyone to one of its jobs (Jobs::event); 0 never
+    int64_t homes=1;                // homes 0..20: so many places of their own a player may put into this world for good (places.h); 0: none, and no hub
+    int64_t passers=4;              // passers 0..12: so many people are on the way near each player, on paths players walked (passers.h); 0: nobody, and no path is kept
     std::string powers="jobs";      // powers jobs|on: on: everyone leaps, glides and changes any vehicle into a machine, everywhere outside a run (../docs/design/wild.md); jobs: only what a job gives
     std::string openPlay="off";     // open_play on|off: the launcher turns the job finder, jobs and (who may publish) the Strandbox on for everyone who joins, with no setting of their own
     std::string friendlyFire="off"; // friendly_fire on|off: in a hostile race, friends may shove each other too
@@ -307,6 +311,8 @@ public:
     // The game's leaderboards with names (README "Rankings"; rankings.h), gated by a notice token: the boards this
     // player has a score on (`all`: every board), the first ten of each and his own line; names only under stats=everyone.
     Reply rankingsRead(const std::string& token,bool all,int64_t now);
+    // What the porter level is made of besides the jobs (jobs.h Jobs::porters), by account: everybody who is not banned.
+    std::map<std::string,PorterFacts> porterFacts(int64_t now) const;
     // TEST-ONLY fast-timers mode (--test-fast-timers, default off; refused/ignored in COOP_RELEASE).
     void setFastTimers(bool on){
 #ifdef COOP_RELEASE

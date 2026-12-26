@@ -49,6 +49,14 @@ limits    a server with job_actions=enemies (for the whole run): a job with a bo
           back is on nobody's list any more.
 give      everybody begins with three crates of their own: both have theirs on the back, and neither sees the other's; one that is destroyed lies at the start again; the convoy waits
           until both have brought theirs, and all of them are gone when it is over; in a race whoever brings theirs first has won.
+homes     a home that stays (docs/reference/features/places.md): s0 puts a draft with a shelter, scenery, a sign, somebody who talks and enemies into the world; all but the enemies stands in both
+          games without a job, s1 travels to it from the finder and hears the one who lives there out, hides it and shows it again; s0 changes it, s1 gets the new one; taken down it is gone in both.
+passers   people on the way (docs/reference/features/passers.md): on a path the server knows somebody walks, at the same place in both games; s1 stops and asks them, and the list opens. s0 walks
+          a way of his own, which goes to the server without his name.
+storm     a world event: a job that grows is on the server's timetable (job_events); s0 signs up at its card, s1 with the key once it is near; both are taken there, it begins by itself, its camp is
+          as large as two make it, and both have the points of one.
+level     the porter level: F11, Porters begins with one's own; six deliveries told to the server make it level 2, which is told once and stands on the card and on the name tag.
+sides     a side joined at its card, points for it, a job that opens after another one: told, and offered next.
 lab       a part from a file of one's own (JOBMATCH_LAB=FILE), run each time the file changes until it sets `over = True`; JOBMATCH_AS=PARTS: set up as for these.
 teams     three copies, two sides: a mate's points count for both, two mates in the zone score once, the other side stops them,
           one mate is knocked out and comes back, and the two win. dskit trio deploy TAG first.
@@ -203,6 +211,16 @@ JOBS['stages'] = job('Smoke stages', checkpoints=[dict(id='c1', name='The first 
                      stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')]), dict(id='s2', objectives=[dict(reach=['c2'], order=True, by='any')])])
 JOBS['give'] = job('Smoke load', format=8, modes=['coop', 'race'], restrictions=[dict(rule='no_fast_travel', on='warn')], finish=dict(at=at(-45, 0), radius=10), stages=[dict(id='s1', objectives=[dict(deliver=dict(cases=3, to='finish', each=True))])])
 JOBS['give']['start']['give'] = [dict(item='resins_small', count=3)]
+# A world event: a camp that grows by its whole size for each player after the first.
+JOBS['storm'] = job('Smoke storm', format=8, checkpoints=[dict(id='c1', name='End', at=at(0, 60), radius=10)], stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])],
+                    objects=[dict(id='o1', asset='mule', count=2, at=at(30, -30), spread=6, options=dict(aware='calm', crowd=100))], triggers=[dict(id='t1', when=dict(near=200), do=[dict(place=['o1'])])])
+# A home (docs/reference/features/places.md): what of it stays by itself, and enemies, which do not.
+JOBS['errand'] = job('Smoke errand', checkpoints=[dict(id='c1', name='Post', at=at(40, 0), radius=12)], stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
+JOBS['sequel'] = {**JOBS['errand'], 'name': 'Smoke sequel', 'format': 8}
+JOBS['home'] = job('Smoke home', format=8, checkpoints=[dict(id='c1', name='End', at=at(0, 60), radius=10)], stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])],
+                   objects=[dict(id='h1', asset='shelter', at=at(-20, 14)), dict(id='h2', asset='scenery:mnmd_tent_p017', at=at(16, 14, -1), yaw=180), dict(id='h3', asset='scenery:assh_cntn_b101_c001', at=at(24, 2), yaw=30),
+                            dict(id='h4', asset='sign', at=at(0, 20), yaw=180, text='Smoke home', size=9), dict(id='h5', asset='person:prepper', at=at(6, 12), yaw=180, pose='folded', name='Marta', talk=dict(lines=['You made it.', 'Stay as long as you like.'], call='Over here!')),
+                            dict(id='h6', asset='mule', count=2, at=at(30, 40))], triggers=[dict(id='t1', when=dict(near=100), do=[dict(place=['h6'])])])
 ONCE, TURN = [(55, -30), (55, -10), (62, 10)], [(75, -20), (75, 10), (95, 10)]
 JOBS['routes'] = job('Smoke routes', checkpoints=[dict(id='c1', name='End', at=at(0, 900), radius=10)], stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])],
                      paths=[dict(id='r1', mode='once', points=challenge('Path', [at(*p) for p in ONCE])), dict(id='r2', mode='pingpong', points=challenge('Path', [at(*p) for p in TURN]))],
@@ -214,8 +232,8 @@ TOKENS = {}                                           # slot: the job token of i
 
 def configure(c, slot):
     c.update(jobs=True, job_actions='boss', virtual_pad=True, puppet_probe=True)
-    if {'people', 'opening', 'walkers'} & AS: c.update(overlay=True, passenger_key=0x4a, job_tour=True)
-    if PLAYER or {'shoot', 'online', 'opening', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'party', 'escort', 'crates'} & AS:   # the server listens by now: a job token for this copy's account, as hostile_smoke (the rules of the server come with it)
+    if {'people', 'opening', 'walkers', 'homes', 'passers', 'sides'} & AS: c.update(overlay=True, passenger_key=0x4a, job_tour=True)
+    if PLAYER or {'shoot', 'online', 'opening', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'party', 'escort', 'crates', 'storm', 'level', 'homes', 'passers', 'sides'} & AS:   # the server listens by now: a job token for this copy's account, as hostile_smoke (the rules of the server come with it)
         c.update(hostile=True)
         token = live.http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}, header='X-Coop-Job-Token').get('token', '')
         check(f'job_token_s{slot}', bool(token)); TOKENS[slot] = token
@@ -223,8 +241,8 @@ def configure(c, slot):
     if {'wild', 'trikes', 'giant', 'boss', 'tar', 'arms', 'powers', 'starters'} & AS: c.update(passenger_key=0x4a, others_vehicles=True, rider_pose=True, job_arena_bosses=True)   # as the launcher sets them for whoever may play jobs with bosses
     if 'shoot' in AS: c.update(hostile=True, hostile_damage='job', overlay=True)   # (as for whoever joins a server that has it: what the job says)
     if 'powers' in AS: c.update(powers=True)   # (the launcher writes it for whoever joins a server with that rule)
-    if {'publish', 'trial', 'change', 'together', 'best'} & AS: c.update(strandbox=True)
-    if {'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'crates'} & AS: c.update(job_finder=True, hostile_key=0x55)
+    if {'publish', 'trial', 'change', 'together', 'best', 'homes', 'passers', 'sides'} & AS: c.update(strandbox=True)
+    if {'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'crates', 'storm', 'homes', 'passers', 'sides'} & AS: c.update(job_finder=True, hostile_key=0x55)
 
 
 def write_jobs():
@@ -785,9 +803,9 @@ def publish():
     finally: os.environ.pop('DS_REAL_KEYS', None)
     check('published', said(r'^JOB published \S+ v1 .*\(Strandbox\)', 20)); time.sleep(1); live.pictures('published')
     check('saved_too', any((Path(mods[0]).parent / 'jobs').glob('draft-ridge*.dsjob.json')))
-    right, down = ('press RIGHT 120', 'wait 200'), ('press DOWN 120', 'wait 200')   # Publish, Try it with others, Build it together, Save | Copy as text, New job, Open copied text
-    ds(0, 'pad', 'key P 120', 'wait 800', *down, 'press A 150', 'wait 1500'); check('copied_as_text', said(r'^STRANDBOX copied DSJ1-', 10))
-    ds(0, 'pad', 'key P 120', 'wait 800', *down, *right * 2, 'press A 150', 'wait 1500'); check('opened_from_the_text', said(r'^STRANDBOX opened ridge from the clipboard', 10)); live.pictures('publish-pasted')
+    right, down = ('press RIGHT 120', 'wait 200'), ('press DOWN 120', 'wait 200')   # Publish, Try it with others, Build it together, Let it stay here | Save, Copy as text, New job, Open copied text
+    ds(0, 'pad', 'key P 120', 'wait 800', *down, *right, 'press A 150', 'wait 1500'); check('copied_as_text', said(r'^STRANDBOX copied DSJ1-', 10))
+    ds(0, 'pad', 'key P 120', 'wait 800', *down, *right * 3, 'press A 150', 'wait 1500'); check('opened_from_the_text', said(r'^STRANDBOX opened ridge from the clipboard', 10)); live.pictures('publish-pasted')
     ds(0, 'pad', 'key ENTER 150', 'wait 1000'); check('played_as_a_race', said(r'^JOB loaded .* as race$', 60)); report['played'] = re.findall(r'^(?:JOB|STRANDBOX) .*$', log(0)[m[0]:], re.M)[-14:]; time.sleep(4); live.pictures('publish-played')
     ds(0, 'pad', 'key F6 150', 'wait 4000')
     ds(1, 'cmd', 'puppet.job', 'find', 'press'); check('the_other_finds_it', bool(until(lambda: 'ridge' in state(1).lower(), 60, 5))); report['found'] = state(1); check('its_finder_is_open', not report['found'].startswith('closed')); live.pictures('publish-found'); time.sleep(3); live.pictures('publish-plan'); check('its_plan_is_asked', said(r'^FINDER plan of [0-9a-z]{12}: [2-9]', 10, 1))
@@ -1257,6 +1275,115 @@ def teams():
     check('the_mates_won', side(a, m[a])[1] >= 55 and side(foe, m[foe])[2] >= 55 and side(foe, m[foe])[1] == 0)
 
 
+def shelf(slot, name):
+    """The finder open on the shelf NAME."""
+    if not state(slot).startswith('open'): ds(slot, 'cmd', 'puppet.job', 'find', 'press')
+    for _ in range(8):
+        now = state(slot)
+        if f'shelf {name},' in now: return now
+        ds(slot, 'cmd', 'puppet.job', 'find', 'key', 'pgdn')
+    return ''
+
+
+def level():
+    until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2); goto(0, 0, 0); goto(1, 4, 6, yaw=210); time.sleep(6); m = len(log(0))
+    shown = until(lambda: ' on Level 1, Newcomer' in shelf(0, 'Porters') and state(0), 60, 5); report['level_before'] = shown; check('level_one_first', bool(shown)); live.pictures('level-one')
+    for i in range(6): live.http('POST', '/coop/events', dict(kind='order', key=990001 + i, value=2, party=990001 + i), token=live.tokens[0], header='X-Coop-Token')
+    check('told_when_reached', bool(until(lambda: re.search(r'^PORTER Porter level 2$', log(0)[m:], re.M), 70))); live.pictures('level-two')
+    after = until(lambda: ' on Level 2, Newcomer' in shelf(0, 'Porters') and state(0), 30, 5); report['level_after'] = after; check('and_on_the_card', bool(after))
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'find', 'key', 'back')
+    time.sleep(3); live.pictures('level-tag')
+    check('no_level_told_twice', len(re.findall(r'^PORTER ', log(0)[m:], re.M)) == 1 and 'PORTER ' not in log(1))
+
+
+def storm():
+    """A world event (rule job_events, a job that grows): one signs up at its card, the other with the key as it comes near; both are taken there, it begins by itself, its camp is as large as two make it, and
+    who saw it through has the points of one."""
+    until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2); on_the_server('storm'); goto(0, 200, 0, 40); goto(1, -200, 0, 40); time.sleep(6)
+    seen = until(lambda: 'on Smoke storm (' in shelf(0, 'Right now') and state(0), 60, 5); report['storm_card'] = seen; live.require('on_the_list', bool(seen)); live.pictures('storm-card')
+    ds(0, 'cmd', 'puppet.job', 'find', 'key', 'enter'); time.sleep(3); report['storm_signed'] = state(0); live.pictures('storm-signed')
+    if state(0).startswith('open'): ds(0, 'cmd', 'puppet.job', 'find', 'key', 'back')
+    asked = until(lambda: 'World event for everyone' in state(1) and state(1), 260, 4); report['storm_asked'] = asked; live.require('the_other_is_told', bool(asked)); live.pictures('storm-asked')
+    check('who_signed_up_is_told', 'You are signed up' in state(0)); m = [len(log(s)) for s in (0, 1)]
+    ds(1, 'cmd', 'puppet.job', 'find', 'press')
+    live.require('taken_there', both(r'^JOB state loaded -> ready', 120, m)); time.sleep(4); live.pictures('storm-there')
+    live.require('begins_by_itself', both(r'^JOB state held -> running', 90, m)); time.sleep(8); calls = [re.findall(r'^JOB action spawn .*spawn mule (\d+) ', log(s)[m[s]:], re.M) for s in (0, 1)]
+    report['storm_calls'] = calls; check('as_large_as_two_make_it', calls == [['4'], ['4']]); live.pictures('storm-on')
+    for s in (0, 1): goto(s, 4 * s, 60)
+    check('seen_through', both(r'^JOB state running -> finished', 40, m)); check('its_points', bool(until(lambda: all(re.search(r'^PORTER Porter level 2$', log(s)[m[s]:], re.M) for s in (0, 1)), 70))); live.pictures('storm-over')
+
+
+def homes():
+    """A home that stays in the server's world (docs/reference/features/places.md)."""
+    until(lambda: all('HOMES this server keeps' in log(s) for s in (0, 1)), 60, 2); goto(0, 0, 0); goto(1, 700, 0, 40); time.sleep(8); m = [len(log(s)) for s in (0, 1)]
+    said = lambda rx, seconds, s=0, at0=0: bool(until(lambda: re.search(rx, log(s)[max(m[s], at0):], re.M), seconds)); marks = lambda: [len(log(s)) for s in (0, 1)]
+    cards = lambda s: [ds(s, 'cmd', 'puppet.job', 'find', 'key', k) for k in ('more', 'enter')]
+    ds(0, 'cmd', 'puppet.job', 'edit', 'open', 'home'); time.sleep(2); ds(0, 'pad', 'key F6 250', 'wait 3000', 'key E 2000', 'wait 500'); live.require('home_flies', said(r'^STRANDBOX flying', 20)); time.sleep(10); live.pictures('home-draft')
+    put = lambda: ds(0, 'pad', 'key P 120', 'wait 800', *(['press RIGHT 120', 'wait 250'] * 3), 'wait 1500', 'press A 150', 'wait 800')   # Publish, Try it with others, Build it together, Let it stay here
+    ds(0, 'pad', 'key P 120', 'wait 800', *(['press RIGHT 120', 'wait 250'] * 3)); over(0); time.sleep(1); live.pictures('home-shelf'); ds(0, 'pad', 'press A 150', 'wait 800')
+    live.require('home_sent', said(r'^HOMES sends Smoke home, 5 things, 1 left out$', 15)); live.require('home_kept', said(r'^HOMES "Smoke home" stays here now', 15)); ds(0, 'pad', 'key F6 200', 'wait 3000'); over(0); ds(0, 'cmd', 'puppet.job', 'edit', 'close')
+    stands = r'^SCENERY \S+ stands: \S*/mnmd_tent_p017,'; live.require('stands_in_both', bool(both(r'^HOMES 1 of 1 here, [56] things', 60, m)))
+    # The other goes there from the finder.
+    live.require('homes_shelf', bool(until(lambda: 'on Smoke home (' in shelf(1, 'Homes'), 30, 3))); report['home_card'] = state(1); live.pictures('home-card'); ds(1, 'cmd', 'puppet.job', 'find', 'key', 'enter'); check('taken_to_it', said(r'^HOMES to p\d+ Smoke home', 10, 1))
+    check('tent_in_both', all(said(stands, 40, s) for s in (0, 1))); check('somebody_lives_there', bool(both(r'^PEOPLE 1 of 1 shown', 40, m))); goto(0, 9, 4, .6); goto(1, 6.2, 10.2, .6); time.sleep(8); live.pictures('home-both')
+    ds(1, 'pad', 'key J 150'); live.require('talks_without_a_job', said(r'^PEOPLE he talks to p\d+/h5', 8, 1)); time.sleep(2.2); live.pictures('home-talk'); ds(1, 'pad', 'key ENTER 120', 'wait 2400', 'key ENTER 120'); check('heard_out', said(r'^PEOPLE p\d+/h5 was heard out', 10, 1))
+    check('no_enemies_of_it', not any(re.search(r'^SPAWNREG group \d+ mule ready', log(s)[m[s]:], re.M) for s in (0, 1)))
+    # Not in his game any more, and in it again.
+    k = marks(); live.require('homes_shelf_again', bool(shelf(1, 'Homes'))); cards(1); check('hidden_for_him', said(r'^HOMES 0 of 1 here', 15, 1, k[1])); ds(1, 'cmd', 'puppet.job', 'find', 'key', 'back'); time.sleep(5); live.pictures('home-hidden'); check('not_for_the_other', not re.search(r'^HOMES 0 of', log(0)[k[0]:], re.M))
+    k = marks(); live.require('homes_shelf_third', bool(shelf(1, 'Homes'))); cards(1); check('shown_again', said(r'^HOMES 1 of 1 here', 15, 1, k[1]))
+    if state(1).startswith('open'): ds(1, 'cmd', 'puppet.job', 'find', 'key', 'back')
+    # Changed by whoever made it.
+    k = marks(); live.require('his_shelf', bool(shelf(0, 'Homes'))); cards(0); live.require('opened_to_change', said(r'^HOMES 0 of 1 here', 25, 0, k[0]) and said(r'^STRANDBOX flying', 25, 0, k[0])); time.sleep(8); live.pictures('home-change')
+    ds(0, 'cmd', 'puppet.job', 'edit', 'put', 'scenery:mnmd_tent_p017', f'{X - 30:g}', f'{Z - 1:g}', f'{Y + 4:g}', '90'); time.sleep(1); ds(0, 'cmd', 'puppet.job', 'edit', 'sel', 'none'); put()
+    live.require('sent_again', said(r'^HOMES sends Smoke home, 6 things, 0 left out, in the place of p\d+$', 15, 0, k[0])); check('the_other_has_the_new_one', said(r'^HOMES 1 of 1 here, [67] things', 50, 1, k[1])); time.sleep(6); live.pictures('home-new')
+    ds(0, 'pad', 'key F6 200', 'wait 3000'); over(0); ds(0, 'cmd', 'puppet.job', 'edit', 'close'); check('his_own_again', said(r'^HOMES 1 of 1 here, [67] things', 30, 0, k[0]))
+    # Taken down.
+    k = marks(); live.require('his_shelf_again', bool(shelf(0, 'Homes'))); ds(0, 'cmd', 'puppet.job', 'find', 'key', 'more'); ds(0, 'cmd', 'puppet.job', 'find', 'key', 'right'); ds(0, 'cmd', 'puppet.job', 'find', 'key', 'enter')
+    check('gone_in_both', bool(both(r'^HOMES 0 of 0 here', 50, k))); time.sleep(6); live.pictures('home-gone'); report['homes'] = [re.findall(r'^HOMES .*$', log(s)[m[s]:], re.M)[-30:] for s in (0, 1)]
+
+
+def sides():
+    """A side to play for, and a quest line (docs/reference/features/factions.md)."""
+    until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2); goto(0, 0, 0); goto(1, 5, 4, yaw=210); time.sleep(6); enter = lambda s: ds(s, 'cmd', 'puppet.job', 'find', 'key', 'enter')
+    first = on_the_server('errand'); JOBS['sequel']['after'] = first; write_jobs(); at0 = time.time()
+    live.require('porters_shelf', bool(until(lambda: 'shelf Porters, ' in shelf(1, 'Porters') and '0 cards' not in state(1), 60, 5)))
+    for _ in range(2): ds(1, 'cmd', 'puppet.job', 'find', 'key', 'right')
+    report['side_card'] = state(1); check('a_card_for_each', 'on MULEs (Join' in state(1)); live.pictures('sides-cards'); k = len(log(1)); enter(1)
+    live.require('joined', bool(until(lambda: re.search(r'^FINDER side: 200', log(1)[k:], re.M), 15))); time.sleep(4); live.pictures('sides-joined'); ds(1, 'cmd', 'puppet.job', 'find', 'key', 'back')
+    mine_ = lambda: live.http('GET', '/coop/jobs', None, TOKENS[1], 'X-Coop-Job-Token'); check('kept_by_the_server', mine_()['porters']['me']['side']['faction'] == 'mules')
+    time.sleep(max(0, 64 - (time.time() - at0))); second = on_the_server('sequel'); rows = {r['id']: r for r in mine_()['jobs']}; check('closed_until_then', rows[second].get('locked') == 'after' and rows[second].get('after_name') == 'Smoke errand'); time.sleep(50)
+    live.require('all_of_them', bool(shelf(1, 'Everything'))); report['closed_card'] = [state(1), (ds(1, 'cmd', 'puppet.job', 'find', 'key', 'right'), state(1))[1]]; live.pictures('sides-closed'); ds(1, 'cmd', 'puppet.job', 'find', 'key', 'back')
+    # The first part, by the second player alone: the next one opens, and is what the key offers.
+    m = len(log(1)); ds(1, 'cmd', 'puppet.job', 'find', 'press'); ds(1, 'cmd', 'puppet.job', 'find', 'type', 'errand'); time.sleep(1); enter(1); live.require('fetched', bool(until(lambda: re.search(r'^JOB state loaded -> ready', log(1)[m:], re.M), 40))); ds(1, 'cmd', 'puppet.job', 'go')
+    live.require('begun', bool(until(lambda: re.search(r'^JOB state held -> running', log(1)[m:], re.M), 40))); goto(1, 40, 0); live.require('done', bool(until(lambda: re.search(r'^JOB state running -> finished', log(1)[m:], re.M), 40)))
+    check('told_it_is_open', bool(until(lambda: re.search(r'^PORTER Open now: Smoke sequel$', log(1)[m:], re.M), 30))); check('offered_next', bool(until(lambda: 'Next: Smoke sequel' in state(1), 20, 2))); live.pictures('sides-next')
+    me = mine_()['porters']['me']['side']; report['side'] = me; check('points_for_the_side', me['standing'] == 10); ds(1, 'cmd', 'puppet.job', 'find', 'press'); time.sleep(1); report['next_card'] = state(1); live.pictures('sides-next-card')
+    m = len(log(1)); enter(1); check('and_it_can_be_played', bool(until(lambda: re.search(r'^JOB state loaded -> ready', log(1)[m:], re.M), 60))); ds(1, 'cmd', 'puppet.job', 'unload'); goto(0, 0, 0); goto(1, 4, 5, yaw=210); time.sleep(12); live.pictures('sides-tag')
+
+
+def passers():
+    """People on the way (docs/reference/features/passers.md)."""
+    ground = {}
+    for x in range(-120, 37, 12):
+        k = len(log(0)); ds(0, 'cmd', 'puppet.cargo', 'groundz', f'{X + x:g}', f'{Y + 24:g}'); z = until(lambda: re.findall(r'^GROUNDZ \S+ \S+ (-?[\d.]+)', log(0)[k:], re.M), 5); ground[x] = float(z[-1]) if z else Z
+    way = [[X + x, z, Y + 24] for x, z in sorted(ground.items())]; report['passers_way'] = way
+    sent = live.http('POST', '/coop/walk-put', dict(region=0, points=way), TOKENS[0], 'X-Coop-Job-Token'); live.require('path_kept', bool(sent.get('kept')))
+    live.require('path_known_in_both', bool(both(r'^PASSERS [1-9]\d* paths near him', 150, [0, 0]))); who = 'w1/p'; goto(0, -20, 0, .6); goto(1, 20, 0, .6)
+    live.require('somebody_walks_in_both', bool(until(lambda: all(folk(s, who) and folk(s, who)[3] for s in (0, 1)), 40, 2))); seen = []
+    for _ in range(8): a, b = folk(0, who), folk(1, who); seen.append((a[:3], b[:3], round(math.hypot(a[0] - b[0], a[1] - b[1]), 2))); time.sleep(4)
+    report['passers_seen'] = seen; check('at_the_same_place', max(x[2] for x in seen) < 3.5); check('they_walk', math.dist(seen[0][0][:2], seen[-1][0][:2]) > 8 or math.dist(seen[2][0][:2], seen[5][0][:2]) > 8)
+    a = folk(1, who); b = (time.sleep(1), folk(1, who))[1]; l = math.hypot(b[0] - a[0], b[1] - a[1]) or 1; ahead = [(b[i] - a[i]) / l * 5 for i in (0, 1)]
+    stand(1, b[0] + ahead[0] - X, b[1] + ahead[1] - Y); goto(0, b[0] - X + 6, b[1] - Y - 7, .8); time.sleep(3.5); live.pictures('passers-meet'); m = [len(log(s)) for s in (0, 1)]
+    ds(1, 'pad', 'key J 150'); check('he_talks', bool(until(lambda: re.search(r'^PEOPLE he talks to w1/p', log(1)[m[1]:], re.M), 8))); time.sleep(2.2); live.pictures('passers-talk')
+    ds(1, 'pad', 'key ENTER 120', 'wait 2400', 'key ENTER 120', 'wait 2400'); over(1); live.pictures('passers-asked'); ds(1, 'pad', 'key 1 120', 'wait 1500'); over(1)
+    if not state(1).startswith('open'): ds(1, 'pad', 'key ENTER 120', 'wait 1500'); over(1)
+    check('the_list_opens', state(1).startswith('open')); live.pictures('passers-list')
+    if state(1).startswith('open'): ds(1, 'cmd', 'puppet.job', 'find', 'key', 'back')
+    # His own way.
+    stand(0, -60, -60, 90); time.sleep(3); m = len(log(0)); ds(0, 'pad', 'stick 0 1 75000'); live.pictures('passers-walks'); over(0, 100); got = until(lambda: re.findall(r'^PASSERS he walked a path of (\d+) m, (\d+) points', log(0)[m:], re.M), 60, 2)
+    report['his_way'] = got or folk(0, who); check('his_own_way_becomes_a_path', bool(got)); time.sleep(6); report['walks'] = len(live.http('GET', f'/coop/walks?x={X:g}&z={Y:g}&region=0')['walks']); check('the_server_has_both', report['walks'] >= 2)
+
+
 def tidy(stopped):
     """After every part, and one that stopped in the middle: nobody flies or looks into a list, nothing is loaded, the pads are let go."""
     if not live.alive(): raise SystemExit('a game is gone')
@@ -1271,11 +1398,11 @@ def tidy(stopped):
 
 try:
     on = lambda rule, *parts: ('--policy-set', rule) if set(parts) & AS else ()
-    live.setup(configure, (*on('job_actions=enemies', 'limits'), *on('open_play=on', 'limits'), *on('hostile=on', 'shoot', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best', 'crates'), *on('job_events=2', 'events'), *on('powers=on', 'powers')), before_launch=write_jobs)
+    live.setup(configure, (*on('job_actions=enemies', 'limits'), *on('open_play=on', 'limits'), *on('hostile=on', 'shoot', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'level', 'storm', 'homes', 'passers', 'sides', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best', 'crates'), *on('job_events=2', 'events'), *on('job_events=4', 'storm'), *on('powers=on', 'powers')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
     for part in PARTS:
-        try: dict(crates=crates, far=far, give=give, stages=stages, routes=routes, limits=limits, match=match, delivery=delivery, online=online, wild=wild, trikes=trikes, giant=giant, boss=boss, tar=tar, night=night, moves=moves, people=people, walkers=walkers, opening=opening, picks=picks, raid=raid, party=party, escort=escort, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
+        try: dict(sides=sides, level=level, storm=storm, homes=homes, passers=passers, crates=crates, far=far, give=give, stages=stages, routes=routes, limits=limits, match=match, delivery=delivery, online=online, wild=wild, trikes=trikes, giant=giant, boss=boss, tar=tar, night=night, moves=moves, people=people, walkers=walkers, opening=opening, picks=picks, raid=raid, party=party, escort=escort, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
         except RuntimeError as e:   # a check this part could not go on without (it counts as failed): the others are run all the same
             report.setdefault('stopped', {})[part] = str(e); live.pictures('stopped-' + part)
         tidy(part in report.get('stopped', {}))

@@ -96,6 +96,7 @@ std::string stagedName(const std::string& tag) {
     return "OpenStrand-Setup-"+tag+".exe";
 }
 
+std::string assetUrl(const std::string& tag,const std::string& name){return DownloadPath+tag+"/"+name;}
 bool allowedUrl(const std::string& url) {
 #ifdef MUTANT_UPDATE_URL_ANY
     return url.compare(0,8,"https://")==0;

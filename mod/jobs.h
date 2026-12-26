@@ -165,6 +165,9 @@ inline unsigned arenaKey(unsigned trigger,const std::string& boss){return trigge
 // what any member did counts for all.
 struct Trigger { std::string id;When when;Who who=Who::First;bool once=true;unsigned every=0;std::vector<Action> actions;std::vector<When> also={};bool pick=false; };   // pick: of what it places only one comes, another each time
 constexpr size_t AlsoMax=7;
+// How it comes for so many players (option `crowd`): a group with more in it, a boss with more life; the option itself is used up.
+Action crowded(const Action&,unsigned players);
+inline bool grows(const Trigger& t){for(auto& a:t.actions)if(a.kind==ActionKind::Spawn&&a.options.has("crowd"))return true;return false;}
 inline bool canWait(WhenKind k){return k==WhenKind::Enter||k==WhenKind::Checkpoint||k==WhenKind::StageStart||k==WhenKind::StageEnd||k==WhenKind::After||k==WhenKind::Cleared||k==WhenKind::Talk||k==WhenKind::Picked||k==WhenKind::Crystals||k==WhenKind::Arrived;}   // a condition of `also`, or beside it
 // Something the job places: `spawn` holds what (kind, count, place, behaviour, spread, options; its `where` and `object`
 // are not used). name and group are the player's own and not part of the rules.
@@ -205,6 +208,7 @@ struct Job {
     std::string name,text;bool story=false;Content contentRef;   // story: "kind": "story" with "content"
     std::vector<Mode> modes{Mode::Coop,Mode::Race};
     std::optional<HostileRules> pvp;Powers powers;Tar tar;unsigned falls=0;   // whoever falls so many metres stands at his last checkpoint again (returns.h); 0: he does not
+    std::string faction,after;                                           // whose work it is (../common/factions.h): only they are offered it; after: opens for whoever finished that job of the server
     bool calm=false;                                                     // the enemies who live in the world take no notice of whoever plays it; the job's own do
    
     unsigned teamMin=1,teamMax=8;Start start;std::optional<Line> line;std::vector<Path> paths;std::vector<Checkpoint> checkpoints;std::vector<Area> areas;
@@ -212,6 +216,8 @@ struct Job {
     std::vector<Object> objects;   // what the job places; a `place` action is held as one Spawn action per object, with its id and a copy of it
     bool has(Mode m) const {for(auto x:modes)if(x==m)return true;return false;}
 };
+int workOf(const Job&);           // which side's own kind of work it is (../common/factions.h, by its number)
+inline bool grows(const Job& j){for(auto& t:j.triggers)if(grows(t))return true;return false;}   // fit for a world event: the more play, the more there is to do
 // The document's checks: nullopt with `why` (one sentence naming the field) for anything outside the format: unknown fields
 // or kinds, wrong types, out of range, a reference to an id that does not exist, a rule or action this build cannot check
 // or run ("not checkable in this build", "needs the open-world spawner"), over the limits. A missing `id` is the local one.
@@ -347,6 +353,7 @@ constexpr uint64_t TrapLifeEveryMs=1000;   // a trap's life sent at most once a 
 // Trigger: the index in 9 bits (TriggersMax); above them, for a trigger that picks, which of its actions it was, from 1. Whoever sets it off picks.
 inline unsigned triggerOf(uint16_t a){return a&511;}
 inline unsigned pickOf(uint16_t a){return a>>9;}
+constexpr unsigned CrowdMost=127,CrowdMs=3000;   // of a trigger that grows with the players (option `crowd`) and does not pick: how many play, as whoever sets it off knows it
 inline uint16_t triggerArg(unsigned t,unsigned picked){return uint16_t(t|picked<<9);}
 struct TeamEvent { uint64_t player=0;uint16_t seq=0;EventKind kind=EventKind::Started;uint16_t arg=0; };
 // Delivered: arg = stage << 10 | objective << 6 | cases; ObjectiveDone: stage << 4 | objective; Breach and Failed: the
@@ -570,6 +577,9 @@ public:
     const std::vector<TrackPoint>& track() const {return track_;}
     // Whether this action of the trigger is done: all of them, but of a trigger that picks only the one picked.
     bool does(unsigned trigger,size_t action) const;
+    // An action of the trigger as it comes for as many as play: who set it off counted them, so it is the same in every game. A trigger that picks has no room to say it: as many as this game knows.
+    Action sized(unsigned trigger,const Action& a) const {return crowded(a,crowd(trigger));}
+    unsigned crowd(unsigned trigger) const;
     std::vector<std::string> firedIds() const;
     // This trigger's spawn trap is over: beaten, or given back or taken away in some game of the convoy.
     bool trapOver(unsigned t) const {const auto i=trapSync_.find(t);return beaten_.count(t)||(i!=trapSync_.end()&&(i->second.gone||i->second.despawned||i->second.cleared));}

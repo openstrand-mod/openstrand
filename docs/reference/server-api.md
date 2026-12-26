@@ -962,6 +962,25 @@ Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
   `best`, `made`), and `me` the same for whose job token or signature asks. Worked out each time from the runs, matches and boards that are kept anyway, so nothing new is stored: a job
   done is 10 points, once a day each; a match won 15, at most ten a day; a best run set this week that beats somebody 25; each other player who did a job is 2 for its maker, at most 40 a job.
   Removed jobs count for nothing, and a public server counts only what its boards show.
+- **`porters` in `jobs`** (rule `open_play`): the [porter level](features/porter-level.md): `me` with `points` and `deeds` (counts by `common/porterlevel.h`'s keys) for whose job token or signature asks; with the rule
+  `job_board` also `here`, the `points` of everyone whose game told its place in the last minute by `id` (the number on the relay, as text), and `best`, the ten with the most points (`id`, `name`, `points`). Level and title follow from the points.
+- **Sides in `jobs`** (rule `open_play`, [sides and quest lines](features/factions.md)): `porters.me.side` with `faction` (`""`: none), `standing`, `change_in` seconds and `earned` (what was done for each); `faction` and `standing` with everyone under `here` and `best`; `week.sides`: `id`, `points` and `players` of each since Monday.
+  A job has `faction` and `after` (with `after_name`) when its document has, `mine` for its maker, and `locked` (`faction` or `after`) for whoever may not begin it alone; `job-run-start` without a convoy answers 403 then.
+- **`job-faction`** (`POST`, job token, `faction`: `bridges`, `mules`, `drowned` or `none`): the side that player plays for from now on; answers with the same as `porters.me.side`. 403 within three days of the last choice.
+- **`event` in `jobs`** (rules `open_play` and `job_events`, with a convoy job that [grows with its players](features/world-events.md) on the list): the next world event: `id`, `name` and `digest` of its job, `start` (Unix seconds), `in`
+  seconds until then, `every` seconds, `signed` (how many), `who` (the first 32: `id` on the relay as text, `name`) and `me`. It stays for a while after its start, for who is still on the way.
+- **`job-event`** (`POST`, job token, `start` and `on`): signs that player up for the event of that time, or off again; answers with `event`. 404 when there is none at that time.
+<a id="places"></a>
+
+- **`places`** (`GET`, rule `homes`): the [places that stay](features/places.md): `serial`, `homes` (how many each player may have), `owner` for whoever owns the server, and `places`, each with `id`, `name`, `by`, `hub`, `mine`, `version`, `region`, `at` and `metres`. With
+  `since=SERIAL` of the last answer and nothing changed: `same` and no list. 404 while the rule is 0.
+- **`place`** (`GET`, `id`): one of them and its `job`, a job document of what stands there.
+- **`place-put`** (`POST`, job token for publishing or signature): `job`, a document or a `DSJ1-` string, and `id` to change one's own; `hub: true` is the owner's. Whatever does not stay is taken out (`left`: how many). One in 5 s, 48 KB each.
+- **`place-remove`** (`POST`, `id`): for whoever made it, and the owner.
+<a id="people-on-the-way"></a>
+
+- **`walks`** (`GET`, `x`, `z`, `region`; rule `passers`): the paths [people walk on](features/passers.md) within 1,500 m, the nearest 40: `walks`, each with `id`, `region` and `points` (`[x, y, z]`, y up), `passers` (how many people at most near one player) and `now`, the server's time in milliseconds. 404 while the rule is 0.
+- **`walk-put`** (`POST`, job token or signature): `region` and 2 to 48 `points`, 140 to 420 m long, its ends 90 m apart. `kept: false` where somebody walks already. One a minute from each player; nothing of who sent it is kept.
 - **`running` and `trials` in `jobs`** (rule `open_play`): `running` has the runs under way that take others (`team`, `digest`, `name`, `mode`, `since` seconds, `players`), told by
   their members' JobJoin with the state running and gone 25 s after the last; `trials` the drafts tried with others.
 - **`job`:** `job` is the canonical document, `paste` its `DSJ1-` string.

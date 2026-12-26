@@ -5,6 +5,8 @@ namespace mod::featuretext {
 struct Text {const char* key; const char* title; const char* first; const char* group;};
 inline constexpr Text Table[]={
     {"name","Your name","The name the other players see with your character.","Play"},
+    {"online_save","Ready-made: everything unlocked","Online you play a finished save: the whole map is open and you have all the gear.","Play"},
+    {"play_as","Jobs and matches","F11 opens on what is being played now, else on everything there is.","Play"},
     {"choice","Last mode","Remembers whether you last chose to host, join, play solo or use a public server, so the launcher opens on it.","Play"},
     {"directory","List address","The address of the list of public servers.","Play"},
     {"host_story","Shared story","This PC runs the group server and everyone plays the same story.","Play"},

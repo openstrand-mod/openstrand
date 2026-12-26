@@ -76,6 +76,12 @@ python3 -B tools/test_make_test_saves.py
   zip and its `.sha256` to `OUT_DIR` (default `build/release`), and is invoked by `tools/release.sh` when
   `TEST_SAVES_DIR` is set.
 
+## The save for Play online
+
+`openstrand-online-save-1.dat` is one checkpoint of the community 100% set, re-signed for the placeholder account like the test saves. The launcher asks for it at
+the release named in `launcher/onlinesave.cpp` (`TheFile`: name, tag, SHA-256, size), so it must be an asset of that release. It is never committed to git, and later
+releases do not need it again. For another file: a new number in the name, and the new tag, hash and size there.
+
 ## Diagnostics reader
 
 `tools/diag_report.py` inspects diagnostics zips exported by `dist/diag.ps1` (or trusted raw log directories).

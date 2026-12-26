@@ -120,7 +120,7 @@ paths also ran on two PCs through a rented server (2026-11-18), and the cargo le
   handed over, story cargo, cargo lying in the world and MULE cargo, finishing an order early), the story panel (hold
   F4), the mod status screen (F5), story cases on the map, cutscenes together, fights and bosses with visitors, signals,
   carrying and rescuing a downed player, shared lockers and vehicles. The steps are in [docs/TASKS.md](docs/TASKS.md).
-- **New — please test: the main server.** **Play online** in the launcher joins it without an invite, with your own story and save.
+- **New — please test: the main server.** **Play online** in the launcher joins it without an invite, with a ready-made save that has everything unlocked or with your own.
   **F11** finds [something to play](docs/reference/features/job-finder.md) there with whoever is on: points matches, deliveries and
   fights. **F6** builds your own from the air ([Strandbox](docs/players/strandbox.md)), and a link shares it.
 - **Working.** Seeing other players as Sam with movement, poses, name, gear and carried cargo, vehicles, the map, text

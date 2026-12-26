@@ -3,6 +3,7 @@
 #include <cmath>
 namespace mod::strolls {
 namespace {
+constexpr unsigned AboutLegs=64;                                                      // after so many walks about their place it is the same again
 constexpr double Pi=3.14159265358979323846,SetsOff=.9;                                // seconds: from standing to walking, and to stand again
 double flat(const V3& a,const V3& b){return std::hypot(a[0]-b[0],a[1]-b[1]);}
 // The same number in every game: 0 to 1.
@@ -14,7 +15,9 @@ Way::Way(const walkkinds::Walks& w,std::vector<V3> points,Ends ends,double yaw,u
     if(points_.empty())return;
     n_=0;leg_={points_[0],points_[0],0,0,rest(0),false};}
 V3 Way::stop(unsigned n) const {
-    if(within_>0){if(!n)return points_[0];const double r=within_*std::sqrt(dice(seed_,n,1)),a=2*Pi*dice(seed_,n,2);return {points_[0][0]+r*std::sin(a),points_[0][1]+r*std::cos(a),points_[0][2]};}
+    if(within_>0){
+        n%=AboutLegs;if(!n)return points_[0];
+        const double r=within_*std::sqrt(dice(seed_,n,1)),a=2*Pi*dice(seed_,n,2);return {points_[0][0]+r*std::sin(a),points_[0][1]+r*std::cos(a),points_[0][2]};}
     const unsigned m=unsigned(points_.size());if(ends_==Ends::Loop)return points_[n%m];if(ends_==Ends::Once)return points_[std::min(n,m-1)];
     const unsigned k=n%(2*(m-1));return points_[k<m?k:2*(m-1)-k];}
 double Way::rest(unsigned n) const {
@@ -28,6 +31,14 @@ void Way::seek(double t){
 V3 Way::place(double t){
     if(points_.empty())return {};
     seek(std::max(0.,t));const double k=leg_.arrives>leg_.begins?std::clamp((t-leg_.begins)/(leg_.arrives-leg_.begins),0.,1.):1;V3 p;for(size_t i=0;i<3;++i)p[i]=leg_.from[i]+(leg_.to[i]-leg_.from[i])*k;return p;}
+double Way::round() const {
+    if(points_.empty()||(within_<=0&&ends_==Ends::Once))return 0;
+    Way w=*this;const unsigned m=unsigned(points_.size()),legs=within_>0?AboutLegs:ends_==Ends::Loop?m:2*(m-1);
+#ifdef MUTANT_PASSERS_ROUND
+    if(legs)return 60;
+#endif
+    w.n_=0;w.leg_={points_[0],points_[0],0,0,rest(0),false};while(w.n_<legs)w.seek(w.leg_.until);
+    return w.leg_.arrives;}
 bool Way::over(double t){if(points_.empty())return false;seek(std::max(0.,t));return leg_.last&&t>=leg_.arrives;}
 Aim Way::aim(double t,const V3& is){
     Aim a;if(points_.empty())return a;

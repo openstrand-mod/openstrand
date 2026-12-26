@@ -810,6 +810,9 @@ int main(){
        assert(say("set tar ground")&&w.draft().tar.ground&&!w.draft().tar.spread&&!w.draft().tar.rise&&say("set tarrise 8")&&w.draft().tar.rise==8&&say("set tarrise 0")&&!say("set tar 7")&&say("set tar 1")&&!w.draft().tar.ground&&w.draft().tar.rise==10&&say("set tarrise 25")&&say("set tarwait 0")&&say("set tarfrom -40"));
        assert(say("set outlast 1")&&w.valid()&&w.draft().modes.front()==jobs::Mode::Race&&jobs::outlastOf(w.draft()));std::string why;jobeditor::Editor y;assert(y.load(w.document(),&why)&&y.managed()&&jobs::outlastOf(y.draft())&&y.draft().tar.rise==25);
        assert(!w.draft().calm&&say("set calm 1")&&w.draft().calm&&!say("set calm 2")&&w.draft().calm&&say("set calm 0")&&!w.draft().calm);
+       // For one side only, and after another job of the server; not after itself, and all of it opens again.
+       assert(say("set faction mules")&&w.draft().faction=="mules"&&!say("set faction pirates")&&!say("set opensafter")&&!say("set opensafter short")&&!say("set opensafter 0123456789il")&&say("set opensafter 0123456789ab")&&w.draft().after=="0123456789ab");
+       {std::string no;jobeditor::Editor q;assert(q.load(w.document(),&no)&&q.draft().faction=="mules"&&q.draft().after=="0123456789ab");}assert(say("set faction none")&&say("set opensafter none")&&w.draft().faction.empty()&&w.draft().after.empty());
        assert(say("put checkpoint 80 10 0")&&w.draft().stages[0].objectives.size()==2&&jobs::outlastOf(w.draft())&&say("set outlast 0")&&!jobs::outlastOf(w.draft())&&say("set tar 0")&&!jobs::wild(w.draft()));}
       // Forces, a machine, and what everyone can do.
       {jobeditor::Editor w;auto say=[&](const std::string& s){return w.apply(s,at(0,0)).ok;};

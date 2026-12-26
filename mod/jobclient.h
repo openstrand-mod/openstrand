@@ -4,14 +4,19 @@
 // reports (job-run-start at the go with the convoy id, its events at most EventsPerCall a call and one call a second,
 // the result once with its DJT1 track; the referee's verdict back). Pure but for the Worker, a thread that sends the
 // calls in order (the game thread never waits on the server). The job token goes in X-Coop-Job-Token.
+#include "../common/factions.h"
+#include "../common/porterlevel.h"
 #include "jobaction.h"
 #include "jobs.h"
+#include "passers.h"
+#include "places.h"
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <map>
 #include <optional>
 #include <string>
 #include <thread>
@@ -30,7 +35,8 @@ void apply(const std::optional<Policy>&,jobaction::Facts&);
 struct Listed { std::string id,name,digest,tier;unsigned version=0;int64_t runs=0,likes=0;std::vector<std::string> modes,traps;
     // For the job finder (finder.h): match: played for points, with its ladder's first; best: the board's fastest. place: it has a start.
     std::string text,author,best;bool match=false,place=false,trial=false,shoot=false;unsigned teamMin=1,teamMax=8,region=0;double lengthM=0;int64_t published=0;jobs::Point at{};
-    bool today=false;int64_t todayLeft=0,todayPlayers=0;std::string todayBest; };   // the job of the day: seconds left of it, who played it today, and the best of them
+    bool today=false;int64_t todayLeft=0,todayPlayers=0;std::string todayBest;   // the job of the day: seconds left of it, who played it today, and the best of them
+    int side=-1;std::string after,afterName,locked;bool mine=false; };   // for one side only; opens after that job (id, name); locked: "faction" or "after", why he may not play it yet
 struct Asking { uint64_t player=0;std::string name,mode;uint32_t digest=0;int64_t ago=0;bool event=false;
     uint32_t team=0;int64_t since=0;unsigned players=0; };   // team: not a wish but a run under way that takes others, its convoy; since: for so many seconds   // who wants to play what (the rule open_play); event: the server itself invites everyone (job_events)
 std::vector<Asking> askingOf(const std::string& body);
@@ -39,10 +45,26 @@ std::vector<Building> buildingOf(const std::string& body);
 std::vector<Listed> listOf(const std::string& body);
 // The porters of the week: the ten best, and this player's own row wherever it is.
 struct Porter { uint64_t id=0;unsigned place=0;std::string name;int64_t points=0,jobs=0,wins=0,best=0,made=0;bool mine=false; };
-struct Week { std::vector<Porter> rows;int64_t left=0,players=0; };   // left: seconds
+struct Week { std::vector<Porter> rows;int64_t left=0,players=0;bool sided=false;std::array<std::pair<int64_t,int64_t>,factions::Count> sides{}; };   // left: seconds; sided: a server with sides (../common/factions.h), what each did this week and how many players
 // The place a player has this week, as his name tag and his card say it: "1st this week"; "" beyond the third, or not known.
 std::string medalOf(const std::optional<Week>&,uint64_t id);
 std::optional<Week> weekOf(const std::string& body);                  // nothing: a server without it
+// The porter level (../common/porterlevel.h): his own with all he did here, everybody's who is here now, and the ten who did most.
+struct OnSide { int side=-1;int64_t standing=0; };                       // whose side somebody is on (-1 nobody's) and what they did for it
+struct Standing { int64_t points=0;OnSide his;int64_t changeIn=0;std::map<uint64_t,OnSide> sides;porterlevel::Deeds deeds{};bool me=false;std::map<uint64_t,int64_t> here;std::vector<Porter> best; };
+std::string rankText(const OnSide&);                                  // "Raider", "" for nobody's
+std::optional<Standing> standingOf(const std::string& body);          // nothing: a server without it
+// The next world event (docs/reference/features/world-events.md): at: when it begins by this game's clock (ms); who: whoever signed up, the first first (the first 32 of `signedUp`).
+struct WorldEvent { std::string id,name,digest;int64_t start=0;uint64_t at=0;unsigned signedUp=0;bool me=false;std::vector<std::pair<uint64_t,std::string>> who; };
+// The places that stay in the server's world (places.h). same: nothing changed since the answer whose number was sent along, `all` is empty then.
+struct PlacesAnswer { int64_t serial=0,homes=0;bool same=false,owner=false;std::vector<places::Listed> all; };
+struct WalksAnswer { int64_t now=0,most=0;std::vector<passers::Way> ways; };
+std::optional<WalksAnswer> walksOf(const std::string& body);                  // the paths people walk on near him
+std::string walkText(unsigned region,const std::vector<jobs::Point>&);        // one he walked, as it is sent
+std::optional<PlacesAnswer> placesOf(const std::string& body);
+std::optional<places::Listed> placeOf(const std::string& body);               // one of them: what a put answers, and with `job` what a fetch does
+std::optional<WorldEvent> eventOf(const std::string& body,uint64_t now);   // nothing: none is planned
+std::string levelText(int64_t points);                                // "Level 12, Courier"
 struct Got { std::string job,digest,paste;bool mine=false; };             // job: the canonical document as JSON text
 std::optional<Got> jobOf(const std::string& body,std::string* why=nullptr);
 inline bool trialId(const std::string& id){return id.rfind("try",0)==0;}   // a draft tried with others: nobody's published job, so no runs are told, no board, no like

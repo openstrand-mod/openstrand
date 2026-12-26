@@ -388,6 +388,15 @@ int main(){
      a.on=true;a.mine=false;a.by="Ann";a.with={"Ann","Bea"};CHECK(!of("do:together")&&!of("do:along b7")&&of("do:alone")->text.find("Ann and Bea build this job with you")==0&&of("do:publish")->tag=="Not yet"&&of("do:publish")->text.find("only Ann")!=std::string::npos);a.mine=true;CHECK(of("do:publish")->tag.empty());
      creator::Painter p;creator::View v;v.editor=&t.e;v.hand=&t.hand;t.e.apply("sel none",{},1);v.builders={{"Bea",{10,20,30},90,{t.e.draft().objects[0].id}}};const auto s=p.paint(v);bool eye=false,held=false;for(auto& l:s.labels){eye|=l.text=="Bea"&&l.at[0]==10;held|=l.sub.find("Bea")!=std::string::npos;}CHECK(eye&&held&&s.chips.back().text=="With Bea");
      v.builders[0].at={20,20,30};double x=0;for(int i=0;i<3;++i)for(auto& l:p.paint(v).labels)if(l.text=="Bea")x=l.at[0];CHECK(x>10&&x<20);}
+    // A home: what of the draft may stay for good, in the place of which one, and why not.
+    {Bench t;creator::Stay y;auto of=[&]()->std::optional<overlay::Card>{for(auto& x:creator::deeds(t.e,{},"","",{},y))if(x.id=="do:stay")return x.card;return std::nullopt;};
+     CHECK(!of());y.why="";CHECK(of()&&of()->tag=="Not yet");t.e.apply("put mule 60 10 0",{},1);CHECK(of()->tag=="Not yet");t.e.apply("put sign 30 10 0",{},1);CHECK(of()->tag.empty()&&of()->name=="Let it stay here");
+     y.id="p1";y.name="Shed";CHECK(of()->text.find("In the place of \"Shed\"")==0);y.open=true;CHECK(of()->name=="Put your home back");y.why="No server";CHECK(of()->text=="No server"&&of()->tag=="Not yet");
+     const auto hub=[&]()->std::optional<overlay::Card>{for(auto& x:creator::deeds(t.e,{},"","",{},y))if(x.id=="do:hub")return x.card;return std::nullopt;};CHECK(!hub());y.owner=true;CHECK(hub()&&hub()->tag.empty()&&hub()->name=="Make it the hub");y.hub="Square";CHECK(hub()->text.find("\"Square\"")!=std::string::npos);
+     // Somebody there who shows what there is to play, once they were heard out.
+     t.e.apply("put person:porter 10 10 0",{},1);CHECK(t.e.apply("set opens matches",{},2).ok&&!t.e.apply("set opens nothing",{},2).ok);t.e.apply("set field say1",{},3);t.e.apply("write Come and play.",{},3);
+     const auto text=jobs::canonical(t.e.draft());const auto back=jobs::parse(text,nullptr,true);CHECK(text.find("\"opens\":\"matches\"")!=std::string::npos&&back&&jobs::formatOf(*back)==jobs::Format&&back->objects.back().talk.opens=="matches");
+     CHECK(t.e.apply("set opens none",{},4).ok&&jobs::canonical(t.e.draft()).find("opens")==std::string::npos);}
     // What was set off and why, for whoever tries it.
     {Bench t;for(auto l:{"put area 100 10 0","put mule 120 10 0","set count 3","set opt.wait 10"})t.e.apply(l,{},1);const auto area=t.e.draft().areas[0].id,m=t.e.draft().objects[0].id;auto say=[&]{return creator::because(t.e.draft(),t.e.draft().triggers.back().id);};
      CHECK(say()=="MULE x3, in 10 s: you are near");t.e.apply("sel "+area,{},1);t.e.apply("link "+m,{},1);CHECK(say()=="MULE x3, in 10 s: someone is in the area"&&creator::because(t.e.draft(),"none").empty());

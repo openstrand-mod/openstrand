@@ -13,7 +13,7 @@ FLAGS = -std=c++17 -O2 -Wall -Wextra -D_WIN32_WINNT=0x0602 -static-libgcc -stati
 # Players' keys: ../world/identity.* on the vendored Monocypher (../vendor/monocypher).
 SRC = update.cpp publiclist.cpp jobs.cpp ../mod/jobs.cpp ../mod/raid.cpp ../mod/picks.cpp ../mod/route.cpp core.cpp group_features.cpp install.cpp strand.cpp owner.cpp saves.cpp testsaves.cpp ../mod/config.cpp ../redirect/path_map.cpp ../world/identity.cpp ../world/collection.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
 SRC += storysave.cpp advice.cpp ../common/characters.cpp
-SRC += playthroughs.cpp playflow.cpp
+SRC += playthroughs.cpp playflow.cpp onlinesave.cpp
 SRC += whatsnew.cpp finishflow.cpp settings.cpp diagnose.cpp crashcard.cpp backups.cpp ../mod/comfort.cpp ../mod/flow.cpp ../mod/cargolabels.cpp
 # The release version (tools/release.sh passes the tag): the About page and the VERSIONINFO resource.
 VERSION ?= 0.1.0-dev
@@ -278,6 +278,17 @@ playthroughs-test: build/playthroughs-test
 	python3 -B ../mod/mutants.py --sources "$(PLAYTHROUGHS_TEST_SRC)" --prefix build/mutant-playthroughs- $(PLAYTHROUGHS_MUTANTS) && echo KILLED $(words $(PLAYTHROUGHS_MUTANTS)) launcher playthroughs mutants
 test: playthroughs-test
 .PHONY: playthroughs-test
+
+# The save for Play online (onlinesave.h), against the real playthrough store.
+ONLINESAVE_TEST_SRC = onlinesave_test.cpp $(SRC)
+ONLINESAVE_MUTANTS = ONLINESAVE_FIRST ONLINESAVE_AGAIN ONLINESAVE_CHOSEN ONLINESAVE_FORGETS ONLINESAVE_LEFT ONLINESAVE_ANY_FILE
+build/onlinesave-test: $(ONLINESAVE_TEST_SRC) onlinesave.h playthroughs.h saves_vectors.h | build
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(ONLINESAVE_TEST_SRC) -o $@
+onlinesave-test: build/onlinesave-test
+	./build/onlinesave-test
+	python3 -B ../mod/mutants.py --sources "$(ONLINESAVE_TEST_SRC)" --prefix build/mutant-onlinesave- $(ONLINESAVE_MUTANTS) && echo KILLED $(words $(ONLINESAVE_MUTANTS)) launcher online save mutants
+test: onlinesave-test
+.PHONY: onlinesave-test
 
 # The Play page's rules (playflow.h, ../docs/reference/launcher.md "Playthroughs on the Play page"): what Host starts and
 # the migration of the earlier check box, which save a join uses (against the real playthrough store), the words, and what

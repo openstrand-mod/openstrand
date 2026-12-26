@@ -69,6 +69,8 @@ bool hashMatches(const std::string& bytes,const std::string& hex);
 // May the launcher ask for this address? The release list, or an asset of a release under the project's own
 // download path (https only).
 bool allowedUrl(const std::string& url);
+// The address of an asset of one release.
+std::string assetUrl(const std::string& tag,const std::string& name);
 // The file the download is kept in (inside the update folder), from the release tag; empty for a tag that is not a
 // plain file name part.
 std::string stagedName(const std::string& tag);

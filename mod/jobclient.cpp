@@ -48,6 +48,7 @@ std::vector<Listed> listOf(const std::string& body){
         {const auto& t=j.get("team");if(t.isObject()){l.teamMin=unsigned(std::clamp<int64_t>(t.get("min").integer(),1,jobs::TeamMax));l.teamMax=unsigned(std::clamp<int64_t>(t.get("max").integer(),1,jobs::TeamMax));}}
         {const auto& a=j.get("at");if(a.isArray()&&a.items().size()==3){l.at={a.items()[0].real(),a.items()[1].real(),a.items()[2].real()};l.place=std::isfinite(l.at.x)&&std::isfinite(l.at.y)&&std::isfinite(l.at.z)&&std::fabs(l.at.x)<16000&&std::fabs(l.at.z)<16000;}}
         l.match=j.get("ladder").isArray();l.trial=key[0]=='t';
+        l.side=factions::index(j.get("faction").string());l.after=j.get("after").string();l.afterName=unicode::first(j.get("after_name").string(),jobs::NameMax);l.locked=j.get("locked").string();l.mine=j.get("mine").boolean(false);
         if(l.match&&!j.get("ladder").items().empty()){const auto& r=j.get("ladder").items()[0];const auto wins=r.get("wins").integer();l.best=r.get("name").string()+", "+std::to_string(wins)+(wins==1?" win":" wins");}
         else if(!l.match&&j.get("best").isArray()&&!j.get("best").items().empty()){const auto& r=j.get("best").items()[0];l.best=r.get("name").string()+", "+route::clock(uint64_t(std::max<int64_t>(0,r.get("ms").integer())));}
         out.push_back(l);}
@@ -66,7 +67,54 @@ std::optional<Week> weekOf(const std::string& body){
     auto row=[&](const json::Value& r){Porter p;p.place=unsigned(count(r,"place"));p.name=unicode::first(r.get("name").string(),48);p.points=count(r,"points");p.jobs=count(r,"jobs");p.wins=count(r,"wins");p.best=count(r,"best");p.made=count(r,"made");if(r.get("id").isString())p.id=std::strtoull(r.get("id").string().c_str(),nullptr,10);return p;};
     for(auto& r:w.get("rows").items())if(out.rows.size()<10&&r.isObject())out.rows.push_back(row(r));
     if(const auto& m=w.get("me");m.isObject()){auto p=row(m);p.mine=true;bool there=false;for(auto& x:out.rows)if(x.place==p.place)there=x.mine=true;if(!there&&p.place)out.rows.push_back(p);}
+    for(auto& x:w.get("sides").items())if(const int s=factions::index(x.get("id").string());s>=0){out.sided=true;out.sides[size_t(s)]={count(x,"points"),count(x,"players")};}
     return out;}
+std::string rankText(const OnSide& s){return s.side<0||size_t(s.side)>=factions::Count?std::string():factions::rankName(size_t(s.side),s.standing);}
+std::optional<Standing> standingOf(const std::string& body){
+    const auto v=parsed(body);if(!v||!v->get("porters").isObject())return std::nullopt;
+    const auto& w=v->get("porters");Standing out;auto id=[](const json::Value& x){return x.get("id").isString()?uint64_t(std::strtoull(x.get("id").string().c_str(),nullptr,10)):0;};
+    auto points=[](const json::Value& x){return std::clamp<int64_t>(x.get("points").integer(),0,1000*porterlevel::Most);};
+    if(const auto& m=w.get("me");m.isObject()){out.me=true;out.points=points(m);for(size_t i=0;i<porterlevel::Count;++i)out.deeds[i]=std::clamp<int64_t>(m.get("deeds").get(porterlevel::Keys[i]).integer(),0,porterlevel::Most);}
+    const auto on=[](const json::Value& x){OnSide s;s.side=factions::index(x.get("faction").string());s.standing=std::clamp<int64_t>(x.get("standing").integer(),0,porterlevel::Most);return s;};
+    if(const auto& m=w.get("me").get("side");m.isObject()){out.his=on(m);out.changeIn=std::clamp<int64_t>(m.get("change_in").integer(),0,factions::ChangeSeconds);}
+    for(auto& r:w.get("here").items())if(const auto who=id(r);who&&out.here.size()<1024){out.here[who]=points(r);if(const auto s=on(r);s.side>=0)out.sides[who]=s;}
+    for(auto& r:w.get("best").items())if(out.best.size()<10){Porter p;p.place=unsigned(out.best.size()+1);p.id=id(r);p.name=unicode::first(r.get("name").string(),48);p.points=points(r);out.best.push_back(p);}
+    return out;}
+std::optional<WorldEvent> eventOf(const std::string& body,uint64_t now){
+    const auto v=parsed(body);if(!v||!v->get("event").isObject())return std::nullopt;
+    const auto& e=v->get("event");WorldEvent out;out.id=e.get("id").string();out.name=unicode::first(e.get("name").string(),jobs::NameMax);out.digest=e.get("digest").string();out.start=e.get("start").integer();
+    if(out.id.empty()||out.digest.size()<8||out.start<=0)return std::nullopt;
+    const int64_t in=std::clamp<int64_t>(e.get("in").integer(),-3600,86400)*1000;out.at=in<0&&now<uint64_t(-in)?0:uint64_t(int64_t(now)+in);
+    out.signedUp=unsigned(std::clamp<int64_t>(e.get("signed").integer(),0,100000));out.me=e.get("me").boolean(false);
+    for(auto& w:e.get("who").items())if(out.who.size()<32&&w.get("id").isString())out.who.push_back({std::strtoull(w.get("id").string().c_str(),nullptr,10),unicode::first(w.get("name").string(),48)});
+    return out;}
+namespace {
+std::optional<places::Listed> listedOf(const json::Value& v){
+    places::Listed p;p.id=v.get("id").string();if(p.id.empty()||p.id.size()>16||p.id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789")!=std::string::npos||v.get("at").items().size()!=3)return std::nullopt;
+    p.name=unicode::first(v.get("name").string(),jobs::NameMax);p.by=unicode::first(v.get("by").string(),48);p.hub=v.get("hub").boolean(false);p.mine=v.get("mine").boolean(false);p.version=v.get("version").integer();
+    p.region=unsigned(std::clamp<int64_t>(v.get("region").integer(),0,1000));p.metres=double(std::clamp<int64_t>(v.get("metres").integer(),1,1000));
+    const auto& at=v.get("at").items();p.at={at[0].real(),at[1].real(),at[2].real()};return p;}
+}
+std::optional<WalksAnswer> walksOf(const std::string& body){
+    const auto v=parsed(body);if(!v||!v->get("now").isInt())return std::nullopt;
+    WalksAnswer a;a.now=v->get("now").integer();a.most=std::clamp<int64_t>(v->get("passers").integer(),0,12);
+    for(auto& x:v->get("walks").items())if(a.ways.size()<64)try{
+        passers::Way w;w.id=x.get("id").string();w.region=unsigned(std::clamp<int64_t>(x.get("region").integer(),0,1000));
+        if(w.id.empty()||w.id.size()>16||w.id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789")!=std::string::npos||x.get("points").items().size()>passers::PointsMost)continue;
+        for(auto& p:x.get("points").items()){const auto& n=p.items();if(n.size()==3)w.points.push_back({n[0].real(),n[1].real(),n[2].real()});}
+        if(passers::usable(w.points))a.ways.push_back(std::move(w));}catch(const std::exception&){}
+    return a;}
+std::string walkText(unsigned region,const std::vector<jobs::Point>& way){
+    std::string s="{\"region\":"+std::to_string(region)+",\"points\":[";char b[96];bool first=true;
+    for(auto& p:way){std::snprintf(b,sizeof b,"%s[%.1f,%.1f,%.1f]",first?"":",",p.x,p.y,p.z);s+=b;first=false;}
+    return s+"]}";}
+std::optional<PlacesAnswer> placesOf(const std::string& body){
+    const auto v=parsed(body);if(!v||!v->get("serial").isInt())return std::nullopt;
+    PlacesAnswer a;a.serial=v->get("serial").integer();a.homes=v->get("homes").integer();a.same=v->get("same").boolean(false);a.owner=v->get("owner").boolean(false);
+    for(auto& x:v->get("places").items())if(a.all.size()<4000)try{if(auto p=listedOf(x))a.all.push_back(std::move(*p));}catch(const std::exception&){}
+    return a;}
+std::optional<places::Listed> placeOf(const std::string& body){const auto v=parsed(body);if(!v||!v->isObject())return std::nullopt;try{return listedOf(*v);}catch(const std::exception&){return std::nullopt;}}
+std::string levelText(int64_t points){const auto l=porterlevel::level(points);return "Level "+std::to_string(l)+", "+porterlevel::title(l);}
 std::vector<Building> buildingOf(const std::string& body){
     std::vector<Building> v;const auto l=parsed(body);if(!l)return v;
     for(auto& r:l->get("builds").items()){const auto& id=r.get("id").string();const auto n=r.get("building").integer();if(id.empty()||id.size()>24||v.size()>=16)continue;v.push_back({id,unicode::first(r.get("name").string(),jobs::NameMax),unicode::first(r.get("by").string(),48),unsigned(n>0&&n<1000?n:0)});}

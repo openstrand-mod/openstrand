@@ -442,7 +442,7 @@ std::string openPlayConfig(const Session& s,const std::string& soFar) {
     if(s.jobActions=="boss")add("job_arena_bosses","true");
     if(s.openPublish){add("strandbox","true");add("strandbox_key",std::to_string(s.choices.strandboxKey?s.choices.strandboxKey:0x75u));}
     if(s.jobHostile){add("hostile","true");add("hostile_damage",s.jobHostileDamage=="job"?"\"job\"":"\"stamina\"");if(!s.choices.hostileKey)add("hostile_key",std::to_string(OpenShoveKey));}
-    add("job_finder","true");add("play_key",std::to_string(PlayKey));if(s.mainServer)add("job_links","true");if(!s.openJob.empty())add("job_open","\""+s.openJob+"\"");
+    add("job_finder","true");add("play_key",std::to_string(PlayKey));if(s.mainServer)add("job_links","true");if(!s.playAs.empty())add("play_as","\""+s.playAs+"\"");if(!s.openJob.empty())add("job_open","\""+s.openJob+"\"");
     return json;}
 std::string keyChoicesConfig(const Session& s,const std::string& soFar) {
     if(s.group==Group::None)return {};

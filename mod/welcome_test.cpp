@@ -14,5 +14,6 @@ int main(){
     {std::string k;for(unsigned i=0;i<VisitsMost;++i){Guide v(k);CHECK(!v.over());v.inWorld(1);v.inWorld(1+SettleMs);k=v.kept();}CHECK(Guide(k).over());Guide v(k);v.inWorld(1);v.inWorld(1+SettleMs);CHECK(!v.shown(1+SettleMs));}
     {Guide v("",1u<<Find|1u<<Build);CHECK(v.rows({"a","b","c","d"}).size()==2);v.inWorld(1);v.inWorld(1+SettleMs);v.saw(Find,2+SettleMs);v.saw(Build,3+SettleMs);CHECK(v.title()!="Welcome");CHECK(Guide("",0).over()&&!Guide("nonsense").over());}
     {Guide v;const auto r=v.rows({"F1","X","F4","B"},true);CHECK(r.size()==4&&r[0].key=="F1"&&r[0].text.find("co-op key")!=std::string::npos&&r[2].text.find("carries")!=std::string::npos&&v.rows({"F1"},true).size()==1);}
+    {Guide v;v.lead(Build);auto r=v.rows({"F11","X","F11","F6"});CHECK(r.size()==4&&r[0].key=="F6"&&r[1].key=="F11"&&r[2].key=="X");}   // what he came for stands first
     if(failures)return 1;
     std::puts("welcome: the card of the first visits");return 0;}

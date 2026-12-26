@@ -612,7 +612,7 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
         if(lastState_==jobs::State::Held&&runner_->mode()==jobs::Mode::Coop){const auto& j=runner_->job();
             for(unsigned t=0;t<j.triggers.size();++t)if(j.triggers[t].who!=jobs::Who::Each&&runner_->convoy().fired(t)&&!runner_->trapOver(t))
                 for(auto& a:j.triggers[t].actions)if(runner_->does(t,size_t(&a-j.triggers[t].actions.data()))&&a.kind==jobs::ActionKind::Spawn&&(a.options.get("games")=="all"||(a.options.get("games").empty()&&!jobs::spawnBoss(a)))&&later_.size()<LaterMax){
-                    jobs::Dispatch d;d.trigger=t;d.action=a;d.remote=true;d.from=runner_->convoy().fired(t)->second;later_.push_back({d,double(a.options.number("range",300)),trapStage(t,remoteStage()),0,a.options.has("near")?Wait::Unseen:Wait::Far});}}
+                    jobs::Dispatch d;d.trigger=t;d.action=runner_->sized(t,a);d.remote=true;d.from=runner_->convoy().fired(t)->second;later_.push_back({d,double(a.options.number("range",300)),trapStage(t,remoteStage()),0,a.options.has("near")?Wait::Unseen:Wait::Far});}}
         if(!runner_->others()&&runner_->elapsed()&&now>=lateAt_+AloneMs){abandon("the others are done",now);}}
     // The end: JobLeave for the convoy (abandoned 1, failed out 2, finished 3).
     if(!left_&&runner_->team()&&(st==jobs::State::Finished||st==jobs::State::Failed||st==jobs::State::Abandoned)&&

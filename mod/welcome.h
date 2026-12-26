@@ -28,6 +28,7 @@ public:
         if(did_>>s&1)return;
         did_|=1u<<s;changed_=true;if(begun_&&now<until_)until_=std::max(until_,now+MoreMs);
         if(done())until_=now+DoneMs;}
+    void lead(Step s){lead_=s;}   // the row that stands first: what he came for
     bool over() const {return over_;}
     bool changed(){return std::exchange(changed_,false);}
     bool shown(uint64_t now) const {return begun_&&!over_&&now<until_;}
@@ -36,10 +37,10 @@ public:
     std::vector<Row> rows(const std::vector<std::string>& keys,bool group=false) const {
         static const char* const Open[Steps]={"See who is here and what there is to play","Hold it and say something: everyone reads it in their own language","Play a job from the list","Build a job of your own, from the air"};
         static const char* const Story[Steps]={"Hold it to see every co-op key","Hold it and say something: everyone reads it in their own language","Hold it to see the order you share and who carries what","Show the others where you stand; hold it to point at a place"};
-        std::vector<Row> v;for(unsigned i=0;i<Steps&&i<keys.size();++i)if(can_>>i&1)v.push_back({keys[i],(group?Story:Open)[i],bool(did_>>i&1)});
+        std::vector<Row> v;auto add=[&](unsigned i){if(i<keys.size()&&can_>>i&1)v.push_back({keys[i],(group?Story:Open)[i],bool(did_>>i&1)});};add(lead_);for(unsigned i=0;i<Steps;++i)if(i!=lead_)add(i);
         return v;}
 private:
     bool done() const {return (did_&can_)==can_;}
-    unsigned did_=0,visits_=0,can_=All;bool over_=false,begun_=false,changed_=false;uint64_t worldAt_=0,until_=0;
+    unsigned did_=0,visits_=0,can_=All,lead_=0;bool over_=false,begun_=false,changed_=false;uint64_t worldAt_=0,until_=0;
 };
 }

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include "../common/factions.h"
 #include "../common/test_support.h"
 using namespace world;
 namespace j=mod::jobs;
@@ -431,6 +432,27 @@ static void weekOfPorters(){
     CHECK(w.get("rows").items()[1].get("points").integer()==WeekJob+WeekMade&&week(a).get("me").get("place").integer()==2);
     CHECK(s.call("POST","job-remove",object({{"id",pub.get("id")}}),a).status==200&&week(a).get("rows").items().empty());s.policy("open_play=off");CHECK(week(a).isNull());
 }
+// The porter level's count: what the week counts, for good. A job removed, a best run beaten, another day or a restart takes nothing away.
+static void portersForGood(){
+    using namespace porterlevel;
+    CHECK(level(0)==1&&level(49)==1&&level(50)==2&&level(149)==2&&level(150)==3&&level(500)==5&&level(from(77))==77&&level(from(77)-1)==76&&level(INT64_MAX)==LevelMost);
+    CHECK(std::string(title(1))=="Newcomer"&&std::string(title(4))=="Newcomer"&&std::string(title(5))=="Runner"&&std::string(title(500))=="Legend"&&titleAt(5)&&!titleAt(6)&&!titleAt(1));
+    Deeds d{};CHECK(medals(d).empty());d[Walked]=250;d[porterlevel::Jobs]=10;auto m=medals(d);CHECK(m.size()==2&&m[0].medal->deed==Walked&&m[0].grade==2&&m[1].grade==1&&points(d)==600);
+    Server s;s.policy("open_play=on");auto a=s.token("ann"),b=s.token("bob");auto pub=s.publish(document(),a),doc=s.fetch(pub);const auto fast=track(doc),slow=track(doc,4);
+    const auto of=[&](Server& x,const std::string& tok){auto r=x.call("GET","jobs",Value(),tok);CHECK(r.status==200);return json::parse(r.body).get("porters");};
+    CHECK(of(s,a).get("me").get("points").integer()==0&&of(s,"").get("me").isNull()&&of(s,a).get("best").items().empty());
+    auto run=s.start(pub,a);s.now+=slow.last;CHECK(s.end(run,a,slow.text,slow.ms).status==200);CHECK(of(s,a).get("me").get("points").integer()==10);
+    run=s.start(pub,b);s.now+=fast.last;CHECK(s.end(run,b,fast.text,fast.ms).status==200);
+    CHECK(of(s,b).get("me").get("points").integer()==35&&of(s,a).get("me").get("points").integer()==12);const auto me=of(s,b).get("me").get("deeds");CHECK(me.get("jobs").integer()==1&&me.get("best").integer()==1&&!me.has("wins"));
+    CHECK(of(s,a).get("best").items().size()==2&&of(s,a).get("best").items()[0].get("points").integer()==35);s.policy("job_board=off");CHECK(of(s,a).get("best").items().empty()&&of(s,a).get("me").get("points").integer()==12);s.policy("job_board=on");
+    CHECK(s.call("POST","job-remove",object({{"id",pub.get("id")}}),a).status==200&&of(s,b).get("me").get("points").integer()==35&&of(s,a).get("me").get("points").integer()==12);
+    s.now+=86400000;a=s.token("ann");b=s.token("bob");CHECK(of(s,b).get("me").get("points").integer()==35);s.now+=9*int64_t(86400000);a=s.token("ann");b=s.token("bob");CHECK(of(s,b).get("me").get("points").integer()==35&&of(s,a).get("me").get("points").integer()==12);
+    pub=s.publish(document(320),a);doc=s.fetch(pub);const auto quick=track(doc),mid=track(doc,5),late=track(doc,4);
+    for(const auto& [who,t]:{std::pair{a,late},{b,mid}}){run=s.start(pub,who);s.now+=t.last;CHECK(s.end(run,who,t.text,t.ms).status==200);}CHECK(of(s,b).get("me").get("points").integer()==70);
+    run=s.start(pub,a);s.now+=quick.last;CHECK(s.end(run,a,quick.text,quick.ms).status==200);CHECK(of(s,b).get("me").get("points").integer()==70);   // beaten the same day
+    const auto saved=s.jobs.snapshot();world::Jobs again;CHECK(again.restore(saved)==0&&again.snapshot().get("careers").dump()==saved.get("careers").dump()&&again.snapshot().get("career_day").integer()==saved.get("career_day").integer()&&saved.get("careers").items().size()==2);
+    s.policy("open_play=off");CHECK(of(s,b).isNull());
+}
 // A convoy member's track against the relay over all of it (review: only its first second was compared).
 static void convoyRelay(){
     Server s("public");s.policy("jobs=everyone");auto k=id::makeKeys();const auto who=id::account(k.pub);auto tok=s.token(who,true,&k);
@@ -628,7 +650,7 @@ static void ladders(){
      // Alone: played, not won. More than the time gives: refused, and not in it.
      s.now+=600000;{const auto r=s.start(p,c,"race",0);s.now+=125000;CHECK(run(s,r,c,p,100,0).status==200);}CHECK(ladder(s,p).items().size()==2);
      s.now+=600000;{const auto r=s.start(p,c,"race",9);s.now+=125000;CHECK(run(s,r,c,p,900,0).status==403);}CHECK(ladder(s,p).items().size()==2);
-     const auto kept=s.jobs.snapshot();Jobs again;CHECK(again.restore(kept)==0&&again.snapshot().dump()==kept.dump());
+     const auto kept=s.jobs.snapshot();world::Jobs again;CHECK(again.restore(kept)==0&&again.snapshot().dump()==kept.dump());
      auto old=kept;old.erase("matches");Jobs before;CHECK(before.restore(old)==0);
      const auto list=json::parse(s.call("GET","jobs").body).get("jobs").items();CHECK(list.size()==1&&list[0].get("ladder").items().size()==2);}
     // Two sides: the side wins, not only its best.
@@ -675,10 +697,64 @@ static void serverEvents(){
     u.policy("job_events=0");u.jobs.event(u.w.policy(),2,t+5);CHECK(json::parse(u.jobs.listing(u.w.policy()).dump()).get("asking").items().empty());
     for(auto bad:{"job_events=121","job_events=yes"}){bool refused=false;try{s.policy(bad);}catch(const std::exception&){refused=true;}CHECK(refused);}
 }
+// World events: with a job on the list that grows with the players, a timetable instead of the asking; signing up, the order in which those begin it, the points for seeing it through.
+static void worldEvents(){
+    Server s;for(auto r:{"jobs=everyone","open_play=on","job_events=20"})s.policy(r);s.now=(s.now/1200000+5)*1200000+600000;auto a=s.token("ann"),c=s.token("cid");auto plain=document();plain.set("name","Plain");s.publish(plain,a);
+    const auto read=[&](const std::string& tok){auto r=s.call("GET","jobs",Value(),tok);CHECK(r.status==200);return json::parse(r.body);};CHECK(read(a).get("event").isNull());
+    const auto grows=[&](const char* name){auto d=document(320);d.set("name",name);d.set("format",int64_t(8));auto t=json::parse(R"([{"id":"t9","when":{"enter":"z1"},"who":"first","once":true,"do":[{"spawn":{"kind":"mule","count":2,"at":[60,0,0],"options":{"crowd":50}}}]}])");
+        auto areas=json::parse(R"([{"id":"z1","circle":{"at":[0,0,0],"radius":20}}])");d.set("areas",areas);d.set("triggers",t);d.set("modes",json::parse(R"(["coop"])"));return d;};
+    const auto one=s.publish(grows("Storm"),c);   // ten minutes to go
+    auto e=read(a).get("event");CHECK(e.get("name").string()=="Storm"&&e.get("id").string()==one.get("id").string()&&e.get("in").integer()==600&&e.get("every").integer()==1200&&e.get("signed").integer()==0&&!e.get("me").boolean());
+    for(int i=0;i<900;++i)CHECK(s.jobs.event(s.w.policy(),9,s.now/1000+i*5).empty());
+    const int64_t start=e.get("start").integer();CHECK(start%1200==0);
+    const auto p=s.w.policy();CHECK(s.jobs.signUp(p,start,7,"Ann",true,s.now/1000)&&s.jobs.signUp(p,start,9,"Bob",true,s.now/1000)&&s.jobs.signUp(p,start,7,"Anna",true,s.now/1000)&&!s.jobs.signUp(p,start+1,7,"Ann",true,s.now/1000)&&!s.jobs.signUp(p,start+2400,7,"Ann",true,s.now/1000)&&!s.jobs.signUp(p,start-1200,7,"Ann",true,s.now/1000));
+    e=s.jobs.worldEvent(p,9,s.now/1000);CHECK(e.get("signed").integer()==2&&e.get("me").boolean()&&e.get("who").items()[0].get("name").string()=="Anna"&&e.get("who").items()[1].get("id").string()=="9");
+    CHECK(s.jobs.signUp(p,start,7,"Ann",false,s.now/1000)&&s.jobs.worldEvent(p,7,s.now/1000).get("signed").integer()==1&&!s.jobs.worldEvent(p,7,s.now/1000).get("me").boolean());
+    CHECK(s.call("POST","job-event",object({{"start",start},{"on",true}}),c).status==403);s.w.apiNoticeToken("cid",s.now/1000,"",77);
+    CHECK(s.call("POST","job-event",object({{"start",start},{"on",true}}),c).status==200&&read(c).get("event").get("me").boolean()&&s.call("POST","job-event",object({{"start",start+5},{"on",true}}),c).status==404&&s.call("POST","job-event",object({{"start",start},{"on",true}}),"").status==403);
+    // It is told until a minute after it began; then the next. A run begun in time counts, once; one begun much later does not.
+    s.now=start*1000+59000;CHECK(s.jobs.worldEvent(p,0,s.now/1000).get("in").integer()==-59);s.now+=2000;CHECK(s.jobs.worldEvent(p,0,s.now/1000).get("in").integer()==1200-61);
+    s.now=start*1000-10000;c=s.token("cid");const auto doc=s.fetch(one);const auto way=track(doc);
+    const auto events=[&]{return read(c).get("porters").get("me").get("deeds").get("events").integer();};
+    for(int i=0;i<2;++i){auto run=s.start(one,c,"coop",50+i);s.now+=way.last;const auto r=s.end(run,c,way.text,way.ms);if(r.status!=200)std::fprintf(stderr,"jobs oracle: event %d %s\n",r.status,r.body.c_str());CHECK(r.status==200&&events()==1);s.now=start*1000+30000;}
+    s.now=(start+2300)*1000;c=s.token("cid");auto run=s.start(one,c,"coop",60);s.now+=way.last;CHECK(s.end(run,c,way.text,way.ms).status==200&&events()==1);
+    // Each in turn, and one taken back makes room for another.
+    const auto two=s.publish(grows("Tide"),c);std::set<std::string> seen;for(int i=4;i<=5;++i)seen.insert(s.jobs.worldEvent(p,0,start+1200*i-60).get("name").string());CHECK(seen.size()==2);
+    const auto before=s.jobs.worldEvent(p,0,s.now/1000).get("id").string();CHECK(s.call("POST","job-remove",object({{"id",Value(before)}}),c).status==200);CHECK(s.jobs.worldEvent(p,0,s.now/1000).get("id").string()==(before==one.get("id").string()?two:one).get("id").string());
+    a=s.token("ann");s.policy("job_events=0");CHECK(read(a).get("event").isNull());
+}
+// Sides: chosen at once, changed after a while; work counts double for the side whose kind it is, only from when he is on it; jobs for one side only, and those that open after another.
+static void sides(){
+    CHECK(factions::index("mules")==1&&factions::index("")==-1&&std::string(factions::rankName(0,99))=="Recruit"&&std::string(factions::rankName(0,100))=="Carrier"&&factions::next(2,2500)==6000&&factions::next(2,6000)==0);
+    Server s;auto a=s.token("ann"),b=s.token("bob");const auto join=[&](const std::string& tok,const char* who){return s.call("POST","job-faction",object({{"faction",who}}),tok);};
+    CHECK(join(b,"bridges").status==404);s.policy("open_play=on");
+    const auto me=[&](const std::string& tok){auto r=s.call("GET","jobs",Value(),tok);CHECK(r.status==200);return json::parse(r.body).get("porters").get("me").get("side");};
+    const auto row=[&](const Value& pub,const std::string& tok){const auto list=json::parse(s.call("GET","jobs",Value(),tok).body);for(const auto& j:list.get("jobs").items())if(j.get("id").string()==pub.get("id").string())return j;return Value();};
+    const auto run=[&](const Value& pub,const std::string& tok){const auto doc=s.fetch(pub);const auto way=track(doc);auto r=s.start(pub,tok);s.now+=way.last;CHECK(s.end(r,tok,way.text,way.ms).status==200);};
+    const auto first=s.publish(document(),a);run(first,b);CHECK(join(b,"pirates").status==400&&join("","mules").status==403);
+    // What he did before he joined is nobody's.
+    s.now+=1000;auto r=join(b,"bridges");CHECK(r.status==200&&json::parse(r.body).get("faction").string()=="bridges"&&me(b).get("standing").integer()==0);
+    auto d=document(320);d.set("name","Second");s.now+=60000;const auto second=s.publish(d,a);run(second,b);CHECK(me(b).get("standing").integer()==factions::Job*factions::Own&&me(b).get("change_in").integer()>0);   // a race: their own kind of work
+    const auto week=json::parse(s.call("GET","jobs",Value(),b).body).get("week").get("sides").items();CHECK(week.size()==3&&week[0].get("id").string()=="bridges"&&week[0].get("points").integer()==20&&week[0].get("players").integer()==1&&week[1].get("points").integer()==0);
+    // Another side only after a while; what he did for the first stays his, and comes back with him.
+    CHECK(join(b,"mules").status==403&&join(b,"none").status==403&&join(b,"bridges").status==200);s.now+=factions::ChangeSeconds*1000+1000;a=s.token("ann");b=s.token("bob");
+    CHECK(join(b,"mules").status==200&&me(b).get("standing").integer()==0&&me(b).get("earned").items()[0].integer()==20);
+    d=document(340);d.set("name","Third");const auto third=s.publish(d,a);run(third,b);CHECK(me(b).get("standing").integer()==factions::Job&&me(b).get("earned").items()[0].integer()==20);   // not a MULE's own work
+    // For one side only: its maker and that side may, others are told why; alone it is refused, with others it is not.
+    d=document(360);d.set("name","For the tar");d.set("format",int64_t(8));d.set("faction","drowned");s.now+=60000;const auto tar=s.publish(d,a);CHECK(row(tar,b).get("locked").string()=="faction"&&row(tar,b).get("faction").string()=="drowned"&&!row(tar,a).has("locked")&&!row(tar,"").has("locked"));
+    const auto begin=[&](const Value& pub,const std::string& tok){auto v=pub;v.set("mode","race");v.set("team",0);return s.call("POST","job-run-start",v,tok).status;};CHECK(begin(tar,b)==403&&begin(tar,a)==200);
+    // After another: open once that one is done, whenever that was; one that is gone holds nobody up.
+    d=document(380);d.set("name","Next");d.set("format",int64_t(8));d.set("after",third.get("id").string());s.now+=60000;const auto next=s.publish(d,a);auto c=s.token("cid");
+    CHECK(row(next,c).get("locked").string()=="after"&&row(next,c).get("after_name").string()=="Third"&&!row(next,b).has("locked")&&begin(next,c)==403&&begin(next,b)==200);
+    run(third,c);CHECK(!row(next,c).has("locked")&&begin(next,c)==200);
+    auto e=s.token("eve");CHECK(row(next,e).get("locked").string()=="after"&&s.call("POST","job-remove",object({{"id",third.get("id")}}),a).status==200&&!row(next,e).has("locked"));
+    d.set("faction","pirates");s.now+=60000;CHECK(s.call("POST","job-publish",object({{"job",d}}),a).status==400);
+    const auto saved=s.jobs.snapshot();world::Jobs again;CHECK(again.restore(saved)==0&&again.snapshot().get("careers").dump()==saved.get("careers").dump()&&saved.get("careers").dump().find("\"mules\"")!=std::string::npos);
+}
 int main(){
-    serverEvents();underWay();
+    worldEvents();serverEvents();underWay();
     ladders();
-    for(auto part:{publishAndRead,trials,buildRooms,bestRun,jobOfTheDay,weekOfPorters,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,penalties,skyRace,delayedFinish,freeRoundedStart,limitsAndVersions,
+    for(auto part:{sides,publishAndRead,trials,buildRooms,bestRun,jobOfTheDay,weekOfPorters,portersForGood,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,penalties,skyRace,delayedFinish,freeRoundedStart,limitsAndVersions,
                    storageBounds,namesAndConvoys,convoyClaims,convoyRelay,activeRuns,removalAndRoom,documentBytes,storyRuns,hostileRuns,hostileScores})
         try{part();}catch(const std::exception& e){std::fprintf(stderr,"jobs oracle: exception %s\n",e.what());++failures;}
     if(failures)std::fprintf(stderr,"jobs oracle: %u failures\n",failures);else std::puts("jobs: storage, versions, tokens, policy, runs, clocks, relay, boards, limits and persistence passed");return failures?1:0;}

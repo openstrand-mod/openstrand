@@ -1,6 +1,8 @@
 #include "creator.h"
+#include "places.h"
 #include "pickart.h"
 #include "signart.h"
+#include "../common/factions.h"
 #include "../common/utf8.h"
 #include "forceart.h"
 #include "formation.h"
@@ -108,7 +110,7 @@ double ground2(const jobs::Point& a,const jobs::Point& b){return std::hypot(a.x-
 }
 namespace {
 struct Option { const char* name;const char* label;const char* unit;const char* off;int first,step;const char* help; };
-extern const Option Options[22];
+extern const Option Options[23];
 constexpr unsigned MembersDrawn=40,ArmedAtOnce=120;
 bool offered(const Option&,const std::string& kind,const trapopts::Options& has,spawnkinds::Behaviour);   // this build can do it with this one
 // What can be set on a thing, for the catalogue: "Size|Name|...".
@@ -129,6 +131,8 @@ const auto* x=spawnkinds::find(k.id);
 namespace { std::vector<Song>& known(){static std::vector<Song> v;return v;} bool stale=false;
 std::string clock(unsigned s){char b[16];std::snprintf(b,sizeof b,"%u:%02u",s/60,s%60);return b;} }
 const std::vector<Song>& songs(){return known();}
+namespace { std::vector<std::pair<std::string,std::string>>& ofHis(){static std::vector<std::pair<std::string,std::string>> v;return v;} }
+void published(std::vector<std::pair<std::string,std::string>> v){ofHis()=std::move(v);}
 std::string songName(unsigned id){for(auto& s:known())if(s.id==id)return s.title+(s.artist.empty()?"":", "+s.artist);return "Song "+std::to_string(id);}
 const std::vector<overlay::Shelf>& shelves(){
     static size_t with=size_t(-1);static std::vector<overlay::Shelf> v;
@@ -188,6 +192,10 @@ std::vector<Kind>& table(){
             {"start:hide","Hide and seek","Half a minute to hide in the ruins, then somebody comes looking. Whoever is found looks too.","New",Eye,Ice,"Begin with"},
             {"start:escort","Big Blue","An old truck that only rolls while one of you walks beside it, and never while an enemy does. Three camps lie on its way.","New",Truck,Ice,"Begin with"},
             {"start:ship","The sky freighter","A ship sails through the air, and through three gates. Whoever is on deck by then goes through them. A cannon shoots you up there.","New",Ship,Ice,"Begin with"},
+            {"start:hub","A place to meet","People who know what goes on here and show you the way to it, boards with the news, and lamps all night. Let it stay as your home, or as the hub of your server.","New",Star,Ice,"Begin with"},
+            {"start:siege","MULE storm","A tower, shelters, weapons for everyone, and MULEs from two sides, wave after wave. The more of you, the more of them.","New",Mule,Ice,"Begin with"},
+            {"start:whale","Night of the whale","Pitch dark, the dead all around, and something large swims above them. It lasts longer the more of you there are.","New",Bt,Ice,"Begin with"},
+            {"start:guard","The titan's guard","A titan, and soldiers who guard it. Bring everyone you know: both get stronger with each of you.","New",Titan,Ice,"Begin with"},
             {"start:surprise","Surprise me","No idea yet? A new job every time, to play as it is or to change.","",Star,Ice,"Begin with"},
             {"checkpoint","Checkpoint","A place to reach, in the order you place them.","",Pin,Ice,"The job"},{"finish","Delivery point","Where the cargo goes.","",Delivery,Ice,"The job"},
             {"gate","Sky gate","A ring in the air that everyone has to go through. It floats before you: fly the course and leave one at every turn.","Wild",Hoop,Ice,"The job"},
@@ -266,7 +274,7 @@ std::string missing(const jobeditor::Editor& e){
     return s;}
 }
 std::vector<flyedit::Item> mine(const jobeditor::Editor& e){std::vector<flyedit::Item> v;for(auto& k:e.kits())v.push_back({"kit:"+k.id,k.name,flyedit::Hand::Mine,inIt(k,", ")});std::sort(v.begin(),v.end(),[](auto& a,auto& b){return a.name<b.name;});return v;}
-std::vector<Deed> deeds(const jobeditor::Editor& e,const std::vector<std::string>& saved,const std::string& why,const std::string& tryWhy,const Along& along){
+std::vector<Deed> deeds(const jobeditor::Editor& e,const std::vector<std::string>& saved,const std::string& why,const std::string& tryWhy,const Along& along,const Stay& stay){
     std::vector<Deed> v;const std::string lacks=missing(e),name=e.draft().name;const bool named=name!="New job";
     auto add=[&](const std::string& id,const std::string& n,const std::string& text,const char* tag,uint16_t icon,uint32_t tint,const char* verb){overlay::Card c;c.name=n;c.text=text;c.tag=tag;c.icon=icon;c.tint=tint;c.verb=verb;v.push_back({id,c});};
     const std::string no=!why.empty()?why:along.on&&!along.mine?"It is "+along.by+"'s job, and only "+along.by+" can publish it":lacks;
@@ -280,6 +288,11 @@ std::vector<Deed> deeds(const jobeditor::Editor& e,const std::vector<std::string
     if(along.on)add("do:alone","Build alone again",(with.empty()?"Nobody builds along yet: they find it under Save and share":with+(along.with.size()==1?" builds":" build")+" this job with you")+(along.mine?"":". You keep it as it is now"),"With others",People,Mint,"Stop");
     else add("do:together","Build it together",!why.empty()?why:"Others here can open this job and build it with you, all at the same time",why.empty()?"":"Not yet",People,why.empty()?Mint:White,"Open it");
     if(!along.on)for(auto& r:along.open)add("do:along "+r.id,"Build with "+r.by,"\""+r.name+"\", "+(r.building==1?"built by one player now":"built by "+std::to_string(r.building)+" players now"),"Now",People,Leaf,"Join");
+    // In this world for good, as his home.
+    if(stay.why!="-"){std::string no=stay.why;if(no.empty())if(!places::of(e.draft(),places::HomeMetres,&no)&&no.empty())no="Nothing in it can stay";
+        add("do:stay",stay.open?"Put your home back":"Let it stay here",!no.empty()?no:stay.open?std::string("What you changed is seen by everyone from then on"):stay.id.empty()?"Your home, for everyone to see, also while you are away: buildings, scenery, signs and people"+std::string(named?"":". You name it first"):"In the place of \""+stay.name+"\", your home until now",no.empty()?"":"Not yet",House,no.empty()?Leaf:White,"Let it stay");}
+    if(stay.owner&&stay.why!="-"){std::string no;if(!places::of(e.draft(),places::HubMetres,&no)&&no.empty())no="Nothing in it can stay";
+        add("do:hub",stay.hub.empty()?"Make it the hub":"Make it the hub now",!no.empty()?no:stay.hub.empty()?std::string("The place where the people of your server meet: F11 offers the way there to everyone"):"In the place of \""+stay.hub+"\", your hub until now",no.empty()?"":"Not yet",Star,no.empty()?Violet:White,"Make it the hub");}
     add("do:save","Save",lacks.empty()?named?"Keeps \""+name+"\" on this PC":"Keeps it on this PC. You name it first":lacks,lacks.empty()?"":"Not yet",Save,Ice,"Save");
     add("do:copy","Copy as text",lacks.empty()?"A text on the clipboard that others can paste into their Strandbox":lacks,lacks.empty()?"":"Not yet",Copy,Ice,"Copy");
     add("do:new","New job","Starts with nothing, where you look. This one stays saved if it has a name","",Wand,Mint,"New job");
@@ -331,7 +344,7 @@ std::vector<std::string> ideas(const jobeditor::Editor& e,Words of,bool whole){
     if(of==Words::Calls)return {"Over here!","Hey, you!","Wait!","Help!","Do not go in there!","Need a rest?"};
     if(of==Words::Answers)return {"I will do it","Not now","Tell me more","Yes","No","Goodbye"};
     if(of==Words::Message)return {"Enemies ahead","This way","Watch your step","Hold this place","It gets worse from here","Take cover","Almost there","Do not stop here","Look up","Well done","Turn back","Listen"};
-    if(of==Words::Signs)return {"This way","Not this way","Wait here","Jump!","Mind the tar","Good luck","Look up","Almost there","No way back","You are here","Nobody lives here|any more","Last one there|carries the cargo"};
+    if(of==Words::Signs)return {"This way","Not this way","Wait here","Jump!","Mind the tar","Good luck","Look up","Almost there","No way back","You are here","Nobody lives here|any more","Last one there|carries the cargo","[next event]","[porters of the week]","[players here]"};
     if(of==Words::Own)return {"My camp","My arena","My outpost","My ambush","My course","My base","My fort","My stage"};
     if(of==Words::Thing)return {"First stop","Halfway","The climb","The crossing","The camp","The gate","The drop","The ruins","Last stretch","The top"};
     if(whole){   // names that can be said in any language: not two words put together
@@ -432,6 +445,12 @@ void dress(std::vector<Part>& v,const std::string& id){
             put("ruin_wall_p002",s*34,s*30,back+90);put("ruin_wall_p002",s*14,s*-38,back+90);put("mnmd_rbbl_b104_c001",s*22,s*-26,s*40+40);put("mnmd_rbbl_b104_c001",s*46,s*22,0);put("assh_vhcl_p018",s*42,s*-22,back+35);put("assh_vhcl_p021",s*20,s*42,back+110);}
         put("assh_cntn_b101_c006",0,-22,0);put("assh_cntn_b101_c005",0,22,0);put("assh_sdbg_b002_c016",0,-34,0);put("assh_sdbg_b002_c016",0,34,0);}
     else if(id=="start:waves")ring(v,0,0,20,8);
+    else if(id=="start:hub"){   // round a square: stalls of containers on three sides, open towards whoever arrives
+        for(int s:{-1,1}){put("assh_cntn_b101_c001",8,s*17,0);put("assh_cntn_b101_c004",15,s*17,0);put("assh_cntn_b101_c002",28,s*13,90);put("mnmd_lght_p004",0,s*13,s<0?0:180);put("mnmd_lght_p004",21,s*17,s<0?0:180);put("mnmd_tent_p025",-10,s*20,s<0?60:250);}
+        put("assh_cntn_b101_c006",31,0,90);put("assh_lght_b101_c001",27,-5,200);put("assh_lght_b101_c001",27,5,160);put("assh_vhcl_p018",-20,26,70);put("mnmd_antn_b002_c001",36,9,0);}
+    else if(id=="start:siege"){ring(v,0,0,24,10);for(int s:{-1,1}){put("mnmd_tent_p025",72,s*22,s<0?60:250);put("assh_vhcl_p018",56,s*-12,s*35+90);put("mnmd_rbbl_b104_c001",-22+s*8,-58,s*40+40);}}
+    else if(id=="start:whale"){for(auto [a,b]:{std::pair{-58,-16},{-58,16},{-30,0}})put("mnmd_lght_p004",a,b,b<0?0:180);for(auto [a,b]:{std::pair{-20,-30},{-8,34},{34,-26},{40,24}})put("ruin_wall_p002",a,b,(a*7+360)%360);put("assh_vhcl_p021",14,6,110);put("mnmd_rbbl_b104_c001",-36,20,40);}
+    else if(id=="start:guard"){for(auto [a,b]:{std::pair{-34,-24},{-30,20},{22,-34},{26,30}})put("mnmd_rbbl_b104_c001",a,b,b<0?40:200);for(int s:{-1,1}){put("assh_sdbg_b002_c016",-26,s*12,90);put("ruin_wall_p002",-48,s*36,s<0?90:270);}}
     else if(id=="start:heist")around(v,"camp",112,0);
     else if(id=="start:favour"){put("assh_vhcl_p007",-4.5,10,250);put("assh_lght_b101_c001",-13,8,160);around(v,"camp",112,0);put("mnmd_tent_p025",222,-11,200);put("mnmd_lght_p004",207,-26,0);put("assh_cntn_b101_c004",223,-28,90);}
     else if(id=="start:guide"){put("mnmd_lght_p004",-14,-8,0);put("ruin_wall_p002",24,44,20);put("assh_vhcl_p018",66,-24,140);put("mnmd_rbbl_b104_c001",112,34,0);put("ruin_wall_p002",136,-52,200);put("assh_vhcl_p021",176,14,80);}
@@ -645,6 +664,26 @@ std::vector<Part> bare(const std::string& id){
         {"person:guard",-16,-6,{}},{"patrol",-16,18,{}},{"patrol",4,18,{}},{"patrol",4,-6,{"sel none"}},                                         // round the house, all night
         {"camera",150,-7,{"set tilt -13","set seconds 6","set glides round","set field words","write Somebody is out there, and the day is nearly over.","sel none"},35,60},{"camera",-38,-6,{"set tilt -8","set seconds 5","set field words","write Home. It is not far, for whoever does not walk alone.","sel none"},27,50},{"",0,0,{"sel none"}}};
     if(id=="start:dead")return {{"start",-20,0,{}},{"resins_small",-14,3,{}},{"hematic_grenades",-14,-3,{"set count 3"}},{"blood_bag",-17,-6,{"set count 2"}},{"btarea",90,0,{"set size 70"}},{"storm",90,0,{"set size 120"}},{"shelter",10,-14,{}},{"finish",190,0,{"set size 15"}},{"soldier",140,30,{"set count 4","set size 25","set comes caught","set opt.near 0"}},{"",0,0,{"sel none"}}};   // whoever BTs catch finds them around him
+    if(id=="start:hub"){
+        const auto one=[&](const char* who,double ahead,double aside,int turn,const char* pose,const char* call,std::vector<const char*> says,const char* yes,const char* no,const char* opens){
+            Part p{std::string("person:")+who,ahead,aside,{std::string("set pose ")+pose},turn};int n=0;for(auto* t:says){p.then.push_back("set field say"+std::to_string(++n));p.then.push_back(std::string("write ")+t);}
+            if(yes){p.then.push_back("set field answer1");p.then.push_back(std::string("write ")+yes);p.then.push_back("set field answer2");p.then.push_back(std::string("write ")+no);}
+            p.then.push_back("set field call");p.then.push_back(std::string("write ")+call);p.then.push_back(std::string("set opens ")+opens);return p;};
+        std::vector<Part> v{{"start",-14,0,{}}};
+        v.push_back(one("porter",2,3,180,"hips","New here?",{"Welcome. This is where everybody meets.","I know everything that goes on here."},"What can I play?","I am just looking","now"));v.back().then.push_back("set goal 1");
+        v.push_back(one("guard",10,-12,90,"folded","Looking for a fight?",{"There is always somebody out there who needs a beating."},"Show me","Not today","fights"));
+        v.push_back(one("porter_plain",10,12,270,"stand","Got a free hand?",{"More cargo than people to carry it, as always."},"What is there to carry?","My back hurts","deliveries"));
+        v.push_back(one("prepper",24,-9,135,"ground","Sit down with me",{"I like to know who is around.","Go and see them. Most of them like company."},"Who is here?","Later","people"));
+        v.push_back(one("doctor_f",24,8,225,"think","Have you seen their homes?",{"People have begun to build out there. For good.","You could too."},"Take me to one","Another time","homes"));
+        const auto sign=[&](const char* text,double ahead,double aside,int lift,int letters,const char* look,const char* tint,int turn){v.push_back({signkinds::Asset,ahead,aside,{"set letters "+std::to_string(letters),std::string("set look ")+look,std::string("set tint ")+tint,std::string("write ")+text,"sel none"},turn,lift});};
+        sign("Welcome|[players here]",30,0,75,8,"light","gold",180);sign("[next event]",27,-13,45,4,"board","violet",135);sign("[porters of the week]",27,13,45,4,"board","blue",225);
+        v.push_back({"",0,0,{"sel none"}});return v;}
+    // Fit for a world event (docs/reference/features/world-events.md): larger and tougher with everyone who comes.
+    if(id=="start:siege")return {{"start",0,0,{"set size 14"}},{"watchtower",9,-16,{}},{"shelter",4,16,{}},{"shelter",-14,-10,{}},{"generator",-14,8,{}},{"rifle_rubber",5,4,{"set count 4","set refill 45"}},{"bola_gun",5,-4,{"set count 4","set refill 45"}},{"stun_bombs",-4,5,{"set count 6","set refill 45"}},{"blood_bag",-6,-5,{"set count 4","set refill 60"}},
+        {"mule",62,0,{"set count 3","set opt.crowd 50","set opt.wave.count 3","set opt.wave.every 60","set goal 1"}},{"patrol",34,4,{}},{"patrol",10,3,{"set route once"}},{"mule",-16,-64,{"set count 2","set opt.crowd 50","set opt.wait 30","set opt.wave.count 2","set opt.wave.every 75","set goal 1"}},{"patrol",-9,-34,{}},{"patrol",-3,-10,{"set route once"}},{"",0,0,{"sel none"}}};
+    if(id=="start:whale")return {{"start",-70,0,{"set size 14"}},{"whale",0,0,{"set opt.life 40","set opt.crowd 40","set goal 1"}},{"btarea",-14,0,{"set size 45"}},{"shelter",-62,-16,{}},{"generator",-62,16,{}},{"rocket_launcher",-63,-7,{"set count 4","set refill 60"}},{"quad_launcher",-63,7,{"set count 4","set refill 60"}},{"hematic_grenades",-62,0,{"set count 6","set refill 30"}},{"blood_bag",-69,8,{"set count 6","set refill 60"}},{"",0,0,{"sel none","set light night"}}};
+    if(id=="start:guard")return {{"start",-90,0,{"set size 14"}},{"titan",0,0,{"set opt.life 40","set opt.crowd 40","set goal 1"}},{"soldier",-30,-28,{"set count 3","set size 10","set opt.crowd 50"}},{"soldier_ww2",-24,30,{"set count 3","set size 10","set opt.crowd 50"}},{"shelter",-80,-16,{}},{"generator",-80,16,{}},{"rifle",-82,4,{"set count 4","set refill 60"}},{"quad_launcher",-83,9,{"set count 4","set refill 60"}},
+        {"rocket_launcher",-83,-9,{"set count 4","set refill 60"}},{"hematic_grenades",-82,0,{"set count 6","set refill 30"}},{"blood_bag",-89,8,{"set count 6","set refill 60"}},{"",0,0,{"sel none"}}};
     if(id=="start:dusk")return {{"start",0,0,{}},{"trike",5,-6,{}},{"trike",5,-2,{}},{"trike",5,2,{}},{"trike",5,6,{}},{"checkpoint",140,30,{"set size 14","set light night","set lightover 25"}},{"mule",215,0,{"set count 3","set size 12"}},{"checkpoint",290,-25,{"set size 14","set light dark","set lightover 20"}},{"btarea",365,0,{"set size 50"}},
         {"checkpoint",440,30,{"set size 14","set light night","set lightover 15"}},{"checkpoint",540,-10,{"set size 14","set light dawn","set lightover 25"}},{"finish",600,0,{"set size 18"}},{"",0,0,{"sel none","set light evening"}}};
     if(id=="start:night")return {{"start",-20,0,{}},{"resins_small",-14,3,{}},{"hematic_grenades",-14,-3,{"set count 2"}},{"blood_bag",-17,-6,{"set count 2"}},{"btarea",92,0,{"set size 65"}},{"finish",190,0,{"set size 15"}},{"",0,0,{"sel none","set light dark"}}};
@@ -757,10 +796,11 @@ void lightRow(Rows& r,const jobs::Job& j,const std::string& source){
     if(!now.empty()){const int over=int(scenejob::lightOver(j,source));r.number("Changes within","lightover",over,0,int(jobs::LightOverMax)," s","How long the light takes to get there. A minute is a sunset.",over>=20?10:over>=5?5:1,over!=int(jobs::LightOver));if(!over)r.v.back().look.value="At once";}}
 
 // The enemies' options a player gets, in his words (trapopts.h has them all). off: what it says with no value of its own.
-extern const Option Options[22]={
+extern const Option Options[23]={
     {"near","Where it comes","","",0,0,"At its place, or wherever the player is who brings it: around them, or ahead on their way. Set to only the others, it comes to each of them."},
     {"formation","They stand","","",0,0,"In a circle, side by side, in rows, or all over the place. Side by side and in rows they can be turned."},
-    {"life","Health"," %","",0,25,"How much it takes to bring it down."},{"damage","Damage"," %","",0,25,"How hard it hits."},{"speed","Speed"," %","",0,25,"How fast it walks."},{"detect","Senses"," %","",0,25,"From how far it notices you."},
+    {"life","Health"," %","",0,25,"How much it takes to bring it down."},
+    {"crowd","More with more players"," %","Off",50,25,"For each player after the first, so much more of it: a group gets larger, a boss tougher. A job with this can become a world event."},{"damage","Damage"," %","",0,25,"How hard it hits."},{"speed","Speed"," %","",0,25,"How fast it walks."},{"detect","Senses"," %","",0,25,"From how far it notices you."},
     {"aware","It begins","","",0,0,"Calm does not expect you. Alert is already looking."},{"mercy","Never kills","","",0,0,"A catch lets you go again."},{"lead","Who leads it","","",0,0,"Its own mind. Or whoever climbs on its back and rides it. Or one player is the monster, and the others fight it."},{"steal","Steals cargo","","",0,0,"Off: it fights instead of stealing."},
     {"move.engage","Turns on you within"," m","Any distance",20,10,"Closer than this, it leaves its route or its post."},{"kind.rooted","Stands still","","",0,0,"The titan does not walk."},{"kind.fly","Flies","","",0,0,"The whale leaves the tar."},{"kind.reinforce","Calls for help","","",0,0,"More catchers come."},
     {"tar.structures","Structures in its tar","","",0,0,"Whether your buildings sink during the fight."},{"weather","Brings its own rain","","",0,0,"Off: the sky stays as it is."},{"wait","Comes after"," s","At once",10,5,"So long after it is called: when someone is near, gets to its place, or has beaten those before it."},{"wave.count","Waves","","One",2,1,"The next wave comes when this one has had its time."},{"wave.every","Between waves"," s","30 s",10,10,"Seconds from one wave to the next."},
@@ -826,6 +866,11 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
             r.choice("Song at the start","song",std::to_string(now),v,now?songName(now)+". Everyone hears it as the job begins.":"One of the game's own songs, for everyone as the job begins.",now>0);}
         lightRow(r,j,"");
         if(const auto cams=jobs::opening(j);!cams.empty()){Setting s;s.look.label="The opening";s.look.value="Show it";s.help="What whoever comes to the start for the first time sees: the cameras that are linked with nothing, one after the other.";s.more="film";r.v.push_back(s);}
+        // Who it is for, and when it opens: the parts of a quest line.
+        {const int s=factions::index(j.faction);std::vector<std::pair<std::string,std::string>> v{{"none","Everyone"}};for(auto& f:factions::Sides)v.push_back({f.id,f.name});
+         r.choice("Who it is for","faction",s<0?"none":j.faction,v,s<0?"Everyone, or only those who play for one side: Bridges, MULEs or The Drowned.":"Only they can start it. Others can come along with them.",s>=0);}
+        {std::vector<std::pair<std::string,std::string>> v{{"none","Nothing"}};bool there=j.after.empty();for(auto& x:ofHis())if(x.first!=j.id){v.push_back(x);there|=x.first==j.after;}
+         if(!there)v.push_back({j.after,"Another job"});if(v.size()>1)r.choice("Comes after","opensafter",j.after.empty()?"none":j.after,v,j.after.empty()?"One of the jobs you published here. This one opens for whoever finished it: that is how a quest line is made.":"It opens for whoever finished that one, and is offered to them next.",!j.after.empty());}
         r.toggle("Unhurt while you try it","unhurt",e.dryUnhurt(),"Only when you try it from here. For the others, and for you once it is published, everything hurts.");
         // Everything as it will be: only where something would come that is not there already.
         {const auto shown=e.shownNow();unsigned all=0;for(auto& o:j.objects)all+=(!o.fixed()&&!jobs::spawnBoss(o.spawn))||!o.cargo.empty()||!o.vehicle.empty();
@@ -914,6 +959,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         words("Calls out","call",t.call,"Shown over their head to whoever comes near.");
         if(t.any()||p->walks.any()){if(t.any()){for(size_t i=0;i<t.answers.size();++i)words("Answer "+std::to_string(i+1),"answer"+std::to_string(i+1),t.answers[i],"");
             if(t.answers.size()<personkinds::AnswersMax)words(t.answers.empty()?"Asks for an answer":"Another answer","answer"+std::to_string(t.answers.size()+1),"","What one can say to their last line. Each answer can have its own consequence.");
+            {std::vector<std::pair<std::string,std::string>> l{{"none","Nothing"}};for(auto& x:personkinds::Shelves)l.push_back({x.id,x.title});r.choice("Opens the list","opens",t.opens.empty()?"none":t.opens,l,"What there is to play here, on that page, once they were heard out; with answers, by the first of them.",!t.opens.empty());}
             if(e.managed()&&!jobs::pointsOf(j)){const bool must=scenejob::mustTalk(j,o->id);r.toggle("Has to be talked to","goal",must,"The job is done only once somebody has heard them out.",must);}}
             // What follows: when they were heard out, or from one answer.
             const std::string from=e.heeded(o->id);if(!t.answers.empty()||p->walks.any()){std::vector<std::pair<std::string,std::string>> v;if(t.any())v.push_back({"0","They were heard out"});for(size_t i=0;i<t.answers.size();++i)v.push_back({std::to_string(i+1),t.answers[i]});if(p->walks.any())v.push_back({std::to_string(scenejob::There),"They are there"});

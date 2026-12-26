@@ -636,6 +636,8 @@ In a line	Em linha
 As placed	Como colocado
 Health	Vida
 How much it takes to bring it down.	Quanto é preciso para derrubá-lo.
+More with more players	Mais com mais jogadores
+For each player after the first, so much more of it: a group gets larger, a boss tougher. A job with this can become a world event.	Para cada jogador depois do primeiro, tanto a mais: um grupo cresce, um chefe aguenta mais. Um trabalho com isto pode virar um evento mundial.
 Damage	Dano
 How hard it hits.	A força do golpe.
 Speed	Velocidade
@@ -1308,7 +1310,6 @@ Matches	Partidas
 Deliveries and races	Entregas e corridas
 Fights	Lutas
 Everything	Tudo
-Porters of the week	Portadores da semana
 {#1} across	{#1} de largura
 {1}, {#2} wins	{1}, {#2} vitórias
 {1}, {#2} win	{1}, {#2} vitória
@@ -1333,6 +1334,244 @@ Build a job of your own, from the air	Crie seu próprio trabalho, do alto
 {#1} best run held	{#1} melhor marca mantida
 {#1} best runs held	{#1} melhores marcas mantidas
 Others played their jobs	Outros jogaram seus trabalhos
+Porters	Portadores
+Lv {#1}	Nv. {#1}
+Level {#1}	Nível {#1}
+Porter level {#1}	Nível de portador {#1}
+New title: {1}	Novo título: {1}
+New medal	Nova medalha
+Make it the hub	Tornar ponto de encontro
+Make it the hub now	Tornar agora ponto de encontro
+The place where the people of your server meet: F11 offers the way there to everyone	O lugar onde as pessoas do seu servidor se encontram: F11 oferece o caminho a todos
+In the place of "{1}", your hub until now	No lugar de "{1}", seu ponto de encontro até agora
+Opens the list	Abre a lista
+What there is to play here, on that page, once they were heard out; with answers, by the first of them.	O que há para jogar aqui, nessa página, depois de ouvi-los; com respostas, pela primeira.
+A place to meet	Um ponto de encontro
+People who know what goes on here and show you the way to it, boards with the news, and lamps all night.	Pessoas que sabem o que acontece aqui e mostram o caminho, quadros com as novidades e lâmpadas a noite toda.
+Let it stay as your home, or as the hub of your server.	Deixe como sua casa ou como ponto de encontro do seu servidor.
+No event is planned	Nenhum evento previsto
+Porters of the week	Portadores da semana
+{#1} player here	{#1} jogador aqui
+Welcome|[players here]	Boas-vindas|[players here]
+New here?	Primeira vez aqui?
+Welcome. This is where everybody meets.	Boas-vindas. É aqui que todo mundo se encontra.
+I know everything that goes on here.	Sei tudo o que acontece aqui.
+What can I play?	O que posso jogar?
+I am just looking	Só estou olhando
+Looking for a fight?	Quer briga?
+There is always somebody out there who needs a beating.	Sempre tem alguém lá fora precisando de uma surra.
+Show me	Mostre
+Not today	Hoje não
+Got a free hand?	Tem uma mão livre?
+More cargo than people to carry it, as always.	Mais carga do que gente para levar, como sempre.
+What is there to carry?	O que há para levar?
+My back hurts	Estou com dor nas costas
+One more hill.	Mais uma colina.
+It is always one more hill.	É sempre mais uma colina.
+Somebody walked this way before me, and I walk where they walked.	Alguém passou por aqui antes de mim, e eu piso onde pisou.
+You carry all that by yourself?	Você carrega tudo isso sem ajuda?
+I count my steps.	Eu conto meus passos.
+I always lose count at the river.	Sempre perco a conta no rio.
+Somebody left a ladder where I needed one, and I never met them.	Alguém deixou uma escada bem onde eu precisava, e nunca nos encontramos.
+Quiet today.	Hoje está quieto.
+I do not trust it.	Não confio nisso.
+If it starts to rain, do not wait for me.	Se começar a chover, não espere por mim.
+I took a wrong turn once.	Uma vez errei o caminho.
+Best view of my life.	A melhor vista da minha vida.
+They say it gets lonely out here after dark.	Dizem que aqui fora bate a solidão depois que escurece.
+They are right.	É verdade.
+My back wants a rest, my cargo does not.	Minhas costas querem descanso, minha carga não.
+I have not met anybody since this morning.	Não encontrei ninguém desde hoje cedo.
+There is always a longer way round, and it is usually the better one.	Sempre há um caminho mais longo, e costuma ser o melhor.
+Hey there!	Ei, olá!
+Still on your feet?	Ainda de pé?
+A face, at last!	Finalmente um rosto!
+What is going on around here?	O que está acontecendo por aqui?
+Take care	Se cuida
+People on the way	Gente no caminho
+So many people walk near each player, on paths that players walked before. They greet, talk and know what goes on.	Quantas pessoas andam perto de cada jogador, por trilhas que jogadores já percorreram. Cumprimentam, conversam e sabem o que acontece.
+near each player	perto de cada jogador
+Sit down with me	Sente-se comigo
+I like to know who is around.	Gosto de saber quem está por perto.
+Go and see them. Most of them like company.	Vá vê-los. A maioria gosta de companhia.
+Who is here?	Quem está aqui?
+Have you seen their homes?	Já viu as casas deles?
+People have begun to build out there. For good.	As pessoas começaram a construir lá fora. Para ficar.
+You could too.	Você também poderia.
+Take me to one	Leve-me a uma
+Another time	Outra hora
+Later	Mais tarde
+MULE storm	Tempestade de MULAs
+A tower, shelters, weapons for everyone, and MULEs from two sides, wave after wave.	Uma torre, abrigos, armas para todos e MULAs vindo de dois lados, onda após onda.
+The more of you, the more of them.	Quanto mais vocês forem, mais eles serão.
+Night of the whale	Noite da baleia
+Pitch dark, the dead all around, and something large swims above them.	Breu total, os mortos por toda parte, e algo enorme nada acima deles.
+It lasts longer the more of you there are.	Quanto mais vocês forem, mais ela aguenta.
+The titan's guard	A guarda do titã
+A titan, and soldiers who guard it.	Um titã e soldados que o protegem.
+Bring everyone you know: both get stronger with each of you.	Traga todos que conhece: os dois ficam mais fortes com cada um de vocês.
+{1} stands more than {#2} m from the start	{1} está a mais de {#2} m da partida
+There is nothing in it yet that can stay: buildings, scenery, signs or people	Ainda não há nada que possa ficar: construções, cenário, placas ou pessoas
+At most {#1} things in one place, this has {#2}	No máximo {#1} coisas em um lugar, este tem {#2}
+At most {#1} people in one place, this has {#2}	No máximo {#1} pessoas em um lugar, este tem {#2}
+It could not stay: {1}	Não pôde ficar: {1}
+Too close to {1}: there have to be {#2} m between them	Perto demais de {1}: é preciso haver {#2} m entre os dois
+You have a home already: change it, or take it down first	Você já tem uma casa: mude-a ou remova-a antes
+Homes	Casas
+Let it stay here	Deixar aqui
+Let it stay	Deixar
+Put your home back	Pôr sua casa de volta
+What you changed is seen by everyone from then on	Daí em diante todos veem o que você mudou
+Your home, for everyone to see, also while you are away: buildings, scenery, signs and people	Sua casa, à vista de todos, mesmo quando você não está: construções, cenário, placas e pessoas
+Your home, for everyone to see, also while you are away: buildings, scenery, signs and people. You name it first	Sua casa, à vista de todos, mesmo quando você não está: construções, cenário, placas e pessoas. Dê um nome primeiro
+In the place of "{1}", your home until now	No lugar de "{1}", sua casa até agora
+Only on a server that keeps homes: the main server does	Só em um servidor que guarda casas: o principal guarda
+You have {#1} homes already, the most here: change one, or take it down first	Você já tem {#1} casas, o máximo aqui: mude uma ou remova uma antes
+Nothing in it can stay	Nada disso pode ficar
+It is gone for everyone.	Some para todos.
+The draft you made it from is still on your PC, if you saved it.	O rascunho continua no seu PC, se você o salvou.
+Fly over it and build on.	Voe por cima e continue construindo.
+Save and share has the card that puts it into the world again.	Em Salvar e compartilhar está o cartão que a põe de volta no mundo.
+Take it down	Remover
+Taking it down...	Removendo...
+Hide it	Ocultar
+Show it again	Mostrar de novo
+It stands there again, in your game.	Volta a aparecer no seu jogo.
+It does not stand in your game any more.	Não aparece mais no seu jogo.
+Others still see it.	Os outros ainda veem.
+Hidden	Oculto
+Where the people of this server meet.	Onde as pessoas deste servidor se encontram.
+Your home.	Sua casa.
+It stays here for everyone, also while you are away.	Fica aqui para todos, mesmo quando você não está.
+Somebody's home.	A casa de alguém.
+The home of {1}.	A casa de {1}.
+Go back, under Right now, brings you here again.	Voltar, em Agora mesmo, traz você de volta para cá.
+change it or take it down	mudar ou remover
+hide it	ocultar
+Nobody has a home here yet.	Ninguém tem uma casa aqui ainda.
+Build one in the Strandbox: Save and share, Let it stay here.	Construa uma no Strandbox: Salvar e compartilhar, Deixar aqui.
+{1} is not shown in your game any more.	{1} não aparece mais no seu jogo.
+You see {1} again.	Você vê {1} de novo.
+"{1}" stays here now, for everyone	"{1}" fica aqui agora, para todos
+Your home: Save and share puts it into the world again	Sua casa: Salvar e compartilhar a põe de volta no mundo
+It is gone.	Não está mais lá.
+{#1} things only work in a job and stay out of it	{#1} coisas só funcionam em um trabalho e ficam de fora
+This server keeps no homes.	Este servidor não guarda casas.
+Every so many minutes the server announces a world event to sign up for, or invites everyone to one of its jobs or matches. It needs something to play for everyone.	A cada tantos minutos o servidor anuncia um evento mundial para se inscrever ou convida todos para um de seus trabalhos ou partidas. É preciso haver algo para todos jogarem.
+Homes that stay	Casas que ficam
+How many places each player may build in the Strandbox and leave in this world for good.	Quantos lugares cada jogador pode construir no Strandbox e deixar neste mundo para sempre.
+for each player	por jogador
+Your porter level stays for good, whatever save you play.	Seu nível de portador fica para sempre, seja qual for o save.
+Jobs, matches, deliveries, building, the way you walk and drive, and the likes of others all count.	Trabalhos, partidas, entregas, construções, o caminho a pé e ao volante e as curtidas dos outros contam.
+Medals	Medalhas
+World event for everyone	Evento mundial para todos
+{#1} signed up	{#1} inscritos
+Nobody has signed up yet	Ninguém se inscreveu ainda
+You are signed up	Você se inscreveu
+Sign up	Inscrever-se
+Do not come	Não ir
+Press to sign up	Aperte para se inscrever
+The more of you come, the more there is to fight.	Quanto mais gente vier, mais haverá para enfrentar.
+Shortly before it begins you are taken there.	Pouco antes de começar, você é levado até lá.
+You are signed up and will be taken there	Você se inscreveu e será levado até lá
+You are not on the list any more.	Você não está mais na lista.
+{1} begins soon.	{1} começa em breve.
+in {#1} min	em {#1} min
+in {#1}	em {#1}
+{1}: in {#2}	{1}: em {#2}
+All time	Geral
+{#1} more points to level {#2}.	Faltam {#1} pontos para o nível {#2}.
+Choose a side	Escolha um lado
+Bridges, MULEs or The Drowned: what you do counts for them, and earns you a rank that others see on your name.	Bridges, MULAs ou os Afogados: o que você faz conta para eles e rende uma patente que os outros veem no seu nome.
+Have a look	Dar uma olhada
+Bridges	Bridges
+MULEs	MULAs
+The Drowned	Os Afogados
+They carry what others need, and build the way there.	Levam o que os outros precisam e constroem o caminho até lá.
+They take what others carry, because they cannot stop.	Tomam o que os outros carregam, porque não conseguem parar.
+They follow the tar, and what lives in it.	Seguem o piche e o que vive nele.
+Their own work: Deliveries, races, escorts and standing up to MULEs.	O trabalho deles: entregas, corridas, escoltas e enfrentar MULAs.
+Their own work: Matches against others, raids and stolen cargo.	O trabalho deles: partidas contra outros, ataques e carga roubada.
+Their own work: BTs, nights and everything that comes out of the tar.	O trabalho deles: EPs, noites e tudo o que sai do piche.
+{#1} points this week	{#1} pontos nesta semana
+You: {1}	Você: {1}
+{#1} more points to {1}	Faltam {#1} pontos para {1}
+The highest rank there is	A patente mais alta que existe
+Your side	Seu lado
+Change sides	Mudar de lado
+leave this side	deixar este lado
+Leave this side	Deixar este lado
+What you did for them stays yours.	O que você fez por eles continua sendo seu.
+You can come back, or join another one.	Você pode voltar ou entrar em outro.
+Leaving that side...	Deixando esse lado...
+You play for nobody now.	Agora você não joga por ninguém.
+Joining: {1}	Entrando em: {1}
+What you do from now on counts for them.	O que você fizer a partir de agora conta para eles.
+You can change sides in {#1} hours.	Você pode mudar de lado em {#1} horas.
+You can change sides in {#1} hour.	Você pode mudar de lado em {#1} hora.
+You can change sides in {#1} days.	Você pode mudar de lado em {#1} dias.
+A job done: 10 points, a match won: 15, a world event: 40.	Um trabalho feito: 10 pontos; uma partida vencida: 15; um evento mundial: 40.
+Their own work counts twice.	O trabalho deles conta em dobro.
+This one is only for {1}.	Este é só para {1}.
+This one opens after {1}.	Este abre depois de {1}.
+With somebody who has it open you can play it now.	Com alguém que já o tenha aberto, você pode jogar agora.
+For {1}	Para {1}
+Comes next	Vem a seguir
+Next: {1}	A seguir: {1}
+The story goes on	A história continua
+Open now: {1}	Aberto agora: {1}
+Bridges: {1}	Bridges: {1}
+MULEs: {1}	MULAs: {1}
+The Drowned: {1}	Os Afogados: {1}
+No sides here	Aqui não há lados
+Recruit	Recruta
+Carrier	Carregador
+Pathfinder	Desbravador
+Line keeper	Guardião da linha
+Captain	Capitão
+Pillar of the network	Pilar da rede
+Stray	Errante
+Lookout	Vigia
+Raider	Saqueador
+Ringleader	Cabecilha
+Camp boss	Chefe de acampamento
+King of the road	Rei da estrada
+Listener	Ouvinte
+Wader	Vadeador
+Tar walker	Andarilho do piche
+Caller	Invocador
+Voice of the deep	Voz das profundezas
+Tide bringer	Portador da maré
+Who it is for	Para quem é
+Everyone	Todos
+Everyone, or only those who play for one side: Bridges, MULEs or The Drowned.	Todos, ou só quem joga por um lado: Bridges, MULAs ou os Afogados.
+Only they can start it.	Só eles podem começar.
+Others can come along with them.	Outros podem ir junto com eles.
+Another job	Outro trabalho
+One of the jobs you published here.	Um dos trabalhos que você publicou aqui.
+This one opens for whoever finished it: that is how a quest line is made.	Este abre para quem o terminou: é assim que se faz uma linha de missões.
+It opens for whoever finished that one, and is offered to them next.	Abre para quem terminou aquele, e é oferecido a seguir.
+Newcomer	Novato
+Runner	Corredor
+Courier	Mensageiro
+Trusted porter	Portador de confiança
+Seasoned porter	Portador experiente
+Veteran porter	Portador veterano
+Master porter	Mestre portador
+Great deliverer	Grande entregador
+Legend	Lenda
+bronze	bronze
+silver	prata
+gold	ouro
+Job runner	Fazedor de trabalhos
+Match winner	Vencedor de partidas
+Deliverer	Entregador
+On foot	A pé
+Builder	Construtor
+Job maker	Criador de trabalhos
+Well liked	Muito curtido
+MULE breaker	Terror dos MULAs
+Event regular	Frequentador de eventos
 You	Você
 A player	Um jogador
 Find a job	Achar um trabalho
@@ -1595,7 +1834,7 @@ Fire	Disparar
 Climb out	Sair
 Throw yourself out	Jogue-se para fora
 Changes its shape	Muda de forma
-On the road	Na estrada
+On the road	Ao volante
 Giant wheels	Rodas gigantes
 On air	Sobre o ar
 Booster	Booster
@@ -2155,10 +2394,47 @@ Send this to your friends. They choose Join a friend and paste it.	Envie isto ao
 No invite yet? Your friend gets one when they choose Host a game.	Ainda sem convite? Seu amigo recebe um ao escolher Criar uma partida.
 
 # ==== Launcher: play online page
-Your own story and your own save, in a world you share with everyone here. In the game, press F11 to find something to play: matches, deliveries and fights that other players made.	Sua própria história e seu próprio save, num mundo que você divide com todos aqui. No jogo, aperte F11 para encontrar algo para jogar: partidas, entregas e lutas que outros jogadores criaram.
 You opened a link to a job. Your game starts on the main server, and the job is waiting for you there.	Você abriu um link de um trabalho. Seu jogo começa no servidor principal e o trabalho espera por você lá.
 Looking at the main server...	Procurando o servidor principal...
 You have no co-op save yet, so the game would start a new story, and jobs are out in the open world. Copy a save you have first: Saves, Copy my saves into co-op.	Você ainda não tem um save de co-op, então o jogo começaria uma nova história, e os trabalhos ficam no mundo aberto. Copie primeiro um save que você tenha: Saves, Copiar meus saves para o co-op.
+A world you share with everyone here. In the game, F11 always finds something to do: matches, deliveries and fights that other players made, and who is around.	Um mundo que você divide com todos aqui. No jogo, F11 sempre encontra algo para fazer: partidas, entregas e lutas criadas por outros, e quem está por perto.
+Which save do you play with?	Com qual save você joga?
+Ready-made: everything unlocked	Pronto para jogar: tudo liberado
+My own save	Meu próprio save
+The whole map and all the gear from the first minute. It gives away how the story ends.	O mapa inteiro e todo o equipamento desde o primeiro minuto. Revela como a história termina.
+Your points, your jobs and what you build for others are kept by the server. Your place and your gear stay in the save you choose, and your ordinary save is never changed.	O servidor guarda seus pontos, seus trabalhos e o que você constrói para os outros. Seu lugar e seu equipamento ficam no save escolhido, e seu save normal nunca é alterado.
+What are you here for?	O que você veio fazer?
+Jobs and matches	Trabalhos e partidas
+Deliver in peace	Entregar em paz
+Meet people	Conhecer gente
+F11 shows what is being played now, and you are asked along when somebody starts something.	F11 mostra o que está sendo jogado agora, e você é chamado quando alguém começa algo.
+Others are around and their roads and ladders help you. F11 opens on deliveries, and nobody asks you along.	Há outros por perto, e as estradas e escadas deles ajudam você. F11 abre nas entregas, e ninguém chama você.
+F11 opens on who is here. Go to them, talk, ride along, play a part in a job somebody made.	F11 abre em quem está aqui. Vá até eles, converse, pegue carona, faça um papel num trabalho de alguém.
+F6 flies you over the world: place anything, try it, and everyone here can play it.	F6 faz você voar sobre o mundo: coloque qualquer coisa, teste, e todos aqui podem jogar.
+{1}. You go on where you left it.	{1}. Você continua de onde parou.
+A copy of your ordinary save: your progress and your gear. Your ordinary save is not changed.	Uma cópia do seu save normal: seu progresso e seu equipamento. Seu save normal não é alterado.
+You have no save on this PC yet, so the game starts a new story.	Você ainda não tem um save neste PC, então o jogo começa uma história nova.
+Getting the ready-made save	Baixando o save pronto
+Getting the ready-made save (2 MB). This happens only once.	Baixando o save pronto (2 MB). Isso acontece só uma vez.
+No save yet	Ainda sem save
+You have no save on this PC yet, so the game starts a new story. The first hours of it are played inside, alone, before you reach the others.	Você ainda não tem um save neste PC, então o jogo começa uma história nova. As primeiras horas são jogadas a sós, antes de encontrar os outros.
+Start a new story? With No you can choose the ready-made save instead.	Começar uma história nova? Com Não você pode escolher o save pronto.
+Not started: you cancelled before the save was there.	Não iniciado: você cancelou antes de o save chegar.
+You play the ready-made save. Your own story is active again when you stop.	Você joga com o save pronto. Sua própria história volta a ficar ativa quando você parar.
+Not started. Choose the ready-made save to be in the open world at once.	Não iniciado. Escolha o save pronto para estar no mundo aberto na hora.
+You play a copy of your ordinary save. The ordinary one is not changed.	Você joga com uma cópia do seu save normal. O normal não é alterado.
+The ready-made save could not be downloaded: no connection to github.com. Try again, or choose your own save.	Não foi possível baixar o save pronto: sem conexão com github.com. Tente de novo ou escolha seu próprio save.
+The ready-made save could not be downloaded (github.com answered {1}). Try again later, or choose your own save.	Não foi possível baixar o save pronto (github.com respondeu {1}). Tente mais tarde ou escolha seu próprio save.
+The ready-made save arrived damaged and was not used. Try again.	O save pronto chegou danificado e não foi usado. Tente de novo.
+Online: everything unlocked	Online: tudo liberado
+Find a delivery	Encontre uma entrega
+See who is here	Veja quem está aqui
+Online you play a finished save: the whole map is open and you have all the gear. It gives away how the story ends. It is fetched once (2 MB) and kept apart from your own story, which is active again when you stop.	Online você joga com um save terminado: o mapa inteiro está aberto e você tem todo o equipamento. Revela como a história termina. É baixado uma vez (2 MB) e fica separado da sua própria história, que volta a ficar ativa quando você para.
+Online you go on with your own co-op story. Without one your ordinary save is copied first; the ordinary one is not changed.	Online você continua sua própria história cooperativa. Sem uma, seu save normal é copiado primeiro; o normal não é alterado.
+F11 opens on what is being played now, else on everything there is. You are asked along when somebody starts something.	F11 abre no que está sendo jogado agora ou, se não houver, em tudo o que existe. Você é chamado quando alguém começa algo.
+F11 opens on the deliveries. Nobody asks you along; what others want to play still stands under Right now.	F11 abre nas entregas. Ninguém chama você; o que os outros querem jogar continua em Agora mesmo.
+F11 opens on who is here, and takes you to them.	F11 abre em quem está aqui e leva você até eles.
+The first thing the game shows you is the key that opens Strandbox, where you build jobs of your own.	A primeira coisa que o jogo mostra é a tecla que abre o Strandbox, onde você cria seus próprios trabalhos.
 
 # ==== Launcher: voice (buttons on the playing page)
 Unmute	Ativar som
@@ -4489,7 +4765,6 @@ Job boards and ranks	Quadros de trabalhos e ranques
 Whether job boards and ranks are shown.	Se os quadros de trabalhos e os ranques são mostrados.
 hidden; runs are kept for their players	ocultos; as tentativas ficam guardadas para os jogadores
 Events the server starts	Eventos iniciados pelo servidor
-Every so many minutes the server invites everyone to one of its jobs or matches, when at least two players are here and nobody else asks. It needs something to play for everyone.	A cada tantos minutos o servidor convida todos para um de seus trabalhos ou partidas, quando há pelo menos dois jogadores e ninguém mais pede. Precisa de algo para todos jogarem.
 Something to play for everyone	Algo para todos jogarem
 Whether everyone who joins gets the job finder, jobs and, when they may publish, the Strandbox, without a setting of their own.	Se todos que entram recebem o buscador de trabalhos, os trabalhos e, quando podem publicar, a Strandbox, sem configuração própria.
 only who turned it on	só quem ativou

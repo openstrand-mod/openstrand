@@ -11,7 +11,8 @@
 namespace world {
 namespace jobdoc {
 struct Document {
-    json::Value value;std::string canonical,digest,tier,rules;bool saves=false,fallback=false,shoot=false,swift=false;   // shoot: its players shoot each other; swift: people are far quicker in it than anywhere else (mod/jobs.h)
+    json::Value value;std::string canonical,digest,tier,rules;bool saves=false,fallback=false,shoot=false,swift=false,grows=false;   // grows: a convoy with enemies that are more the more play: fit for a world event; shoot: its players shoot each other; swift: people are far quicker in it than anywhere else (mod/jobs.h)
+    int work=0;      // which side's own kind of work it is (../common/factions.h)
     double length=0; // metres on the ground
     json::Value traps; // the trap kinds it uses: boss_trap (open-world), mule_trap (alarm, mules_to), arena (the fallback), catcher, spawn
 };
@@ -32,7 +33,8 @@ constexpr size_t JobEventsMax=4096,JobEventBatchMax=64,JobTrackMax=8192,JobActiv
 // boards together (the oldest row goes first), JobLikesMax likers a job, and the documents' bytes (canonical text and
 // signature of every version) JobDocumentBytesMax on the server and JobAuthorBytesMax for one author.
 constexpr size_t JobMatchesMax=100,JobMatchRows=4000,JobMatchPlayers=32;   // JobMatchRows: players of all matches kept together
-constexpr int64_t WeekJob=10,WeekWin=15,WeekBest=25,WeekMade=2,WeekMadeMost=40,WeekWinsADay=10;   // points: a job done (each once a day), a match won, a best run set and held, somebody else's run of a job he made
+constexpr int64_t WeekJob=10,WeekWin=15,WeekBest=25,WeekMade=2,WeekMadeMost=40,WeekWinsADay=10,WeekEvent=40;   // a world event seen through; points: a job done (each once a day), a match won, a best run set and held, somebody else's run of a job he made
+constexpr size_t JobsDoneMost=2000;   // finished jobs kept for each account
 constexpr size_t JobEventsKept=128,JobConvoyMax=32,JobBoardRowsMax=5000,JobLikesMax=500;
 constexpr size_t JobTrackBytes=30*1024,JobDocumentBytesMax=32u*1024*1024,JobAuthorBytesMax=2u*1024*1024;
 constexpr int64_t JobRunMaxMs=12*3600*1000,JobPublishEveryMs=60000,JobEventEveryMs=1000;
@@ -75,7 +77,13 @@ public:
     // liked). Only with two players or more, and never while a player asks or for a match in which players may be shoved. The name of what
     // it asked for now, "" none. Called every few seconds.
     static constexpr int64_t EventSeconds=120,EventSettleSeconds=180;   // two are here together this long before the first one
-   static constexpr uint64_t EventId=UINT64_MAX;
+    static constexpr uint64_t EventId=UINT64_MAX;
+    // World events: with a job that grows with the players on the list, the rule job_events is a timetable instead: every so many minutes by the
+    // server's clock one of those jobs, each in turn. Players sign up before (in memory; the signed-up games bring their players there and begin it, the
+    // first on the list first). It is told until EventOnSeconds after its start, then the next one is.
+    static constexpr int64_t EventOnSeconds=60,EventLateSeconds=900;static constexpr size_t EventSignedMax=1000;   // Late: a run begun up to so long after counts as the event
+    json::Value worldEvent(const Policy&,uint64_t relayId,int64_t seconds);
+    bool signUp(const Policy&,int64_t start,uint64_t relayId,const std::string& name,bool on,int64_t seconds);   // false: no such event (any more)
     std::string event(const Policy&,size_t players,int64_t now);
     // A draft tried with others before it is published (job-trial): each account's last one, read by its id and listed by itself (`trials`, not
     // among the jobs), gone TrialSeconds after it was sent. In memory only; no runs, boards or likes.
@@ -111,6 +119,21 @@ private:
     json::Value today(const Policy&,int64_t seconds) const;
     // The porters of the week (from Monday, UTC), worked out each time from the runs, matches and boards kept anyway. account: whose own row goes with it.
     json::Value week(const Policy&,const std::string& account,int64_t seconds) const;
+    // What everybody did from one moment (ms) to another, by account.
+    struct Did { std::string name;int64_t jobs=0,wins=0,best=0,made=0,events=0,when=0,standing=0;std::set<std::string> done;int64_t points() const {return jobs*WeekJob+wins*WeekWin+best*WeekBest+made+events*WeekEvent;} };
+    std::map<std::string,Did> did(const Policy&,int64_t from,int64_t until) const;
+    // For good, by account: jobs, wins, best runs, runs of others of his own jobs, world events; of the days closed and of careerDay_ (days since 1970).
+    // And whose side he is on, since when (seconds, 0 never), what he did for each side; and the jobs he finished, for those that open after another.
+    struct Career { std::string name;std::array<int64_t,5> past{},today{};std::string side;int64_t since=0,earnedToday=0;std::array<int64_t,3> earned{};std::set<std::string> done; };
+    static int64_t standing(const Career&,size_t side);
+    json::Value sideView(const Career&,int64_t seconds) const;
+    std::string locked(const Entry&,const std::string& account) const;   // "faction", "after", or "" for who may play it
+    std::map<std::string,Career> careers_;int64_t careerDay_=0;
+    void tally(const Policy&,int64_t seconds);
+    std::vector<const Entry*> fit() const;                                         // the jobs for world events, by id
+    struct Signed { std::string job;std::vector<std::pair<uint64_t,std::string>> who; };std::map<int64_t,Signed> events_;   // by start (seconds): the job once it was told, who comes
+    Signed* eventAt(const Policy&,int64_t start);
+    json::Value porters(const std::map<std::string,PorterFacts>&,const std::string& account,bool others,int64_t seconds) const;
     json::Value listingLocked(const Policy&,const std::string&,bool,const std::string& account={}) const;
     json::Value runView(const Run&,bool privateData=false) const;
     void prune(int64_t now);

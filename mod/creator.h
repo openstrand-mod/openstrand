@@ -19,6 +19,8 @@ const std::vector<Kind>& kinds();                       // in the order of the s
 struct Song { unsigned id=0;std::string title,artist;unsigned seconds=0; };
 bool songs(std::vector<Song>);
 const std::vector<Song>& songs();
+// What he has published on this server (id, name): what another job of his can come after. Told by the finder's list.
+void published(std::vector<std::pair<std::string,std::string>>);
 std::string songName(unsigned id);                      // "Bones, LOW ROAR"; "Song 22" when it is not known here
 const Kind* find(const std::string& id);
 const std::vector<overlay::Shelf>& shelves();
@@ -79,7 +81,9 @@ struct Deed { std::string id;overlay::Card card; };
 // tryWhy: the same for trying it with others first.
 // With others (buildalong.h): whether he builds with others now, whose job it is, who they are; and the jobs others build now, which he may join.
 struct Along { bool on=false,mine=true;std::string by;std::vector<std::string> with;std::vector<jobclient::Building> open; };
-std::vector<Deed> deeds(const jobeditor::Editor&,const std::vector<std::string>& saved,const std::string& why,const std::string& tryWhy={},const Along& along={});
+// Whether what lies open may stay in this world for good (places.h): why not, "" it may; in the place of which of his homes, and whether it is that one that lies open.
+struct Stay { std::string why="-",id,name;bool open=false,owner=false;std::string hub; };   // why "-": no word of it (no server); owner: of the server, who makes its hub too; hub: what that is called now
+std::vector<Deed> deeds(const jobeditor::Editor&,const std::vector<std::string>& saved,const std::string& why,const std::string& tryWhy={},const Along& along={},const Stay& stay={});
 // Everything the job has, one card each (ids "do:see ID"), in the order it is met: what it is, what brings it, how far from `from`.
 std::vector<Deed> placed(const jobeditor::Editor&,const flyedit::Point& from);
 std::vector<flyedit::Item> deedItems(const std::vector<Deed>&);

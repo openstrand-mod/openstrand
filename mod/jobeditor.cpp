@@ -1,6 +1,7 @@
 #include "lampkinds.h"
 #include "lightkinds.h"
 #include "jobeditor.h"
+#include "../common/factions.h"
 #include "../common/utf8.h"
 #include "scenejob.h"
 #include "buildmerge.h"
@@ -908,6 +909,9 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
         line=!want?"no crystal has to be collected":*want?std::to_string(*want)+" crystals are enough":"all crystals have to be collected";}
     // The enemies who live in the world take no notice of whoever plays it.
     else if(k=="calm"){if(!whole(0,1))return refuse("calm: 0 or 1");j.calm=*num>0;line=j.calm?"the enemies who live out there leave whoever plays alone":"the enemies who live out there notice whoever plays";}
+    // Whose work it is, and what has to be finished first.
+    else if(k=="faction"){if(value!="none"&&factions::index(value)<0)return refuse("faction: none, bridges, mules or drowned");j.faction=value=="none"?std::string():value;line=j.faction.empty()?"for everyone":std::string("only for ")+factions::Sides[size_t(factions::index(value))].name;}
+    else if(k=="opensafter"){if(value!="none"&&(value.size()!=12||value.find_first_not_of("0123456789abcdefghjkmnpqrstvwxyz")!=std::string::npos||value==j.id))return refuse("opensafter: none, or the id of another job of the server");j.after=value=="none"?std::string():value;line=j.after.empty()?"open from the beginning":"opens after "+value;}
     // Whoever falls stands at his last checkpoint again.
     else if(k=="falls"){if(!whole(0,returns::FallsMax)||(*num&&*num<int64_t(returns::FallsMin)))return refuse("falls: 0, or 3 to 50 metres");j.falls=unsigned(*num);line=*num?"whoever falls more than "+value+" m is back at the last checkpoint":"whoever falls stays where they land";}
     // The floor is tar, and the last one who is not in it.
@@ -1066,6 +1070,10 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
         if(k=="field"){const auto* one=s.find(keep.front());const bool cam=one&&(((one->kind==K::Camera||one->kind==K::Sign)&&value=="words")||(one->kind==K::Pick&&value=="then"));if(!person()&&!cam)return refuse("choose somebody first");
             if(!cam){const auto numbered=[&](const char* of,size_t most){const std::string p=of;return value.size()==p.size()+1&&value.rfind(p,0)==0&&value.back()>='1'&&size_t(value.back()-'0')<=most;};if(value!="call"&&value!="then"&&!numbered("say",personkinds::LinesMax)&&!numbered("answer",personkinds::AnswersMax))return refuse("set field say1, answer1, call or then");}
             field_=value;fieldOf_=cam?one->id:person()->id;return done("write it");}
+        if(k=="opens"){   // the list that opens once they were heard out
+            if(value!="none"&&personkinds::shelf(value)<0)return refuse("there is no such list");
+            if(!s.change(keep,"",[&](scene::Object& o){if(o.kind!=K::Person)return;if(value=="none")o.options.erase(k);else o.options[k]=value;}))return done("nothing to change");
+            remember();draft_=scenejob::compose(draft_,s.objects());const auto held=selected_;changed();selected_=held;return done(value=="none"?std::string("no list"):std::string("opens the list: ")+personkinds::Shelves[personkinds::shelf(value)].title);}
         if(k=="pose"||k=="looks"||(k=="look"&&personkinds::is(value))){
             if(k=="pose"?personkinds::pose(value)<0:k=="look"?!jobs::characterKnown(value):!whole(0,1))return refuse(k=="pose"?"there is no such pose":k=="look"?"this build has nobody called "+value:"set looks 0 or 1");
             if(!s.change(keep,"",[&](scene::Object& o){if(o.kind!=K::Person)return;if(k=="look")o.asset=value;else if(k=="pose"){if(personkinds::pose(value))o.options[k]=value;else o.options.erase(k);}else if(*num)o.options.erase(k);else o.options[k]="0";}))return done("nothing to change");

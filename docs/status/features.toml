@@ -431,6 +431,66 @@ test = "Setup: two players on one group server that allows jobs; queue the same 
 needs = "two-pcs"
 
 [[feature]]
+id = "online-save"
+name = "Play online with a ready-made save where everything is unlocked, or with your own, and say what you came for"
+pillar = "post-story"
+area = "jobs"
+keys = ["play_as"]
+status = "Experimental"
+verified = "2026-12-26"
+record = "docs/VERIFICATION.md#online-save"
+next = "live-test"
+task = "Start Play online for the first time with the ready-made save, stop, and see that your own story is active again."
+test = "Setup: the launcher, no co-op save needed. Do: **Play online**, **Ready-made: everything unlocked**, one of the four choices below, **Play online**; look around, end the game, and open **Play solo**. Expect: you stand in the open world with all the gear, F11 opens on what you chose, and **Play solo** names your own story again."
+needs = "game"
+priority = 1
+
+[[feature]]
+id = "world-events"
+name = "World events: at a time everybody knows a job begins for all who signed up, with more enemies and tougher bosses the more of you come"
+pillar = "post-story"
+area = "jobs"
+rules = ["job_events", "open_play"]
+status = "Experimental"
+verified = "2026-12-26"
+record = "docs/VERIFICATION.md#world-events"
+next = "live-test"
+task = "Sign up for a world event with as many players as you can get, and say whether it was hard enough and ran smoothly."
+test = "Setup: a server with the rules open_play and job_events=20, and one of the beginnings MULE storm, Night of the whale or The titan's guard published there. Do: open **F11**, press **Enter** on the first card, wait. Expect: you are taken there shortly before, it begins by itself, and there are more enemies than for one player."
+needs = "two-pcs"
+priority = 1
+
+[[feature]]
+id = "homes"
+name = "Homes: what you build in the Strandbox stays on the server for everybody, also while you are away"
+pillar = "post-story"
+area = "jobs"
+rules = ["homes"]
+status = "Experimental"
+verified = "2026-12-26"
+record = "docs/VERIFICATION.md#homes"
+next = "live-test"
+task = "Build a home, let it stay, come back the next day, and have a friend visit it."
+test = "Setup: two players on a server with the rule open_play. Do: build a few buildings in the Strandbox (**F6**), open **Save and share**, take **Let it stay here**; the other opens **F11**, **Homes**, and goes there. Expect: both see the same home without a job, and people in it can be talked to."
+needs = "two-pcs"
+priority = 1
+
+[[feature]]
+id = "porter-level"
+name = "Porter level: what you do on a server gives points, levels, titles and medals for good, whatever save you play"
+pillar = "post-story"
+area = "jobs"
+rules = ["open_play"]
+status = "Experimental"
+verified = "2026-12-26"
+record = "docs/VERIFICATION.md#porter-level"
+next = "live-test"
+task = "See the level on another player's name tag, the first card of F11, Porters, and the line when a level is reached."
+test = "Setup: two players on a server with the rule open_play. Do: finish a job together, open **F11**, **Porters**. Expect: the first card has your level, title and medals, the other player's level stands behind their name, and a line says when you reach the next level."
+needs = "game"
+priority = 1
+
+[[feature]]
 id = "job-finder"
 name = "Something to play: one key lists the server's jobs and matches, asks everyone, and takes you to the start"
 pillar = "post-story"

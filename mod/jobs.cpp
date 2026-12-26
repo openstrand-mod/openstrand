@@ -1,4 +1,5 @@
 #include "jobs.h"
+#include "../common/factions.h"
 #include "../common/characters.h"
 #include "image.h"
 #include "../world/json.h"
@@ -408,7 +409,23 @@ std::optional<Point> firstGoal(const Job& j){
     return std::nullopt;}
 bool characterKnown(const std::string& asset){const auto k=personkinds::key(asset);const auto* b=characters::findByKey(k.c_str());return b&&k==b->key&&b->id!=characters::SamId&&characters::isOffered(b->id)&&personkinds::dressed(k);}   // Sam himself is whoever plays
 bool moving(const Job& j){for(auto& o:j.objects)if(o.moves.any())return true;return false;}
-unsigned formatOf(const Job& j){bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;bool crates=false;for(auto& s:j.stages)for(auto& o:s.objectives)crates|=o.crate!=0;for(auto& g:j.start.give)if(g.item!="resins")return Format;if(eachBrings(j)||j.calm)return Format;if(party(j))return FormatParty;for(auto& o:j.objects)if(o.size!=scenerykinds::SizeOwn)return FormatStory;return bases||shoots(j)||lights(j)||moving(j)||crates||peopleOf(j)||camerasOf(j)||picksOf(j)||signsOf(j)||j.falls||sendsBack(j)?FormatStory:wild(j)||gearOf(j)?FormatWild:FormatPlain;}
+int workOf(const Job& j){
+    if(!j.faction.empty())return factions::index(j.faction);
+    // Against each other: a raid, a chase, a match with sides, or everyone may be hurt.
+    if(j.has(Mode::Hostile))return 1;
+    for(auto& s:j.stages)for(auto& o:s.objectives)if(o.crate||o.sides>1||!o.chase.empty())return 1;
+    // BTs, bosses and the tar.
+    if(j.tar.on)return 2;
+    for(auto& t:j.triggers)for(auto& a:t.actions){if(a.kind==ActionKind::Catcher||a.kind==ActionKind::BossTrap||(a.kind==ActionKind::Light&&(a.light=="night"||a.light=="dark")))return 2;
+        if(a.kind==ActionKind::Spawn)if(const auto* k=spawnkinds::find(a.spawn);k&&(k->family==spawnkinds::Family::Bt||(k->family==spawnkinds::Family::Boss&&k->boss)))return 2;}
+    return 0;}
+unsigned formatOf(const Job& j){bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;bool crates=false;for(auto& s:j.stages)for(auto& o:s.objectives)crates|=o.crate!=0;for(auto& g:j.start.give)if(g.item!="resins")return Format;if(eachBrings(j)||j.calm||grows(j)||!j.faction.empty()||!j.after.empty())return Format;for(auto& o:j.objects)if(!o.talk.opens.empty())return Format;if(party(j))return FormatParty;for(auto& o:j.objects)if(o.size!=scenerykinds::SizeOwn)return FormatStory;return bases||shoots(j)||lights(j)||moving(j)||crates||peopleOf(j)||camerasOf(j)||picksOf(j)||signsOf(j)||j.falls||sendsBack(j)?FormatStory:wild(j)||gearOf(j)?FormatWild:FormatPlain;}
+Action crowded(const Action& given,unsigned players){
+    const int more=given.options.number("crowd",0);if(given.kind!=ActionKind::Spawn||!more)return given;
+    auto a=given;trapopts::put(a.options,"crowd","0");if(players<2)return a;
+    const uint64_t of=100+uint64_t(more)*(players-1);
+    if(spawnBoss(a)){trapopts::put(a.options,"life",std::to_string(std::min<uint64_t>(1000,uint64_t(a.options.number("life",100))*of/100)));return a;}
+    const auto* k=spawnkinds::find(a.spawn);a.count=unsigned(std::min<uint64_t>(k?k->limit:spawnkinds::CountMax,(uint64_t(a.count)*of+99)/100));return a;}
 uint16_t playerTag(uint64_t id){id^=id>>32;id^=id>>16;const auto t=uint16_t(id*0x9e37u);return t?t:uint16_t(1);}
 bool swift(const Job& j){
     if(j.powers.leaps()||j.powers.giant||j.powers.size>100||j.powers.shove)return true;
@@ -463,7 +480,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
         V v;
         try{v=json::Parser::parse(s,BytesMax);}catch(const Bad&){throw;}catch(const std::exception& e){bad(std::string("not JSON (")+e.what()+")");}
         only(v,"the job",{"format","id","version","author","forked_from","name","text","kind","content","modes","team","start","route","paths",
-                          "checkpoints","areas","objects","stages","finish","restrictions","triggers","pvp","powers","tar","falls","calm"});
+                          "checkpoints","areas","objects","stages","finish","restrictions","triggers","pvp","powers","tar","falls","calm","faction","after"});
         for(auto k:{"format","name","stages"})if(!v.has(k))bad(std::string("the job needs ")+k);
         Job j;
         j.format=whole(v.get("format"),"format",0,1000);
@@ -502,6 +519,8 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
             j.pvp=r;}
         if(v.has("falls")){j.falls=whole(v.get("falls"),"falls",0,returns::FallsMax);if(j.falls&&j.falls<returns::FallsMin)bad("falls is 0 or 3 to 50 metres");}
         j.calm=flag(v,"calm","the job",false);
+        if(v.has("faction")){j.faction=v.get("faction").isString()?v.get("faction").string():"?";if(factions::index(j.faction)<0)bad("faction is bridges, mules or drowned");}
+        if(v.has("after")){j.after=v.get("after").isString()?v.get("after").string():"";if(j.after.size()!=12||j.after.find_first_not_of("0123456789abcdefghjkmnpqrstvwxyz")!=std::string::npos)bad("after is the id of a job of the server");}
         if(v.has("tar")&&!v.get("tar").isNull()){const V& t=v.get("tar");only(t,"tar",{"from","to","rise","wait","ground","spread"});const Tar d;j.tar.on=true;
             j.tar.from=t.has("from")?signedWhole(t,"from","tar",TarLow,TarHigh):d.from;j.tar.to=t.has("to")?signedWhole(t,"to","tar",TarLow,TarHigh):d.to;if(j.tar.to<=j.tar.from)bad("tar.to must be over tar.from");
             j.tar.ground=flag(t,"ground","tar",false);
@@ -576,9 +595,10 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                     o.person=x.get("asset").string();if(!characterKnown(o.person))bad(w+": this build has nobody called "+o.person);
                     o.spawn.at=point(x.get("at"),w+".at");o.yaw=whole(x,"yaw",w,0,359,0);o.lift=signedWhole(x,"lift",w,scenerykinds::LiftMin,scenerykinds::LiftMax);o.looks=flag(x,"looks",w,true);
                     if(x.has("pose")){const V& p=x.get("pose");if(!p.isString()||personkinds::pose(p.string())<0)bad(w+".pose: this build has no such pose");if(personkinds::pose(p.string()))o.pose=p.string();}
-                    if(x.has("talk")){const V& t=x.get("talk");const std::string q=w+".talk";only(t,q,{"lines","answers","call"});
+                    if(x.has("talk")){const V& t=x.get("talk");const std::string q=w+".talk";only(t,q,{"lines","answers","call","opens"});
                         const auto list=[&](const char* k,size_t most,size_t longest){std::vector<std::string> l;if(!t.has(k))return l;const V& a=t.get(k);if(!a.isArray()||a.items().size()>most)bad(q+"."+k+": at most "+std::to_string(most));for(auto& y:a.items())l.push_back(text(y,q+"."+k,longest,false));return l;};
                         o.talk.lines=list("lines",personkinds::LinesMax,personkinds::LineMax);o.talk.answers=list("answers",personkinds::AnswersMax,personkinds::AnswerMax);o.talk.call=text(t,"call",q,personkinds::CallMax,true,"");
+                        if(t.has("opens")){o.talk.opens=ident(t.get("opens"),q+".opens");if(personkinds::shelf(o.talk.opens)<0)bad(q+".opens: this build has no such list");}
                         if(!o.talk.answers.empty()&&o.talk.lines.empty())bad(q+": answers need something to answer");}
                     if(x.has("walks")){o.walks=walksOf(x.get("walks"),w+".walks");const auto& g=o.walks;bool known=g.path.empty();for(auto& p:j.paths)known|=p.id==g.path;
                         if(draft){if(!known){o.walks={};}else if((g.told||g.as=="along")&&g.answer>o.talk.answers.size())o.walks.answer=0;}
@@ -897,7 +917,7 @@ std::string write(const Job& given,bool rules,bool id){
             o+="}";continue;}
         if(!x.person.empty()){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.person)+",\"at\":"+pt(a.at)+",\"yaw\":"+u(x.yaw)+(x.lift?",\"lift\":"+std::to_string(x.lift):std::string())+(x.pose.empty()?std::string():",\"pose\":"+quote(x.pose))+(x.looks?"":",\"looks\":false")+(x.shine.empty()?std::string():",\"shine\":"+quote(x.shine));
             if(!(x.talk==personkinds::Talk())){const auto list=[&](const std::vector<std::string>& l){std::string t="[";for(auto& y:l)t+=(t.size()>1?",":"")+quote(y);return t+"]";};
-                o+=",\"talk\":{\"lines\":"+list(x.talk.lines)+",\"answers\":"+list(x.talk.answers)+",\"call\":"+quote(x.talk.call)+"}";}
+                o+=",\"talk\":{\"lines\":"+list(x.talk.lines)+",\"answers\":"+list(x.talk.answers)+",\"call\":"+quote(x.talk.call)+(x.talk.opens.empty()?std::string():",\"opens\":"+quote(x.talk.opens))+"}";}
             if(const auto& g=x.walks;g.any())o+=",\"walks\":{\"as\":"+quote(g.as)+(g.as=="about"?",\"within\":"+u(g.within):g.as=="route"?",\"path\":"+quote(g.path):std::string())+(g.pace!="walk"?",\"pace\":"+quote(g.pace):std::string())+(g.wait?",\"wait\":"+u(g.wait):std::string())+(g.told?",\"told\":true":"")+(g.answer?",\"answer\":"+u(g.answer):std::string())+(g.guides?",\"guides\":true":"")+"}";
             if(!rules)o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
             o+="}";continue;}
@@ -959,6 +979,8 @@ std::string write(const Job& given,bool rules,bool id){
     else{o+="{\"actions\":[";if(j.pvp->shove)o+="\"shove\"";if(j.pvp->battery)o+=std::string(j.pvp->shove?",":"")+"\"battery\"";if(j.pvp->shoot)o+=std::string(j.pvp->shove||j.pvp->battery?",":"")+"\"shoot\"";o+="],\"friendly_fire\":false}";}
     if(j.falls)o+=",\"falls\":"+u(j.falls);
     if(j.calm)o+=",\"calm\":true";
+    if(!j.faction.empty())o+=",\"faction\":\""+j.faction+"\"";
+    if(!j.after.empty())o+=",\"after\":\""+j.after+"\"";
     if(j.tar.on)o+=",\"tar\":{\"from\":"+std::to_string(j.tar.from)+",\"to\":"+std::to_string(j.tar.to)+",\"rise\":"+u(j.tar.rise)+",\"wait\":"+u(j.tar.wait)+(j.tar.ground?",\"ground\":true":"")+(j.tar.spread?",\"spread\":"+u(j.tar.spread):"")+"}";
     if(!j.powers.none())o+=std::string(",\"powers\":{\"leap\":")+u(j.powers.leap)+",\"again\":"+u(j.powers.again)+",\"glide\":"+b(j.powers.glide)+(j.powers.size!=100?",\"size\":"+u(j.powers.size):"")+(j.powers.giant?",\"giant\":"+u(j.powers.giant):"")+(j.powers.strand?",\"strand\":"+u(j.powers.strand):"")+(j.powers.shove?",\"shove\":"+u(j.powers.shove):"")+"}";
     o+="}";
@@ -1947,6 +1969,7 @@ void Runner::triggers(const Sample& s,Out& out){
             if(done(w))met_[t]|=1;
             for(size_t i=0;i<g.also.size();++i)if(done(g.also[i]))met_[t]|=uint8_t(2u<<i);
             now=met_[t]==uint8_t((2u<<g.also.size())-1);}
+        if(now&&grows(g)&&s.ms<startMs_+CrowdMs)continue;                       // first he has to have heard who begins with him: each game calls its own of them (live ps31: two for the one, four for the other)
         bool edge=now&&!condition_[t];condition_[t]=now;
         // A clock that repeats: with `every`, "after N s" comes again each time that long has gone by (matrix dm3: it came once).
         if(!edge&&now&&!g.once&&g.also.empty()&&w.kind==WhenKind::After&&lastFired_[t]&&s.ms>=lastFired_[t]+uint64_t(g.every)*1000)edge=true;
@@ -2021,6 +2044,7 @@ void Runner::fire(unsigned t,Out& out){
     unsigned picked=0;if(g.pick){picked=std::max(convoy_.picked(t),field_.picked(t));
         if(!picked){std::vector<unsigned> l;for(size_t i=0;i<g.actions.size();++i)if(g.actions[i].kind==ActionKind::Spawn)l.push_back(unsigned(i)+1);
             uint64_t h=lastMs_*0x9e3779b97f4a7c15ull+self_*31+t;h^=h>>29;h*=0xbf58476d1ce4e5b9ull;h^=h>>32;if(!l.empty())picked=l[size_t(h%l.size())];}}
+    else if(grows(g))picked=crowd(t);
     send(EventKind::Trigger,triggerArg(t,picked),out);bool moves=false;
     for(auto& a:g.actions){
         if(!does(t,size_t(&a-g.actions.data())))continue;
@@ -2058,7 +2082,7 @@ void Runner::fire(unsigned t,Out& out){
 #endif
                 if(room){Trap k;k.on=true;k.arena=arena;k.boss=a.boss;k.trigger=t;k.askedAt=lastMs_;watched_.push_back(k);}}
             out.actions.push_back({t,a,false,0,stage_});break;
-        default:out.actions.push_back({t,a,false,0,stage_});break;
+        default:out.actions.push_back({t,sized(t,a),false,0,stage_});break;
         }
     }
     if(moves)movedOnce_.insert(t);
@@ -2151,7 +2175,7 @@ void Runner::remote(const TeamEvent& e,Out& out){
         if(e.kind!=EventKind::Trigger||(sides()&&side(e.player)==side()))return;
         const unsigned t=triggerOf(e.arg);if(t>=job_.triggers.size())return;
         const Trigger& g=job_.triggers[t];
-        for(auto& a:g.actions)if(a.kind==ActionKind::Spawn&&a.options.get("games")=="rival"&&does(t,size_t(&a-g.actions.data())))out.actions.push_back({t,a,true,0,stage_,false,e.player});
+        for(auto& a:g.actions)if(a.kind==ActionKind::Spawn&&a.options.get("games")=="rival"&&does(t,size_t(&a-g.actions.data())))out.actions.push_back({t,sized(t,a),true,0,stage_,false,e.player});
         return;}
     if(!convoy_.apply(e))return;
     // (Also before he plays: whoever joins later has them with the one they went with.)
@@ -2214,9 +2238,13 @@ void Runner::remote(const TeamEvent& e,Out& out){
                 else if(a.kind==ActionKind::Light)out.lights.push_back({a.light,a.seconds});
                 else if(a.kind==ActionKind::Show)out.shots.push_back(a.object);
                 else if(a.kind==ActionKind::Back)out.back=true;
-                else if(a.kind!=ActionKind::Succeed&&a.kind!=ActionKind::Fail&&a.kind!=ActionKind::Stage&&a.kind!=ActionKind::Arena)out.actions.push_back({t,a,true,0,stage_,false,e.player});}}}
+                else if(a.kind!=ActionKind::Succeed&&a.kind!=ActionKind::Fail&&a.kind!=ActionKind::Stage&&a.kind!=ActionKind::Arena)out.actions.push_back({t,sized(t,a),true,0,stage_,false,e.player});}}}
     if(convoy_.teamFailed()&&(state_==State::Running||state_==State::Suspended)){failedRule_=0xffff;end(State::Failed,"the convoy broke a rule",lastMs_,out);}
 }
+unsigned Runner::crowd(unsigned t) const {
+    if(t>=job_.triggers.size()||!grows(job_.triggers[t]))return 1;
+    if(!job_.triggers[t].pick)if(const unsigned said=std::max(convoy_.picked(t),racing(mode_)?field_.picked(t):0u))return said;
+    return unsigned(std::clamp<size_t>((racing(mode_)?field_:convoy_).active().size(),1,CrowdMost));}
 bool Runner::does(unsigned t,size_t action) const {
     if(t>=job_.triggers.size()||action>=job_.triggers[t].actions.size())return false;
     if(!job_.triggers[t].pick||job_.triggers[t].actions[action].kind!=ActionKind::Spawn)return true;

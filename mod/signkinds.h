@@ -28,6 +28,12 @@ inline std::vector<std::string> lines(const std::string& text){
     std::vector<std::string> v(1);for(char c:text)if(c=='|'){if(v.size()<LinesMost)v.emplace_back();else v.back()+=' ';}else v.back()+=c;
     std::vector<std::string> out;for(auto& s:v){const auto a=s.find_first_not_of(' '),b=s.find_last_not_of(' ');if(a!=std::string::npos)out.push_back(s.substr(a,b-a+1));}
     return out;}
+// Words in square brackets that say what is true right now, on whoever's screen: a board in a hub. What a name stands for says the finder (finder.h, board); one nobody knows stays as it is written.
+inline constexpr const char* Live[]={"next event","porters of the week","the sides","players here"};
+template<class Said> std::string filled(const std::string& text,Said&& said){
+    std::string out=text;for(const char* k:Live){const std::string key=std::string("[")+k+"]";const auto at=out.find(key);if(at!=std::string::npos)out.replace(at,key.size(),said(std::string(k)));}
+    return out;}
+inline bool live(const std::string& text){for(const char* k:Live)if(text.find(std::string("[")+k+"]")!=std::string::npos)return true;return false;}
 // From how far it can still be read, metres: letters of half a metre from 200 m.
 inline double far(unsigned size){return 60+double(size)*28;}
 }

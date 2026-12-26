@@ -84,13 +84,14 @@ std::optional<jobs::When> saidBy(const jobs::Job& j,const std::string& source){
 void writePerson(std::map<std::string,std::string>& o,const jobs::Object& e){
     if(!e.pose.empty()){o["pose"]=e.pose;}if(!e.shine.empty()){o["shine"]=e.shine;}if(!e.looks)o["looks"]="0";
     if(!e.talk.call.empty())o["call"]=e.talk.call;
+    if(!e.talk.opens.empty())o["opens"]=e.talk.opens;
     for(size_t i=0;i<e.talk.lines.size();++i)o["say"+std::to_string(i+1)]=e.talk.lines[i];
     for(size_t i=0;i<e.talk.answers.size();++i)o["answer"+std::to_string(i+1)]=e.talk.answers[i];
     if(const auto& g=e.walks;g.any()){o["walks"]=g.as;if(g.pace!="walk")o["pace"]=g.pace;if(g.as=="about"&&g.within!=walkkinds::WithinDefault)o["within"]=std::to_string(g.within);if(!g.path.empty())o["path"]=g.path;if(g.wait)o["rest"]=std::to_string(g.wait);
         if(g.told||g.as=="along")o["sets out"]=std::to_string(g.answer);if(g.guides)o["guides"]="1";}}
 void readPerson(jobs::Object& e,const std::map<std::string,std::string>& o){
     const auto get=[&](const std::string& k){const auto i=o.find(k);return i==o.end()?std::string():i->second;};
-    const auto pose=get("pose");e.pose=personkinds::pose(pose)>0?pose:std::string();e.looks=get("looks")!="0";e.shine=get("shine");e.talk={};e.talk.call=get("call");
+    const auto pose=get("pose");e.pose=personkinds::pose(pose)>0?pose:std::string();e.looks=get("looks")!="0";e.shine=get("shine");e.talk={};e.talk.call=get("call");if(personkinds::shelf(get("opens"))>=0)e.talk.opens=get("opens");
     for(size_t i=1;i<=personkinds::LinesMax;++i)if(auto t=get("say"+std::to_string(i));!t.empty())e.talk.lines.push_back(t);
     if(!e.talk.lines.empty())for(size_t i=1;i<=personkinds::AnswersMax;++i)if(auto t=get("answer"+std::to_string(i));!t.empty())e.talk.answers.push_back(t);
     e.walks={};const auto as=get("walks");if(walkkinds::kind(as)<0||(as=="route"&&get("path").empty()))return;

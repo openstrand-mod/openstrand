@@ -27,6 +27,9 @@ void Runtime::finderDo(const mod::finder::Act& a,uint64_t now){
     if(a.visit){travelWanted=std::to_string(a.visit);travelVisit=true;travelNextPoll=0;note(("FINDER asks for the way to player "+travelWanted+"\n").c_str());}
     if(a.quiet)silence(a.quiet,a.name);
     if(!a.report.empty()){note(("FINDER reports "+a.report+"\n").c_str());if(jobWorker)jobWorker->post({"report","POST",api::Report,a.report});else finder->reported(0,false,now);}
+    if(a.event&&jobWorker){note(("FINDER world event: "+std::string(a.comes?"signs up":"does not come")+"\n").c_str());jobWorker->post({"event","POST",api::JobEvent,"{\"start\":"+std::to_string(a.event)+",\"on\":"+(a.comes?"true":"false")+"}"});}
+    if(!a.side.empty()){note(("FINDER plays for "+a.side+"\n").c_str());if(jobWorker)jobWorker->post({"side","POST",api::JobFaction,"{\"faction\":\""+a.side+"\"}"});else finder->sided(0,{},now);}
+    if(!a.home.empty()||!a.change.empty()||!a.down.empty()||!a.hide.empty())homesDo(a,now);
     if(a.go)finderGo(now);
     if(a.back&&finderFrom){finderMove={*finderFrom,now,now+12000,0,true};finderFrom.reset();finder->movedFrom(false);note("FINDER back to where he was\n");}}
 // Whom he does not want to hear (quietlist.h), kept in mod/silenced.txt: read once, written as he turns somebody.
@@ -46,9 +49,9 @@ void Runtime::tickWelcome(uint64_t now,bool world){
     const bool open=config.jobFinder;const auto file=modFolder/(open?"welcome.txt":"welcome_group.txt");using S=mod::welcome::Step;
     if(!welcomeGuide){
         std::string kept;{std::ifstream f(file);std::getline(f,kept);}
-        const unsigned say=config.quickChat?1u<<S::Say:0;
-        const unsigned can=say|(open?1u<<S::Find|1u<<S::Play|(editor&&config.strandboxKey?1u<<S::Build:0):(config.helpPage?1u<<S::Keys:0)|(config.storyPanel&&config.storyPanelKey?1u<<S::Group:0)|(config.groupPings?1u<<S::Ping:0));
-        welcomeGuide=std::make_unique<mod::welcome::Guide>(kept,can);if(!welcomeGuide->over())note(open?"WELCOME the card of the first visits\n":"WELCOME the card of the first visits to a group\n");}
+        const unsigned say=config.quickChat?1u<<S::Say:0;const auto came=mod::finder::cameFor(config.playAs);
+        const unsigned can=say|(open?1u<<S::Find|1u<<S::Play|(editor&&config.strandboxKey&&(came==mod::finder::Came::Build||came==mod::finder::Came::Matches)?1u<<S::Build:0):(config.helpPage?1u<<S::Keys:0)|(config.storyPanel&&config.storyPanelKey?1u<<S::Group:0)|(config.groupPings?1u<<S::Ping:0));
+        welcomeGuide=std::make_unique<mod::welcome::Guide>(kept,can);if(open&&came==mod::finder::Came::Build)welcomeGuide->lead(S::Build);if(!welcomeGuide->over())note(open?"WELCOME the card of the first visits\n":"WELCOME the card of the first visits to a group\n");}
     auto& g=*welcomeGuide;if(world&&!inEvent)g.inWorld(now);
     if(open){
         if(finder&&finder->shown())g.saw(S::Find,now);
@@ -97,18 +100,20 @@ std::string Runtime::finderCommand(const std::vector<std::string>& w,uint64_t no
     return {};}
 void Runtime::tickFinder(uint64_t now){
     if(!config.jobFinder||!jobGlue)return;
-    if(!finder){finder=std::make_unique<mod::finder::Finder>(config.playerId,keyName(config.playKey));hearing();finder->quiet(silenced.ids());finder->speaks([](const std::string& t){return common::tongue::say(t);});if(editor&&config.strandboxKey&&config.overlay)finder->builder(keyName(config.strandboxKey));if(!config.jobOpen.empty())finder->show(config.jobOpen);
+    if(!finder){finder=std::make_unique<mod::finder::Finder>(config.playerId,keyName(config.playKey));hearing();finder->quiet(silenced.ids());finder->speaks([](const std::string& t){return common::tongue::say(t);});if(editor&&config.strandboxKey&&config.overlay)finder->builder(keyName(config.strandboxKey));finder->came(mod::finder::cameFor(config.playAs));if(!config.jobOpen.empty())finder->show(config.jobOpen);
         note(("FINDER on: "+keyName(config.playKey)+(config.jobOpen.empty()?std::string():", opens on "+config.jobOpen)+"\n").c_str());}
     tickFinderMove(now);
     const bool world=inWorldNow()&&!pauseOnlyNow;
     if(world)finder->hello(now);
     tickWelcome(now,world);
-    if(jobWorker&&world&&now>=finderListAt){finderListAt=now+(finder->shown()||finderAlone?10000:45000);jobWorker->post({"finder","GET",std::string(api::Jobs)+"?sort=new",""});}
+    const bool eventSoon=finder->event()&&finder->event()->me&&now+60000>finder->event()->at;   // who signed up is wanted fresh while it begins
+    if(jobWorker&&world&&now>=finderListAt){finderListAt=now+(finder->shown()||finderAlone||eventSoon?10000:45000);jobWorker->post({"finder","GET",std::string(api::Jobs)+"?sort=new",""});}
     const bool other=(debugPanel&&debugPanel->isOpen())||(editor&&editor->shown())||flyEditing||(jobBoard&&jobBoard->shown())||(chatBox&&chatBox->typing())||(helpPage&&helpPage->shown())||(roster&&roster->shown())||statusOpen||spectating();
     if(finder->shown()&&(!world||other||inEvent))finder->close();
     const auto run=finderRun(now);finder->saw(run,now);
     {const bool alone=run.is==mod::finder::Run::Is::Ready&&!run.here;if(alone&&!finderAlone)finderListAt=0;finderAlone=alone;}   // are the others in the middle of it already?
     if(finderEdge.pressed(modKey(config.playKey),now)&&world&&!other&&!inEvent)finderDo(finder->press(run,now),now);
+    if(world&&!other&&!inEvent)if(const auto a=finder->eventStep(run,now);a.go||!a.line.empty())finderDo(a,now);
     if(auto j=finder->takeJoin()){finderJoin=j;finderJoinUntil=now+60000;}
     if(finderJoin){   // into a run under way: as soon as he stands at its start
         if(now>finderJoinUntil)finderJoin.reset();

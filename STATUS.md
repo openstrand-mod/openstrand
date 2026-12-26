@@ -42,11 +42,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 71 | 47 | 0 | 118 |
+| [New — please test](#new--please-test) | 0 | 75 | 47 | 0 | 122 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 38 | 29 | 17 | 84 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 117 | 76 | 17 | 253 |
+| All | 43 | 121 | 76 | 17 | 257 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -65,7 +65,11 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | Feature | Part | Status | Verified live | Record |
 |---|---|---|---|---|
 | <a id="story-panel"></a>Story orders on screen: the order strip and the group panel, hold F4 (`story_panel`) | <a id="story-mode"></a><a id="story-together"></a>Story (shared) | Experimental | Partly, 2026-12-05 | [record](docs/VERIFICATION.md#the-group-story-display-story_panel) |
-| <a id="job-finder"></a>Something to play: one key lists the server's jobs and matches, asks everyone, and takes you to the start (`job_finder`, `play_key`; rule `open_play`) | <a id="post-story-mode"></a><a id="post-story-jobs"></a><a id="orders-races-and-jobs"></a>Post-story | Experimental | 2026-12-22 | [record](docs/VERIFICATION.md#main-server) |
+| <a id="online-save"></a>Play online with a ready-made save where everything is unlocked, or with your own, and say what you came for (`play_as`) | <a id="post-story-mode"></a><a id="post-story-jobs"></a><a id="orders-races-and-jobs"></a>Post-story | Experimental | 2026-12-26 | [record](docs/VERIFICATION.md#online-save) |
+| <a id="world-events"></a>World events: at a time everybody knows a job begins for all who signed up, with more enemies and tougher bosses the more of you come (rules `job_events`, `open_play`) | Post-story | Experimental | 2026-12-26 | [record](docs/VERIFICATION.md#world-events) |
+| <a id="homes"></a>Homes: what you build in the Strandbox stays on the server for everybody, also while you are away (rule `homes`) | Post-story | Experimental | 2026-12-26 | [record](docs/VERIFICATION.md#homes) |
+| <a id="porter-level"></a>Porter level: what you do on a server gives points, levels, titles and medals for good, whatever save you play (rule `open_play`) | Post-story | Experimental | 2026-12-26 | [record](docs/VERIFICATION.md#porter-level) |
+| <a id="job-finder"></a>Something to play: one key lists the server's jobs and matches, asks everyone, and takes you to the start (`job_finder`, `play_key`; rule `open_play`) | Post-story | Experimental | 2026-12-22 | [record](docs/VERIFICATION.md#main-server) |
 | <a id="job-walkers"></a>People who walk: about, along a route, or with whoever talked to them, and somewhere they have to get (`jobs`, `overlay`) | <a id="post-story-strandbox"></a>Post-story | Experimental | 2026-12-25 | [record](docs/VERIFICATION.md#people-who-walk) |
 | <a id="game-service"></a>Co-op while each player's game stays on its own online service (`game_service`) | <a id="both-parts"></a><a id="both-session"></a>Both | Experimental | Partly, 2026-12-23 | [record](docs/VERIFICATION.md#game-service) |
 | <a id="status-screen"></a>Mod status screen, F5: what runs and what does not work (`status_screen`) | <a id="both-together"></a>Both | Experimental | 2026-12-05 | [reference](docs/reference/features/status-screen.md) |

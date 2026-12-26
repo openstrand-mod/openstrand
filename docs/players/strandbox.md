@@ -195,6 +195,8 @@ Every piece of scenery can move: a road that carries you over a gorge, a lift, a
   beaten, a lift that is called. **Stays there** brings it back by itself after a while; otherwise it comes back when it is told again.
 - Everyone in the job sees it at the same place in the same moment.
 
+**Quest lines and sides.** **Comes after**, in the rules of the job, makes this job open for whoever finished another one that you published on this server: publish the first part, then the second with **Comes after** on it. **Who it is for** makes it the work of one side ([Sides and quest lines](../reference/features/factions.md)).
+
 **Undisturbed.** With this in the rules of the job, the MULEs and others who live out there take no notice of whoever plays, so a race may lead straight through a camp. A camp that is after you when the job begins gives up. The enemies you place do notice you, and so do BTs. In the Xbox app's version of the game this does not hold yet: a camp's MULEs may still come after you.
 
 **Back at the last checkpoint.** With **Back after a fall of** in the rules of the job, whoever drops further than that stands at their last checkpoint again, unhurt and looking where to go. An area can do it too: **Sends them back** in its settings, for water, a hole or light that nobody may touch. While the job is played it has a red edge.
@@ -320,6 +322,7 @@ All of this is in the settings of the enemies you have chosen.
 | Where it comes | At its place, around whoever brings it, or 30 to 200 m ahead on their way, wherever that is |
 | Only one of these comes | With two to eight groups chosen: another one each time the job is played |
 | Who meets them | Each player their own, or the same ones for everybody near. In a race or a match also **Only the others**: whoever gets there first sends them to every other runner, or to the other teams. Alone you get them yourself, to try it |
+| More with more players | For each player after the first, so many percent more of it: a group gets larger, a boss tougher. A job with it can become a [world event](../reference/features/world-events.md) |
 | Waves, Comes back after, Comes after | More of them, one wave after the other; again some time after they are beaten; so many seconds after they are called |
 | Has to be beaten | The job is done only once they are beaten |
 
@@ -344,6 +347,8 @@ All of this is in the settings of the enemies you have chosen.
 | Try it with others | Everyone on the server is asked to try it with you, and joins with **F11**. Nothing is published. You start it with **F11** when they are there; **F6** brings you back to building |
 | Build it together | Others here can open your job and build it with you, all at the same time: they find it on this shelf or with **F11**. You see what they place and where they look from. Undo takes back only what you did. Only you can publish it; the others keep a copy |
 | Build with ... | A job somebody builds right now, to build along |
+| Let it stay here | Your [home](../reference/features/places.md): buildings, scenery, lamps, signs and people of this draft stand on the server for everybody from now on, without a job. **F11**, **Homes**, has the way there and lets you change it or take it down |
+| Make it the hub | Only on a server that is yours: [the place where its people meet](../reference/features/places.md#a-hub) |
 | Save | Keeps the job on your PC under its name |
 | Copy as text | Puts the whole job on the clipboard as text, for somebody on another server |
 | Open copied text | Opens a job somebody sent you as text |

@@ -38,7 +38,7 @@ struct Runtime::People {
         // Whoever walks: how, along which points, since when (0: they stand at their place); and where they are by now. stirs: one who stands there, but turns to him or steps aside.
         mod::walkkinds::Walks walks;std::vector<mod::strolls::V3> route;mod::strolls::Ends ends=mod::strolls::Ends::Loop;mod::strolls::Way way;mod::strolls::Trail trail;mod::strolls::Detour detour;mod::strolls::Guide guide;std::string rides;mod::puppet::Transform rideWas;uint64_t ridesAt=0;   // rides: the moving piece under them
         uint64_t car=0;uint8_t carKind=0;size_t seat=0;mod::rideseat::Vec sits{};mod::personkinds::Pose sitting=mod::personkinds::Pose::Sit;   // the vehicle they ride along in, and how they sit there
-        mod::walking::Walker walker;bool strolls=false,there=false,far=false,stirs=false;double up=1,late=0;uint64_t since=0,thereAt=0,comesAt=0,shortAt=0,nodAt=0;mod::strolls::Left left;
+        mod::walking::Walker walker;bool strolls=false,there=false,far=false,stirs=false;double up=1,late=0,round=0;uint64_t since=0,thereAt=0,comesAt=0,shortAt=0,nodAt=0;mod::strolls::Left left;
         bool brave=false,braveDead=false,quiet=false,hush=false;std::optional<std::array<double,3>> fears;double duck=0;   // what they duck from, and how far they are down; quiet: as from a BT; hush: the same of what they are afraid of by now
         struct Step { double x=0,y=0,z=0,near=0;uint64_t at=0;bool known=false; };std::array<Step,8> steps;size_t step=0; };
     std::map<std::string,One> all;uint64_t nextKey=1;
@@ -58,10 +58,12 @@ void Runtime::peopleWant(const mod::jobs::Job* job){
         there.insert(id);auto& o=v.all[id];if(!o.key){o.key=v.nextKey++;o.seed=uint32_t(o.key*7919+id.size()*131+(id.empty()?0:id.back()));}
         if(o.body!=b->id){o.body=b->id;o.measured=false;o.brave=mod::personkinds::brave(person,false);o.braveDead=mod::personkinds::brave(person,true);}
         o.pose=mod::personkinds::Pose(std::max(0,mod::personkinds::pose(pose)));const auto was=o.place.position;o.place=mod::scenery::placed({p.x,p.z,p.y+lift*.1},yaw);o.lifted=lift!=0;if(o.strolls&&was!=o.place.position){o.strolls=false;o.since=0;}return &o;};
-    if(job)for(auto& o:job->objects)if(!o.person.empty())if(auto* x=take(o.id,o.person,o.spawn.at,o.lift,float(o.yaw),o.pose)){x->looks=o.looks;x->shine=o.shine;x->talk=o.talk;x->name=mod::jobs::callName(o);x->hand=false;
-        std::vector<mod::strolls::V3> route;auto ends=mod::strolls::Ends::Loop;for(auto& p:job->paths)if(!o.walks.path.empty()&&p.id==o.walks.path){for(auto& q:p.decoded)route.push_back({q.x,q.z,q.y});ends=p.mode==mod::jobs::PathMode::Once?mod::strolls::Ends::Once:p.mode==mod::jobs::PathMode::Pingpong?mod::strolls::Ends::Back:mod::strolls::Ends::Loop;}
+    const auto folk=[&](const mod::jobs::Job& from){for(auto& o:from.objects)if(!o.person.empty())if(auto* x=take(o.id,o.person,o.spawn.at,o.lift,float(o.yaw),o.pose)){x->looks=o.looks;x->shine=o.shine;x->talk=o.talk;x->name=mod::jobs::callName(o);x->hand=false;
+        std::vector<mod::strolls::V3> route;auto ends=mod::strolls::Ends::Loop;for(auto& p:from.paths)if(!o.walks.path.empty()&&p.id==o.walks.path){for(auto& q:p.decoded)route.push_back({q.x,q.z,q.y});ends=p.mode==mod::jobs::PathMode::Once?mod::strolls::Ends::Once:p.mode==mod::jobs::PathMode::Pingpong?mod::strolls::Ends::Back:mod::strolls::Ends::Loop;}
         if(!route.empty()&&std::hypot(route[0][0]-o.spawn.at.x,route[0][1]-o.spawn.at.z)>=1)route.insert(route.begin(),{o.spawn.at.x,o.spawn.at.z,o.spawn.at.y});   // from where they stand to the first of its points
-        if(!(x->walks==o.walks)||x->route!=route||x->ends!=ends){x->walks=o.walks;x->route=std::move(route);x->ends=ends;x->since=0;x->strolls=false;}}
+        if(!(x->walks==o.walks)||x->route!=route||x->ends!=ends){x->walks=o.walks;x->route=std::move(route);x->ends=ends;x->since=0;x->strolls=false;}}};
+    if(job)folk(*job);
+    if(const auto* stays=homesJob())folk(*stays);                                             // (homes.cpp: of places, and whoever is on the way)
     if(flyEditing&&editor&&editor->active()&&flyHand&&flyReturn==FlyReturn::No&&!flyHand->open()&&!flyWriting&&!editor->dragging()&&flyAim.found&&flyAim.thing.empty()&&mod::personkinds::is(flyHand->held()))
         if(auto* x=take(InHand,flyHand->held(),flyAim.at,0,float(mod::flyedit::Hand::facing(flyAim)),"")){x->looks=false;x->hand=true;x->talk={};}
     for(auto i=v.all.begin();i!=v.all.end();)if(there.count(i->first))++i;else i=v.all.erase(i);
@@ -79,9 +81,9 @@ void Runtime::tickPeople(uint64_t now){
     if(!people){people=std::make_shared<People>();animHookUp();}                              // the hook goes in at the start, never in the middle of a game
     peopleLamps.clear();auto& v=*people;const mod::jobs::Job* job=nullptr;using S=mod::jobs::State;
     if(editor&&editor->active())job=&editor->draft();else if(jobGlue&&jobGlue->runner()){const auto st=jobGlue->runner()->state();if(st!=S::Finished&&st!=S::Failed&&st!=S::Abandoned)job=&jobGlue->runner()->job();}
-    const bool some=(job&&mod::jobs::peopleOf(*job))||(flyEditing&&flyHand&&mod::personkinds::is(flyHand->held()));
+    const bool own=job&&mod::jobs::peopleOf(*job),some=own||(homesJob()&&mod::jobs::peopleOf(*homesJob()))||(flyEditing&&flyHand&&mod::personkinds::is(flyHand->held()));
     if(!some&&v.all.empty()&&(!v.bodies||!v.bodies->size()))return;
-    peopleWant(some?job:nullptr);peopleFears(now);peopleTalk(now);
+    peopleWant(own?job:nullptr);peopleFears(now);peopleTalk(now);
     // A light with them, at the height of a hand that holds it.
     {const float day=mod::lampkinds::by(mod::lightkinds::bright(mod::worldlight::now()));for(auto& [id,o]:v.all)if(const auto* c=mod::lampkinds::colour(o.shine)){mod::lamps::Lamp x;const auto& r=o.at.rotation;for(size_t i=0;i<3;++i)x.at[i]=o.at.position[i]+.8*double(r[3+i])+.35*double(r[i]);
         x.at[2]+=std::clamp(o.eyes[2]*.7,.45,1.3);x.colour=c->rgb;x.strength=mod::lampkinds::Lantern*day;x.reach=12;   // as bright as a lamp on a wall it burnt out whoever holds it (live wk8)
@@ -200,7 +202,11 @@ void Runtime::peopleWalk(double dt){
             if(x!=0||y!=0)o.walker.shift(x,y);return x!=0||y!=0;};
         const auto show=[&]{o.at=mod::scenery::placed(o.walker.at(),float(o.walker.yaw()*360/Round));if(v.bodies)v.bodies->follow(o.key,o.at);};
         const bool along=o.walks.as=="along";uint64_t since=0;double t=0;bool chosen=false;
-        if(building&&o.walks.any()&&!along&&editor->selected().size()==1&&editor->selected().front()==id&&!editor->dragging()){chosen=true;if(!o.since)o.since=now;since=o.since;t=double(now-since)/1000;}
+        // Those of a place or on the way have walked since long before anybody came: by the server's clock, so that everybody sees them at the same spot.
+        if(id.find('/')!=std::string::npos){if(o.walks.any()&&!along&&serverClock()){
+            since=1;if(!o.strolls||o.since!=since)o.round=mod::strolls::Way(o.walks,o.route.empty()?std::vector<V3>{{o.place.position[0],o.place.position[1],o.at.position[2]}}:o.route,o.ends,0,common::fnv1a32(id)).round();
+            const double s=double(serverClock())/1000;t=o.round>0?std::fmod(s,o.round):s;}}
+        else if(building&&o.walks.any()&&!along&&editor->selected().size()==1&&editor->selected().front()==id&&!editor->dragging()){chosen=true;if(!o.since)o.since=now;since=o.since;t=double(now-since)/1000;}
         else if(runs&&o.walks.any()){since=run->setOut(id);t=double(run->walked(id))/1000;}
         // Out of the vehicle: beside it, where there is ground.
         const auto off=[&]{
@@ -316,14 +322,24 @@ std::string Runtime::peopleStatus() const {
 bool Runtime::peopleComes(const std::string& id) const {
     const auto* run=jobGlue?jobGlue->runner():nullptr;if(!run||!people)return false;
     const auto i=people->all.find(id);return i!=people->all.end()&&i->second.walks.as=="along"&&run->setOut(id)&&!run->hasArrived(id);}
+// What that one has to say now: somebody of a job while it runs, somebody of a home or the hub (places.h, whose name has the place's in front of it) at any time.
+mod::personkinds::Talk Runtime::personSays(const std::string& id) const {
+    const auto* run=jobGlue?jobGlue->runner():nullptr;if(flyEditing||!people)return {};
+    if(id.find('/')==std::string::npos)return run&&run->state()==mod::jobs::State::Running?run->says(id):mod::personkinds::Talk{};
+    const auto i=people->all.find(id);return i==people->all.end()?mod::personkinds::Talk{}:i->second.talk;}
+// The list he is sent to by whoever he heard out (Talk::opens): with answers by the first of them.
+void Runtime::personOpens(const std::string& id,unsigned answer,uint64_t now){
+    const auto i=people->all.find(id);if(i==people->all.end()||!finder)return;const int n=mod::personkinds::shelf(i->second.talk.opens);
+    if(n<0||answer>1)return;
+    finder->openAt(size_t(n),now);cardsAt=0;note(("PEOPLE "+id+" shows what there is: "+i->second.talk.opens+"\n").c_str());}
 // To talk to one of them: near enough and he presses the key; then line by line in the game's own dialogue, and an answer when they ask for one.
 void Runtime::peopleTalk(uint64_t now){
-    auto& v=*people;const auto* run=jobGlue?jobGlue->runner():nullptr;const bool runs=run&&run->state()==mod::jobs::State::Running&&!flyEditing;v.near.clear();
+    auto& v=*people;const auto* run=jobGlue?jobGlue->runner():nullptr;v.near.clear();
     if(v.view){talkTick(now);return;}
     if(!v.with.empty()){
         const auto i=v.all.find(v.with);const auto end=[&]{v.with.clear();v.up=false;v.shownAt=now;};
-        if(!runs||i==v.all.end()||!dialogReady()){end();return;}
-        auto& o=i->second;const auto t=run->says(v.with);if(!t.any()||v.line>=t.lines.size()){end();return;}
+        if(i==v.all.end()||!dialogReady()){end();return;}
+        auto& o=i->second;const auto t=personSays(v.with);if(!t.any()||v.line>=t.lines.size()){end();return;}
         if(!v.up){                                                                              // the next line
             if(!dialogApi->free()){if(now>v.shownAt+4000)end();return;}
             mod::dialog::Request r;r.body=mod::debugmenu::wide(common::tongue::say(o.name))+u"\n\n"+mod::debugmenu::wide(t.lines[v.line]);const bool last=v.line+1>=t.lines.size();
@@ -334,12 +350,12 @@ void Runtime::peopleTalk(uint64_t now){
         if(a==mod::dialog::NoAnswer){if(now>v.shownAt+1500&&!dialogApi->showing())end();return;}
         if(a!=mod::dialog::Dismissed&&!last){++v.line;v.up=false;v.shownAt=now;return;}
         const unsigned given=a==mod::dialog::Dismissed?0:t.answers.empty()?0:a+1;
-        if(last&&(t.answers.empty()||given)){v.last=v.with;v.answer=given;jobGlue->talked(v.with,given);note(("PEOPLE "+v.with+" was heard out"+(given?", answer "+std::to_string(given):std::string())+"\n").c_str());}
+        if(last&&(t.answers.empty()||given)){v.last=v.with;v.answer=given;if(run)jobGlue->talked(v.with,given);personOpens(v.with,given,now);note(("PEOPLE "+v.with+" was heard out"+(given?", answer "+std::to_string(given):std::string())+"\n").c_str());}
         else note(("PEOPLE he walked away from "+v.with+"\n").c_str());
         end();return;}
-    const auto me=anchorNow();if(!runs||!me.pose.available||!inWorldNow()||(localVehicle.riding&&localVehicle.at+1500>now)||beastSits()||wildHeld()||jobBack.left(now))return;
+    const auto me=anchorNow();if(!me.pose.available||!inWorldNow()||(localVehicle.riding&&localVehicle.at+1500>now)||beastSits()||wildHeld()||jobBack.left(now))return;
     // The nearest who has something to say. Whoever goes with him already is always near: they are asked only when he stands still or looks at them, and when nobody else is there.
-    double least=1e9;for(auto& [id,o]:v.all)if(run->says(id).any()&&v.bodies&&v.bodies->shownEntity(o.key)){const double x=o.at.position[0]-me.pose.position[0],y=o.at.position[1]-me.pose.position[1],d=std::hypot(x,y);if(d>=mod::personkinds::TalkMetres||std::fabs(o.at.position[2]-me.pose.position[2])>=2.2)continue;
+    double least=1e9;for(auto& [id,o]:v.all)if(personSays(id).any()&&v.bodies&&v.bodies->shownEntity(o.key)){const double x=o.at.position[0]-me.pose.position[0],y=o.at.position[1]-me.pose.position[1],d=std::hypot(x,y);if(d>=mod::personkinds::TalkMetres||std::fabs(o.at.position[2]-me.pose.position[2])>=2.2)continue;
         const bool his=peopleComes(id)&&run->leader(id)==jobGlue->self();if(his&&o.trail.quick()>.35&&arenaCamera&&x*arenaAhead[0]+y*arenaAhead[1]<.35*d*std::hypot(arenaAhead[0],arenaAhead[1]))continue;
         const double rank=d+(his?100:0);if(rank<least){least=rank;v.near=id;}}
     if(!v.near.empty())dialogReady();                                                         // the first look at the game's dialogue takes a moment
@@ -362,10 +378,10 @@ uint32_t Runtime::talkKeys() const {
     return m;}
 // False: not here, the game's own dialogue then.
 bool Runtime::talkBegin(uint64_t now){
-    auto& v=*people;const auto i=v.all.find(v.near);const auto* run=jobGlue?jobGlue->runner():nullptr;
-    if(i==v.all.end()||!run||!config.overlay||!mod::overlay::drawing()||flyEditing||tourAt||filmOn()||!flycamReady()||!flycamApis.stack.available()||(flycamCamera&&flycamCamera->held())||!i->second.measured)return false;
+    auto& v=*people;const auto i=v.all.find(v.near);
+    if(i==v.all.end()||!config.overlay||!mod::overlay::drawing()||flyEditing||tourAt||filmOn()||!flycamReady()||!flycamApis.stack.available()||(flycamCamera&&flycamCamera->held())||!i->second.measured)return false;
     const auto me=anchorNow();if(!me.pose.available)return false;
-    auto t=run->says(v.near);if(!t.any())return false;
+    auto t=personSays(v.near);if(!t.any())return false;
     if(auto& o=i->second;o.duck>0){auto gait=o.strolls?o.walker.gait():mod::acting::Gait{};gait.up=o.strolls?o.up:0;const auto at=mod::acting::place(o.bones,mod::acting::act(o.bones,o.pose,0,o.seed,{},0,&gait));o.eyes=at.at[31];o.eyes[2]+=.08;}   // they come up to talk
     const auto face=v.faceOf(i->second);const auto& p=me.pose.position;
     const auto free=[this](const std::array<double,3>& a,const std::array<double,3>& b){if(!flycamApis.cast)return true;const auto hits=flycamApis.cast(a,b);if(!hits)return true;const double n=apart(a,b);for(auto& h:*hits){const double d=apart(a,h);if(d>.15&&d<n-.02)return false;}return true;};
@@ -380,7 +396,7 @@ void Runtime::talkTick(uint64_t now){
     auto& v=*people;auto& w=*v.view;const auto* run=jobGlue?jobGlue->runner():nullptr;const bool held=flycamCamera&&flycamCamera->held();
     const auto done=[&](const char* why){if(flycamCamera&&flycamCamera->held())flycamStop(why);v.view.reset();v.with.clear();v.shownAt=now;v.key=true;cardsAt=0;};
     if(w.over){if(!held||now>=w.over+mod::talkview::OutMs)done("the talk is over");return;}
-    const bool runs=run&&run->state()==mod::jobs::State::Running&&!flyEditing;
+    const bool runs=personSays(v.with).any();
     if(const char* why=!held?"the camera was taken":!runs?"the job is over":!v.all.count(v.with)?"nobody is there any more":flyHurt(now)?"he is being hurt":!inWorldNow()?"not in play":nullptr){note(("PEOPLE the talk with "+v.with+" ends: "+why+"\n").c_str());done(why);return;}
     const uint32_t keys=talkKeys(),fresh=keys&~w.held;w.held=keys;if(flyPad().buttons)v.padAt=now;else if(keys)v.padAt=0;
     if(!fresh)return;
@@ -388,7 +404,7 @@ void Runtime::talkTick(uint64_t now){
     const auto e=w.talk.press(k,now);if(!e.over)return;
     w.over=now+(e.heard?mod::talkview::NodMs:0);w.nods=e.heard&&e.answer;
     if(!e.heard){note(("PEOPLE he walked away from "+v.with+"\n").c_str());return;}
-    v.last=v.with;v.answer=e.answer;note(("PEOPLE "+v.with+" was heard out"+(e.answer?", answer "+std::to_string(e.answer):std::string())+"\n").c_str());jobGlue->talked(v.with,e.answer);}
+    v.last=v.with;v.answer=e.answer;note(("PEOPLE "+v.with+" was heard out"+(e.answer?", answer "+std::to_string(e.answer):std::string())+"\n").c_str());if(run)jobGlue->talked(v.with,e.answer);personOpens(v.with,e.answer,now);}
 // In every frame: from the game's view to the one beside him, and back.
 void Runtime::talkCamera(uint64_t now){
     auto& v=*people;auto& w=*v.view;namespace tv=mod::talkview;
@@ -406,14 +422,14 @@ bool Runtime::talkPaint(mod::overlay::Scene& scene,std::string& key){
 // Their names, what they call out, and what he may press.
 bool Runtime::peoplePaint(mod::overlay::Scene& scene){
     if(!people||people->all.empty())return false;
-    auto& v=*people;const bool pad=v.padAt&&mod::nowMs()<v.padAt+15000;const auto* run=jobGlue?jobGlue->runner():nullptr;const auto me=anchorNow();if(!run||!me.pose.available||!v.with.empty())return false;
-    const auto* goal=run->seeks();bool any=false;
+    auto& v=*people;const bool pad=v.padAt&&mod::nowMs()<v.padAt+15000;const auto* run=jobGlue?jobGlue->runner():nullptr;const auto me=anchorNow();if(!me.pose.available||!v.with.empty())return false;
+    const auto* goal=run?run->seeks():nullptr;bool any=false;
     for(auto& [id,o]:v.all){
         if(!v.bodies||!v.bodies->shownEntity(o.key))continue;
         const auto& at=o.at.position;const double d=std::hypot(at[0]-me.pose.position[0],at[1]-me.pose.position[1]);const bool wanted=goal&&goal->id==id;
         const bool comes=peopleComes(id),waits=comes&&run->waits(id);
         if(d>mod::personkinds::CallMetres||(o.talk.call.empty()&&!o.talk.any()&&d>5)||(comes&&!waits&&v.near!=id&&d<9))continue;   // (whoever walks beside him needs no name over their head)
-        mod::overlay::Label l;l.at={at[0],at[1],at[2]+std::max(1.,o.height)+.12};l.text=o.name;l.sub=waits?std::string("Waits here"):run->heardOut(id)?std::string():o.talk.call;l.color=wanted?0xffffe08b:0xffe8dfd6;l.icon=mod::icons::Message;if(!o.talk.any())l.icon=0;l.weight=v.near==id?2:wanted?1:0;scene.labels.push_back(std::move(l));any=true;}
+        mod::overlay::Label l;l.at={at[0],at[1],at[2]+std::max(1.,o.height)+.12};l.text=o.name;l.sub=waits?std::string("Waits here"):run&&run->heardOut(id)?std::string():o.talk.call;l.color=wanted?0xffffe08b:0xffe8dfd6;l.icon=mod::icons::Message;if(!o.talk.any())l.icon=0;l.weight=v.near==id?2:wanted?1:0;scene.labels.push_back(std::move(l));any=true;}
     if(!v.near.empty()){scene.keys.push_back({pad?"Y":keyName(config.passengerKey),!peopleComes(v.near)?"Talk":run->leader(v.near)==jobGlue->self()?"Wait here":"Come along"});any=true;}
     return any;}
 void Runtime::peopleEnd(){if(people){if(people->view){if(flycamCamera&&flycamCamera->held())flycamStop("the job is over");people->view.reset();}if(people->bodies)people->bodies->clear();people->all.clear();people->with.clear();}}

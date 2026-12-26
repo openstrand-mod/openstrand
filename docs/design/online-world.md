@@ -1,0 +1,48 @@
+# The online world
+
+What makes a server a place to live in, not only a list of matches. For contributors. Status: a plan, built from top to bottom; each part says how far it is.
+
+The rule for all of it: **the server is what remembers.** A player's save is how they get in, with whatever gear they like; what they did, what they own, which side they are on and what stands in the world
+belong to the server. So the ready-made save is as good as one's own, and nothing here ever writes into a save.
+
+| Part | For the player | State |
+|---|---|---|
+| [The way in](../reference/launcher.md#the-save-for-play-online) | Choose a save (everything unlocked, or one's own) and what one came for | Built, seen live |
+| [Porter level](../reference/features/porter-level.md) | Points, levels, titles and medals for good | Built, seen live |
+| [World events](../reference/features/world-events.md) | A time everybody knows, sign up, waves and bosses that grow with the players | Built |
+| [Homes and other places](../reference/features/places.md) | What you build stays in the world for everybody | Built |
+| [Hub](../reference/features/places.md#a-hub) | One place to meet, with people, boards and the way to everything | Built |
+| [Sides and quest lines](../reference/features/factions.md) | Bridges, MULEs, The Drowned: work that counts for them, ranks on the name tag, jobs of their own, jobs that open one after the other | Built |
+| Crews | A small group with a name, a home of its own and a mark on the name tag | Planned |
+
+## World events
+
+**For the player.** F11 shows the next one first: what it is, when it begins, who has signed up. **Enter** signs you up. Shortly before it begins everyone signed up is taken there, a countdown runs, and it starts by itself. Who comes
+late can still join while it is under way. The more players, the more enemies and the tougher the bosses. Seeing it through is worth 40 points for the porter level and counts for the medal **Event regular**.
+
+**It is a job.** An event is an ordinary convoy job, so everything the Strandbox can build works in one, and anybody can make one: a job becomes fit for an event when an enemy in it has the option **More with more players**.
+
+| Piece | How |
+|---|---|
+| `crowd` (enemy option, percent) | For each player after the first so many percent more: of a group its number, of a boss its life. Whoever sets a trigger off tells how many play, in the bits a trigger that picks uses, so every game makes the same |
+| When | Rule `job_events` (minutes): the server's clock divided by it, so the time is the same for everybody and after a restart. Which job follows from the slot, each of the fit ones in turn |
+| Signing up | `POST job-event`; kept in memory until the event is over. `GET jobs` tells `event`: the job, its start, who signed up |
+| Getting there | The game of whoever signed up loads the job and goes to its start 45 s before |
+| Beginning | The first of the list whose game stands at the start begins it; if nothing happened after some seconds, the next |
+
+With no fit job on the server, `job_events` does what it did before: it asks for an ordinary job.
+
+## Persistent building and homes
+
+Built as [places](../reference/features/places.md): a circle of ground whose middle is the start of a Strandbox draft. Still open: things that move and people who walk (they need one clock for everybody), portals between places, and friends who
+may change a home too.
+
+## Hub
+
+A place that belongs to the server: made with the same tools by its owner, with people who open the list on the right page and signs that tell the news. Still open: portals to events. [People on the way](../reference/features/passers.md), who walk where players walked, greet and tell what goes on, make the rest of the
+world less empty. Still open: small deliveries they ask for.
+
+## Factions and quest lines
+
+Built as [sides and quest lines](../reference/features/factions.md): three sides with ranks, jobs for one side only (`faction`), and jobs that open after another (`after`). What a rank gives is a name and work, never power over others.
+Still open: a look for each side, camps and places that a side holds on the map for a while, matches in which the sides of the match are the sides of the server, and ready-made quest lines that come with the mod.

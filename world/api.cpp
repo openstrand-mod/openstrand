@@ -80,7 +80,9 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
     if(key=="hostile_round_blood")return value=="0"?"Where players can shoot each other, a round takes what its weapon takes.":"Where players can shoot each other, each round that hits takes "+value+" blood, whatever the weapon (within the hit cap and the per-second budget).";
     if(key=="hostile_budget")return "Where players can shoot each other, all hits on one player together take at most "+value+" of the player's blood in a second.";
     if(key=="friendly_fire")return value=="on"?"In a hostile race, friends may shove each other too.":"In a hostile race, friends cannot shove each other.";
-    if(key=="job_events")return value=="0"?"The server never starts something by itself.":"Every "+value+" minutes the server invites everyone to one of its jobs or matches, when at least two are here and nobody else asks (with open_play).";
+    if(key=="homes")return value=="0"?"Nothing players build stays in this world.":"What players build may stay here for good: "+(value=="1"?std::string("a home"):value+" homes")+" for each of them.";
+    if(key=="passers")return value=="0"?"Nobody but players is on the way.":"People walk where players walked, up to "+value+" of them near each player.";
+    if(key=="job_events")return value=="0"?"The server never starts something by itself.":"Every "+value+" minutes the server announces a world event to sign up for, or invites everyone to one of its jobs or matches when at least two are here and nobody else asks (with open_play).";
     if(key=="open_play")return value=="on"?"Everyone who joins can look for something to play in the game: this server's jobs and matches, and the Strandbox to make their own when they may publish. No setting is needed.":
                               "Jobs and the Strandbox are on only for players who turned them on in their launcher.";
     if(key=="job_board")return value=="on"?"Job boards and ranks are shown.":"Job boards and ranks are hidden; runs are kept for their players.";
@@ -1651,6 +1653,17 @@ Reply World::statsRead(const std::string& token,int64_t now){
     std::vector<stats::Player> players;
     for(auto& p:players_)if(!p.second.banned&&(policy_.stats=="everyone"||(me&&p.second.id==me->id)))players.push_back({p.second.id,p.second.name,p.second.stats.values});
     return Reply{200,stats::leaderboard(players,me?me->id:std::string(),policy_.stats=="everyone").dump()};
+}
+std::map<std::string,PorterFacts> World::porterFacts(int64_t now) const {
+    std::lock_guard<std::mutex> g(lock_);std::map<std::string,PorterFacts> out;
+    for(const auto& [key,p]:players_){if(p.banned)continue;
+        PorterFacts f;f.name=p.name;f.id=policy_.identity=="keys"?relayIdOf(p.key):p.relayId;
+        const auto at=f.id?spots_.find(f.id):spots_.end();f.here=at!=spots_.end()&&now-at->second.at<=60;
+        const auto& v=p.stats.values;using namespace porterlevel;constexpr int64_t Km=100000;   // the distances are counted in centimetres
+        f.deeds[Deliveries]=v[stats::Deliveries];f.deeds[Built]=v[stats::Structures];f.deeds[Raised]=v[stats::Level1]+v[stats::Level2]+v[stats::Level3];
+        f.deeds[Walked]=v[stats::Walked]/Km;f.deeds[Driven]=v[stats::Driven]/Km;f.deeds[Likes]=v[stats::LikesReceived];f.deeds[Mules]=v[stats::Mules];
+        out.emplace(key,std::move(f));}
+    return out;
 }
 Reply World::rankingsRead(const std::string& token,bool all,int64_t now){
     std::lock_guard<std::mutex> g(lock_);auto* me=chatPlayer(token,now);

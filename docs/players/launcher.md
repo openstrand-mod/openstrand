@@ -106,11 +106,36 @@ the host's replaces is kept in that playthrough's history: **Change...**, **Undo
 
 ## Joining a public server
 
-**Play online** joins the main OpenStrand server: no invite, your own story and your own save, and the matches and deliveries everyone made. In
+**Play online** joins the main OpenStrand server: no invite, and the matches and deliveries everyone made. In
 the game press **F11** ([Something to play](../reference/features/job-finder.md)). The first time, the launcher shows the server's rules and your two choices.
-You need a save in the open world; without one the launcher says so. The card also shows the **job of the day** and who does it best today: click it, and the game starts with that job waiting for you.
+The front page also shows the **job of the day** and who does it best today: click it, and the game starts with that job waiting for you.
 
-Other people's servers: tick **Choose another server from a list**.
+**Which save do you play with?**
+
+- **Ready-made: everything unlocked.** The whole map is open and you have all the gear from the first minute. It gives away how the story ends. The
+  launcher fetches it once (2 MB) and keeps it as a playthrough of its own, **Online: everything unlocked**. When you stop, your own story is active again.
+  To begin it afresh, remove that playthrough under **Change...** (**Host a game** or **Play solo**) and choose **Play online** again.
+- **My own save.** Your co-op story, from where you left it. If you have none, your ordinary save is copied first. Without any save the game starts a new
+  story, and its first hours are played alone.
+
+Whoever has no co-op story yet starts with the ready-made one unless they choose otherwise. What stays where:
+
+| Kept by the server | Kept in the save you play with |
+|---|---|
+| Your points and best runs, the jobs you published, what you built for others | Where you are, your gear and cargo, your progress in the story |
+
+Your ordinary save is never changed, and what you do online never goes back into it.
+
+**What are you here for?** decides how the game receives you; you can change it before every start:
+
+| Choice | F11 opens on | Asked along by others |
+|---|---|---|
+| **Jobs and matches** | What is being played now, else everything | Yes |
+| **Deliver in peace** | Deliveries and races | No |
+| **Meet people** | Who is here | Yes |
+| **Build** | As the first; the game tells you the key of [Strandbox](strandbox.md) first | Yes |
+
+Other people's servers: tick **Choose another server from a list**. You play there with your own story.
 
 **Public servers** lists servers that opted in to a server directory, with the launcher's own ping to each. The
 launcher has no directory address built in: you need one from a directory operator.

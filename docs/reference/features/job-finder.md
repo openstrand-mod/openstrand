@@ -27,10 +27,13 @@ the launcher to see nobody, or friends only ([**Who I see**](../../players/launc
 can be reported to the server's owner ([reports](../server-api.md)). What playing
 together needs (a rescue, a hand-over, a run you are both in) still comes. Kept in `mod/silenced.txt`, by the player's number on the server; text chat needs a server of this version.
 
-The last shelf, **Porters of the week**, has the ten players with the most points since Monday and your own place: a job done is 10 points (each job once a day), a match won 15, a best run
+The last shelf, **Porters**, begins with your own [porter level](porter-level.md), which stays for good. Then come the porters of the week, the ten players with the most points since Monday and your own place: a job done is 10 points (each job once a day), a match won 15, a best run
 that beats somebody 25, and every other player who does a job you made 2. The first three have their place on their name tag and on their card under **Who is here**.
 
-In the list: the arrow keys choose, **PgUp**/**PgDn** change the shelf (**Right now**, **Who is here**, **Matches**, **Deliveries and races**, **Fights**, **Everything**), typing
+<a id="what-you-came-for"></a>**What you came for.** The launcher asks it on **Play online** (`play_as`). **Deliver in peace**: F11 opens on **Deliveries and races**, and no line asks you along; the
+wishes of others still stand under **Right now**. **Meet people**: F11 opens on **Who is here**. **Build**: the first line of the game names the key of Strandbox. **Jobs and matches**: as described here.
+
+In the list: the arrow keys choose, **PgUp**/**PgDn** change the shelf (**Right now**, **Who is here**, **Matches**, **Deliveries and races**, **Fights**, **Everything**, **Porters**), typing
 searches, **Enter** plays, **Esc** closes. A controller works too. Afterwards **Right now** offers **Go back** to where you were before.
 
 You are not taken anywhere while you ride, are down or watch a scene. Jobs on the other map (east or central) say so and cannot be reached.
@@ -54,7 +57,7 @@ the finder opens on that job. Pasting the link under **Join a friend** does the 
 | Rule | Does |
 |---|---|
 | `open_play=on` | Every launcher that joins turns jobs, the finder and, with `jobs=everyone`, the Strandbox on, with no setting of the player's |
-| `job_events=20` | Every 20 minutes the server itself invites everyone to one of its jobs or matches, the one that waited longest, when at least two players are on and nobody else asks. The invitation stands two minutes. Never a hostile match |
+| `job_events=20` | With a job that grows with its players on the list: a [world event](world-events.md) every 20 minutes, with signing up. Otherwise every 20 minutes the server itself invites everyone to one of its jobs or matches, the one that waited longest, when at least two players are on and nobody else asks. The invitation stands two minutes. Never a hostile match |
 | `travel=everyone` (`friends`), `travel_cases=1000`, `travel_cooldown=15` | **Go to them** works, with the cargo on your back, every 15 seconds. The installer sets these with `--open yes` |
 | `jobs`, `job_actions`, `hostile` | Who publishes, how far a job may go, whether hostile matches exist |
 

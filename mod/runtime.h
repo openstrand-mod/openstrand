@@ -89,6 +89,7 @@ extern std::atomic<unsigned> menuKey;
 extern std::atomic<uint64_t> menuKeyFrom, menuKeyUntil;
 bool rawKeyDown(unsigned vk);
 bool modKey(unsigned vk);
+inline mod::flyedit::Point worldPoint(const mod::flycam::Vec3& g){return {g[0],g[2],g[1]};}   // the game's z up to y up
 struct Runtime final {
     mod::Config config;
     diag::Session diagnostic;mod::bugmark::Button bugButton;uint64_t flightAt=0;
@@ -1624,7 +1625,7 @@ struct Runtime final {
     std::optional<mod::scenery::Set> scenerySet;uint64_t sceneryAt=0,sceneryLowAt=0,sceneryEndAt=0;void sceneryLetDown(const std::vector<std::string>& gone);std::string sceneryLowOf;std::map<size_t,std::pair<uint64_t,double>> sceneryLows;int sceneryLow=0;bool sceneryNoted=false;std::vector<mod::scenery::Want> sceneryLab;std::optional<mod::lamps::Set> lampSet;bool lampsNoted=false;size_t lampsSaid=0;uint64_t lampsSaidAt=0;std::map<std::string,mod::lamps::Lamp> lampsLab;
     struct Shining { std::string id;mod::scenerykinds::Kind kind;std::string shine;mod::puppet::Transform at; };   // a piece that may shine (lampkinds.h)
     // The people of a job (personkinds.h, mod_runtime_people.cpp).
-    struct People;std::shared_ptr<People> people;void tickPeople(uint64_t now);void peopleWant(const mod::jobs::Job*);void peopleFrame();void peopleWalk(double dt);bool peopleComes(const std::string& id) const;std::string peopleStatus() const;std::optional<RiderVehicle> peopleCar(uint64_t leader);void peopleSeats();bool peopleRide=false;/* somebody of them rides along with whoever leads them: passenger.h seats */void peopleFears(uint64_t now);struct FoeUp { std::array<double,3> at;double near;bool dead,hush; };std::vector<FoeUp> foesUp();void peopleTalk(uint64_t now);bool peoplePaint(mod::overlay::Scene&);void peopleEnd();
+    struct People;std::shared_ptr<People> people;void tickPeople(uint64_t now);void peopleWant(const mod::jobs::Job*);void peopleFrame();void peopleWalk(double dt);bool peopleComes(const std::string& id) const;mod::personkinds::Talk personSays(const std::string& id) const;std::string peopleStatus() const;std::optional<RiderVehicle> peopleCar(uint64_t leader);void peopleSeats();bool peopleRide=false;/* somebody of them rides along with whoever leads them: passenger.h seats */void peopleFears(uint64_t now);struct FoeUp { std::array<double,3> at;double near;bool dead,hush; };std::vector<FoeUp> foesUp();void peopleTalk(uint64_t now);bool peoplePaint(mod::overlay::Scene&);void peopleEnd();
     // A camera of the job shows something (film.h): asked for by a trigger, the opening of a job, or whoever builds one.
     struct Film;std::shared_ptr<Film> film;bool filmOn() const;void filmAsk(const mod::jobs::Job&,const std::vector<std::string>& ids,const std::string& why,bool builds=false);void tickFilm(uint64_t now);bool filmFrame(uint64_t now);bool filmPaint(mod::overlay::Scene&,std::string& key);
     struct Party;std::shared_ptr<Party> party;bool partyMay(uint64_t now);void tickParty(uint64_t now);void partyShove(uint64_t now);void partyChase(uint64_t now);void partyCaught();uint64_t partyBlind=0;void partyFrame(uint64_t now);std::vector<mod::overlay::Cord> partyCords();bool partyPaint(mod::overlay::Scene&,std::string& key);std::string partyStatus() const;   // portals, shoving, the others' strands (docs/design/party.md)
@@ -1658,6 +1659,7 @@ struct Runtime final {
     // Something to play (finder.h, mod_runtime_finder.cpp). finderMove: on his way to a start or back, held there until the ground is under him.
     struct FinderMove {std::array<double,3> to{};uint64_t from=0,until=0,at=0;bool on=false;unsigned stood=0;};
     std::unique_ptr<mod::finder::Finder> finder;uint64_t finderListAt=0,finderGoUntil=0,finderJoinUntil=0;bool finderAlone=false;std::optional<std::pair<uint32_t,uint64_t>> finderJoin;FinderMove finderMove;std::optional<std::array<double,3>> finderFrom;
+    struct Homes;std::shared_ptr<Homes> homes;const mod::jobs::Job* homesJob() const;int64_t serverClock() const;void tickHomes(uint64_t now);void tickPassers(uint64_t now);bool homesAnswer(const std::string& tag,const mod::jobclient::Answer&,uint64_t now);void homesDo(const mod::finder::Act&,uint64_t now);mod::creator::Stay homesStay() const;void homesPut(uint64_t now,bool hub=false);void personOpens(const std::string& id,unsigned answer,uint64_t now);   // the places that stay in the server's world (places.h)
     bool finderKeysTaken=false;uint16_t finderPad=0;mod::marker::KeyEdge finderEdge;
     mod::finder::Run finderRun(uint64_t now) const;void finderDo(const mod::finder::Act&,uint64_t now);void finderGo(uint64_t now);void tickFinderMove(uint64_t now);void tickFinder(uint64_t now);
     mod::quietlist::List silenced;bool silencedRead=false;void hearing();void silence(uint64_t id,const std::string& name);
