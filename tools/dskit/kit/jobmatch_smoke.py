@@ -1444,7 +1444,7 @@ def three():
     for s in ALL: goto(s, 200 * (s - 1), 40, 40)
     time.sleep(6); m = [len(log(s)) for s in ALL]
     for s in ALL:
-        live.require('on_the_list', bool(until(lambda: 'on Smoke storm (Sign up' in shelf(s, 'Right now'), 300, 5))); ds(s, 'cmd', 'puppet.job', 'find', 'key', 'enter'); time.sleep(3)
+        live.require('on_the_list', bool(until(lambda: re.search(r'on Smoke storm \(Sign up' + ('' if s else ', in [1-9]:'), shelf(s, 'Right now')), 300, 5))); ds(s, 'cmd', 'puppet.job', 'find', 'key', 'enter'); time.sleep(3)
         if state(s).startswith('open'): ds(s, 'cmd', 'puppet.job', 'find', 'key', 'back')
     check('three_signed_up', bool(until(lambda: '3 ' in state(0) and state(0), 40, 4))); report['three_signed'] = [state(s) for s in ALL]; live.pictures('three-signed')
     live.require('taken_there', both(r'^JOB state loaded -> ready', 300, m)); time.sleep(4); live.pictures('three-there')
@@ -1470,7 +1470,7 @@ def battle():
     had = [standing(0), standing(1)]   # (the part `sides` may have left them some)
     goto(0, 200, 0, 40); goto(1, -200, 0, 40); time.sleep(6); m = [len(log(s)) for s in (0, 1)]
     for s in (0, 1):
-        live.require('on_the_list', bool(until(lambda: 'on Smoke battle (Sign up' in shelf(s, 'Right now'), 300, 5))); live.pictures('battle-card') if not s else None; ds(s, 'cmd', 'puppet.job', 'find', 'key', 'enter'); time.sleep(3)
+        live.require('on_the_list', bool(until(lambda: re.search(r'on Smoke battle \(Sign up' + ('' if s else ', in [1-9]:'), shelf(s, 'Right now')), 300, 5))); live.pictures('battle-card') if not s else None; ds(s, 'cmd', 'puppet.job', 'find', 'key', 'enter'); time.sleep(3)
         if state(s).startswith('open'): ds(s, 'cmd', 'puppet.job', 'find', 'key', 'back')
     check('both_signed_up', all(re.search(r'^FINDER world event: signs up', log(s)[m[s]:], re.M) for s in (0, 1)))
     live.require('taken_there', both(r'^JOB state loaded -> ready', 300, m)); time.sleep(3); live.pictures('battle-there')
