@@ -542,6 +542,7 @@ How it works: [party.md](design/party.md).
 
 - **Live 2026-12-25 and 26, one copy:** **The short way** played to its end, through every pair of its portals on foot and in the air; a fall into the one on the ground was a shot out of the other at 148 km/h. **On a strand** played to its end by a bot that uses the same keys: through all four gates, 43 s.
 - **Live 2026-12-26, two copies** (`dskit smoke jobmatch`, part `party`): one shoves the other, and both games say so; one goes through a portal and stands before the other one 50 m away, in both games; one hangs on a strand, and the other game knows of it until he lets go.
+- **Live 2026-12-27, two copies, shared pain:** one lost 299 of 1000 blood in a job where half of it is shared; the other lost 149.
 - **Found and fixed that way:** whoever was set down somewhere by the game counted as having gone through every portal on the way; a landing upset the BB for forty seconds, which is all of its nerves; whoever looked where he was going found nothing to hold on to.
 - **Game-free:** `make -C mod portals-test leap-test jobs-test`.
 - **Not seen yet:** a truck through a portal in a job of one's own; **Off the island** with players; two PCs; the Epic and Xbox versions.
@@ -573,6 +574,7 @@ How it works: [places.md](reference/features/places.md).
 - **Game-free:** `make -C world places-test` (mutants PLACE_ANYONES, PLACE_MANY, PLACE_ON_ANOTHER); `make -C mod finder-test`.
 - **Live 2026-12-26, two copies:** one built a home with a tent, a container, a sign and somebody who lives there and let it stay; the enemies in the draft were left out. The other found it under **Homes**, went there and talked to that person; hid it and showed it again. Its maker opened it, put a second tent there and sent it again: the other had the new one. Taken down it was gone in both games.
 - **Live 2026-12-27, two copies, the hub:** **A place to meet** stood in both games with its people, tents, boards and lamps; the porter there was spoken to, and the answer **What can I play?** opened the list.
+- **Live 2026-12-27, two copies, a crew's home:** opened to the crew on its card, the other one of the crew changed it and sent it; the card said who did last, and one press brought back what its owner had left.
 - **Not seen yet:** a home after days, many homes near each other, players on different PCs.
 
 <a id="passers"></a>
@@ -591,6 +593,7 @@ How it works: [factions.md](reference/features/factions.md).
 
 - **Game-free:** `make -C world jobs-test`; `make -C mod finder-test`.
 - **Live 2026-12-27, two copies:** the shelf has a card for each side; one joined, and the server kept it. A job that comes after another was closed until its first part was finished, then it was offered under the result and could be played. The points counted for the side.
+- **Live 2026-12-27, two copies, quest lines:** **Medicine**, **Stay in the light** and three more of the first nine were played from their beginning to their end: talked to, fetched, walked along with, brought.
 - **Not seen yet:** the ranks over days, a job only for one side with players of two sides, more than two players.
 
 <a id="crews"></a>

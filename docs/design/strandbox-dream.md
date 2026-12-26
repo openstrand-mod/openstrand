@@ -518,10 +518,11 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   docs/reference/features/strandbox.md#building-from-the-air; live 2026-12-22 (one copy): the catalogue by name |
   Depends on: SB-ASSET-002 | Accept: Every listed name maps to a structure type that builds. | Matrix: needs
   `structstate`
-- [ ] **SB-ASSET-004** A job's structures never stay in the player's save.
-  Built not live (value 3, size L) | stageset.h and serverworld.h: the record is marked and the save writer leaves it
-  out, as it does the server's structures | Depends on: SB-ASSET-002 | Accept: After a job with a structure asset, a
-  save and a reload, the structure is not there. | Matrix: needs `structstate`
+- [x] **SB-ASSET-004** A job's structures never stay in the player's save.
+  Live-proven (value 3, size L) | 2026-12-27, two copies: a save written during a job with a generator and three
+  crates of it had none of them when it was loaded (dskit smoke jobmatch, part saves) | Depends on: SB-ASSET-002 |
+  Accept: After a job with a structure asset, a save and a reload, the structure is not there. | Matrix: needs
+  `structstate`
 - [x] **SB-ASSET-005** Cargo and material crates lie in the world as job props (to fetch, to protect, as cover).
   Live-proven (value 2, size M) | live 2026-12-22, two copies (`dskit smoke jobmatch`) | Depends on: SB-ASSET-001 |
   Accept: A crate asset exists at its place until picked up or the run ends. | Matrix: needs `cargostate`
@@ -1043,7 +1044,7 @@ SB-PLACE-003 one that waits for its feature.
 | Enemies and bosses: kinds, counts, speed | 26 | 1 | 0 | 0 | 8 | 35 |
 | Boss options | 15 | 2 | 2 | 0 | 11 | 30 |
 | Movement, routes and targeting | 16 | 2 | 1 | 1 | 0 | 20 |
-| Structures, props and assets | 7 | 1 | 0 | 1 | 0 | 9 |
+| Structures, props and assets | 8 | 0 | 0 | 1 | 0 | 9 |
 | Cargo, orders and objectives | 13 | 1 | 1 | 0 | 2 | 17 |
 | Weather, time and BT areas | 8 | 0 | 1 | 0 | 0 | 9 |
 | Triggers and logic | 18 | 0 | 0 | 0 | 1 | 19 |
@@ -1052,6 +1053,6 @@ SB-PLACE-003 one that waits for its feature.
 | Save, share and publish | 13 | 2 | 1 | 1 | 0 | 17 |
 | Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
 | Limits and safety | 10 | 2 | 0 | 0 | 0 | 12 |
-| **All** | **188** | **12** | **9** | **5** | **22** | **236** |
+| **All** | **189** | **11** | **9** | **5** | **22** | **236** |
 
-By value: value 3: 87 of 94 Live-proven; value 2: 88 of 100 Live-proven; value 1: 13 of 42 Live-proven.
+By value: value 3: 88 of 94 Live-proven; value 2: 88 of 100 Live-proven; value 1: 13 of 42 Live-proven.
