@@ -418,7 +418,8 @@ void numberedCrates(){
         // Brought one after another faster than they can be told: the last word of each eight is the one that waits.
         namespace bc=ds::broadcast;mod::jobrunner::Glue g(1);mod::jobaction::Facts f;f.inWorld=true;f.limit=Tier::Boss;std::string why;CHECK(g.load(canonical(k),"coop",f,&why));uint64_t ms=1000;double x=0;std::vector<P> now=l;
         const auto tick=[&]{ms+=100;Sample q;q.ms=ms;q.at={x,10,0};q.vitals=Vitals::Ok;q.flagsKnown=true;q.cargo=now;g.tick(q,f,ms);};for(int i=0;i<10;++i)tick();while(x<100){x+=.6;tick();}CHECK(g.runner()&&g.runner()->state()==State::Running);g.sent(g.signals().size());
-        for(unsigned i=0;i<9;++i){now[i]=m[i];tick();}std::vector<unsigned> words;for(auto& e:g.signals())if(e.kind==bc::SignalKind::JobEvent&&bc::jobField(e.target)==uint32_t(EventKind::Brought))words.push_back(bc::jobArg(e.target));CHECK(words==(std::vector<unsigned>{broughtArg(0,0,255),broughtArg(0,1,1)}));}
+        for(unsigned i=0;i<9;++i){now[i]=m[i];tick();}std::vector<unsigned> words;for(auto& e:g.signals())if(e.kind==bc::SignalKind::JobEvent&&bc::jobField(e.target)==uint32_t(EventKind::Brought))words.push_back(bc::jobArg(e.target));CHECK(words==(std::vector<unsigned>{broughtArg(0,0,255),broughtArg(0,1,1)}));
+        std::vector<std::string> told;for(auto& t:g.takeLog())if(!t.rfind("JOB brought ",0))told.push_back(t);CHECK(told.size()==9&&told.back()=="JOB brought 9 of 40 to finish, 9 by him\n");}
     {   // Beyond the numbers a message can name: counted as before, each for whoever carries it, and not for everybody who stands there.
         Two w(j,Mode::Coop);const unsigned far=BroughtMax+1;const std::vector<P> l{crate(far,20),crate(far+1,30)};w.go(0,l,0,l);w.go(20,l,20,l);
         w.go(100,{crate(far,100,His),crate(far+1,30)},100,{crate(far,100),crate(far+1,30)});CHECK(w.both(State::Running)&&w.said(EventKind::Delivered)==1&&w.said(EventKind::Brought)==0&&w.a.convoy().delivered(0,0)==1);

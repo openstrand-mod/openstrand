@@ -95,7 +95,7 @@ bool Glue::load(const std::string& text,const std::string& mode,const jobaction:
     ++serial_;
 #endif
     runner_=std::make_unique<jobs::Runner>(*j,self_,m);gate_=jobaction::Gate();marks_.clear();joiners_.clear();coming_.clear();joined_.clear();history_.clear();again_.clear();told_.clear();shoved_.clear();strands_.clear();catches_.clear();againAt_=0;rivalSaid_=0;countdown_=route::Countdown();
-    posted_.clear();refused_.clear();notMade_.clear();left_=false;askedAt_=0;sideSaid_={99,0,0};outcomeAt_=0;lastState_=jobs::State::Loaded;own_.clear();verdict_.clear();
+    posted_.clear();refused_.clear();notMade_.clear();left_=false;askedAt_=0;sideSaid_={99,0,0};broughtSaid_.clear();outcomeAt_=0;lastState_=jobs::State::Loaded;own_.clear();verdict_.clear();
     bossOwn_=bossTotal_=0;bossKnown_=bossPrimed_=false;
 #ifndef MUTANT_HOSTILE_SCORE_RESET
     shoves_=landedOut_=hitsIn_=hitsLanded_=hitsRefused_=0;shoveAt_=0;shoveSeq_=0;
@@ -627,6 +627,11 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
     if(outcomeAt_&&now>=outcomeAt_){outcomeAt_=0;if(st==jobs::State::Finished)say(outcome());}
     if(st!=lastState_&&(st==jobs::State::Failed||st==jobs::State::Abandoned)){mine_.out=true;mine_.outAt=now;}
     if(st==jobs::State::Running&&lastState_!=jobs::State::Running&&lastState_!=jobs::State::Suspended)beganAt_=now-std::min(now,runner_->elapsed());
+    for(unsigned at=0;at<runner_->job().stages.size()&&at<=runner_->stage();++at)   // what has been brought, for whoever reads the log
+        for(unsigned i=0;i<runner_->job().stages[at].objectives.size();++i){
+            const auto& o=runner_->job().stages[at].objectives[i];if(o.kind!=jobs::ObjectiveKind::Deliver)continue;
+            const std::pair<unsigned,unsigned> n{runner_->broughtTo(at,i),runner_->broughtBy(at,i,self_)};auto& said=broughtSaid_[{at,i}];if(n==said)continue;
+            said=n;log_.push_back("JOB brought "+std::to_string(n.first)+" of "+std::to_string(o.cases)+(o.all?" each":"")+" to "+clean(o.to)+", "+std::to_string(n.second)+" by him\n");}
     if(st!=lastState_){log_.push_back(std::string("JOB state ")+jobs::stateName(lastState_)+" -> "+jobs::stateName(st)+"\n");lastState_=st;}
     if(jobs::pointsOf(runner_->job())&&jobs::racing(runner_->mode())&&runner_->pointsRival()/5!=rivalSaid_/5){rivalSaid_=runner_->pointsRival();log_.push_back("JOB points "+std::to_string(runner_->points())+", best rival "+std::to_string(rivalSaid_)+", together "+std::to_string(runner_->pointsTeam())+"\n");}
     if(const unsigned n=runner_->sides();n&&st==jobs::State::Running){   // a team match: whose side, and its score with the best other's

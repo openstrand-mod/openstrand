@@ -506,6 +506,7 @@ public:
     Mode mode() const {return mode_;}
     bool contested() const {return contested_;}bool holding() const {return holding_;}   // a points match: the zone he stands in
     unsigned stage() const {return stage_;}             // the stage running (== stages.size() when all are done)
+    unsigned broughtTo(unsigned stage,unsigned objective) const,broughtBy(unsigned stage,unsigned objective,uint64_t player) const;   // of a delivery: how many are there by now: everybody's, one player's
     uint64_t elapsed() const;                           // the clock (penalties not added)
     uint64_t startedMs() const {return state_==State::Running||state_==State::Suspended?startMs_:0;}   // when it began, on this game's clock (a fight in between is part of it); 0: it is not under way
     uint64_t result() const {return result_;}           // finished: the time with penalties
@@ -602,7 +603,6 @@ private:
     double slack() const;   // the replay's zone slack (ReplaySlackMetres), 0 in the game
     std::optional<size_t> deliverPlace(const std::string& to,Point& at,unsigned& radius) const;
     unsigned goalOf(unsigned stage,unsigned objective) const;    // which of the job's goals to deliver something it is (broughtArg)
-    unsigned broughtTo(unsigned stage,unsigned objective) const,broughtBy(unsigned stage,unsigned objective,uint64_t player) const;   // how many are there by now: everybody's, one player's
     bool counted(unsigned stage,unsigned objective,const Sample::Piece&) const;   // that one has been brought already, as far as he is concerned
     bool counts(const Objective&,const Sample::Piece&,const Point& at,unsigned radius) const;   // it is there and counts, with him in the zone
     std::vector<Sample::Piece> pieces(const Objective&) const;   // the crates that count for it: what everybody began with where each brings their own (or the job has no others), else those that lie in the job

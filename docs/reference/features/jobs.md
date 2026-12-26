@@ -1028,7 +1028,7 @@ is the trap's message in the info log and `refused`; the run goes on. A catcher 
 catcher fight (spawners.h `readFight`) ran and stopped without a game over; that completes a `defeat`. `mod_status` has `job`: `on`, `state`, `id`, `version`, `digest`, `mode`, `stage`,
 `stages`, `elapsed_ms`, `result_ms`, `penalty_ms`, `reason`, `team`, `together`, `members`, `active`, `events_out`,
 `events_in`, `queued`, `dropped`, `arena_step`, `breaches`, `cases_verified`, `fired`, `posted`, `refused`, `reached`.
-The mod log has `JOB ...` rows (`JOB result finished|failed|abandoned MS ms`). The caption: the common telop at
+The mod log has `JOB ...` rows (`JOB result finished|failed|abandoned MS ms`; `JOB brought N of M to PLACE, K by him` whenever a delivery's count changes). The caption: the common telop at
 y 760 while no other caption is up, hidden before each show (also when Strandbox's caption has the telop: one owner of
 the common telop between the two), at most one show a second and only when the text changed
 (the clock in whole seconds; live 2026-11-23: shown four times a second, the game's telop queue grew under its HUD task and the
