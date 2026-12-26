@@ -25,6 +25,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - **Your crew builds with you.** Open your home to them on its card, and everyone in your crew can change it. The card says who did last, and one press brings back what you had.
 - **Quest lines.** A job can open after another one: **Comes after**, in the rules of a job. Once you have finished the first, the play key offers you the next.
 - **A server that is never empty.** Nine quests for the three sides, world events and a place to meet come with every server that has something to play for everyone. Whoever runs it can change them, take single ones away, or turn it all off (**The world that is ready**, in the owner's rules).
+- **People tell the news.** What stands on a board of the hub, like `[next event]`, also works in what somebody says.
 - **More to play, for your friends too.** One switch under **Host a game** gives your own server all of this, beside the story.
 - For your own jobs: **Whoever is nearest** under **Who meets them**, for an enemy that comes to one of you alone.
 - **A boss is everybody's.** In a job you do together, a boss comes in each of your games, at the same place and with one life. Before, one without a setting stood in one game only, and if that player died nobody could finish the job. In a race it still comes to whoever met it.

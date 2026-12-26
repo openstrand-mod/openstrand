@@ -31,8 +31,9 @@ keys are kept. Everyone in a group needs this version, and a server of your own 
 - **You are not alone out there.** People walk on paths that players took. Stop one, and they tell you what goes on, or give you something to take along for them.
 - **A side to play for.** Bridges, the MULEs or The Drowned: your rank stands behind your name, together you hold the land round cities and preppers, and you can meet the others in a match.
 - **Crews.** A name of your own, a mark before all your names, points that all of you bring in, and a home you can build on together.
-- **Quest lines.** Some jobs open only after another one; the play key offers you the next.
-- **A place to meet.** Servers can have a hub, with people who show you what there is to play and boards with the news.
+- **Quest lines.** Three quests for each side, one after another: a porter beside a dead truck, a camp with more than it can carry, a light somebody follows through the BTs every night. The play key offers you the next.
+- **A place to meet.** A hub with people who show you what there is to play, and boards with the news.
+- **The same for your friends.** Turn on **More to play** under **Host a game**, and your own server has the quests, the world events and the hub too, beside the story you play together.
 
 [The world online](https://github.com/openstrand-mod/openstrand/blob/main/docs/players/online-world.md) says where to begin.
 
@@ -55,6 +56,7 @@ Both come with **MULEs and BTs react to every Sam** in the launcher, which is on
 
 ## Better
 
+- **A boss in a job is everybody's.** It comes in each of your games, at the same place and with one life. Before, it stood in one game only, and if that player died nobody could finish.
 - A crate of a job is there as soon as any of you is near it, however far from whoever started the job.
 - Two of you with the same crate bring one, not two. One counts too when you set it down in the zone, or drive it there on a truck or a floating carrier.
 - No crate of a job is gone for good any more because the MULE who had it was beaten in another player's game.
