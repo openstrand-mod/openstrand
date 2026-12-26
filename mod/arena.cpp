@@ -20,6 +20,15 @@ bool signs(const jobs::Job& j,const overlay::Vec3& eye,overlay::Scene& s,const s
         auto g=o.sign;if(live&&signkinds::live(g.text))g.text=live(g.text);
         s.signs.push_back(signart::of(g,at,double(o.yaw)));any=true;}
     return any;}
+bool doors(const jobs::Job& j,const overlay::Vec3& eye,overlay::Scene& s,const std::function<std::string(const std::string&)>& beyond){
+    if(!jobs::portalsOf(j))return false;
+    bool any=false;const auto d=forceart::placeDoors(j);
+    for(size_t i=0;i+1<d.all.size();++i){const auto& p=d.all[i];const double away=std::hypot(p.at[0]-eye[0],p.at[1]-eye[1]);if(away>FarMetres)continue;
+        any=true;forceart::portal(s,p,d.tints[i],3.5f);
+        std::string name;for(auto& o:j.objects)if(o.id==p.id)name=o.name;
+        const bool on=size_t(p.to)+1==d.all.size()&&p.to>=0;std::string to=on&&beyond?beyond(p.id):std::string();if(name.empty())name.swap(to);
+        if(!name.empty()&&away<120){overlay::Label l;l.at={p.at[0],p.at[1],p.at[2]+p.radius+.6};l.text=std::move(name);l.sub=std::move(to);l.color=d.tints[i];l.icon=icons::Vortex;s.labels.push_back(std::move(l));}}
+    return any;}
 bool Painter::paint(const Facts& f,overlay::Scene& s){
     constexpr uint32_t Free=0xffe8dfd6,Next=0xffffe08b,Fought=0xff4db8ff;   // 0xAABBGGRR
     if(!f.job)return false;

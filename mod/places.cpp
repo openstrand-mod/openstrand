@@ -1,11 +1,12 @@
 #include "places.h"
+#include "forcekinds.h"
 #include <algorithm>
 #include <cmath>
 namespace mod::places {
 namespace {
 bool no(std::string* why,const std::string& text){if(why)*why=text;return false;}
 }
-bool stays(const jobs::Object& o){return !o.structure.empty()||!o.person.empty()||!o.sign.text.empty();}
+bool stays(const jobs::Object& o){const auto* f=forcekinds::find(o.force);return !o.structure.empty()||!o.person.empty()||!o.sign.text.empty()||(f&&f->id==forcekinds::Id::Portal);}
 std::optional<Made> of(const jobs::Job& draft,double metres,std::string* why){
     Made m;auto& j=m.job;j.name=draft.name;j.text=draft.text;j.start.at=draft.start.at;j.start.region=draft.start.region;j.start.radius=10;j.modes={jobs::Mode::Coop};j.objects.clear();
     jobs::Stage s;s.id="s1";j.stages={s};
@@ -21,7 +22,7 @@ std::optional<Made> of(const jobs::Job& draft,double metres,std::string* why){
                 if(o.walks.as=="route"&&std::none_of(j.paths.begin(),j.paths.end(),[&](const auto& p){return p.id==way->id;}))j.paths.push_back(*way);}}
 
         j.objects.push_back(std::move(o));}
-    if(j.objects.empty()){no(why,"There is nothing in it yet that can stay: buildings, scenery, signs or people");return std::nullopt;}
+    if(j.objects.empty()){no(why,"There is nothing in it yet that can stay: buildings, scenery, signs, portals or people");return std::nullopt;}
     if(j.objects.size()>ThingsMost){no(why,"At most "+std::to_string(ThingsMost)+" things in one place, this has "+std::to_string(j.objects.size()));return std::nullopt;}
     if(people>PeopleMost){no(why,"At most "+std::to_string(PeopleMost)+" people in one place, this has "+std::to_string(people));return std::nullopt;}
     if(j.name.empty()){no(why,"It needs a name");return std::nullopt;}
@@ -41,7 +42,17 @@ std::vector<const Listed*> near(const std::vector<Listed>& all,const jobs::Point
     std::sort(v.begin(),v.end(),[](auto& a,auto& b){return a.first!=b.first?a.first<b.first:a.second->id<b.second->id;});
     std::vector<const Listed*> out;for(size_t i=0;i<v.size()&&i<ShownMost;++i)out.push_back(v[i].second);
     return out;}
+const Listed* beyond(const std::vector<Listed>& all,const std::string& from,unsigned region,int64_t clockMs,const std::function<bool(const std::string&)>& hidden){
+    const Listed* here=nullptr;std::vector<const Listed*> to;for(const auto& p:all)if(p.id==from)here=&p;
+    if(!here)return nullptr;
+    for(const auto& p:all){if(p.hub==here->hub)continue;
+#ifndef MUTANT_PLACE_BEYOND_MAP
+        if(p.region&&region&&p.region!=region)continue;   // another map of the game: nobody walks there
+#endif
+        if(!hidden||!hidden(p.id))to.push_back(&p);}
+    if(to.empty())return nullptr;
+    std::sort(to.begin(),to.end(),[](auto* a,auto* b){return a->id<b->id;});return to[size_t(std::max<int64_t>(0,clockMs)/BeyondMs)%to.size()];}
 jobs::Job together(const std::vector<std::pair<std::string,const jobs::Job*>>& places){
-    jobs::Job all;for(const auto& [id,job]:places){for(auto p:job->paths){p.id=id+"/"+p.id;all.paths.push_back(std::move(p));}for(auto o:job->objects){o.id=id+"/"+o.id;if(!o.walks.path.empty())o.walks.path=id+"/"+o.walks.path;all.objects.push_back(std::move(o));}}
+    jobs::Job all;for(const auto& [id,job]:places){for(auto p:job->paths){p.id=id+"/"+p.id;all.paths.push_back(std::move(p));}for(auto o:job->objects){o.id=id+"/"+o.id;if(!o.leads.empty())o.leads=id+"/"+o.leads;if(!o.walks.path.empty())o.walks.path=id+"/"+o.walks.path;all.objects.push_back(std::move(o));}}
     return all;}
 }

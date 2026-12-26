@@ -63,6 +63,12 @@ inline void link(Doors& d,const std::vector<std::string>& to){
 inline Doors doors(const jobs::Job& j){
     Doors d;std::vector<std::string> to;for(auto& o:j.objects)if(const auto* k=forcekinds::find(o.force);k&&k->id==forcekinds::Id::Portal){d.all.push_back(door(o.id,{o.spawn.at.x,o.spawn.at.z,o.spawn.at.y},o.spawn.spread,o.yaw,o.tilt,o.lift,o.strength));to.push_back(o.leads);}
     link(d,to);return d;}
+// The portals of the places that stay (places.h). One that has no other, and that nothing leads to, leads on: to `Beyond`, the last of them, which stands nowhere.
+inline const std::string Beyond="beyond";constexpr uint32_t PortalBeyond=0xffa8f0ff;
+inline Doors placeDoors(const jobs::Job& j){
+    auto d=doors(j);const size_t n=d.all.size();std::vector<bool> led(n);for(auto& p:d.all)if(p.to>=0)led[size_t(p.to)]=true;
+    for(size_t i=0;i<n;++i)if(d.all[i].to<0&&!led[i]){d.all[i].to=int(n);d.tints[i]=PortalBeyond;}
+    portals::Portal far;far.id=Beyond;far.at={0,0,1e6};far.radius=1;d.all.push_back(far);d.tints.push_back(PortalBeyond);return d;}
 inline Look look(const jobs::Object& o){Look l;const auto* k=forcekinds::find(o.force);l.kind=k?k->id:forcekinds::Id::Light;l.at={o.spawn.at.x,o.spawn.at.z,o.spawn.at.y};l.radius=o.spawn.spread;l.strength=o.strength;l.yaw=o.yaw;l.tilt=o.tilt;return l;}
 inline std::vector<field::Field> fields(const jobs::Job& j){
     std::vector<field::Field> v;for(auto& o:j.objects){if(o.force.empty())continue;const auto l=look(o);if(l.kind==forcekinds::Id::Portal)continue;field::Field f;f.kind=l.kind;f.at=l.at;f.at[2]+=middle(l.kind,l.radius);f.radius=l.radius;f.strength=l.strength;f.yaw=l.yaw;f.tilt=l.tilt;v.push_back(f);}

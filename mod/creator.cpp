@@ -682,6 +682,7 @@ std::vector<Part> bare(const std::string& id){
         v.push_back(one("prepper",24,-9,135,"ground","Sit down with me",{"I like to know who is around.","Go and see them. Most of them like company."},"Who is here?","Later","people"));
         v.push_back(one("doctor_f",24,8,225,"think","Have you seen their homes?",{"People have begun to build out there. For good.","You could too."},"Take me to one","Another time","homes"));
         v.push_back(one("bridges_member",0,-14,90,"hips","Still on your own?",{"Nobody gets far alone out there.","The crews take people in. Or begin one of your own."},"Show me the crews","I walk alone","crews"));
+        v.push_back({"portal",-12,13,{},315});                               // alone: to somebody's home (places.h beyond), beside where they arrive and not in the way
         const auto sign=[&](const char* text,double ahead,double aside,int lift,int letters,const char* look,const char* tint,int turn){v.push_back({signkinds::Asset,ahead,aside,{"set letters "+std::to_string(letters),std::string("set look ")+look,std::string("set tint ")+tint,std::string("write ")+text,"sel none"},turn,lift});};
         sign("Welcome|[players here]",30,0,75,8,"light","gold",180);sign("[next event]",27,-13,45,4,"board","violet",135);sign("[porters of the week]",27,13,45,4,"board","blue",225);sign("[the sides]",18,-17,45,4,"board","gold",110);sign("[the crews]",18,17,45,4,"board","green",250);sign("[the land]",7,20,45,4,"board","violet",265);
         v.push_back({"",0,0,{"sel none"}});return v;}
@@ -1025,7 +1026,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         if(f->id==forcekinds::Id::Portal){   // which one it leads to, by their names or in the order they were placed
             const auto to=o->options.find("leads"),q=o->options.find("strength");std::vector<std::pair<std::string,std::string>> v{{"none","Nowhere"}};unsigned n=0;std::string own;const std::string now=to==o->options.end()?"none":to->second;
             for(auto& x:j.objects)if(x.force==f->name){++n;const std::string name=x.name.empty()?"Portal "+std::to_string(n):x.name;if(x.id==o->id)own=name;else v.push_back({x.id,name});}
-            r.choice("Leads to","leads",now,v,v.size()<2?"Place a second one: they lead to each other.":now=="none"?"It is shut. Whoever comes out of it cannot go back.":"Whoever goes in here comes out there. That one can lead back, or somewhere else.",now!="none");
+            r.choice("Leads to","leads",now,v,v.size()<2?"Place a second one: they lead to each other. Alone in a home, it leads to the hub.":now=="none"?"It is shut. Whoever comes out of it cannot go back.":"Whoever goes in here comes out there. That one can lead back, or somewhere else.",now!="none");
             size("Size",int(forcekinds::RadiusMin),int(forcekinds::PortalWide),"From its middle to its rim. A truck needs 4 m.");
             const int fast=q==o->options.end()?int(f->strength):std::atoi(q->second.c_str());r.number("Speed","strength",fast,int(f->low),int(f->high),"%","How fast they come out, of how fast they went in.",fast>=200?50:25,fast!=int(f->strength));
             facing("Which way its front looks. Who goes in at the front comes out at the other's front.");

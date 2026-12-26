@@ -11,11 +11,11 @@ bool Runtime::placesPaint(mod::overlay::Scene& scene){
     using St=mod::jobs::State;const auto* run=jobGlue?jobGlue->runner():nullptr;
     const auto st=run?run->state():St::Idle;const bool places=st==St::Running||st==St::Ready||st==St::Held,says=(places||st==St::Loaded||st==St::Suspended)&&mod::jobs::signsOf(run->job());
     if(!places)arenaPainter.reset();
-    const auto* stays=homesJob();if(stays&&!mod::jobs::signsOf(*stays))stays=nullptr;
+    const auto* stays=homesJob();if(stays&&!mod::jobs::signsOf(*stays)&&!mod::jobs::portalsOf(*stays))stays=nullptr;
     if(!places&&!says&&!stays){arenaCamera=0;return false;}
     placesLook();if(!arenaCamera)return false;
     const auto live=[this](const std::string& text){return mod::signkinds::filled(common::tongue::say(text),[this](const std::string& what){return finder?finder->board(what,mod::nowMs()):std::string();});};   // (in his language first, then the news)
-    const bool words=(says&&mod::arena::signs(run->job(),arenaEye,scene,live))|(stays&&mod::arena::signs(*stays,arenaEye,scene,live));if(!places)return words;
+    const bool words=(says&&mod::arena::signs(run->job(),arenaEye,scene,live))|(stays&&mod::arena::signs(*stays,arenaEye,scene,live))|(stays&&!jobBusy()&&mod::arena::doors(*stays,arenaEye,scene,[this](const std::string& id){return homesBeyond(id);}));if(!places)return words;
     if(!arenaPainter)arenaPainter=std::make_unique<mod::arena::Painter>([this](double x,double y,double z){const auto g=floorNear(x,y,z);return g.found&&std::fabs(g.z-z)<60?double(g.z):z;});
     mod::arena::Facts f;f.job=&run->job();f.ready=st!=St::Running;f.zones=run->zones();f.next=run->target();f.then=run->afterNext();f.tour=tourAt!=0;f.eye=arenaEye;f.base=run->base();f.crates=raidSeen();
     f.nextTalks=run->seeks()!=nullptr||run->escorts();

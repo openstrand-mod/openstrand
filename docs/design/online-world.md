@@ -34,12 +34,12 @@ With no fit job on the server, `job_events` does what it did before: it asks for
 
 ## Persistent building and homes
 
-Built as [places](../reference/features/places.md): a circle of ground whose middle is the start of a Strandbox draft. Still open: things that move and people who walk (they need one clock for everybody), and portals between places. A home can be
+Built as [places](../reference/features/places.md): a circle of ground whose middle is the start of a Strandbox draft. Still open: things that move and people who walk (they need one clock for everybody). [Portals](../reference/features/places.md#portals) lead from a home to the hub, and from there to the homes. A home can be
 opened to the crew of whoever made it (`place-crew`); what they had before is kept, so nobody can spoil it for good.
 
 ## Hub
 
-A place that belongs to the server: made with the same tools by its owner, with people who open the list on the right page and signs that tell the news. Still open: portals to events. [People on the way](../reference/features/passers.md), who walk where players walked, greet and tell what goes on, make the rest of the
+A place that belongs to the server: made with the same tools by its owner, with people who open the list on the right page and signs that tell the news. Still open: a portal to the next event. [People on the way](../reference/features/passers.md), who walk where players walked, greet and tell what goes on, make the rest of the
 world less empty. Still open: small deliveries they ask for.
 
 ## Factions and quest lines

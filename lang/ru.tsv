@@ -1429,7 +1429,6 @@ The titan's guard	Стража титана
 A titan, and soldiers who guard it.	Титан и солдаты, которые его охраняют.
 Bring everyone you know: both get stronger with each of you.	Зови всех, кого знаешь: с каждым из вас сильнее и он, и они.
 {1} stands more than {#2} m from the start	{1}: дальше {#2} м от старта
-There is nothing in it yet that can stay: buildings, scenery, signs or people	Пока нечего оставить: нужны постройки, декорации, таблички или люди
 At most {#1} things in one place, this has {#2}	Не больше {#1} предметов в одном месте, здесь {#2}
 At most {#1} people in one place, this has {#2}	Не больше {#1} человек в одном месте, здесь {#2}
 It could not stay: {1}	Не удалось оставить: {1}
@@ -1484,6 +1483,11 @@ Your home.	Твой дом.
 It stays here for everyone, also while you are away.	Он стоит здесь для всех, даже когда тебя нет.
 Somebody's home.	Чей-то дом.
 The home of {1}.	Дом игрока {1}.
+There is nothing in it yet that can stay: buildings, scenery, signs, portals or people	Пока нечего оставить: нужны постройки, декорации, таблички, порталы или люди
+Place a second one: they lead to each other. Alone in a home, it leads to the hub.	Поставьте второй: они ведут друг к другу. Один в доме ведёт к месту встреч.
+Leads to {1}	Ведёт сюда: {1}
+Nobody has a home on this part of the map yet.	В этой части карты пока ни у кого нет дома.
+There is no hub on this part of the map yet.	В этой части карты пока нет места встреч.
 Go back, under Right now, brings you here again.	«Вернуться» в разделе «Прямо сейчас» вернёт тебя сюда.
 change it or take it down	изменить или убрать
 hide it	скрыть
@@ -5467,7 +5471,6 @@ Shoving	Толчок
 Everyone can throw whoever stands before them this far. It hurts nobody.	Каждый может отбросить стоящего перед ним на столько метров. Никому не больно.
 Portal	Портал
 Portal {#1}	Портал {#1}
-Place a second one: they lead to each other.	Поставьте второй: они ведут друг к другу.
 It is shut. Whoever comes out of it cannot go back.	Закрыт. Кто выйдет из него, назад не вернётся.
 Whoever goes in here comes out there. That one can lead back, or somewhere else.	Кто войдёт сюда, выйдет там. Тот может вести обратно или куда-то ещё.
 From its middle to its rim. A truck needs 4 m.	От центра до края. Грузовику нужно 4 м.

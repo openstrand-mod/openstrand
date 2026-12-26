@@ -1,8 +1,9 @@
 #pragma once
 // Places that stay in a server's world (docs/reference/features/places.md): the homes of players, and the hub. A place is made in the Strandbox like a job, and of
-// that draft what stands by itself is kept: buildings, scenery, lamps, signs and people, on the ground around its start. Nothing in it moves, attacks, gives or
+// that draft what stands by itself is kept: buildings, scenery, lamps, signs, portals and people, on the ground around its start. Nothing in it moves, attacks, gives or
 // takes anything. Pure; the server (../world/places.cpp) and the game read a place with this one function, so what one takes the other shows.
 #include "jobs.h"
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -20,6 +21,10 @@ struct Listed { std::string id,name,by;bool hub=false,mine=false;int64_t version
 constexpr double ShowMetres=900,DropMetres=1100;                               // fetched and shown within the first of its middle, gone beyond the second
 constexpr size_t ShownMost=12;                                                 // the nearest
 std::vector<const Listed*> near(const std::vector<Listed>&,const jobs::Point& me,unsigned region,const std::vector<std::string>& shown);
+// Where a portal takes whoever goes in, if it has no other in its place: out of a home to the hub, out of the hub to one of the homes on this map (another one every BeyondMs, the same for
+// everybody: whoever goes in together comes out together). from: the place it stands in; nullptr: there is nowhere to go yet.
+constexpr int64_t BeyondMs=600000;
+const Listed* beyond(const std::vector<Listed>&,const std::string& from,unsigned region,int64_t clockMs,const std::function<bool(const std::string&)>& hidden={});
 // All that stands in them as one job for whoever shows jobs: its things are named PLACE/THING.
 jobs::Job together(const std::vector<std::pair<std::string,const jobs::Job*>>&);
 }

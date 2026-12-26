@@ -1437,7 +1437,6 @@ The titan's guard
 A titan, and soldiers who guard it.
 Bring everyone you know: both get stronger with each of you.
 {1} stands more than {#2} m from the start
-There is nothing in it yet that can stay: buildings, scenery, signs or people
 At most {#1} things in one place, this has {#2}
 At most {#1} people in one place, this has {#2}
 It could not stay: {1}
@@ -1492,6 +1491,11 @@ Your home.
 It stays here for everyone, also while you are away.
 Somebody's home.
 The home of {1}.
+There is nothing in it yet that can stay: buildings, scenery, signs, portals or people
+Place a second one: they lead to each other. Alone in a home, it leads to the hub.
+Leads to {1}
+Nobody has a home on this part of the map yet.
+There is no hub on this part of the map yet.
 Go back, under Right now, brings you here again.
 change it or take it down
 hide it
@@ -5441,7 +5445,6 @@ Shoving
 Everyone can throw whoever stands before them this far. It hurts nobody.
 Portal
 Portal {#1}
-Place a second one: they lead to each other.
 It is shut. Whoever comes out of it cannot go back.
 Whoever goes in here comes out there. That one can lead back, or somewhere else.
 From its middle to its rim. A truck needs 4 m.

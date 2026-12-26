@@ -1432,7 +1432,6 @@ The titan's guard	タイタンの衛兵
 A titan, and soldiers who guard it.	タイタンと、それを守る兵士たち。
 Bring everyone you know: both get stronger with each of you.	知り合いを全員連れてきてください。人数が増えるほど、どちらも強くなります。
 {1} stands more than {#2} m from the start	{1}がスタートから{#2} m以上離れています
-There is nothing in it yet that can stay: buildings, scenery, signs or people	残せるものがまだありません：建物、背景、看板、人物
 At most {#1} things in one place, this has {#2}	1つの場所に置けるのは{#1}個まで、ここは{#2}個です
 At most {#1} people in one place, this has {#2}	1つの場所にいられる人物は{#1}人まで、ここは{#2}人です
 It could not stay: {1}	残せませんでした：{1}
@@ -1487,6 +1486,11 @@ Your home.	あなたのホームです。
 It stays here for everyone, also while you are away.	留守中もみんなのためにここに残ります。
 Somebody's home.	誰かのホームです。
 The home of {1}.	{1}のホームです。
+There is nothing in it yet that can stay: buildings, scenery, signs, portals or people	残せるものがまだありません：建物、背景、看板、ポータル、人物
+Place a second one: they lead to each other. Alone in a home, it leads to the hub.	もう1つ置くと、おたがいにつながる。ホームに1つだけなら、集会所へつながる。
+Leads to {1}	{1}へつながる
+Nobody has a home on this part of the map yet.	マップのこのあたりには、まだだれのホームもありません。
+There is no hub on this part of the map yet.	マップのこのあたりには、まだ集会所がありません。
 Go back, under Right now, brings you here again.	「いま」の「戻る」でここに戻れます。
 change it or take it down	変更または撤去
 hide it	隠す
@@ -5470,7 +5474,6 @@ Shoving	突き飛ばし
 Everyone can throw whoever stands before them this far. It hurts nobody.	全員が目の前の相手をこの距離まで投げ飛ばせる。ダメージはない。
 Portal	ポータル
 Portal {#1}	ポータル{#1}
-Place a second one: they lead to each other.	もう1つ置くと、おたがいにつながる。
 It is shut. Whoever comes out of it cannot go back.	閉じている。出てきた人は戻れない。
 Whoever goes in here comes out there. That one can lead back, or somewhere else.	ここに入った人はあちらから出る。あちらは、ここに戻すことも、別の場所につなぐこともできる。
 From its middle to its rim. A truck needs 4 m.	中心から縁まで。トラックには4mが必要。

@@ -26,7 +26,7 @@ constexpr uint64_t RestMs=350,CarMs=900,GapMs=400,ShoveShownMs=20000;           
 double apart(const V3& a,const V3& b){return std::hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);}
 }
 struct Runtime::Party {
-    unsigned run=0;std::string digest;mod::forceart::Doors doors;                             // of the job that is played or stands ready
+    unsigned run=0;std::string digest;bool stays=false;mod::forceart::Doors doors;            // of the job that is played or stands ready; stays: of the homes near him instead, while he plays none
     std::optional<V3> was;uint64_t wasAt=0,entity=0,restsUntil=0,flashAt=0;uint32_t flash=0;V3 speed{};unsigned passed=0;
     struct Car { uint64_t entity=0;uint8_t kind=0;V3 to{};std::array<float,3> v{};uint64_t until=0,there=0; };std::optional<Car> car;
     bool key=false;uint64_t shovedAt=0,flewAt=0,since=0,foesAt=0;unsigned shoves=0;                              // shoving: his key, when he last did it; since: when he could, for the words that say so
@@ -40,7 +40,11 @@ void Runtime::tickParty(uint64_t now){
     partyBlind=0;                                                                             // (partyChase says so anew while it is so: whoever leaves the job in the dark has his keys again)
     partyCaught();
     using S=mod::jobs::State;const auto* run=jobGlue?jobGlue->runner():nullptr;const bool on=run&&(run->state()==S::Running||run->state()==S::Ready||run->state()==S::Held||run->state()==S::Suspended)&&mod::jobs::party(run->job());
-    if(!on){if(party){party.reset();partyLamps.clear();}return;}
+    // Without a job it is the portals of the homes and the hub near him.
+    if(const auto* stays=homesJob();(!on||run->state()==S::Ready)&&!jobBusy()&&stays&&mod::jobs::portalsOf(*stays)){
+        if(!party||!party->stays||party->digest!=homesKey()){party=std::make_shared<Party>();party->stays=true;party->digest=homesKey();party->doors=mod::forceart::placeDoors(*stays);note(("PARTY "+std::to_string(party->doors.all.size()-1)+" portals in the places here\n").c_str());}
+        partyLamps.clear();return;}
+    if(!on||(party&&party->stays)){if(party){party.reset();partyLamps.clear();}if(!on)return;}
     if(!party)party=std::make_shared<Party>();
     auto& p=*party;if(p.run!=jobGlue->serial()||p.digest!=run->digest()){p=Party();p.run=jobGlue->serial();p.digest=run->digest();p.doors=mod::forceart::doors(run->job());if(!p.doors.all.empty())note(("PARTY "+std::to_string(p.doors.all.size())+" portals\n").c_str());}
     partyLamps.clear();const auto shoves=jobGlue->takeShoves();const auto pains=jobGlue->takePains();if(run->state()!=S::Running)return;   // (one that came while it did not go on is over)
@@ -107,7 +111,7 @@ void Runtime::partyFrame(uint64_t now){
         const auto pose=driveApi&&driveApi->pose?driveApi->pose(c.entity):std::nullopt;if(pose&&!c.there&&apart(pose->position,c.to)<9)c.there=now;
         if(!pose||now>c.until||(c.there&&now>c.there+120))p.car.reset();else if(c.there&&driveApi->setOwn)driveApi->setOwn(c.entity,c.kind,c.v,{0,0,0});}
     const auto* run=jobGlue?jobGlue->runner():nullptr;
-    if(p.doors.all.empty()||!run||run->state()!=mod::jobs::State::Running||!partyMay(now)){p.was.reset();return;}
+    if(p.doors.all.empty()||(p.stays?jobBusy():!run||run->state()!=mod::jobs::State::Running)||!partyMay(now)){p.was.reset();return;}
     const bool drives=localVehicle.riding&&localVehicle.entity&&localVehicle.at+1500>now;const auto anchor=anchorNow();if(!anchor.entity){p.was.reset();return;}
     const uint64_t who=drives?localVehicle.entity:anchor.entity;V3 at{};std::array<double,9> rows{};
     if(drives){if(!driveReady()||!driveApi->pose)return;
@@ -125,6 +129,7 @@ void Runtime::partyFrame(uint64_t now){
     if(flies)p.speed=flies->speed;
     const auto o=mod::portals::through(p.doors.all,was,at,p.speed,std::atan2(rows[3],rows[4])*Deg,drives?CarMiddle:Middle);if(!o)return;
     ++p.passed;p.restsUntil=now+RestMs;p.was.reset();p.flashAt=now;p.flash=p.doors.tints[o->out];cardsAt=0;
+    if(p.stays&&p.doors.all[o->out].id==mod::forceart::Beyond){homesThrough(p.doors.all[o->in].id,now);p.restsUntil=now+3000;return;}
     if(drives){const auto r=mod::portals::turned(*o,rows);mod::drivenative::Transform t;for(size_t i=0;i<9;++i)t.rotation[i]=float(r[i]);for(size_t i=0;i<3;++i)t.position[i]=o->at[i]-r[6+i]*CarMiddle;
         if(!driveApi->teleport||!driveApi->teleport(who,t)){note("PARTY the vehicle could not go through\n");return;}
         Party::Car c;c.entity=who;c.kind=localVehicle.kind;c.to=t.position;for(size_t i=0;i<3;++i)c.v[i]=float(o->speed[i]);c.until=now+CarMs;p.car=c;}

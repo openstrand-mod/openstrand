@@ -1429,7 +1429,6 @@ The titan's guard	La garde du titan
 A titan, and soldiers who guard it.	Un titan, et des soldats qui le gardent.
 Bring everyone you know: both get stronger with each of you.	Amène tous ceux que tu connais : les deux gagnent en force avec chacun de vous.
 {1} stands more than {#2} m from the start	{1} est à plus de {#2} m du départ
-There is nothing in it yet that can stay: buildings, scenery, signs or people	Il n’y a encore rien qui puisse rester : bâtiments, décors, panneaux ou personnages
 At most {#1} things in one place, this has {#2}	Au plus {#1} éléments par lieu, celui-ci en a {#2}
 At most {#1} people in one place, this has {#2}	Au plus {#1} personnages par lieu, celui-ci en a {#2}
 It could not stay: {1}	Impossible de le laisser : {1}
@@ -1484,6 +1483,11 @@ Your home.	Ta maison.
 It stays here for everyone, also while you are away.	Elle reste ici pour tous, même en ton absence.
 Somebody's home.	La maison de quelqu’un.
 The home of {1}.	La maison de {1}.
+There is nothing in it yet that can stay: buildings, scenery, signs, portals or people	Il n’y a encore rien qui puisse rester : bâtiments, décors, panneaux, portails ou personnages
+Place a second one: they lead to each other. Alone in a home, it leads to the hub.	Placez-en un second : ils mènent l’un à l’autre. Seul dans une maison, il mène au lieu de rencontre.
+Leads to {1}	Mène à {1}
+Nobody has a home on this part of the map yet.	Personne n’a encore de maison dans cette partie de la carte.
+There is no hub on this part of the map yet.	Il n’y a pas encore de lieu de rencontre dans cette partie de la carte.
 Go back, under Right now, brings you here again.	Revenir, dans En ce moment, te ramène ici.
 change it or take it down	modifier ou retirer
 hide it	masquer
@@ -5467,7 +5471,6 @@ Shoving	Bousculade
 Everyone can throw whoever stands before them this far. It hurts nobody.	Chacun peut projeter celui qui est devant lui jusqu’à cette distance. Ça ne blesse personne.
 Portal	Portail
 Portal {#1}	Portail {#1}
-Place a second one: they lead to each other.	Placez-en un second : ils mènent l’un à l’autre.
 It is shut. Whoever comes out of it cannot go back.	Il est fermé. Qui en sort ne peut pas revenir.
 Whoever goes in here comes out there. That one can lead back, or somewhere else.	Qui entre ici ressort là-bas. Celui-là peut ramener ici, ou ailleurs.
 From its middle to its rim. A truck needs 4 m.	Du centre au bord. Un camion a besoin de 4 m.

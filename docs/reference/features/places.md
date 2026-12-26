@@ -4,7 +4,7 @@ What you build in the Strandbox can stay in a server's world for good: everybody
 
 ## For players
 
-1. Fly where you want to live and build in the **Strandbox**: buildings, scenery, lamps, signs, and people with something to say.
+1. Fly where you want to live and build in the **Strandbox**: buildings, scenery, lamps, signs, portals, and people with something to say.
 2. Open **Save and share** and take **Let it stay here**.
 
 That is your home. It is in the game of everybody within 900 m of it. **F11**, **Homes**, lists every place of the server: the hub first, then your own, then the nearest. **Enter** takes you there, **Go back** under **Right now** returns you.
@@ -13,6 +13,15 @@ That is your home. It is in the game of everybody within 900 m of it. **F11**, *
 - **Build it with your crew:** **Del** on its card, **My crew may build on it**. Everyone in your [crew](crews.md) can change it then, where it stands. The card says who did so last, and **As I left it** brings back what you had. Only you take it down. **Only I change it** ends it, and so does leaving the crew.
 - **Take it down:** the same way. The draft on your PC is kept if you saved it.
 - **Hide it:** a home you do not want to see is hidden in your game only, the same way.
+
+## Portals
+
+A portal (shelf **Forces**) stays in a place as well.
+
+- **Two of them** lead to each other: from the gate up to your roof, say. On foot, in the air or at the wheel, as in a job.
+- **One alone** leads out of a home to the hub, and out of the hub to somebody's home. Which one changes every ten minutes and is written over it; whoever goes in together comes out together. **F11**, **Go back** under **Right now**, returns you.
+
+While you play a job, the portals of the places near you are gone.
 
 ## A hub
 
@@ -37,4 +46,5 @@ Between the grounds of two places 20 m stay free, so nobody builds into somebody
 - **The game** (`mod/mod_runtime_homes.cpp`) asks for the list every 20 s, fetches those within 900 m and drops them beyond 1100 m, the nearest 12 at most. They stand beside whatever job is played, made by the same code as the pieces of a job,
   so none of it gets into a save.
 - **People** in a place can be talked to at any time. An answer has no consequence but the list (`talk.opens`, `mod/personkinds.h`).
+- **Portals** in a place are the ones of a job ([party.md](../../design/party.md)). `forceart::placeDoors` lets one that has no other lead on, and `places::beyond` says where to, by the server's clock.
 - **Signs with news** (`signkinds::Live`, `Finder::board`) are filled in on each player's screen, a few times a second.

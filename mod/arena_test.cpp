@@ -69,6 +69,10 @@ int main(){
     // Where it goes: the next one with its name and how far it is, until he is in it; not before the start.
     {arena::Facts h=g;h.eye={0,0,12};overlay::Scene u;arena::Painter e;e.paint(h,u);CHECK(u.goal&&u.goal->text=="c1"&&u.goal->sub=="100 m"&&u.goal->at==overlay::Vec3({100,0,11.5})&&u.goal->icon==icons::Flag);
      h.eye={95,0,12};overlay::Scene in;e.paint(h,in);CHECK(!in.goal);h.eye={0,0,12};h.ready=true;overlay::Scene before;e.paint(h,before);CHECK(!before.goal);h.ready=false;h.next.reset();overlay::Scene none;e.paint(h,none);CHECK(!none.goal);}
+    // The portals of a home, while no job is played: both of a pair in one colour, and over one that has no other where it leads.
+    {const auto w=job(R"({"format":7,"name":"Home","start":{"at":[0,10,0]},"checkpoints":[{"id":"c1","at":[50,10,0],"radius":5}],"stages":[{"id":"s1","objectives":[{"reach":["c1"],"order":true,"by":"any"}]}],"objects":[{"id":"in","asset":"portal","at":[5,10,5],"to":"out"},{"id":"out","asset":"portal","at":[20,10,5],"to":"in"},{"id":"on","asset":"portal","at":[30,10,5]}]})");
+     overlay::Scene u;const auto to=[](const std::string& id){return id=="on"?std::string("Leads to The hub"):std::string("wrong");};CHECK(arena::doors(w,{0,0,12},u,to)&&u.labels.size()==1&&u.labels[0].text=="Leads to The hub"&&u.labels[0].at[0]==30&&!u.lines.empty());
+     overlay::Scene far;CHECK(!arena::doors(w,{5000,0,12},far,to)&&far.lines.empty()&&far.labels.empty());}
     // A camera nobody follows any more keeps its place, but no flame and no strand of its moment.
     {overlay::Camera c;c.at={1,2,3};c.flames.resize(2);c.cords.resize(1);overlay::aged(c,overlay::CameraFreshMs);CHECK(c.flames.size()==2&&c.cords.size()==1);overlay::aged(c,overlay::CameraFreshMs+1);CHECK(c.flames.empty()&&c.cords.empty()&&c.at==overlay::Vec3({1,2,3}));}
     if(failures)return 1;

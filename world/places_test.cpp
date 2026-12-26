@@ -1,4 +1,5 @@
 // The places that stay (places.h): made of a Strandbox draft, kept for good, changed only by whoever made them, with land between them.
+#include "../mod/forceart.h"
 #include "places.h"
 #include "api.h"
 #include "front.h"
@@ -51,6 +52,19 @@ static void whatStays(){
     // It says the same once more, and what a job is told of moving is not in it.
     if(m){const auto twice=pl::read(mod::jobs::canonical(m->job),60);CHECK(twice&&mod::jobs::canonical(twice->job)==mod::jobs::canonical(m->job));
         const auto all=pl::together({{"p1",&m->job},{"p2",&m->job}});CHECK(all.objects.size()==4&&all.objects[0].id=="p1/o1"&&all.objects[3].id=="p2/o2");}
+}
+// Portals stay too: each leads to the other of its own place, and one alone to another place.
+static void doors(){
+    std::string why;const auto door=[&](const char* id,const char* to,double x){return std::string(",{\"id\":\"")+id+"\",\"asset\":\"portal\""+(*to?std::string(",\"to\":\"")+to+"\"":"")+","+at(x,5)+"}";};
+    const auto m=pl::read(draft(0,0,"My home",(door("in","out",5)+door("out","in",20)+door("on","",30)).c_str()).dump(),pl::HomeMetres,&why);CHECK(m&&m->left==0&&m->job.objects.size()==5);if(!m)return;
+    const auto all=pl::together({{"p1",&m->job},{"p2",&m->job}});const auto d=mod::forceart::placeDoors(all);
+    CHECK(d.all.size()==7&&d.all.back().id==mod::forceart::Beyond&&d.all[0].id=="p1/in"&&d.all[0].to==1&&d.all[1].to==0&&d.all[2].to==6&&d.all[3].to==4&&d.all[4].to==3&&d.all[5].to==6&&d.tints[0]==d.tints[1]&&d.tints[2]==mod::forceart::PortalBeyond);
+    const auto one=pl::read(draft(0,0,"One way",(door("in","out",5)+door("out","",20)).c_str()).dump(),pl::HomeMetres,&why);CHECK(one.has_value());if(one){const auto w=mod::forceart::placeDoors(one->job);CHECK(w.all.size()==3&&w.all[0].to==1&&w.all[1].to==-1);}   // where another one ends nobody goes in
+    std::vector<pl::Listed> v;for(const char* id:{"h","b","a","far"}){pl::Listed p;p.id=id;p.region=200;v.push_back(p);}
+    v[0].hub=true;v[3].region=100;const auto to=[&](const char* from,int64_t t,const std::function<bool(const std::string&)>& hidden={}){const auto* p=pl::beyond(v,from,200,t,hidden);return p?p->id:std::string();};
+    CHECK(to("a",0)=="h"&&to("b",99)=="h"&&to("nobody",0).empty());
+    CHECK(to("h",0)=="a"&&to("h",pl::BeyondMs-1)=="a"&&to("h",pl::BeyondMs)=="b"&&to("h",2*pl::BeyondMs)=="a"&&to("h",-5)=="a");   // the same for everybody for a while, and none on another map
+    CHECK(to("h",0,[](const std::string& id){return id=="a";})=="b"&&to("h",0,[](const std::string&){return true;}).empty());
 }
 static void nearest(){
     std::vector<pl::Listed> v;for(int i=0;i<20;++i){pl::Listed p;p.id="p"+std::to_string(i);p.at={double(i)*100,0,0};v.push_back(p);}
@@ -109,4 +123,4 @@ static void crewHome(){
     CHECK(crew(a,"leave").status==200&&s.put(draft(5,0,"Too late"),b,id).status==403&&!seen(b).get("may").boolean(false));   // its maker is in that crew no more
     CHECK(share(a,id,"crew",false).status==200&&s.put(draft(5,0),a,id).status==200);
 }
-int main(){whatStays();nearest();homes();hub();crewHome();if(failures)return 1;std::puts("places: kept, one each, with land between them, and only its maker changes one");return 0;}
+int main(){whatStays();doors();nearest();homes();hub();crewHome();if(failures)return 1;std::puts("places: kept, one each, with land between them, and only its maker changes one");return 0;}

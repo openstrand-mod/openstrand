@@ -30,6 +30,9 @@ struct Runtime::Homes {
     const mod::places::Listed* find(const std::string& id) const {for(auto& p:all)if(p.id==id)return &p;return nullptr;}
 };
 const mod::jobs::Job* Runtime::homesJob() const {return homes&&!homes->merged.objects.empty()?&homes->merged:nullptr;}
+const std::string& Runtime::homesKey() const {static const std::string none;return homes?homes->key:none;}
+// He plays a job, or it is about to begin: what stands in the homes changes nothing about it.
+bool Runtime::jobBusy() const {using S=mod::jobs::State;const auto* r=jobGlue?jobGlue->runner():nullptr;return r&&(r->state()==S::Running||r->state()==S::Held||r->state()==S::Suspended);}
 int64_t Runtime::serverClock() const {return homes&&homes->clock?int64_t(mod::nowMs())+homes->clock:0;}
 // The paths near him, and his own on foot, which others will meet somebody on: sent without his name.
 void Runtime::tickPassers(uint64_t now){
@@ -140,14 +143,28 @@ bool Runtime::homesAnswer(const std::string& tag,const mod::jobclient::Answer& a
     v.open=id;v.openVersion=p->version;v.openDraft=editor->draftSerial();v.nearAt=0;if(jobGlue&&jobGlue->runner())jobGlue->unload();
     flySay=p->mine?std::string("Your home: Save and share puts it into the world again"):"The home of "+(p->by.empty()?std::string("your crew"):p->by)+": Save and share puts it into the world again";flyGood=true;flySaidAt=now;flySayUntil=now+8000;
     const auto& s=editor->draft().start.at;mod::flycam::View at;at.at={s.x,s.z-28,s.y+24};at.yaw=0;at.pitch=0.7;flyResume=at;flyWanted=true;return true;}
+// To the middle of one of them; the finder takes him back.
+void Runtime::homesGo(const mod::places::Listed& p,uint64_t now){
+    const auto& at=cache.local.position;if(!finderFrom)finderFrom={at[0],at[2],at[1]};
+    if(finder)finder->movedFrom(true);
+    const double k=double(config.playerId%16)*0.392699;finderMove={{p.at.x+Off*std::cos(k),p.at.z+Off*std::sin(k),p.at.y},now,now+12000,0,true};note(("HOMES to "+p.id+" "+p.name+"\n").c_str());}
+// A portal that has no other in its place (places.h beyond): what is written over it, and through it. portal: PLACE/THING.
+std::string Runtime::homesBeyond(const std::string& portal) const {
+    if(!homes)return {};
+    const auto* to=mod::places::beyond(homes->all,portal.substr(0,portal.find('/')),gameArea,serverClock(),[this](const std::string& id){return homes->hidden.count(id)>0;});return to?"Leads to "+to->name:std::string();}
+void Runtime::homesThrough(const std::string& portal,uint64_t now){
+    if(!homes||!finder)return;
+    const auto from=portal.substr(0,portal.find('/'));const auto* to=mod::places::beyond(homes->all,from,gameArea,serverClock(),[this](const std::string& id){return homes->hidden.count(id)>0;});
+    const auto* here=homes->find(from);const auto why=finderRun(now).why;const bool drives=(cache.local.flags&(ds::Vehicle|ds::Passenger))!=0;
+    if(!to||drives||!why.empty()){finder->say(drives?"Get off your vehicle first.":!to?(here&&here->hub?"Nobody has a home on this part of the map yet.":"There is no hub on this part of the map yet."):why,now);return;}
+    note(("PARTY through portal "+portal+" to another place\n").c_str());homesGo(*to,now);}
 // What the finder wants with one of them.
 void Runtime::homesDo(const mod::finder::Act& a,uint64_t now){
     if(!homes)return;
     auto& v=*homes;
     if(!a.home.empty())if(const auto* p=v.find(a.home)){
         const auto r=finderRun(now);if((p->region&&gameArea&&p->region!=gameArea)||!r.why.empty()){finder->say(r.why.empty()?"That is on another part of the map. Travel there first.":r.why,now);return;}
-        const auto& at=cache.local.position;if(!finderFrom)finderFrom={at[0],at[2],at[1]};finder->movedFrom(true);
-        const double k=double(config.playerId%16)*0.392699;finderMove={{p->at.x+Off*std::cos(k),p->at.z+Off*std::sin(k),p->at.y},now,now+12000,0,true};note(("HOMES to "+p->id+" "+p->name+"\n").c_str());}
+        homesGo(*p,now);}
     if(!a.change.empty()&&jobWorker){jobWorker->post({"place-open:"+a.change,"GET",std::string(api::Place)+"?id="+a.change,""});finder->say("Opening it...",now);}
     if(!a.down.empty()&&jobWorker)jobWorker->post({"place-remove","POST",api::PlaceRemove,"{\"id\":"+::json::quote(a.down)+"}"});
     if(!a.share.empty()&&jobWorker)jobWorker->post({"place-crew:"+a.shareAs,"POST",api::PlaceCrew,"{\"id\":"+::json::quote(a.share)+(a.shareAs=="back"?",\"back\":true}":a.shareAs=="crew"?",\"crew\":true}":",\"crew\":false}")});

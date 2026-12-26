@@ -34,6 +34,7 @@ struct Facts {
     bool nextTalks=false;                                                // where to go now is somebody to talk to
 };
 bool signs(const jobs::Job&,const overlay::Vec3& eye,overlay::Scene&,const std::function<std::string(const std::string&)>& live={});   // the words that stand in it (signkinds.h), as far as they can be read; false: none of them
+bool doors(const jobs::Job&,const overlay::Vec3& eye,overlay::Scene&,const std::function<std::string(const std::string&)>& beyond);   // the portals of the places that stay; beyond: what one that leads to another place is called, by its id
 class Painter {
 public:
     explicit Painter(Ground g={}):rims_(std::move(g)){}

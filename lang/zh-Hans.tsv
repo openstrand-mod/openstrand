@@ -1432,7 +1432,6 @@ The titan's guard	巨像的卫队
 A titan, and soldiers who guard it.	一个巨像，以及守卫它的士兵。
 Bring everyone you know: both get stronger with each of you.	叫上你认识的所有人：每多一人，两者都会更强。
 {1} stands more than {#2} m from the start	{1}距离起点超过{#2}米
-There is nothing in it yet that can stay: buildings, scenery, signs or people	还没有可以留下的东西：建筑、布景、标牌或人物
 At most {#1} things in one place, this has {#2}	一个地点最多{#1}件，这里有{#2}件
 At most {#1} people in one place, this has {#2}	一个地点最多{#1}人，这里有{#2}人
 It could not stay: {1}	无法留下：{1}
@@ -1487,6 +1486,11 @@ Your home.	你的家园。
 It stays here for everyone, also while you are away.	你不在时，它也会为所有人留在这里。
 Somebody's home.	某人的家园。
 The home of {1}.	{1}的家园。
+There is nothing in it yet that can stay: buildings, scenery, signs, portals or people	还没有可以留下的东西：建筑、布景、标牌、传送门或人物
+Place a second one: they lead to each other. Alone in a home, it leads to the hub.	再放置第二个：它们互相通向对方。家园里只有一个时，它通向集会点。
+Leads to {1}	通向{1}
+Nobody has a home on this part of the map yet.	地图的这一部分还没有人的家园。
+There is no hub on this part of the map yet.	地图的这一部分还没有集会点。
 Go back, under Right now, brings you here again.	“此刻”下的“返回”会带你回到这里。
 change it or take it down	修改或拆除
 hide it	隐藏
@@ -5470,7 +5474,6 @@ Shoving	推搡
 Everyone can throw whoever stands before them this far. It hurts nobody.	每个人都能把面前的人推出这么远。不会伤到任何人。
 Portal	传送门
 Portal {#1}	传送门{#1}
-Place a second one: they lead to each other.	再放置第二个：它们互相通向对方。
 It is shut. Whoever comes out of it cannot go back.	已封闭。从它出来的人无法回去。
 Whoever goes in here comes out there. That one can lead back, or somewhere else.	从这里进去的人会从那边出来。那一个可以通回来，也可以通往别处。
 From its middle to its rim. A truck needs 4 m.	从中心到边缘。卡车需要4米。

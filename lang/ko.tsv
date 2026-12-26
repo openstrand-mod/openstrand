@@ -1429,7 +1429,6 @@ The titan's guard	타이탄의 호위대
 A titan, and soldiers who guard it.	타이탄과 그를 지키는 병사들.
 Bring everyone you know: both get stronger with each of you.	아는 사람을 모두 데려오세요. 한 명 늘 때마다 둘 다 강해집니다.
 {1} stands more than {#2} m from the start	{1}, 출발점에서 {#2} m 넘게 떨어져 있습니다
-There is nothing in it yet that can stay: buildings, scenery, signs or people	아직 남길 수 있는 것이 없습니다: 건물, 풍경, 표지판, 사람
 At most {#1} things in one place, this has {#2}	한 장소에 최대 {#1}개, 여기는 {#2}개입니다
 At most {#1} people in one place, this has {#2}	한 장소에 최대 {#1}명, 여기는 {#2}명입니다
 It could not stay: {1}	남길 수 없었습니다: {1}
@@ -1484,6 +1483,11 @@ Your home.	내 집입니다.
 It stays here for everyone, also while you are away.	자리를 비워도 모두를 위해 여기 남습니다.
 Somebody's home.	누군가의 집입니다.
 The home of {1}.	{1}의 집입니다.
+There is nothing in it yet that can stay: buildings, scenery, signs, portals or people	아직 남길 수 있는 것이 없습니다: 건물, 풍경, 표지판, 포털, 사람
+Place a second one: they lead to each other. Alone in a home, it leads to the hub.	두 번째를 놓으세요. 서로 이어져요. 집에 하나만 있으면 만남의 장소로 이어져요.
+Leads to {1}	{1}(으)로 이어짐
+Nobody has a home on this part of the map yet.	지도의 이 지역에는 아직 아무도 집이 없습니다.
+There is no hub on this part of the map yet.	지도의 이 지역에는 아직 만남의 장소가 없습니다.
 Go back, under Right now, brings you here again.	'실시간'의 '돌아가기'로 다시 여기로 옵니다.
 change it or take it down	바꾸거나 철거
 hide it	숨기기
@@ -5467,7 +5471,6 @@ Shoving	밀치기
 Everyone can throw whoever stands before them this far. It hurts nobody.	모두가 앞에 선 사람을 이만큼 멀리 날릴 수 있어요. 아무도 다치지 않아요.
 Portal	포털
 Portal {#1}	포털 {#1}
-Place a second one: they lead to each other.	두 번째를 놓으세요. 서로 이어져요.
 It is shut. Whoever comes out of it cannot go back.	닫혀 있어요. 여기서 나온 사람은 돌아갈 수 없어요.
 Whoever goes in here comes out there. That one can lead back, or somewhere else.	여기로 들어가면 저기로 나와요. 저쪽은 되돌아오게 하거나 다른 곳으로 이을 수 있어요.
 From its middle to its rim. A truck needs 4 m.	중심에서 가장자리까지. 트럭에는 4m가 필요해요.

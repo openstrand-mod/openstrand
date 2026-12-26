@@ -349,7 +349,7 @@ All of this is in the settings of the enemies you have chosen.
 | Try it with others | Everyone on the server is asked to try it with you, and joins with **F11**. Nothing is published. You start it with **F11** when they are there; **F6** brings you back to building |
 | Build it together | Others here can open your job and build it with you, all at the same time: they find it on this shelf or with **F11**. You see what they place and where they look from. Undo takes back only what you did. Only you can publish it; the others keep a copy |
 | Build with ... | A job somebody builds right now, to build along |
-| Let it stay here | Your [home](../reference/features/places.md): buildings, scenery, lamps, signs and people of this draft stand on the server for everybody from now on, without a job. **F11**, **Homes**, has the way there and lets you change it or take it down |
+| Let it stay here | Your [home](../reference/features/places.md): buildings, scenery, lamps, signs, portals and people of this draft stand on the server for everybody from now on, without a job. **F11**, **Homes**, has the way there and lets you change it or take it down |
 | Make it the hub | Only on a server that is yours: [the place where its people meet](../reference/features/places.md#a-hub) |
 | Save | Keeps the job on your PC under its name |
 | Copy as text | Puts the whole job on the clipboard as text, for somebody on another server |

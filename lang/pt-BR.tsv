@@ -1429,7 +1429,6 @@ The titan's guard	A guarda do titã
 A titan, and soldiers who guard it.	Um titã e soldados que o protegem.
 Bring everyone you know: both get stronger with each of you.	Traga todos que conhece: os dois ficam mais fortes com cada um de vocês.
 {1} stands more than {#2} m from the start	{1} está a mais de {#2} m da partida
-There is nothing in it yet that can stay: buildings, scenery, signs or people	Ainda não há nada que possa ficar: construções, cenário, placas ou pessoas
 At most {#1} things in one place, this has {#2}	No máximo {#1} coisas em um lugar, este tem {#2}
 At most {#1} people in one place, this has {#2}	No máximo {#1} pessoas em um lugar, este tem {#2}
 It could not stay: {1}	Não pôde ficar: {1}
@@ -1484,6 +1483,11 @@ Your home.	Sua casa.
 It stays here for everyone, also while you are away.	Fica aqui para todos, mesmo quando você não está.
 Somebody's home.	A casa de alguém.
 The home of {1}.	A casa de {1}.
+There is nothing in it yet that can stay: buildings, scenery, signs, portals or people	Ainda não há nada que possa ficar: construções, cenário, placas, portais ou pessoas
+Place a second one: they lead to each other. Alone in a home, it leads to the hub.	Coloque um segundo: um leva ao outro. Sozinho em uma casa, leva ao ponto de encontro.
+Leads to {1}	Leva a {1}
+Nobody has a home on this part of the map yet.	Ninguém tem uma casa nesta parte do mapa ainda.
+There is no hub on this part of the map yet.	Ainda não há ponto de encontro nesta parte do mapa.
 Go back, under Right now, brings you here again.	Voltar, em Agora mesmo, traz você de volta para cá.
 change it or take it down	mudar ou remover
 hide it	ocultar
@@ -5467,7 +5471,6 @@ Shoving	Empurrão
 Everyone can throw whoever stands before them this far. It hurts nobody.	Todos podem arremessar quem está à frente até esta distância. Não machuca ninguém.
 Portal	Portal
 Portal {#1}	Portal {#1}
-Place a second one: they lead to each other.	Coloque um segundo: um leva ao outro.
 It is shut. Whoever comes out of it cannot go back.	Está fechado. Quem sai por ele não pode voltar.
 Whoever goes in here comes out there. That one can lead back, or somewhere else.	Quem entra aqui sai ali. Esse pode levar de volta, ou a outro lugar.
 From its middle to its rim. A truck needs 4 m.	Do centro até a borda. Uma caminhonete precisa de 4 m.
