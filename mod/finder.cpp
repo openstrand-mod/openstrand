@@ -34,20 +34,24 @@ void Finder::jobs(std::vector<jobclient::Listed> v){
 void Finder::show(const std::string& id){link_=id;}
 void Finder::asking(const std::vector<jobclient::Asking>& v,uint64_t now){
     for(auto i=wants_.begin();i!=wants_.end();){bool there=!i->second.team;for(auto& a:v)there|=(a.team!=0)==(i->second.team!=0)&&a.player==i->first;there|=!i->second.team&&now<i->second.at+5000;if(there)++i;else i=wants_.erase(i);}   // a run that is over, a wish that is no more (one just heard is not in the list yet)
-    for(auto& a:v){if(a.player==self_||a.ago<0||a.ago*1000>=int64_t(AskMs)||(a.team&&done_.count(a.team)))continue;
-        if(a.team){auto& w=wants_[a.player];const bool seen=w.digest==a.digest&&w.team==a.team;const uint64_t began=now-std::min(now,uint64_t(a.since)*1000);
+    for(auto& a:v){if(a.player==self_||a.ago<0||a.ago*1000>=int64_t(AskMs)||(a.team&&playedOut(a,now)))continue;
+        if(a.team){auto& w=wants_[a.player];const uint64_t began=now-std::min(now,uint64_t(a.since)*1000);const bool seen=w.digest==a.digest&&w.team==a.team&&began<=w.began+5000;   // or begun again since
             w={a.name,a.digest,a.mode,now,seen&&w.no,false,a.team,seen?std::min(w.began,began):began,a.players};continue;}
         auto& w=wants_[a.player];const uint64_t at=now-std::min(now,uint64_t(a.ago)*1000);
         if(w.digest!=a.digest)w={a.name,a.digest,a.mode,at,false,a.event};
         else{w.name=a.name;w.mode=a.mode;w.at=std::max(w.at,at);}}
 }
 // The server lists a run for a while after its last word: the match he has just played would be the first thing he is offered, as one under way.
+// The same player beginning the same job again has the same number, so it counts when it began: a new one is offered.
+bool Finder::playedOut(const jobclient::Asking& a,uint64_t now) const {
+    const auto i=done_.find(a.team);return i!=done_.end()&&now<=i->second+uint64_t(std::max<int64_t>(0,a.since))*1000;
+}
 void Finder::saw(const Run& r,uint64_t now){
     if(r.is!=Run::Is::Over){overAt_=0;return;}
     if(overAt_)return;
     overAt_=now;if(!r.team)return;
     if(done_.size()>=64)done_.clear();
-    done_.insert(r.team);for(auto i=wants_.begin();i!=wants_.end();)i=i->second.team==r.team?wants_.erase(i):std::next(i);
+    done_[r.team]=now;for(auto i=wants_.begin();i!=wants_.end();)i=i->second.team==r.team?wants_.erase(i):std::next(i);
 }
 bool Finder::heard(uint64_t player,uint32_t digest,uint64_t now){
     if(player==self_)return false;

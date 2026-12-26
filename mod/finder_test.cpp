@@ -101,7 +101,10 @@ int main(){
      auto tags=[&](uint64_t at){int k=0;for(auto& c:g.catalogue(o,2,at).cards)k+=c.tag=="Under way";return k;};
      g.open(n+200);CHECK(tags(n+200)==int(dropped));g.asking({u},n+5000);g.saw(o,n+5000);CHECK(tags(n+5000)==int(dropped));
      Run at;at.is=Run::Is::Ready;at.name="Hill";at.digest=5;g.close();g.saw(at,n+6000);const auto h=g.hint(at,n+6000);CHECK((h.text=="Hill is under way")==dropped);if(!dropped)CHECK(g.press(at,n+6000).line=="go"&&!g.takeJoin());
-     auto w=u;w.player=uint64_t(1)<<63|78;w.team=78;g.asking({u,w},n+7000);g.open(n+7000);o.is=Run::Is::None;CHECK(tags(n+7000)==1);}
+     auto w=u;w.player=uint64_t(1)<<63|78;w.team=78;g.asking({u,w},n+7000);g.open(n+7000);o.is=Run::Is::None;CHECK(tags(n+7000)==1);
+     // Begun again by the same player: the same number, and offered, to him who has played the one before as well.
+     if(!dropped){Finder h(7,"F11");h.jobs({job("aaaaaaaaaaa1","Hill","0000000500000000",{"race"},false,"message",0)});Run r;r.is=Run::Is::Running;r.digest=5;h.saw(r,n);r.is=Run::Is::Over;r.team=77;h.saw(r,n+100);
+      auto k=[&](uint64_t at){int c=0;for(auto& x:h.catalogue(o,2,at).cards)c+=x.tag=="Under way";return c;};h.open(n+20000);u.since=70;h.asking({u},n+20000);CHECK(k(n+20000)==0);u.since=9;h.asking({u},n+20000);CHECK(k(n+20000)==1);}}
     // The job he took from the list can be opened to change it, not while he is in it, and only where he can build.
     // What others build together now: a card under Right now, only where he can build.
     for(const bool can:{true,false}){Finder g(7,"F11");Run o;if(can)g.builder("F6");g.building({{"b7","Ridge run","Ann",2}});g.open(1000);const auto c=g.catalogue(o,2,1000);CHECK(c.cards.size()==size_t(can));if(can)CHECK(c.cards[0].name=="Build with Ann"&&c.cards[0].about.find("2 players build it")!=std::string::npos&&g.key(Key::Enter,o,1000).along=="b7"&&!g.shown());
