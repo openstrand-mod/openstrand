@@ -124,7 +124,7 @@ void Runtime::tickFinder(uint64_t now){
         if(now>finderJoinUntil)finderJoin.reset();
         else if(run.is==mod::finder::Run::Is::Ready){const auto no=jobGlue->join(finderJoin->first,finderJoin->second,now);note(("FINDER joins the run under way: "+(no.empty()?std::string("yes"):no)+"\n").c_str());finderJoin.reset();}}
     if(finder->takeGoWhenLoaded())finderGoUntil=now+20000;
-    if(finderGoUntil){using Is=mod::finder::Run::Is;if(now>finderGoUntil||run.is==Is::Ready)finderGoUntil=0;else if(run.is==Is::Loaded&&world){finderGoUntil=0;if(run.metres>mod::finder::GoMetres)finderGo(now);}}
+    if(finderGoUntil){using Is=mod::finder::Run::Is;if(now>finderGoUntil||run.is==Is::Ready)finderGoUntil=0;else if(run.is==Is::Loaded&&world){finderGoUntil=0;if(const auto* his=jobGlue->runner();his&&run.metres>double(his->job().start.radius))finderGo(now);}}   // however near: the others wait for him, or it begins by itself (live ps48: one 41 m away was left behind)
     if(jobWorker)if(const auto id=finder->peek(run,now);!id.empty())jobWorker->post({"peek:"+id,"GET",std::string(api::Job)+"?id="+id,""});
     // Its keys, as the job board takes them: the game does not hear them while it is open.
     const bool shown=finder->shown();

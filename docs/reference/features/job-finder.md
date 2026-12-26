@@ -12,7 +12,7 @@ always does the next thing; a line at the top of the screen says what:
 |---|---|
 | Nothing is loaded | Opens **Find something to play** |
 | Another player wants to play something | Joins them: the job is loaded and you are taken to its start |
-| A job is loaded and its start is more than 60 m away | Takes you there |
+| A job is loaded and its start is more than 60 m away | Takes you there. Whoever pressed **Play** on a job, joined somebody or signed up for an event is taken there from any distance |
 | You stand at the start | Starts it for everyone there |
 | A job is over | Opens **Right now**: **Play again** (the others are asked too), **I liked it** (once; its maker is told and it moves up the list), **Go back** |
 | A job runs | Opens the list; **Right now** has **Leave** |
