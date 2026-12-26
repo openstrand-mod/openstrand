@@ -356,7 +356,7 @@ public:
     // each as findQpidObjects answers it with its kind (`st`) and its comment (`cm`, whose `lp` is the sign's likes).
     Reply signs(const std::string& token,const std::string& since,int64_t now);
     Reply casesSay(const std::string& token,const std::string& body,int64_t now);
-    Reply casesRead(const std::string& token,const std::string& since,const std::string& area,const std::string& x,const std::string& z,const std::string& radius,int64_t now);
+    Reply casesRead(const std::string& token,const std::string& since,const std::string& area,const std::string& x,const std::string& z,const std::string& radius,const std::string& run,int64_t now);   // run: of a job, the one his game is in (0 none; empty: not said)
     // Cargo handed from one player to another (policy `cargo`; handover.h, README "Cargo handed over"): a game says one
     // step of a hand-over ({"op":"offer|accept|withdraw|released|cannot|received",...}) and reads its own and those it
     // may take. `relay`: the relay id the game says it has (under identity keys the server's own record of it counts).

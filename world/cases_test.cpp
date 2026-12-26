@@ -442,7 +442,13 @@ static void http(){
     auto take=parse("{\"op\":\"take\",\"from\":{\"where\":\"ground\",\"holder\":\"\"}}");take.set("id",id);CHECK(request("POST","cases",ta,take.dump()).status==403);
     w.noteTravel(1,1,{0,0,0},0,1000,1000);w.noteTravel(2,1,{2,0,0},0,1000,1000);CHECK(request("POST","cases",ta,take.dump()).status==200);
     CHECK(request("POST","cases",tb,take.dump()).status==409);auto read=request("GET","cases?since=0&area=1&x=0&z=0",ta);CHECK(read.status==200&&has(json::parse(read.body).get("cases"),id));
-    auto snap=w.snapshot();World back;back.restore(snap);CHECK(back.snapshot().get("cases").get("records").items().size()==1);
+    {   // Which run of a job a game is in goes with its read; with the last one out the run's crates are gone in the very answer.
+        auto crate=makeBody(60);crate.set("job",77);auto a=request("POST","cases",ta,crate.dump());CHECK(a.status==200);const auto of=json::parse(a.body).get("case").get("id").string();
+        const auto where=[&](const std::string& run,int64_t now){auto r=request("GET","cases?since=0&area=1&x=0&z=0"+run,tb,"",now);CHECK(r.status==200);const auto d=json::parse(r.body);for(auto& c:d.get("cases").items())if(c.get("id").string()==of)return c.get("where").string();return std::string();};
+        CHECK(where("&job=77",1000)=="ground"&&where("",1001)=="ground");CHECK(request("GET","cases?since=0&area=1&x=0&z=0&job=0",ta,"",1002).status==200&&where("&job=77",1003)=="ground");
+        CHECK(request("GET","cases?since=0&area=1&x=0&z=0&job=x",tb).status==400&&request("GET","cases?since=0&area=1&x=0&z=0&job=4294967296",tb).status==400);
+        CHECK(where("&job=0",1004)=="gone");}
+    auto snap=w.snapshot();World back;back.restore(snap);CHECK(back.snapshot().get("cases").get("records").items().size()==2);
     snap.erase("cases");auto p=snap.get("policy");p.erase("case_absent_seconds");snap.set("policy",p);back.restore(snap);CHECK(back.policy().caseAbsentSeconds==600&&back.snapshot().get("cases").get("records").items().empty());
     setPolicy(policy,"case_absent_seconds=12");w.setPolicy(policy);back.restore(w.snapshot());CHECK(back.policy().caseAbsentSeconds==12);
     bool invalid=false;try{setPolicy(policy,"case_absent_seconds=-1");}catch(const std::exception&){invalid=true;}CHECK(invalid);
@@ -777,4 +783,69 @@ static void muleGround(){
         }else CHECK(answer.status==403&&l.s.save().dump()==before);
     }
 }
-int main(){firstHello();joinerRule();joinerAside();joinerAsk();muleFix();mapCargo();muleRounds();muleGround();muleCustody();muleNoLongRange();mulePost();floodBounds();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();placedAgain();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}
+// A job's crates belong to a run: they are there for as long as anybody is in it, and go with the last one out, off a back too.
+static void jobCrates(){
+    auto body=[](int ref,int64_t run,const std::string& where="ground",double x=0){auto d=makeBody(ref,where,x);d.set("job",run);return d;};
+    auto id=[](const cases::Answer& a){CHECK(a.status==200);return a.body.get("case").get("id").string();};
+    {   Lab l;const auto own=l.make("ann",50);l.s.playing("bob",7,l.now);
+        auto a=l.say("ann",body(1,7));CHECK(a.body.get("case").get("job").integer()==7&&!l.s.find(own)->job);
+        const auto one=id(a),far=id(l.say("ann",body(2,7,"ground",900))),other=id(l.say("cee",body(3,8)));
+        CHECK(l.move("bob",one,"take").status==200);
+        l.s.playing("ann",0,l.now);                                  // who made them is out of it first (a race, say): they stay
+        CHECK(l.s.find(one)->where=="porter"&&l.s.find(far)->where=="ground");
+        l.s.playing("bob",7,l.now);CHECK(l.s.find(far)->where=="ground");
+        l.s.playing("bob",0,l.now);                                  // and the last one
+        CHECK(l.s.find(one)->where=="gone"&&l.s.find(one)->holder.empty()&&l.s.find(far)->where=="gone");
+        CHECK(l.s.find(own)->where=="ground"&&l.s.find(other)->where=="ground");   // no other run's, and nothing that is no job's
+        CHECK(has(l.feed("bob").get("cases"),one));}
+    // He who leaves with one on his back leaves it where he stood, for those who go on; so does one whose game is gone.
+    {   Lab l;l.s.playing("bob",7,l.now);l.s.playing("cee",7,l.now);const auto one=id(l.say("ann",body(1,7))),two=id(l.say("ann",body(2,7)));
+        CHECK(l.move("bob",one,"take").status==200&&l.move("cee",two,"take").status==200);
+        l.places["bob"].x=40;l.s.maintain(l.now,l.absent,l.lookup());l.s.playing("bob",9,l.now);
+        CHECK(l.s.find(one)->where=="ground"&&l.s.find(one)->holder.empty()&&l.s.find(one)->at.x==40&&l.s.find(two)->where=="porter");
+        const auto pass=[&](int64_t seconds,bool ann){l.now+=seconds;for(auto& w:l.places)w.second.seen=l.now;if(ann)l.s.playing("ann",7,l.now);l.s.maintain(l.now,l.absent,l.lookup());};
+        const auto has2=[&](const char* where,const char* who){return l.s.find(two)->where==where&&l.s.find(two)->holder==who;};
+        pass(cases::JobIdleSeconds-1,true);CHECK(has2("porter","cee"));pass(1,true);CHECK(has2("ground","")&&l.s.find(two)->at.x==6&&l.s.find(one)->where=="ground");
+        // He was only out of reach: his again when nobody took it meanwhile; else it is theirs, on their back or where they set it down.
+        l.s.playing("cee",7,l.now);CHECK(has2("porter","cee")&&!l.s.find(two)->dropped);
+        pass(cases::JobIdleSeconds,true);CHECK(has2("ground",""));CHECK(l.move("ann",two,"reserve").status==200);l.s.playing("cee",7,l.now);CHECK(has2("ground",""));CHECK(l.move("ann",two,"take").status==200);
+        pass(cases::JobIdleSeconds,true);l.s.playing("cee",7,l.now);CHECK(has2("porter","ann"));
+        auto put=l.step(two,"put");put.set("where","ground");put.set("x",2);put.set("y",0);put.set("z",0);put.set("area",1);CHECK(l.say("ann",put).status==200);
+        pass(cases::JobIdleSeconds,true);l.s.playing("cee",7,l.now);CHECK(has2("ground",""));
+        // All of them out of reach (the server's own connection, say): the run is not over by that for a good while.
+        CHECK(l.move("ann",two,"take").status==200);pass(cases::JobOverSeconds-1,false);CHECK(l.s.find(one)->where=="ground"&&l.s.find(two)->where!="gone");
+        pass(1,false);CHECK(l.s.find(one)->where=="gone"&&l.s.find(two)->where=="gone");}
+    // One who never comes back is out of it in the end, and the last one with him.
+    {   Lab l;l.s.playing("bob",7,l.now);const auto one=id(l.say("ann",body(1,7)));l.now+=300;l.s.playing("bob",7,l.now);l.now+=300;l.s.maintain(l.now,l.absent,l.lookup());
+        CHECK(l.s.find(one)->where=="ground");l.s.playing("bob",0,l.now);CHECK(l.s.find(one)->where=="gone");}
+    // A load: what he carries of his run is matched as ever. One who is in no run (his game started again), or in another, has none of its
+    // crates: what his save has on his back may be his own, and is never taken for one.
+    {   Lab l;l.s.playing("bob",7,l.now);const auto one=id(l.say("ann",body(1,7,"porter")));cases::Store kept;kept.load(l.s.save());
+        const auto hello=[&](cases::Store& s,int64_t run,const std::string& tag=""){auto d=parse("{\"op\":\"hello\",\"held\":[{\"hash\":123,\"life\":[1,2]}]}");
+            if(!tag.empty()){auto e=d.get("held").items()[0];e.set("tag",tag);auto held=Value::array();held.push(e);d.set("held",held);}
+            if(run>=0)d.set("job",run);
+            const auto a=s.say("ann",d,l.now,l.lookup(),l.absent);return a.status==200?a.body.get("answers").items()[0].get("do").string():std::to_string(a.status);};
+        CHECK(hello(l.s,7)=="keep"&&hello(l.s,-1)=="keep"&&hello(l.s,7,one)=="keep"&&l.s.find(one)->holder=="ann");
+        CHECK(hello(l.s,0)=="adopt"&&l.s.find(one)->where=="ground"&&hello(l.s,0,one)=="remove"&&hello(l.s,8)=="adopt"&&l.s.find(one)->where=="ground");
+        cases::Store again;again.load(kept.save());CHECK(hello(kept,7)=="keep"&&hello(again,-1)=="adopt"&&again.find(one)->where=="porter"&&hello(again,-1,one)=="remove");
+        CHECK(hello(again,0x100000000ll)=="400");}
+    // Saved with its run. A server that starts again waits for the games to name it, as one that never heard of anybody in it does.
+    {   Lab l;const auto one=id(l.say("ann",body(1,7))),two=id(l.say("cee",body(2,8)));l.now+=5000;
+        cases::Store back;back.load(l.s.save());CHECK(back.find(one)->job==7&&back.find(one)->where=="ground");
+        back.maintain(l.now,l.absent,l.lookup());CHECK(back.find(one)->where=="ground");
+        back.playing("bob",7,l.now+30);back.maintain(l.now+30,l.absent,l.lookup());const int64_t over=l.now+cases::JobOverSeconds;
+        back.maintain(over-1,l.absent,l.lookup());CHECK(back.find(two)->where=="ground");back.maintain(over,l.absent,l.lookup());CHECK(back.find(one)->where=="ground"&&back.find(two)->where=="gone");
+        back.maintain(over+29,l.absent,l.lookup());CHECK(back.find(one)->where=="ground");back.maintain(over+30,l.absent,l.lookup());CHECK(back.find(one)->where=="gone");}
+    // The one who made them names the run again after the server's restart: they are still that run's. Once he has left it they are not his next one's, over a restart too.
+    {   Lab l;l.s.playing("bob",7,l.now);const auto one=id(l.say("ann",body(1,7)));cases::Store back;back.load(l.s.save());back.playing("ann",7,l.now+5);CHECK(back.find(one)->where=="ground");
+        back.playing("bob",7,l.now+6);back.playing("ann",0,l.now+7);cases::Store more;more.load(back.save());more.playing("bob",7,l.now+8);CHECK(more.find(one)->where=="ground");more.playing("ann",7,l.now+9);CHECK(more.find(one)->where=="gone");}
+    // The same player starts the same job again: the same number, and the last run's crates are not this one's (a friend's game that never said it was out).
+    {   Lab l;l.s.playing("bob",7,l.now);const auto one=id(l.say("ann",body(1,7)));l.s.playing("ann",0,l.now);CHECK(l.s.find(one)->where=="ground");
+        const auto two=id(l.say("ann",body(2,7))),three=id(l.say("ann",body(3,7)));l.s.playing("ann",7,l.now);
+        CHECK(l.s.find(one)->where=="gone"&&l.s.find(two)->where=="ground"&&l.s.find(three)->where=="ground");
+        // Not heard of for a while and back in the same run: nothing is taken from it.
+        for(int i=0;i<3;++i){l.now+=30;l.s.playing("bob",7,l.now);l.s.maintain(l.now,l.absent,l.lookup());}
+        l.s.playing("ann",7,l.now);CHECK(l.s.find(two)->where=="ground"&&l.s.find(three)->where=="ground");}
+    {Lab l;for(int64_t run:{int64_t(0),int64_t(-1),int64_t(0x100000000ll)})CHECK(l.say("ann",body(1,run)).status==400);auto d=makeBody(1);d.set("job","7");CHECK(l.say("ann",d).status==400);}
+}
+int main(){jobCrates();firstHello();joinerRule();joinerAside();joinerAsk();muleFix();mapCargo();muleRounds();muleGround();muleCustody();muleNoLongRange();mulePost();floodBounds();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();placedAgain();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}

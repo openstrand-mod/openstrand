@@ -725,7 +725,8 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
   `400` malformed input, `403` wrong holder, lease or proximity, `404` unknown or pruned case, and `429` caps.
 - `make` takes `ref` (a nonnegative integer or a string of at most 64 bytes), `hash`, `item`, `life:[a,b]`,
   `where` (`ground` or `porter`), `x`, `y`, `z`, `area`, optional `yaw` (default 0), optional `mission`
-  (default 0), and optional `amount` (default 0 = the item's default). Amount must be finite and within `0..1000000`.
+  (default 0), optional `amount` (default 0 = the item's default) and optional `job` (1..4294967295: the run of a job whose
+  crate it is, [A job's crates](../design/case-ledger.md#a-jobs-crates)). Amount must be finite and within `0..1000000`.
   The server sets `owner` and a porter's `holder` to the caller's player account id.
   Repeating the same caller and `ref` returns that case's current state; after pruning it returns `404`.
   A story unit is made with a client-given `id` of the form `u<mission>.<unit>` (mission 1..4294967295 in decimal, unit
@@ -790,6 +791,7 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
   Optional `where` (default `porter`) and `carrier` describe vehicle/cart/shelf records too. Untagged storage
   matches the same place and carrier. A kept stored case retains its place and carrier.
   Adoption leaves the case private; it does not create a ledger entry. Hello refreshes the caller's presence.
+  Optional `job` is the run of a job the caller is in (0: none), as in a read; a crate of any other run is never matched.
   Joiner cargo ([feature](features/joiner-cargo.md)): the request may add `origin` (`host-save`), `generation` (1 to 64
   characters of `A-Za-z0-9._:-`), `prefer` (`host`, `order`, `merge`: the player's standing answer, used under the rule
   `ask`), `answer` (`host`, `order`, `merge` or `timeout`, answering an open question) and, per held item, `amount` and
@@ -800,16 +802,18 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
   the outcome once there is one. `{"op":"confirm","batch":"s1"}` says the game deleted that batch (restore needs it);
   `{"op":"restore"}` makes the caller's confirmed batches into `porter` cases with their condition and amount and answers
   `{"restored":N}`. Rules: `joiner_cargo`, `joiner_cargo_fallback`, `joiner_cargo_gear`, `joiner_cargo_timeout_seconds`.
-- `GET .../coop/cases?since=V&area=N&x=X&z=Z&r=R` returns `format:1`, `on:true`, numeric `version`, `full`,
+- `GET .../coop/cases?since=V&area=N&x=X&z=Z&r=R&job=N` returns `format:1`, `on:true`, numeric `version`, `full`,
   `more`, `wait_ms`, `cases`, `removed`, and `mules`. The complete MULE round metadata is included on every page:
   `[{"uuid":"...","round":1,"restock_in":7200}]`; the duration is remaining server seconds, independent of radius. Radius defaults to 1500 m and is capped at 3000 m. Selection uses area
   and horizontal distance, plus every `porter`, `vehicle`, `cart` or `shelf` case held by the caller anywhere. Omit `since` or use
   `0` for a full read. Each page contains at most 256 cases, in change order; continue with its `version` while
   `more` is true. A delta also removes cases that changed outside the reader's area/radius and pruned ids.
   Poll after `wait_ms`: 500 during the caller's lease or for 10 s after a give involving the caller, otherwise 3000.
+  Optional `job` (0..4294967295) is the run of a job the caller is in, 0 for none: a run's crates stay while anyone is in it,
+  and are `gone` with the last one out.
 
 Each case has `id` (`c` plus a base-36 counter, never reused), `hash`, `item`, `life:[a,b]`, `amount`, `owner`, `where`,
-`holder`, `carrier`, `x`, `y`, `z`, `yaw`, `area`, `mission`, `unit` (-1 unless a story unit), `flags`, `type`, `by`, `delivered` (0 unless a delivered story unit), `dropped`, `lease`, `until`, `made`, `changed`, and `stamp`.
+`holder`, `carrier`, `x`, `y`, `z`, `yaw`, `area`, `mission`, `unit` (-1 unless a story unit), `flags`, `type`, `by`, `delivered` (0 unless a delivered story unit), `dropped`, `lease`, `until`, `made`, `changed`, and `stamp`; a job's crate has `job` too.
 `holder` and `carrier` are empty when not applicable. Times are server seconds. States are `ground`, `porter`,
 `vehicle`, `cart`, `shelf`, `mule`, `post`, `delivered`, `lost`, and `gone`. Storage retains both holder and carrier.
 Caps are 200 live cases introduced by one account and 20000 live cases per world. Gifts do not reset the introducing

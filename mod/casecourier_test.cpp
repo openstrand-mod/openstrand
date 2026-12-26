@@ -75,13 +75,22 @@ static void farMoveReadsWhole(){
     CHECK(qs[2].rfind("?since=0&",0)==0&&qs[2].find("x=-1986")!=std::string::npos);
     CHECK(qs[3].rfind("?since=v1&",0)==0);
 }
+// Each read names the run of a job he is in, and a change is said at once: the server keeps the run's crates while anyone names it.
+static void runIsNamed(){
+    std::vector<std::string> qs;std::mutex m;const auto has=[&](size_t i,const char* what){std::lock_guard<std::mutex> g(m);const std::string w=what;return i<qs.size()&&qs[i].size()>=w.size()&&!qs[i].compare(qs[i].size()-w.size(),w.size(),w);};
+    Courier c([&](const std::string& q){std::lock_guard<std::mutex> g(m);qs.push_back(q);return Result{200,Feed3000};},[](const std::string&){return Result{200,"{}"};},[](const std::string&){});
+    c.place(226,0,0);CHECK(until([&]{return c.read()==1;},1000)&&has(0,"&job=0"));
+    c.inRun(4000000000u);CHECK(until([&]{return c.read()==2;},1000)&&has(1,"&job=4000000000"));
+    for(int i=0;i<20;++i){c.inRun(4000000000u);sleepMs(10);}CHECK(c.read()==2);                 // the same again: nothing to say
+    c.inRun(0);CHECK(until([&]{return c.read()==3;},1000)&&has(2,"&job=0"));
+}
 static void policyOff(){
     Courier c([](const std::string&){return Result{403,"{}"};},[](const std::string&){return Result{};},[](const std::string&){});
     c.place(1,0,0);std::vector<FeedRead> feeds;
     CHECK(until([&]{auto next=c.feeds();feeds.insert(feeds.end(),next.begin(),next.end());return !feeds.empty();},1000));
     CHECK(feeds.size()==1&&feeds[0].status==403&&feeds[0].feed.read&&!feeds[0].feed.on&&!feeds[0].feed.worldOn);
 }
-int main(){policyOff();
+int main(){policyOff();runIsNamed();
     pokeReadsAtOnce();pokesAreSpaced();neverBlocks();requestsFirst();farMoveReadsWhole();
     if(failures)return 1;
     std::puts("casecourier tests passed");return 0;

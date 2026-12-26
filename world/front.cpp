@@ -151,7 +151,7 @@ Reply Front::handle(const Request& r,int64_t now){
     if(path==api::Cases){
         auto token=r.headers.find("x-coop-token");const std::string t=token==r.headers.end()?std::string():token->second;
         if(r.method=="POST")return world_.casesSay(t,r.body,now);
-        if(r.method=="GET")return world_.casesRead(t,query(q,"since"),query(q,"area"),query(q,"x"),query(q,"z"),query(q,"r"),now);
+        if(r.method=="GET")return world_.casesRead(t,query(q,"since"),query(q,"area"),query(q,"x"),query(q,"z"),query(q,"r"),query(q,"job"),now);
         return notFound();}
     // Cargo handed from one player to another (world.h handoverSay, handoverRead): the same token.
     if(path==api::Handover){

@@ -921,7 +921,8 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             if((st==S::Held||st==S::Running||st==S::Suspended)&&any(r.job()))job=&r.job();
             run=jobGlue->serial();host=jobGlue->mayHost();alone=r.team()==0;}
         if(!job&&flyShowsAll()&&any(editor->draft())){job=&editor->draft();draft=host=alone=true;run=0;}   // looked at while it is built
-        if(job&&run!=jobCargoRun){if(jobCargoSet.idle()&&jobGearSet.idle())jobCargoRun=run;else job=nullptr;}   // the last run's goes first
+        if(job&&run!=jobCargoRun){if(jobCargoSet.idle()&&jobGearSet.idle()){jobCargoRun=run;jobCargoShared=false;}else job=nullptr;}   // the last run's goes first
+        if(job&&!draft&&host&&jobGlue->runner()->others())jobCargoShared=true;   // somebody plays along: the case ledger has them for everyone in this run (mod_runtime_cases.cpp)
         if(!job||draft)jobCargo.reset();
         if((!job&&jobCargoSet.idle()&&jobGearSet.idle())||(!inWorldNow()&&!flyEditing))return;
         const auto anchor=anchorNow();uint64_t manager=0;
@@ -961,6 +962,9 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(!job||draft)return;
         // In a convoy only what someone carries counts: a set-down piece would be counted by everyone who sees it.
         unsigned there=0,mine=0;for(auto& p:step.pieces){there+=p.there;mine+=p.carried;pieces.push_back({point(p.at),p.there&&(alone||p.carried),p.carried});}
+        // One that somebody else had in his hands is another record here once it is set down (the first one went with him): what he carries of that kind counts.
+        if(!alone){std::map<uint32_t,unsigned> have;for(auto& c:*carried)if(!jobCargoSet.has(c.index,c.hash,anchor.pose.position))++have[c.hash];
+            for(auto& w:wants)if(std::none_of(step.pieces.begin(),step.pieces.end(),[&](const mod::cargoset::Piece& p){return p.id==w.id;}))if(auto& n=have[w.hash]){--n;++mine;pieces.push_back({point(anchor.pose.position),true,true});}}
         const std::string line="JOBCARGO "+std::to_string(there)+" of "+std::to_string(wants.size())+" there, "+std::to_string(mine)+" carried\n";
         if(line!=jobCargoLine){jobCargoLine=line;note(line.c_str());}
         jobCargo=pieces;
