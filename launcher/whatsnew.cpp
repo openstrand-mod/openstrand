@@ -1,14 +1,14 @@
 #include "whatsnew.h"
 namespace launcher::whatsnew {
-const char* of(){return "0.10";}
+const char* of(){return "0.11";}
 const std::vector<Point>& points(){
     static const std::vector<Point> v{
-        {0xE8AB,"Portals","Place two rings: whoever goes into the one comes out of the other, as fast as they went in. A fall becomes a shot across the plain."},
-        {0xE71B,"Strands to swing on","Leap, press the jump key again in the air and hold it: a strand catches what hangs over your way, and you swing from one to the next."},
-        {0xE716,"Catch me, and hide and seek","Whoever starts it catches, the others run or hide. Every second in which you are free is a point."},
-        {0xE7AD,"Trains, ferries, a flying ship","Any piece of the scenery goes along a route you draw, and you ride on it. The freighter is 240 metres long, and you can walk about on deck."},
-        {0xE805,"A truck that needs company","Big Blue only rolls while one of you walks beside it, and never while an enemy does. Three camps lie on its way."},
-        {0xE768,"A ready job for each","F6 opens the Strandbox. Under Begin with there is a ready job for each of these: choose one and press Ctrl and Enter."}};
+        {0xE774,"Online with everything unlocked","Play online with a ready-made save: the whole map and all the gear. Your own story is put away meanwhile and comes back afterwards."},
+        {0xE80F,"A world that remembers you","Your porter level, your home and your crew stay on the server, whatever save you play. Build the home in the Strandbox (F6)."},
+        {0xE787,"World events","Every 20 minutes something big begins. Press F11 and sign up: you are taken there. The more of you, the more enemies come."},
+        {0xE7C1,"Choose a side","Bridges, the MULEs or The Drowned: each has three quests, one after another, and together you hold the land."},
+        {0xE890,"BTs hunt all of you","A BT is in the same place for everybody and goes for whoever it hears. And you see it when a friend is caught."},
+        {0xE716,"The same with your friends","Turn on More to play under Host a game: your own server then has the quests, the events and a place to meet, too."}};
     return v;}
 std::string series(const std::string& version){
     size_t at=!version.empty()&&version[0]=='v'?1:0;const size_t begin=at;int dots=0;

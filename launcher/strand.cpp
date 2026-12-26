@@ -255,6 +255,12 @@ bool takeJobToken(const Target& t,const Transport& send,std::string& token,std::
     }catch(const std::exception&){why="The server's job credential cannot be read.";return false;}
     return true;
 }
+bool openJobToken(Target& t,const Transport& send,const Policy& rules,std::string& token,std::string& why){
+#ifndef MUTANT_JOB_TOKEN_OPEN_HOST
+    if(rules.value("open_play")=="on"){t.playJobs=true;t.publishJobs=t.publishJobs||rules.value("jobs")=="everyone";}
+#endif
+    return takeJobToken(t,send,token,why);
+}
 static bool hostPassesAs(Target& t,const Transport& send,unsigned tries,Passes& out,bool& keyed,std::string& why,Policy* read,Fetch& how){
     out=Passes{};
     Policy p;Fetch f=Fetch::Unreachable;
@@ -386,8 +392,7 @@ Join join(const Target& given0,const Transport& send,const std::string& ini,cons
     }
     // On a server with something to play for everyone (open_play) the token comes without a setting. A refusal then costs the job finder, not the start.
     const bool asked=t.publishJobs||t.playJobs;
-    if(j.policy.value("open_play")=="on"){t.playJobs=true;t.publishJobs=t.publishJobs||j.policy.value("jobs")=="everyone";}
-    if(game&&!takeJobToken(t,send,j.passes.jobToken,why)){if(asked){j.message=why+" Your game was not started.";return j;}j.passes.jobToken.clear();}
+    if(game&&!openJobToken(t,send,j.policy,j.passes.jobToken,why)){if(asked){j.message=why+" Your game was not started.";return j;}j.passes.jobToken.clear();}
     j.start=true;j.message="Your choices for this server: "+choicesText(j.choices)+".";
     return j;
 }

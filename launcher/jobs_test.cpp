@@ -81,6 +81,11 @@ int main(){
         std::string token=credential,why;
         require_exit_msg(!st::takeJobToken(target,server.transport(),token,why)&&token.empty(),"malformed or read-only credentials are refused and cleared");
     }
+    {   // The rule open_play, turned on after the host's passes were taken: his own game gets a token too, and one that may publish where everyone may.
+        Server server;st::Target host;host.prefix="group";host.account="p77";std::string token,why;st::Policy rules;rules.settings={{"open_play","off","off",""},{"jobs","everyone","everyone",""}};
+        require_exit_msg(st::openJobToken(host,server.transport(),rules,token,why)&&token.empty(),"without the rule nothing is asked for");
+        rules.settings[0].value="on";require_exit_msg(st::openJobToken(host,server.transport(),rules,token,why)&&token==credential&&host.publishJobs,"with it the host has the jobs as well");
+    }
     for(bool unreachable:{false,true}){
         Server server;server.status=403;server.unreachable=unreachable;server.answer="{\"message\":\""+credential+"\"}";
         st::Target target;target.prefix="group";target.account="p77";target.publishJobs=true;

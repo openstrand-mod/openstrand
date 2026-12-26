@@ -516,6 +516,8 @@ void hostIdentity(Session& s){
     const bool serverHere=!options.prepareOnly||options.hostServer;   // this launcher started the group's server (launch_win.h)
     if(!strand::hostPassesOwn(t,strand::transport(t),serverHere?20:1,p,keyed,why,&rules,[&]{return serverHere&&replaceWorldServer(options,s);})){if(options.prepareOnly&&!options.hostServer&&!s.publishJobs)return;throw std::runtime_error(why);}
     shareStyle(s,rules);shareWorld(s,rules);
+    // The rule open_play may be on only since a moment ago: his own game gets the jobs like everybody's.
+    if(rules.value("open_play")=="on"){std::string token,none;if(strand::openJobToken(t,strand::transport(t),rules,token,none))p.jobToken=token;else diagnostic.Line("no jobs for the host's own game: "+none);}
     strand::usePolicy(s,rules);   // what his server's rules say: test mode, something to play
     if(keyed)strand::usePasses(s,p);
     strand::useJobToken(s,p);

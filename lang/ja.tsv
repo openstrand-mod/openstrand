@@ -5435,18 +5435,17 @@ What is new	新着情報
 What is new in OpenStrand {1}	OpenStrand {1}の新着情報
 OpenStrand {1} is here.	OpenStrand {1}が登場しました。
 Shows what this version brought.	このバージョンで追加されたものを表示します。
-A ready job for each	どれにも完成済みのジョブ
-Portals	ポータル
-Place two rings: whoever goes into the one comes out of the other, as fast as they went in. A fall becomes a shot across the plain.	リングを2つ置こう。片方に入ると、同じ速さでもう片方から出る。落下が平原を越える一発になる。
-Strands to swing on	ぶら下がって飛ぶストランド
-Leap, press the jump key again in the air and hold it: a strand catches what hangs over your way, and you swing from one to the next.	跳んで、空中でもう一度ジャンプキーを長押し。頭上のものにストランドが届き、次から次へと揺れて渡れる。
-Catch me, and hide and seek	鬼ごっことかくれんぼ
-Whoever starts it catches, the others run or hide. Every second in which you are free is a point.	始めた人が鬼で、ほかは逃げるか隠れる。逃げ切った1秒ごとに1ポイント。
-A truck that needs company	付き添いのいるトラック
-Big Blue only rolls while one of you walks beside it, and never while an enemy does. Three camps lie on its way.	Big Blueは仲間の誰かがそばを歩いている間だけ進み、敵がそばにいる間は進まない。道中に拠点が3つある。
-Trains, ferries, a flying ship	列車、フェリー、空の船
-Any piece of the scenery goes along a route you draw, and you ride on it. The freighter is 240 metres long, and you can walk about on deck.	どんな背景パーツも、描いたルートに沿って動き、上に乗れる。貨物船は全長240メートルで、甲板を歩き回れる。
-F6 opens the Strandbox. Under Begin with there is a ready job for each of these: choose one and press Ctrl and Enter.	F6でStrandboxを開きます。「はじめる」に、それぞれの完成済みジョブがあります。1つ選んでCtrlとEnterを押してください。
+Online with everything unlocked	オンラインで、すべて解放済み
+Play online with a ready-made save: the whole map and all the gear. Your own story is put away meanwhile and comes back afterwards.	用意されたセーブでオンラインへ。全マップと全装備が使えます。自分のストーリーはその間別に保管され、あとで元に戻ります。
+A world that remembers you	あなたを覚えている世界
+Your porter level, your home and your crew stay on the server, whatever save you play. Build the home in the Strandbox (F6).	ポーターレベル、ホーム、クルーは、どのセーブで遊んでもサーバーに残ります。ホームはStrandbox（F6）で建てます。
+World events	ワールドイベント
+Every 20 minutes something big begins. Press F11 and sign up: you are taken there. The more of you, the more enemies come.	20分ごとに大きなイベントが始まります。F11を押して参加登録すれば、その場所へ運ばれます。人数が多いほど敵も増えます。
+Bridges, the MULEs or The Drowned: each has three quests, one after another, and together you hold the land.	ブリッジズ、ミュール、溺れし者たち。それぞれに続きもののクエストが3つあり、仲間と土地を守ります。
+BTs hunt all of you	BTは全員を狙う
+A BT is in the same place for everybody and goes for whoever it hears. And you see it when a friend is caught.	BTは全員にとって同じ場所にいて、音を聞いた相手に向かいます。仲間が捕まる様子も見えます。
+The same with your friends	友だちとも同じように
+Turn on More to play under Host a game: your own server then has the quests, the events and a place to meet, too.	「ゲームをホスト」で「もっと遊ぶ」をオンにすると、自分のサーバーにもクエスト、イベント、集会所が用意されます。
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
 First steps	はじめの一歩

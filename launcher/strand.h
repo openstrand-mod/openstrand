@@ -70,6 +70,9 @@ struct Passes { std::string ticket,relayToken;uint64_t relayId=0;std::string not
 bool takePasses(const Target&,const Transport&,Passes&,std::string& why);
 bool takeNoticeToken(const Target&,const Transport&,std::string& token,std::string& why);
 bool takeJobToken(const Target&,const Transport&,std::string& token,std::string& why);
+// On a server with something to play for everyone (rule open_play) the token comes without a setting; for the host after his launcher has set
+// his server's rules, which it does with the passes already taken. False with none: the game starts without the job finder.
+bool openJobToken(Target&,const Transport&,const Policy& rules,std::string& token,std::string& why);
 void usePasses(Session&,const Passes&);   // the game's config then signs in with the ticket and says HELLO with the token
 void useNoticeToken(Session&,const Passes&);   // the game's config then reads its builds' states (any identity)
 void useJobToken(Session&,const Passes&);     // only an opted-in game receives a publishing credential

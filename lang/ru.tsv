@@ -1358,7 +1358,7 @@ New title: {1}	Новое звание: {1}
 New medal	Новая медаль
 Make it the hub	Сделать местом встреч
 Make it the hub now	Теперь сделать местом встреч
-The place where the people of your server meet: F11 offers the way there to everyone	Место, где встречаются люди твоего сервера: F11 предлагает всем путь туда
+The place where the people of your server meet: F11 offers the way there to everyone	Место, где встречаются люди вашего сервера: F11 предлагает всем путь туда
 In the place of "{1}", your hub until now	Вместо "{1}", прежнего места встреч
 Opens the list	Открывает список
 What there is to play here, on that page, once they were heard out; with answers, by the first of them.	Во что здесь можно играть, на этой странице, когда их выслушали; если есть ответы, то по первому.
@@ -1386,7 +1386,7 @@ My back hurts	Спина болит
 One more hill.	Ещё один холм.
 It is always one more hill.	Всегда ещё один холм.
 Somebody walked this way before me, and I walk where they walked.	Кто-то прошёл здесь до меня, и я иду по его следам.
-You carry all that by yourself?	И всё это ты несёшь в одиночку?
+You carry all that by yourself?	И всё это вы несёте в одиночку?
 I count my steps.	Я считаю шаги.
 I always lose count at the river.	И каждый раз сбиваюсь у реки.
 Somebody left a ladder where I needed one, and I never met them.	Кто-то оставил лестницу там, где она была мне нужна, а мы так и не встретились.
@@ -1405,19 +1405,19 @@ Still on your feet?	Ещё на ногах?
 A face, at last!	Наконец-то живая душа!
 What is going on around here?	Что здесь происходит?
 Take care	Береги себя
-Can I take something along for you?	Могу я что-нибудь захватить для тебя?
+Can I take something along for you?	Могу я что-нибудь захватить для вас?
 A parcel for {1}	Посылка для {1}
-{1} asked you to take it along.	{1} просит тебя захватить это с собой.
+{1} asked you to take it along.	{1} просит вас захватить это с собой.
 Not today, but thank you for asking.	Сегодня нет, но спасибо, что спросил.
-You have a job already. Finish it first.	У тебя уже есть задание. Сначала закончи его.
-You really brought it. I had stopped looking down the road.	Ты и правда это принёс. Я уже перестал смотреть на дорогу.
-It is not even scratched. Who are you?	Ни единой царапины. Кто ты?
+You have a job already. Finish it first.	У вас уже есть задание. Сначала закончите его.
+You really brought it. I had stopped looking down the road.	Вы и правда это принесли. Я уже перестал смотреть на дорогу.
+It is not even scratched. Who are you?	Ни единой царапины. Кто вы?
 I waited three days for this. It was worth every one of them.	Я ждал этого три дня. Каждый из них того стоил.
 All that way, for me? Sit down for a moment.	Весь этот путь ради меня? Присядь на минутку.
 Now I can finish what I began. Thank you.	Теперь я смогу закончить начатое. Спасибо.
 Tell them it arrived, if you see them again.	Передай, что всё дошло, если снова увидитесь.
 Mind the way back. It is longer than it looks.	Осторожнее на обратном пути. Он длиннее, чем кажется.
-If you ever need something, you know where I am.	Если что-то понадобится, ты знаешь, где меня найти.
+If you ever need something, you know where I am.	Если что-то понадобится, вы знаете, где меня найти.
 There are not many who still do this.	Немногие ещё этим занимаются.
 People on the way	Люди в пути
 So many people walk near each player, on paths that players walked before. They greet, talk and know what goes on.	Столько людей ходит рядом с каждым игроком по тропам, где раньше прошли игроки. Они здороваются, разговаривают и знают, что происходит.
@@ -1429,9 +1429,9 @@ Sit down with me	Присядь со мной
 I like to know who is around.	Люблю знать, кто рядом.
 Go and see them. Most of them like company.	Сходи к ним. Почти все рады гостям.
 Who is here?	Кто здесь?
-Have you seen their homes?	Ты видел их дома?
+Have you seen their homes?	Вы видели их дома?
 People have begun to build out there. For good.	Люди начали строить там. Насовсем.
-You could too.	Ты тоже можешь.
+You could too.	Вы тоже можете.
 Take me to one	Отведи меня к одному
 Another time	В другой раз
 Later	Позже
@@ -1449,54 +1449,54 @@ At most {#1} things in one place, this has {#2}	Не больше {#1} пред�
 At most {#1} people in one place, this has {#2}	Не больше {#1} человек в одном месте, здесь {#2}
 It could not stay: {1}	Не удалось оставить: {1}
 Too close to {1}: there have to be {#2} m between them	Слишком близко к {1}: между ними должно быть {#2} м
-You have a home already: change it, or take it down first	У тебя уже есть дом: измени его или сначала убери
+You have a home already: change it, or take it down first	У вас уже есть дом: измените его или сначала уберите
 Homes	Дома
 Let it stay here	Оставить здесь
 Let it stay	Оставить
 Put your home back	Вернуть дом на место
 Put their home back	Вернуть их дом на место
 My crew may build on it	Моя команда может его достраивать
-Everyone in it can change it and put it back into the world. Nobody but you takes it down, and you can always bring back what you had.	Все из команды могут менять его и возвращать в мир. Снести его можешь только ты, и своё ты всегда можешь вернуть.
+Everyone in it can change it and put it back into the world. Nobody but you takes it down, and you can always bring back what you had.	Все из команды могут менять его и возвращать в мир. Снести его можете только вы, и своё вы всегда можете вернуть.
 Let them	Разрешить
 Only I change it	Меняю только я
-Your crew cannot build on it any more. What they made of it stays.	Твоя команда больше не может его достраивать. То, что она сделала, останется.
+Your crew cannot build on it any more. What they made of it stays.	Ваша команда больше не может его достраивать. То, что она сделала, останется.
 Only me	Только я
 As I left it	Как было у меня
-{1} changed it last. This brings back what you put there yourself.	Последние изменения: {1}. Так вернётся то, что было поставлено тобой.
+{1} changed it last. This brings back what you put there yourself.	Последние изменения: {1}. Так вернётся то, что было поставлено вами.
 Bring it back	Вернуть
-You may build on it: you are in one crew.	Ты можешь его достраивать: вы в одной команде.
+You may build on it: you are in one crew.	Вы можете его достраивать: вы в одной команде.
 {1} changed it last.	Последние изменения: {1}.
-Your crew may build on it.	Твоя команда может его достраивать.
+Your crew may build on it.	Ваша команда может его достраивать.
 change it or hide it	изменить или скрыть
-Your crew may build on it now.	Теперь твоя команда может его достраивать.
-It stands there as you left it.	Он снова такой, каким был у тебя.
-Only you change it now.	Теперь его меняешь только ты.
+Your crew may build on it now.	Теперь ваша команда может его достраивать.
+It stands there as you left it.	Он снова такой, каким был у вас.
+Only you change it now.	Теперь его меняете только вы.
 The home of {1}: Save and share puts it into the world again	Дом игрока {1}: «Сохранить и поделиться» вернёт его в мир
-{1} changed it while you did. Open it again: yours is kept as a draft if you save it	{1} меняет его одновременно с тобой. Открой заново: твой вариант останется черновиком, если его сохранить
+{1} changed it while you did. Open it again: yours is kept as a draft if you save it	{1} меняет его одновременно с вами. Откройте заново: ваш вариант останется черновиком, если его сохранить
 Only who made it moves it that far	Так далеко его может перенести только тот, кто его построил
-You belong to no crew	Ты не состоишь в команде
+You belong to no crew	Вы не состоите в команде
 What you changed is seen by everyone from then on	С этого момента изменения видят все
-Your home, for everyone to see, also while you are away: buildings, scenery, signs and people	Твой дом виден всем, даже когда тебя нет: постройки, декорации, таблички и люди
-Your home, for everyone to see, also while you are away: buildings, scenery, signs and people. You name it first	Твой дом виден всем, даже когда тебя нет: постройки, декорации, таблички и люди. Сначала дай ему имя
-In the place of "{1}", your home until now	Вместо "{1}", твоего прежнего дома
+Your home, for everyone to see, also while you are away: buildings, scenery, signs and people	Ваш дом виден всем, даже когда вас нет: постройки, декорации, таблички и люди
+Your home, for everyone to see, also while you are away: buildings, scenery, signs and people. You name it first	Ваш дом виден всем, даже когда вас нет: постройки, декорации, таблички и люди. Сначала дайте ему имя
+In the place of "{1}", your home until now	Вместо "{1}", вашего прежнего дома
 Only on a server that keeps homes: the main server does	Только на сервере, который хранит дома: главный хранит
-You have {#1} homes already, the most here: change one, or take it down first	У тебя уже {#1} домов, больше здесь нельзя: измени один или сначала убери
+You have {#1} homes already, the most here: change one, or take it down first	У вас уже {#1} домов, больше здесь нельзя: измените один или сначала уберите
 Nothing in it can stay	Здесь нечего оставить
 It is gone for everyone.	Он исчезнет для всех.
-The draft you made it from is still on your PC, if you saved it.	Черновик останется на твоём ПК, если ты его сохранил.
+The draft you made it from is still on your PC, if you saved it.	Черновик останется на вашем ПК, если вы его сохранили.
 Fly over it and build on.	Лети над ним и строй дальше.
 Save and share has the card that puts it into the world again.	Карточка в «Сохранить и поделиться» вернёт его в мир.
 Take it down	Убрать
 Taking it down...	Убираем...
 Hide it	Скрыть
 Show it again	Показать снова
-It stands there again, in your game.	В твоей игре он снова на месте.
-It does not stand in your game any more.	В твоей игре его больше нет.
+It stands there again, in your game.	В вашей игре он снова на месте.
+It does not stand in your game any more.	В вашей игре его больше нет.
 Others still see it.	Другие его по-прежнему видят.
 Hidden	Скрыто
 Where the people of this server meet.	Здесь встречаются люди этого сервера.
-Your home.	Твой дом.
-It stays here for everyone, also while you are away.	Он стоит здесь для всех, даже когда тебя нет.
+Your home.	Ваш дом.
+It stays here for everyone, also while you are away.	Он стоит здесь для всех, даже когда вас нет.
 Somebody's home.	Чей-то дом.
 The home of {1}.	Дом игрока {1}.
 There is nothing in it yet that can stay: buildings, scenery, signs, portals or people	Пока нечего оставить: нужны постройки, декорации, таблички, порталы или люди
@@ -1504,15 +1504,15 @@ Place a second one: they lead to each other. Alone in a home, it leads to the hu
 Leads to {1}	Ведёт сюда: {1}
 Nobody has a home on this part of the map yet.	В этой части карты пока ни у кого нет дома.
 There is no hub on this part of the map yet.	В этой части карты пока нет места встреч.
-Go back, under Right now, brings you here again.	«Вернуться» в разделе «Прямо сейчас» вернёт тебя сюда.
+Go back, under Right now, brings you here again.	«Вернуться» в разделе «Прямо сейчас» вернёт вас сюда.
 change it or take it down	изменить или убрать
 hide it	скрыть
 Nobody has a home here yet.	Здесь пока ни у кого нет дома.
-Build one in the Strandbox: Save and share, Let it stay here.	Построй его в Strandbox: Сохранить и поделиться, Оставить здесь.
-{1} is not shown in your game any more.	В твоей игре больше не видно: {1}.
+Build one in the Strandbox: Save and share, Let it stay here.	Постройте его в Strandbox: Сохранить и поделиться, Оставить здесь.
+{1} is not shown in your game any more.	В вашей игре больше не видно: {1}.
 You see {1} again.	Снова видно: {1}.
 "{1}" stays here now, for everyone	"{1}" теперь стоит здесь для всех
-Your home: Save and share puts it into the world again	Твой дом: «Сохранить и поделиться» вернёт его в мир
+Your home: Save and share puts it into the world again	Ваш дом: «Сохранить и поделиться» вернёт его в мир
 It is gone.	Его больше нет.
 {#1} things only work in a job and stay out of it	Работают только в задании и не войдут: {#1}
 This server keeps no homes.	Этот сервер не хранит дома.
@@ -1535,24 +1535,24 @@ Medals	Медали
 World event for everyone	Мировое событие для всех
 {#1} signed up	Записалось: {#1}
 Nobody has signed up yet	Пока никто не записался
-You are signed up	Ты в списке
+You are signed up	Вы в списке
 Sign up	Записаться
 Do not come	Не приходить
-Press to sign up	Нажми, чтобы записаться
+Press to sign up	Нажмите, чтобы записаться
 The more of you come, the more there is to fight.	Чем больше вас придёт, тем больше врагов.
 Everyone plays for the side they are on.	Каждый играет за свою сторону.
-Shortly before it begins you are taken there.	Незадолго до начала тебя туда доставят.
-You are signed up and will be taken there	Ты в списке, тебя туда доставят
-You are not on the list any more.	Тебя больше нет в списке.
+Shortly before it begins you are taken there.	Незадолго до начала вас туда доставят.
+You are signed up and will be taken there	Вы в списке, вас туда доставят
+You are not on the list any more.	Вас больше нет в списке.
 {1} begins soon.	Скоро начнётся: {1}.
 in {#1} min	через {#1} мин
 in {#1}	через {#1}
 {1}: in {#2}	{1}: через {#2}
 All time	За всё время
 {#1} more points to level {#2}.	До уровня {#2} осталось очков: {#1}.
-Choose a side	Выбери сторону
+Choose a side	Выберите сторону
 Join them	Присоединиться
-Bridges, MULEs or The Drowned: what you do counts for them, and earns you a rank that others see on your name.	«Бриджес», МУЛы или Утонувшие: всё, что ты делаешь, идёт им в зачёт и приносит тебе звание, которое видно рядом с именем.
+Bridges, MULEs or The Drowned: what you do counts for them, and earns you a rank that others see on your name.	«Бриджес», МУЛы или Утонувшие: всё, что вы делаете, идёт им в зачёт и приносит вам звание, которое видно рядом с именем.
 Have a look	Посмотреть
 Bridges	«Бриджес»
 MULEs	МУЛы
@@ -1564,19 +1564,19 @@ Their own work: Deliveries, races, escorts and standing up to MULEs.	Их соб
 Their own work: Matches against others, raids and stolen cargo.	Их собственное дело: матчи против других, налёты и краденый груз.
 Their own work: BTs, nights and everything that comes out of the tar.	Их собственное дело: Твари, ночи и всё, что выходит из смолы.
 {#1} points this week	Очков за неделю: {#1}
-You: {1}	Ты: {1}
+You: {1}	Вы: {1}
 {#1} more points to {1}	До звания «{1}» осталось очков: {#1}
 The highest rank there is	Выше звания нет
-Your side	Твоя сторона
+Your side	Ваша сторона
 Change sides	Сменить сторону
 leave this side	покинуть эту сторону
 Leave this side	Покинуть эту сторону
-What you did for them stays yours.	Всё, что ты для них сделал(а), остаётся при тебе.
+What you did for them stays yours.	Всё, что вы для них сделали, остаётся при вас.
 You can come back, or join another one.	Можно вернуться или примкнуть к другой.
 Leaving that side...	Покидаем эту сторону...
-You play for nobody now.	Теперь ты сам(а) по себе.
+You play for nobody now.	Теперь вы сами по себе.
 Joining: {1}	Примыкаем: {1}
-What you do from now on counts for them.	Всё, что ты делаешь теперь, идёт им в зачёт.
+What you do from now on counts for them.	Всё, что вы делаете теперь, идёт им в зачёт.
 You can change sides in {#1} hours.	Сменить сторону можно через {#1} ч.
 You can change sides in {#1} hour.	Сменить сторону можно через {#1} ч.
 You can change sides in {#1} days.	Сменить сторону можно через {#1} дн.
@@ -1594,19 +1594,19 @@ The server did not take this result: {1}	Сервер не принял этот
 The server could not keep this result	Сервер не смог сохранить этот результат
 Crews	Команды
 Begin a crew	Создать команду
-A crew stays together on this server for good: a name, a mark before each of your names, and what you do counts for all of you.	Команда остаётся вместе на этом сервере навсегда: название, метка перед именем каждого, а всё, что ты делаешь, идёт в общий зачёт.
+A crew stays together on this server for good: a name, a mark before each of your names, and what you do counts for all of you.	Команда остаётся вместе на этом сервере навсегда: название, метка перед именем каждого, а всё, что вы делаете, идёт в общий зачёт.
 Whoever is here can be asked along.	Позвать можно любого, кто сейчас здесь.
 Name it	Назвать
 A crew of your own	Своя команда
-Type its name	Введи название
-Type its name: 3 letters at least.	Введи название: не меньше 3 букв.
-Or take one of these.	Или возьми одно из этих.
+Type its name	Введите название
+Type its name: 3 letters at least.	Введите название: не меньше 3 букв.
+Or take one of these.	Или возьмите одно из этих.
 3 to 24 letters.	От 3 до 24 букв.
-With a controller, take one of the names beside this.	С геймпадом возьми одно из названий рядом.
+With a controller, take one of the names beside this.	С геймпадом возьмите одно из названий рядом.
 This is what others will see.	Это увидят остальные.
 A name nobody has to type.	Название, которое не нужно набирать.
 Begin with it	Создать с ним
-Wants to join your crew.	Хочет в твою команду.
+Wants to join your crew.	Хочет в вашу команду.
 Asks	Просится
 Take them in	Принять
 refuse	отказать
@@ -1616,16 +1616,16 @@ Leads it	Ведёт её
 Is on this server right now.	Сейчас на этом сервере.
 Is not here right now.	Сейчас не здесь.
 {1} is not here right now.	{1}: сейчас не здесь.
-Of your crew	Из твоей команды
+Of your crew	Из вашей команды
 {#1} points for it this week	Очков для неё за неделю: {#1}
 {#1} point for it this week	Очков для неё за неделю: {#1}
 Not here	Не здесь
 send them away	исключить
-Your crew	Твоя команда
-Asks you	Зовёт тебя
+Your crew	Ваша команда
+Asks you	Зовёт вас
 Asked	Запрос отправлен
-{1} asks you along.	{1} зовёт тебя с собой.
-You lead it.	Ты ведёшь её.
+{1} asks you along.	{1} зовёт вас с собой.
+You lead it.	Вы ведёте её.
 Under Who is here you ask others along.	Позвать других можно в разделе «Кто здесь».
 Anybody may join.	Вступить может любой.
 Whoever wants to join has to ask.	Чтобы вступить, нужно попроситься.
@@ -1639,22 +1639,22 @@ leave it	покинуть
 no thanks, or report its name	отказаться или пожаловаться на название
 report its name	пожаловаться на название
 Leave this crew	Покинуть эту команду
-You are the last one: it is gone then.	Кроме тебя, никого нет: команда исчезнет.
+You are the last one: it is gone then.	Кроме вас, никого нет: команда исчезнет.
 Whoever has been in it longest leads it then.	Тогда её поведёт тот, кто в ней дольше всех.
 You can join again, or begin one of your own.	Можно вернуться или создать свою.
 Let anybody join	Пускать всех
-Whoever wants to come is in your crew at once.	Все желающие попадают в твою команду сразу.
+Whoever wants to come is in your crew at once.	Все желающие попадают в вашу команду сразу.
 Let them ask first	Пусть сначала просятся
-Whoever wants to come waits for your answer.	Желающие ждут твоего ответа.
+Whoever wants to come waits for your answer.	Желающие ждут вашего ответа.
 Those one of you asks along come in at once.	Те, кого позвал кто-то из вас, вступают сразу.
 Close it	Закрыть
 No thanks	Нет, спасибо
 The card goes away.	Карточка исчезнет.
 Send them away	Исключить
-They are not in your crew any more.	Больше не в твоей команде.
+They are not in your crew any more.	Больше не в вашей команде.
 Send away	Исключить
 Ask them into your crew	Позвать в свою команду
-They see a card with the name of your crew, and join with one press.	Появится карточка с названием твоей команды: вступить можно одним нажатием.
+They see a card with the name of your crew, and join with one press.	Появится карточка с названием вашей команды: вступить можно одним нажатием.
 Ask them	Позвать
 Report its name	Пожаловаться на название
 Its name does not belong here.	Такому названию здесь не место.
@@ -1662,37 +1662,37 @@ Crew: {1}	Команда: {1}
 ask into your crew, silence or report	позвать в команду, заглушить или пожаловаться
 This server keeps no crews.	На этом сервере нет команд.
 No crews yet	Команд пока нет
-You belong to no crew now.	Теперь ты не состоишь в команде.
-Anybody may join your crew now.	Теперь в твою команду может вступить любой.
+You belong to no crew now.	Теперь вы не состоите в команде.
+Anybody may join your crew now.	Теперь в вашу команду может вступить любой.
 Whoever wants to join has to ask now.	Теперь, чтобы вступить, нужно попроситься.
 They are told nothing.	Им об этом не сообщат.
-{1} is not in your crew any more.	{1}: больше не в твоей команде.
+{1} is not in your crew any more.	{1}: больше не в вашей команде.
 {1} is asked into your crew.	{1}: приглашение в команду отправлено.
-{1} is in your crew now.	{1} теперь в твоей команде.
-Your crew: {1}.	Твоя команда: {1}.
-Its mark is on your name for everyone.	Её метку у твоего имени видят все.
-You are in a crew already.	Ты уже в команде.
+{1} is in your crew now.	{1} теперь в вашей команде.
+Your crew: {1}.	Ваша команда: {1}.
+Its mark is on your name for everyone.	Её метку у вашего имени видят все.
+You are in a crew already.	Вы уже в команде.
 Leave it first.	Сначала покинь её.
 They have not answered yet.	Они ещё не ответили.
-You belong to {1} now.	Теперь ты в команде «{1}».
+You belong to {1} now.	Теперь вы в команде «{1}».
 You asked.	Запрос отправлен.
 Whoever leads {1} answers when they are here.	Ответ даст тот, кто ведёт «{1}», когда появится здесь.
-{1} asks you into the crew {2}.	{1} зовёт тебя в команду «{2}».
-{1} wants to join your crew.	{1} хочет в твою команду.
+{1} asks you into the crew {2}.	{1} зовёт вас в команду «{2}».
+{1} wants to join your crew.	{1} хочет в вашу команду.
 The answer is in the list	Ответить можно в списке
 The name of a crew has 3 to 24 characters.	В названии команды от 3 до 24 символов.
 There is a crew of that name already.	Команда с таким названием уже есть.
 This server has no room for another crew.	На этом сервере больше нет места для команд.
 That crew is no more.	Этой команды больше нет.
 Too many are waiting for their answer already.	Ответа уже ждёт слишком много людей.
-You are in no crew.	Ты не состоишь в команде.
-They are in your crew already.	Уже в твоей команде.
+You are in no crew.	Вы не состоите в команде.
+They are in your crew already.	Уже в вашей команде.
 Only who leads the crew can do that.	Это может только тот, кто ведёт команду.
 They are in another crew now.	Уже в другой команде.
 They do not ask any more.	Запроса больше нет.
-They are not in your crew.	Не в твоей команде.
+They are not in your crew.	Не в вашей команде.
 One new crew a minute.	Не больше одной новой команды в минуту.
-Try again shortly	Попробуй чуть позже
+Try again shortly	Попробуйте чуть позже
 Still on your own?	Всё ещё без компании?
 Nobody gets far alone out there.	В одиночку там далеко не уйти.
 The crews take people in.	Команды берут людей.
@@ -1746,7 +1746,7 @@ Everyone, or only those who play for one side: Bridges, MULEs or The Drowned.	Д
 Only they can start it.	Начать могут только они.
 Others can come along with them.	Остальные могут пойти вместе с ними.
 Another job	Другое задание
-One of the jobs you published here.	Одно из твоих заданий, опубликованных здесь.
+One of the jobs you published here.	Одно из ваших заданий, опубликованных здесь.
 This one opens for whoever finished it: that is how a quest line is made.	Это откроется тем, кто его прошёл: так создаётся цепочка заданий.
 It opens for whoever finished that one, and is offered to them next.	Откроется тем, кто прошёл то задание, и будет предложено следующим.
 Newcomer	Новичок
@@ -2400,7 +2400,7 @@ Hologram of a safe house	Голограмма базы
 A house of blue light, as the printer sees it. Or the house itself, that nobody runs into.	Дом из синего света, каким его видит принтер. Или сам дом, сквозь который можно пройти.
 Sign	Надпись
 Words that stand in the world: a name over a gate, the way at a fork, the rules where it begins.	Слова, которые стоят в мире: название над воротами, путь на развилке, правила на старте.
-Write on me	Напиши на мне
+Write on me	Напишите на мне
 Letters of light	Буквы из света
 They float there by themselves.	Просто парят в воздухе.
 A board	Табличка
@@ -2430,8 +2430,8 @@ KEEP OUT	ВХОД ВОСПРЕЩЁН
 Climb in|and take aim	Забирайся|и целься
 Look up! Climb in|and land on deck	Смотри вверх! Забирайся|и приземлись на палубу
 Get up here	Забирайся сюда
-Leap, press again|and hold on	Прыгни, нажми ещё раз|и держись
-Walk beside it	Иди рядом
+Leap, press again|and hold on	Прыгните, нажмите ещё раз|и держитесь
+Walk beside it	Идите рядом
 Stay in the light	Держись света
 at most 100 signs	не больше 100 надписей
 What the sign says	Что написано на табличке
@@ -2607,45 +2607,45 @@ No invite yet? Your friend gets one when they choose Host a game.	Приглаш
 You opened a link to a job. Your game starts on the main server, and the job is waiting for you there.	Вы открыли ссылку на задание. Игра запустится на главном сервере, и задание уже ждёт вас там.
 Looking at the main server...	Ищем главный сервер...
 You have no co-op save yet, so the game would start a new story, and jobs are out in the open world. Copy a save you have first: Saves, Copy my saves into co-op.	У вас ещё нет кооперативного сохранения, поэтому игра начнёт новую историю, а задания находятся в открытом мире. Сначала скопируйте имеющееся сохранение: «Сохранения», «Скопировать мои сохранения в кооператив».
-A world you share with everyone here. In the game, F11 always finds something to do: matches, deliveries and fights that other players made, and who is around.	Мир, который ты делишь со всеми здесь. В игре F11 всегда найдёт занятие: матчи, доставки и бои, созданные другими, и покажет, кто рядом.
-Which save do you play with?	С каким сохранением ты играешь?
+A world you share with everyone here. In the game, F11 always finds something to do: matches, deliveries and fights that other players made, and who is around.	Мир, который вы делите со всеми здесь. В игре F11 всегда найдёт занятие: матчи, доставки и бои, созданные другими, и покажет, кто рядом.
+Which save do you play with?	С каким сохранением вы играете?
 Ready-made: everything unlocked	Готовое: всё открыто
 My own save	Моё сохранение
 The whole map and all the gear from the first minute. It gives away how the story ends.	Вся карта и всё снаряжение с первой минуты. Раскрывает, чем кончается история.
-Your points, your jobs and what you build for others are kept by the server. Your place and your gear stay in the save you choose, and your ordinary save is never changed.	Твои очки, задания и всё, что ты строишь для других, хранит сервер. Место и снаряжение остаются в выбранном сохранении, а обычное сохранение никогда не меняется.
-What are you here for?	Зачем ты здесь?
+Your points, your jobs and what you build for others are kept by the server. Your place and your gear stay in the save you choose, and your ordinary save is never changed.	Ваши очки, задания и всё, что вы строите для других, хранит сервер. Место и снаряжение остаются в выбранном сохранении, а обычное сохранение никогда не меняется.
+What are you here for?	Зачем вы здесь?
 Jobs and matches	Задания и матчи
 Deliver in peace	Спокойно доставлять
 Meet people	Встретить людей
-F11 shows what is being played now, and you are asked along when somebody starts something.	F11 показывает, во что играют сейчас, и тебя зовут, когда кто-то что-то начинает.
-Others are around and their roads and ladders help you. F11 opens on deliveries, and nobody asks you along.	Рядом другие, их дороги и лестницы тебе помогают. F11 открывается на доставках, и никто тебя не зовёт.
-F11 opens on who is here. Go to them, talk, ride along, play a part in a job somebody made.	F11 открывается на тех, кто здесь. Иди к ним, говори, езжай вместе, сыграй роль в чьём-то задании.
-F6 flies you over the world: place anything, try it, and everyone here can play it.	F6 поднимает тебя над миром: ставь что угодно, пробуй, и все здесь смогут в это сыграть.
-{1}. You go on where you left it.	{1}. Ты продолжишь с того же места.
-A copy of your ordinary save: your progress and your gear. Your ordinary save is not changed.	Копия обычного сохранения: твой прогресс и снаряжение. Обычное сохранение не меняется.
+F11 shows what is being played now, and you are asked along when somebody starts something.	F11 показывает, во что играют сейчас, и вас зовут, когда кто-то что-то начинает.
+Others are around and their roads and ladders help you. F11 opens on deliveries, and nobody asks you along.	Рядом другие, их дороги и лестницы вам помогают. F11 открывается на доставках, и никто вас не зовёт.
+F11 opens on who is here. Go to them, talk, ride along, play a part in a job somebody made.	F11 открывается на тех, кто здесь. Идите к ним, говорите, езжайте вместе, сыграйте роль в чьём-то задании.
+F6 flies you over the world: place anything, try it, and everyone here can play it.	F6 поднимает вас над миром: ставьте что угодно, пробуйте, и все здесь смогут в это сыграть.
+{1}. You go on where you left it.	{1}. Вы продолжите с того же места.
+A copy of your ordinary save: your progress and your gear. Your ordinary save is not changed.	Копия обычного сохранения: ваш прогресс и снаряжение. Обычное сохранение не меняется.
 You have no save on this PC yet, so the game starts a new story.	На этом ПК ещё нет сохранения, поэтому игра начнёт новую историю.
 Getting the ready-made save	Загрузка готового сохранения
 Getting the ready-made save (2 MB). This happens only once.	Загружается готовое сохранение (2 МБ). Это бывает только один раз.
 No save yet	Сохранения ещё нет
-You have no save on this PC yet, so the game starts a new story. The first hours of it are played inside, alone, before you reach the others.	На этом ПК ещё нет сохранения, поэтому игра начнёт новую историю. Первые часы проходят в одиночку, пока ты не доберёшься до остальных.
+You have no save on this PC yet, so the game starts a new story. The first hours of it are played inside, alone, before you reach the others.	На этом ПК ещё нет сохранения, поэтому игра начнёт новую историю. Первые часы проходят в одиночку, пока вы не доберётесь до остальных.
 Start a new story? With No you can choose the ready-made save instead.	Начать новую историю? Если выбрать «Нет», можно взять готовое сохранение.
-Not started: you cancelled before the save was there.	Не запущено: ты отменил загрузку сохранения.
-You play the ready-made save. Your own story is active again when you stop.	Ты играешь с готовым сохранением. Когда закончишь, снова будет активна твоя история.
-Not started. Choose the ready-made save to be in the open world at once.	Не запущено. Выбери готовое сохранение, чтобы сразу оказаться в открытом мире.
-You play a copy of your ordinary save. The ordinary one is not changed.	Ты играешь с копией обычного сохранения. Само оно не меняется.
-The ready-made save could not be downloaded: no connection to github.com. Try again, or choose your own save.	Не удалось загрузить готовое сохранение: нет связи с github.com. Попробуй ещё раз или выбери своё сохранение.
-The ready-made save could not be downloaded (github.com answered {1}). Try again later, or choose your own save.	Не удалось загрузить готовое сохранение (github.com ответил {1}). Попробуй позже или выбери своё сохранение.
-The ready-made save arrived damaged and was not used. Try again.	Готовое сохранение пришло повреждённым и не использовано. Попробуй ещё раз.
-Your own story could not be put back in place of the ready-made save, so nothing was started. Another program may be holding a save file: wait a moment and try again.	Не удалось вернуть твою собственную историю на место готового сохранения, поэтому ничего не запущено. Возможно, файл сохранения занят другой программой: подожди немного и попробуй ещё раз.
+Not started: you cancelled before the save was there.	Не запущено: вы отменили загрузку сохранения.
+You play the ready-made save. Your own story is active again when you stop.	Вы играете с готовым сохранением. Когда закончите, снова будет активна ваша история.
+Not started. Choose the ready-made save to be in the open world at once.	Не запущено. Выберите готовое сохранение, чтобы сразу оказаться в открытом мире.
+You play a copy of your ordinary save. The ordinary one is not changed.	Вы играете с копией обычного сохранения. Само оно не меняется.
+The ready-made save could not be downloaded: no connection to github.com. Try again, or choose your own save.	Не удалось загрузить готовое сохранение: нет связи с github.com. Попробуйте ещё раз или выберите своё сохранение.
+The ready-made save could not be downloaded (github.com answered {1}). Try again later, or choose your own save.	Не удалось загрузить готовое сохранение (github.com ответил {1}). Попробуйте позже или выберите своё сохранение.
+The ready-made save arrived damaged and was not used. Try again.	Готовое сохранение пришло повреждённым и не использовано. Попробуйте ещё раз.
+Your own story could not be put back in place of the ready-made save, so nothing was started. Another program may be holding a save file: wait a moment and try again.	Не удалось вернуть вашу собственную историю на место готового сохранения, поэтому ничего не запущено. Возможно, файл сохранения занят другой программой: подождите немного и попробуйте ещё раз.
 Online: everything unlocked	Онлайн: всё открыто
 Find a delivery	Найди доставку
 See who is here	Посмотри, кто здесь
-Online you play a finished save: the whole map is open and you have all the gear. It gives away how the story ends. It is fetched once (2 MB) and kept apart from your own story, which is active again when you stop.	Онлайн ты играешь с пройденным сохранением: открыта вся карта и есть всё снаряжение. Оно раскрывает, чем кончается история. Загружается один раз (2 МБ) и хранится отдельно от твоей истории, которая снова активна, когда ты закончишь.
-Online you go on with your own co-op story. Without one your ordinary save is copied first; the ordinary one is not changed.	Онлайн ты продолжаешь свою совместную историю. Если её нет, сначала копируется обычное сохранение; само оно не меняется.
-F11 opens on what is being played now, else on everything there is. You are asked along when somebody starts something.	F11 открывается на том, во что играют сейчас, а если не играют, на всём, что есть. Тебя зовут, когда кто-то что-то начинает.
-F11 opens on the deliveries. Nobody asks you along; what others want to play still stands under Right now.	F11 открывается на доставках. Никто тебя не зовёт; то, во что хотят играть другие, по-прежнему есть в разделе «Прямо сейчас».
-F11 opens on who is here, and takes you to them.	F11 открывается на тех, кто здесь, и приводит тебя к ним.
-The first thing the game shows you is the key that opens Strandbox, where you build jobs of your own.	Первым делом игра покажет клавишу, открывающую Strandbox, где ты создаёшь свои задания.
+Online you play a finished save: the whole map is open and you have all the gear. It gives away how the story ends. It is fetched once (2 MB) and kept apart from your own story, which is active again when you stop.	Онлайн вы играете с пройденным сохранением: открыта вся карта и есть всё снаряжение. Оно раскрывает, чем кончается история. Загружается один раз (2 МБ) и хранится отдельно от вашей истории, которая снова активна, когда вы закончите.
+Online you go on with your own co-op story. Without one your ordinary save is copied first; the ordinary one is not changed.	Онлайн вы продолжаете свою совместную историю. Если её нет, сначала копируется обычное сохранение; само оно не меняется.
+F11 opens on what is being played now, else on everything there is. You are asked along when somebody starts something.	F11 открывается на том, во что играют сейчас, а если не играют, на всём, что есть. Вас зовут, когда кто-то что-то начинает.
+F11 opens on the deliveries. Nobody asks you along; what others want to play still stands under Right now.	F11 открывается на доставках. Никто вас не зовёт; то, во что хотят играть другие, по-прежнему есть в разделе «Прямо сейчас».
+F11 opens on who is here, and takes you to them.	F11 открывается на тех, кто здесь, и приводит вас к ним.
+The first thing the game shows you is the key that opens Strandbox, where you build jobs of your own.	Первым делом игра покажет клавишу, открывающую Strandbox, где вы создаёте свои задания.
 
 # ==== Launcher: voice (buttons on the playing page)
 Unmute	Включить микрофон
@@ -5432,18 +5432,17 @@ What is new	Что нового
 What is new in OpenStrand {1}	Что нового в OpenStrand {1}
 OpenStrand {1} is here.	OpenStrand {1} уже здесь.
 Shows what this version brought.	Показывает, что принесла эта версия.
-A ready job for each	Для всего есть готовое задание
-Portals	Порталы
-Place two rings: whoever goes into the one comes out of the other, as fast as they went in. A fall becomes a shot across the plain.	Поставьте два кольца: кто входит в одно, с той же скоростью выходит из другого. Падение превращается в выстрел через равнину.
-Strands to swing on	Нити, на которых качаются
-Leap, press the jump key again in the air and hold it: a strand catches what hangs over your way, and you swing from one to the next.	Прыгните, в воздухе ещё раз нажмите прыжок и удерживайте: нить зацепится за то, что висит над дорогой, и вы полетите от одного к другому.
-Catch me, and hide and seek	Догонялки и прятки
-Whoever starts it catches, the others run or hide. Every second in which you are free is a point.	Кто начинает, тот ловит, остальные бегут или прячутся. Каждая секунда на свободе — очко.
-A truck that needs company	Грузовик, которому нужна компания
-Big Blue only rolls while one of you walks beside it, and never while an enemy does. Three camps lie on its way.	Big Blue едет, только пока кто-то из вас идёт рядом, и стоит, пока рядом враг. На его пути три лагеря.
-Trains, ferries, a flying ship	Поезда, паромы и корабль в небе
-Any piece of the scenery goes along a route you draw, and you ride on it. The freighter is 240 metres long, and you can walk about on deck.	Любой элемент декора едет по нарисованному вами маршруту, а вы — на нём. Длина грузовоза 240 метров, по палубе можно ходить.
-F6 opens the Strandbox. Under Begin with there is a ready job for each of these: choose one and press Ctrl and Enter.	F6 открывает Strandbox. В разделе «Начать с» для всего этого есть готовые задания: выберите одно и нажмите Ctrl и Enter.
+Online with everything unlocked	Онлайн, и всё открыто
+Play online with a ready-made save: the whole map and all the gear. Your own story is put away meanwhile and comes back afterwards.	Играйте онлайн с готовым сохранением: вся карта и всё снаряжение. Ваша история на это время откладывается, а потом возвращается.
+A world that remembers you	Мир, который вас помнит
+Your porter level, your home and your crew stay on the server, whatever save you play. Build the home in the Strandbox (F6).	Уровень курьера, дом и команда остаются на сервере с любым сохранением. Дом строится в Strandbox (F6).
+World events	Мировые события
+Every 20 minutes something big begins. Press F11 and sign up: you are taken there. The more of you, the more enemies come.	Каждые 20 минут начинается что-то большое. Нажмите F11 и запишитесь: вас туда доставят. Чем вас больше, тем больше врагов.
+Bridges, the MULEs or The Drowned: each has three quests, one after another, and together you hold the land.	«Бриджес», МУЛы или Утонувшие: у каждой стороны три задания одно за другим, и вместе вы удерживаете землю.
+BTs hunt all of you	Твари охотятся на всех
+A BT is in the same place for everybody and goes for whoever it hears. And you see it when a friend is caught.	Тварь стоит в одном месте для всех и идёт за тем, кого слышит. И вы видите, когда кого-то схватили.
+The same with your friends	То же самое с друзьями
+Turn on More to play under Host a game: your own server then has the quests, the events and a place to meet, too.	Включите «Больше игры» в разделе «Создать игру»: тогда и на вашем сервере будут задания, события и место встреч.
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
 First steps	Первые шаги
@@ -5613,19 +5612,19 @@ Another camp has more than it can carry. That can be helped.	В другом л�
 You there. New one.	Эй, новенький.
 So you want to run with us. Everybody says that.	Значит, хочешь бегать с нами. Все так говорят.
 That camp over there took a load that should have been ours. Metal, ceramics, resin.	Вон тот лагерь взял груз, который должен был стать нашим. Металл, керамика, смола.
-Bring it here, all of it. Then we will talk about your name.	Тащи сюда, всё. Потом поговорим о твоём имени.
+Bring it here, all of it. Then we will talk about your name.	Тащите сюда, всё. Потом поговорим о вашем имени.
 Through their camps	Сквозь их лагеря
 Four crates on your back and three camps on the way. Whoever is in front has the right of way.	Четыре ящика за спиной и три лагеря на пути. Кто впереди, тот и прав.
 Straight through!	Напрямик!
-You brought it all back. Nobody here thought you would.	Ты принёс всё. Никто здесь в это не верил.
-Now we see how you run. Straight on, right through all three of them.	Теперь посмотрим, как ты бегаешь. Прямо, сквозь все три.
+You brought it all back. Nobody here thought you would.	Вы принесли всё. Никто здесь в это не верил.
+Now we see how you run. Straight on, right through all three of them.	Теперь посмотрим, как вы бегаете. Прямо, сквозь все три.
 Pushing is allowed. We are not Bridges.	Толкаться можно. Мы не «Бриджес».
 This camp is ours	Этот лагерь наш
 Somebody with guns wants the hill, and they do not take crates. They take everything.	Кто-то с оружием хочет этот холм, и берут они не ящики. Они берут всё.
-You came. Good.	Ты здесь. Хорошо.
+You came. Good.	Вы здесь. Хорошо.
 Those are no porters, and no MULEs. Nobody knows what they are.	Это не курьеры и не МУЛы. Никто не знает, кто они.
 They came out of the fog, and they shoot at everything that breathes.	Они вышли из тумана и стреляют во всё, что дышит.
-You are one of us now. So this is your camp too. Hold it.	Теперь ты один из нас. Значит, это и твой лагерь. Держи его.
+You are one of us now. So this is your camp too. Hold it.	Теперь вы один из нас. Значит, это и ваш лагерь. Держите его.
 Somebody crosses here every night, right through the middle of them. Tonight you may come along.	Кто-то каждую ночь проходит здесь, прямо посреди них. Сегодня можно пойти вместе.
 What they left behind	Что они оставили
 A box, a valley full of the dead, and somebody on the other side who asks for no name.	Ящик, долина, полная мертвецов, и кто-то на той стороне, кто не спрашивает имён.

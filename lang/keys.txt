@@ -5406,18 +5406,17 @@ What is new
 What is new in OpenStrand {1}
 OpenStrand {1} is here.
 Shows what this version brought.
-A ready job for each
-Portals
-Place two rings: whoever goes into the one comes out of the other, as fast as they went in. A fall becomes a shot across the plain.
-Strands to swing on
-Leap, press the jump key again in the air and hold it: a strand catches what hangs over your way, and you swing from one to the next.
-Catch me, and hide and seek
-Whoever starts it catches, the others run or hide. Every second in which you are free is a point.
-A truck that needs company
-Big Blue only rolls while one of you walks beside it, and never while an enemy does. Three camps lie on its way.
-Trains, ferries, a flying ship
-Any piece of the scenery goes along a route you draw, and you ride on it. The freighter is 240 metres long, and you can walk about on deck.
-F6 opens the Strandbox. Under Begin with there is a ready job for each of these: choose one and press Ctrl and Enter.
+Online with everything unlocked
+Play online with a ready-made save: the whole map and all the gear. Your own story is put away meanwhile and comes back afterwards.
+A world that remembers you
+Your porter level, your home and your crew stay on the server, whatever save you play. Build the home in the Strandbox (F6).
+World events
+Every 20 minutes something big begins. Press F11 and sign up: you are taken there. The more of you, the more enemies come.
+Bridges, the MULEs or The Drowned: each has three quests, one after another, and together you hold the land.
+BTs hunt all of you
+A BT is in the same place for everybody and goes for whoever it hears. And you see it when a friend is caught.
+The same with your friends
+Turn on More to play under Host a game: your own server then has the quests, the events and a place to meet, too.
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
 First steps

@@ -5432,18 +5432,17 @@ What is new	새 소식
 What is new in OpenStrand {1}	OpenStrand {1}의 새 소식
 OpenStrand {1} is here.	새 버전이 나왔어요: OpenStrand {1}
 Shows what this version brought.	이 버전에서 달라진 점을 보여줘요.
-A ready job for each	모두 준비된 임무로
-Portals	포털
-Place two rings: whoever goes into the one comes out of the other, as fast as they went in. A fall becomes a shot across the plain.	고리 두 개를 놓으세요. 한쪽으로 들어가면 같은 속도로 다른 쪽에서 나와요. 추락이 평원을 가로지르는 발사가 돼요.
-Strands to swing on	매달려 흔드는 스트랜드
-Leap, press the jump key again in the air and hold it: a strand catches what hangs over your way, and you swing from one to the next.	뛰어오른 뒤 공중에서 점프 키를 다시 누르고 있으세요. 길 위에 걸린 것에 스트랜드가 닿아, 하나에서 다음으로 흔들며 건너가요.
-Catch me, and hide and seek	술래잡기와 숨바꼭질
-Whoever starts it catches, the others run or hide. Every second in which you are free is a point.	시작한 사람이 술래이고, 나머지는 달아나거나 숨어요. 잡히지 않은 1초마다 1점이에요.
-A truck that needs company	함께 걸어야 가는 트럭
-Big Blue only rolls while one of you walks beside it, and never while an enemy does. Three camps lie on its way.	Big Blue는 일행이 곁에서 걷는 동안에만 가고, 적이 곁에 있으면 멈춰요. 가는 길에 거점이 세 곳 있어요.
-Trains, ferries, a flying ship	열차, 페리, 그리고 하늘의 배
-Any piece of the scenery goes along a route you draw, and you ride on it. The freighter is 240 metres long, and you can walk about on deck.	어떤 구조물이든 직접 그린 경로를 따라가고, 그 위에 탈 수 있어요. 화물선은 길이가 240미터이고 갑판을 돌아다닐 수 있어요.
-F6 opens the Strandbox. Under Begin with there is a ready job for each of these: choose one and press Ctrl and Enter.	F6으로 Strandbox를 열어요. ‘이걸로 시작’에 각각 준비된 임무가 있어요. 하나를 골라 Ctrl과 Enter를 눌러요.
+Online with everything unlocked	온라인, 모두 해금된 상태로
+Play online with a ready-made save: the whole map and all the gear. Your own story is put away meanwhile and comes back afterwards.	준비된 세이브로 온라인에서 플레이하세요. 모든 지도와 장비를 쓸 수 있습니다. 내 스토리는 그동안 따로 보관되고, 나중에 돌아옵니다.
+A world that remembers you	당신을 기억하는 세계
+Your porter level, your home and your crew stay on the server, whatever save you play. Build the home in the Strandbox (F6).	포터 레벨, 집, 크루는 어떤 세이브로 플레이하든 서버에 남습니다. 집은 Strandbox(F6)에서 지으세요.
+World events	월드 이벤트
+Every 20 minutes something big begins. Press F11 and sign up: you are taken there. The more of you, the more enemies come.	20분마다 큰일이 벌어집니다. F11을 눌러 신청하면 그곳으로 옮겨집니다. 사람이 많을수록 적도 많아집니다.
+Bridges, the MULEs or The Drowned: each has three quests, one after another, and together you hold the land.	브리지스, 뮬, 익사자들. 진영마다 이어지는 퀘스트가 세 개 있고, 함께 땅을 지킵니다.
+BTs hunt all of you	BT는 모두를 노린다
+A BT is in the same place for everybody and goes for whoever it hears. And you see it when a friend is caught.	BT는 모두에게 같은 자리에 있고, 소리를 들은 상대를 노립니다. 친구가 붙잡히는 모습도 보입니다.
+The same with your friends	친구들과도 똑같이
+Turn on More to play under Host a game: your own server then has the quests, the events and a place to meet, too.	'게임 호스트'에서 '더 많은 놀 거리'를 켜면 내 서버에도 퀘스트, 이벤트, 만남의 장소가 생깁니다.
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
 First steps	첫걸음

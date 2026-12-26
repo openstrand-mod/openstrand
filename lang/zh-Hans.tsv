@@ -640,7 +640,7 @@ As placed	按放置的位置
 Health	生命值
 How much it takes to bring it down.	要打倒它需要多少伤害。
 More with more players	人越多越多
-For each player after the first, so much more of it: a group gets larger, a boss tougher. A job with this can become a world event.	从第二名玩家起，每多一人就增加这么多：一群敌人会变多，头目会更耐打。用了它的任务可以成为世界活动。
+For each player after the first, so much more of it: a group gets larger, a boss tougher. A job with this can become a world event.	从第二名玩家起，每多一人就增加这么多：一群敌人会变多，头目会更耐打。用了它的任务可以成为世界事件。
 Damage	伤害
 How hard it hits.	一击有多重。
 Speed	速度
@@ -1519,7 +1519,7 @@ Your home: Save and share puts it into the world again	你的家园：“保存�
 It is gone.	已经没有了。
 {#1} things only work in a job and stay out of it	{#1}件只能用于任务，不会包含在内
 This server keeps no homes.	此服务器不保留家园。
-Every so many minutes the server announces a world event to sign up for, or invites everyone to one of its jobs or matches. It needs something to play for everyone.	每隔这么多分钟，服务器会公布一个可报名的世界活动，或邀请所有人参加它的某个任务或对战。需要开放所有人可玩的内容。
+Every so many minutes the server announces a world event to sign up for, or invites everyone to one of its jobs or matches. It needs something to play for everyone.	每隔这么多分钟，服务器会公布一个可报名的世界事件，或邀请所有人参加它的某个任务或对战。需要开放所有人可玩的内容。
 Homes that stay	永久家园
 More to play: quests, world events, homes and a place to meet, for everyone who joins	更多玩法：任务、世界事件、家园和集会点，所有加入的人都能玩
 More to play	更多玩法
@@ -1535,7 +1535,7 @@ for each player	每位玩家
 Your porter level stays for good, whatever save you play.	无论用哪个存档，派送员等级都会永久保留。
 Jobs, matches, deliveries, building, the way you walk and drive, and the likes of others all count.	任务、对战、配送、建造、步行和驾驶的路程，以及别人的点赞都算在内。
 Medals	奖章
-World event for everyone	面向所有人的世界活动
+World event for everyone	面向所有人的世界事件
 {#1} signed up	{#1}人已报名
 Nobody has signed up yet	还没有人报名
 You are signed up	你已报名
@@ -5435,18 +5435,17 @@ What is new	新内容
 What is new in OpenStrand {1}	OpenStrand {1}的新内容
 OpenStrand {1} is here.	OpenStrand {1}来了。
 Shows what this version brought.	看看这个版本带来了什么。
-A ready job for each	每一样都有现成的任务
-Portals	传送门
-Place two rings: whoever goes into the one comes out of the other, as fast as they went in. A fall becomes a shot across the plain.	放置两个圆环：从一个进去，就会以同样的速度从另一个出来。一次坠落变成飞越平原的一炮。
-Strands to swing on	可以荡的丝线
-Leap, press the jump key again in the air and hold it: a strand catches what hangs over your way, and you swing from one to the next.	跳起后，在空中再按一次跳跃键并按住：丝线会抓住前方上空的东西，让你从一个荡到下一个。
-Catch me, and hide and seek	抓人和捉迷藏
-Whoever starts it catches, the others run or hide. Every second in which you are free is a point.	发起的人抓人，其他人逃跑或躲藏。保持自由的每一秒都是一分。
-A truck that needs company	需要陪伴的卡车
-Big Blue only rolls while one of you walks beside it, and never while an enemy does. Three camps lie on its way.	Big Blue 只有在你们中有人陪着走时才会前进，敌人在旁边时绝不会动。沿途有三处营地。
-Trains, ferries, a flying ship	火车、渡船和天上的船
-Any piece of the scenery goes along a route you draw, and you ride on it. The freighter is 240 metres long, and you can walk about on deck.	任何布景都能沿你画的路线移动，你可以乘在上面。货船长240米，可以在甲板上四处走动。
-F6 opens the Strandbox. Under Begin with there is a ready job for each of these: choose one and press Ctrl and Enter.	按F6打开Strandbox。“从这里开始”里为每一样都准备了现成的任务：选一个，然后按Ctrl和Enter。
+Online with everything unlocked	在线游玩，全部解锁
+Play online with a ready-made save: the whole map and all the gear. Your own story is put away meanwhile and comes back afterwards.	用现成存档在线游玩：整张地图和全部装备。你自己的故事会暂时存放好，之后再恢复。
+A world that remembers you	记得你的世界
+Your porter level, your home and your crew stay on the server, whatever save you play. Build the home in the Strandbox (F6).	无论用哪个存档，你的派送员等级、家园和小队都会保留在服务器上。家园在 Strandbox（F6）里建造。
+World events	世界事件
+Every 20 minutes something big begins. Press F11 and sign up: you are taken there. The more of you, the more enemies come.	每 20 分钟就有一场大事件。按 F11 报名，你会被带到那里。人越多，敌人越多。
+Bridges, the MULEs or The Drowned: each has three quests, one after another, and together you hold the land.	布里吉斯、米尔人或溺亡者：每个阵营都有三个接连的任务，大家一起守住地盘。
+BTs hunt all of you	BT 会追猎所有人
+A BT is in the same place for everybody and goes for whoever it hears. And you see it when a friend is caught.	BT 对所有人都在同一位置，会冲向它听到的人。朋友被抓住时，你也看得到。
+The same with your friends	和朋友一起也行
+Turn on More to play under Host a game: your own server then has the quests, the events and a place to meet, too.	在“主持游戏”里打开“更多玩法”：你自己的服务器也会有任务、事件和集会点。
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
 First steps	第一步

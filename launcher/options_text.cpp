@@ -115,7 +115,7 @@ const std::vector<Option> base{
     {"","player_id","Player number","A random number the launcher made once so servers can tell players apart. It says nothing about you. Do not change it.",W::NextGame,H::Me,S::Plain},
     {"StepBack","","Back","Back to the first screen. Nothing you set is lost.",W::Now,H::Me,S::Plain},
     {"HostStyleChange","","How you play together","Opens the play styles: what is shared, how cutscenes and orders work, for everyone who joins you.",W::Click,H::Me,S::Plain},
-    {"HostWorld","host_world","More to play","Your server has quests for three sides, world events every 20 minutes, homes that stay and a place to meet, for everyone who joins. In the game F11 opens the list. It goes with a shared story as well as with your own. Off: only the story and what you build.",W::AsHost,H::Host,S::Plain},
+    {"HostWorld","host_world","More to play","Your server has quests for three sides, world events every 20 minutes, homes that stay and a place to meet, for everyone who joins. In the game F11 opens the list. It goes with a shared story as well as with your own. Off: only the story and what you build.",W::AsHost,H::Host,S::New},
     {"HostPort","","Open my router's port","Needed when a friend outside your home cannot join you and you do not use Tailscale. Your router is asked to let players reach this PC while you host, and to close it again when you stop.",W::AsHost,H::Host,S::InDevelopment},
     {"SubGame","","Game and launcher","The game folder, how many players you see, voice chat and links.",W::Now,H::Me,S::Plain},
     {"SubGroup","","Playing together","Your play style, your character and what you share with the players near you.",W::Now,H::Me,S::Plain},
