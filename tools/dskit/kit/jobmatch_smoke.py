@@ -1547,7 +1547,7 @@ try:
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
     for part in PARTS:
-        try: dict(rope=rope, editor=editor, sides=sides, crews=crews, level=level, storm=storm, homes=homes, passers=passers, crates=crates, far=far, give=give, saves=saves, stages=stages, routes=routes, limits=limits, match=match, delivery=delivery, online=online, wild=wild, trikes=trikes, giant=giant, boss=boss, tar=tar, night=night, moves=moves, people=people, walkers=walkers, opening=opening, picks=picks, raid=raid, party=party, escort=escort, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
+        try: globals()[part]()
         except RuntimeError as e:   # a check this part could not go on without (it counts as failed): the others are run all the same
             report.setdefault('stopped', {})[part] = str(e); live.pictures('stopped-' + part)
         tidy(part in report.get('stopped', {}))
