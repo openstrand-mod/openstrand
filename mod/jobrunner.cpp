@@ -189,6 +189,9 @@ std::string Glue::join(uint32_t team,uint64_t startedMs,uint64_t now){
     if(!runner_)return "no job loaded";
     if(runner_->state()!=jobs::State::Ready||countdown_.armed())return "not at the start";
     if(!team||!runner_->hold(now+LateMs,team))return "it cannot be joined";
+#ifndef MUTANT_JOB_LATE_HOSTS
+    starter_=Nobody;
+#endif
     runner_->late(startedMs);lateAt_=now+LateMs;joinAt_=0;say("You join "+runner_->job().name+" in "+std::to_string(LateMs/1000)+" s.");
     log_.push_back("JOB joins convoy "+std::to_string(team)+", under way for "+std::to_string((now-std::min(now,startedMs))/1000)+" s\n");return {};
 }
@@ -570,6 +573,7 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
     arenaOk_=f.arenaBosses&&f.spawner&&f.cargoCommands&&jobaction::tierOf(jobs::ActionKind::BossTrap)<=f.limit;
     lies_=s.vitals==jobs::Vitals::Caught||s.vitals==jobs::Vitals::Down||s.vitals==jobs::Vitals::Dead;
     if(s.inWorld)way_.at(s.at);
+    if(starter_==Nobody){auto known=runner_->players();for(auto& o:others_)known.insert(o.first);if(const auto who=startedBy(known))starter_=*who;}
     for(auto& o:pending_){handle(o,f,now,s.at);}pending_.clear();
     late(f,now,s.at);
     fallTick(s,now);

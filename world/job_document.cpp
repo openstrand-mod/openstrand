@@ -36,6 +36,7 @@ Document parse(const json::Value& in){
     return out;
 }
 std::string paste(const Document& d){auto job=j::parse(d.canonical);return job?j::encodePaste(*job):std::string();}
+int64_t pointsMost(const Document& d,int64_t ms){const auto job=j::parse(d.canonical);return job?int64_t(j::pointsMost(*job,uint64_t(std::max<int64_t>(ms,0)))):0;}
 Replay replay(const Document& doc,const json::Value& in,int64_t claimed,const std::string& mode,bool together){
     if(!in.isString()||in.string().size()>64*1024)throw Refused(400,"track is a DJT1 string, at most 64 KB");
     std::string why;auto job=j::parse(doc.canonical,&why);if(!job)throw Refused(403,"stored job is damaged");
@@ -51,7 +52,7 @@ Replay replay(const Document& doc,const json::Value& in,int64_t claimed,const st
     j::Runner runner(*job,0,mode=="hostile"?j::Mode::Hostile:mode=="race"?j::Mode::Race:j::Mode::Coop);runner.quiet(true);runner.trustUnseen(true);
     if(together)runner.hold(1000+track->points.front().ms,j::Runner::teamId(0,track->digest32));
     for(const auto& p:track->points){j::Sample s;s.ms=1000+p.ms;s.at=p.at;s.vehicle=p.vehicle;s.suspended=p.suspended;s.story=p.story;s.inWorld=!p.suspended;
-        j::Out ignored;runner.feed(s,ignored);if(runner.state()==j::State::Finished){if(!j::endsUnseen(*job))out.finishMs=int64_t(p.ms);out.penaltyMs=int64_t(runner.penalty());break;}}
+        j::Out ignored;runner.feed(s,ignored);if(runner.state()==j::State::Finished){if(!j::endsUnseen(*job))out.finishMs=int64_t(p.ms);out.penaltyMs=int64_t(runner.penalty()+j::unseenPenalty(*job,uint64_t(claimed),runner.result()));break;}}
 
     for(const auto& p:track->points)out.samples.push_back({int64_t(p.ms),{p.at.x,p.at.y,p.at.z}});
     return out;

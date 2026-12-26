@@ -19,6 +19,7 @@ struct Sample {int64_t ms=0;std::array<double,3> at{};}; // presence axes: x, up
 struct Replay {int64_t ms=0,finishMs=0,penaltyMs=0;std::vector<Sample> samples;};   // finishMs: on the track's clock
 Document parse(const json::Value&); // a JSON document, a DSR1 line or a DSJ1 paste string; the shared parser, 400 with its reason
 std::string paste(const Document&); // the DSJ1 paste string
+int64_t pointsMost(const Document&,int64_t ms); // the most a runner can have scored in it in so many ms (../mod/jobs.h)
 Replay replay(const Document&,const json::Value& track,int64_t claimed,const std::string& mode,bool together); // shared Runner; throws Refused
 }
 // Entries (removed ones included; the oldest removed is purged for a new one), the live ones per author, versions, ended

@@ -201,16 +201,8 @@ Value Jobs::runView(const Run& r,bool priv) const {
     if(priv){v.set("events",r.events);v.set("track",r.track);v.set("stamps",r.stamps);}return v;
 }
 namespace {
-// The `points` objective of a job's document (its first stage), null none; and the most a runner can have scored in so many ms.
+// The `points` objective of a job's document (its first stage), null none.
 Value pointsRule(const Value& d){for(const auto& s:d.get("stages").items()){for(const auto& o:s.get("objectives").items())if(o.has("points"))return o.get("points");break;}return Value();}
-int64_t pointsMost(const Value& d,int64_t ms){
-    int64_t zones=0,traps=0;for(const auto& a:d.get("areas").items())zones+=a.get("capture").kind()==Value::Bool&&a.get("capture").boolean();
-    for(const auto& t:d.get("triggers").items())for(const auto& a:t.get("do").items())if(a.has("place")||a.has("boss_trap")||a.has("arena")){++traps;break;}
-    // Crystals, as often as they come back; knock-outs and the crates of the others, as quickly as anybody could.
-    int64_t more=0;for(const auto& o:d.get("objects").items())if(o.get("asset").isString()&&o.get("asset").string()=="pick:crystal"){const int64_t back=o.has("back")?o.get("back").integer():0;more+=(o.has("worth")?o.get("worth").integer():int64_t(mod::pickkinds::WorthDefault))*(1+(back>0?ms/(back*1000):0));}
-    if(d.get("pvp").isObject())for(const auto& a:d.get("pvp").get("actions").items())if(a.isString()&&a.string()=="shoot")more+=(ms/1000+3)*mod::jobs::PointsKnock;
-    for(const auto& s:d.get("stages").items())for(const auto& g:s.get("objectives").items())if(g.get("points").isObject()&&g.get("points").has("crate"))more+=g.get("points").get("crate").integer()*(ms/3000+1);
-    return zones*(ms/1000+3)+int64_t(d.get("checkpoints").items().size())*mod::jobs::PointsCheckpoint+traps*mod::jobs::PointsBoss+more;}
 }
 Value Jobs::ladder(const Policy& p,const std::string& k,bool sides,size_t shown) const {
     struct Row { std::string name;int64_t wins=0,played=0,best=0,when=0; };std::map<std::string,Row> rows;
@@ -700,10 +692,10 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
 #endif
                             r.convoy.push(jobName(other.second.name));}}
                 // A points match between runners: its score, not its time, is what counts.
-                const auto& matchDoc=version(entry(r.job),r.version).doc.value;const auto rule=pointsRule(matchDoc);
+                const auto& matchDoc=version(entry(r.job),r.version).doc;const auto rule=pointsRule(matchDoc.value);
                 if(!rule.isNull()&&racing(r.mode)){
 #ifndef MUTANT_JOB_POINTS_BOUND
-                    if(r.points>pointsMost(matchDoc,now-r.start)){r.verdict="refused";r.reason="more points than the time allows";r.track=Value();found->second=r;dirty_=true;fail(403,"more points than the time allows");}
+                    if(r.points>jobdoc::pointsMost(matchDoc,now-r.start)){r.verdict="refused";r.reason="more points than the time allows";r.track=Value();found->second=r;dirty_=true;fail(403,"more points than the time allows");}
 #endif
                     if(r.team){auto& all=matches_[key(r.job,r.digest)];
                         auto m=std::find_if(all.begin(),all.end(),[&](const Match& x){return x.mode==r.mode&&x.team==r.team&&x.start==r.start;});

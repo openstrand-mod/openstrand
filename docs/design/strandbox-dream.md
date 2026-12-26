@@ -438,16 +438,20 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Live-proven (value 2, size S) | live 2026-12-24 (`dskit probe strandfly co2 --steps comes`): the creator's **Comes
   for you**; a MULE walked from 100 m to 46 m in 85 s, noticed the porter and attacked him | Depends on: SB-PATH-004 |
   Accept: MULEs placed 50 m away are within 20 m of the porter after 30 s. | Matrix: needs `spawnmembers`
-- [ ] **SB-PATH-006** Route modes pingpong and once.
-  Built not live (value 1, size S) | loop live 2026-11-25 (titan); pingpong and once game-free tests only | Depends on:
-  SB-PATH-002 | Accept: A once route ends at its last point and the member stays there. | Matrix: needs `spawnmembers`
-- [ ] **SB-PATH-007** A member on hold or route turns on the porter only within the engage distance.
-  Built not live (value 2, size S) | fe63252; game-free tests only | Depends on: SB-PATH-003 | Accept: With the porter
-  at 60 m and engage 20 the member keeps its loop. | Matrix: needs `spawnmembers`
-- [ ] **SB-PATH-008** A trap hunts a chosen player: it is made only in that player's game (`games=player`).
-  Built not live (value 3, size M) | 9352830; game-free tests only (the two-PC check is queued) | Depends on:
-  SB-MODE-007 | Accept: In a two-copy convoy a trap with games=player NAME exists only in that player's copy. | Matrix:
-  needs `copy2`
+- [x] **SB-PATH-006** Route modes pingpong and once.
+  Live-proven (value 1, size S) | live 2026-12-26, two copies (`dskit smoke jobmatch`, part `routes`): `once` ended at
+  its last point and stood there for the rest of the two minutes, `pingpong` turned at its end and came back the same
+  way; loop live 2026-11-25 (titan) | Depends on: SB-PATH-002 | Accept: A once route ends at its last point and the
+  member stays there. | Matrix: needs `spawnmembers`
+- [x] **SB-PATH-007** A member on hold or route turns on the porter only within the engage distance.
+  Live-proven (value 2, size S) | live 2026-12-26, two copies (`dskit smoke jobmatch`, part `routes`): two MULEs with
+  an engage distance of 20 m kept to their ways for two minutes while the porters stood farther off, and turned on the
+  one who came near | Depends on: SB-PATH-003 | Accept: With the porter at 60 m and engage 20 the member keeps its
+  loop. | Matrix: needs `spawnmembers`
+- [x] **SB-PATH-008** A trap hunts a chosen player: it is made only in that player's game (`games=player`).
+  Live-proven (value 3, size M) | live 2026-12-24, two copies (`dskit smoke convoytraps`): with `games=player` the
+  trap was made in that player's game and in no other | Depends on: SB-MODE-007 | Accept: In a two-copy convoy a trap
+  with games=player NAME exists only in that player's copy. | Matrix: needs `copy2`
 - [x] **SB-PATH-009** Enemies go after whichever player they notice or who is nearest, not only the one whose game runs them.
   Live-proven (value 3, size XL) | VERIFICATION.md#mules-that-react-to-every-sam-group_enemy_authority (camp MULEs,
   Demens, a trap's soldiers; live 2026-12-02); docs/reference/features/story-bosses.md (a boss is handed over); BTs:
@@ -625,9 +629,11 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [ ] **SB-WORLD-007** A BT area's timefall strength and length are options.
   Designed (value 1, size S) | docs/design/boss-trap-options.md#bts (`timefall`) | Depends on: SB-WORLD-005 | Accept: An
   area with timefall 120 s reads rain for 120 s, then none. | Matrix: no
-- [ ] **SB-WORLD-008** Camps alarmed and MULEs sent to a place as actions.
-  Built not live (value 1, size S) | jobs.md#triggers-and-actions (`alarm`, `mules_to`); live unknown; no Strandbox rows
-  | Depends on: none | Accept: After the alarm action a camp reads alarmed. | Matrix: needs `campstate`
+- [x] **SB-WORLD-008** Camps alarmed and MULEs sent to a place as actions.
+  Live-proven (value 1, size S) | jobs.md#triggers-and-actions; live 2026-12-26 (`dskit smoke jobmatch`, part
+  `stages`, two copies): after the action `alarm` eight of the nine MULE camps read alarmed in both games, one far
+  away stayed calm; `mules_to` is built and not seen live | Depends on: none | Accept: After the alarm action a camp
+  reads alarmed. | Matrix: needs `campstate`
 - [ ] **SB-WORLD-009** The world's own enemies near the job are kept away or calmed during a run.
   Needs research (value 2, size L) | not designed; camps and MULE camps are read (group_enemies) | Depends on: none |
   Accept: unknown until researched | Matrix: no
@@ -658,24 +664,27 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-TRIG-007** A trigger fires when a runner is down or caught by BTs.
   Live-proven (value 2, size M) | docs/players/strandbox.md#traps-and-triggers; live unknown; live 2026-12-23 (`dskit
   probe matrix`) | Depends on: none | Accept: Caught by a ghost, the caught trigger fires. | Matrix: yes
-- [ ] **SB-TRIG-008** A trigger fires when carried cases fall below N.
-  Built not live (value 1, size S) | docs/players/strandbox.md#traps-and-triggers (cases below); game-free tests |
-  Depends on: SB-CARGO-001 | Accept: Dropping a case below the count fires t1. | Matrix: needs `porterstate`
+- [x] **SB-TRIG-008** A trigger fires when carried cases fall below N.
+  Live-proven (value 1, size S) | live 2026-12-26 (`dskit smoke jobmatch`, part `stages`, two copies): the trigger
+  said nothing while somebody still had fewer cases than the number, and went off for him alone when one he had taken
+  up was gone | Depends on: SB-CARGO-001 | Accept: Dropping a case below the count fires t1. | Matrix: needs
+  `porterstate`
 - [x] **SB-TRIG-009** A trigger fires when another trap is cleared (every group beaten, waves and respawns included).
   Live-proven (value 3, size S) | b60bbee; game-free tests only | Depends on: SB-CARGO-016 | Accept: Killing trap
   t1's group fires t2. | Matrix: yes (its job file is still to be written)
-- [ ] **SB-TRIG-010** Who sets a trigger off: the first runner, each runner, all runners inside, the team.
-  Built not live (value 2, size M) | docs/players/strandbox.md#traps-and-triggers (`trigwho`); game-free tests; fake
-  world | Depends on: SB-MODE-001 | Accept: With who=each a message fires once per member in a two-copy convoy. |
-  Matrix: needs `copy2`
+- [x] **SB-TRIG-010** Who sets a trigger off: the first runner, each runner, all runners inside, the team.
+  Live-proven (value 2, size M) | live 2026-12-24 and 2026-12-26, two copies (`dskit smoke convoytraps`; `dskit smoke
+  jobmatch`, part `stages`): `each` once to each of them, `first` once to both, `all` only when both were inside; the
+  team by game-free tests | Depends on: SB-MODE-001 | Accept: With who=each a message fires once per member in a
+  two-copy convoy. | Matrix: needs `copy2`
 - [x] **SB-TRIG-011** A trigger runs several actions in order (spawn two kinds, then a message).
   Live-proven (value 3, size S) | live 2026-12-23 (`dskit probe matrix`): a MULE, a soldier and then the message, one
   trigger | Depends on: none | Accept: A trigger with three actions posts all three. | Matrix: yes
-- [ ] **SB-TRIG-012** Several stages, each with its own objectives, made in Strandbox.
-  Built not live (value 3, size M) | docs/players/strandbox.md#stages (`stageadd`, `obj`); game-free tests; fake world |
-  Depends on: none | Accept: A draft with two stages is valid and the runner reports stages 2. | Matrix: needs `edit
-  stage` (proposed
-  row)
+- [x] **SB-TRIG-012** Several stages, each with its own objectives, made in Strandbox.
+  Live-proven (value 3, size M) | docs/players/strandbox.md#stages; live 2026-12-26 (`dskit smoke jobmatch`, part
+  `stages`, two copies): the second stage began for both when the first was done, with its own goal and its own
+  trigger | Depends on: none | Accept: A draft with two stages is valid and the runner reports stages 2. | Matrix:
+  needs `edit stage` (proposed row)
 - [x] **SB-TRIG-013** Conditions combine (all of, any of, not): "in area a1 and trap t1 cleared".
   Live-proven (value 2, size M) | none | Depends on: SB-TRIG-009 | Accept: The combined trigger fires only when both
   hold. | Matrix: yes
@@ -917,9 +926,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 
 ## Limits and safety
 
-- [ ] **SB-SAFE-001** The server's preset limits what a job may do (message, weather, enemies, boss).
-  Built not live (value 3, size S) | world jobs tests (tier at publish and run start); live unknown | Depends on: none |
-  Accept: A boss job on an enemies-tier server is refused at its start. | Matrix: yes
+- [x] **SB-SAFE-001** The server's preset limits what a job may do (message, weather, enemies, boss).
+  Live-proven (value 3, size S) | live 2026-12-26 (`dskit smoke jobmatch`, part `limits`): a server that allows
+  enemies refused a job with a boss, both to publish it and to play it from a file | Depends on: none | Accept: A boss
+  job on an enemies-tier server is refused at its start. | Matrix: yes
 - [ ] **SB-SAFE-002** No job action writes the player's save (save-writing actions off everywhere).
   Built not live (value 3, size S) | the `job_saves` gate game-free tests only; a trap fight's cleared sphere taken out
   live 2026-11-23 (VERIFICATION.md#open-world-spawners) | Depends on: none | Accept: The save written after a run equals
@@ -939,9 +949,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (titan Game Over crash
   fixed) | Depends on: none | Accept: After a Game Over with a titan alive and the load, the census is empty and the
   game runs. | Matrix: needs `gameover`
-- [ ] **SB-SAFE-007** The server limits publishing (one a minute, 64 KB, 64 triggers, 50 jobs a player).
-  Built not live (value 2, size S) | world jobs tests; live unknown | Depends on: none | Accept: A second publish within
-  a minute is refused. | Matrix: yes
+- [x] **SB-SAFE-007** The server limits publishing (one a minute, 64 KB, 64 triggers, 50 jobs a player).
+  Live-proven (value 2, size S) | live 2026-12-26 (the same part): a second publish within the minute was refused, and
+  the game says why; the sizes and counts by the tests of the server | Depends on: none | Accept: A second publish
+  within a minute is refused. | Matrix: yes
 - [x] **SB-SAFE-008** A stranger's job runs only named actions, never command lines.
   Live-proven (value 3, size S) | jobs-test mutant JOB_RAW_COMMAND; live 2026-12-23 (`dskit probe matrix`) | Depends
   on: none | Accept: A document with an unknown action key is refused by the parser. | Matrix: yes
@@ -951,9 +962,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-SAFE-010** Position sync of trap members passes the server only under its rule `enemies`.
   Live-proven (value 2, size S) | VERIFICATION.md#jobs (live 2026-11-26/27: with enemies off the follower never moved) | Depends on: SB-MODE-010 | Accept: With the rule
   off, the follower's copy is not moved. | Matrix: needs `copy2`, `spawnmembers`
-- [ ] **SB-SAFE-011** An author or the server's owner removes a published job.
-  Built not live (value 1, size S) | jobs.md#api (`job-remove`); live unknown; no Strandbox row | Depends on:
-  SB-SHARE-005 | Accept: A removed job is not listed. | Matrix: no row yet
+- [x] **SB-SAFE-011** An author or the server's owner removes a published job.
+  Live-proven (value 1, size S) | live 2026-12-26 (`dskit smoke jobmatch`, part `limits`, two copies): a published job
+  that its author removed was gone from the other player's finder within 90 s, and its id brought it to nobody but its
+  author any more | Depends on: SB-SHARE-005 | Accept: A removed job is not listed. | Matrix: no row yet
 - [x] **SB-SAFE-012** One row removes everything the editor or a dry run placed.
   Live-proven (value 3, size S) | New job, on the shelf Save and share: nothing of the old one is left, in the draft
   and in the world; live 2026-12-23 (`dskit probe strandfly` step edits) | Depends on: SB-ENEMY-015 | Accept: After
@@ -1030,16 +1042,16 @@ SB-PLACE-003 one that waits for its feature.
 | Placing and editing | 22 | 1 | 1 | 0 | 0 | 24 |
 | Enemies and bosses: kinds, counts, speed | 26 | 1 | 0 | 0 | 8 | 35 |
 | Boss options | 15 | 2 | 2 | 0 | 11 | 30 |
-| Movement, routes and targeting | 13 | 5 | 1 | 1 | 0 | 20 |
+| Movement, routes and targeting | 16 | 2 | 1 | 1 | 0 | 20 |
 | Structures, props and assets | 7 | 1 | 0 | 1 | 0 | 9 |
 | Cargo, orders and objectives | 12 | 1 | 1 | 0 | 3 | 17 |
-| Weather, time and BT areas | 6 | 1 | 1 | 0 | 1 | 9 |
-| Triggers and logic | 15 | 3 | 0 | 0 | 1 | 19 |
+| Weather, time and BT areas | 7 | 0 | 1 | 0 | 1 | 9 |
+| Triggers and logic | 18 | 0 | 0 | 0 | 1 | 19 |
 | Testing a job | 11 | 0 | 0 | 0 | 0 | 11 |
 | Convoy, race, hostile mode and co-op | 12 | 0 | 2 | 2 | 0 | 16 |
 | Save, share and publish | 12 | 3 | 1 | 1 | 0 | 17 |
 | Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
-| Limits and safety | 7 | 5 | 0 | 0 | 0 | 12 |
-| **All** | **174** | **24** | **9** | **5** | **24** | **236** |
+| Limits and safety | 10 | 2 | 0 | 0 | 0 | 12 |
+| **All** | **184** | **14** | **9** | **5** | **24** | **236** |
 
-By value: value 3: 84 of 94 Live-proven; value 2: 82 of 100 Live-proven; value 1: 8 of 42 Live-proven.
+By value: value 3: 87 of 94 Live-proven; value 2: 85 of 100 Live-proven; value 1: 12 of 42 Live-proven.

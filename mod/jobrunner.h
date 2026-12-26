@@ -112,7 +112,9 @@ public:
     // come to a runner.
     void others(std::map<uint64_t,jobs::Point> at);
     void floor(std::function<std::optional<double>(const jobs::Point&)> f){floor_=std::move(f);}
-    // The convoy's host for games=host: who started it together (RaceGo's sender; alone: this player).
+    // The convoy's host for games=host: who started it together (RaceGo's sender; alone: this player). Whoever came later knows him by the number of the team, once
+    // this game has seen him or heard of him in the run (tick); Nobody until then.
+    static constexpr uint64_t Nobody=~uint64_t(0);
     uint64_t host() const {return starter_?starter_:self_;}
     // Who started this run, told by the number of its team, which came with the start and is known to who came later as well; nullopt: none of these.
     std::optional<uint64_t> startedBy(const std::set<uint64_t>& others) const;

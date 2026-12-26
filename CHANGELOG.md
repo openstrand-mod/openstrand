@@ -33,6 +33,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - **In v0.9.0 the lamps of a job stayed dark**, all of those in Night delivery among them. Only what had been given a colour shone, and a lamp then from the middle of its post. They all shine again, from where their light is.
 - **The crates of a job stayed lying about after it**, for everybody on the server, and while you played your friends saw one only once whoever had started the job had come up to it, in every version since v0.5.0. They are there for all of you from the beginning now, for nobody else, and gone when the last of you is out.
 - A crate that a friend had carried before you did not count for whoever had started the job. It does now.
+- **Whoever joined a job that was already going brought its crates a second time**, for everybody in it, and with them the enemies that come only once, from the game of whoever started it. So it was in every version since v0.6.0. There is one of each now, however many join later.
 - A trigger for lost cargo (**Cases below**) went off as the job began, for everybody who carried less than that anyway. It waits until somebody had so much now.
 - What hangs on the very thing a job ends with (a message, a song or a camera once somebody is home or the last checkpoint is reached) was left out now and then, for one player and not for another. It always comes now, before the end.
 - Leaps drove the BB to autotoxemia: a single landing upset it for forty seconds. A flight leaves it calm now.
@@ -44,6 +45,8 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - Back from trying your own job you are where you were before it, not wherever the job left you.
 - Whoever is brought back to a checkpoint or to a friend has gone through no portal on the way.
 - In a talk with somebody who sits against a wall the camera showed their back.
+- **A server took no result from whoever had got a penalty** for going down, for being caught by BTs or for putting the cargo down, in every version so far. It takes it now, with the penalty.
+- **A server turned the best away in some matches**: where beaten enemies, a giant's knock-outs or those of the one who is the boss give points, it held a high score for impossible. It knows all that gives points now.
 - At the end of a match your screen could show a point less for somebody else than theirs did. Everybody reads the same result now.
 - After a match F11 first offered to join that same match, as if it still went on, or the job of the day, and only then **Play again**. A match is off the list the moment its last player is through.
 - While you build, a short press of a key or of the mouse was lost at times, most of all in the first seconds of the first flight. Each one counts now, and that first flight stutters less.
