@@ -41,6 +41,18 @@ constexpr uint8_t CampAlert=100;                     // the event's kind for "th
 constexpr uint32_t AlertPhase=5,AlarmedFrom=2;   // a camp's or a MULE's phase from which somebody is looked for (2 pre-caution, 3 caution, 4 evasion, 5 alert)
 inline bool alarmed(uint32_t phase){return phase>=3&&phase<=5;}
 constexpr uint64_t CampWantedPhase=0x210;           // the phase the game's camp logic asks for: the one the force call looks at, the current one follows it
+// Some camps are always wary: with this flag the game's camp update (0x2b614d0) puts a phase of 0 or 2 to 3 (caution) again
+// at every look, so caution is where such a camp rests.
+constexpr uint64_t CampFlags=0x249;constexpr uint8_t CampWary=4;
+inline uint32_t restPhase(uint8_t flags){return flags&CampWary?3:0;}
+// Somebody is looked for: more than what the camp does by itself.
+inline bool upset(uint32_t phase,uint8_t flags){
+#ifndef MUTANT_ENEMY_CAMP_WARY
+    return phase>=AlarmedFrom&&phase>restPhase(flags);
+#else
+    (void)flags;return phase>=AlarmedFrom;
+#endif
+}
 struct Camp { uint64_t address=0; std::array<uint8_t,16> uuid{}; uint32_t phase=0; };
 std::vector<Camp> readCamps(const census::Census&);
 std::vector<Camp> readCamps(const discovery::Sampler&,mod::ImageBase base);

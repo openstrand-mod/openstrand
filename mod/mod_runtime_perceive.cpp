@@ -45,7 +45,8 @@ namespace mod_runtime {
         for(const auto& o:othersShown)if(o.connected){const auto& q=o.render.state.position;near.push_back({std::hypot(q[0]-me[0],q[2]-me[1]),(o.render.state.flags&ds::Calm)!=0});}
         if(!pc::maySettle(near))return;
         for(const auto& c:censusNow().camps(*sampler)){
-            if(c.phase<mod::enemies::AlarmedFrom){st.stays.erase(c.address);continue;}
+            uint8_t flags=0;if(!sampler->read(c.address+mod::enemies::CampFlags,&flags,1))flags=0;
+            if(!mod::enemies::upset(c.phase,flags)){st.stays.erase(c.address);continue;}   // a camp that is always wary rests in caution
             auto& stay=st.stays[c.address];if(stay.phase!=c.phase){stay.phase=c.phase;stay.calls=0;}
             if(stay.calls>=SettleCalls)continue;
             st.campSettle(c.uuid);++st.settled;

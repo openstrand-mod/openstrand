@@ -1395,7 +1395,7 @@ game-thread-test: bts-test
 build/enemies-test: enemies_test.cpp enemies.cpp enemies.h census.h discovery.cpp | build
 	$(CXX) $(FLAGS) enemies_test.cpp enemies.cpp discovery.cpp -o $@
 # Shared MULE downs (enemies.h): the sync rules, and the mod's clones (one key for all) left out of them.
-ENEMIES_MUTANTS = ENEMY_KIND ENEMY_CAMP_ECHO ENEMY_ECHO ENEMY_HASTY ENEMY_ALL_UP ENEMY_TWICE ENEMY_CAMP_TWICE ENEMY_CLONES ENEMY_CLONE_FLAG
+ENEMIES_MUTANTS = ENEMY_KIND ENEMY_CAMP_WARY ENEMY_CAMP_ECHO ENEMY_ECHO ENEMY_HASTY ENEMY_ALL_UP ENEMY_TWICE ENEMY_CAMP_TWICE ENEMY_CLONES ENEMY_CLONE_FLAG
 enemies-test: build/enemies-test
 	./build/enemies-test
 	python3 -B mutants.py --sources "enemies_test.cpp enemies.cpp discovery.cpp" --prefix build/mutant-enemies- $(ENEMIES_MUTANTS) && echo KILLED $(words $(ENEMIES_MUTANTS)) enemies mutants

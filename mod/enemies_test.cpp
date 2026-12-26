@@ -76,6 +76,8 @@ int main(){
       CHECK(Sync::everything({clone(1,4,1u<<20),clone(2,3),mule(3,1)}).empty()); }
     readMulesMarksClones();
     CHECK(!alarmed(0)&&!alarmed(2)&&alarmed(3)&&alarmed(5)&&!alarmed(6));
+    CHECK(!upset(0,0)&&!upset(1,0)&&upset(2,0)&&upset(3,0)&&upset(5,0));                          // an ordinary camp rests in 0
+    CHECK(!upset(3,CampWary)&&!upset(2,CampWary)&&upset(4,CampWary)&&upset(5,CampWary)&&!upset(3,0xff));   // a wary one in caution
     if(!failures)std::puts("enemy condition, key and sync checks passed");
     return failures?1:0;
 }
