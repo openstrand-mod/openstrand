@@ -37,6 +37,7 @@ giant     a race that s0 starts, so s0 is the giant and s1 small: both games dra
           s0 is the last one standing, and both are their own size again.
 powers    a server with the rule powers=on: both leap 80 m without any job, and neither is hurt.
 party     they catch each other: s0 catches s1 once the head start is over, and s1 him again; s0 shoves s1 away; s0 goes through a portal and hangs on a strand, and s1 sees both; then hide and seek, over when both are found.
+editor    the Strandbox pages on the ground: a patrol recorded by walking it, kept in the draft; the pages make way for whoever types.
 escort    a truck along a route that only goes with somebody beside it: with s0, with both quicker, not alone; as far on its way in both games, and at the end of it the job is done for both.
 crates    a job's crates: s1 sees all three from the start, with nobody near them. A race: each takes one, s0 is home first, and s1 still has theirs and the third; with s1 home too nothing
           is left in either game or at the server. A convoy: s1 leaves with one on the back; it lies where s1 stood, s0 takes it up, it counts; s1 comes back into the run and
@@ -236,7 +237,7 @@ TOKENS = {}                                           # slot: the job token of i
 def configure(c, slot):
     c.update(jobs=True, job_actions='boss', virtual_pad=True, puppet_probe=True)
     if {'people', 'opening', 'walkers', 'homes', 'passers', 'sides', 'crews'} & AS: c.update(overlay=True, passenger_key=0x4a, job_tour=True)
-    if PLAYER or {'shoot', 'online', 'opening', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'party', 'rope', 'escort', 'crates', 'storm', 'level', 'homes', 'passers', 'sides', 'crews'} & AS:   # the server listens by now: a job token for this copy's account, as hostile_smoke (the rules of the server come with it)
+    if PLAYER or {'shoot', 'online', 'opening', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'party', 'rope', 'editor', 'escort', 'crates', 'storm', 'level', 'homes', 'passers', 'sides', 'crews'} & AS:   # the server listens by now: a job token for this copy's account, as hostile_smoke (the rules of the server come with it)
         c.update(hostile=True)
         token = live.http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}, header='X-Coop-Job-Token').get('token', '')
         check(f'job_token_s{slot}', bool(token)); TOKENS[slot] = token
@@ -1253,6 +1254,16 @@ def party():
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
 
 
+def editor():
+    """The Strandbox pages on the ground (docs/players/strandbox.md): a patrol recorded by walking it, and the pages out of the way of whoever types."""
+    said = lambda rx, k, seconds=10: bool(until(lambda: re.search(rx, log(0)[k:], re.M), seconds)); edit = lambda *w: ds(0, 'cmd', 'puppet.job', 'edit', *w)
+    goto(0, -90, 0, yaw=90); time.sleep(6); edit('new'); time.sleep(1); edit('write', 'Patrol'); k = len(log(0)); edit('rec', 'path'); live.require('records', said(r'^STRANDBOX rec path: recording a patrol route', k))
+    ds(0, 'pad', 'key W 16000', 'wait 500'); k = len(log(0)); edit('rec', 'stop'); got = until(lambda: re.search(r'^STRANDBOX rec stop: recorded patrol route r1: (\d+) m, (\d+) points', log(0)[k:], re.M), 10)
+    report['patrol'] = got and got.groups(); check('patrol_by_walking', bool(got) and int(got[1]) >= 40 and int(got[2]) >= 2)
+    edit('save'); time.sleep(2); folder = Path(mods[0]).parent / 'jobs'; doc = json.loads(max(folder.glob('*.dsjob.json'), key=lambda p: p.stat().st_mtime).read_text()); check('kept_in_the_draft', [p['id'] for p in doc.get('paths', [])] == ['r1'])
+    edit('show'); time.sleep(2); live.pictures('editor-pages'); k = len(log(0)); ds(0, 'cmd', 'puppet.chat', 'open'); check('away_while_he_types', said(r'^STRANDBOX pages away', k)); live.pictures('editor-typing'); ds(0, 'cmd', 'puppet.chat', 'esc'); time.sleep(1); edit('close')
+
+
 def rope():
     """Tied together (docs/design/party.md): whoever walks off the edge hangs from the other, climbs back up, and is pulled back on the ground."""
     m = begin('rope', 'coop'); said = lambda s, rx, seconds, k: until(lambda: re.search(rx, log(s)[k:], re.M), seconds); top = []
@@ -1507,7 +1518,7 @@ try:
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
     for part in PARTS:
-        try: dict(rope=rope, sides=sides, crews=crews, level=level, storm=storm, homes=homes, passers=passers, crates=crates, far=far, give=give, saves=saves, stages=stages, routes=routes, limits=limits, match=match, delivery=delivery, online=online, wild=wild, trikes=trikes, giant=giant, boss=boss, tar=tar, night=night, moves=moves, people=people, walkers=walkers, opening=opening, picks=picks, raid=raid, party=party, escort=escort, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
+        try: dict(rope=rope, editor=editor, sides=sides, crews=crews, level=level, storm=storm, homes=homes, passers=passers, crates=crates, far=far, give=give, saves=saves, stages=stages, routes=routes, limits=limits, match=match, delivery=delivery, online=online, wild=wild, trikes=trikes, giant=giant, boss=boss, tar=tar, night=night, moves=moves, people=people, walkers=walkers, opening=opening, picks=picks, raid=raid, party=party, escort=escort, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
         except RuntimeError as e:   # a check this part could not go on without (it counts as failed): the others are run all the same
             report.setdefault('stopped', {})[part] = str(e); live.pictures('stopped-' + part)
         tidy(part in report.get('stopped', {}))

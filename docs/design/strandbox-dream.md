@@ -542,10 +542,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 
 ## Cargo, orders and objectives
 
-- [ ] **SB-CARGO-001** The job gives each runner cargo at the start (`start.give`).
-  Built not live (value 2, size S) | docs/reference/features/jobs.md#start (items with a known hash; no Strandbox row);
-  game-free tests only | Depends on: none | Accept: Starting a job with give resins 2 adds two cases to the porter. |
-  Matrix: needs `porterstate`
+- [x] **SB-CARGO-001** The job gives each runner cargo at the start (`start.give`).
+  Live-proven (value 2, size S) | live 2026-12-26, two copies (`dskit smoke jobmatch`, parts `give` and `level`):
+  three crates on both backs as the race begins | Depends on: none | Accept: Starting a job with give resins 2 adds
+  two cases to the porter. | Matrix: needs `porterstate`
 - [x] **SB-CARGO-002** Deliver N cases to the finish or a checkpoint.
   Live-proven (value 3, size S) | live 2026-12-24 (`dskit probe matrix`): a case carried into the finish ended the job
   | Depends on: none | Accept: A job with deliver 1 finishes when the porter enters the finish with a case. | Matrix:
@@ -1033,7 +1033,7 @@ In order of player value and dependency; each step makes the steps after it test
 
 ## Summary
 
-Counts per status, as of 2026-12-26: 236 items. 92 have a matrix row on today's
+Counts per status, as of 2026-12-27: 236 items. 92 have a matrix row on today's
 reads (36 of them need job files the matrix writes first); 19 more have a proposed row that waits for a read, and
 SB-PLACE-003 one that waits for its feature.
 
@@ -1044,7 +1044,7 @@ SB-PLACE-003 one that waits for its feature.
 | Boss options | 15 | 2 | 2 | 0 | 11 | 30 |
 | Movement, routes and targeting | 16 | 2 | 1 | 1 | 0 | 20 |
 | Structures, props and assets | 7 | 1 | 0 | 1 | 0 | 9 |
-| Cargo, orders and objectives | 12 | 1 | 1 | 0 | 3 | 17 |
+| Cargo, orders and objectives | 13 | 0 | 1 | 0 | 3 | 17 |
 | Weather, time and BT areas | 8 | 0 | 1 | 0 | 0 | 9 |
 | Triggers and logic | 18 | 0 | 0 | 0 | 1 | 19 |
 | Testing a job | 11 | 0 | 0 | 0 | 0 | 11 |
@@ -1052,6 +1052,6 @@ SB-PLACE-003 one that waits for its feature.
 | Save, share and publish | 13 | 2 | 1 | 1 | 0 | 17 |
 | Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
 | Limits and safety | 10 | 2 | 0 | 0 | 0 | 12 |
-| **All** | **186** | **13** | **9** | **5** | **23** | **236** |
+| **All** | **187** | **12** | **9** | **5** | **23** | **236** |
 
-By value: value 3: 87 of 94 Live-proven; value 2: 86 of 100 Live-proven; value 1: 13 of 42 Live-proven.
+By value: value 3: 87 of 94 Live-proven; value 2: 87 of 100 Live-proven; value 1: 13 of 42 Live-proven.

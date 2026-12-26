@@ -1,6 +1,6 @@
 {
  "title": "Strandbox: the complete job creator",
- "as_of": "2026-12-26",
+ "as_of": "2026-12-27",
  "doc": "strandbox-dream.md",
  "statuses": [
   "Live-proven",
@@ -148,8 +148,8 @@
   }
  ],
  "summary": {
-  "Live-proven": 186,
-  "Built not live": 13,
+  "Live-proven": 187,
+  "Built not live": 12,
   "Designed": 9,
   "Not started": 5,
   "Needs research": 23
@@ -3653,8 +3653,8 @@
    "id": "SB-CARGO-001",
    "area": "Cargo, orders and objectives",
    "behaviour": "The job gives each runner cargo at the start (`start.give`).",
-   "status": "Built not live",
-   "evidence": "docs/reference/features/jobs.md#start (items with a known hash; no Strandbox row); game-free tests only",
+   "status": "Live-proven",
+   "evidence": "live 2026-12-26, two copies (`dskit smoke jobmatch`, parts `give` and `level`): three crates on both backs as the race begins",
    "value": 2,
    "size": "S",
    "deps": [],
