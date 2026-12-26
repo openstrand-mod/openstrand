@@ -757,6 +757,26 @@ def give():
     report['give_ends'] = [re.findall(r'^JOB (?:result|finished|Smoke load|place).*$', log(s)[m[s]:], re.M)[-3:] for s in (0, 1)]; check('gone_after_the_race', bool(until(lambda: all(carried(s) == had[s] for s in (0, 1)), 40, 2)))
 
 
+JOBS['care'] = job('Smoke care', format=8, modes=['coop'], objects=[dict(id='o1', asset='resins', at=at(12, 0)), dict(id='o2', asset='metals', at=at(18, 6))], finish=dict(at=at(-45, 0), radius=10),
+                   stages=[dict(id='s1', objectives=[dict(deliver=dict(cases=1, to='finish', condition=90))])])
+
+
+def care():
+    """Handle with care (docs/reference/features/jobs.md#handle-with-care): a crate that fell too often does not count, in either game; one that is whole does."""
+    left = lambda s: [float(v) for v in re.findall(r'^JOBCARGO crate 1: ([\d.]+) percent', log(s)[m[s]:], re.M)][-1:]
+    m = begin('care', 'coop'); live.require('care_crate_taken', fetch('o1', m)); falls = 0
+    for falls in range(1, 13):   # the container goes first, then what is in it
+        ds(0, 'cmd', 'puppet.ride', 'goto', f'{X:g}', f'{Y:g}', f'{Z + 7 + min(falls, 5):g}'); time.sleep(6)
+        if left(0) and left(0)[0] < 85: break
+        if not re.search(r'^JOBCARGO \d of \d there, [1-9] carried', log(0)[m[0]:].splitlines(True)[-1], re.M) and not any(held(0).values()): live.require('care_crate_back', fetch('o1', m), essential=False)
+    report['care_falls'] = [falls, left(0)]; check('a_fall_harms_it', bool(left(0)) and left(0)[0] < 90); live.pictures('care-damaged')
+    check('he_is_told', bool(until(lambda: re.search(r'^JOB (?:caption |warning: )?This crate is too damaged to count', log(0)[m[0]:], re.M), 10)))
+    check('the_other_game_knows', bool(until(lambda: left(1) and abs(left(1)[0] - left(0)[0]) < 6, 25, 1))); report['care_left'] = [left(0), left(1)]
+    goto(0, -45, 0); time.sleep(12); check('it_does_not_count', not any(re.search(r'^JOB state running -> finished', log(s)[m[s]:], re.M) for s in (0, 1))); live.pictures('care-not-enough')
+    live.require('care_second_crate', fetch('o2', m, 1)); goto(1, -45, 3); check('a_whole_one_does', bool(both(r'^JOB state running -> finished', 40, m))); live.pictures('care-over')
+    report['care'] = [re.findall(r'^(?:JOB (?:result|warning|They|This|brought)|JOBCARGO crate).*$', log(s)[m[s]:], re.M)[-14:] for s in (0, 1)]
+
+
 # A save written while a job's crates are on his back and its generator stands there; loaded with the job, and without it.
 JOBS['saves'] = json.loads(json.dumps(JOBS['give'])); JOBS['saves'].update(name='Smoke parcel', objects=[dict(id='g1', asset='generator', at=at(6, 14), yaw=0)])
 
