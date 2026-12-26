@@ -51,6 +51,9 @@ AGGREGATES = {'game-thread-test', 'pytest-cases_group', 'launcher-mutants-test'}
 SHARED = {'world': ['build/openstrand-server'], 'mod': ['build/coop-swarm'], 'launcher': ['../world/build/openstrand-server', '../mod/build/coop-swarm']}
 
 
+UNIT_SECONDS = int(os.environ.get('UNIT_SECONDS') or 9000)   # a unit that hangs ends the wait here; a slow machine needs well over an hour for the longest (its mutants are built one by one)
+
+
 def times_path():
     return test_cache.cache_dir().parent / 'testtimes.json'
 
@@ -173,7 +176,7 @@ class Runner:
             with open(log, 'w') as out:
                 try:
                     code = subprocess.run(self.wrap + command(directory, target),
-                                          stdout=out, stderr=subprocess.STDOUT, env=env, timeout=3600, stdin=subprocess.DEVNULL).returncode
+                                          stdout=out, stderr=subprocess.STDOUT, env=env, timeout=UNIT_SECONDS, stdin=subprocess.DEVNULL).returncode
                 except subprocess.TimeoutExpired:
                     code = 124
             took = time.monotonic() - began
