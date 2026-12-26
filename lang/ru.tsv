@@ -5482,6 +5482,29 @@ no rope between them	без верёвки между ними
 Shared pain	Общая боль
 Half of it	Половина
 All of it	Вся
+Held by {1}	Под контролем: {1}
+Held by nobody yet	Пока ничья земля
+Nobody's land	Ничейная земля
+Its land: {1}	Их земли: {1}
+{1}, held by {2}	{1}, под контролем: {2}
+{#1} more	ещё {#1}
+Aaron Hill	Аарон Хилл
+Capital Knot City	Столичный узел
+Incinerator West of Capital Knot City	Крематорий к западу от Столичного узла
+Port Knot City	Портовый узел
+Lake Knot City	Озерный узел
+Engineer	Инженер
+Craftsman	Мастер
+Incinerator West of Lake Knot City	Крематорий к западу от Озерного узла
+Distribution Center North of Mountain Knot City	Распределитель к северу от Горного узла
+Mountain Knot City	Горный узел
+Heartman's Lab	Лаборатория Хартмэна
+Weather Station	Метеостанция
+Junk Dealer	Старьевщик
+Chiral Artist's Studio	Студия хиральной художницы
+Mama's Lab	Лаборатория Мамы
+South Knot City	Южный узел
+Timefall Farm	Темпоральная ферма
 When one of you is hurt, all of you are. It never kills anybody.	Если ранен один, ранены все. От этого никто не умирает.
 pain: 0 for none, or 10 to 100 percent	pain: 0 — нет, или от 10 до 100 процентов
 when one is hurt, the others lose {#1} percent of that	когда ранят одного, остальные теряют {#1} процентов от этого

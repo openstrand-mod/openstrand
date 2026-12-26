@@ -1,5 +1,6 @@
 // The server's side of the shared job core (../mod/jobs.h): a document read, its digest and tier, the track replayed.
 #include "jobs.h"
+#include "../common/lands.h"
 #include "../mod/jobs.h"   // the shared core: the document, the digest, the track and its replay
 #include <set>
 namespace world::jobdoc {
@@ -22,7 +23,7 @@ Document parse(const json::Value& in){
         out.rules+=(out.rules.empty()?"":", ")+text;
     }
     if(out.rules.empty())out.rules="No extra restrictions";
-    out.tier=j::tierName(j::tier(*job));out.saves=j::writesSave(*job);out.fallback=j::usesFallback(*job);out.swift=j::swift(*job);out.shoot=j::shoots(*job);out.work=j::workOf(*job);out.grows=j::grows(*job)&&job->has(j::Mode::Coop);
+    out.tier=j::tierName(j::tier(*job));out.saves=j::writesSave(*job);out.fallback=j::usesFallback(*job);out.swift=j::swift(*job);out.shoot=j::shoots(*job);out.work=j::workOf(*job);out.land=lands::at(job->start.region,job->start.at.x,job->start.at.z);out.grows=j::grows(*job)&&job->has(j::Mode::Coop);
     std::set<std::string> traps;
     for(const auto& t:job->triggers)for(const auto& a:t.actions){
         if(a.kind==j::ActionKind::BossTrap)traps.insert("boss_trap");

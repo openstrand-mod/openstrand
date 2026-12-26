@@ -68,6 +68,7 @@ std::optional<Week> weekOf(const std::string& body){
     for(auto& r:w.get("rows").items())if(out.rows.size()<10&&r.isObject())out.rows.push_back(row(r));
     if(const auto& m=w.get("me");m.isObject()){auto p=row(m);p.mine=true;bool there=false;for(auto& x:out.rows)if(x.place==p.place)there=x.mine=true;if(!there&&p.place)out.rows.push_back(p);}
     for(auto& x:w.get("sides").items())if(const int s=factions::index(x.get("id").string());s>=0){out.sided=true;out.sides[size_t(s)]={count(x,"points"),count(x,"players")};}
+    for(auto& x:w.get("lands").items())if(const int l=lands::index(x.get("id").string());l>=0)out.held[size_t(l)]=factions::index(x.get("side").string());
     return out;}
 std::string rankText(const OnSide& s){return s.side<0||size_t(s.side)>=factions::Count?std::string():factions::rankName(size_t(s.side),s.standing);}
 std::optional<Standing> standingOf(const std::string& body){

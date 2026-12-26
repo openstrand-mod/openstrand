@@ -106,7 +106,7 @@ void Runtime::tickFinder(uint64_t now){
         note(("FINDER on: "+keyName(config.playKey)+(config.jobOpen.empty()?std::string():", opens on "+config.jobOpen)+"\n").c_str());}
     tickFinderMove(now);
     const bool world=inWorldNow()&&!pauseOnlyNow;
-    if(world)finder->hello(now);
+    if(world){finder->hello(now);if(now>=finderLandAt){finderLandAt=now+1000;const auto& p=cache.local.position;finder->stands(gameArea,{p[0],p[1],p[2]},now);}}
     tickWelcome(now,world);
     const bool eventSoon=finder->event()&&finder->event()->me&&now+60000>finder->event()->at;   // who signed up is wanted fresh while it begins
     if(jobWorker&&world&&now>=finderListAt){finderListAt=now+(finder->shown()||finderAlone||eventSoon?10000:45000);jobWorker->post({"finder","GET",std::string(api::Jobs)+"?sort=new",""});}

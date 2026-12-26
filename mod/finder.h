@@ -18,7 +18,7 @@
 #include <vector>
 namespace mod::finder {
 std::shared_ptr<const overlay::Plan> planOf(const jobs::Job&);   // its places from above; nullptr when it has none
-constexpr uint64_t AskMs=45000,HelloMs=15000,SayMs=6000,AfterMs=40000,HoldMs=450;   // how long an ask is offered, the first hint shown, a line said, what comes next asked after a run, the key held for the list
+constexpr uint64_t AskMs=45000,HelloMs=15000,SayMs=6000,AfterMs=40000,HoldMs=450,LandMs=8000;   // how long an ask is offered, the first hint shown, a line said, what comes next asked after a run, the key held for the list, how long he is in a land before he is told whose it is
 inline std::string linkOf(const std::string& id,const std::string& name={}){const auto n=unicode::slug(name);return "https://openstrand-mod.github.io/openstrand/join/#job="+id+(n.empty()?"":"/"+n);}   // as the launcher's jobLinkOf; the name is for who reads the link
 constexpr uint64_t EventAheadMs=45000,EventTurnMs=6000,EventNearMs=300000,EventSoonMs=90000;   // taken to its start so long before; who is next on the list begins it if the one before did not; told so long before, and in its last minute and a half
 constexpr double GoMetres=60;                              // farther from the start than this the key takes him there
@@ -72,6 +72,8 @@ public:
     void speaks(std::function<std::string(const std::string&)> f){words_=std::move(f);}   // flyedit.h Hand::speaks
     void came(Came c){came_=c;}
     void builder(std::string keyName){build_=std::move(keyName);}                 // the key that builds a job here, "" none: told after the finder's own
+    // Where he is: told in a line when he has come into land that a side holds, and what [the land] on a sign says. region 0: not known.
+    void stands(unsigned region,const jobs::Point& at,uint64_t now);
     void hello(uint64_t now){if(!firstAt_)firstAt_=now;}                           // in the world for the first time: the key is shown for a while
     void movedFrom(bool yes){canGoBack_=yes;}
     void saw(const Run&,uint64_t now);                                             // every tick: when a run ended; he is not asked back into that one
@@ -86,6 +88,8 @@ private:
     struct Want { std::string name;uint32_t digest=0;std::string mode;uint64_t at=0;bool no=false,event=false;uint32_t team=0;uint64_t began=0;unsigned players=0; };   // team: a run under way, begun at `began`
     struct Item { enum class Is : uint8_t { Job,Leave,GoBack,Again,Like,Build,Along,Porter,Person,Choice,Me,Ever,Event,Home,Side,Pick,Crew,Begin,Asks,Mate,Named } is=Is::Job;const jobclient::Listed* job=nullptr;const Want* want=nullptr;unsigned wants=0;const jobclient::Building* room=nullptr;const travel::Here* person=nullptr;const jobclient::Porter* porter=nullptr;const char* choice="";const places::Listed* home=nullptr;int side=-1;const jobclient::Crew* crew=nullptr;const jobclient::Mate* mate=nullptr;const std::pair<uint64_t,std::string>* asks=nullptr;std::string word={}; };   // choice: quiet, words, play, broken, back
     struct About { uint64_t player=0;std::string job,name;size_t card=0;std::string home={};bool mine=false;int side=-1;uint64_t crew=0;bool naming=false,mate=false; };   // what the choices are about; card: where he was
+    int holds(int land) const {return week_&&week_->sided&&land>=0?week_->held[size_t(land)]:-1;}   // the side, -1 nobody
+    int land_=-1,told_=-1;uint64_t landAt_=0,landUntil_=0;                         // the land he is in, since when; the last one he was told of, shown until
     std::vector<Item> items(const Run&,uint64_t now) const;
     const jobclient::Listed* byDigest(uint32_t) const;
     overlay::Hint line(const Run&,uint64_t now) const;                            // the hint without what holding the key does

@@ -30,7 +30,7 @@ It is there from the moment the job is loaded, as large in the picture as a thin
 
 ## News on a sign
 
-Five words in square brackets are replaced by what is true right now, in the language of whoever reads the sign: `[next event]` (its name, and when it starts), `[porters of the week]` (the first two), `[the sides]` (the points of each [side](../reference/features/factions.md) this week), `[the crews]` (the first three [crews](../reference/features/crews.md) of the week) and `[players here]` (how many are on the server). They work wherever a sign does; without a server, or
+Six words in square brackets are replaced by what is true right now, in the language of whoever reads the sign: `[next event]` (its name, and when it starts), `[porters of the week]` (the first two), `[the sides]` (the points of each [side](../reference/features/factions.md) this week), `[the crews]` (the first three [crews](../reference/features/crews.md) of the week) and `[players here]` (how many are on the server). They work wherever a sign does; without a server, or
 with nothing to tell, the sign says so. The text around them stays: `Next up:|[next event]`. The words are `signkinds::Live`; `Finder::board` answers from what the list on F11 already knows, so a sign asks the server for nothing.
 
 ## How it is drawn

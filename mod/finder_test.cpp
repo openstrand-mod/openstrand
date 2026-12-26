@@ -179,6 +179,15 @@ int main(){
      s.key(Key::Left,o,n);s.key(Key::More,o,n);c=s.catalogue(o,2,n);CHECK(c.title=="MULEs"&&c.cards.size()==2&&c.cards[0].verb=="Leave");a=s.key(Key::Enter,o,n);CHECK(a.side=="none"&&a.home.empty()&&a.report.empty());
      s.sided(403,"You can change sides in 5 hours",n);CHECK(s.catalogue(o,2,n).say=="You can change sides in 5 hours.");s.openAt(0,n);CHECK(s.catalogue(o,2,n).cards.empty());
      s.here({mod::travel::Here{11,"Far",50}});s.openAt(1,n);CHECK(s.catalogue(o,2,n).cards[0].facts=="Level 10, Courier|MULEs: Raider");
+     // The land a side holds: on its card, on the card of a job that begins there, in a line for whoever has come into it, on a sign.
+     auto held=mod::jobclient::weekOf(R"({"week":{"rows":[],"sides":[{"id":"mules","points":60,"players":1}],"lands":[{"id":"farm","side":"mules","points":40},{"id":"doctor","side":"nobody"},{"id":"nowhere","side":"mules"}]}})");CHECK(held&&held->held[size_t(lands::index("farm"))]==1&&held->held[size_t(lands::index("doctor"))]==-1);
+     CHECK(s.board("the land",n)=="Nobody's land");s.week(held);s.openAt(7,n);{size_t with=0;for(auto& x:s.catalogue(o,2,n).cards)with+=x.facts.find("|Its land: Timefall Farm")!=std::string::npos;CHECK(with==1);}
+     auto there=job("aaaaaaaaaaa1","Hill","0000000a00000000",{"race"},false,"message",2);there.place=true;there.region=200;there.at={100,10,-1500};s.jobs({there});s.openAt(3,n);{std::string all;for(size_t shelf=2;shelf<7;++shelf){s.openAt(shelf,n);for(auto& x:s.catalogue(o,200,n).cards)all+=x.facts+"\n";}CHECK(all.find("Timefall Farm, held by MULEs")!=std::string::npos);}
+     s.close();s.jobs({});s.here({});s.hello(1);n+=10*AskMs;s.stands(200,{100,10,-1500},n);CHECK(!s.hint(o,n).on&&s.board("the land",n)=="Timefall Farm|Held by MULEs");n+=LandMs+1;s.stands(200,{101,10,-1500},n);auto told=s.hint(o,n);
+     CHECK(told.on&&told.text=="Timefall Farm"&&told.sub=="Held by MULEs"&&told.key.empty()&&!s.hint(o,n+SayMs).on);
+     // Not again for walking along its edge, but when he comes back from another one; land nobody holds is not told of.
+     s.stands(200,{100,10,1319},n);n+=1000;s.stands(200,{100,10,-1500},n);n+=LandMs+1;s.stands(200,{100,10,-1500},n);CHECK(!s.hint(o,n).on);s.stands(200,{-1427,10,57},n);n+=LandMs+1;s.stands(200,{-1427,10,57},n);CHECK(!s.hint(o,n).on&&s.board("the land",n)=="Doctor|Held by nobody yet");
+     s.stands(0,{100,10,-1500},n);CHECK(s.board("the land",n)=="Nobody's land");
      s.week(mod::jobclient::weekOf(R"({"week":{"left":9,"players":0,"rows":[]}})"));s.openAt(7,n);CHECK(s.catalogue(o,2,n).cards.size()==1&&s.board("the sides",n)=="No sides here");}   // a server without them
     // Crews: begun with a name typed or taken, joined, asked along, answered; what is his to do in one, and what is not.
     {const auto body=[](const char* mine,const char* invites){return std::string(R"({"crews":{"rows":[{"id":4,"name":"Ghost Riders","mark":"GR","lead":"21","open":true,"players":3,"here":1,"points":90},{"id":5,"name":"Wolves","mark":"WLV","lead":"31","open":false,"players":1,"here":0,"points":0}],"invites":[)")+invites+"]"+mine+"}}";};

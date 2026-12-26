@@ -5485,6 +5485,29 @@ no rope between them	ロープなし
 Shared pain	痛みの共有
 Half of it	半分
 All of it	すべて
+Held by {1}	{1}の支配下
+Held by nobody yet	まだ誰のものでもない
+Nobody's land	誰のものでもない土地
+Its land: {1}	その土地：{1}
+{1}, held by {2}	{1}（{2}の支配下）
+{#1} more	ほか{#1}
+Aaron Hill	アーロン・ヒル
+Capital Knot City	キャピタル・ノットシティ
+Incinerator West of Capital Knot City	K2西遺体焼却所
+Port Knot City	ポート・ノットシティ
+Lake Knot City	レイク・ノットシティ
+Engineer	エンジニア
+Craftsman	クラフトマン
+Incinerator West of Lake Knot City	K4西遺体焼却所
+Distribution Center North of Mountain Knot City	K７北配送センター
+Mountain Knot City	マウンテン・ノットシティ
+Heartman's Lab	ハートマン研究施設
+Weather Station	気象観測所
+Junk Dealer	ジャンク屋
+Chiral Artist's Studio	カイラル・アーティスト工房
+Mama's Lab	ママー研究施設
+South Knot City	サウス・ノットシティ
+Timefall Farm	時雨農場
 When one of you is hurt, all of you are. It never kills anybody.	誰かが傷つけば、全員が傷つく。これで死ぬことはない。
 pain: 0 for none, or 10 to 100 percent	pain：0でなし、または10～100パーセント
 when one is hurt, the others lose {#1} percent of that	誰かが傷つくと、ほかの人もその{#1}パーセントを失う

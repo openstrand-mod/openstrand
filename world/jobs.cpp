@@ -266,15 +266,19 @@ Value Jobs::week(const Policy& p,const std::string& account,int64_t seconds) con
     // The sides' week: what their players did for them since Monday.
     std::array<std::pair<int64_t,int64_t>,factions::Count> sides{};for(const auto& [who,d]:rows)if(d.standing>0)if(const auto c=careers_.find(who);c!=careers_.end())if(const int s=factions::index(c->second.side);s>=0){sides[size_t(s)].first+=d.standing;++sides[size_t(s)].second;}
     auto all=Value::array();for(size_t i=0;i<factions::Count;++i){auto v=Value::object();v.set("id",factions::Sides[i].id);v.set("points",sides[i].first);v.set("players",sides[i].second);all.push(v);}out.set("sides",all);
+    // And the land a side holds: whoever did most there in the last seven days, not since Monday, so that a new week takes nothing away.
+    std::array<lands::Points,lands::Count> land{};did(p,(seconds-lands::Days*86400)*1000,INT64_MAX,&land);auto held=Value::array();
+    for(size_t i=0;i<lands::Count;++i)if(const int s=lands::holder(land[i]);s>=0){auto v=Value::object();v.set("id",lands::All[i].id);v.set("side",factions::Sides[size_t(s)].id);v.set("points",land[i][size_t(s)]);held.push(v);}
+    out.set("lands",held);
     return out;}
-std::map<std::string,Jobs::Did> Jobs::did(const Policy& p,int64_t from,int64_t until) const {
+std::map<std::string,Jobs::Did> Jobs::did(const Policy& p,int64_t from,int64_t until,std::array<lands::Points,lands::Count>* land) const {
     std::map<std::string,Did> rows;const auto in=[&](int64_t when){return when>=from&&when<until;};
     // What it is worth to the side he is on, if he was on it by then: more when it is their own kind of work.
-    const auto forSide=[&](const std::string& who,int64_t when,int64_t worth,int work)->int64_t{const auto c=careers_.find(who);if(c==careers_.end()||c->second.side.empty())return 0;
+    const auto forSide=[&](const std::string& who,int64_t when,int64_t worth,int work,int where)->int64_t{const auto c=careers_.find(who);if(c==careers_.end())return 0;const int side=factions::index(c->second.side);if(side<0)return 0;
 #ifndef MUTANT_FACTION_BEFORE
         if(when<c->second.since*1000)return 0;
 #endif
-        return worth*(work==factions::index(c->second.side)?factions::Own:1);};
+        const int64_t n=worth*(work==side?factions::Own:1);if(land&&where>=0)(*land)[size_t(where)][size_t(side)]+=n;return n;};
     // And what it brings his crew: what he did since he belongs to it.
     const auto forCrew=[&](const std::string& who,int64_t when,int64_t worth)->int64_t{const auto* c=crews_.of(who);if(!c)return 0;
 #ifndef MUTANT_CREW_BEFORE
@@ -285,7 +289,7 @@ std::map<std::string,Jobs::Did> Jobs::did(const Policy& p,int64_t from,int64_t u
     std::set<std::tuple<std::string,std::string,int64_t>> done;std::map<std::string,std::set<std::string>> guests;
     for(const auto& [id,r]:runs_){if(!in(r.when)||!r.done||r.outcome!="finished"||r.verdict=="refused"||r.verdict.empty()||!ranked(p,r))continue;
         const auto e=entries_.find(r.job);if(e==entries_.end()||e->second.removed)continue;
-        if(done.insert({r.account,r.job,r.when/86400000}).second){auto& d=of(r.account,r.name,r.when);++d.jobs;d.crew+=forCrew(r.account,r.when,WeekJob);d.done.insert(r.job);d.standing+=forSide(r.account,r.when,factions::Job,e->second.versions.back().doc.work);}
+        if(done.insert({r.account,r.job,r.when/86400000}).second){auto& d=of(r.account,r.name,r.when);++d.jobs;d.crew+=forCrew(r.account,r.when,WeekJob);d.done.insert(r.job);d.standing+=forSide(r.account,r.when,factions::Job,e->second.versions.back().doc.work,e->second.versions.back().doc.land);}
         if(e->second.account!=r.account&&guests[r.job].insert(r.account).second){auto& m=rows[e->second.account];if(m.name.empty())m.name=e->second.name;m.made+=WeekMade;}}
     // A world event seen through: a run of a job that grows, begun when one was due. Once for each event.
     if(p.jobEvents){std::set<std::pair<std::string,int64_t>> seen;const int64_t every=p.jobEvents*60;
@@ -295,14 +299,14 @@ std::map<std::string,Jobs::Did> Jobs::did(const Policy& p,int64_t from,int64_t u
 #ifndef MUTANT_JOB_EVENT_ANYTIME
             if(at-slot>EventLateSeconds+30)continue;
 #endif
-            if(seen.insert({r.account,slot}).second){auto& d=of(r.account,r.name,r.when);++d.events;d.crew+=forCrew(r.account,r.when,WeekEvent);d.standing+=forSide(r.account,r.when,factions::Event,-1);}}}
+            if(seen.insert({r.account,slot}).second){auto& d=of(r.account,r.name,r.when);++d.events;d.crew+=forCrew(r.account,r.when,WeekEvent);d.standing+=forSide(r.account,r.when,factions::Event,-1,e->second.versions.back().doc.land);}}}
     for(const auto& [job,who]:guests)if(const int64_t over=int64_t(who.size())*WeekMade-WeekMadeMost;over>0)rows[entries_.at(job).account].made-=over;   // one job cannot carry its maker all week
     std::map<std::pair<std::string,int64_t>,int64_t> wins;
     for(const auto& [k,all]:matches_){const auto e=entries_.find(k.substr(0,k.find(':')));if(e==entries_.end()||e->second.removed)continue;const auto rule=pointsRule(e->second.versions.back().doc.value);const bool sides=!rule.isNull()&&rule.get("teams").integer()>1;
         for(const auto& m:all){if(!in(m.when))continue;std::map<std::string,int64_t> sum;auto side=[&](const Player& x){return sides?std::to_string(x.side):x.account;};
             for(const auto& x:m.players)if(p.preset!="public"||x.verified)sum[side(x)]+=x.points;
             int64_t top=0,first=0;for(const auto& x:sum)top=std::max(top,x.second);for(const auto& x:sum)first+=x.second==top;if(sum.size()<2||top<=0||first!=1)continue;
-            for(const auto& x:m.players)if((p.preset!="public"||x.verified)&&sum[side(x)]==top&&++wins[{x.account,m.when/86400000}]<=WeekWinsADay){auto& d=of(x.account,x.name,m.when);++d.wins;d.crew+=forCrew(x.account,m.when,WeekWin);d.standing+=forSide(x.account,m.when,factions::Win,e->second.versions.back().doc.work);}}}
+            for(const auto& x:m.players)if((p.preset!="public"||x.verified)&&sum[side(x)]==top&&++wins[{x.account,m.when/86400000}]<=WeekWinsADay){auto& d=of(x.account,x.name,m.when);++d.wins;d.crew+=forCrew(x.account,m.when,WeekWin);d.standing+=forSide(x.account,m.when,factions::Win,e->second.versions.back().doc.work,e->second.versions.back().doc.land);}}}
     for(const auto& [k,b]:boards_){const auto e=entries_.find(k.substr(0,k.find(':')));if(e==entries_.end()||e->second.removed||k!=key(e->first,e->second.versions.back().doc.digest))continue;
         std::map<std::string,std::pair<const Run*,size_t>> best;for(const auto& r:b)if(ranked(p,r)){auto& x=best[r.mode];if(!x.first)x.first=&r;++x.second;}
         for(const auto& [mode,x]:best)if(x.second>1&&in(x.first->when)){auto& d=of(x.first->account,x.first->name,x.first->when);++d.best;d.crew+=forCrew(x.first->account,x.first->when,WeekBest);}}                                                // alone on a board nobody was beaten

@@ -5,6 +5,7 @@
 // the result once with its DJT1 track; the referee's verdict back). Pure but for the Worker, a thread that sends the
 // calls in order (the game thread never waits on the server). The job token goes in X-Coop-Job-Token.
 #include "../common/factions.h"
+#include "../common/lands.h"
 #include "../common/porterlevel.h"
 #include "jobaction.h"
 #include "jobs.h"
@@ -45,7 +46,7 @@ std::vector<Building> buildingOf(const std::string& body);
 std::vector<Listed> listOf(const std::string& body);
 // The porters of the week: the ten best, and this player's own row wherever it is.
 struct Porter { uint64_t id=0;unsigned place=0;std::string name;int64_t points=0,jobs=0,wins=0,best=0,made=0;bool mine=false; };
-struct Week { std::vector<Porter> rows;int64_t left=0,players=0;bool sided=false;std::array<std::pair<int64_t,int64_t>,factions::Count> sides{}; };   // left: seconds; sided: a server with sides (../common/factions.h), what each did this week and how many players
+struct Week { std::vector<Porter> rows;int64_t left=0,players=0;bool sided=false;std::array<std::pair<int64_t,int64_t>,factions::Count> sides{};std::array<int,lands::Count> held=nobodys(); static std::array<int,lands::Count> nobodys(){std::array<int,lands::Count> a{};a.fill(-1);return a;} };   // held: which side holds each land (../common/lands.h), -1 nobody; left: seconds; sided: a server with sides (../common/factions.h), what each did this week and how many players
 // The place a player has this week, as his name tag and his card say it: "1st this week"; "" beyond the third, or not known.
 std::string medalOf(const std::optional<Week>&,uint64_t id);
 std::optional<Week> weekOf(const std::string& body);                  // nothing: a server without it

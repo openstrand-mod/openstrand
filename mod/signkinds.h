@@ -29,7 +29,7 @@ inline std::vector<std::string> lines(const std::string& text){
     std::vector<std::string> out;for(auto& s:v){const auto a=s.find_first_not_of(' '),b=s.find_last_not_of(' ');if(a!=std::string::npos)out.push_back(s.substr(a,b-a+1));}
     return out;}
 // Words in square brackets that say what is true right now, on whoever's screen: a board in a hub. What a name stands for says the finder (finder.h, board); one nobody knows stays as it is written.
-inline constexpr const char* Live[]={"next event","porters of the week","the sides","the crews","players here"};
+inline constexpr const char* Live[]={"next event","porters of the week","the sides","the land","the crews","players here"};
 template<class Said> std::string filled(const std::string& text,Said&& said){
     std::string out=text;for(const char* k:Live){const std::string key=std::string("[")+k+"]";const auto at=out.find(key);if(at!=std::string::npos)out.replace(at,key.size(),said(std::string(k)));}
     return out;}

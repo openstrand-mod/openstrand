@@ -48,9 +48,20 @@ std::string Finder::board(const std::string& what,uint64_t now) const {
     if(what=="next event")return event_&&now<event_->at?event_->name+"|"+say(when(event_->at-now)):say("No event is planned");
     if(what=="the crews"){std::string t;if(crews_)for(size_t i=0;i<crews_->rows.size()&&i<3;++i)t+=(i?"|":"")+std::to_string(i+1)+".  "+crews_->rows[i].name+"  "+std::to_string(crews_->rows[i].points);return t.empty()?say("No crews yet"):t;}
     if(what=="the sides"){std::string t;if(week_&&week_->sided)for(size_t i=0;i<factions::Count;++i)t+=(i?"|":"")+say(factions::Sides[i].name)+"  "+std::to_string(week_->sides[i].first);return t.empty()?say("No sides here"):t;}
+    if(what=="the land"){if(land_<0)return say("Nobody's land");const int s=holds(land_);return say(lands::All[size_t(land_)].name)+"|"+say(s<0?std::string("Held by nobody yet"):std::string("Held by ")+factions::Sides[size_t(s)].name);}
     if(what!="porters of the week")return {};
     std::string t=say("Porters of the week");if(week_)for(size_t i=0;i<week_->rows.size()&&i<2;++i)t+="|"+std::to_string(i+1)+".  "+week_->rows[i].name+"  "+std::to_string(week_->rows[i].points);
     return t;}
+// Land counts as entered once he has been in it for a while: whoever walks along the edge is not told again and again.
+void Finder::stands(unsigned region,const jobs::Point& at,uint64_t now){
+    const int l=lands::at(region,at.x,at.z);
+    if(l!=land_){land_=l;landAt_=now;}
+#ifndef MUTANT_LAND_EDGE
+    if(l<0||l==told_||now<landAt_+LandMs||holds(l)<0)return;
+#else
+    if(l<0||l==told_||holds(l)<0)return;
+#endif
+    told_=l;landUntil_=now+SayMs;}
 void Finder::asking(const std::vector<jobclient::Asking>& v,uint64_t now){
     for(auto i=wants_.begin();i!=wants_.end();){bool there=!i->second.team;for(auto& a:v)there|=(a.team!=0)==(i->second.team!=0)&&a.player==i->first;there|=!i->second.team&&now<i->second.at+5000;if(there)++i;else i=wants_.erase(i);}   // a run that is over, a wish that is no more (one just heard is not in the list yet)
     for(auto& a:v){if(a.player==self_||a.ago<0||a.ago*1000>=int64_t(AskMs)||(a.team&&playedOut(a,now)))continue;
@@ -361,6 +372,8 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
         if(i.is==Item::Is::Side){const size_t n=size_t(i.side);const auto& f=factions::Sides[n];const auto& he=standing_->his;const bool his=he.side==i.side;
             k.name=f.name;k.icon=n==0?icons::Delivery:n==1?icons::Mule:icons::Skull;k.tint=n==0?Ice:n==1?Amber:Violet;k.tag=his?"Your side":"";
             k.text=std::string(f.who)+" Their own work: "+f.work;k.facts=grouped(week_->sides[n].first)+" points this week";if(week_->sides[n].second)k.facts+="|"+count(week_->sides[n].second,"player","players");
+            {size_t held=0;std::string where;for(size_t l=0;l<lands::Count;++l)if(holds(int(l))==i.side){if(held++<3)where+=(where.empty()?"":", ")+std::string(lands::All[l].name);}
+             if(held)k.facts+="|Its land: "+where+(held>3?", "+std::to_string(held-3)+" more":std::string());}
             if(his){const auto up=factions::next(n,he.standing);k.facts=std::string("You: ")+factions::rankName(n,he.standing)+"|"+count(he.standing,"point","points")+"|"+k.facts;k.about=up?grouped(up-he.standing)+" more points to "+factions::rankName(n,up):std::string("The highest rank there is");k.verb="Find a job";k.also={pad_?"X":"Del","leave this side"};}
             else{k.about="A job done: 10 points, a match won: 15, a world event: 40. Their own work counts twice.";k.verb=he.side<0?"Join":standing_->changeIn>0?"Not yet":"Change sides";}
             c.cards.push_back(k);continue;}
@@ -442,6 +455,7 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
         if(j.today){const auto h=(j.todayLeft+1800)/3600;f.push_back(h>1?std::to_string(h)+" h left today":"Its last hour");if(j.todayPlayers)f.push_back(count(j.todayPlayers,"player","players")+" today");}
         if(j.side>=0)f.insert(f.begin(),std::string("For ")+factions::Sides[size_t(j.side)].name);
         const bool locked=!i.want&&!j.locked.empty();if(locked){k.tag="Not yet";k.tint=Grey;k.about=whyLocked(j);}else if(run.is==Run::Is::Over&&!j.after.empty()&&j.after==last_.first)k.tag="Comes next";
+        if(j.place)if(const int l=lands::at(j.region,j.at.x,j.at.z);holds(l)>=0)f.push_back(std::string(lands::All[size_t(l)].name)+", held by "+factions::Sides[size_t(holds(l))].name);
         if(j.trial)f.push_back("Still being built");
         if(j.region&&region&&j.region!=region)f.push_back("On another part of the map");
         for(auto& x:f)k.facts+=(k.facts.empty()?"":"|")+x;
@@ -476,6 +490,7 @@ overlay::Hint Finder::line(const Run& run,uint64_t now) const {
     if(run.is==Is::Over&&overAt_&&now<overAt_+AfterMs&&!last_.first.empty()){h.on=true;h.color=Ice;h.text="What next?";if(const auto* n=next()){h.text="Next: "+n->name;h.sub="The story goes on";return h;}h.sub=liked_.count(last_.first)?"Again, or something else":"Again, like it, or something else";return h;}
     if(event_&&eventNear(now)&&(event_->me||asks)&&run.is!=Is::Running){h.on=true;h.color=Violet;h.text=event_->name+": "+when(event_->at-now);
         if(event_->me){h.key.clear();h.sub="You are signed up and will be taken there";}else{h.ask=true;h.sub="World event for everyone. Press to sign up";}return h;}
+    if(now<landUntil_&&told_==land_&&holds(land_)>=0){h.on=true;h.key.clear();h.color=Grey;h.text=lands::All[size_t(land_)].name;h.sub=std::string("Held by ")+factions::Sides[size_t(holds(land_))].name;return h;}
     const bool builds=!build_.empty(),second=now>=firstAt_+HelloMs;   // whoever came to build is told of that key first
     if(!firstAt_||now>=firstAt_+(builds?2:1)*HelloMs)return h;
     if(second==(builds&&came_==Came::Build)){

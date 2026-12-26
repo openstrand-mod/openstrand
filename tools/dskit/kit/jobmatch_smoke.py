@@ -218,6 +218,7 @@ JOBS['storm'] = job('Smoke storm', format=8, checkpoints=[dict(id='c1', name='En
                     objects=[dict(id='o1', asset='mule', count=2, at=at(30, -30), spread=6, options=dict(aware='calm', crowd=100))], triggers=[dict(id='t1', when=dict(near=200), do=[dict(place=['o1'])])])
 # A home (docs/reference/features/places.md): what of it stays by itself, and enemies, which do not.
 JOBS['errand'] = job('Smoke errand', checkpoints=[dict(id='c1', name='Post', at=at(40, 0), radius=12)], stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
+JOBS['errand']['start']['region'] = 200   # known, so that what is done there counts for its land (common/lands.h: the Junk Dealer is the nearest)
 JOBS['sequel'] = {**JOBS['errand'], 'name': 'Smoke sequel', 'format': 8}
 JOBS['home'] = job('Smoke home', format=8, checkpoints=[dict(id='c1', name='End', at=at(0, 60), radius=10)], stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])],
                    objects=[dict(id='h1', asset='shelter', at=at(-20, 14)), dict(id='h2', asset='scenery:mnmd_tent_p017', at=at(16, 14, -1), yaw=180), dict(id='h3', asset='scenery:assh_cntn_b101_c001', at=at(24, 2), yaw=30),
@@ -1426,6 +1427,10 @@ def crews():
     check('both_have_the_mark', bool(until(lambda: [x.get('crew') for x in view(0)['porters']['here']] == ['NGH', 'NGH'], 30, 2))); goto(0, -6, 0, .6, 90); goto(1, 0, 1, .6, 90); time.sleep(50); live.pictures('crews-tag')
     m = len(log(1)); ds(1, 'cmd', 'puppet.job', 'find', 'press'); ds(1, 'cmd', 'puppet.job', 'find', 'type', task); time.sleep(1); key(1, 'enter'); live.require('crew_fetched', told(1, m, r'^JOB state loaded -> ready', 40)); ds(1, 'cmd', 'puppet.job', 'go')
     live.require('crew_begun', told(1, m, r'^JOB state held -> running', 40)); goto(1, 40, 0); live.require('crew_done', told(1, m, r'^JOB state running -> finished', 40)); check('counts_for_the_crew', bool(until(lambda: view(0)['crews']['mine']['points'] == 10, 20, 2)))
+    if 'sides' in PARTS:   # two jobs done there for the MULEs, and nobody else did any: it is theirs
+        land = lambda: view(0)['week']['lands']; check('their_land', bool(until(lambda: [(l['id'], l['side'], l['points']) for l in land()] == [('junk', 'mules', 20)], 20, 2))); report['land'] = land()
+        check('told_whose_land', bool(until(lambda: 'Junk Dealer - Held by MULEs' in state(0), 60, 1))); live.pictures('land-told'); shelf(0, 'Porters'); ds(0, 'cmd', 'puppet.job', 'find', 'key', 'right'); live.pictures('land-side')
+        report['land_card'] = [state(0) for _ in range(3) if not ds(0, 'cmd', 'puppet.job', 'find', 'key', 'right') or True]; key(0, 'back')
     shelf(0, 'Crews'); report['crew_card'] = state(0); live.pictures('crews-points'); key(0, 'back'); m = len(log(1)); shelf(1, 'Crews'); key(1, 'more'); time.sleep(.5); key(1, 'enter'); check('left_it', told(1, m, r'^FINDER crew: 200') and bool(until(lambda: len(view(0)['crews']['mine']['members']) == 1, 10, 1)))
     if state(1).startswith('open'): key(1, 'back')
 

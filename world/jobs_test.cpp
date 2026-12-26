@@ -751,6 +751,23 @@ static void sides(){
     d.set("faction","pirates");s.now+=60000;CHECK(s.call("POST","job-publish",object({{"job",d}}),a).status==400);
     const auto saved=s.jobs.snapshot();world::Jobs again;CHECK(again.restore(saved)==0&&again.snapshot().get("careers").dump()==saved.get("careers").dump()&&saved.get("careers").dump().find("\"mules\"")!=std::string::npos);
 }
+// The land a side holds: where a job begins, what was done there within seven days, the side with the most; two with as much hold nothing.
+static void heldLand(){
+    CHECK(lands::at(200,91,-1619)==lands::index("farm")&&lands::at(100,1400,700)==lands::index("capital")&&lands::at(0,91,-1619)==-1&&lands::at(200,9000,9000)==-1&&lands::index("")==-1);
+    CHECK(lands::holder({19,0,0})==-1&&lands::holder({20,0,0})==0&&lands::holder({30,40,0})==1&&lands::holder({40,40,0})==-1&&lands::holder({40,40,50})==2&&lands::holder({30,30,30})==-1);
+    Server s;auto a=s.token("ann"),b=s.token("bob"),c=s.token("cid");s.policy("open_play=on");
+    const auto join=[&](const std::string& tok,const char* who){CHECK(s.call("POST","job-faction",object({{"faction",who}}),tok).status==200);};join(b,"bridges");join(c,"mules");
+    CHECK(json::parse(s.call("GET","jobs",Value(),"").body).get("week").get("lands").isArray());
+    const auto held=[&]{return s.jobs.week(s.w.policy(),"",s.now/1000).get("lands");};
+    const auto publish=[&](int metres,const char* name,int64_t region){auto d=document(metres);d.set("name",name);auto start=d.get("start");start.set("region",region);d.set("start",start);s.now+=60000;return s.publish(d,a);};
+    const auto run=[&](const Value& pub,const std::string& tok){const auto doc=s.fetch(pub);const auto way=track(doc);auto r=s.start(pub,tok);s.now+=way.last;CHECK(s.end(r,tok,way.text,way.ms).status==200);};
+    CHECK(held().items().empty());const auto one=publish(320,"One",200),two=publish(340,"Two",200),three=publish(360,"Three",0);
+    run(three,b);CHECK(held().items().empty());                                       // nobody knows where
+    run(one,b);auto l=held();CHECK(l.items().size()==1&&l.items()[0].get("id").string()=="weather"&&l.items()[0].get("side").string()=="bridges"&&l.items()[0].get("points").integer()==factions::Job*factions::Own);
+    run(one,c);run(two,c);CHECK(held().items().empty());                               // as much as the others: nobody's
+    run(two,b);CHECK(held().items().size()==1&&held().items()[0].get("points").integer()==40);
+    s.now+=lands::Days*86400000ll-600000;CHECK(held().items().size()==1);s.now+=1200000;CHECK(held().items().empty());
+}
 // Crews: founded by a name, joined at once or after asking, or along with whoever belongs to it; led by one; what its members did since they joined.
 static void crews(){
     Server s;auto a=s.token("ann"),b=s.token("bob"),c=s.token("cid");size_t n=11;for(auto who:{"ann","bob","cid"})s.w.apiNoticeToken(who,s.now/1000,"",n++);
@@ -792,7 +809,7 @@ static void crews(){
 int main(){
     worldEvents();serverEvents();underWay();
     ladders();
-    for(auto part:{crews,sides,publishAndRead,trials,buildRooms,bestRun,jobOfTheDay,weekOfPorters,portersForGood,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,penalties,skyRace,delayedFinish,freeRoundedStart,limitsAndVersions,
+    for(auto part:{crews,sides,heldLand,publishAndRead,trials,buildRooms,bestRun,jobOfTheDay,weekOfPorters,portersForGood,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,penalties,skyRace,delayedFinish,freeRoundedStart,limitsAndVersions,
                    storageBounds,namesAndConvoys,convoyClaims,convoyRelay,activeRuns,removalAndRoom,documentBytes,storyRuns,hostileRuns,hostileScores})
         try{part();}catch(const std::exception& e){std::fprintf(stderr,"jobs oracle: exception %s\n",e.what());++failures;}
     if(failures)std::fprintf(stderr,"jobs oracle: %u failures\n",failures);else std::puts("jobs: storage, versions, tokens, policy, runs, clocks, relay, boards, limits and persistence passed");return failures?1:0;}

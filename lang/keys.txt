@@ -5456,6 +5456,29 @@ no rope between them
 Shared pain
 Half of it
 All of it
+Held by {1}
+Held by nobody yet
+Nobody's land
+Its land: {1}
+{1}, held by {2}
+{#1} more
+Aaron Hill
+Capital Knot City
+Incinerator West of Capital Knot City
+Port Knot City
+Lake Knot City
+Engineer
+Craftsman
+Incinerator West of Lake Knot City
+Distribution Center North of Mountain Knot City
+Mountain Knot City
+Heartman's Lab
+Weather Station
+Junk Dealer
+Chiral Artist's Studio
+Mama's Lab
+South Knot City
+Timefall Farm
 When one of you is hurt, all of you are. It never kills anybody.
 pain: 0 for none, or 10 to 100 percent
 when one is hurt, the others lose {#1} percent of that

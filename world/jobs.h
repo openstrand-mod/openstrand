@@ -6,6 +6,7 @@
 // adapts it); the server has no reading of a job of its own.
 #include "crews.h"
 #include "buildrooms.h"
+#include "../common/lands.h"
 #include "dirty.h"
 #include "world.h"
 #include <deque>
@@ -14,6 +15,7 @@ namespace jobdoc {
 struct Document {
     json::Value value;std::string canonical,digest,tier,rules;bool saves=false,fallback=false,shoot=false,swift=false,grows=false;   // grows: a convoy with enemies that are more the more play: fit for a world event; shoot: its players shoot each other; swift: people are far quicker in it than anywhere else (mod/jobs.h)
     int work=0;      // which side's own kind of work it is (../common/factions.h)
+    int land=-1;     // the land it begins in (../common/lands.h), -1 none
     double length=0; // metres on the ground
     json::Value traps; // the trap kinds it uses: boss_trap (open-world), mule_trap (alarm, mules_to), arena (the fallback), catcher, spawn
 };
@@ -79,6 +81,8 @@ public:
     // it asked for now, "" none. Called every few seconds.
     static constexpr int64_t EventSeconds=120,EventSettleSeconds=180;   // two are here together this long before the first one
     static constexpr uint64_t EventId=UINT64_MAX;
+    // The porters of the week (from Monday, UTC), worked out each time from the runs, matches and boards kept anyway. account: whose own row goes with it.
+    json::Value week(const Policy&,const std::string& account,int64_t seconds) const;
     // World events: with a job that grows with the players on the list, the rule job_events is a timetable instead: every so many minutes by the
     // server's clock one of those jobs, each in turn. Players sign up before (in memory; the signed-up games bring their players there and begin it, the
     // first on the list first). It is told until EventOnSeconds after its start, then the next one is.
@@ -118,11 +122,9 @@ private:
     struct Ask {std::string name;uint32_t digest=0;uint8_t mode=0;int64_t at=0;};std::map<uint64_t,Ask> asks_;std::map<std::string,int64_t> eventAt_;int64_t eventUntil_=0,eventNext_=0,eventTwo_=0;
     // The job of the day (UTC), the same for everyone and after a restart: which one is worked out from the day, its board from the runs since it began.
     json::Value today(const Policy&,int64_t seconds) const;
-    // The porters of the week (from Monday, UTC), worked out each time from the runs, matches and boards kept anyway. account: whose own row goes with it.
-    json::Value week(const Policy&,const std::string& account,int64_t seconds) const;
     // What everybody did from one moment (ms) to another, by account.
     struct Did { std::string name;int64_t jobs=0,wins=0,best=0,made=0,events=0,when=0,standing=0,crew=0;std::set<std::string> done;int64_t points() const {return jobs*WeekJob+wins*WeekWin+best*WeekBest+made+events*WeekEvent;} };
-    std::map<std::string,Did> did(const Policy&,int64_t from,int64_t until) const;
+    std::map<std::string,Did> did(const Policy&,int64_t from,int64_t until,std::array<lands::Points,lands::Count>* land=nullptr) const;   // land: what each side did in each land
     // For good, by account: jobs, wins, best runs, runs of others of his own jobs, world events; of the days closed and of careerDay_ (days since 1970).
     // And whose side he is on, since when (seconds, 0 never), what he did for each side; and the jobs he finished, for those that open after another.
     struct Career { std::string name;std::array<int64_t,5> past{},today{};std::string side;int64_t since=0,earnedToday=0;std::array<int64_t,3> earned{};std::set<std::string> done; };

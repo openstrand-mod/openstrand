@@ -45,7 +45,7 @@ world less empty. Still open: small deliveries they ask for.
 ## Factions and quest lines
 
 Built as [sides and quest lines](../reference/features/factions.md): three sides with ranks, jobs for one side only (`faction`), and jobs that open after another (`after`). What a rank gives is a name and work, never power over others.
-Still open: a look for each side, camps and places that a side holds on the map for a while, matches in which the sides of the match are the sides of the server, and ready-made quest lines that come with the mod.
+Land around each city and prepper belongs to the side that did most there in a week. Still open: a look for each side, the land shown on the game's own map, matches in which the sides of the match are the sides of the server, and ready-made quest lines that come with the mod.
 
 ## Crews
 
