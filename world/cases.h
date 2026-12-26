@@ -655,7 +655,12 @@ private:
     bool othersIn(uint32_t run,const std::string& but) const {for(auto& i:in_)if(i.second.run==run&&i.first!=but)return true;return false;}
     // What `me` has of that run's crates lies where he was last. away: he may be back (JobIdleSeconds), and then it is his again.
     void lay(const std::string& me,uint32_t run,bool away,int64_t now){
-        for(auto& kv:cases_){Case& c=kv.second;if(c.job!=run||c.holder!=me||!(c.where=="porter"||storage(c.where)))continue;
+        for(auto& kv:cases_){Case& c=kv.second;if(c.job!=run)continue;
+#ifndef MUTANT_CASES_JOB_MULE_KEEPS
+            // On a MULE that ran in his game: nobody else's game has it, so it lies where he last said the MULE was.
+            if(c.where=="mule"&&c.custodian==me){c.where="ground";c.holder.clear();c.custodian.clear();c.placedBy.clear();c.dropped=false;clearLease(c);touch(c,now);continue;}
+#endif
+            if(c.holder!=me||!(c.where=="porter"||storage(c.where)))continue;
             c.where="ground";c.holder.clear();c.carrier.clear();c.placedBy=away?me:std::string();c.dropped=away;clearLease(c);touch(c,now);}}
     // `me` is out of run `was`: with the last one out its crates go; the others in it get what he carried.
     void left(const std::string& me,uint32_t was,int64_t now){

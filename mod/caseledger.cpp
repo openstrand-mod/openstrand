@@ -1276,6 +1276,30 @@ void Core::home(){
 #endif
 }
 
+// A job's crate on a MULE that is no longer there. The group it belonged to was beaten in another game, and this game took its own
+// copy of the group away with what it carried (live ps44: two of three crates gone for good, the job never to be finished). The
+// server still has the crate on the MULE: its custodian says it lies where the MULE was last, and every game in the run makes it
+// there. (A custodian who leaves the run or is not heard of leaves it there too: world/cases.h `lay`.)
+void Core::strays(){
+#ifndef MUTANT_CASELEDGER_STRAY_CRATE_GONE
+    for(auto& [id,en]:cases_){
+        const Case& c=en.c;
+        bool there=c.where!="mule"||!c.job||otherRun(c)||en.slot||c.custodian!=me_;
+#ifndef MUTANT_CASELEDGER_STRAY_MULE_STILL_THERE
+        for(auto& x:mulesRun_)if(x.uuid==c.holder)there=true;
+#endif
+        if(there){en.strayAt=0;continue;}
+        if(!en.strayAt)en.strayAt=now_;
+#ifndef MUTANT_CASELEDGER_STRAY_AT_ONCE
+        if(now_-en.strayAt<cfg_.strayAfterMs)continue;
+#endif
+        if(en.opTag||now_<en.retryAt)continue;
+        Request q=base(Op::Put,en);q.where="ground";q.at=c.at;q.area=c.area;
+        en.opTag=send(q,Pending{});en.retryAt=now_+5*cfg_.retryMs;
+        out_.log.push_back("case "+id+": its MULE is gone from this game; the job's crate lies where it was");}
+#endif
+}
+
 // The rules for a unit of an order that need this game's rows: a row handed in here delivers the unit, a unit the group delivered
 // is shown at this game's destination as its arrived copy (never reported to the ledger). When the order completes here, the
 // arrived copies go too: they are this game's own paperwork, removed through the ledger's own delete once completion is proven.
@@ -1468,6 +1492,7 @@ Output Core::tick(const Tick& in){
         for(auto& [slot,l]:locals_)convergeLocal(slot,l);
 #endif
         home();
+        strays();
         convergeCases();
         storyUnits();
         lifeBatch();}

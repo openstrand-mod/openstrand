@@ -827,6 +827,13 @@ static void jobCrates(){
         CHECK(l.move("ann",two,"take").status==200);const auto where=[&](const std::string& c){const auto* is=l.s.find(c);return is?is->where:std::string("nowhere");};
         pass(cases::JobOverSeconds-1,false);CHECK(where(one)=="ground"&&where(two)!="gone"&&where(two)!="nowhere");
         pass(1,false);CHECK(where(one)=="gone"&&where(two)=="gone");}
+    // One a MULE took, which only his game runs: he leaves the run or is not heard of, and it lies where the MULE was; not anybody's again by that.
+    for(bool idle:{false,true}){Lab l;l.s.playing("ann",7,0,l.now);l.s.playing("bob",7,0,l.now);const auto one=id(l.say("ann",body(1,7)));
+        auto put=l.step(one,"put");put.set("where","mule");put.set("carrier","0123456789abcdef0123456789abcdef");put.set("x",30);put.set("y",0);put.set("z",0);put.set("area",1);CHECK(l.say("bob",put).status==200&&l.s.find(one)->custodian=="bob");
+        l.s.playing("ann",0,0,l.now);l.s.playing("ann",7,0,l.now);CHECK(l.s.find(one)->where=="mule");   // not his MULE
+        if(idle){l.now+=cases::JobIdleSeconds;l.s.playing("ann",7,0,l.now);l.s.maintain(l.now,l.absent,l.lookup());}else l.s.playing("bob",0,0,l.now);
+        CHECK(l.s.find(one)->where=="ground"&&l.s.find(one)->holder.empty()&&l.s.find(one)->custodian.empty()&&l.s.find(one)->at.x==30);
+        l.s.playing("bob",7,0,l.now);CHECK(l.s.find(one)->where=="ground");}
     // One who never comes back is out of it in the end, and the last one with him.
     {   Lab l;l.s.playing("bob",7,0,l.now);const auto one=id(l.say("ann",body(1,7)));l.now+=300;l.s.playing("bob",7,0,l.now);l.now+=300;l.s.maintain(l.now,l.absent,l.lookup());
         CHECK(l.s.find(one)->where=="ground");l.s.playing("bob",0,0,l.now);CHECK(l.s.find(one)->where=="gone");}

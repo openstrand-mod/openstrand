@@ -1877,7 +1877,25 @@ static void crateNumbers(){
         g.job=8;g.tick();CHECK(!g.core.runKnown()&&g.core.crates().empty());}
     {const auto f=parseFeed(R"({"format":1,"version":3,"job":77,"made":[3,0,"x",70000,9],"cases":[],"removed":[]})");CHECK(f.runSaid&&f.run==77&&f.made==std::set<uint32_t>({3,9})&&!parseFeed(feedOf({})).runSaid);}
 }
-int main(){jobCrates();crateNumbers();joinerAsk();joinerAside();joinerMarker();muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();mulePost();postHello();muleHome();muleTruckTheft();ownTruckAfterMule();muleCustody();answerLines();storagePlaces();makeRefs();
+// A MULE took a job's crate, and its group was beaten in another game: the game that ran it takes the group away, crate and all (live
+// ps44: the job was never to be finished). It lies where the MULE was last, in every game of the run, and the MULE that is still there keeps it.
+static void jobStrays(){
+    const std::string uuid="0123456789abcdef0123456789abcdef";
+    auto stolen=[&](JobLab& L,Game& a,Game& b){L.add(a);L.add(b);L.run(4);a.job=b.job=7;b.porter={10,0,0};const auto s=a.add(Crate,7,1,20,0,0);a.crates={{s,1}};L.run(12);
+        const auto id=a.core.caseOf(s);CHECK(!id.empty()&&b.count(Crate)==1);a.mules={{uuid,{24,0,0}}};
+        a.set(s,2,24,0,0);auto* r=a.rec(s);r->type=0;r->carrier=8;r->mule=uuid;r->muleAuthority=true;L.run(8);
+        CHECK(L.server.find(id)->where=="mule"&&L.server.find(id)->custodian=="ann"&&b.count(Crate)==0);return id;};
+    auto away=[&](Game& a){a.rs.erase(std::remove_if(a.rs.begin(),a.rs.end(),[](const Record& r){return r.hash==Crate;}),a.rs.end());};
+    {   JobLab L;Game a("ann"),b("bob");const auto id=stolen(L,a,b);
+        away(a);a.mules.clear();L.run(16);CHECK(L.server.find(id)->where=="mule");      // not at once: it may only be on its way from one hand to another
+        L.run(20);const auto* c=L.server.find(id);CHECK(c->where=="ground"&&std::fabs(c->at.x-24)<.1);
+        CHECK(a.count(Crate)==1&&b.count(Crate)==1&&a.core.crates().at(1).is==Core::CrateNow::Lies&&b.core.crates().at(1).is==Core::CrateNow::Lies);}
+    {   JobLab L;Game a("ann"),b("bob");const auto id=stolen(L,a,b);away(a);L.run(60);CHECK(L.server.find(id)->where=="mule");}   // the MULE is there: it keeps it
+    // Whose game ran that MULE is out of the run by then: it lies there for the others.
+    {   JobLab L;Game a("ann"),b("bob"),c("cee");L.add(c);c.job=7;c.porter={12,0,3};const auto id=stolen(L,a,b);away(a);a.mules.clear();a.job=0;
+        L.run(3);CHECK(L.server.find(id)->where=="ground");L.run(60);CHECK(L.server.find(id)->where=="ground"&&b.count(Crate)==1&&c.count(Crate)==1);}
+}
+int main(){jobCrates();jobStrays();crateNumbers();joinerAsk();joinerAside();joinerMarker();muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();mulePost();postHello();muleHome();muleTruckTheft();ownTruckAfterMule();muleCustody();answerLines();storagePlaces();makeRefs();
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();menuDrop();menuEvent();loser();race();startAndLoad();loading();life();giving();givingRefused();takeRefusedBacksOff();groundCopyMovedByGame();

@@ -143,6 +143,9 @@ struct Config {
     // when the server still says `ground` this long after its own MULE took it (a camp that changed hands). A farther game never
     // does (live mf1, mf4: the far game's MULE took its copy, 205 m away, and the crate vanished in front of the near porter).
     uint64_t theftWaitMs=120000;
+    // A job's crate whose MULE is gone from the game that ran it (its group was beaten in another game and taken away here, crate and
+    // all) lies down where the server last had it, this long after: the run needs it (Core::strays).
+    uint64_t strayAfterMs=5000;
     uint64_t homeRetryMs=60000;     // a refused home (another game took it there, or the server found this game too far) is asked again this late
     uint64_t intoPostWaitMs=5000;   // a record taken home that is not in the post this long after IntoPost goes (the copy at the post follows)
     double postSettle=5;            // a copy made where a MULE post stands may fall off its shelf: recognised this far from where it was made
@@ -269,6 +272,7 @@ private:
         unsigned takeRefused=0;                          // takes of this case the server refused in a row (spaced out the more there are; see reply)
         uint64_t muleSince=0;                            // when this game first read it `mule` (0 when it is not)
         uint64_t homeAt=0;                               // home not asked again before this
+        uint64_t strayAt=0;                              // a job's crate whose MULE is no longer in this game: since when (0: it is there)
         bool reserved=false;
     };
     struct Expect { std::string id; uint32_t hash=0; bool carried=false; std::array<double,3> at{}; uint64_t issued=0; float amount=0; bool post=false; };
@@ -295,7 +299,7 @@ private:
 #else
     bool otherRun(const Case&) const {return false;}
 #endif
-    void home();
+    void home(); void strays();
     bool menuDown(const Local&) const;
     bool sayMenuDown(uint64_t slot,Local&);
     Menu menu_=Menu::Unknown; bool primed_=false, helloPending_=false, helloSent_=false, on_=true; uint64_t helloAt_=0;

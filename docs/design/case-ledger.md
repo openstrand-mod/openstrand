@@ -258,6 +258,10 @@ crates, whichever game made them:
 - **They are there for as long as anybody is in the run**, also when whoever made them is out of it first (a race). Who
   leaves it with one on their back leaves it where they stood, for those who go on. With the last one out all of them are
   `gone`, off a back too.
+- **A crate a MULE took** stays with that MULE for as long as it is there: knock it down and the crate falls off. When the MULE
+  goes without dropping it (its group was beaten in another game, and each game then takes its own copy of the group away), the
+  crate lies where the MULE was last, 5 s later (`Core::strays`). The same when whoever's game ran the MULE leaves the run or is
+  not heard of. The run always has all of its crates.
 - **A game that is not heard of** for 60 s (`JobIdleSeconds`): what it carried lies where its porter was last, for the others
   in the run, and is theirs again if they are heard of before anybody took it. After 10 minutes (`JobOverSeconds`) they are
   out of the run. Reads that fail are a minute apart at most, and after a restart of the server everyone has those 10 minutes
