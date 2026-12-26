@@ -218,7 +218,15 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             if(flycamObserving)flycamApis.observer.set(flycamView.at);
             if(now-flycamLastStatus>=1000){flycamLastStatus=now;flycamStatus("flying");}
         }
-        if(flyWanted){flyWanted=false;flyOpen();return;}
+        if(flyWanted){
+            // The key in a room or a scene is answered at once (no). Back to building and what he opened in the finder wait for that too: down at the end of
+            // his own job he gets up first.
+            using W=mod::flyedit::Wish::Step;const bool keeps=flyRides()||(flyResume&&!allowed),first=!flyWish.waits();const uint64_t of=jobGlue?jobGlue->serial():0;
+            if(first)flyWishOf=of;
+            const auto step=of!=flyWishOf?W::Over:flyWish.step(mod::overlay::drawing()&&!flying&&keeps,now,flyResume?mod::flyedit::Wish::BackMs:mod::flyedit::Wish::AskMs);   // over: he has taken another job by now
+            if(step==W::Open){flyWanted=false;flyOpen();return;}
+            if(step==W::Over){flyStay();note("STRANDBOX he does not leave Sam after all\n");}
+            else if(first){if(editor)editor->hide();note(flyRides()?"STRANDBOX the view opens once he is off the vehicle\n":"STRANDBOX the view opens once he is up again\n");}}   // (his draft was opened just now, and with it the older menu)
         if(!commandWaiting(flycamCommand))return;
         const auto text=takeCommand(flycamCommand);
         const auto c=mod::flycam::parse(text,mod::runStamp());
@@ -322,13 +330,24 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
                 g.leftTrigger=std::max(g.leftTrigger,p.leftTrigger);g.rightTrigger=std::max(g.rightTrigger,p.rightTrigger);if(mouse)*mouse=k.mouseButtons;}}
         return g;
     }
+    void Runtime::flyStay(){flyWanted=false;flyWish={};flyResume.reset();flyWas.reset();}   // the next time he leaves from where he is then
+    bool Runtime::flyRides() const {const auto f=cache.local.flags;return (f&ds::Vehicle)||((f&ds::Passenger)&&!beastSits());}
+    bool Runtime::amongOthers() const {
+        using S=mod::jobs::State;const auto* r=jobGlue?jobGlue->runner():nullptr;const auto st=r?r->state():S::Idle;
+        return (st==S::Held||st==S::Running||st==S::Suspended)&&r->others()>0;}
     void Runtime::flyOpen(){
         if(!editor||!editor->active()){note("STRANDBOX not flying: no draft is open\n");return;}
         std::string why;
         if(cache.local.flags&ds::Vehicle)why="get off the vehicle first";
         else if(!flycamApis.cast)why="the ground cannot be read in this game build";
         else if(!flycamApis.observer.available())why="the world cannot follow the camera in this game build";
-        if(!why.empty()||!flycamStart(flyResume,why)){strandboxSay("cannot leave Sam now: "+why);strandboxShow();return;}
+        if(!why.empty()||!flycamStart(flyResume,why)){
+            strandboxSay("cannot leave Sam now: "+why);
+            // The older menu takes the game's keys: only where his view can never leave him.
+            const bool ever=flycamApis.cast&&flycamApis.observer.available()&&flycamApis.stack.available();
+            if(ever&&finder&&mod::overlay::drawing())editor->hide(),finder->say(cache.local.flags&(ds::Down|ds::Caught)?"Not while you are down.":"Not right now.",mod::nowMs());
+            else strandboxShow();
+            return;}
         // Tried out, he is back where he was before it: the job may have left him far from here, or up in the air on what stands at its beginning again.
         if(flyResume&&flyWas){flycamSamT=*flyWas;flycamSamAt=flyWas->position;}
         flyWas.reset();
@@ -672,6 +691,8 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             if(play){movePorter(flycamSamT,true);cameraBehind(&flycamSamT.rotation);behindAt=now+120;}
             flycamStop(play?"to play the job":"back to Sam");flyPlay=play;
             return;}
+        // A job he is in with others begins: he is needed on the ground, and it is not looked at from the air (hide and seek).
+        if(amongOthers()){note("STRANDBOX a job with others is under way: back to Sam\n");flyBack(FlyReturn::ToSam);return;}
         flyShow(now);tickAlong(now);
         // Someone hurts him while his player is away: back to him at once, with the reason.
         if(flyHurt(now)){strandboxSay("Sam is being hurt: back to him");note("STRANDBOX Sam lost blood in flight\n");flyBack(FlyReturn::ToSam);return;}
@@ -1049,9 +1070,12 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(!job)return;
         for(auto& o:job->objects){const auto* k=mod::vehiclekinds::find(o.vehicle);if(!k||jobVehicles.count(o.id)||std::find(held.begin(),held.end(),o.id)!=held.end())continue;
             const auto& p=o.spawn.at;const auto& me=flyEditing?flycamView.at:anchor.pose.position;if(std::hypot(p.x-me[0],p.z-me[1])>300)continue;
-            const double a=o.yaw*3.14159265358979/180;const float c=float(std::cos(a)),s=float(std::sin(a));
+            const double ground=jobGround({p.x,p.z,p.y});double ahead=0,right=0;
+            if(draft){const double a=o.yaw*3.14159265358979/180,s=std::sin(a),c=std::cos(a),r=1.2;   // while it is built nothing lets it drop on its wheels: it is set down as the ground lies there
+                const auto rise=[&](double x,double y){const auto to=groundUnder(p.x+x*r,p.z+y*r,ground),from=groundUnder(p.x-x*r,p.z-y*r,ground);return to.found&&from.found&&std::fabs(to.z-ground)<r&&std::fabs(from.z-ground)<r?(double(to.z)-double(from.z))/(2*r):0.;};
+                ahead=rise(s,c);right=rise(c,-s);}
             mod::parked::Vehicle v;v.id="yjob-"+std::to_string(std::hash<std::string>{}(mod::runStamp())%1000000)+"-"+std::to_string(++jobVehicleSerial);
-            v.kind=k->kind;v.area=gameArea;v.at.position={p.x,p.z,jobGround({p.x,p.z,p.y})+0.5};v.at.rotation={c,-s,0,s,c,0,0,0,1};   // rows right, forward, up; 0 north, 90 east
+            v.kind=k->kind;v.area=gameArea;v.at.position={p.x,p.z,ground+(draft?.02:.5)};v.at.rotation=mod::parked::standing(o.yaw,ahead,right);
             std::set<uint64_t> before;if(debugVehicles->unitActors)for(auto& u:debugVehicles->unitActors(v.kind))before.insert(u.actor);
             const bool asked=debugVehicles->spawn(v);note(("JOBVEHICLE "+o.id+" "+o.vehicle+(asked?" asked for as ":" refused as ")+v.id+"\n").c_str());
             jobVehicles[o.id]={v.id,now,stamp(o),false};

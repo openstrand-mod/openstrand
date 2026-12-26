@@ -44,6 +44,8 @@ constexpr size_t MaxOwn=8;                    // vehicles of this porter the pla
 constexpr uint64_t WaitMinMs=1000,WaitMaxMs=60000,FailWaitMs=10000;
 struct Look { uint8_t variant=0; uint16_t paint=0; };
 struct Place { std::array<double,3> position{}; std::array<float,9> rotation{1,0,0,0,1,0,0,0,1}; };   // game axes, row-major
+// How a thing stands that faces `yaw` (degrees, 0 north, 90 east) on ground that rises `ahead` along its way and `right` across it (metres a metre): rows right, forward, up.
+std::array<float,9> standing(double yaw,double ahead=0,double right=0);
 // A vehicle on the server: kind 1 bike, 2 truck (ds::VehicleKind); owner: the relay id its owner's mod gave.
 struct Vehicle { std::string id; uint8_t kind=0; Look look; Place at; int64_t area=0; uint64_t owner=0; };
 struct Answer { bool read=false,full=false,on=true,more=false; std::string version; uint64_t waitMs=3000;

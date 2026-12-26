@@ -16,7 +16,7 @@
 #endif
 namespace mod::overlay {
 namespace {
-std::mutex lock;std::shared_ptr<const Scene> scene;Camera view;std::string why;   // lock: held for a copy only
+std::mutex lock;std::shared_ptr<const Scene> scene;Camera view;uint64_t viewAt=0;std::string why;   // lock: held for a copy only
 std::atomic<unsigned> needed{0};std::atomic<uint64_t> drawnAt{0};std::atomic<bool> on{false};std::atomic<uint64_t> sized{0};
 uint64_t ms(){return uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());}
 }
@@ -24,7 +24,12 @@ void publish(std::shared_ptr<const Scene> s){
     if(s){if(common::tongue::foreign()){auto t=std::make_shared<Scene>(*s);speak(*t);s=std::move(t);}needed.fetch_or(scriptsOf(*s)|common::tongue::scriptsOf(common::tongue::code()));}
     std::lock_guard<std::mutex> g(lock);on=bool(s);scene=std::move(s);}
 unsigned scripts(){return needed.load();}
-void camera(const Camera& c){std::lock_guard<std::mutex> g(lock);view=c;}
+void camera(const Camera& c){std::lock_guard<std::mutex> g(lock);view=c;viewAt=ms();}
+void aged(Camera& c,uint64_t since){
+#ifndef MUTANT_ARENA_FLAME_STAYS
+    if(since>CameraFreshMs){c.flames.clear();c.cords.clear();}
+#endif
+}
 double clock(){return double(ms()%86400000)/1000;}
 bool drawing(){const auto at=drawnAt.load();return at&&ms()<at+1500;}
 std::pair<unsigned,unsigned> size(){const auto v=sized.load();return {unsigned(v>>32),unsigned(v&0xffffffff)};}
@@ -140,7 +145,7 @@ bool start(IDXGISwapChain* chain,ID3D12CommandQueue* queue){
 }
 void present(IDXGISwapChain* chain,ID3D12CommandQueue* queue){
     if(!on.load(std::memory_order_acquire)||gpu.failed||!queue)return;
-    std::shared_ptr<const Scene> s;Camera c;{std::unique_lock<std::mutex> g(lock,std::try_to_lock);if(!g.owns_lock())return;s=scene;c=view;}
+    std::shared_ptr<const Scene> s;Camera c;{std::unique_lock<std::mutex> g(lock,std::try_to_lock);if(!g.owns_lock())return;s=scene;c=view;aged(c,ms()-viewAt);}
     if(!s)return;
     if(!gpu.ready){if(!start(chain,queue)){gpu.failed=true;return;}gpu.ready=true;}
     if(!gpu.w&&!targets()){dropTargets();fail("no back buffers");return;}

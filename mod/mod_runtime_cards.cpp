@@ -132,6 +132,8 @@ void Runtime::tickCards(uint64_t now){
         if(!told.empty()){std::string all;for(auto& x:told)all+=(all.empty()?"":". ")+x.first+(x.second.empty()?"":": ")+x.second;dryTold=all.size()>120?unicode::cut(all,117)+"...":all;dryToldAt=now;}
         if(now>dryToldAt+8000)dryTold.clear();}
     if(config.overlay&&world&&editorDry&&!(editorTrial&&scene->hint.on)&&flyResume&&config.strandboxKey&&!inEvent&&!pauseOnlyNow){auto& h=scene->hint;h.on=true;h.ask=false;h.key=keyName(config.strandboxKey);h.text="Back to building";h.sub=!dryTold.empty()?dryTold:editor?editor->draft().name:std::string();h.color=0xffffe08b;scene->play=true;key+="|dry"+dryTold;}
+    // He wants to build and sits on a vehicle (flyedit.h Wish).
+    if(config.overlay&&world&&flyWanted&&flyWish.waits()&&flyRides()&&config.strandboxKey&&!inEvent&&!pauseOnlyNow&&!scene->catalogue.open){auto& h=scene->hint;h.on=true;h.ask=false;h.key=keyName(config.strandboxKey);h.text=flyResume?"Back to building":"Build your own job";h.sub="Get off your vehicle first.";h.color=0xffffe08b;scene->play=true;key+=(key.empty()?"off|":"+off|")+h.text;}
     if(tourAt&&jobGlue&&jobGlue->runner()&&now<tourAt+uint64_t(tourFlight?tourFlight->length():0)){const auto* run=jobGlue->runner();   // its name while the camera flies along it
         scene->song={true,run->job().name,mod::tour::facts(run->job(),run->mode())};scene->play=true;key+=(key.empty()?"tour|":"+tour|")+run->job().name;}
     if(quickDrawn&&quickWheel&&quickWheel->open()&&world){   // what he can say, while he holds the key

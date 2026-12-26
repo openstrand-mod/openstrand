@@ -14,6 +14,14 @@ bool ownFile(const std::string& id){return id.rfind("kit:",0)==0||id.rfind("do:o
 bool Buttons::* const Every[]={&Buttons::act,&Buttons::remove,&Buttons::copy,&Buttons::left,&Buttons::right,&Buttons::next,&Buttons::prev,&Buttons::more,&Buttons::fewer,&Buttons::open,&Buttons::write,
     &Buttons::undo,&Buttons::redo,&Buttons::play,&Buttons::leave,&Buttons::home,&Buttons::add,&Buttons::around,&Buttons::join,&Buttons::keep,&Buttons::map,&Buttons::after,&Buttons::before,&Buttons::share,&Buttons::help,&Buttons::larger,&Buttons::smaller};
 }
+Wish::Step Wish::step(bool keeps,uint64_t now,uint64_t most){
+    if(keeps){if(!since)since=now?now:1;kept=now;}
+    else if(!since||now>=kept+SettleMs){since=0;return Step::Open;}
+#ifndef MUTANT_FLYEDIT_WISH_STAYS
+    if(now>=since+most){since=0;return Step::Over;}
+#endif
+    return Step::Wait;
+}
 Hand::Hand(std::vector<Item> items,std::vector<std::string> bar):items_(std::move(items)){
     for(auto& i:items_)if(std::find(shelves_.begin(),shelves_.end(),i.shelf)==shelves_.end())shelves_.push_back(i.shelf);
     for(auto& b:bar)if(itemOf(b)&&bar_.size()<BarSlots)bar_.push_back(b);

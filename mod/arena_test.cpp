@@ -69,6 +69,8 @@ int main(){
     // Where it goes: the next one with its name and how far it is, until he is in it; not before the start.
     {arena::Facts h=g;h.eye={0,0,12};overlay::Scene u;arena::Painter e;e.paint(h,u);CHECK(u.goal&&u.goal->text=="c1"&&u.goal->sub=="100 m"&&u.goal->at==overlay::Vec3({100,0,11.5})&&u.goal->icon==icons::Flag);
      h.eye={95,0,12};overlay::Scene in;e.paint(h,in);CHECK(!in.goal);h.eye={0,0,12};h.ready=true;overlay::Scene before;e.paint(h,before);CHECK(!before.goal);h.ready=false;h.next.reset();overlay::Scene none;e.paint(h,none);CHECK(!none.goal);}
+    // A camera nobody follows any more keeps its place, but no flame and no strand of its moment.
+    {overlay::Camera c;c.at={1,2,3};c.flames.resize(2);c.cords.resize(1);overlay::aged(c,overlay::CameraFreshMs);CHECK(c.flames.size()==2&&c.cords.size()==1);overlay::aged(c,overlay::CameraFreshMs+1);CHECK(c.flames.empty()&&c.cords.empty()&&c.at==overlay::Vec3({1,2,3}));}
     if(failures)return 1;
     std::puts("arena tests passed");return 0;
 }
