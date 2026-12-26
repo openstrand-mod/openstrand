@@ -1007,7 +1007,6 @@ void ownerView(){
 }
 // Group play (README "A group on one server"). The host's invite: the group's key, the server's port and this PC's
 // addresses. It is the same every session while the key and the addresses stay the same.
-bool hostingGroup(){return choice==0;}
 std::string groupCode(){
     Session s=chosenSession();s.secret=groupKey();auto code=groupInvite(s.secret,worldPort(s),portmap::withInternet(localRoutes(),portMapped?portOutcome:portmap::Outcome()));
     if(code.empty())throw std::runtime_error("No LAN or Tailscale IPv4 address is available. Connect to a network and try again.");
