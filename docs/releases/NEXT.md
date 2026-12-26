@@ -46,6 +46,8 @@ Any piece of the scenery can go along a route you draw, over hills and round ben
 - **The lamps of a job shine again.** In v0.9.0 street lamps and tubes stayed dark, and Night delivery was pitch black from one end to the other.
 - **The crates of a job** are there for all of you from the start, and gone when the last of you is out. Until now they stayed lying about for everybody
   on the server, and friends saw one only once whoever had started the job had been up to it.
+- **Come in late, and everything is there once.** Whoever joined a job that was already going brought its crates and some of its enemies a second time, for all of you.
+- **Your results count.** A server took none from whoever had got a penalty, for going down, say, and in some matches it turned the best ones away.
 - A flight no longer upsets your BB: leaps, strands and portals leave it calm.
 - A ready job that is longer than a few hundred metres stands on the ground all the way: far lamps could float or sink. It turns to where it has room, on a slope as well as beside a building, and no part of it ends up inside the hill.
 - Lost in a job? An arrow at the edge of the screen points to the next place, with its name and how far it is.
