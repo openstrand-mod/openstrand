@@ -73,7 +73,7 @@ public:
     // What a strand would hold on to now: where he looks, or close beside it; else what hangs over his way, and then the ground he looks at. nullopt: nothing within its reach.
     static std::optional<Vec3> aim(const Vec3& sam,const In&,const Tune&,const World&);
 private:
-    Phase phase_=Phase::Ground;Vec3 at_{},v_{};double held_=0,loose_=0,yaw_=0,since_=1e9,air_=0,padAt_=1e9,weight_=1,aim_=45,down_=1e9,back_=0;unsigned bounds_=0,left_=0;bool was_=false,shot_=false;field::Barrel in_;Vec3 anchor_{},lean_{0,0,1};double rope_=0,reel_=0,stuck_=0,since2_=0,calm_=0;bool strandWas_=false,swings_=false,climbs_=false,asks_=false,roped_=false;std::optional<Vec3> was2_;Vec3 own_{};double yank_=1e9;   // weight_: of this flight (a leap falls quicker than what is thrown); down_: seconds since he began to come down
+    Phase phase_=Phase::Ground;Vec3 at_{},v_{};double held_=0,loose_=0,yaw_=0,since_=1e9,air_=0,padAt_=1e9,weight_=1,aim_=45,down_=1e9,back_=0;unsigned bounds_=0,left_=0;bool was_=false,shot_=false;field::Barrel in_;Vec3 anchor_{},lean_{0,0,1};double rope_=0,reel_=0,stuck_=0,since2_=0,calm_=0;bool strandWas_=false,swings_=false,climbs_=false,asks_=false,roped_=false;std::optional<Vec3> was2_;Vec3 own_{},edge_{};double yank_=1e9,home_=0;   // weight_: of this flight (a leap falls quicker than what is thrown); down_: seconds since he began to come down
     double push(const In&,const Vec3& ahead,const Tune&) const;Vec3 launch(const In&,const Tune&,double part) const;static Vec3 hop(const In&);void hang(double dt,const In&,const Tune&,const World&,const field::Pull&,Out&);
 };
 double pitchOf(const In&);                           // how steeply he leaves the ground: where he looks, between a flat leap and one straight up

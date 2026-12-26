@@ -47,7 +47,7 @@ std::array<double,9> Leaper::rows() const {
         const auto f=field::heading(yaw_,0);const auto& u=lean_;Vec3 a=on(f,u,-dot(f,u));const double l=len(a);if(l>.05){for(double& q:a)q/=l;return {a[1]*u[2]-a[2]*u[1],a[2]*u[0]-a[0]*u[2],a[0]*u[1]-a[1]*u[0],a[0],a[1],a[2],u[0],u[1],u[2]};}}
     double t=90;if(phase_==Phase::Barrel)t=aim_;else if(flying()&&shot_)t=down_>1e8?std::clamp(std::atan2(v_[2],std::hypot(v_[0],v_[1]))/Rad,0.,90.):std::min(90.,down_*75);
     const double y=yaw_*Rad,s=std::sin(y),c=std::cos(y),a=std::sin(t*Rad),b=std::cos(t*Rad);return {c,-s,0,s*a,c*a,-b,s*b,c*b,a};}
-void Leaper::toss(const Vec3& from,const Vec3& speed){roped_=false;at_=from;v_=speed;phase_=Phase::Air;air_=0;held_=0;bounds_=0;weight_=1;shot_=false;loose_=0;down_=1e9;lean_={0,0,1};if(std::hypot(speed[0],speed[1])>.5)yaw_=std::atan2(speed[0],speed[1])/Rad;}
+void Leaper::toss(const Vec3& from,const Vec3& speed){home_=0;roped_=false;at_=from;v_=speed;phase_=Phase::Air;air_=0;held_=0;bounds_=0;weight_=1;shot_=false;loose_=0;down_=1e9;lean_={0,0,1};if(std::hypot(speed[0],speed[1])>.5)yaw_=std::atan2(speed[0],speed[1])/Rad;}
 void Leaper::stop(){roped_=false;was2_.reset();own_={};lean_={0,0,1};phase_=Phase::Ground;v_={};held_=0;bounds_=0;since_=1e9;shot_=false;}
 std::vector<Vec3> Leaper::arc(const Vec3& sam,const In& in,const Tune& t,const World& w,unsigned most) const {
     std::vector<Vec3> out{sam};const bool gun=phase_==Phase::Barrel;if(t.metres<=0&&!gun)return out;
@@ -71,7 +71,7 @@ void Leaper::hang(double dt,const In& in,const Tune& t,const World& w,const fiel
     const bool lies=roped_&&in.tie&&in.tie->onto;   // over an edge right above him: up on to it when he wants to, not by itself
     if((far<NearM&&(!lies||in.forward>.3))||(!roped_&&stuck_>StuckS)){const double l=std::max(.1,std::hypot(n[0],n[1]));Vec3 v{n[0]/l*3.2,n[1]/l*3.2,std::max(6.4,v_[2]*.3)};
         if(roped_&&in.tie->onto){   // back on to the edge the rope lies over: up, and down again right there
-            const auto to=from(at_,*in.tie->onto);const double on_=std::hypot(to[0],to[1]),high=std::max(0.,to[2])+.7,up=std::sqrt(2*field::G*high),s=(up+std::sqrt(2*field::G*(high-std::max(0.,to[2]))))/field::G;v={to[0]/std::max(on_,.01)*(on_+.3)/s,to[1]/std::max(on_,.01)*(on_+.3)/s,up};yank_=0;}
+            const auto to=from(at_,*in.tie->onto);const double on_=std::hypot(to[0],to[1]),high=std::max(0.,to[2])+.7,up=std::sqrt(2*field::G*high),s=(up+std::sqrt(2*field::G*(high-std::max(0.,to[2]))))/field::G;v={to[0]/std::max(on_,.01)*(on_+.3)/s,to[1]/std::max(on_,.01)*(on_+.3)/s,up};yank_=0;edge_=*in.tie->onto;home_=s;}
         roped_=false;loose(v);return;}
     const auto ahead=field::heading(in.yaw,0),side=field::heading(in.yaw+90,0);
     // Whoever swings holds forward for the way. Pressed once he has hung about still for a moment it takes him up the strand; back always lets him down.
@@ -106,7 +106,8 @@ void Leaper::hang(double dt,const In& in,const Tune& t,const World& w,const fiel
     const double to=swings_?in.yaw:std::hypot(d[0],d[1])>.5?std::atan2(d[0],d[1])/Rad:yaw_;yaw_+=std::remainder(to-yaw_,360.)*(1-std::exp(-dt*8));}
 Out Leaper::step(double dt,const Vec3& sam,const In& in,const Tune& t,const World& w,const field::Pull& pull){
     Out out;dt=std::clamp(dt,0.,.1);const bool pressed=in.jump&&!was_,released=!in.jump&&was_;was_=in.jump;since_+=dt;padAt_+=dt;const bool grab=in.strand&&!strandWas_;strandWas_=in.strand;
-    auto leave=[&](const Vec3& v,double weight){v_=v;at_=sam;phase_=Phase::Air;air_=loose_=0;left_=t.again;weight_=weight;shot_=false;down_=1e9;out.left=true;if(std::hypot(v[0],v[1])>.5)yaw_=std::atan2(v[0],v[1])/Rad;};
+    home_=flying()?std::max(0.,home_-dt):0;
+    auto leave=[&](const Vec3& v,double weight){home_=0;v_=v;at_=sam;phase_=Phase::Air;air_=loose_=0;left_=t.again;weight_=weight;shot_=false;down_=1e9;out.left=true;if(std::hypot(v[0],v[1])>.5)yaw_=std::atan2(v[0],v[1])/Rad;};
     // Tied to somebody: past the end of the rope he hangs from it as soon as nothing is under his feet, and else it pulls him back when he is the one who goes.
     yank_+=dt;if(!flying()){if(was2_&&dt>0){Vec3 v;for(size_t i=0;i<3;++i)v[i]=(sam[i]-(*was2_)[i])/dt;if(len(v)>70)own_={};else own_=on(own_,from(own_,v),1-std::exp(-dt*14));}was2_=sam;}else{was2_.reset();own_={};}
 #ifndef MUTANT_LEAP_NO_ROPE
@@ -155,6 +156,11 @@ Out Leaper::step(double dt,const Vec3& sam,const In& in,const Tune& t,const Worl
     const auto ahead=field::heading(in.yaw,0),side=field::heading(in.yaw+90,0);if(pull.thrown&&padAt_>1.2){padAt_=0;v_=*pull.thrown;weight_=1;shot_=false;}
     const double g=field::G*weight_*(loose_>0?1:pull.weight);
     phase_=t.glide&&in.jump&&v_[2]<0&&air_>.4?Phase::Glide:Phase::Air;
+#ifndef MUTANT_LEAP_EDGE_LOST
+    // Up from the rope on to its edge: straight up until he is over it, then on to it. The keys that took him up do not steer him off again.
+    if(home_>0){const double x=edge_[0]-at_[0],y=edge_[1]-at_[1],l=std::hypot(x,y),s=at_[2]>edge_[2]-.2&&l>.01?std::min(6.,(l+.3)/std::max(home_,.15))/l:0;v_[0]=x*s;v_[1]=y*s;}
+    else
+#endif
     {const double f=t.strand>0?push(in,ahead,t):in.forward;for(size_t i=0;i<2;++i)v_[i]+=(ahead[i]*f+side[i]*in.right)*t.steer*dt;}
     if(phase_!=Phase::Glide)v_[2]-=g*dt;
     else{const double k=1-std::exp(-dt*3);v_[2]+=(-GlideSink-v_[2])*k;const double s=std::hypot(v_[0],v_[1]);const auto h=field::heading(yaw_,0);

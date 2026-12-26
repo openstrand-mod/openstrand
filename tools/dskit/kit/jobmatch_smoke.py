@@ -1317,8 +1317,9 @@ def party():
 def editor():
     """The Strandbox pages on the ground (docs/players/strandbox.md): a patrol recorded by walking it, and the pages out of the way of whoever types."""
     said = lambda rx, k, seconds=10: bool(until(lambda: re.search(rx, log(0)[k:], re.M), seconds)); edit = lambda *w: ds(0, 'cmd', 'puppet.job', 'edit', *w)
-    goto(0, -20, 0, yaw=90); time.sleep(6); ds(0, 'pad', 'key C 200', 'wait 3500', 'key C 200', 'wait 2500'); edit('new'); time.sleep(1); edit('write', 'Patrol'); k = len(log(0)); edit('rec', 'path'); live.require('records', said(r'^STRANDBOX rec path: recording a patrol route', k))
-    ds(0, 'pad', 'key W 16000', 'wait 500'); k = len(log(0)); edit('rec', 'stop'); got = until(lambda: re.search(r'^STRANDBOX rec stop: recorded patrol route r1: (\d+) m, (\d+) points', log(0)[k:], re.M), 10)
+    keys = lambda *w: (k := len(log(0)), ds(0, 'pad', *w), said(r'^PAD script finished', k, 30))  # the kit sends keys and does not wait for them
+    goto(0, -20, 0, yaw=90); time.sleep(6); keys('key C 200', 'wait 3500', 'key C 200', 'wait 2500'); edit('new'); time.sleep(1); edit('write', 'Patrol'); k = len(log(0)); edit('rec', 'path'); live.require('records', said(r'^STRANDBOX rec path: recording a patrol route', k))
+    keys('key W 16000', 'wait 500'); k = len(log(0)); edit('rec', 'stop'); got = until(lambda: re.search(r'^STRANDBOX rec stop: recorded patrol route r1: (\d+) m, (\d+) points', log(0)[k:], re.M), 10)
     report['patrol'] = got and got.groups(); check('patrol_by_walking', bool(got) and int(got[1]) >= 40 and int(got[2]) >= 2)
     edit('save'); time.sleep(2); folder = Path(mods[0]).parent / 'jobs'; doc = json.loads(max(folder.glob('*.dsjob.json'), key=lambda p: p.stat().st_mtime).read_text()); check('kept_in_the_draft', [p['id'] for p in doc.get('paths', [])] == ['r1'])
     edit('show'); time.sleep(2); live.pictures('editor-pages'); k = len(log(0)); ds(0, 'cmd', 'puppet.chat', 'open'); check('away_while_he_types', said(r'^STRANDBOX pages away', k)); live.pictures('editor-typing'); ds(0, 'cmd', 'puppet.chat', 'esc'); time.sleep(1); edit('close')
