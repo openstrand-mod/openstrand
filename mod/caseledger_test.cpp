@@ -43,6 +43,7 @@ struct Game {
     std::map<uint64_t,Mission> missions;   // the orders with a row under way in this game
     std::set<uint64_t> completed;
     std::vector<Tick::MuleAt> mules; std::vector<Tick::PostAt> posts; std::vector<std::array<double,3>> others;
+    uint32_t job=0; std::set<uint64_t> crates;   // the run of a job he is in; the crates this game made for it
     explicit Game(std::string who,Config c=Config{}):core(c),me(std::move(who)){}
     uint64_t add(uint32_t hash,uint8_t kind,uint8_t loc,double x,double y,double z){
         Record r;r.slot=nextSlot++;r.index=nextIndex++;r.hash=hash;r.state=uint32_t(loc)<<8|kind;r.position={x,y,z};r.life[0]=1;r.life[1]=0.5f;
@@ -54,7 +55,7 @@ struct Game {
     size_t count(uint32_t hash){size_t n=0;for(auto& r:rs)if(r.hash==hash)++n;return n;}
     void set(uint64_t slot,uint8_t loc,double x,double y,double z){Record* r=rec(slot);r->state=(r->state&0xff)|uint32_t(loc)<<8;r->position={x,y,z};r->carrier=loc==2?mod::cargo::CarrierPlayer:0;r->carrierId=loc==2?0:0x1fffff;}
     Output tick(uint64_t dt=100){
-        now+=dt;Tick t;t.records=rs;t.missions=missions;t.completed=completed;t.porter=porter;t.area=area;t.menu=menu;t.account=me;t.now=now;t.world=world;t.loads=loads;t.mules=mules;t.posts=posts;t.others=others;
+        now+=dt;Tick t;t.records=rs;t.missions=missions;t.completed=completed;t.porter=porter;t.area=area;t.menu=menu;t.account=me;t.now=now;t.world=world;t.loads=loads;t.mules=mules;t.posts=posts;t.others=others;t.run=job;t.crates=crates;
         Output o=core.tick(t);
         for(auto& n:o.notices)notices.push_back(n);
         for(auto& n:o.log)logs.push_back(n);
@@ -143,7 +144,7 @@ static void bodies(){
     q=Request{};q.op=Op::Life;LifeOf l;l.id="c1";l.life[0]=0.5f;l.life[1]=0.25f;q.lives.push_back(l);
     CHECK(body(q)==R"({"op":"life","cases":[{"id":"c1","life":[0.5,0.25],"amount":0}]})");
     q=Request{};q.op=Op::Hello;Held h;h.hash=Crate;h.life[0]=1;h.life[1]=0;q.held.push_back(h);
-    CHECK(body(q)==R"({"op":"hello","held":[{"hash":77,"life":[1,0]}]})");
+    CHECK(body(q)==R"({"op":"hello","held":[{"hash":77,"life":[1,0]}],"job":0})");q.job=7;CHECK(field(body(q),"job")=="7");
 }
 
 // ---- the convergence table, row by row -----------------------------------------------------------------------------
@@ -1769,7 +1770,57 @@ static void joinerAsk(){
     // The question never blocks the rest of the ledger: a case of the feed is still made while it stands.
     {JoinerLab L("ask");L.pump();L.pump();L.g.core.feed(200,feedOf({cj("c5","ground","",30,0,0,9)}),L.g.now);auto o=L.g.tick();CHECK(asked(L)&&act(o.actions,Action::Create)&&act(o.actions,Action::Create)->id=="c5");}
 }
-int main(){joinerAsk();joinerAside();joinerMarker();muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();mulePost();postHello();muleHome();muleTruckTheft();ownTruckAfterMule();muleCustody();answerLines();storagePlaces();makeRefs();
+// A job's own crates (docs/design/case-ledger.md, "A job's crates"): said at once wherever they lie, shown only to those in the run,
+// and gone from every game with the run. Two or three games against the real server's ledger.
+struct JobLab {
+    world::cases::Store server; std::vector<Game*> games; std::vector<uint64_t> versions; int64_t sec() const {return int64_t(games[0]->now/1000);}
+    world::cases::Lookup lookup(){return [this](const std::string& who,const std::string& where,const std::string&){world::cases::Place p;if(where!="porter")return p;
+        for(auto* g:games)if(g->me==who){p.x=g->porter[0];p.y=g->porter[1];p.z=g->porter[2];p.area=g->area;p.seen=sec();p.known=true;}return p;};}
+    void step(){for(size_t i=0;i<games.size();++i){auto& g=*games[i];auto o=g.tick(250);
+        for(auto& q:o.requests){auto a=server.say(g.me,json::parse(body(q)),sec(),lookup());g.core.reply(q.tag,a.status,a.body.dump(),g.now);}
+        server.playing(g.me,g.job,sec());auto f=server.read(g.me,versions[i],g.area,g.porter[0],g.porter[2],1500,sec(),lookup());versions[i]=uint64_t(f.get("version").integer());g.core.feed(200,f.dump(),g.now);}}
+    void run(int n){for(int i=0;i<n;++i)step();}
+    void add(Game& g){games.push_back(&g);versions.push_back(0);g.add(1,0,1,0,0,0);g.add(2,0,1,0,0,0);g.add(3,0,1,0,0,0);g.add(4,0,1,0,0,0);g.applyActions=true;}
+};
+static void jobCrates(){
+    {   JobLab L;Game a("ann"),b("bob"),c("cee");L.add(a);L.add(b);L.add(c);L.run(4);
+        a.job=b.job=7;b.porter={30,0,0};c.porter={30,0,3};
+        std::vector<uint64_t> slots;for(double x:{60.,75.,90.})slots.push_back(a.add(Crate,7,1,x,0,0));
+        a.crates={slots.begin(),slots.end()};const auto own=a.add(Other,7,1,60,0,5);L.run(12);   // nobody has been near one of them
+        CHECK(L.server.size()==3&&b.count(Crate)==3&&c.count(Crate)==0&&b.count(Other)==0);      // his friend has all three, who is not in the run none; another thing lying there is his own as before
+        for(auto s:slots)CHECK(!a.core.caseOf(s).empty()&&L.server.find(a.core.caseOf(s))->job==7);
+        // The friend takes one: it leaves the maker's game. He is out of the run first (a race): the friend keeps what he has, and the rest still lies there.
+        const Record* one=nullptr;for(auto& r:b.rs)if(r.hash==Crate&&r.position[0]==60)one=&r;CHECK(one);const auto slot=one?one->slot:0;
+        b.porter={60,0,0};b.set(slot,2,100,100,20);L.run(4);CHECK(a.count(Crate)==2&&L.server.find(a.core.caseOf(slots[1]))->where=="ground");
+        const auto id=b.core.caseOf(slot),lies=a.core.caseOf(slots[2]);CHECK(L.server.find(id)->where=="porter"&&L.server.find(id)->holder=="bob");
+        a.job=0;a.rs.erase(std::remove_if(a.rs.begin(),a.rs.end(),[](const Record& r){return r.hash==Crate;}),a.rs.end());a.crates.clear();a.porter={76,0,0};   // his game takes away what it made, right beside him
+        L.run(60);CHECK(a.count(Crate)==0&&b.count(Crate)==3&&L.server.find(id)->holder=="bob"&&L.server.find(lies)->where=="ground");
+        // The friend sets it down, and is out of it too: everything goes, in every game and at the server.
+        b.job=0;L.run(8);CHECK(b.count(Crate)==0&&a.count(Crate)==0&&c.count(Crate)==0&&L.server.find(id)->where=="gone"&&L.server.find(lies)->where=="gone");
+        CHECK(a.rec(own)&&a.count(Other)==1);
+        for(auto* g:{&a,&b,&c})for(auto& n:g->notices)CHECK(n.empty());}
+    // He leaves the run with one on his back while his friend goes on: it lies where he stood, for the friend, and is out of his own game.
+    {   JobLab L;Game a("ann"),b("bob");L.add(a);L.add(b);L.run(4);a.job=b.job=7;const auto s=a.add(Crate,7,1,20,0,0);a.crates={s};L.run(12);CHECK(b.count(Crate)==1);
+        Record* r=b.hashed(Crate);const auto slot=r?r->slot:0;b.porter={20,0,0};b.set(slot,2,100,100,20);L.run(4);b.porter={35,0,0};L.run(4);const auto id=b.core.caseOf(slot);
+        b.job=0;L.run(8);CHECK(b.count(Crate)==0&&L.server.find(id)->where=="ground"&&std::fabs(L.server.find(id)->at.x-35)<.1&&a.count(Crate)==1&&a.hashed(Crate)->position[0]==35);}
+    // A load in the middle of it (he died, say): what he has on his back is that crate, and stays. A game that starts again is in no run: what
+    // its save has on his back stays too, for it may be his own.
+    {   JobLab L;Game a("ann"),b("bob");L.add(a);L.add(b);L.run(4);a.job=b.job=7;const auto s=a.add(Crate,7,1,20,0,0);a.crates={s};L.run(12);
+        Record* r=b.hashed(Crate);const auto slot=r?r->slot:0;b.porter={20,0,0};b.set(slot,2,100,100,20);L.run(4);const auto id=b.core.caseOf(slot);CHECK(!id.empty());
+        ++b.loads;L.run(8);CHECK(b.core.caseOf(slot)==id&&L.server.find(id)->holder=="bob"&&b.count(Crate)==1);
+        b.job=0;++b.loads;L.run(8);CHECK(b.count(Crate)==1&&b.core.caseOf(slot).empty()&&L.server.find(id)->where=="ground"&&a.count(Crate)==1);}
+    // With the run over and the crates still in his game for a moment, nothing is said of them: they are taken away, not left to everybody.
+    {   JobLab L;Game a("ann");L.add(a);L.run(4);const auto s=a.add(Crate,7,1,5,0,0);a.crates={s};L.run(20);CHECK(L.server.size()==0);
+        a.menu=Menu::Open;a.set(s,2,100,100,20);a.rec(s)->carrier=mod::cargo::CarrierPlayer;L.run(2);a.rec(s)->carrier=mod::cargo::CarrierGround;L.run(6);CHECK(L.server.size()==0);}
+    // Put down through the cargo menu it is that run's all the same.
+    {   JobLab L;Game a("ann");L.add(a);L.run(4);a.job=9;const auto s=a.add(Crate,7,2,100,100,20);a.crates={s};L.run(4);a.menu=Menu::Open;L.run(2);a.rec(s)->carrier=mod::cargo::CarrierGround;L.run(6);
+        CHECK(L.server.size()==1&&!a.core.caseOf(s).empty()&&L.server.find(a.core.caseOf(s))->job==9);}
+    // Something of his own that lies where a stranger's crate does is not taken for it.
+    {   JobLab L;Game a("ann"),b("bob");L.add(a);L.add(b);L.run(4);a.job=7;const auto s=a.add(Crate,7,1,2,0,0);a.crates={s};L.run(12);CHECK(L.server.size()==1);
+        const auto mine=b.add(Crate,7,1,2,0,.1);L.run(4);CHECK(b.core.caseOf(mine)!=a.core.caseOf(s)&&b.rec(mine));}
+    Request q;q.op=Op::Make;q.ref=5;q.hash=3;q.where="ground";CHECK(body(q).find("job")==std::string::npos);q.job=0xfffffffeu;CHECK(field(body(q),"job")=="4294967294");
+}
+int main(){jobCrates();joinerAsk();joinerAside();joinerMarker();muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();mulePost();postHello();muleHome();muleTruckTheft();ownTruckAfterMule();muleCustody();answerLines();storagePlaces();makeRefs();
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();menuDrop();menuEvent();loser();race();startAndLoad();loading();life();giving();givingRefused();takeRefusedBacksOff();groundCopyMovedByGame();

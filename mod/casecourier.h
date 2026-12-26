@@ -1,7 +1,7 @@
 #pragma once
 // The one thread that talks to the case ledger (`/coop/cases`; caseledger.h, docs/design/case-ledger.md): it sends the
 // core's requests in order, each answer handed back to the game thread as (tag, status, body) for Core::reply, and
-// reads the feed (`?since=V&area=N&x=&z=&r=`) at the feed's own pace (wait_ms, 500 or 3000) with backoff on failure,
+// reads the feed (`?since=V&area=N&x=&z=&r=&job=`) at the feed's own pace (wait_ms, 500 or 3000) with backoff on failure,
 // handed back parsed for Core::feed. The game thread never waits. The HTTP calls are stand-ins here (Get, Post).
 #include "caseledger.h"
 #include <atomic>
@@ -25,13 +25,16 @@ struct FeedRead { int status=0; Feed feed; };
 uint64_t delayAfter(const Feed&,unsigned& failures);
 class Courier {
 public:
-    using Get=std::function<Result(const std::string& query)>;     // query: "?since=V&area=N&x=&z=&r="
+    using Get=std::function<Result(const std::string& query)>;     // query: "?since=V&area=N&x=&z=&r=&job="
     using Post=std::function<Result(const std::string& body)>;
     Courier(Get,Post,std::function<void(const std::string&)> log);
     ~Courier();
     void send(std::vector<Request>);
     // Where the porter is: the feed is read around it, in its area (wire axes). Nothing is read until this is set.
     void place(int64_t area,double x,double z);
+    // The run of a job he is in (0: none). Every read names it, which is how the server knows for how long the crates of a run are
+    // wanted; when it changes the feed is read at once.
+    void inRun(uint32_t run);
     // Read the feed at once, skipping the current wait (another game said over the relay that cases changed near it: the
     // CasesChanged signal, docs/design/case-ledger.md "The poke"). It only wakes the thread and returns: it never waits for
     // the read, and never blocks the game thread. Reads are at least ReadNowGapMs apart, so a flood of pokes is one read
@@ -46,7 +49,7 @@ private:
     void run();
     Get get_;Post post_;std::function<void(const std::string&)> log_;
     std::deque<Request> out_;std::vector<Answered> answered_;std::vector<FeedRead> feeds_;
-    bool placed_=false,poked_=false;int64_t area_=0;double x_=0,z_=0;
+    bool placed_=false,poked_=false;int64_t area_=0;double x_=0,z_=0;uint32_t run_=0;
     std::atomic<uint64_t> sent_{0},read_{0},pokedReads_{0};std::mutex lock_;std::condition_variable wake_;bool stop_=false;std::thread thread_;
 };
 }

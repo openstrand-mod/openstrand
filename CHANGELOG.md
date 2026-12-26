@@ -31,6 +31,9 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - **On a server the trikes and trucks of a job vanished the moment they appeared**, in every version since v0.5.0. They stay now, and one you got off is not handed to everybody else on the server.
 - A trike or a truck of a job that was in your save when you left came back with it and stood about for good. It is taken away once its job is over.
 - **In v0.9.0 the lamps of a job stayed dark**, all of those in Night delivery among them. Only what had been given a colour shone, and a lamp then from the middle of its post. They all shine again, from where their light is.
+- **The crates of a job stayed lying about after it**, for everybody on the server, and while you played your friends saw one only once whoever had started the job had come up to it, in every version since v0.5.0. They are there for all of you from the beginning now, for nobody else, and gone when the last of you is out.
+- A crate that a friend had carried before you did not count for whoever had started the job. It does now.
+- A trigger for lost cargo (**Cases below**) went off as the job began, for everybody who carried less than that anyway. It waits until somebody had so much now.
 - What hangs on the very thing a job ends with (a message, a song or a camera once somebody is home or the last checkpoint is reached) was left out now and then, for one player and not for another. It always comes now, before the end.
 - Leaps drove the BB to autotoxemia: a single landing upset it for forty seconds. A flight leaves it calm now.
 - The far parts of a ready job longer than a few hundred metres floated or sank where the ground was not loaded yet.
@@ -42,6 +45,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - Whoever is brought back to a checkpoint or to a friend has gone through no portal on the way.
 - In a talk with somebody who sits against a wall the camera showed their back.
 - At the end of a match your screen could show a point less for somebody else than theirs did. Everybody reads the same result now.
+- After a match F11 first offered to join that same match, as if it still went on, and only then **Play again**. A match is off the list the moment its last player is through.
 - While you build, a short press of a key or of the mouse was lost at times, most of all in the first seconds of the first flight. Each one counts now, and that first flight stutters less.
 - Sam fell asleep while you built for a few minutes, and a job you tried then began with him asleep. He stays on his feet now.
 - On a hillside a part of a ready job could end up inside the hill, where nobody gets at it. Each part stands on the land now.

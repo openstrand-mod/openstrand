@@ -36,6 +36,8 @@ giant     a race that s0 starts, so s0 is the giant and s1 small: both games dra
 powers    a server with the rule powers=on: both leap 80 m without any job, and neither is hurt.
 party     they catch each other: s0 catches s1 once the head start is over, and s1 him again; s0 shoves s1 away; s0 goes through a portal and hangs on a strand, and s1 sees both; then hide and seek, over when both are found.
 escort    a truck along a route that only goes with somebody beside it: with s0, with both quicker, not alone; as far on its way in both games, and at the end of it the job is done for both.
+crates    a job's crates: s1 sees all three from the start, with nobody near them. A race: each takes one, s0 is home first, and s1 still has theirs and the third; with s1 home too nothing
+          is left in either game or at the server. A convoy: s1 leaves with one on the back; it lies where s1 stood, s0 takes it up, it counts, and all is gone when it is over.
 stages    a convoy with two stages: a message for whoever comes first, for each and once all are there; the second stage says so in both games and alarms the camps; a case that is
           gone sets off its trigger, and not before somebody had one.
 routes    two MULEs on routes, both porters over 50 m away: one goes to the end of its way and stays there, the other turns back there and comes the same way; neither minds a porter
@@ -117,6 +119,9 @@ JOBS['wild'] = job('Smoke wild', format=5, powers=dict(leap=80, again=1, glide=T
                             dict(id='o2', asset=os.environ.get('WILD_MONSTER', 'titan'), count=1, at=at(0, 32), behaviour='roam', options=dict(lead='ride', games='all'))],
                    triggers=[dict(id='t1', when=dict(near=25), do=[dict(place=['o2'])])]   # (its tar would have the truck: it comes once that is done with)
                    , stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
+JOBS['crates'] = job('Smoke crates', modes=['coop', 'race'], finish=dict(at=at(-40, 0), radius=12), restrictions=[dict(rule='no_fast_travel', on='warn')],   # (set down from place to place: a race would fail them for it)
+                     objects=[dict(id='o1', asset='resins_small', at=at(42, 8)), dict(id='o2', asset='metals', at=at(38, -30)), dict(id='o3', asset='ceramics', at=at(-30, -34))],
+                     stages=[dict(id='s1', objectives=[dict(deliver=dict(cases=1, to='finish'))])])
 JOBS['trikes'] = job('Smoke trikes', format=5, modes=['race'], checkpoints=[dict(id='c1', name='End', at=at(0, 900), radius=10)], objects=[dict(id='o1', asset='trike', at=at(12, 0), yaw=180), dict(id='o2', asset='trike', at=at(12, 6), yaw=180)],
                      stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
 JOBS['night'] = job('Smoke night', format=6, checkpoints=[dict(id='c1', name='End', at=at(0, 900), radius=10)], areas=[dict(id='z1', circle=dict(at=at(0, 60), radius=9))],
@@ -271,16 +276,18 @@ def crate(name, m):
     found = re.findall(r'^JOBCARGO %s lies at (\S+) (\S+) (\S+)' % name, log(0)[m[0]:], re.M); return [float(v) for v in found[-1]] if found else None
 
 
-def fetch(name, m):
-    if not until(lambda: crate(name, m), 15): return False
-    time.sleep(4); where = crate(name, m); report.setdefault('crates', {})[name] = where
-    had = len(re.findall(r'^JOBCARGO \d of 2 there, [12] carried', log(0)[m[0]:], re.M))
+def fetch(name, m, s=0, where=None, got=None):
+    """A crate of the job (where its maker's game says it lies, or at a place) onto that copy's back, with the game's own key. got: it is there (else s0's game says so)."""
+    if not where:
+        if not until(lambda: crate(name, m), 15): return False
+        time.sleep(4); where = crate(name, m); report.setdefault('crates', {})[name] = where
+    times = lambda: len(re.findall(r'^JOBCARGO \d of \d there, [1-9] carried', log(s)[m[s]:], re.M)); had = times(); got = got or (lambda: times() > had)
     # The teleport stands him up: E held at once; on the next sides after C twice, for a Sam who sat down again.
     for k, (dx, dy, h) in enumerate(((-.9, 0, 0), (.9, 0, 180), (0, -.9, 90), (0, .9, 270)) * 2):
-        ds(0, 'cmd', 'puppet.ride', 'place', f'{where[0] + dx:g}', f'{where[1] + dy:g}', f'{where[2] + .1:g}', str(h)); time.sleep(3)
+        ds(s, 'cmd', 'puppet.ride', 'place', f'{where[0] + dx:g}', f'{where[1] + dy:g}', f'{where[2] + .1:g}', str(h)); time.sleep(3)
         if not k: live.pictures('at-' + name)
-        live.pad_done(0, ['key E 1500', 'wait 3500'] if k % 2 == 0 else ['tap C', 'wait 1500', 'tap C', 'wait 3500', 'key E 1000', 'wait 3500'])
-        if until(lambda: len(re.findall(r'^JOBCARGO \d of 2 there, [12] carried', log(0)[m[0]:], re.M)) > had, 4, 1): return True
+        live.pad_done(s, ['key E 1500', 'wait 3500'] if k % 2 == 0 else ['tap C', 'wait 1500', 'tap C', 'wait 3500', 'key E 1000', 'wait 3500'])
+        if until(got, 4, 1): return True
     return False
 
 
@@ -294,6 +301,40 @@ def delivery():
     goto(0, -40, 0)
     check('both_delivered', bool(both(r'^JOB state running -> finished', 40, m)))
     check('crates_gone', bool(until(lambda: len(re.findall(r'^JOBCARGO record \d+ taken away', log(0)[m[0]:], re.M)) >= 2, 15))); live.pictures('delivered')
+
+
+CRATES = dict(o1=0x0782598d, o2=0x485b9f46, o3=0x09e6bb84)     # what the job's crates are (mod/cargokinds.h)
+
+
+def crates():
+    """A job's crates belong to whoever plays it (docs/design/case-ledger.md, "A job's crates")."""
+    load = lambda s: {int(h): n for h, n in (runtime.reader(s, 'groupstate.py', 'carry') or {}).items()}; had = [load(s) for s in (0, 1)]
+    held = lambda s: {o: load(s).get(h, 0) - had[s].get(h, 0) for o, h in CRATES.items()}; ended = lambda s, m: bool(re.search(r'^JOB state running -> finished', log(s)[m[s]:], re.M))
+
+    def lying(s):
+        """The crates of those kinds on the ground around there in that game: (id, x, y)."""
+        k = len(log(s)); ds(s, 'cmd', 'puppet.cargo', 'list', '0'); rows = until(lambda: re.search(r'^CARGO list \d+ records[^\n]*', log(s)[k:], re.M), 15, .5)
+        found = re.findall(r'i=\d+ slot=\w+ h=0x\w+ s=0x(\w+) item=0x(\w+) at=([-\d.e+]+),([-\d.e+]+),', rows.group(0) if rows else '')
+        return sorted((o, round(float(x), 1), round(float(y), 1)) for state, item, x, y in found for o, h in CRATES.items() if int(item, 16) == h and int(state, 16) >> 8 & 0xff == 1 and math.hypot(float(x) - X, float(y) - Y) < 120)
+
+    kinds = lambda s: sorted(o for o, *_ in lying(s)); before = [lying(s) for s in (0, 1)]
+    listed = lambda: [c for c in live.http('GET', f'/coop/cases?area=200&r=3000&x={X:g}&z={Y:g}', token=live.tokens[0], header='X-Coop-Token')['cases'] if c.get('job') and c['where'] != 'gone']
+    nothing = lambda: all(lying(s) == before[s] and not any(held(s).values()) for s in (0, 1)) and not listed(); report['crates_before'] = before; live.require('none_there_before', not any(before) and not listed())
+    made = lambda m: bool(until(lambda: re.search(r'^JOBCARGO 3 of 3 there', log(0)[m[0]:], re.M), 25)) and bool(until(lambda: len(re.findall(r'^CASES create c\w+ item', log(1)[m[1]:], re.M)) >= 3, 20))
+    # Everybody for themselves.
+    m = begin('crates', 'race'); live.require('seen_from_the_start', made(m)); time.sleep(4); report['crates_seen'] = [lying(s) for s in (0, 1)]; check('all_three_in_both', kinds(0) == kinds(1) == ['o1', 'o2', 'o3']); check('three_at_the_server', len(listed()) == 3)
+    live.require('s1_takes_one', fetch('o1', m, 1, got=lambda: held(1)['o1'] == 1)); check('gone_for_s0', bool(until(lambda: kinds(0) == ['o2', 'o3'], 20, 1))); live.require('s0_takes_one', fetch('o2', m, got=lambda: held(0)['o2'] == 1)); check('gone_for_s1', bool(until(lambda: kinds(1) == ['o3'], 20, 1))); live.pictures('crates-taken')
+    goto(0, -40, 0); check('s0_home_first', bool(until(lambda: ended(0, m), 30))); time.sleep(12); report['crates_first_home'] = [(lying(s), held(s)) for s in (0, 1)]
+    check('s1_goes_on_with_theirs', not ended(1, m) and held(1)['o1'] == 1 and 'o3' in kinds(1)); check('none_left_with_s0', lying(0) == before[0] and not any(held(0).values())); live.pictures('crates-first-home')
+    goto(1, -40, 3); check('s1_home', bool(until(lambda: ended(1, m), 30))); check('all_gone_after_the_race', bool(until(nothing, 40, 2))); live.pictures('crates-race-over')
+    # Together, and one of them leaves with a crate.
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
+    m = begin('crates', 'coop'); live.require('seen_again', made(m)); live.require('s1_takes_one_again', fetch('o1', m, 1, got=lambda: held(1)['o1'] == 1)); stand(1, 24, 6); time.sleep(6); ds(1, 'cmd', 'puppet.job', 'abandon')
+    near = lambda: [(x, y) for o, x, y in lying(0) if o == 'o1' and math.hypot(x - X - 24, y - Y - 6) < 6]; check('lies_where_s1_left_it', bool(until(near, 25, 1))); check('none_left_with_s1', bool(until(lambda: lying(1) == before[1] and not any(held(1).values()), 15, 1))); live.pictures('crates-left')
+    found = near(); k = len(log(0)); ds(0, 'cmd', 'puppet.cargo', 'groundz', *[f'{v:.2f}' for v in found[0]]) if found else None; z = until(lambda: re.findall(r'^GROUNDZ \S+ \S+ (-?[\d.]+)', log(0)[k:], re.M), 5) if found else None
+    live.require('s0_takes_it_up', bool(z) and fetch('o1', m, 0, (*found[0], float(z[-1])), lambda: held(0)['o1'] == 1)); check('counts_for_s0', held(0)['o1'] == 1 and bool(re.search(r'^JOBCARGO 2 of 3 there, 1 carried', log(0)[m[0]:], re.M)))
+    goto(0, -40, 0); check('home_with_it', bool(until(lambda: ended(0, m), 30))); check('all_gone_after_the_convoy', bool(until(nothing, 40, 2))); k = [len(log(s)) for s in (0, 1)]; time.sleep(10); check('and_stays_gone', nothing() and not any('CASES create' in log(s)[k[s]:] for s in (0, 1)))
+    report['crates_lines'] = [re.findall(r'^(?:JOBCARGO|CASES (?:create|gone|make|take|put|delete)|JOB state).*$', log(s)[m[s]:], re.M)[-40:] for s in (0, 1)]
 
 
 def online():
@@ -1123,7 +1164,7 @@ try:
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
     for part in PARTS:
-        try: dict(give=give, stages=stages, routes=routes, limits=limits, match=match, delivery=delivery, online=online, wild=wild, trikes=trikes, giant=giant, boss=boss, tar=tar, night=night, moves=moves, people=people, walkers=walkers, opening=opening, picks=picks, raid=raid, party=party, escort=escort, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
+        try: dict(crates=crates, give=give, stages=stages, routes=routes, limits=limits, match=match, delivery=delivery, online=online, wild=wild, trikes=trikes, giant=giant, boss=boss, tar=tar, night=night, moves=moves, people=people, walkers=walkers, opening=opening, picks=picks, raid=raid, party=party, escort=escort, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
         except RuntimeError as e:   # a check this part could not go on without (it counts as failed): the others are run all the same
             report.setdefault('stopped', {})[part] = str(e); live.pictures('stopped-' + part)
         tidy(part in report.get('stopped', {}))

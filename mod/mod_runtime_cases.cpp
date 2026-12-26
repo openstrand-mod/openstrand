@@ -181,6 +181,8 @@ namespace mod_runtime {
                 bool whole=false;auto r=cargoSnap.take(*sampler,manager,cargoManagerVtable,mod::nowMs(),mod::activeTimers().cargoFullScanMs,&whole);(void)full;
                 if(!r.empty())worldCargoMark(r,whole);
                 if(!jobGearSet.idle())r.erase(std::remove_if(r.begin(),r.end(),[this](const mod::cargo::Record& x){return jobGearSet.has(x.index,x.hash,x.position);}),r.end());   // arms and gear of a job are each player's own
+                // The crates of a draft, or of a job he plays alone, are nobody else's. (Once others play along they stay in sight until the run is over.)
+                if(!jobCargoSet.idle()&&!jobCargoShared)r.erase(std::remove_if(r.begin(),r.end(),[this](const mod::cargo::Record& x){return jobCargoSet.has(x.index,x.hash,x.position);}),r.end());
                 // A start from the host's save names its gear in the first hello (joiner cargo): the case type of the records that can be gear.
                 if(!config.joinerOrigin.empty())for(auto& x:r)if(!x.mission&&mod::cargo::gearKind(mod::cargo::kind(x))&&x.def&&x.caseType==mod::cargo::NoCase){
                     uint8_t c=0;if(sampler->read(x.def+mod::game::DSGameBaggageListItem::TypeOfCase,&c,1))x.caseType=c;}
@@ -294,6 +296,8 @@ namespace mod_runtime {
                 [this](const std::string& s){note(s.c_str());});
             note(("CASES on: cargo is shared through the server's case ledger"+std::string(config.shareWorldCargo?"; generated lost cargo is shared too (share_world_cargo)":"")+"\n").c_str());
         }
+        const uint32_t caseRun=[&]{using S=mod::jobs::State;const auto* r=jobGlue?jobGlue->runner():nullptr;return r&&(r->state()==S::Held||r->state()==S::Running||r->state()==S::Suspended)?r->team():0;}();
+        caseCourier->inRun(caseRun);   // the run of a job he is in: whose crates his game shows, and the server keeps while anyone is in it
         // The answers and feeds that came in since the last tick, whatever the game is doing.
         for(auto& a:caseCourier->answers()){
             auto sent=cases->caseSent.find(a.tag);CaseState::CaseSent what;if(sent!=cases->caseSent.end()){what=sent->second;cases->caseSent.erase(sent);}
@@ -396,6 +400,7 @@ namespace mod_runtime {
 #ifndef MOD_FAKE_NETWORK
         if(in.records.empty())return;
 #endif
+        in.run=caseRun;if(jobCargoShared)for(auto& r:in.records)if(jobCargoSet.has(r.index,r.hash,r.position))in.crates.insert(r.slot);
         for(auto& r:in.records)r.position=swapAxes(r.position);
 #ifdef MOD_FAKE_NETWORK
         in.missions=fakeMissions;

@@ -21,6 +21,14 @@ void Courier::place(int64_t area,double x,double z){
     const bool first=!placed_;placed_=true;area_=area;x_=x;z_=z;
     if(first)wake_.notify_all();
 }
+void Courier::inRun(uint32_t run){
+    {std::lock_guard<std::mutex> g(lock_);if(run_==run)return;run_=run;
+#ifndef MUTANT_CASECOURIER_RUN_LATER
+     poked_=true;
+#endif
+    }
+    wake_.notify_all();
+}
 void Courier::readNow(){
     {std::lock_guard<std::mutex> g(lock_);poked_=true;}
     wake_.notify_all();
@@ -52,7 +60,7 @@ void Courier::run(){
 #endif
         if(placed_&&(pokedNow||std::chrono::steady_clock::now()>=next)){
             if(pokedNow)pokedReads_.fetch_add(1,std::memory_order_relaxed);
-            poked_=false;const int64_t area=area_;const double x=x_,z=z_;
+            poked_=false;const int64_t area=area_;const double x=x_,z=z_;const uint32_t run=run_;
             g.unlock();
             if(area!=readArea){since.clear();readArea=area;}   // another area: read it whole
             // Far from the centre of the last whole read: read it whole again. The feed sends a change outside the radius as
@@ -63,7 +71,7 @@ void Courier::run(){
             if(since.empty()||std::hypot(x-readX,z-readZ)>RecentreDistance){since.clear();readX=x;readZ=z;}
 #endif
             std::ostringstream query;query.precision(9);
-            query<<"?since="<<(since.empty()?"0":since)<<"&area="<<area<<"&x="<<x<<"&z="<<z<<"&r="<<FeedRadius;
+            query<<"?since="<<(since.empty()?"0":since)<<"&area="<<area<<"&x="<<x<<"&z="<<z<<"&r="<<FeedRadius<<"&job="<<run;
             Result r;try{r=get_(query.str());}catch(const std::exception&){r=Result{};}
             Feed f;if(r.status==200)f=parseFeed(r.body);
 #ifndef MUTANT_CASECOURIER_OFF_IGNORED

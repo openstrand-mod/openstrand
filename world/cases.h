@@ -15,6 +15,9 @@
 namespace world::cases {
 constexpr size_t PerPlayer=200,MaxCases=20000,PageMax=256,GoneMax=40000;
 constexpr int64_t LeaseSeconds=10,LifeSeconds=5,EndedSeconds=600;
+// A game that is in a run of a job names it with each read of the feed, seconds apart, up to a minute when reads fail. Not heard of for
+// JobIdleSeconds: the others in it get what he carried of its crates. For JobOverSeconds: he is out of it, and a run without anybody is over.
+constexpr int64_t JobIdleSeconds=60,JobOverSeconds=600;
 // A MULE's theft is reported by the game whose MULE took the case: his game shows a ground case within 400 m of its porter (the mod's
 // caseledger Config::createRange) and keeps the cases it made, and the camp's MULEs run around him. The porter withdraws from a camp
 // that fights him: live, the lab stood 146-155 m from the thief and a 150 m rule refused about half the thefts. 100 m more for the
@@ -47,6 +50,8 @@ struct Case {
     std::string placedBy;                // who set it down where it lies (not saved): he may say its place again (PlaceAgain)
     std::set<std::string> destroyed;
     bool dropped=false;   // set on the ground by its holder's absence: his again when he says hello before anyone takes it
+    uint32_t job=0;       // a job's own crate: the number of the run it belongs to (its maker's game says so). It goes when nobody is in that run any more, whoever has it
+    bool before=false;    // its maker is out of that run while others are in it: when he starts the same job again (the same number), it is none of the new run's
 };
 struct Answer {int status=200;json::Value body;};
 class Store {
@@ -86,7 +91,7 @@ public:
         auto life=json::Value::array();for(auto n:c.life)life.push(n);v.set("life",life);v.set("amount",c.amount);
         v.set("owner",c.owner);v.set("where",c.where);v.set("holder",c.holder);v.set("carrier",c.carrier);
         v.set("x",c.at.x);v.set("y",c.at.y);v.set("z",c.at.z);v.set("yaw",c.at.yaw);v.set("area",c.at.area);
-        v.set("mission",c.mission);v.set("unit",c.unit);v.set("flags",int(c.flags));v.set("type",int(c.type));v.set("by",c.by);v.set("custodian",c.custodian);v.set("delivered",c.delivered);v.set("dropped",c.dropped);v.set("lease",c.lease);v.set("until",c.until);v.set("made",c.made);v.set("changed",c.changed);v.set("stamp",c.stamp);return v;
+        v.set("mission",c.mission);v.set("unit",c.unit);v.set("flags",int(c.flags));v.set("type",int(c.type));v.set("by",c.by);v.set("custodian",c.custodian);v.set("delivered",c.delivered);v.set("dropped",c.dropped);v.set("lease",c.lease);v.set("until",c.until);if(c.job)v.set("job",int64_t(c.job));v.set("made",c.made);v.set("changed",c.changed);v.set("stamp",c.stamp);return v;
     }
     // A delivered story unit is final for the group, so it outlives the feed's 10 minutes (the unit may be made again by a
     // game that still has the order). Bounded: the oldest beyond UnitsDoneMax go.
@@ -109,6 +114,13 @@ public:
     std::vector<std::string> takeWarnings(){auto w=std::move(warnings_);warnings_.clear();return w;}
     void maintain(int64_t now,int64_t absent,const Lookup& lookup){
         size_t storyN=0,worldN=0;
+        // The runs of jobs under way, and who is in them.
+        if(!since_)since_=now;
+        std::set<uint32_t> runs;
+        for(auto i=in_.begin();i!=in_.end();){auto& x=i->second;
+            if(now-x.at>=JobOverSeconds){const auto who=i->first;const auto was=x.run;i=in_.erase(i);left(who,was,now);continue;}
+            if(!x.idle&&now-x.at>=JobIdleSeconds){x.idle=true;if(othersIn(x.run,i->first))lay(i->first,x.run,true,now);}
+            runs.insert(x.run);++i;}
         for(auto it=cases_.begin();it!=cases_.end();){
             Case& c=it->second;
             if(ended(c)&&now-c.changed>=EndedSeconds&&!unitDone(c)){
@@ -125,6 +137,9 @@ public:
 #endif
             }
             if(!c.lease.empty()&&now>=c.until){c.lease.clear();c.until=0;touch(c,now);}
+#ifndef MUTANT_CASES_JOB_KEPT
+            if(c.job&&!ended(c)&&!runs.count(c.job)&&now-std::max(c.made,since_)>=JobOverSeconds)end(c,now);   // left over from before this server started
+#endif
             if(c.where=="porter"||storage(c.where)){
                 Place p=lookup&&(c.where=="porter"||(c.where=="vehicle"&&!localCarrier(c.carrier)))?lookup(c.holder,c.where,c.carrier):Place{};
                 if(p.known){
@@ -148,6 +163,27 @@ public:
         pruneDone(storyN,UnitsDoneMax,storyDone);pruneDone(worldN,WorldDoneMax,worldDone);
 #else
         pruneDone(storyN+worldN,UnitsDoneMax,unitDone);
+#endif
+    }
+    // The run of a job `me` is in, as his game says it with each read (0: none).
+    void playing(const std::string& me,uint32_t run,int64_t now){
+        const auto i=in_.find(me);const In was=i==in_.end()?In{}:i->second;
+        if(run)in_[me]={run,now,false};else if(i!=in_.end())in_.erase(i);
+        if(was.run==run){
+#ifndef MUTANT_CASES_JOB_IDLE_LOST
+            // Heard of again before anybody took up what he had: it is still his.
+            if(was.idle)for(auto& kv:cases_){Case& c=kv.second;if(c.job!=run||c.where!="ground"||!c.dropped||c.placedBy!=me||!(c.lease.empty()||c.lease==me))continue;
+                c.where="porter";c.holder=me;c.dropped=false;c.placedBy.clear();clearLease(c);touch(c,now);}
+#endif
+            return;}
+        if(was.run)left(me,was.run,now);
+#ifndef MUTANT_CASES_JOB_LAST_RUNS
+        // A job that the same player starts again has the same number.
+        if(run)for(auto& kv:cases_)if(kv.second.job==run&&kv.second.creator==me
+#ifndef MUTANT_CASES_JOB_RESTART_ENDS
+            &&kv.second.before
+#endif
+            &&!ended(kv.second))end(kv.second,now);
 #endif
     }
     Answer say(const std::string& me,const json::Value& d,int64_t now,const Lookup& lookup={},int64_t absent=600,int64_t muleRestockMinutes=120){
@@ -338,7 +374,7 @@ public:
     }
     json::Value save() const {
         auto v=json::Value::object(),list=json::Value::array(),refs=json::Value::array(),seen=json::Value::object();v.set("counter",counter_);v.set("version",version_);
-        for(auto& kv:cases_){const Case& c=kv.second;auto e=entry(c);e.erase("lease");e.erase("until");e.set("creator",c.creator);e.set("custodian",c.custodian);e.set("ref",json::parse(c.ref));e.set("last_life",c.lastLife);e.set("dropped",c.dropped);
+        for(auto& kv:cases_){const Case& c=kv.second;auto e=entry(c);e.erase("lease");e.erase("until");e.set("creator",c.creator);e.set("custodian",c.custodian);e.set("ref",json::parse(c.ref));e.set("last_life",c.lastLife);e.set("dropped",c.dropped);if(c.before)e.set("before",true);
 #ifdef MUTANT_CASES_AMOUNT_NOT_SAVED
             e.erase("amount");
 #endif
@@ -394,7 +430,7 @@ public:
             const bool held=c.where=="porter"||c.where=="mule"||storage(c.where);
             if(c.where=="mule"&&!muleUuid(c.holder))bad();
             if(held==c.holder.empty()||((storage(c.where)||c.where=="locker")&&!carrierOk(c.carrier))||(c.where=="post"&&!postCarrier(c.carrier))||((!storage(c.where)&&c.where!="locker"&&c.where!="post")&&!c.carrier.empty()))bad();
-            c.mission=e.get("mission").integer();c.dropped=e.get("dropped").boolean();c.made=e.get("made").integer(-1);c.changed=e.get("changed").integer(-1);c.lastLife=e.get("last_life").integer(-1);c.stamp=uint64_t(e.get("stamp").integer());
+            c.mission=e.get("mission").integer();c.dropped=e.get("dropped").boolean();c.job=uint32_t(e.get("job").integer());c.before=e.get("before").boolean();c.made=e.get("made").integer(-1);c.changed=e.get("changed").integer(-1);c.lastLife=e.get("last_life").integer(-1);c.stamp=uint64_t(e.get("stamp").integer());
             if(c.made<0||c.changed<c.made||!c.stamp||c.stamp>s.version_||!stamps.insert(c.stamp).second||!s.cases_.emplace(c.id,c).second)bad();
             for(auto& a:e.get("destroyed").items()){if(!a.isString()||a.string().empty())bad();s.cases_.at(c.id).destroyed.insert(a.string());}
         }
@@ -547,6 +583,8 @@ private:
     std::map<std::string,Case> cases_,retired_;
     std::map<std::pair<std::string,std::string>,std::string> refs_;
     std::map<std::string,int64_t> seen_,giving_;
+    struct In { uint32_t run=0;int64_t at=0;bool idle=false; };   // at: when he named it last; idle: not for JobIdleSeconds
+    std::map<std::string,In> in_;int64_t since_=0;   // who is in which run of a job; since_: this server's first upkeep (neither is saved: after a restart everyone has JobOverSeconds to name his again)
     std::deque<std::pair<std::string,uint64_t>> removed_;
     uint64_t counter_=0,version_=0,floor_=0;
     std::vector<std::string> warnings_;uint8_t warned_=0;
@@ -593,6 +631,24 @@ private:
     static bool refOk(const json::Value& v){return (v.isInt()&&v.integer()>=0)||(v.isString()&&!v.string().empty()&&v.string().size()<=64);}
     void touch(Case& c,int64_t now){c.changed=now;c.stamp=++version_;}
     static void clearLease(Case& c){c.lease.clear();c.until=0;}
+    void end(Case& c,int64_t now){c.where="gone";c.holder.clear();c.carrier.clear();c.custodian.clear();c.placedBy.clear();c.destroyed.clear();c.dropped=false;clearLease(c);touch(c,now);}
+    bool othersIn(uint32_t run,const std::string& but) const {for(auto& i:in_)if(i.second.run==run&&i.first!=but)return true;return false;}
+    // What `me` has of that run's crates lies where he was last. away: he may be back (JobIdleSeconds), and then it is his again.
+    void lay(const std::string& me,uint32_t run,bool away,int64_t now){
+        for(auto& kv:cases_){Case& c=kv.second;if(c.job!=run||c.holder!=me||!(c.where=="porter"||storage(c.where)))continue;
+            c.where="ground";c.holder.clear();c.carrier.clear();c.placedBy=away?me:std::string();c.dropped=away;clearLease(c);touch(c,now);}}
+    // `me` is out of run `was`: with the last one out its crates go; the others in it get what he carried.
+    void left(const std::string& me,uint32_t was,int64_t now){
+        bool others=othersIn(was,me);
+#ifdef MUTANT_CASES_JOB_FIRST_OUT
+        others=false;   // the mutant: the first one out takes the crates of all with him
+#endif
+        if(!others){for(auto& kv:cases_)if(kv.second.job==was&&!ended(kv.second))end(kv.second,now);return;}
+        for(auto& kv:cases_)if(kv.second.job==was&&kv.second.creator==me)kv.second.before=true;
+#ifndef MUTANT_CASES_JOB_TAKEN_ALONG
+        lay(me,was,false,now);
+#endif
+        }
     static Answer error(int status,const char* code,const Case* c=nullptr){Answer a;a.status=status;a.body=json::Value::object();a.body.set("format",1);a.body.set("code",code);if(c)a.body.set("case",entry(*c));return a;}
     // existing: a make that answered a case already there (idempotent by ref or by a unit's id), so the caller knows it is not his own new case.
     static Answer done(const Case& c,bool existing=false){Answer a;a.body=json::Value::object();a.body.set("format",1);a.body.set("case",entry(c));if(existing)a.body.set("existing",true);return a;}
@@ -718,6 +774,7 @@ private:
         Case c;c.creator=c.owner=me;c.ref=d.get("ref").dump();c.where=d.get("where").string();
         if(me.empty()||!hashes(d,c)||!condition(d.get("life"),c.life)||!place(d,c.at)||(c.where!="ground"&&c.where!="porter")||(d.has("mission")&&(!d.get("mission").isInt()||d.get("mission").integer()<0)))return error(400,"case");
         if(d.has("amount")){if(!quantity(d.get("amount")))return error(400,"amount");c.amount=d.get("amount").real();}
+        if(d.has("job")){const auto& n=d.get("job");if(!n.isInt()||n.integer()<1||n.integer()>0xffffffffll)return error(400,"job");c.job=uint32_t(n.integer());playing(me,c.job,now);}
         c.mission=d.get("mission").integer();size_t mine=0,live=0;for(auto& kv:cases_)if(counted(kv.second)){++live;mine+=kv.second.creator==me;}
         if(mine>=PerPlayer||live>=MaxCases||counter_==uint64_t(INT64_MAX))return error(429,"caps");
         uint64_t n=++counter_;std::string id;do{id="0123456789abcdefghijklmnopqrstuvwxyz"[n%36]+id;n/=36;}while(n);c.id="c"+id;
@@ -747,6 +804,8 @@ private:
             if(e.has("where")&&(e.get("where").string()!="porter"&&!storage(e.get("where").string())))return error(400,"held");
             if(storage(e.get("where").string())&&!carrierOk(e.get("carrier").string()))return error(400,"carrier");
             if(e.has("amount")&&!quantity(e.get("amount")))return error(400,"amount");}
+        // The run he is in, named here too: a hello after a load comes before his next read, and a game that starts again is in none.
+        if(d.has("job")){const auto& n=d.get("job");if(!n.isInt()||n.integer()<0||n.integer()>0xffffffffll)return error(400,"job");playing(me,uint32_t(n.integer()),now);}
         // The first-hello marker (docs/design/joiner-cargo.md): only an explicit `host-save` origin with a generation id, not seen
         // before for this account and generation, is a first hello. A hello without origin, or a repeat, is never one.
         bool first=false,marked=false;std::string gen;First* st=nullptr;
@@ -768,7 +827,12 @@ private:
         // What each item is: by its id (or tag) first; an item without one is the caller's carried case of the same
         // item not claimed by another item (a load changes the game's handles, so the mod often cannot name it).
         std::vector<std::string> action(held.size(),"adopt"),which(held.size());std::set<std::string> claimed;
-        auto mine=[&](const Case& c,uint32_t hash){return c.hash==hash&&(((c.where=="porter"||storage(c.where))&&c.holder==me)
+        const auto in=in_.find(me);const uint32_t run=in==in_.end()?0:in->second.run;
+        auto mine=[&](const Case& c,uint32_t hash){
+#ifndef MUTANT_CASES_JOB_HELLO
+            if(c.job&&c.job!=run)return false;   // of a run he is not in: what his save has on his back may as well be his own
+#endif
+            return c.hash==hash&&(((c.where=="porter"||storage(c.where))&&c.holder==me)
             ||(c.where=="ground"&&c.dropped&&c.owner==me&&(c.lease.empty()||c.lease==me)));};
         for(size_t i=0;i<held.size();++i){auto& e=held[i];
             const auto id=e.has("id")?e.get("id").string():e.get("tag").string();if(id.empty())continue;

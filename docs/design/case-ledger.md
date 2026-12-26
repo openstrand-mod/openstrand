@@ -17,6 +17,7 @@ results for H1-H6, H8 and H9 (H7 open). What exists today: [STATUS.md](../../STA
 - [Each game converges to the ledger](#each-game-converges-to-the-ledger)
 - [Absence, death, voidout and reload](#absence-death-voidout-and-reload)
 - [Which cases the ledger keeps](#which-cases-the-ledger-keeps)
+- [A job's crates](#a-jobs-crates)
 - [Story units in the ledger](#story-units-in-the-ledger)
 - [The API (`/coop/cases`)](#the-api-coopcases)
 - [What becomes of today's features](#what-becomes-of-todays-features)
@@ -67,6 +68,7 @@ Two consequences:
 | `carrier` | For `vehicle`/`cart`: the saved owner-local carrier id as decimal text, or an existing server vehicle id (`y...`). For `shelf`: the facility name, `locker` when unknown, or `private-room`. At most 64 printable ASCII characters. |
 | `x y z yaw area` | Its place for `ground` and `lost`; the holder's last known place otherwise |
 | `mission` | The order it belongs to in its owner's game (0 = none); see [Which cases](#which-cases-the-ledger-keeps) |
+| `job` | The run of a job a crate belongs to; only a job's own crates have it ([A job's crates](#a-jobs-crates)) |
 | `lease`, `until` | A reservation: the account that may take it next, and until when (server seconds) |
 | `made`, `changed`, `stamp` | Times and the version stamp for the read feed |
 
@@ -219,7 +221,7 @@ Mapping a record to its case:
   plus 25 m: either signal, either order, told once ([Lost cargo](../reference/features/lost-cargo.md)). The one live voidout
   with a carried case (a porter caught by gazers) dropped the crate to the ground instead (`put`), with no lost-cargo mission;
   the smoke `voidoutcargo` records what a voidout does to a carried case.
-- **The server restarts.** The ledger is in `world.json`; leases are not saved.
+- **The server restarts.** The ledger is in `world.json`; leases are not saved, nor who is in which run of a job.
 
 ## Which cases the ledger keeps
 
@@ -233,6 +235,29 @@ Mapping a record to its case:
 - **Not kept:** carts (kind 4: the record makes a floating carrier), story cargo outside Shared story (kind 5). Gear they wear is named in `hello` like anything they carry (at most 200 items, named cases first) but never becomes a case until they set it down. A ledger case moved into private-room storage remains a shelf case; private items are not introduced by storage. Cargo the game placed in the world (a map item's GUID, a lost-cargo generator's record) is never a porter's `make`, even carried and set down again: with `share_world_cargo` it is shared by its world id, without it each game keeps its own.
 - **Cargo the game puts in the world** (placed with the map, generated lost cargo, MULE cargo): Planned, see
   [world-cargo.md](world-cargo.md).
+
+## A job's crates
+
+What a job wants delivered (`objects` with cargo) is made by one game, the one that started the run, and the others in it
+get it as cases. These belong to the run, not to the world:
+
+- **Every game says which run it is in**, with each read of the feed (`job=N`, 0 for none) and with each `hello`. The number
+  is `jobs::Runner::team`: from who started it and from the job's digest.
+- **`make` names the run.** The maker says a crate as soon as it lies still, wherever it lies: the others see it before
+  anybody has been near it. The crates of a draft and of a job somebody plays alone are nobody else's and are never said.
+- **Only the games in that run show them.** Nobody else on the server has them in the way, and nobody takes one by accident.
+- **They are there for as long as anybody is in the run**, also when whoever made them is out of it first (a race). Who
+  leaves it with one on their back leaves it where they stood, for those who go on. With the last one out all of them are
+  `gone`, off a back too.
+- **A game that is not heard of** for 60 s (`JobIdleSeconds`): what it carried lies where its porter was last, for the others
+  in the run, and is theirs again if they are heard of before anybody took it. After 10 minutes (`JobOverSeconds`) they are
+  out of the run. Reads that fail are a minute apart at most, and after a restart of the server everyone has those 10 minutes
+  to name their run again.
+- **The same job once more** by the same player has the same number. What they left in the earlier run, while others were
+  still in it, is gone when the new one begins.
+- **`hello` never matches a crate of a run the caller is not in.** What their save has on their back may be their own.
+
+Tests: `world/cases_test.cpp`, `mod/caseledger_test.cpp` (`jobCrates`); two games: `jobmatch_smoke.py`, part `crates`.
 
 ## Story units in the ledger
 
@@ -301,14 +326,14 @@ Requires `X-Coop-Token` and the rule `cargo`. JSON as the other `/coop` endpoint
 - `POST` `{"op":OP,"id":ID,"from":{"where":W,"holder":A},...}`. Answers `200` `{"format":1,"case":CASE}` with the
   case after the operation, or `409` `{"format":1,"code":"moved","case":CASE}`, `403` (`cargo` off, too far, not
   yours), `404` (no such case), `429` (caps). `make` takes `ref` (caller's number, idempotent) and the fields of the
-  case, including optional `amount` (default 0 = the item's default); `give` takes `to` (account) or `to_relay` (the receiver's relay id,
+  case, including optional `amount` (default 0 = the item's default) and, for [a job's crate](#a-jobs-crates), `job`; `give` takes `to` (account) or `to_relay` (the receiver's relay id,
   16 hex digits; resolved by the server, `404` for none) and `dest`
   (`porter`, `vehicle`, `cart`); `put` takes `where`, the place and, for storage, `carrier`.
   `life` takes a list (`{"op":"life","cases":[{"id":"c1","life":[a,b],"amount":N}]}`). Amount is optional;
   omission keeps the stored amount. Condition and amount share the five-second limit, including amount changes
   when materials are partly used. Older saved cases without `amount` load as 0.
-- `POST` `{"op":"hello","held":[{"id"|"tag","hash","life"}]}` -> `{"format":1,"answers":[{"i":N,"do":"keep"|"remove"|"adopt","case":CASE}]}`.
-- `GET` `.../coop/cases?since=V&area=N&x=X&z=Z&r=R` -> `{"format":1,"on","me","version","full","more","wait_ms","cases":[...],"removed":[...]}`:
+- `POST` `{"op":"hello","held":[{"id"|"tag","hash","life"}],"job":N}` -> `{"format":1,"answers":[{"i":N,"do":"keep"|"remove"|"adopt","case":CASE}]}`.
+- `GET` `.../coop/cases?since=V&area=N&x=X&z=Z&r=R&job=N` -> `{"format":1,"on","me","version","full","more","wait_ms","cases":[...],"removed":[...]}`:
   the cases changed since `V` within `R` metres (default 1500, at most 3000) of the point in that area, plus every case
   `porter`, `vehicle`, `cart` or `shelf` of the caller wherever it is. Long-poll (`wait_ms` 500 while a lease or
   give involves the caller, else 3000). A change outside the radius reaches a reader only as `removed`, so the mod reads

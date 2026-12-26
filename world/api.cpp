@@ -1748,7 +1748,7 @@ Reply World::casesSay(const std::string& token,const std::string& body,int64_t n
 #endif
     return Reply{a.status,a.body.dump()};
 }
-Reply World::casesRead(const std::string& token,const std::string& since,const std::string& area,const std::string& x,const std::string& z,const std::string& radius,int64_t now){
+Reply World::casesRead(const std::string& token,const std::string& since,const std::string& area,const std::string& x,const std::string& z,const std::string& radius,const std::string& run,int64_t now){
     std::lock_guard<std::mutex> g(lock_);auto* me=chatPlayer(token,now);
     if(!me)return noticeTokenRefused();
     if(policy_.cargo!="on")return refuse(403,"cargo-off","cargo is not shared on this server");
@@ -1758,7 +1758,12 @@ Reply World::casesRead(const std::string& token,const std::string& since,const s
     if(!wholeNumber(area,a)||a<0||a>65535||!real(x,px)||!real(z,pz)||(!radius.empty()&&(!real(radius,r)||r<0)))return refuse(400,"cases","area, x, z and a nonnegative radius are needed");
     if(!since.empty()){
         int64_t v=0;if(!wholeNumber(since,v)||v<0)return refuse(400,"cases","since is a version number");version=uint64_t(v);}
-    const auto before=cases_.version();auto out=cases_.read(me->id,version,a,px,pz,r,now,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,now);},policy_.caseAbsentSeconds);
+    int64_t in=0;if(!run.empty()&&(!wholeNumber(run,in)||in>0xffffffffll))return refuse(400,"cases","job is the number of a run");
+    const auto before=cases_.version();
+#ifndef MUTANT_CASES_JOB_NOT_SAID
+    if(!run.empty())cases_.playing(me->id,uint32_t(in),now);
+#endif
+    auto out=cases_.read(me->id,version,a,px,pz,r,now,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,now);},policy_.caseAbsentSeconds);
     if(cases_.version()!=before){dirty_=true;++changes_;}
     out.set("world_on",policy_.worldCargo=="on");out.set("server",serverId_);
     if(policy_.worldCargo!="on"){auto list=Value::array();for(auto& c:out.get("cases").items()){const auto id=c.get("id").string();if(!worldCaseId(id))list.push(c);}out.set("cases",list);out.set("retired",Value::array());out.set("world_set",Value::array());out.set("mules",Value::array());}

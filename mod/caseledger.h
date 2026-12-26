@@ -30,6 +30,7 @@ struct Case {
     std::array<double,3> at{}; double yaw=0; int64_t area=0; uint64_t mission=0;
     int64_t until=0, changed=0, delivered=0;
     int unit=-1; uint8_t flags=0, type=0; std::string by;   // a story unit (id u<mission>.<unit>): its tag, who delivered it and when
+    uint32_t job=0;          // a job's own crate: the run it belongs to (jobs::Runner::team); only the games in that run show it
 };
 // The read feed (GET /coop/cases): the cases changed since the last version, and the ids that left it.
 struct MuleRound {std::string uuid;uint32_t next=0;uint64_t waitMs=0;uint32_t item=0;float amount=0;};
@@ -67,6 +68,7 @@ struct Request {
     std::string toRelay;                                // give: the receiver as the games know him (relay id, 16 hex digits) when his account is not known; the server resolves it
     std::vector<LifeOf> lives; std::vector<Held> held;  // life batch; hello
     std::string prefer, answer;                         // hello: the player's standing joiner_cargo answer; the player's answer to the question (host, order, merge, timeout)
+    uint32_t job=0;                                     // make: a job's own crate, of this run; hello: the run he is in (0: none)
     std::string origin, generation;                     // hello: "host-save" and the id of the host save this game was started from (the launcher says it), else empty
 };
 std::string body(const Request&);                       // the JSON the server takes
@@ -178,6 +180,8 @@ struct Tick {
     std::vector<MuleAt> mules;          // the MULEs this game runs (world MULE authority), where they are
     std::vector<PostAt> posts;          // the MULE posts standing in this game
     std::vector<std::array<double,3>> others;   // the other players' porters in this game, where known
+    uint32_t run=0;                     // the run of a job he is in now (0: none): its crates are shown here, no other run's
+    std::set<uint64_t> crates;          // the records that are that run's own crates, made by this game for everyone in it
 };
 
 class Core {
@@ -269,6 +273,12 @@ private:
     std::map<uint64_t,Pending> pending_; uint64_t nextTag_=1, nextRef_=1;
     Output out_; uint64_t now_=0; std::string me_; std::array<double,3> porter_{}; bool porterKnown_=false; int64_t area_=0;
     std::vector<Tick::MuleAt> mulesRun_; std::vector<Tick::PostAt> posts_; std::vector<std::array<double,3>> others_;
+    uint32_t run_=0; std::set<uint64_t> crates_;
+#ifndef MUTANT_CASELEDGER_RUN_ANYONES
+    bool otherRun(const Case& c) const {return c.job&&c.job!=run_;}   // of a run he is not in, or not any more
+#else
+    bool otherRun(const Case&) const {return false;}
+#endif
     void home();
     bool menuDown(const Local&) const;
     bool sayMenuDown(uint64_t slot,Local&);
