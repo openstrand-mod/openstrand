@@ -21,7 +21,7 @@ int main(){
     // A tower block in the way is flown over, not through, and without a jump.
     {auto j=job({{120,0},{260,0},{400,0}});jobs::Object o;o.structure="scenery:ruin_buld_p009";o.spawn.at={190,0,4};j.objects.push_back(o);const auto flat=[](double,double,double){return 0.;};const tour::Flight f(j,from,flat);const auto* k=scenerykinds::find(o.structure);
      double last=-1;for(double ms=tour::LeaveMs;ms<f.length()-tour::BackMs;ms+=16){const auto v=f.at(ms);const bool above=std::fabs(v.at[0]-190)<k->w*.05&&std::fabs(v.at[1]-4)<k->d*.05;if(above)CHECK(v.at[2]>k->h*.1+1);if(last>=0)CHECK(std::fabs(v.at[2]-last)<1.2);last=v.at[2];}}
-    {auto j=job({{100,0},{200,0},{200,900}});CHECK(tour::facts(j,jobs::Mode::Race)=="Race, 3 checkpoints, 1.1 km");jobs::Job m;m.start.at={0,0,0};jobs::Area z;z.capture=z.circle=true;z.at={60,0,0};m.areas={z,z};CHECK(tour::facts(m,jobs::Mode::Race).find("2 zones")!=std::string::npos&&tour::places(m).size()==2);}
+    {auto j=job({{100,0},{200,0},{200,900}});CHECK(tour::facts(j,jobs::Mode::Race)=="Race, 3 checkpoints, 1.1 km");j.start.give={{"metals",3},{"resins",1}};CHECK(tour::facts(j,jobs::Mode::Race)=="Race, 3 checkpoints, 4 crates each, 1.1 km");jobs::Job m;m.start.at={0,0,0};jobs::Area z;z.capture=z.circle=true;z.at={60,0,0};m.areas={z,z};CHECK(tour::facts(m,jobs::Mode::Race).find("2 zones")!=std::string::npos&&tour::places(m).size()==2);}
     if(failures)return 1;
     std::puts("tour: past every place, above the ground, smoothly, and back");
 }

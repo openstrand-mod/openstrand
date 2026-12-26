@@ -155,6 +155,7 @@ std::vector<Kind>& table(){
         std::vector<Kind> k{
             {"start:delivery","Delivery","Crates here, a delivery point there, and MULEs on the way.","",Delivery,Ice,"Begin with"},
             {"start:race","Race","Four checkpoints and two trikes to reach them with.","Compete",Speed,Ice,"Begin with"},
+            {"start:load","Delivery race","Everyone sets out with four crates of their own, and MULEs want them. Whoever brings all of theirs home first wins.","New",Crate,Ice,"Begin with"},
             {"start:sky","Sky race","A truck with jets and wings, and eight gates in the air.","Wild",Hoop,Ice,"Begin with"},
             {"start:tar","The floor is tar","Half a minute, then all the ground is tar. Slabs of road in the sky, leaps from one to the next. The last one standing wins.","Wild",Drop,Ice,"Begin with"},
             {"start:flood","Outrun the tar","A wave of tar comes from the start and does not stop. Trikes, four checkpoints, and no way back.","Wild",Drop,Ice,"Begin with"},
@@ -338,7 +339,7 @@ std::vector<std::string> ideas(const jobeditor::Editor& e,Words of,bool whole){
         const auto& at=e.draft().start.at;std::rotate(v.begin(),v.begin()+long((size_t(std::llabs(std::llround(at.x)))+size_t(std::llabs(std::llround(at.z)))+e.things().size())%v.size()),v.end());return v;}
     const auto& j=e.draft();const auto things=e.things();const auto* p=jobs::pointsOf(j);bool cargo=false,enemy=false,boss=false;
     for(auto& o:things){const auto* k=find(o.asset);if(!k)continue;cargo|=k->shelf==std::string("Cargo");boss|=k->shelf==std::string("Bosses");enemy|=o.kind==scene::Kind::Enemy;}
-    bool waves=false;for(auto& o:j.objects)waves|=o.spawn.options.has("wave.count");
+    cargo|=jobs::givenOf(j)>0;bool waves=false;for(auto& o:j.objects)waves|=o.spawn.options.has("wave.count");
     const std::string what=p&&p->sides?"battle":waves?"stand":p&&!j.areas.empty()?"match":boss?"hunt":p?"match":cargo?"delivery":j.modes.front()!=jobs::Mode::Coop?"race":enemy?"raid":"walk";
     const char* const first[]={"Storm","Ridge","Silent","Tar","Dawn","Iron","Broken","Cold","High","Lost","Night","Long"};constexpr size_t n=sizeof first/sizeof *first;
     const size_t from=(size_t(std::llabs(std::llround(j.start.at.x)))+size_t(std::llabs(std::llround(j.start.at.z)))+things.size())%n;
@@ -407,10 +408,14 @@ void dress(std::vector<Part>& v,const std::string& id){
     else if(id=="start:sumo")says("Get up here",44,0,50,9,{"set tint violet"});
     else if(id=="start:strands")says("Leap, press again|and hold on",14,7,30,5,{"set tint gold"});
     else if(id=="start:escort")says("Walk beside it",13,-7,25,4);
+    else if(id=="start:load")says("Keep your balance",13,-7,25,4,{"set tint gold"});
     else if(id=="start:night")says("Stay in the light",-14,4,25,4,{"set tint gold"});
     else if(id=="start:home")says("Home",124,-6,22,5,{"set look arrow","set tint gold"},0);
     auto put=[&](const char* piece,double ahead,double aside,int turn){v.push_back({std::string(scenerykinds::Prefix)+piece,ahead,aside,{},turn});};
     if(id=="start:delivery"){put("assh_vhcl_p018",36,9,70);put("assh_vhcl_p022",48,-7,160);put("mnmd_tent_p025",68,-26,60);put("mnmd_tent_p028",82,26,250);put("mnmd_antn_b002_c001",76,12,0);}
+    else if(id=="start:load"){   // a tent wherever some of them live, wrecks and rubble to go round between them
+        for(auto [a,b,t]:{std::tuple{118,-31,60},{186,37,200},{262,-29,20}}){put("mnmd_tent_p025",a,b,t);put("assh_boxx_b112_c003",a-6,b*.75,t+40);}
+        put("assh_vhcl_p018",64,7,70);put("mnmd_rbbl_b104_c001",146,-4,0);put("assh_vhcl_p021",214,6,110);put("ruin_wall_p002",240,30,200);put("assh_vhcl_p022",292,-9,150);}
     else if(id=="start:race"){put("assh_vhcl_p018",92,-3,45);put("assh_vhcl_p021",152,6,120);put("assh_vhcl_p023",208,12,20);}
     else if(id=="start:capture"){int turn=0;for(auto [a,b]:{std::pair{-10,-12},{10,12}}){put("assh_cntn_b101_c001",a,b,turn);put("assh_cntn_b101_c004",a,-b,turn);turn=90;}for(int a:{-22,22})for(int b:{-6,6})put("assh_sdbg_b002_c016",a,b,0);}
     else if(id=="start:teams"){put("assh_cntn_b101_c001",-7,-9,90);put("assh_cntn_b101_c004",-7,9,90);put("assh_cntn_b101_c002",9,-10,0);put("assh_cntn_b101_c006",9,10,0);for(int s:{-85,85})for(int i=-1;i<=1;++i)put("assh_sdbg_b002_c016",20,s+i*7,i*12+(i<0?360:0));}
@@ -571,6 +576,8 @@ namespace {
 std::vector<Part> bare(const std::string& id){
     if(id=="start:delivery")return {{"start",0,0,{}},{"floating_carrier",2,-7,{}},{"resins_small",6,-3,{}},{"resins",6,0,{}},{"metals",6,3,{}},{"truck",2,12,{}},{"mule",60,-12,{"set count 2"}},{"mule",70,14,{}},{"finish",120,0,{"set size 15"}},{"",0,0,{"sel none"}}};
     if(id=="start:race")return {{"start",0,0,{}},{"trike",5,-4,{}},{"trike",5,4,{}},{"checkpoint",60,20,{}},{"checkpoint",120,-20,{}},{"checkpoint",180,25,{}},{"checkpoint",240,0,{"set size 15"}},{"",0,0,{"sel none","set mode race"}}};
+    if(id=="start:load")return {{"start",0,0,{"set size 12"}},{"bola_gun",7,-6,{}},{"stun_bombs",7,6,{"set count 2","set refill 60"}},{"mule",112,-20,{"set count 3","set size 10"}},{"mule",180,26,{"set count 3","set size 10"}},{"mule",255,-18,{"set count 4","set size 12"}},   // the straight way passes between them
+        {"pick:speed",85,34,{"set returns 40"}},{"pick:speed",160,-48,{"set returns 40"}},{"pick:shield",222,46,{"set returns 60"}},{"finish",330,0,{"set size 15"}},{"",0,0,{"sel none","set mode race","set give 4"}}};
     if(id=="start:sky"){   // up, once round to the right, and home
         std::vector<Part> l{{"start",0,0,{}},{"truck",14,0,{"set jets 30","set wings 1"},0}};auto gate=[&](double ahead,double aside,int turn,int up){l.push_back({scene::Gate,ahead,aside,{"set size 16"},turn,up*10});};
         gate(260,0,0,24);gate(497,102,45,45);gate(600,350,90,70);gate(497,597,135,95);gate(125,700,180,95);gate(-247,597,225,70);gate(-350,350,270,45);gate(-247,102,315,30);
@@ -785,6 +792,10 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         const auto* t=rule(jobs::Rule::TimeLimit);const int minutes=p?int(p->seconds/60):t?int(t->seconds/60):0;
         r.number("Time limit","minutes",minutes,0,120," min",p?"When it is over, the most points win.":"When it is over, the job is failed.",minutes>=30?10:minutes>=10?5:1);if(!minutes)r.v.back().look.value="None";
         r.number("Players","players",int(j.teamMax),1,32,"","How many can play it together.",1);
+        if(const int given=int(jobs::givenOf(j));e.managed()&&(given||!p)){   // cargo of one's own: for whoever plays it to bring to the delivery point
+            r.number("Everyone begins with","give",given,0,std::max(given,int(jobs::GiveEach)),given==1?" crate":" crates",given&&!j.finish?"There is no delivery point yet. Place one, and everyone has to bring theirs there.":"On their backs, each their own, and each has to bring theirs to the delivery point. What does not fit lies beside them.",1,given>0);if(!given)r.v.back().look.value="Nothing";
+            if(given){std::vector<std::pair<std::string,std::string>> v;for(auto& k:cargokinds::Kinds)if(!k.own())v.push_back({k.name,k.title});const bool several=j.start.give.size()>1;
+                r.choice("Which crates","giveof",j.start.give[0].item,v,"Small ones for whoever has to run, large ones for a slow, careful way.");if(several)r.v.back().look.value="Several kinds";}}
         r.toggle("Vehicles","vehicles",!rule(jobs::Rule::NoVehicles),"Off: on foot only.");r.toggle("Dying is allowed","deaths",!rule(jobs::Rule::NoDeath),"Off: who dies is out.");r.toggle("Fast travel","travel",!rule(jobs::Rule::NoFastTravel),"Off: no jumping there with Fragile.");
         if(const unsigned crystals=jobs::crystalsOf(j);crystals&&e.managed()&&!p){   // how many of them, and of which colour where there are several
             std::string tint=pickkinds::Any;const auto want=scenejob::toCollect(j,&tint);const unsigned all=jobs::crystalsOf(j,tint);bool back=false;for(auto& o:j.objects)back|=!o.tint.empty()&&o.back&&(tint==pickkinds::Any||o.tint==tint);
@@ -1165,6 +1176,7 @@ overlay::Scene Painter::paint(const View& v){
     if(p)s.chips.push_back({"First to "+std::to_string(p->cases),Trophy,Gold});
     if(p&&p->sides)s.chips.push_back({std::to_string(p->sides)+" teams",People,Mint});
     if(p&&p->seconds)s.chips.push_back({std::to_string(p->seconds/60)+" min",Clock,White});else for(auto& r:d.restrictions)if(r.rule==jobs::Rule::TimeLimit)s.chips.push_back({std::to_string(r.seconds/60)+" min",Clock,White});
+    if(const unsigned n=jobs::givenOf(d))s.chips.push_back({std::to_string(n)+(n==1?" crate each":" crates each"),Crate,Gold});
     if(const auto n=scenejob::goals(d).size())s.chips.push_back({n==1?std::string("Beat them"):"Beat "+std::to_string(n)+" groups",Mule,Coral});
     if(!d.stages.empty())for(auto& o:d.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Outlast)s.chips.push_back({"Last one standing",Trophy,Gold});
     if(const auto* l=lightkinds::find(scenejob::lightAt(d,"")))s.chips.push_back({l->title,Moon,Gold});

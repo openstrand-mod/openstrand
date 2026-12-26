@@ -32,6 +32,16 @@ int main(){
      l.pop_back();a=g.step(w2,true,l,{0,0,0},34000);CHECK(a.lost==std::vector<std::string>{"o1"}&&a.make.empty());a=g.step(w2,true,l,{0,0,0},64000);CHECK(a.make.size()==1);   // gone without being carried
      l.push_back({12,7,true,false,{10,0,0}});a=g.step(w2,true,l,{0,0,0},64500);l.back().carried=true;l.back().lying=false;a=g.step(w2,true,l,{0,0,0},65000);
      a=g.step({},false,l,{0,0,0},66000);CHECK(a.remove==std::vector<uint32_t>({12,4})&&g.idle());}
+    // What he began with: one he carries is no reason for another, one that is gone is.
+    {Set g;const std::vector<Want> w3{{"+1",7,{10,0,0},5,true},{"+2",7,{11,0,0},5,true}};a=g.step(w3,true,{},{10,0,0},1000);std::vector<Seen> l{{3,7,true,false,{10,0,0}},{4,7,true,false,{11,0,0}}};a=g.step(w3,true,l,{10,0,0},1500);
+     CHECK(a.pieces.size()==2&&a.pieces[0].index==3&&a.pieces[1].index==4&&a.found.size()==2&&a.found[1].index==4);for(auto& x:l){x.carried=true;x.lying=false;}
+     a=g.step(w3,true,l,{400,0,0},2000);a=g.step(w3,true,l,{400,0,0},60000);CHECK(a.make.empty()&&a.pieces[0].carried&&a.pieces[0].at[0]==400);
+     l.pop_back();a=g.step(w3,true,l,{400,0,0},61000);CHECK(a.lost==std::vector<std::string>{"+2"}&&a.make.empty()&&a.pieces.size()==1);
+     a=g.step(w3,true,l,{200,0,0},66000);CHECK(a.make.size()==1&&a.make[0].id=="+2"&&a.make[0].at[0]==11&&a.pieces.size()==2&&!a.pieces[1].there);
+     l.push_back({9,7,true,false,{11,0,0}});a=g.step(w3,true,l,{200,0,0},66500);CHECK(a.pieces[1].there&&a.pieces[1].index==9);a=g.step({},false,l,{200,0,0},67000);CHECK(a.remove==std::vector<uint32_t>({3,9})&&g.idle());}
+    {std::vector<std::array<double,3>> p;for(unsigned i=0;i<40;++i)p.push_back(around({100,50,7},1,i));bool apart=true;
+     for(size_t i=0;i<p.size();++i){const double r=std::hypot(p[i][0]-100,p[i][1]-50);apart&=r>1.3&&r<MatchMetres&&p[i][2]==7;for(size_t k=0;k<i;++k)apart&=std::hypot(p[i][0]-p[k][0],p[i][1]-p[k][1])>.85;}
+     CHECK(apart&&std::fabs(std::atan2(p[0][0]-100,p[0][1]-50)-1)<1e-6);}
     if(!failures)std::puts("cargoset: made near, told from his own, followed, not made twice, taken away");
     return failures?1:0;
 }

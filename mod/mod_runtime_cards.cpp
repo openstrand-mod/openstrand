@@ -95,7 +95,7 @@ void Runtime::tickCards(uint64_t now){
         else if(!p&&!tourAt&&world&&!inEvent&&!pauseOnlyNow&&(st==St::Loaded||st==St::Ready||st==St::Held||st==St::Running||(over&&now<cardsOverAt+(jobGlue->field().size()>1?25000:12000)))){
             using N=mod::cards::RunFacts::Now;mod::cards::RunFacts f;f.now=st==St::Finished?N::Done:st==St::Failed?N::Failed:st==St::Running?N::Running:N::Before;
             f.ms=st==St::Finished?run->result():run->elapsed();f.penaltyMs=run->penalty();for(auto& x:run->job().restrictions)if(x.rule==mod::jobs::Rule::TimeLimit)f.limitMs=uint64_t(x.seconds)*1000;
-            const auto& at=cache.local.position;f.objective=run->objectiveLine({at[0],at[1],at[2]});f.cargo=f.objective.find("argo")!=std::string::npos||f.objective.rfind("Deliver ",0)==0;f.enemies=f.objective.rfind("Beat ",0)==0||f.objective.rfind("Stay ",0)==0;
+            const auto& at=cache.local.position;f.objective=run->objectiveLine({at[0],at[1],at[2]});f.cargo=f.objective.find("argo")!=std::string::npos||f.objective.rfind("Deliver ",0)==0||f.objective.rfind("Your crates",0)==0;f.enemies=f.objective.rfind("Beat ",0)==0||f.objective.rfind("Stay ",0)==0;
             const auto [place,field]=jobGlue->place();f.place=place;f.field=field;if(!mod::jobs::racing(run->mode())&&run->team())f.together=unsigned(run->convoy().active().size());
             f.all=unsigned(run->job().checkpoints.size())+(run->job().finish?1:0);f.done=rivalGap.done()+(st==St::Finished&&run->job().finish?1:0);
             f.outlast=mod::jobs::outlastOf(run->job());f.monster=beastRun&&beastRun==jobGlue->serial();f.hunt=!f.monster&&mod::jobs::bossOf(run->job());if(f.monster&&st==St::Running){f.objective="Do not let them bring you down";f.cargo=false;f.enemies=true;}

@@ -72,13 +72,13 @@ static void partyThings(){
     auto with=[&](const std::string& o,const std::string& p){return replaceOnce(replaceOnce(plain,"OBJ",o),"POW",p);};
     const std::string two=R"({"id":"d1","asset":"portal","at":[50,0,0],"yaw":270,"to":"d2"},{"id":"d2","asset":"portal","at":[800,20,0],"radius":5,"yaw":90,"tilt":-30,"lift":12,"strength":200,"to":"d1","name":"Up there"})";
     const Job j=must(with(two,""));const std::string c=canonical(j);
-    CHECK(party(j)&&wild(j)&&swift(j)&&portalsOf(j)==2&&forcesOf(j)==2&&formatOf(j)==Format&&c.find("{\"format\":7,")==0&&canonical(must(c))==c&&j.objects[0].leads=="d2"&&j.objects[0].strength==100&&j.objects[0].spawn.spread==3&&j.objects[1].tilt==-30&&j.objects[1].lift==12);
+    CHECK(party(j)&&wild(j)&&swift(j)&&portalsOf(j)==2&&forcesOf(j)==2&&formatOf(j)==FormatParty&&c.find("{\"format\":7,")==0&&canonical(must(c))==c&&j.objects[0].leads=="d2"&&j.objects[0].strength==100&&j.objects[0].spawn.spread==3&&j.objects[1].tilt==-30&&j.objects[1].lift==12);
     CHECK(c.find(R"("asset":"portal","at":[50,0,0],"radius":3,"strength":100,"yaw":270,"to":"d2"})")!=std::string::npos&&c.find(R"("radius":5,"strength":200,"yaw":90,"tilt":-30,"lift":12,"to":"d1","name":"Up there"})")!=std::string::npos);
     CHECK(digestHex(j)!=digestHex(must(replaceOnce(with(two,""),R"("yaw":270,"to":"d2")",R"("yaw":270)"))));                                          // one way only is another job
     for(const char* bad:{R"("to":"d9")",R"("to":"d1")",R"("to":7)",R"("radius":21)",R"("tilt":91)",R"("lift":-1)",R"("lift":5001)",R"("strength":501)"}){const std::string s=with(std::string(R"({"id":"d1","asset":"portal","at":[50,0,0],)")+bad+R"(},{"id":"d2","asset":"portal","at":[80,0,0]})","");CHECK(!refusal(s).empty());}
     std::string why;CHECK(parse(with(R"({"id":"d1","asset":"portal","at":[50,0,0],"to":"d9"})",""),&why,true)&&!refusal(with(R"({"id":"o1","asset":"well","at":[0,0,0],"to":"o2"})","")).empty());   // while it is built it may lead to one that is gone
-    {const Job p=must(with("",R"(,"powers":{"strand":120,"shove":12})"));const std::string t=canonical(p);CHECK(p.powers.strand==120&&p.powers.shove==12&&p.powers.leaps()&&party(p)&&swift(p)&&formatOf(p)==Format&&t.find(R"("powers":{"leap":0,"again":0,"glide":false,"strand":120,"shove":12})")!=std::string::npos&&canonical(must(t))==t);
-     const Job s=must(with("",R"(,"powers":{"shove":12})"));CHECK(!s.powers.leaps()&&!s.powers.none()&&formatOf(s)==Format&&!party(must(with("",R"(,"powers":{"strand":0,"shove":0})"))));
+    {const Job p=must(with("",R"(,"powers":{"strand":120,"shove":12})"));const std::string t=canonical(p);CHECK(p.powers.strand==120&&p.powers.shove==12&&p.powers.leaps()&&party(p)&&swift(p)&&formatOf(p)==FormatParty&&t.find(R"("powers":{"leap":0,"again":0,"glide":false,"strand":120,"shove":12})")!=std::string::npos&&canonical(must(t))==t);
+     const Job s=must(with("",R"(,"powers":{"shove":12})"));CHECK(!s.powers.leaps()&&!s.powers.none()&&formatOf(s)==FormatParty&&!party(must(with("",R"(,"powers":{"strand":0,"shove":0})"))));
      for(const char* bad:{R"({"strand":19})",R"({"strand":301})",R"({"shove":2})",R"({"shove":101})",R"({"strand":"far"})"})CHECK(!refusal(with("",std::string(",\"powers\":")+bad)).empty());}
     // Whoever is shoved hears it, however they play, and nobody else; where a strand holds is for everybody, and neither is told to whoever joins later.
     for(const Mode m:{Mode::Race,Mode::Coop}){const Job k=must(with("",R"(,"powers":{"strand":120,"shove":12})"));Runner a(k,31,m),b(k,32,m),c(k,33,m);std::vector<Runner*> all{&a,&b,&c};uint64_t ms=1000;
@@ -90,7 +90,7 @@ static void partyThings(){
         const Job calm=must(with("",R"(,"powers":{"strand":120})"));Runner d(calm,31,m);Out none;d.shove(32,none);CHECK(none.send.empty());}
     // A wagon that only goes on while somebody is with it: the same in both games, whoever is with it, and the job is done when it is there.
     {const std::string text=std::string(R"({"format":7,"name":"W","start":{"at":[-60,10,0],"countdown":false},"modes":["coop","race"],"paths":[{"id":"r0","points":")")+line300()+R"("},{"id":"r1","points":")"+line300()+R"(","mode":"pingpong"}],"objects":[{"id":"w1","asset":"scenery:assh_vhcl_p011","at":[0,10,0],"name":"The wagon","moves":{"as":"route","path":"r1","pace":50,"with":12}}],"stages":[{"id":"s1","objectives":[{"escort":"w1"}]}]})";
-     const Job k=must(text);const std::string c=canonical(k);CHECK(canonical(must(c))==c&&c.find(R"("moves":{"as":"route","path":"r1","pace":50,"with":12})")!=std::string::npos&&c.find(R"({"escort":"w1"})")!=std::string::npos&&party(k)&&formatOf(k)==Format&&endsUnseen(k)&&firstGoal(k));
+     const Job k=must(text);const std::string c=canonical(k);CHECK(canonical(must(c))==c&&c.find(R"("moves":{"as":"route","path":"r1","pace":50,"with":12})")!=std::string::npos&&c.find(R"({"escort":"w1"})")!=std::string::npos&&party(k)&&formatOf(k)==FormatParty&&endsUnseen(k)&&firstGoal(k));
      for(const char* bad:{R"("with":3)",R"("with":61)",R"("with":12,"wait":3)",R"("with":12,"after":3)",R"("with":true)"})CHECK(!refusal(replaceOnce(text,R"("with":12)",bad)).empty());
      CHECK(!refusal(replaceOnce(text,R"(,"with":12)","")).empty()&&!refusal(replaceOnce(text,R"({"escort":"w1"})",R"({"escort":"w2"})")).empty());               // by itself it is nothing to go along with
      for(const Mode m:{Mode::Coop,Mode::Race}){Runner a(k,31,m),b(k,32,m);std::vector<Runner*> all{&a,&b};std::map<uint64_t,Point> at{{31,{-60,10,0}},{32,{-60,10,3}}};uint64_t ms=1000;for(auto* r:all)r->hold(500,77);unsigned said=0;TeamEvent last;
@@ -110,7 +110,7 @@ static void partyThings(){
     // They catch each other: the one who began it catches first, once the others have had their start; a second in which one is free is a point.
     const std::string alone=replaceOnce(with("",""),R"("modes":["race","coop"])",R"("modes":["race"])");CHECK(!refusal(replaceOnce(with("",""),R"({"reach":["c1"]})",R"({"points":{"to":100,"seconds":60,"catch":"tag"}})")).empty());   // together nobody catches anybody
     for(const bool spread:{false,true}){const Job k=must(replaceOnce(alone,R"({"reach":["c1"]})",std::string(R"({"points":{"to":10000,"seconds":120,"catch":")")+(spread?"spread":"tag")+R"(","lead":5}})"));
-        CHECK(party(k)&&formatOf(k)==Format&&k.stages[0].objectives[0].lead==5&&canonical(must(canonical(k)))==canonical(k)&&canonical(k).find(std::string("\"catch\":\"")+(spread?"spread":"tag")+"\",\"lead\":5}")!=std::string::npos);
+        CHECK(party(k)&&formatOf(k)==FormatParty&&k.stages[0].objectives[0].lead==5&&canonical(must(canonical(k)))==canonical(k)&&canonical(k).find(std::string("\"catch\":\"")+(spread?"spread":"tag")+"\",\"lead\":5}")!=std::string::npos);
         const uint32_t team=Runner::teamId(32,digest32(k));Runner a(k,31,Mode::Race),b(k,32,Mode::Race),c(k,33,Mode::Race),late(k,34,Mode::Race);std::vector<Runner*> all{&a,&b,&c};std::map<uint64_t,Point> at{{31,{0,0,0}},{32,{6,0,0}},{33,{-6,0,0}},{34,{0,0,6}}};
         uint64_t ms=1000;for(auto* r:all)r->hold(500,team);
         std::vector<std::pair<uint64_t,uint64_t>> heard;const auto pass=[&](Runner* from,Out& o){for(auto& e:o.send)for(auto* x:all)if(x!=from){Out q;x->remote(e,q);if(x==&c)heard.insert(heard.end(),q.catches.begin(),q.catches.end());}};
@@ -254,7 +254,7 @@ static void format(){
     CHECK(refusal(replaceOnce(example(),"{\"message\":\"Something is coming.\"}","{\"boss_trap\":{\"boss\":\"titan\",\"at\":[150,10,0]}}")).empty());   // a boss trap is a format 1 kind
     {Job k=must(replaceOnce(replaceOnce(example(),"{\"message\":\"Something is coming.\"}","{\"boss_trap\":{\"boss\":\"titan\",\"at\":[150,10,0]}}"),"{\"follow\":true}","{\"defeat\":\"t1\"}"));CHECK(tier(k)==Tier::Boss);}
     CHECK(!refusal(replaceOnce(example(),"{\"follow\":true}","{\"defeat\":\"t2\"}")).empty());   // t2 has no boss trap
-    CHECK(!refusal(replaceOnce(example(),"\"format\":1","\"format\":8")).empty()&&!refusal(replaceOnce(example(),"\"format\":1","\"format\":0")).empty());
+    CHECK(!refusal(replaceOnce(example(),"\"format\":1","\"format\":9")).empty()&&!refusal(replaceOnce(example(),"\"format\":1","\"format\":0")).empty());
     for(const char* f:{"1","2","3","4"}){Job k=must(replaceOnce(example(),"\"format\":1",std::string("\"format\":")+f));CHECK(k.format==4&&canonical(k)==canonical(j)&&canonical(k).rfind("{\"format\":4,",0)==0);}   // read in any format, kept in one
     CHECK(!refusal("").empty()&&!refusal("[]").empty()&&!refusal("{\"format\":1}").empty());
     CHECK(!refusal(std::string(BytesMax+1,' ')).empty());
@@ -321,6 +321,39 @@ void ownCargoRuns(){
     feed(20,{{{20,10,0},true,true},b});CHECK(r.target()&&r.target()->second.x==30);
     for(double x=20;x<=100;x+=0.6)feed(x,{{{x,10,0},true,true},b});CHECK(r.state()==State::Running);   // nine of his own do not count
     feed(100,{{{97,10,0},true,false},{{100,10,0},true,true}});feed(100,{{{97,10,0},true,false},{{100,10,0},true,true}});CHECK(r.state()==State::Finished);
+}
+// Everybody begins with crates of their own and brings them there: in a race whoever has first, in a convoy once all have.
+void givenRuns(){
+    const std::string base=R"({"format":8,"name":"Load up","modes":["coop","race"],"start":{"at":[0,10,0],"countdown":false,"give":[{"item":"resins_small","count":2}]},"objects":[],"finish":{"at":[100,10,0],"radius":10},"stages":[{"id":"s1","objectives":[{"deliver":{"cases":2,"to":"finish","each":true}}]}]})";
+    const auto j=must(base);CHECK(givenOf(j)==2&&!ownCargo(j)&&eachBrings(j)&&formatOf(j)==Format&&canonical(must(canonical(j)))==canonical(j));
+    CHECK(canonical(j).find("\"give\":[{\"item\":\"resins_small\",\"count\":2}]")!=std::string::npos&&canonical(j).find("{\"deliver\":{\"cases\":2,\"to\":\"finish\",\"each\":true}}")!=std::string::npos);
+    // The crates there always were, brought by whomever: still written as before.
+    CHECK(formatOf(must(replaceOnce(replaceOnce(base,"resins_small","resins"),",\"each\":true","")))==FormatPlain&&formatOf(must(replaceOnce(base,",\"each\":true","")))==Format&&formatOf(must(replaceOnce(base,"resins_small","resins")))==Format);
+    CHECK(refusal(replaceOnce(base,"resins_small","rifle")).find("a kind of crate")!=std::string::npos&&refusal(replaceOnce(base,"resins_small","gold")).find("a kind of crate")!=std::string::npos&&!refusal(replaceOnce(base,"\"count\":2}]","\"count\":21}]")).empty());
+    CHECK(refusal(replaceOnce(base,"\"count\":2}]","\"count\":20},{\"item\":\"metals\",\"count\":20},{\"item\":\"ceramics\"}]")).find("at most 40")!=std::string::npos&&refusal(replaceOnce(base,"\"format\":8","\"format\":9")).find("newer OpenStrand")!=std::string::npos);
+    using P=Sample::Piece;const auto crate=[](double x,bool carried,bool mine=true){P p;p.at={x,10,0};p.there=true;p.carried=carried;p.mine=mine;return p;};
+    struct Two {Runner a,b;Out oa,ob;uint64_t ms=1000;
+        Two(const Job& j,Mode m):a(j,1,m),b(j,2,m){}
+        void feed(double x,std::vector<P> ca,double y,std::vector<P> cb){oa=Out();ob=Out();ms+=100;Sample s;s.ms=ms;s.cases=9;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={x,10,0};s.cargo=ca;a.feed(s,oa);s.at={y,10,0};s.cargo=cb;b.feed(s,ob);
+            for(auto& e:oa.send)b.remote(e,ob);for(auto& e:ob.send)a.remote(e,oa);}
+        double x=0,y=0;   // on foot, both at once
+        void go(double tx,const std::vector<P>& ca,double ty,const std::vector<P>& cb){while(std::fabs(tx-x)>1e-9||std::fabs(ty-y)>1e-9){x+=std::clamp(tx-x,-.6,.6);y+=std::clamp(ty-y,-.6,.6);feed(x,ca,y,cb);}for(int i=0;i<2;++i)feed(x,ca,y,cb);}
+        void out(){for(int i=0;i<3;++i)feed(0,{},0,{});go(20,{},20,{});}};
+    const std::vector<P> two{crate(100,true),crate(100,true)},one{crate(100,true),crate(20,false)};
+    {   Two w(j,Mode::Race);w.out();CHECK(w.a.state()==State::Running&&w.b.state()==State::Running);
+        w.go(20,{crate(20,true),crate(18,false)},20,{});const auto t=w.a.target();CHECK(t&&t->first=="Cargo"&&t->second.x==18&&w.a.objectiveLine({20,10,0}).find("Pick up the cargo (1 of 2 with you)")==0);
+        w.go(100,one,100,one);CHECK(w.a.state()==State::Running);        // one of two is not enough
+        w.go(100,two,100,one);CHECK(w.a.state()==State::Finished&&w.b.state()==State::Running);}   // his own only: hers are not in his race
+    {   Two w(j,Mode::Coop);w.out();w.go(100,two,20,{});CHECK(w.a.state()==State::Running&&w.b.state()==State::Running);   // two crates are there, but hers are not
+        CHECK(w.a.objectiveLine({100,10,0})=="Your crates are there. Waiting for the others: 1 of 2"&&w.b.objectiveLine({20,10,0}).find("others")==std::string::npos);
+        w.go(100,two,100,one);CHECK(w.b.state()==State::Running);
+        w.go(100,two,100,two);CHECK(w.a.state()==State::Finished&&w.b.state()==State::Finished);}
+    // Crates that lie in the job as well: what each began with counts for the one goal, the others for the other.
+    const auto both=must(replaceOnce(replaceOnce(base,"\"objects\":[]",R"("objects":[{"id":"o1","asset":"metals","at":[50,10,0]}])"),"{\"deliver\":{\"cases\":2","{\"deliver\":{\"cases\":1,\"to\":\"finish\"}},{\"deliver\":{\"cases\":2"));
+    {   Runner r(both,1,Mode::Race);Out o;uint64_t ms=1000;const auto feed=[&](double x,std::vector<P> c){Sample s;s.ms=ms+=100;s.at={x,10,0};s.vitals=Vitals::Ok;s.flagsKnown=true;s.cargo=c;r.feed(s,o);};
+        const auto lies=crate(50,false,false);for(int i=0;i<3;++i)feed(0,{lies});for(double x=0;x<100;x+=.6)feed(x,{lies});
+        feed(100,{crate(100,true),crate(100,true),lies});feed(100,{crate(100,true),crate(100,true),lies});CHECK(r.state()==State::Running&&r.target()&&r.target()->second.x==50);
+        feed(100,{crate(100,true),crate(100,true),crate(100,true,false)});feed(100,{crate(100,true),crate(100,true),crate(100,true,false)});CHECK(r.state()==State::Finished);}
 }
 static void solo(){
     Job j=must(example());
@@ -1231,7 +1264,7 @@ static void coopTraps(){
       // Along one of the job's routes: what older builds do not know, so the job says the newest format; without the route it goes nowhere.
       {const std::string way=line300();const auto on=[&](const std::string& how){return replaceOnce(with(how),"\"objects\":","\"paths\":[{\"id\":\"r1\",\"points\":\""+way+"\",\"mode\":\"pingpong\"}],\"objects\":");};
        const Job g=must(on("{\"as\":\"route\",\"path\":\"r1\",\"pace\":70,\"level\":true,\"wait\":5,\"after\":2}"));const auto& w=g.objects[0].moves;
-       CHECK(mod::movekinds::routed(w)&&w.path=="r1"&&w.pace==70&&w.level&&w.wait==5&&w.after==2&&party(g)&&formatOf(g)==Format&&canonical(must(canonical(g)))==canonical(g)&&canonical(g).find("\"moves\":{\"as\":\"route\",\"path\":\"r1\",\"pace\":70,\"level\":true,\"wait\":5,\"after\":2}")!=std::string::npos);
+       CHECK(mod::movekinds::routed(w)&&w.path=="r1"&&w.pace==70&&w.level&&w.wait==5&&w.after==2&&party(g)&&formatOf(g)==FormatParty&&canonical(must(canonical(g)))==canonical(g)&&canonical(g).find("\"moves\":{\"as\":\"route\",\"path\":\"r1\",\"pace\":70,\"level\":true,\"wait\":5,\"after\":2}")!=std::string::npos);
        CHECK(must(on("{\"as\":\"route\",\"path\":\"r1\"}")).objects[0].moves.pace==mod::movekinds::PaceDefault&&swift(must(on("{\"as\":\"route\",\"path\":\"r1\",\"pace\":400}")))&&!swift(must(on("{\"as\":\"route\",\"path\":\"r1\"}"))));
        for(const char* bad:{"{\"as\":\"route\"}","{\"as\":\"route\",\"path\":\"r2\"}","{\"as\":\"route\",\"path\":\"r1\",\"pace\":4}","{\"as\":\"route\",\"path\":\"r1\",\"pace\":601}","{\"as\":\"route\",\"path\":\"r1\",\"seconds\":5}","{\"as\":\"route\",\"path\":\"r1\",\"turn\":5}","{\"as\":\"slide\",\"path\":\"r1\",\"seconds\":5}"})CHECK(!refusal(on(bad)).empty());}
       CHECK(!refusal(replaceOnce(all,"scenery:mnmd_beam_b009_c005","shelter")).empty());                       // a building of the game's stands where it stands
@@ -2116,6 +2149,7 @@ int main(){
     teamMatch();
     pointsMatch();
     ownCargoRuns();
+    givenRuns();
     format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();objects();spawnTraps();trapOptions();clearedTraps();coopTraps();convoyTraps();lateTraps();joinedLate();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();lastRun();hostileMode();
     if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}
     std::puts("jobs tests passed");return 0;

@@ -781,6 +781,36 @@ When it is over, the most points win.	Ao terminar, quem tiver mais pontos vence.
 When it is over, the job is failed.	Ao terminar, o trabalho fracassa.
 Players	Jogadores
 How many can play it together.	Quantos podem jogar juntos.
+Everyone begins with	Todos começam com
+{#1} crate	{#1} caixa
+{#1} crates	{#1} caixas
+Nothing	Nada
+On their backs, each their own, and each has to bring theirs to the delivery point.	Nas costas, cada um com as suas, e cada um precisa levar as suas ao ponto de entrega.
+What does not fit lies beside them.	O que não couber fica ao lado.
+There is no delivery point yet.	Ainda não há ponto de entrega.
+Place one, and everyone has to bring theirs there.	Coloque um, e cada um terá de levar as suas até lá.
+Which crates	Quais caixas
+Several kinds	Vários tipos
+Small ones for whoever has to run, large ones for a slow, careful way.	Pequenas para quem precisa correr, grandes para um caminho lento e cuidadoso.
+{#1} crate each	{#1} caixa cada
+{#1} crates each	{#1} caixas cada
+everyone begins with {#1} crate	todos começam com {#1} caixa
+everyone begins with {#1} crates	todos começam com {#1} caixas
+everyone begins with: {1}	todos começam com: {1}
+nobody begins with cargo	ninguém começa com carga
+give: first say how many crates	primeiro diga quantas caixas
+Delivery race	Corrida de entregas
+Everyone sets out with four crates of their own, and MULEs want them.	Todos partem com quatro caixas próprias, e as MULAs as querem.
+Whoever brings all of theirs home first wins.	Vence quem levar todas as suas primeiro.
+Keep your balance	Mantenha o equilíbrio
+Your crates are there.	Suas caixas já chegaram.
+Waiting for the others: {#1} of {#2}	Esperando os outros: {#1} de {#2}
+{#1} of your {#2} crates do not fit on your back.	{#1} das suas {#2} caixas não cabem nas suas costas.
+They lie beside you.	Elas estão ao seu lado.
+Your crates lie beside you.	Suas caixas estão ao seu lado.
+One of your crates is gone.	Uma das suas caixas sumiu.
+Another one lies where you began.	Há outra onde você começou.
+this job needs a newer OpenStrand than yours	este trabalho precisa de um OpenStrand mais novo que o seu
 Off: on foot only.	Desligado: só a pé.
 Dying is allowed	Morrer é permitido
 Off: who dies is out.	Desligado: quem morre está fora.

@@ -1630,6 +1630,8 @@ struct Runtime final {
     mod::stageset::Set stageSet;uint64_t stageAt=0,stagePorter=0;std::vector<mod::stageset::Want> stageWants;std::set<uint32_t> stageGiven;bool stageNoted=false;void tickStageSet(uint64_t now);
     // A run's own cargo (cargoset.h), and where its pieces are for the runner.
     mod::cargoset::Set jobCargoSet,jobGearSet;   // jobGearSet: arms and gear, each game its own
+    // What everybody begins with (jobs::Start::give): around him where he was as it began, onto his back as far as it fits.
+    struct JobGiven {bool on=false,told=false;std::array<double,3> at{};double yaw=0;uint64_t since=0;std::map<std::string,uint64_t> asked;} jobGiven;std::shared_ptr<mod::vehicleload::Native> jobOntoBack;bool jobOntoBackTried=false;void jobGivenOn(const std::vector<mod::cargoset::Piece>&,uint64_t manager,uint64_t porter,uint64_t now);
     double jobGround(const std::array<double,3>& at);struct JobCargoLies {std::array<double,3> said{},last{};};std::map<std::string,JobCargoLies> jobCargoLies;uint64_t jobCargoAt=0,jobCargoRun=0;bool jobCargoNoted=false;std::string jobCargoLine;std::optional<std::vector<mod::jobs::Sample::Piece>> jobCargo;void tickJobCargo(uint64_t now);
     // A draft's or a run's weather (skykinds.h).
     std::optional<mod::weather::Api> jobWeather;std::string jobSkyKey;uint64_t jobSkyAt=0,jobSkyRenewed=0,jobSkyPorter=0;bool jobSkyNoted=false;void tickJobSky(uint64_t now);

@@ -37,11 +37,11 @@ namespace mod::jobs {
 // count, place, behaviour, spread, options, and the player's name and group for it); a trigger's `place` action names
 // them. A document of formats 1 to 3 is read once more: a `spawn` action becomes an object with a `place` (objects
 // "o1", "o2", ... in the order met), and it is written as format 4 from then on.
-constexpr unsigned Format=7,FormatFirst=1,FormatPlain=4,FormatWild=5,FormatStory=6;   // 5 only for a job with forces, machines, powers, arms or gear, 6 for one with bases or players who shoot each other, light, people, cameras, signs, what moves or is picked up,
-                                                       // 7 for one with portals, strands or shoving: without them it is written as 4, so its rules keep their digest
+constexpr unsigned Format=8,FormatFirst=1,FormatPlain=4,FormatWild=5,FormatStory=6,FormatParty=7;   // 5 only for a job with forces, machines, powers, arms or gear, 6 for one with bases or players who shoot each other, light, people, cameras, signs, what moves or is picked up,
+                                                       // 7 for one with portals, strands or shoving, 8 for one where everybody begins with a load or brings their own: without them it is written as 4, so its rules keep their digest
 constexpr size_t BytesMax=65536;                       // a document, UTF-8
 constexpr size_t CheckpointsMax=200,AreasMax=64,StagesMax=32,ObjectivesMax=8,RestrictionsMax=16,TriggersMax=500,ActionsMax=8;
-constexpr size_t ObjectsMax=1000,PathsMax=16,GiveMax=4,CornersMin=3,CornersMax=32,NameMax=48,TextMax=280,MessageMax=120,IdMax=16,AuthorKeyMax=128;
+constexpr size_t ObjectsMax=1000,PathsMax=16,GiveMax=4,GiveEach=20,CornersMin=3,CornersMax=32,NameMax=48,TextMax=280,MessageMax=120,IdMax=16,AuthorKeyMax=128;
 constexpr unsigned VersionMax=1000000,TeamMax=32,ZoneMin=2,ZoneMax=50,CircleMax=500,CasesMax=40;
 constexpr unsigned SecondsMax=43200,PenaltyMax=3600,EveryMin=10,RainMin=10,RainMax=600,MarkerMin=5,MarkerMax=600,MulesEastMax=50;
 constexpr unsigned ReplayFirst=287,ReplayLast=298;     // the Boss Battle replays started live (debugmenu.cpp: menu code + 256)
@@ -77,7 +77,7 @@ const char* tierName(Tier);
 std::optional<Tier> tierOf(const std::string&);
 struct Author { std::string key,name; };
 struct Fork { std::string id;unsigned version=0;Author author; };
-struct Give { std::string item;unsigned count=1; };
+struct Give { std::string item;unsigned count=1; };   // so many crates of a kind (cargokinds.h, none of its arms and gear) everybody begins with: each game makes its own, on his back as far as they fit, the rest beside him
 // anywhere: a story job's start ("start": null): no place, started by the countdown wherever the porter is.
 struct Start { Point at;unsigned region=0,radius=10,cases=0;std::vector<Give> give;bool countdown=true,anywhere=false; };
 struct Line { std::string points;std::vector<Point> decoded;unsigned width=10;bool mustFollow=true;unsigned grace=5; };   // "route"
@@ -104,7 +104,7 @@ inline constexpr uint32_t SideColors[]={0xffffb85a,0xff439fff,0xff8dd35f,0xffff8
 struct Objective {
     ObjectiveKind kind=ObjectiveKind::Reach;
     std::vector<std::string> checkpoints;bool order=true,all=false;   // reach; all: "by": "all"
-    unsigned cases=0;std::string to;                                  // deliver: "finish" or a checkpoint id
+    unsigned cases=0;std::string to;                                  // deliver: "finish" or a checkpoint id; all: every one of them brings so many of his own (what he began with, where the job gives something)
     std::string trigger;                                              // defeat: the trigger whose boss trap or arena it is
     unsigned seconds=0;std::string area;unsigned players=1;           // survive (area optional), hold
     unsigned sides=0,back=BackDefault;   // Points; back: seconds until who is knocked out plays on (comeback.h), 0: the game's own way back
@@ -223,6 +223,8 @@ std::string canonical(const Job&);
 // change to the actions, adopt: each action's object takes what the action says (one not listed yet gets an object of its
 // own), then expand. After a change to the objects, expand: each action takes what its object says.
 unsigned ownCargo(const Job&);   // how many pieces of cargo the job brings
+unsigned givenOf(const Job&);    // how many crates everybody begins with
+bool eachBrings(const Job&);     // everybody has to bring their own
 unsigned vehiclesOf(const Job&);
 unsigned weatherOf(const Job&);
 unsigned forcesOf(const Job&);
@@ -353,6 +355,7 @@ public:
     bool reachedAll(unsigned cp) const;                 // by every active member (at least one)
     unsigned stagesDone() const {return stagesDone_;}   // the highest StageDone + 1
     unsigned delivered(unsigned stage,unsigned objective) const;   // summed over the members
+    unsigned deliveredBy(unsigned stage,unsigned objective,uint64_t player) const;
     bool objectiveDone(unsigned stage,unsigned objective) const {return done_.count(objectiveArg(stage,objective))!=0;}
     bool talked(unsigned person,unsigned answer=0) const {const auto i=talks_.find(person);return i!=talks_.end()&&(!answer||(i->second>>answer&1));}   // one of them has heard that one out, and gave that answer
     std::optional<std::pair<uint16_t,uint64_t>> fired(unsigned trigger) const;   // once: the winner (lowest seq, then player)
@@ -394,7 +397,7 @@ struct Sample {
     std::optional<bool> bare;                            // he stands, or drives, on bare ground: no rock, no building; nullopt: not looked
     std::optional<unsigned> cases;Vitals vitals=Vitals::Unknown;
     // The job's own cargo (cargoset.h): each piece not lost, where it is (or will be: not there yet); nullopt: not followed here.
-    struct Piece { Point at;bool there=true,carried=false; };std::optional<std::vector<Piece>> cargo;
+    struct Piece { Point at;bool there=true,carried=false,mine=false; };std::optional<std::vector<Piece>> cargo;   // mine: one he began with (Start::give)
     bool flagsKnown=false;uint64_t flags=0;
     bool suspended=false;                                // replay only: the track says this point was suspended
     bool story=false;                                    // replay only: the track says the story entry's end was reached here
@@ -577,6 +580,7 @@ private:
     bool reaches(unsigned checkpoint,const Sample&) const;   // he is at it, or has just gone through it
     double slack() const;   // the replay's zone slack (ReplaySlackMetres), 0 in the game
     std::optional<size_t> deliverPlace(const std::string& to,Point& at,unsigned& radius) const;
+    std::vector<Sample::Piece> pieces(const Objective&) const;   // the crates that count for it: what everybody began with where each brings their own (or the job has no others), else those that lie in the job
     Job doc_,job_;std::string digest_;uint64_t self_=0;Mode mode_;State state_=State::Loaded;Team convoy_;uint32_t team_=0;uint16_t seq_=0;
     unsigned stage_=0;uint64_t startMs_=0,endMs_=0,goMs_=0,lastMs_=0,stageMs_=0,result_=0,penaltyMs_=0,triggerAt_=0,trackAt_=0,suspendedSince_=0;
     bool together_=false,quiet_=false,trust_=false,casesVerified_=true;std::string reason_;

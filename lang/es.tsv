@@ -781,6 +781,36 @@ When it is over, the most points win.	Al terminar, gana quien tenga más puntos.
 When it is over, the job is failed.	Al terminar, el trabajo se da por fallado.
 Players	Jugadores
 How many can play it together.	Cuántos pueden jugarlo juntos.
+Everyone begins with	Todos empiezan con
+{#1} crate	{#1} caja
+{#1} crates	{#1} cajas
+Nothing	Nada
+On their backs, each their own, and each has to bring theirs to the delivery point.	A la espalda, cada cual las suyas, y cada cual tiene que llevar las suyas al punto de entrega.
+What does not fit lies beside them.	Lo que no cabe queda a su lado.
+There is no delivery point yet.	Todavía no hay punto de entrega.
+Place one, and everyone has to bring theirs there.	Coloca uno, y cada cual tendrá que llevar allí las suyas.
+Which crates	Qué cajas
+Several kinds	De varios tipos
+Small ones for whoever has to run, large ones for a slow, careful way.	Pequeñas para quien tenga que correr, grandes para un camino lento y con cuidado.
+{#1} crate each	{#1} caja cada uno
+{#1} crates each	{#1} cajas cada uno
+everyone begins with {#1} crate	todos empiezan con {#1} caja
+everyone begins with {#1} crates	todos empiezan con {#1} cajas
+everyone begins with: {1}	todos empiezan con: {1}
+nobody begins with cargo	nadie empieza con carga
+give: first say how many crates	primero di cuántas cajas
+Delivery race	Carrera de reparto
+Everyone sets out with four crates of their own, and MULEs want them.	Todos salen con cuatro cajas propias, y las MULAS las quieren.
+Whoever brings all of theirs home first wins.	Gana quien primero lleve todas las suyas a casa.
+Keep your balance	Mantén el equilibrio
+Your crates are there.	Tus cajas ya están allí.
+Waiting for the others: {#1} of {#2}	Esperando a los demás: {#1} de {#2}
+{#1} of your {#2} crates do not fit on your back.	{#1} de tus {#2} cajas no caben en tu espalda.
+They lie beside you.	Están a tu lado.
+Your crates lie beside you.	Tus cajas están a tu lado.
+One of your crates is gone.	Una de tus cajas ha desaparecido.
+Another one lies where you began.	Hay otra donde empezaste.
+this job needs a newer OpenStrand than yours	este trabajo necesita un OpenStrand más nuevo que el tuyo
 Off: on foot only.	Desactivado: solo a pie.
 Dying is allowed	Se puede morir
 Off: who dies is out.	Desactivado: quien muere queda fuera.

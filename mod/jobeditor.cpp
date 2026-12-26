@@ -440,6 +440,9 @@ void Editor::changed(){
         // Cargo and a delivery point: bring it all there.
         if(const unsigned n=jobs::ownCargo(draft_);n&&draft_.finish){jobs::Objective o;o.kind=jobs::ObjectiveKind::Deliver;o.cases=std::min(n,jobs::CasesMax);o.to="finish";
             if(s.objectives.size()<jobs::ObjectivesMax)s.objectives.push_back(o);}
+        // What everybody begins with, everybody brings.
+        if(const unsigned n=jobs::givenOf(draft_);n&&draft_.finish){jobs::Objective o;o.kind=jobs::ObjectiveKind::Deliver;o.cases=std::min(n,jobs::CasesMax);o.to="finish";o.all=true;
+            if(s.objectives.size()<jobs::ObjectivesMax)s.objectives.push_back(o);}
         // A points match is only about the points; a capture zone makes one of any job.
         const auto* was=jobs::pointsOf(draft_);bool zones=jobs::shoots(draft_);for(auto& a:draft_.areas)zones|=a.capture;
         if(was||zones){jobs::Objective o;if(was)o=*was;else{o.kind=jobs::ObjectiveKind::Points;o.cases=100;o.seconds=600;}s.objectives={o};}
@@ -949,6 +952,15 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
     else if(k=="shove"){if(!whole(0,forcekinds::ShoveMax)||(*num&&*num<int64_t(forcekinds::ShoveMin)))return refuse("shove: 0 for nobody, or 3 to 100 m");j.powers.shove=unsigned(*num);line=*num?"everyone can shove the others "+value+" m":"nobody shoves";}
     else if(k=="glide"){if(!whole(0,1))return refuse("glide: 0 or 1");j.powers.glide=*num!=0;line=*num?"everyone can glide":"nobody glides";}
     else if(k=="players"){if(!whole(1,jobs::TeamMax))return refuse("players: 1 to 32");j.teamMax=unsigned(*num);j.teamMin=std::min(j.teamMin,j.teamMax);line="up to "+value+(*num==1?" player":" players");}
+    // What everybody begins with: more of it is more of the first kind, less of it takes the last away.
+    else if(k=="give"){auto& l=j.start.give;unsigned all=jobs::givenOf(j);if(!whole(0,int64_t(std::max(unsigned(jobs::GiveEach),all))))return refuse("give: 0 for nothing, to 20 crates");
+        const unsigned want=unsigned(*num);if(l.empty()&&want)l.push_back(jobs::Give{cargokinds::Kinds[0].name,0});
+        if(want>all)l.front().count+=want-all;
+        for(;all>want;--all)if(!--l.back().count)l.pop_back();
+        line=want?"everyone begins with "+value+(want==1?" crate":" crates"):"nobody begins with cargo";}
+    else if(k=="giveof"){const auto* kind=cargokinds::find(value);if(!kind||kind->own())return refuse("giveof: a kind of crate");
+        if(j.start.give.empty())return refuse("give: first say how many crates");
+        j.start.give={jobs::Give{value,std::min(jobs::givenOf(j),unsigned(jobs::GiveEach))}};line="everyone begins with: "+std::string(kind->title);}
     else if(k=="vehicles"||k=="deaths"||k=="travel"){if(!whole(0,1))return refuse(k+": 0 or 1");
         rule(k=="vehicles"?jobs::Rule::NoVehicles:k=="deaths"?jobs::Rule::NoDeath:jobs::Rule::NoFastTravel,*num==0);
         line=k=="vehicles"?(*num?"vehicles allowed":"on foot only"):k=="deaths"?(*num?"dying does not end it":"dying ends it"):(*num?"fast travel allowed":"no fast travel");}
@@ -1822,7 +1834,7 @@ bool Editor::load(const std::string& text,std::string* why,bool draft){
     // Managed: one stage of the editor's own shape (reach every checkpoint in order, follow the line).
     managed_=draft_.stages.size()==1;
     if(managed_)for(auto& o:draft_.stages[0].objectives)managed_&=o.kind==jobs::ObjectiveKind::Collect||(o.kind==jobs::ObjectiveKind::Reach&&o.order&&!o.all)||o.kind==jobs::ObjectiveKind::Follow||o.kind==jobs::ObjectiveKind::Defeat||o.kind==jobs::ObjectiveKind::Points||o.kind==jobs::ObjectiveKind::Outlast||(o.kind==jobs::ObjectiveKind::Survive&&o.area.empty())
-        ||(o.kind==jobs::ObjectiveKind::Deliver&&o.to=="finish"&&jobs::ownCargo(draft_)&&o.cases==std::min(jobs::ownCargo(draft_),jobs::CasesMax));
+        ||(o.kind==jobs::ObjectiveKind::Deliver&&o.to=="finish"&&(o.all?jobs::givenOf(draft_):jobs::ownCargo(draft_))&&o.cases==std::min(o.all?jobs::givenOf(draft_):jobs::ownCargo(draft_),jobs::CasesMax));
     if(managed_&&draft_.finish)finishRadius_=draft_.finish->radius;
     active_=true;shown_=true;level_=0;page_=0;row_=0;changed();edits_=0;
     return true;

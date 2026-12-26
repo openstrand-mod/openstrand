@@ -326,6 +326,7 @@ All of this is in the settings of the enemies you have chosen.
 ### Goals, and trying it
 
 - **Goals:** checkpoints, a capture zone, cargo with a delivery point, crystals to collect, enemies that have to be beaten, and **Stay alive for** some minutes in the job's rules (the settings while nothing is chosen).
+- **Cargo of one's own:** a crate you place is there once, for whoever takes it. With **Everyone begins with** in the job's rules every player has up to 20 crates of their own on their back when it starts, and has to bring them to the delivery point: a race with the same load for all, or a convoy in which nobody may lose theirs. **Which crates** says how heavy they are. What does not fit on a back lies beside it, and a crate that is destroyed lies at the start again. When the job is over they are gone. **Delivery race** under **Begin with** is a whole job of it.
 - **Try only these:** choose one group of enemies or several and press **Ctrl** and **Enter**. You stand a little way off and only they come, at once, whatever else the job has; the rest may be unfinished. **F6** ends it.
 - **Unhurt while you try it** is among the job's rules. It is only for your own test and is not saved with the job.
 

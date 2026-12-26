@@ -77,6 +77,9 @@ constexpr unsigned MaxCarriers=4096,MaxSlots=64,MaxRecords=0x1fff;   // an index
 std::vector<Carrier> readCarriers(const discovery::Sampler&,mod::ImageBase base);
 inline uint64_t recordAddress(uint64_t manager,uint32_t index){return manager+game::DSBaggage2Manager::Records+uint64_t(index&MaxRecords)*game::DSBaggage2Manager::RecordStride;}
 uint64_t slotOf(const discovery::Sampler&,const Carrier&,uint8_t type);   // the carrier's slot of that type, 0: none
+// The porter's own back: his carrier component's carrier (its id is 0, live 2026-12-08) and its slot 1; nullopt: not readable.
+constexpr uint8_t BackSlot=1;struct Back { uint64_t slot=0;uint32_t carrier=0; };
+std::optional<Back> back(const discovery::Sampler&,uint64_t porter);
 // The id of the carrier the record at `index` is held by (+0x80 holder type set, +0x90 slot, slot +0x28 carrier, +0x38
 // id); none when it is on none (in the world) or the chain does not read.
 std::optional<uint32_t> holder(const discovery::Sampler&,uint64_t manager,uint32_t index);

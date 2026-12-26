@@ -133,6 +133,12 @@ uint64_t slotOf(const discovery::Sampler& s,const Carrier& c,uint8_t type){
     for(auto p:ps){uint8_t t=0;if(p&&s.read(p+SlotType,&t,1)&&t==type)return p;}
     return 0;
 }
+std::optional<Back> back(const discovery::Sampler& s,uint64_t porter){
+    uint64_t component=0,kind=0;Carrier c;
+    if(!porter||!s.read(porter+game::DSPlayerEntity::CarrierComponent,&component,8)||!component||!s.read(component,&kind,8)||kind!=s.base+game::DSBaggage2CarrierComponent::Vtable
+       ||!s.read(component+game::DSBaggage2CarrierComponent::Carrier,&c.address,8)||!c.address||!s.read(c.address+CarrierId,&c.id,4))return std::nullopt;
+    const uint64_t slot=slotOf(s,c,BackSlot);if(!slot)return std::nullopt;
+    return Back{slot,c.id};}
 std::optional<uint32_t> holder(const discovery::Sampler& s,uint64_t manager,uint32_t index){
     const uint64_t r=recordAddress(manager,index);uint8_t type=0;uint64_t slot=0,carrier=0;uint32_t id=0;
     if(!s.read(r+game::DSBaggage2::CarrierType,&type,1)||!type||!s.read(r+game::DSBaggage2::CarrierSlot,&slot,8)||!slot||!s.read(slot+game::DSBaggage2CarrierSlot::Carrier,&carrier,8)||!carrier||!s.read(carrier+CarrierId,&id,4))

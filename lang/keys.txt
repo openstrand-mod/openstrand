@@ -782,6 +782,36 @@ When it is over, the most points win.
 When it is over, the job is failed.
 Players
 How many can play it together.
+Everyone begins with
+{#1} crate
+{#1} crates
+Nothing
+On their backs, each their own, and each has to bring theirs to the delivery point.
+What does not fit lies beside them.
+There is no delivery point yet.
+Place one, and everyone has to bring theirs there.
+Which crates
+Several kinds
+Small ones for whoever has to run, large ones for a slow, careful way.
+{#1} crate each
+{#1} crates each
+everyone begins with {#1} crate
+everyone begins with {#1} crates
+everyone begins with: {1}
+nobody begins with cargo
+give: first say how many crates
+Delivery race
+Everyone sets out with four crates of their own, and MULEs want them.
+Whoever brings all of theirs home first wins.
+Keep your balance
+Your crates are there.
+Waiting for the others: {#1} of {#2}
+{#1} of your {#2} crates do not fit on your back.
+They lie beside you.
+Your crates lie beside you.
+One of your crates is gone.
+Another one lies where you began.
+this job needs a newer OpenStrand than yours
 Off: on foot only.
 Dying is allowed
 Off: who dies is out.

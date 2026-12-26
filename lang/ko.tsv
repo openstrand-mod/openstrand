@@ -781,6 +781,36 @@ When it is over, the most points win.	끝났을 때 점수가 가장 높은 쪽�
 When it is over, the job is failed.	끝나면 임무는 실패예요.
 Players	플레이어
 How many can play it together.	함께 플레이할 수 있는 인원.
+Everyone begins with	모두가 갖고 시작하는 것
+{#1} crate	상자 {#1}개
+{#1} crates	상자 {#1}개
+Nothing	없음
+On their backs, each their own, and each has to bring theirs to the delivery point.	각자 자기 상자를 등에 지고, 자기 것을 배달 지점까지 가져가야 해요.
+What does not fit lies beside them.	다 못 지는 것은 옆에 놓여요.
+There is no delivery point yet.	아직 배달 지점이 없어요.
+Place one, and everyone has to bring theirs there.	하나 놓으면 모두 자기 것을 거기로 가져가야 해요.
+Which crates	어떤 상자
+Several kinds	여러 종류
+Small ones for whoever has to run, large ones for a slow, careful way.	뛰어야 한다면 작은 것, 천천히 조심해서 가는 길이라면 큰 것.
+{#1} crate each	각자 상자 {#1}개
+{#1} crates each	각자 상자 {#1}개
+everyone begins with {#1} crate	모두 상자 {#1}개를 지고 시작
+everyone begins with {#1} crates	모두 상자 {#1}개를 지고 시작
+everyone begins with: {1}	모두가 갖고 시작하는 것: {1}
+nobody begins with cargo	아무도 화물을 갖고 시작하지 않음
+give: first say how many crates	먼저 상자 수를 정하세요
+Delivery race	배달 경주
+Everyone sets out with four crates of their own, and MULEs want them.	모두 자기 상자 네 개를 지고 떠나고, 뮬들이 그걸 노려요.
+Whoever brings all of theirs home first wins.	자기 것을 먼저 모두 가져온 사람이 이겨요.
+Keep your balance	균형을 잡으세요
+Your crates are there.	당신의 상자는 도착했어요.
+Waiting for the others: {#1} of {#2}	다른 사람을 기다리는 중: {#1}/{#2}
+{#1} of your {#2} crates do not fit on your back.	상자 {#2}개 중 {#1}개는 등에 지지 못했어요.
+They lie beside you.	옆에 놓여 있어요.
+Your crates lie beside you.	당신의 상자가 옆에 놓여 있어요.
+One of your crates is gone.	당신의 상자 하나가 사라졌어요.
+Another one lies where you began.	시작한 곳에 새 상자가 있어요.
+this job needs a newer OpenStrand than yours	이 임무에는 더 새로운 OpenStrand가 필요해요
 Off: on foot only.	끔: 걸어서만 가요.
 Dying is allowed	죽어도 됨
 Off: who dies is out.	끔: 죽으면 탈락이에요.

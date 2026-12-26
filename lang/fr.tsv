@@ -781,6 +781,36 @@ When it is over, the most points win.	À la fin, le plus de points gagne.
 When it is over, the job is failed.	À la fin, la mission est ratée.
 Players	Joueurs
 How many can play it together.	Combien peuvent y jouer ensemble.
+Everyone begins with	Tout le monde commence avec
+{#1} crate	{#1} caisse
+{#1} crates	{#1} caisses
+Nothing	Rien
+On their backs, each their own, and each has to bring theirs to the delivery point.	Sur le dos, chacun les siennes, et chacun doit apporter les siennes au point de livraison.
+What does not fit lies beside them.	Ce qui ne tient pas est posé à côté.
+There is no delivery point yet.	Il n’y a pas encore de point de livraison.
+Place one, and everyone has to bring theirs there.	Placez-en un, et chacun devra y apporter les siennes.
+Which crates	Quelles caisses
+Several kinds	Plusieurs sortes
+Small ones for whoever has to run, large ones for a slow, careful way.	Des petites pour qui doit courir, des grandes pour un chemin lent et prudent.
+{#1} crate each	{#1} caisse chacun
+{#1} crates each	{#1} caisses chacun
+everyone begins with {#1} crate	tout le monde commence avec {#1} caisse
+everyone begins with {#1} crates	tout le monde commence avec {#1} caisses
+everyone begins with: {1}	tout le monde commence avec : {1}
+nobody begins with cargo	personne ne commence avec de la marchandise
+give: first say how many crates	indiquez d’abord combien de caisses
+Delivery race	Course de livraison
+Everyone sets out with four crates of their own, and MULEs want them.	Chacun part avec quatre caisses à lui, et les MULEs les veulent.
+Whoever brings all of theirs home first wins.	Le premier qui rapporte toutes les siennes gagne.
+Keep your balance	Gardez l’équilibre
+Your crates are there.	Vos caisses y sont.
+Waiting for the others: {#1} of {#2}	En attente des autres : {#1} sur {#2}
+{#1} of your {#2} crates do not fit on your back.	{#1} de vos {#2} caisses ne tiennent pas sur votre dos.
+They lie beside you.	Elles sont à côté de vous.
+Your crates lie beside you.	Vos caisses sont à côté de vous.
+One of your crates is gone.	Une de vos caisses a disparu.
+Another one lies where you began.	Une autre est posée là où vous avez commencé.
+this job needs a newer OpenStrand than yours	cette mission demande un OpenStrand plus récent que le vôtre
 Off: on foot only.	Désactivé : à pied seulement.
 Dying is allowed	La mort est permise
 Off: who dies is out.	Désactivé : qui meurt est éliminé.

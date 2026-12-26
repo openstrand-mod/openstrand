@@ -784,6 +784,36 @@ When it is over, the most points win.	结束时，得分最多的获胜。
 When it is over, the job is failed.	结束时，任务失败。
 Players	玩家
 How many can play it together.	可以一起玩的人数。
+Everyone begins with	每人开局携带
+{#1} crate	{#1} 个箱子
+{#1} crates	{#1} 个箱子
+Nothing	无
+On their backs, each their own, and each has to bring theirs to the delivery point.	背在身上，每人各有一份，各自送到配送点。
+What does not fit lies beside them.	背不下的放在身旁。
+There is no delivery point yet.	还没有配送点。
+Place one, and everyone has to bring theirs there.	放一个，每人就要把自己的送到那里。
+Which crates	哪种箱子
+Several kinds	多种
+Small ones for whoever has to run, large ones for a slow, careful way.	要跑就选小的，要慢慢小心走就选大的。
+{#1} crate each	每人 {#1} 箱
+{#1} crates each	每人 {#1} 箱
+everyone begins with {#1} crate	每人开局携带 {#1} 个箱子
+everyone begins with {#1} crates	每人开局携带 {#1} 个箱子
+everyone begins with: {1}	每人开局携带：{1}
+nobody begins with cargo	没有人开局带货
+give: first say how many crates	先设定箱子数量
+Delivery race	送货竞速
+Everyone sets out with four crates of their own, and MULEs want them.	每人背着自己的四个箱子出发，米尔人盯着它们。
+Whoever brings all of theirs home first wins.	最先把自己的全部送到的人获胜。
+Keep your balance	保持平衡
+Your crates are there.	你的箱子已经送到。
+Waiting for the others: {#1} of {#2}	等待其他人：{#1}/{#2}
+{#1} of your {#2} crates do not fit on your back.	你的 {#2} 个箱子中有 {#1} 个背不下。
+They lie beside you.	它们在你身旁。
+Your crates lie beside you.	你的箱子在你身旁。
+One of your crates is gone.	你的一个箱子没了。
+Another one lies where you began.	你出发的地方有一个新的。
+this job needs a newer OpenStrand than yours	这个任务需要比你更新的 OpenStrand
 Off: on foot only.	关闭：只能步行。
 Dying is allowed	允许死亡
 Off: who dies is out.	关闭：死亡的人出局。

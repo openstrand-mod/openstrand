@@ -11,12 +11,16 @@
 #include <string>
 #include <vector>
 namespace mod::cargoset {
-struct Want { std::string id;uint32_t hash=0;std::array<double,3> at{};unsigned back=0; };              // game axes; back: seconds until there is another one, 0 never
+struct Want { std::string id;uint32_t hash=0;std::array<double,3> at{};unsigned back=0;bool gone=false; };   // game axes; back: seconds until there is another one, 0 never; gone: only for one that is gone, not for one he took
 struct Seen { uint32_t index=0,hash=0;bool lying=false,carried=false;std::array<double,3> at{}; };      // a cargo record; carried: by this porter
-struct Piece { std::string id;std::array<double,3> at{};bool there=false,carried=false; };              // there: made; else where it will be
+struct Piece { std::string id;std::array<double,3> at{};bool there=false,carried=false;uint32_t index=0; };   // there: made, with this record; else where it will be
 constexpr double NearMetres=300,MatchMetres=6;constexpr uint64_t AppearMs=8000;constexpr unsigned MakesPerStep=2;
 constexpr unsigned AgainMost=20;   // so many times one comes back in a run
 constexpr double FallenMetres=30;   // never carried and this far under its place: it fell through the ground, and is made again
+// Where the crate number `i` of those he begins with lies: around him, the first one before him, in rings that leave him room to stand.
+inline std::array<double,3> around(const std::array<double,3>& at,double yaw,unsigned i){
+    unsigned ring=0;while(i>=6*(ring+1)){i-=6*(ring+1);++ring;}
+    const double r=1.4+.9*ring,a=yaw+6.28318530718*i/(6*(ring+1));return {at[0]+std::sin(a)*r,at[1]+std::cos(a)*r,at[2]};}
 struct Step { std::vector<Want> make;std::vector<uint32_t> remove;std::vector<Piece> pieces,found;std::vector<std::string> lost; };   // found: made since the last step, where it lies
 class Set {
 public:
@@ -39,14 +43,14 @@ inline Step Set::step(const std::vector<Want>& wants,bool running,const std::vec
         if(m.index<0){const Seen* best=nullptr;double d=MatchMetres;
             for(auto& x:seen){const double away=std::hypot(x.at[0]-m.want.at[0],x.at[1]-m.want.at[1]);
                 if(x.hash==m.want.hash&&x.lying&&!m.before.count(x.index)&&!taken.count(x.index)&&away<=d){best=&x;d=away;}}
-            if(best){s.found.push_back({id,best->at,true,false});m.index=best->index;taken.insert(best->index);}
+            if(best){s.found.push_back({id,best->at,true,false,best->index});m.index=best->index;taken.insert(best->index);}
             else if(now>=m.at+AppearMs){m.lost=true;s.lost.push_back(id);}}
         else if(const auto x=by.find(uint32_t(m.index));x==by.end()||x->second->hash!=m.want.hash){m.lost=true;m.index=-1;s.lost.push_back(id);}
         else if(x->second->carried)m.moved=true;}
     // One that comes back: what he has keeps its record under a name of its own, and the place is free.
     if(running){std::map<std::string,Mine> kept;
         for(auto it=mine_.begin();it!=mine_.end();){auto& m=it->second;
-            if(!m.want.back||m.taken||(!m.moved&&!m.lost)){++it;continue;}
+            if(!m.want.back||m.taken||(!m.lost&&(m.want.gone||!m.moved))){++it;continue;}
             if(!m.goneAt)m.goneAt=now;
             auto& n=again_[it->first];if(now<m.goneAt+uint64_t(m.want.back)*1000||n>=AgainMost){++it;continue;}
             ++n;if(!m.lost){m.taken=true;kept[it->first+"+"+std::to_string(n)]=m;}
@@ -76,7 +80,7 @@ inline Step Set::step(const std::vector<Want>& wants,bool running,const std::vec
             s.pieces.push_back({w.id,w.at,false,false});continue;}
         const auto& m=it->second;if(m.lost)continue;
         if(m.index<0){s.pieces.push_back({w.id,w.at,false,false});continue;}
-        const auto& x=*by[uint32_t(m.index)];s.pieces.push_back({w.id,x.carried?p:x.at,true,x.carried});}
+        const auto& x=*by[uint32_t(m.index)];s.pieces.push_back({w.id,x.carried?p:x.at,true,x.carried,uint32_t(m.index)});}
     return s;
 }
 }

@@ -781,6 +781,36 @@ When it is over, the most points win.	Am Ende gewinnen die meisten Punkte.
 When it is over, the job is failed.	Am Ende ist der Job gescheitert.
 Players	Spielerzahl
 How many can play it together.	Wie viele ihn zusammen spielen können.
+Everyone begins with	Alle beginnen mit
+{#1} crate	{#1} Kiste
+{#1} crates	{#1} Kisten
+Nothing	Nichts
+On their backs, each their own, and each has to bring theirs to the delivery point.	Auf dem Rücken, alle ihre eigenen, und alle müssen ihre zum Lieferpunkt bringen.
+What does not fit lies beside them.	Was nicht passt, liegt neben ihnen.
+There is no delivery point yet.	Es gibt noch keinen Lieferpunkt.
+Place one, and everyone has to bring theirs there.	Setz einen, dann müssen alle ihre dorthin bringen.
+Which crates	Welche Kisten
+Several kinds	Verschiedene
+Small ones for whoever has to run, large ones for a slow, careful way.	Kleine für alle, die rennen müssen, große für einen langsamen, vorsichtigen Weg.
+{#1} crate each	Je {#1} Kiste
+{#1} crates each	Je {#1} Kisten
+everyone begins with {#1} crate	alle beginnen mit {#1} Kiste
+everyone begins with {#1} crates	alle beginnen mit {#1} Kisten
+everyone begins with: {1}	alle beginnen mit: {1}
+nobody begins with cargo	niemand beginnt mit Fracht
+give: first say how many crates	sag zuerst, wie viele Kisten
+Delivery race	Lieferrennen
+Everyone sets out with four crates of their own, and MULEs want them.	Alle ziehen mit vier eigenen Kisten los, und MULEs wollen sie haben.
+Whoever brings all of theirs home first wins.	Wer zuerst alle eigenen heimbringt, gewinnt.
+Keep your balance	Bleib im Gleichgewicht
+Your crates are there.	Deine Kisten sind da.
+Waiting for the others: {#1} of {#2}	Warten auf die anderen: {#1} von {#2}
+{#1} of your {#2} crates do not fit on your back.	{#1} deiner {#2} Kisten passen nicht auf deinen Rücken.
+They lie beside you.	Sie liegen neben dir.
+Your crates lie beside you.	Deine Kisten liegen neben dir.
+One of your crates is gone.	Eine deiner Kisten ist weg.
+Another one lies where you began.	Eine neue liegt dort, wo du begonnen hast.
+this job needs a newer OpenStrand than yours	dieser Job braucht ein neueres OpenStrand als deins
 Off: on foot only.	Aus: nur zu Fuß.
 Dying is allowed	Sterben erlaubt
 Off: who dies is out.	Aus: Wer stirbt, ist raus.

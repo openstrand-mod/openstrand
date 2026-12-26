@@ -532,7 +532,7 @@ int main(){
        jobeditor::Editor r;auto run=[&](const std::string& l){return r.apply(l,at(0,0),0).ok;};const auto one=[&](const std::string& id)->const jobs::Object&{for(auto& o:r.draft().objects)if(o.id==id)return o;return r.draft().objects.at(0);};
        assert(run("new")&&run("put checkpoint 5 10 5")&&run("put scenery:mnmd_tent_p017 70 10 30 90"));const auto a=r.draft().objects.back().id;const auto& ways=r.draft().paths;
        assert(run("set moves route")&&one(a).moves.as=="route"&&ways.size()==1&&one(a).moves.path==ways[0].id&&one(a).moves.wait==3&&one(a).moves.pace==movekinds::PaceDefault);
-       assert(ways[0].mode==jobs::PathMode::Pingpong&&ways[0].decoded.size()==2&&ways[0].decoded[0].x==70&&ways[0].decoded[1].x>=82&&std::fabs(ways[0].decoded[1].z-30)<.1&&r.valid()&&jobs::formatOf(r.draft())==jobs::Format);
+       assert(ways[0].mode==jobs::PathMode::Pingpong&&ways[0].decoded.size()==2&&ways[0].decoded[0].x==70&&ways[0].decoded[1].x>=82&&std::fabs(ways[0].decoded[1].z-30)<.1&&r.valid()&&jobs::formatOf(r.draft())==jobs::FormatParty);
        assert(run("set movepace 9000")&&one(a).moves.pace==movekinds::PaceMax&&run("set movelevel 1")&&one(a).moves.level&&run("set moverest 0")&&run("set moveafter 4")&&one(a).moves.after==4&&run("set route loop")&&ways[0].mode==jobs::PathMode::Loop);
        {const auto was=one(a).moves;run("set moveturn 40");run("set movefor 9");run("set moveon 50");assert(one(a).moves==was);}
        assert(run("sel "+a)&&run("put patrol 120 10 60")&&ways[0].decoded.size()==3&&r.valid());{jobeditor::Editor y;std::string why;assert(y.load(r.document(),&why)&&y.document()==r.document()&&y.things()==r.things());}
@@ -574,6 +574,16 @@ int main(){
       std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.things()==d.things());assert(y.apply("put resins 40 10 0",at(0,0)).ok&&y.draft().stages[0].objectives.back().cases==3);
       assert(go("put truck 10 10 10")&&go("turn 90")&&d.draft().objects.back().vehicle=="truck"&&d.draft().objects.back().yaw==90&&d.valid());{jobeditor::Editor z;assert(z.load(d.document(),&why)&&z.things()==d.things());}
       assert(go("sel finish")&&go("del")&&!d.draft().finish&&d.valid()&&d.draft().stages[0].objectives.size()==1);}
+     // What everybody begins with, everybody brings; what lies there for all is a goal beside it. One more is one more of the first kind, one less takes the last away.
+     {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const char* l){return d.apply(l,at(0,0)).ok;};auto given=[&]{std::string r;for(auto& g:d.draft().start.give)r+=(r.empty()?"":" ")+std::to_string(g.count)+g.item;return r;};
+      const auto goals=[&]{std::string r;for(auto& o:d.draft().stages[0].objectives)r+=std::string(r.empty()?"":" ")+(o.kind==jobs::ObjectiveKind::Deliver?"":"?")+std::to_string(o.cases)+(o.all?"each":"");return r;};
+      assert(!go("set giveof metals")&&go("set give 3")&&given()=="3resins_small"&&!d.valid()&&go("put finish 80 10 0")&&d.valid()&&goals()=="3each");
+      assert(go("set giveof metals")&&given()=="3metals"&&!go("set giveof rifle")&&!go("set giveof nothing")&&!go("set give 21")&&!go("set give -1")&&go("set give 20")&&goals()=="20each"&&go("set give 3"));
+      assert(go("put resins 20 10 0")&&goals()=="1 3each"&&go("dup 30 10 0")&&goals()=="2 3each"&&d.valid());
+      std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.managed()&&y.document()==d.document()&&y.apply("set give 4",at(0,0)).ok&&y.draft().stages[0].objectives.back().cases==4);
+      {std::string t=d.document();const std::string was="{\"item\":\"metals\",\"count\":3}";const auto i=t.find(was);assert(i!=std::string::npos);t.replace(i,was.size(),"{\"item\":\"metals\",\"count\":1},{\"item\":\"ceramics\",\"count\":2}");assert(d.load(t,&why)&&d.managed());}   // as somebody made it in the browser
+      assert(go("set give 5")&&given()=="3metals 2ceramics"&&go("set give 4")&&given()=="3metals 1ceramics"&&go("set give 2")&&given()=="2metals"&&go("undo")&&go("set giveof chemicals")&&given()=="4chemicals"&&goals()=="2 4each");
+      assert(go("set give 0")&&given().empty()&&goals()=="2"&&go("undo")&&goals()=="2 4each"&&go("sel finish")&&go("del")&&goals().empty()&&!d.valid());}
      // An enemy comes when someone enters the area or gets to the checkpoint it is linked with; again, and it comes by itself.
      {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};
       assert(go("put checkpoint 50 10 0")&&go("put area 100 10 0"));const auto area=d.draft().areas[0].id,cp=d.draft().checkpoints[0].id;
@@ -804,13 +814,13 @@ int main(){
       {jobeditor::Editor w;auto say=[&](const std::string& s){return w.apply(s,at(0,0)).ok;};
        // Portals: the second one placed belongs to the first, a third is open and waits for a fourth; copied together they lead to each other; what is deleted is led to no more.
        {assert(say("new")&&say("put checkpoint 200 5 0")&&say("put portal 10 5 0 90")&&w.draft().objects[0].leads.empty()&&w.draft().objects[0].yaw==90&&say("put portal 60 5 0 180 90 12.5"));const auto o=[&](size_t i)->const mod::jobs::Object&{return w.draft().objects[i];};const std::string a=o(0).id,b=o(1).id;
-        assert(o(0).leads==b&&o(1).leads==a&&o(1).tilt==90&&o(1).lift==125&&mod::jobs::formatOf(w.draft())==mod::jobs::Format&&w.valid());assert(say("undo")&&w.draft().objects.size()==1&&o(0).leads.empty()&&say("redo")&&o(0).leads==b);
+        assert(o(0).leads==b&&o(1).leads==a&&o(1).tilt==90&&o(1).lift==125&&mod::jobs::formatOf(w.draft())==mod::jobs::FormatParty&&w.valid());assert(say("undo")&&w.draft().objects.size()==1&&o(0).leads.empty()&&say("redo")&&o(0).leads==b);
         assert(say("put portal 90 5 0")&&o(2).leads.empty()&&o(0).leads==b&&say("sel "+a)&&say("seladd "+b)&&say("dup 10 5 50")&&w.draft().objects.size()==5&&o(3).leads==o(4).id&&o(4).leads==o(3).id);
         assert(say("sel "+o(2).id)&&say("set leads "+a)&&o(2).leads==a&&o(0).leads==b&&!say("set leads nobody")&&say("set leads "+o(2).id)&&o(2).leads==a&&say("set leads none")&&o(2).leads.empty());
         assert(say("set tilt -200")&&o(2).tilt==-90&&say("set lift 30")&&o(2).lift==30&&say("size 90")&&o(2).spawn.spread==20&&say("set strength 300")&&o(2).strength==300&&w.valid());
         assert(say("sel "+b)&&say("del")&&w.draft().objects.size()==4&&o(0).id==a&&o(0).leads.empty()&&w.valid());
         // Catching each other: a race for the most seconds; hiding, a head start, and back to a job with a goal of its own.
-        assert(say("new")&&!w.valid()&&!say("set hide 1")&&say("set catch spread")&&w.valid()&&jobs::pointsOf(w.draft())->chase=="spread"&&w.draft().modes==std::vector<jobs::Mode>{jobs::Mode::Race}&&jobs::pointsOf(w.draft())->lead==mod::chase::LeadDefault&&jobs::formatOf(w.draft())==jobs::Format);
+        assert(say("new")&&!w.valid()&&!say("set hide 1")&&say("set catch spread")&&w.valid()&&jobs::pointsOf(w.draft())->chase=="spread"&&w.draft().modes==std::vector<jobs::Mode>{jobs::Mode::Race}&&jobs::pointsOf(w.draft())->lead==mod::chase::LeadDefault&&jobs::formatOf(w.draft())==jobs::FormatParty);
         assert(say("set hide 1")&&jobs::pointsOf(w.draft())->lead==mod::chase::HideDefault&&say("set lead 45")&&say("set hide 0")&&jobs::pointsOf(w.draft())->lead==45&&say("set minutes 3")&&jobs::pointsOf(w.draft())->seconds==180&&w.valid()&&!say("set catch all"));
         assert(say("set teams 2")&&jobs::pointsOf(w.draft())->chase.empty()&&say("set catch tag")&&!jobs::pointsOf(w.draft())->sides&&say("set catch off")&&!jobs::pointsOf(w.draft())&&!w.valid());
         // Strands and shoving are the job's.

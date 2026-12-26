@@ -784,6 +784,36 @@ When it is over, the most points win.	終了時、いちばんポイントが多
 When it is over, the job is failed.	終了時、ジョブは失敗になる。
 Players	プレイヤー
 How many can play it together.	一緒に遊べる人数。
+Everyone begins with	全員の持ち出し荷物
+{#1} crate	{#1}箱
+{#1} crates	{#1}箱
+Nothing	なし
+On their backs, each their own, and each has to bring theirs to the delivery point.	各自が自分の分を背負い、自分の分を配達先まで運びます。
+What does not fit lies beside them.	背負いきれない分は足元に置かれます。
+There is no delivery point yet.	配達先がまだありません。
+Place one, and everyone has to bring theirs there.	ひとつ置くと、全員が自分の分をそこへ運ぶことになります。
+Which crates	箱の種類
+Several kinds	複数の種類
+Small ones for whoever has to run, large ones for a slow, careful way.	走るなら小さい箱、ゆっくり慎重に進むなら大きい箱。
+{#1} crate each	1人{#1}箱
+{#1} crates each	1人{#1}箱
+everyone begins with {#1} crate	全員が{#1}箱を背負って始まる
+everyone begins with {#1} crates	全員が{#1}箱を背負って始まる
+everyone begins with: {1}	全員の持ち出し荷物：{1}
+nobody begins with cargo	最初から荷物を持つ人はいない
+give: first say how many crates	先に箱の数を決めてください
+Delivery race	配達レース
+Everyone sets out with four crates of their own, and MULEs want them.	全員が自分の箱を4つ背負って出発。ミュールがそれを狙います。
+Whoever brings all of theirs home first wins.	先に全部届けた人の勝ち。
+Keep your balance	バランスに注意
+Your crates are there.	あなたの箱は届きました。
+Waiting for the others: {#1} of {#2}	ほかの人を待っています：{#1}/{#2}
+{#1} of your {#2} crates do not fit on your back.	{#2}箱のうち{#1}箱は背負いきれません。
+They lie beside you.	そばに置いてあります。
+Your crates lie beside you.	あなたの箱はそばに置いてあります。
+One of your crates is gone.	あなたの箱がひとつなくなりました。
+Another one lies where you began.	始めた場所に代わりが置いてあります。
+this job needs a newer OpenStrand than yours	このジョブには、より新しいOpenStrandが必要です
 Off: on foot only.	オフ：徒歩のみ。
 Dying is allowed	死亡あり
 Off: who dies is out.	オフ：死んだら脱落。

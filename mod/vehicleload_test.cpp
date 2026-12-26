@@ -127,6 +127,11 @@ static void rides(){
     CHECK(!ridden(Dest::Vehicle,{heap+0x7000},all));                                // a carrier the manager does not list
     CHECK(!ridden(Dest::Vehicle,{seats},all));                                      // seats only: nowhere for cargo
     CHECK(entityCarriers(s,0).empty()&&entityCarriers(s,heap+0x6000).empty());    // no vehicle, or one with no components
+    // The porter's own back: his component's carrier, whose id is 0, and the slot of its kind 1.
+    {const uint64_t porter=heap+0x20000,worn=heap+0x3200,mine=heap+0x5000,slots=mine+0x100;q(porter+mod::game::DSPlayerEntity::CarrierComponent,worn);q(worn,base+mod::game::DSBaggage2CarrierComponent::Vtable);q(worn+mod::game::DSBaggage2CarrierComponent::Carrier,mine);
+     d(mine+CarrierId,0);d(mine+CarrierSlotCount,2);q(mine+CarrierSlots,slots);q(slots,slots+0x80);b(slots+0x80+SlotType,6);q(slots+8,slots+0xa0);b(slots+0xa0+SlotType,BackSlot);
+     const auto on=back(s,porter);CHECK(on&&on->slot==slots+0xa0&&on->carrier==0&&!back(s,0)&&!back(s,vehicle));
+     b(slots+0xa0+SlotType,7);CHECK(!back(s,porter));b(slots+0xa0+SlotType,BackSlot);q(worn,base+0x1234);CHECK(!back(s,porter));}
     CHECK(describe(all,rode).find("3 carriers listed (3 trucks")==0&&describe(all,{heap+0x7000}).find("(not listed)")!=std::string::npos);
 }
 struct Three { Server s;Game ann{"Ann",1,{10,20,30}},bob{"Bob",2,{14,20,30}},cee{"Cee",3,{12,22,30}};

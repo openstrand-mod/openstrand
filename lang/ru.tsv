@@ -781,6 +781,36 @@ When it is over, the most points win.	По окончании побеждает
 When it is over, the job is failed.	По окончании задание считается проваленным.
 Players	Игроки
 How many can play it together.	Сколько человек могут играть вместе.
+Everyone begins with	У каждого с собой
+{#1} crate	{#1} ящик
+{#1} crates	ящиков: {#1}
+Nothing	Ничего
+On their backs, each their own, and each has to bring theirs to the delivery point.	На спине, у каждого свои, и каждый должен донести свои до пункта доставки.
+What does not fit lies beside them.	Что не поместится, лежит рядом.
+There is no delivery point yet.	Пункта доставки ещё нет.
+Place one, and everyone has to bring theirs there.	Поставьте его, и каждый должен будет донести туда свои.
+Which crates	Какие ящики
+Several kinds	Разные
+Small ones for whoever has to run, large ones for a slow, careful way.	Маленькие, если надо бежать, большие для медленного, осторожного пути.
+{#1} crate each	По {#1} ящику
+{#1} crates each	Ящиков на каждого: {#1}
+everyone begins with {#1} crate	у каждого с собой {#1} ящик
+everyone begins with {#1} crates	ящиков с собой у каждого: {#1}
+everyone begins with: {1}	у каждого с собой: {1}
+nobody begins with cargo	никто не начинает с грузом
+give: first say how many crates	сначала укажите, сколько ящиков
+Delivery race	Гонка с грузом
+Everyone sets out with four crates of their own, and MULEs want them.	Каждый выходит с четырьмя своими ящиками, а МУЛы хотят их отнять.
+Whoever brings all of theirs home first wins.	Побеждает тот, кто первым донесёт все свои.
+Keep your balance	Держите равновесие
+Your crates are there.	Ваши ящики на месте.
+Waiting for the others: {#1} of {#2}	Ждём остальных: {#1} из {#2}
+{#1} of your {#2} crates do not fit on your back.	Не поместилось на спину ящиков: {#1} из {#2}.
+They lie beside you.	Они лежат рядом с вами.
+Your crates lie beside you.	Ваши ящики лежат рядом с вами.
+One of your crates is gone.	Один ваш ящик пропал.
+Another one lies where you began.	Другой лежит там, где вы начали.
+this job needs a newer OpenStrand than yours	для этого задания нужен более новый OpenStrand
 Off: on foot only.	Выкл: только пешком.
 Dying is allowed	Смерть разрешена
 Off: who dies is out.	Выкл: кто умер, тот выбыл.

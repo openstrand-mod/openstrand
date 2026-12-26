@@ -136,8 +136,8 @@ server and the launcher (`mod/jobs.h`, pure, like `route.h`).
 ### Start
 
 `at` and `radius` (2..50 m): where the run starts; `cases`: carry at least this many (the route rule);
-`give`: cargo the job makes for each runner at the start (phase 1: only items with a known hash, through the test
-mode crate path; anything else is refused by the editor and the parser); `countdown`: start together (`route_together`'s
+`give`: cargo the job makes for each runner at the start (crates of `mod/cargokinds.h`, none of its arms and gear; see
+[Cargo of one's own](#cargo-of-ones-own)); `countdown`: start together (`route_together`'s
 signal) or each runner on leaving the zone. `team.min`/`max` (1..32): co-op needs `min` players at the start before
 the countdown is allowed. Positions use the presence axes of `route.h` (`x`, `z` on the ground, `y` up, metres,
 quantised to 0.25 m on save).
@@ -917,7 +917,7 @@ Phase 1, part A (the format and the mod's runner, branch `feat/jobs1`). The serv
 (`vendor/monocypher/monocypher.c`, `monocypher-ed25519.c`): the server links `../mod/jobs.cpp ../mod/route.cpp $(MONO)`.
 `mod/jobaction.h/.cpp`: action kinds to command lines, tiers, gates (mod only).
 
-**The document** (format 4, or 5 where something of it is wild: a force, a machine, `powers`, `tar`, a `gate`, the objective `outlast`, a monster with the option `lead`; a job without any of them is written as 4 and keeps its digest). Required: `format`, `name`, `start`, `stages`; every other field has the default below,
+**The document** (format 4; 5 where something of it is wild: a force, a machine, `powers`, `tar`, a `gate`, the objective `outlast`, a monster with the option `lead`, arms and gear; 6 with bases, a shoot-out, light, people, cameras, signs, pick-ups or scenery that moves; 7 with a strand, a shove, a portal, catching each other or an escort; 8 with [cargo of one's own](#cargo-of-ones-own). A job is written as the lowest that holds it and keeps its digest (`formatOf`); an older OpenStrand says that it needs a newer one). Required: `format`, `name`, `start`, `stages`; every other field has the default below,
 and `id` missing is the local id. Keys may come in any order; an unknown key anywhere is refused. What a job places is in
 `objects`; a trigger's `place` action names them, so one object can be moved, named and changed on its own. A document of
 formats 1 to 3 is read as well and written as format 4: each old `spawn` action becomes an object (`o1`, `o2`, ... in the
@@ -934,7 +934,7 @@ runs and boards to the new digest.
 | `kind`, `content` | `"player"` (default) with `content: null`, or `"story"` with `content: {"catalogue", "entry"}` ([Story jobs as built](#story-jobs-as-built)) |
 | `modes` | non-empty, from `"coop"`, `"race"`, `"hostile"`, each once; canonical order coop, race, hostile; default coop and race (never hostile) |
 | `team` | `{"min": 1..32, "max": min..32}`, 1 and 8 |
-| `start` | `{"at": [x,y,z], "radius": 2..50 (10), "cases": 0..40 (0), "give": [] (at most 4 `{"item":"resins","count":1..20}`), "countdown": true}`; a story job may give `null` (or leave it out): started where the porter is, by the countdown |
+| `start` | `{"at": [x,y,z], "radius": 2..50 (10), "cases": 0..40 (0), "give": [] (at most 4 `{"item": a crate of `mod/cargokinds.h`, "count": 1..20}`, 40 in all), "countdown": true}`; a story job may give `null` (or leave it out): started where the porter is, by the countdown |
 | `route` | null, or `{"points": "DSR1-…" (2 or more points), "width": 2..100 (10), "must_follow": true, "grace": 0..60 (5)}` |
 | `paths` | at most 16 patrol routes `{"id", "points": "DSR1-…" (2 or more points), "mode": "loop"\|"pingpong"\|"once" (loop)}`, re-encoded as `Path`; a spawn's `move.route`, a person's `walks` and a piece of scenery's `moves` name one |
 | `checkpoints` | at most 200 `{"id", "at", "radius": 2..50 (10), "name": 0..48 ("")}`; `"gate": {"yaw": 0..359, "tilt": 0..90, "up": 0..2000}` makes one a ring in the air, its middle so many metres over `at`, that has to be gone through (`mod/gate.h`) |
@@ -952,7 +952,7 @@ Ids (`paths`, `checkpoints`, `areas`, `objects`, `stages`, `triggers`): 1..16 of
 `finish` are reserved. Positions: three numbers (polygon corners two), within 200 km, stored in quarter metres.
 
 Objectives (one kind key each): `{"reach": [ids], "order": true, "by": "any"|"all"}`, `{"follow": true}` (needs a
-route), `{"deliver": {"cases": 1..40, "to": "finish"|checkpoint id}}`, `{"defeat": trigger id}` (a trigger with a
+route), `{"deliver": {"cases": 1..40, "to": "finish"|checkpoint id, "each": true (left out: together)}}`, `{"defeat": trigger id}` (a trigger with a
 `boss_trap` or `arena` action, or a `place`: done once every group of its traps is beaten, read from the
 registry as `Sample::spawns`; a release or a lifetime's end is not a defeat), `{"survive": {"seconds": 1..43200, "in": area id or null}}`, `{"hold": {"area": id,
 "players": 1..32, "seconds": 1..43200}}`, `{"outlast": true}` (done when nobody else is left in the run), `{"escort": "ID"}` (a piece of scenery whose `moves` has `with` is at the end of its route), `{"story": true}` (a story job only: exactly one, in its first stage).
@@ -1353,6 +1353,8 @@ An objective `{"points": {"to": 100, "seconds": 600, "teams": 0, "back": 8}}` ma
 2 to 4) has `to` points or `seconds` are over (0: no end). An area with `"capture": true` gives a point a second while one side
 alone is in it; a checkpoint 10, once; a trap beaten 25, one with a boss 100. In a convoy the points are everybody's together. A
 match allows dying and fast travel unless its rules say otherwise. Who is dead or in the Seam holds no zone and contests none.
+
+<a id="cargo-of-ones-own"></a>**Cargo of one's own.** What `start.give` lists every runner has as the run begins (format 8 as soon as an item is not `resins` or a goal has `each`): their own game makes it (`Runtime::tickJobCargo`, `mod/cargoset.h`, ids `+1`, `+2`, ...), in rings around where they stand once the run is under way and a side has gone to its base, and asks the game to load each onto their back as far as it fits (`Runtime::jobGivenOn`, `mod/vehicleload.h`, the same request as a truck's). The others never hear of these records: they are left out of the case ledger like arms and gear. One that is destroyed or gone for 5 s is made again where its owner began; all of them are taken away when the run is over. `{"deliver": {..., "each": true}}` is done once every active member of the run has brought so many of their own (in a race: oneself); without `each`, given crates count only in a job that has none placed. The editor writes such a goal by itself once there is a delivery point: `set give N`, `set giveof KIND`. Log: `JOBGIVEN` (each crate: onto his back, does not fit, stays on the ground; then how many are on it), `JOBGEAR` for making and taking away.
 
 **Crates to steal.** With `crate` (10 to 500 points, format 6; it needs `teams` and an area with `side` for each) every side has a crate in the middle of its base. Whoever of another side brings it into a base of their own has the points
 (event 18, `raid`). How it works: [raid.md](../../design/raid.md). Code: `mod/raid.h` (pure), `Runner::stealing`, `mod/mod_runtime_raid.cpp`.

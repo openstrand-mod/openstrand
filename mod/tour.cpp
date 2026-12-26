@@ -65,6 +65,7 @@ std::string facts(const jobs::Job& j,jobs::Mode m){
     if(j.checkpoints.size())s+=", "+std::to_string(j.checkpoints.size())+(j.checkpoints.size()==1?" checkpoint":" checkpoints");
     unsigned zones=0;for(auto& a:j.areas)zones+=a.capture;
     if(zones)s+=", "+std::to_string(zones)+(zones==1?" zone":" zones");
+    if(const unsigned n=jobs::givenOf(j))s+=", "+std::to_string(n)+(n==1?" crate each":" crates each");
     const auto p=places(j);double all=0;if(!zones)for(size_t i=1;i<p.size();++i)all+=flat(p[i-1],p[i]);
     if(all>=100){char b[24];if(all>=1000)std::snprintf(b,sizeof b,"%.1f km",all/1000);else std::snprintf(b,sizeof b,"%d m",int(all/10+.5)*10);s+=std::string(", ")+b;}
     return s;}

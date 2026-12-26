@@ -11,13 +11,13 @@
 namespace world {
 inline const char* jobEditorCore(){return R"JS('use strict';
 const JobEditorCore=(()=>{
-const L=Object.freeze({Format:7,FormatPlain:4,FormatWild:5,FormatStory:6,ObjectsMax:1000,BytesMax:65536,CheckpointsMax:200,AreasMax:64,StagesMax:32,ObjectivesMax:8,RestrictionsMax:16,TriggersMax:500,SongMax:999,LightOver:4,LightOverMax:120,NearMin:20,NearMax:400,ActionsMax:8,
+const L=Object.freeze({Format:8,FormatPlain:4,FormatWild:5,FormatStory:6,FormatParty:7,GiveEach:20,ObjectsMax:1000,BytesMax:65536,CheckpointsMax:200,AreasMax:64,StagesMax:32,ObjectivesMax:8,RestrictionsMax:16,TriggersMax:500,SongMax:999,LightOver:4,LightOverMax:120,NearMin:20,NearMax:400,ActionsMax:8,
  PathsMax:16,GiveMax:4,CornersMin:3,CornersMax:32,NameMax:48,TextMax:280,MessageMax:120,IdMax:16,AuthorKeyMax:128,AuthorNameMax:24,VersionMax:1000000,
  TeamMax:32,ZoneMin:2,ZoneMax:50,CircleMax:500,CasesMax:40,SecondsMax:43200,PenaltyMax:3600,EveryMin:10,RainMin:10,RainMax:600,MarkerMin:5,MarkerMax:600,
  MulesEastMax:50,MuleTrapMax:8,ReplayFirst:287,ReplayLast:298,SpreadMax:500,CountMax:8192,Quantum:0.25,WorldMax:200000,
  RoutePointsMax:300,RouteBytesMax:2048,WidthMin:2,WidthMax:100,GraceMax:60,RouteReachMax:100000});
 const MODES=['coop','race','hostile'],WHO=['first','each','all','team'],ON=['warn','fail','penalty'],WHERE=['self','team','one'];
-const BOSSES=['catcher','octopus','quad','whale','titan','higgs','cliff'],ITEMS=['resins'],PATH_MODES=['loop','pingpong','once'];
+const BOSSES=['catcher','octopus','quad','whale','titan','higgs','cliff'],PATH_MODES=['loop','pingpong','once'];
 const RULES=['corridor','no_vehicles','time_limit','min_cases','no_death','no_down','no_caught','no_fast_travel'];
 const BUILDS=['shelter','generator','postbox','watchtower','zipline','ladder','bridge_30','bridge_45','chiral_bridge','jump_ramp'];   // mod/buildkinds.h
 const CARGO=['resins_small','resins','metals','ceramics','chemicals','special_alloys','chiral_crystals'];   // mod/cargokinds.h
@@ -70,8 +70,8 @@ function objective(v,w){
   const o={kind:'reach',checkpoints:l.map(c=>ident(c,w+'.reach')),order:flag(v,'order',w,true),all:false};
   if(has(v,'by')){if(v.by!=='any'&&v.by!=='all')bad(w+'.by must be any or all');o.all=v.by==='all';}return o;}
  if(has(v,'follow')){only(v,w,['follow']);if(v.follow!==true)bad(w+'.follow must be true');return {kind:'follow'};}
- if(has(v,'deliver')){only(v,w,['deliver']);const d=v.deliver;only(d,w+'.deliver',['cases','to']);if(!has(d,'cases'))bad(w+'.deliver needs cases');
-  const cases=whole(d.cases,w+'.deliver.cases',1,L.CasesMax);return {kind:'deliver',cases,to:has(d,'to')?(d.to==='finish'?'finish':ident(d.to,w+'.deliver.to')):'finish'};}
+ if(has(v,'deliver')){only(v,w,['deliver']);const d=v.deliver;only(d,w+'.deliver',['cases','to','each']);if(!has(d,'cases'))bad(w+'.deliver needs cases');
+  const cases=whole(d.cases,w+'.deliver.cases',1,L.CasesMax);return {kind:'deliver',cases,to:has(d,'to')?(d.to==='finish'?'finish':ident(d.to,w+'.deliver.to')):'finish',all:flag(d,'each',w+'.deliver',false)};}
  if(has(v,'defeat')){only(v,w,['defeat']);return {kind:'defeat',trigger:ident(v.defeat,w+'.defeat')};}
  if(has(v,'survive')){only(v,w,['survive']);const d=v.survive;only(d,w+'.survive',['seconds','in']);if(!has(d,'seconds'))bad(w+'.survive needs seconds');
   const seconds=whole(d.seconds,w+'.survive.seconds',1,L.SecondsMax);return {kind:'survive',seconds,area:has(d,'in')&&d.in!==null?ident(d.in,w+'.survive.in'):''};}
@@ -209,7 +209,7 @@ function parseValue(v){
  for(const k of ['format','name','stages'])if(!has(v,k))bad('the job needs '+k);
  const j={format:whole(v.format,'format',0,1000),id:'',version:1,author:null,forkedFrom:null,name:'',text:'',modes:['coop','race'],pvp:null,powers:{leap:0,again:0,glide:false,size:100,giant:0,strand:0,shove:0},tar:null,teamMin:1,teamMax:8,
   start:{at:[0,0,0],radius:10,cases:0,give:[],countdown:true},route:null,paths:[],checkpoints:[],areas:[],objects:[],stages:[],finish:null,restrictions:[],triggers:[]};
- if(j.format<1||j.format>L.Format)bad('format must be 1 to 6');
+ if(j.format<1||j.format>L.Format)bad(j.format>L.Format?'this job needs a newer OpenStrand than yours':'format must be 1 or more');
  j.format=L.Format;
  if(has(v,'id')){if(typeof v.id!=='string'||!jobId(v.id))bad('id must be 12 of a-z and 0-9, or local- and 8 hex digits');j.id=v.id;}
  j.version=wholeKey(v,'version','the job',1,L.VersionMax,1);
@@ -249,7 +249,8 @@ function parseValue(v){
   j.start.countdown=flag(t,'countdown','start',true);
   if(has(t,'give')){const g=t.give;if(!Array.isArray(g)||g.length>L.GiveMax)bad('start.give lists at most 4 items');
    for(const x of g){only(x,'start.give',['item','count']);if(!has(x,'item'))bad('start.give needs item');
-    j.start.give.push({item:ITEMS[pick(x.item,'start.give.item (an item with a known hash)',ITEMS)],count:wholeKey(x,'count','start.give',1,20,1)});}}}
+    if(!CARGO.includes(x.item))bad('start.give.item must be a kind of crate');j.start.give.push({item:x.item,count:wholeKey(x,'count','start.give',1,L.GiveEach,1)});}
+   if(givenOf(j)>L.CasesMax)bad('start.give: at most 40 crates');}}
  if(has(v,'route')&&v.route!==null){const r=v.route;only(r,'route',['points','width','must_follow','grace']);
   if(!has(r,'points')||typeof r.points!=='string')bad('route needs points (a DSR1 string)');
   const d=dsr1Decode(r.points);if(d.why)bad('route.points: '+d.why);
@@ -448,7 +449,7 @@ function objectiveJson(o){
  switch(o.kind){
  case 'reach':return '{"reach":['+o.checkpoints.map(q).join(',')+'],"order":'+o.order+',"by":"'+(o.all?'all':'any')+'"}';
  case 'follow':return '{"follow":true}';
- case 'deliver':return '{"deliver":{"cases":'+o.cases+',"to":'+q(o.to)+'}}';
+ case 'deliver':return '{"deliver":{"cases":'+o.cases+',"to":'+q(o.to)+(o.all?',"each":true':'')+'}}';
  case 'defeat':return '{"defeat":'+q(o.trigger)+'}';
  case 'survive':return '{"survive":{"seconds":'+o.seconds+',"in":'+(o.area?q(o.area):'null')+'}}';
  case 'hold':return '{"hold":{"area":'+q(o.area)+',"players":'+o.players+',"seconds":'+o.seconds+'}}';
@@ -502,7 +503,8 @@ const led=o=>!!o&&!!o.options&&(o.options.lead==='ride'||o.options.lead==='boss'
 const isWild=j=>powered(j)||!!j.tar||j.objects.some(led)||j.triggers.some(t=>t.actions.some(led))||j.stages.some(s=>s.objectives.some(o=>o.kind==='outlast'))||j.checkpoints.some(c=>c.gate)||j.objects.some(o=>o.force||!plainMachine(o.machine));   // mod/jobs.cpp wild: only such a job is of format 5
 const shoots=j=>!!(j.pvp&&j.pvp.shoot);
 const lights=j=>j.objects.some(o=>o.shine)||j.triggers.some(t=>t.actions.some(a=>a.kind==='light'));
-const formatOf=j=>party(j)?L.Format:shoots(j)||lights(j)||j.objects.some(o=>o.moves||o.size)||j.areas.some(a=>a.side)||j.stages.some(s=>s.objectives.some(o=>o.crate))||j.objects.some(o=>o.person||o.camera||o.pick||o.sign)||j.falls||j.triggers.some(t=>t.actions.some(a=>a.kind==='back'))?L.FormatStory:isWild(j)||hasArms(j)?L.FormatWild:L.FormatPlain;   // mod/jobs.cpp formatOf
+const givenOf=j=>j.start.give.reduce((n,g)=>n+g.count,0),eachBrings=j=>j.stages.some(s=>s.objectives.some(o=>o.kind==='deliver'&&o.all));   // mod/jobs.cpp givenOf, eachBrings
+const formatOf=j=>j.start.give.some(g=>g.item!=='resins')||eachBrings(j)?L.Format:party(j)?L.FormatParty:shoots(j)||lights(j)||j.objects.some(o=>o.moves||o.size)||j.areas.some(a=>a.side)||j.stages.some(s=>s.objectives.some(o=>o.crate))||j.objects.some(o=>o.person||o.camera||o.pick||o.sign)||j.falls||j.triggers.some(t=>t.actions.some(a=>a.kind==='back'))?L.FormatStory:isWild(j)||hasArms(j)?L.FormatWild:L.FormatPlain;   // mod/jobs.cpp formatOf
 const machineJson=m=>plainMachine(m)?'':',"machine":{'+[m.jets?'"jets":'+m.jets:'',m.wings?'"wings":true':'',m.hover?'"hover":true':'',m.wheels!==10?'"wheels":'+m.wheels:'',m.train?'"train":'+m.train:'',m.changes?'"changes":true':''].filter(Boolean).join(',')+'}';
 const namesJson=(o,rules)=>rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):'');
 const talkJson=t=>!t.lines.length&&!t.call?'':',"talk":{"lines":['+t.lines.map(q).join(',')+'],"answers":['+t.answers.map(q).join(',')+'],"call":'+q(t.call)+'}';
@@ -842,7 +844,7 @@ function placesOf(j){const out=[[j.start.at[0],j.start.at[2]]];
  if(j.finish)out.push([j.finish.at[0],j.finish.at[2]]);
  if(j.route)for(const p of j.route.decoded)out.push([p[0],p[2]]);
  return out;}
-return {tierOf,writesSave,usesFallback,policyProblem,TIERS,L,MODES,WHO,ON,WHERE,BOSSES,ITEMS,PATH_MODES,RULES,SPAWN_KINDS,BEHAVIOURS,PEOPLE,POSES,GLIDES,LENSES,PICKS,TINTS,SIGN_LOOKS,SIGN_TINTS,signLines,WALKS,PACES,LIGHTS,bringOf,crystalsOf,escorts,parse,parseValue,canonical,rulesText,localId,crc32,base32,unbase32,dsr1Encode,dsr1Decode,
+return {tierOf,writesSave,usesFallback,policyProblem,TIERS,L,MODES,WHO,ON,WHERE,BOSSES,CARGO,givenOf,PATH_MODES,RULES,SPAWN_KINDS,BEHAVIOURS,PEOPLE,POSES,GLIDES,LENSES,PICKS,TINTS,SIGN_LOOKS,SIGN_TINTS,signLines,WALKS,PACES,LIGHTS,bringOf,crystalsOf,escorts,parse,parseValue,canonical,rulesText,localId,crc32,base32,unbase32,dsr1Encode,dsr1Decode,
  compress,decompress,encodePaste,decodePaste,blank,check,document,freshId,polygonArea,polygonProblems,segmentsCross,inPolygon,Draft,View,placesOf,clone};
 })();
 )JS";}
@@ -921,7 +923,7 @@ const WHENS={
 const OBJECTIVES={
  reach:{label:'Reach checkpoints',make:j=>({checkpoints:j.checkpoints.slice(0,1).map(c=>c.id),order:true,all:false})},
  follow:{label:'Follow the route',make:()=>({})},
- deliver:{label:'Deliver cases',make:()=>({cases:1,to:'finish'})},
+ deliver:{label:'Deliver cases',make:j=>({cases:Math.max(1,E.givenOf(j)),to:'finish',all:E.givenOf(j)>0})},
  defeat:{label:'Defeat a trap',make:j=>({trigger:(j.triggers.find(t=>t.actions.some(a=>a.kind==='boss_trap'||a.kind==='arena'||a.kind==='spawn'))||{id:''}).id})},
  survive:{label:'Survive',make:()=>({seconds:60,area:''})},
  outlast:{label:'Be the last one standing',make:()=>({})},
@@ -975,7 +977,7 @@ function objectiveForm(j,st,o,i){
  const parts=[h('strong',{},OBJECTIVES[o.kind].label)];
  if(o.kind==='reach'){for(const c of j.checkpoints)parts.push(chk(o.checkpoints.includes(c.id),on=>set(x=>{x.checkpoints=on?j.checkpoints.map(k=>k.id).filter(k=>k===c.id||x.checkpoints.includes(k)):x.checkpoints.filter(k=>k!==c.id);}),c.id+' '+c.name));
   parts.push(chk(o.order,on=>set(x=>{x.order=on;}),'in order'),sel([['any','any runner'],['all','every runner']],o.all?'all':'any',v=>set(x=>{x.all=v==='all';})));}
- if(o.kind==='deliver')parts.push(num(o.cases,1,L.CasesMax,v=>set(x=>{x.cases=v;})),h('span',{},' cases to '),sel([['finish','the finish']].concat(ids(j.checkpoints)),o.to,v=>set(x=>{x.to=v;})));
+ if(o.kind==='deliver')parts.push(num(o.cases,1,L.CasesMax,v=>set(x=>{x.cases=v;})),h('span',{},' cases to '),sel([['finish','the finish']].concat(ids(j.checkpoints)),o.to,v=>set(x=>{x.to=v;})),chk(!!o.all,on=>set(x=>{x.all=on;}),E.givenOf(j)?'everyone brings what they began with':'everyone brings so many'));
  if(o.kind==='talk')parts.push(sel(whoTalks(j),o.to,v=>set(x=>{x.to=v;})));
  if(o.kind==='escort')parts.push(sel(ids(E.escorts(j)),o.to,v=>set(x=>{x.to=v;})));
  if(o.kind==='bring')parts.push(sel(whoWalks(j),o.to,v=>set(x=>{x.to=v;})),h('span',{},' to '),sel((j.finish?[['finish','the finish']]:[]).concat(ids(j.checkpoints)),o.area,v=>set(x=>{x.area=v;})));
@@ -1109,7 +1111,8 @@ function jobPanel(j){
 function placesPanel(j){
  const p=[h('h4',{},'Start'),row('Where',place(j.start.at,v=>edit(x=>{x.start.at=v;}))),
   row('Radius (m)',num(j.start.radius,L.ZoneMin,L.ZoneMax,v=>edit(x=>{x.start.radius=v;}))),row('Cases to carry',num(j.start.cases,0,L.CasesMax,v=>edit(x=>{x.start.cases=v;}))),
-  row('Resins given',num(j.start.give.length?j.start.give[0].count:0,0,20,v=>edit(x=>{x.start.give=v?[{item:'resins',count:v}]:[];}))),
+  row('Everyone begins with',num(j.start.give.length?j.start.give[0].count:0,0,L.GiveEach,v=>edit(x=>{const g=x.start.give;x.start.give=v?[{item:g.length?g[0].item:'resins_small',count:v},...g.slice(1)]:g.slice(1);})),h('span',{},' of '),
+   sel(E.CARGO.map(k=>[k,k.replace(/_/g,' ')]),j.start.give.length?j.start.give[0].item:'resins_small',v=>edit(x=>{if(x.start.give.length)x.start.give[0].item=v;}))),
   chk(j.start.countdown,on=>edit(x=>{x.start.countdown=on;}),'start together with a countdown'),h('h4',{},'Finish')];
  if(j.finish)p.push(row('Where',place(j.finish.at,v=>edit(x=>{x.finish.at=v;}))),row('Radius (m)',num(j.finish.radius,L.ZoneMin,L.ZoneMax,v=>edit(x=>{x.finish.radius=v;}))),btn('Remove the finish',()=>done(draft.clearFinish())));
  else p.push(btn('Finish at the start',()=>edit(x=>{x.finish={at:x.start.at.slice(),radius:10};})),h('span',{class:'hint'},' or use the Finish tool'));
