@@ -90,6 +90,8 @@ void speeds(){
     CHECK(ba::interest(mod::bt_identity::Kind::Gazer,{0,0,0},observationOf(1,{30,0,0},4,0,true))>0);
     CHECK(ba::interest(mod::bt_identity::Kind::Gazer,{0,0,0},observationOf(1,{30,0,0},0,0,true))==0);
     CHECK(ba::interest(mod::bt_identity::Kind::Gazer,{0,0,0},observationOf(1,{10,0,0},0,ds::Crouch,true))==0&&ba::interest(mod::bt_identity::Kind::Gazer,{0,0,0},observationOf(1,{5,0,0},0,ds::Crouch,true))>0);
+    // Whoever holds his breath and stands is not there for it, two steps away even; his steps are heard all the same.
+    CHECK(ba::interest(mod::bt_identity::Kind::Gazer,{0,0,0},observationOf(1,{2,0,0},0,ds::Quiet,true))==0&&ba::interest(mod::bt_identity::Kind::Gazer,{0,0,0},observationOf(1,{2,0,0},1,ds::Quiet,true))>0);
 }
 void releasing(){
     std::vector<Look> ls{gazerAt(1,10,0),gazerAt(2,20,0)};

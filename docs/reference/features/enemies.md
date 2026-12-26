@@ -205,7 +205,7 @@ following and sleeping run live with two copies on one PC, a hunt or grab with t
 
 **What keeps this off by default (2026-12-22 audit; the default is unchanged).** Nothing game-free is wrong; what is missing is a live run: (1) a hunt and a
 grab with two Sams in one BT area (the puppet's actor update runs detection phase `+0x1a8`, whose effect on a puppet is unknown); (2) the hand-over with three
-players and release/wake when the owner leaves; (3) breath-hold and the scan are read as false, there is no validated reader; (4) `dskit smoke gazerhp` with and
+players and release/wake when the owner leaves; (3) the held breath, read since 2026-12-26 from the bit the game's own fact is made of, has not been watched in the game; (4) `dskit smoke gazerhp` with and
 without the option; (5) Order 15's BT-area catcher fight with `host_fights` and `join_fights` while it runs. The launcher test asserts the key is never written,
 so the launcher needs a checkbox as well once those pass. A gazer hunt starts through `HuntStart` `0x29b8d60` (pinned in `huntertar.cpp`; Stranded Together's `bt_sense` calls
 the same function when the guest is found).
@@ -227,8 +227,9 @@ notices runs it awake and native, every other game's copy has its AI asleep and 
   audible Sam wins; when none is audible the authority stays. A Sam that is down or caught is never chosen; a Sam a gazer holds keeps it
   (no hand-over in a grab) until the grab ends. The numbers are policy, not game constants.
 - **What a game knows of each Sam.** Speed (from his positions, 0 after a jump of 40 m, at most 30 m/s), crouching, riding in a vehicle,
-  caught and able (his presence flags and `able`). **Unknown:** holding the breath and scanning with the Odradek: no validated reader
-  exists in this build, both are read as false, so a Sam is never taken to be hiding by them (a crouched, still Sam is heard within 6 m).
+  caught and able (his presence flags and `able`), and holding his breath (the presence flag `Quiet`: bit 2 of `+0x168` of the game's own life
+  component, `game_offsets.md` "Blood, stamina and battery"). **Unknown:** whether a gazer notices a scan with the Odradek: no validated reader
+  exists in this build, it is read as false. A crouched, still Sam who breathes is heard within 6 m.
 - **The authority's copy** is awake and native. It says its place and heading as an animation sample without records (a gazer has no
   animation manager the mod copies) and its joints through the pose stream.
 - **Every other game's copy** has its AI asleep (`MsgSleepAIIndividual` on its DSAIIndividual, only when the chain validates:

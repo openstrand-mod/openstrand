@@ -674,7 +674,10 @@ local-Sam-only, duplicate-event or stale-binding mutant that must fail.
 
 ## Unresolved evidence
 
-[inf] Unknown: exact input-to-status-bit mappings for breath/posture; the Odradek-to-notice edge, if any; complete
+[rec] Known since 2026-12-26: that a porter holds his breath is bit 2 of the byte `+0x168` of his life component
+(`*(entity+0x54e0)`), which `0x2750490` puts into the game's fact `Fact_BreathHold`; static, see `mod/game_offsets.md`.
+
+[inf] Unknown: exact input-to-status-bit mappings for the block `B` and posture; the Odradek-to-notice edge, if any; complete
 movement/noise generation and filtering; every transitive player lookup per kind; full behaviour/attack enums;
 safe per-kind pause coverage; authoritative hand/tar node and native attachment layouts; catcher victim/attack-contact
 fields; resumable AI state at transfer; actual animator/backend layouts and counts for every variant; procedural

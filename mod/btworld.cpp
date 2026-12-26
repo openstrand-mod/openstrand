@@ -81,12 +81,15 @@ double Speeds::of(uint64_t player,uint64_t now) const {
 bt_authority::Observation observationOf(uint64_t player,const Vec3& at,double speed,uint16_t flags,bool able){
     bt_authority::Observation o;o.player=player;o.place=at;o.speed=std::isfinite(speed)?std::clamp(speed,0.0,double(SpeedMax)):0;
     o.crouched=(flags&ds::Crouch)!=0;o.inVehicle=(flags&ds::Vehicle)!=0;
+#ifndef MUTANT_BTWORLD_BREATH
+    o.breathHeld=(flags&ds::Quiet)!=0;
+#endif
 #ifndef MUTANT_BTWORLD_CAUGHT
     // The presence flag says he is being caught, not by which BT: he cannot be stalked meanwhile, and no gazer is pinned to
     // him (bt_authority.h's grab pin is for the BT that holds him; a gazer holds nobody, its hands do).
     if(flags&ds::Caught)able=false;
 #endif
-    o.able=able;   // breathHeld, odradekScanning: unknown here, false
+    o.able=able;   // odradekScanning: unknown here, false
     return o;
 }
 std::vector<enemies::Mule> asMules(const std::vector<Look>& looks){

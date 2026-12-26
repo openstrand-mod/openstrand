@@ -14,8 +14,8 @@
 // locator UUID; trapsteer.h isBtKey). It fits a STEER pose (52 bits) and an animation sample (enemyanim::KeyMax).
 //
 // What is known of a Sam, and what is not: speed (from his positions here: Speeds), crouching, riding and being caught (his presence
-// flags), able (authority.h). Holding the breath and scanning with the Odradek are UNKNOWN in this build (no validated reader): both are
-// read as false, so a Sam is never taken to be hiding by them, and bt_authority's reach for a still crouching Sam is 6 m.
+// flags), able (authority.h), and that he holds his breath (his presence flag Quiet: the game's own bit, vitals.h). Whether the Odradek's
+// scan is anything a gazer notices is UNKNOWN: it is read as false. bt_authority's reach for a still crouching Sam who breathes is 6 m.
 #include "bt_authority.h"
 #include "bt_identity.h"
 #include "bts.h"
@@ -62,7 +62,7 @@ private:
     struct S {Vec3 at{};uint64_t at_t=0,speedAt=0;double speed=0;};
     std::map<uint64_t,S> m_;
 };
-// The observation of one Sam for bt_authority: flags are core.h's presence flags (Crouch, Vehicle, Caught); breath and scanning unknown.
+// The observation of one Sam for bt_authority: flags are core.h's presence flags (Crouch, Vehicle, Caught, Quiet); scanning unknown.
 bt_authority::Observation observationOf(uint64_t player,const Vec3& at,double speed,uint16_t flags,bool able);
 // The members this game kept (worldmules::Kept: the id is 0 for a gazer) against the look: the same rule as the world MULEs'.
 std::vector<enemies::Mule> asMules(const std::vector<Look>&);

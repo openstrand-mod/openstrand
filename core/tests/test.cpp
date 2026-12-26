@@ -41,7 +41,8 @@ void vehicleTests(const Bytes& onFoot) {
     // The down and caught flags travel; bits beyond the known flags are cut locally and refused from the wire.
     {State f; f.flags=0xffff; check_msg(sanitise(f)&&f.flags==(FlagMask&~Vehicle)&&(f.flags&Down)&&(f.flags&Caught),"flags_sanitise");
      auto fb=onFoot; patch(fb,60,uint64_t(Down|Caught|Call),2); check_msg(parse(fb)==Error::None&&(q.state.flags&Down)&&(q.state.flags&Caught)&&(q.state.flags&Call),"flags_roundtrip");
-     patch(fb,60,uint64_t(4096),2); check_msg(parse(fb)==Error::Range,"flags_unknown_bit");}
+     patch(fb,60,uint64_t(Quiet),2); check_msg(parse(fb)==Error::None&&(q.state.flags&Quiet),"flags_roundtrip");
+     patch(fb,60,uint64_t(8192),2); check_msg(parse(fb)==Error::Range,"flags_unknown_bit");}
     s=State{}; s.vehicle=Motorbike; s.vehicleOffset={100,0,std::nan("")}; check_msg(sanitise(s)&&s.vehicle==0&&!(s.flags&Vehicle),"vehicle_sanitise");
     s=State{}; s.vehicle=Motorbike; s.vehicleOffset={100,0,0}; s.vehicleAngles={7,0,0}; check_msg(sanitise(s)&&s.vehicle==Motorbike&&(s.flags&Vehicle)&&s.vehicleOffset[0]==VehicleOffsetMax&&std::abs(s.vehicleAngles[0]-(7-2*3.141592653589793))<1e-9,"vehicle_sanitise");
 }

@@ -3,7 +3,8 @@
 // him. Read-only, from the porter entity (game_offsets.md, "Death, BTs and voidouts for the partner"): the entity's
 // dead bit (bit 7 of the qword at +0x88) and the animation controls Is_Dead (0x0c), Is_Drag (0x12) and
 // Int_Is_GazerCatch (0x25), each one byte at entity +0x4dc8 + 12 * control, read with the game's own predicate.
-// Is_Crouch (0x15) is read too, only to check the reader against something a test can cause. An unreadable porter is
+// Is_Crouch (0x15) is read too, only to check the reader against something a test can cause. That he holds his breath is a
+// bit of his life component (entity +0x54e0, gamelayout.h DSPlayerLifeComponent): BTs do not hear him then. An unreadable porter is
 // unknown, never dead (the game's own IsDead export answers "dead" for no entity).
 #include "discovery.h"
 #include "../core/core.h"
@@ -12,14 +13,15 @@
 namespace mod::vitals {
 constexpr uint64_t DeadWord=0x88,Controls=0x4dc8,ControlStride=12;
 constexpr unsigned IsDead=0x0c,IsDrag=0x12,IsCrouch=0x15,GazerCatch=0x25;
-struct State { bool known=false,dead=false,caught=false,crouch=false;
-    bool operator==(const State& o) const {return known==o.known&&dead==o.dead&&caught==o.caught&&crouch==o.crouch;} };
+struct State { bool known=false,dead=false,caught=false,crouch=false,quiet=false;   // quiet: he holds his breath
+    bool operator==(const State& o) const {return known==o.known&&dead==o.dead&&caught==o.caught&&crouch==o.crouch&&quiet==o.quiet;} };
 // The game's predicate for a control byte (0x2717c40).
 bool control(uint8_t b);
 State read(const discovery::Sampler&,uint64_t porterEntity);
 // The presence flags for a state that has lasted: Down and Caught are raised after HoldMs of the state (one odd frame
 // is not a death) and dropped after ClearMs without it; nothing is raised from an unknown state, and what was raised
-// stays through unknown ticks (a reload decides by what is read after it).
+// stays through unknown ticks (a reload decides by what is read after it). Quiet follows his breath at once, both ways: a BT
+// that is two steps away does not wait, and whoever is down or caught holds nothing.
 // A call-out (the game's shout key): while it lasts the porter's upper-body layer shows Basic_Upper_Type 10 with
 // Basic_Upper_Force_Type 4 (live 2026-11-12: the key held; Sam speaks a line). `calling` takes the two values as read
 // from his animation manager; anything else, or an unreadable value, is not a call.

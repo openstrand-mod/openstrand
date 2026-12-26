@@ -348,14 +348,14 @@ namespace mod_runtime {
                 // In Photo Mode this porter is still standing in the world (do not mark PrivateRoom).
                 const bool eventNow=gameEvent?gameEvent():inEvent;
                 if(anchor.entity&&twin&&(doubleBusy(anchor.entity)||(eventNow&&!photoModeNow)))cache.local.flags|=ds::PrivateRoom;
-                // Down or caught by BTs (vitals.h), read ten times a second; it goes out in this porter's presence.
+                // Down, caught by BTs or holding his breath (vitals.h), read ten times a second; it goes out in this porter's presence.
                 if(now>=vitalsAt){
                     vitalsAt=now+100;auto v=mod::vitals::read(*sampler,anchor.entity);
 #ifdef MOD_FAKE_NETWORK
                     if(fakeVitalsSet)v=fakeVitals;   // mod_test_set_vitals: the fake porter's state
 #endif
                     vitalsFlags=vitalsReport.flags(now,v);
-                    if(!(v==vitalsSeen)){vitalsSeen=v;note(("VITALS known="+std::to_string(v.known)+" dead="+std::to_string(v.dead)+" caught="+std::to_string(v.caught)+" crouch="+std::to_string(v.crouch)+"\n").c_str());}}
+                    if(!(v==vitalsSeen)){vitalsSeen=v;note(("VITALS known="+std::to_string(v.known)+" dead="+std::to_string(v.dead)+" caught="+std::to_string(v.caught)+" crouch="+std::to_string(v.crouch)+" quiet="+std::to_string(v.quiet)+"\n").c_str());}}
                 cache.local.flags|=vitalsFlags;
                 // A call-out (the shout key), from the upper-body layer's two values.
                 {bool callingNow=mod::vitals::calling(mod::puppet::readFloatVariable(*sampler,anchor.entity,animatorVtable,"Basic_Upper_Type",callTypeVar),

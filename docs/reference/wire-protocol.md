@@ -79,7 +79,7 @@ values (including health and stamina `255`). Receivers do not require ignored fi
 | 40 | 8 | Nonzero sender connection nonce |
 | 48 | 8 | Recipient nonce echo: `0` on `HELLO`, exact recipient nonce otherwise |
 | 56 | 4 | `PRESENCE` sequence, modulo 2^32; first value arbitrary, subsequent delta `1..2^31-1` |
-| 60 | 2 | State flags, bits `0..6` only (see below) |
+| 60 | 2 | State flags, bits `0..12` only (see below) |
 | 62 | 1 | Adapter action ID `0..31` (not a game memory ID) |
 | 63 | 1 | Normalised animation phase, `0..255` mapping `0..1` inclusive |
 | 64 | 8 | Sender monotonic timestamp in milliseconds, `0..2^53` |
@@ -127,7 +127,8 @@ The checksum covers the whole datagram, payload included.
 - **Health and stamina:** bounded bytes (`0..255`); mapping from game maxima is adapter work.
 - **State flags:** bit 0 sprinting, bit 1 crouching, bit 2 carrying cargo, bit 3 in vehicle, bit 4 in private room, bit
   5 explicit teleport, bit 6 `ProgressMismatch` (see [Story-progress handshake
-  extension](#story-progress-handshake-extension)). Higher bits are invalid.
+  extension](#story-progress-handshake-extension)), bit 7 down, bit 8 caught by BTs, bit 9 calling out, bit 10 riding along
+  on somebody's truck, bit 11 sitting down to rest, bit 12 holding the breath (what a BT does not hear). Higher bits are invalid.
 - **Teleport and motion bounds:** the teleport flag authorises a position discontinuity. The first teleport is accepted,
   then at most one every 5 s by receiver time. An ordinary position delta cannot exceed
   `100 m/s * min(sender elapsed, 2 s) + 0.5 m`. The initial sample establishes a baseline. Teleport flags must mark

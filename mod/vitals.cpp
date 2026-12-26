@@ -1,4 +1,5 @@
 #include "vitals.h"
+#include "gamelayout.h"
 namespace mod::vitals {
 bool control(uint8_t b){
     if(b&2)return true;
@@ -21,6 +22,9 @@ State read(const discovery::Sampler& s,uint64_t entity){
 #endif
     }
     out.known=true;out.dead=((word>>7)&1)||control(dead);out.caught=control(drag)||control(gazer);out.crouch=control(crouch);
+    namespace life=game::DSPlayerLifeComponent;uint64_t at=0,type=0;uint8_t breath=0;
+    if(s.read(entity+game::DSPlayerEntity::LifeComponent,&at,8)&&at&&s.read(at,&type,8)&&type==s.base+life::Vtable&&s.read(at+life::Breath,&breath,1))
+        out.quiet=(breath&life::BreathHeld)!=0;
     return out;
 }
 bool Reporter::Edge::step(uint64_t now,bool value){
@@ -38,6 +42,11 @@ uint16_t Reporter::flags(uint64_t now,const State& st){
     if(st.known){down_.step(now,st.dead);caught_.step(now,st.caught&&!st.dead);}
     if(down_.raised)f|=ds::Down;
     if(caught_.raised)f|=ds::Caught;
+#ifndef MUTANT_VITALS_QUIET_DOWN
+    if(st.known&&st.quiet&&!st.dead&&!st.caught)f|=ds::Quiet;
+#else
+    if(st.known&&st.quiet)f|=ds::Quiet;
+#endif
     return f;
 }
 }

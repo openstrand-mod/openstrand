@@ -71,9 +71,11 @@ constexpr uint64_t Vtable=0x3d6f488,Controls=0x5370,State=0x54a0;
 // that runs +0x108, the part asked for next +0x10a).
 namespace DSPlayerState { constexpr uint64_t Vtable=0x3d82348,Owner=0x30,Params=0x428,Slots=0x820,SlotRunning=0x8,SlotOwner=0x50,RestPart=0x108,RestAsk=0x10a;constexpr unsigned WalkingSlot=36,RestSlot=22; }
 namespace DSPlayerParamComponent { constexpr uint64_t Vtable=0x3d7cb10; }
-// DSPlayerLifeComponent (+0x54e0): blood +0xc0 of +0xc4, stamina +0x110 of +0x104 (ceiling +0x108).
+// DSPlayerLifeComponent (+0x54e0): blood +0xc0 of +0xc4, stamina +0x110 of +0x104 (ceiling +0x108), the air in his lungs +0x140 of +0x144;
+// the byte +0x168: bit 2 he holds his breath (what the game's own fact BreathHold is set to), bit 4 his lungs are empty.
 namespace DSPlayerLifeComponent {
-constexpr uint64_t Vtable=0x3d7cbb0,Blood=0xc0,BloodMax=0xc4,StaminaMax=0x104,StaminaCeiling=0x108,Stamina=0x110;
+constexpr uint64_t Vtable=0x3d7cbb0,Blood=0xc0,BloodMax=0xc4,StaminaMax=0x104,StaminaCeiling=0x108,Stamina=0x110,Lungs=0x140,LungsMax=0x144,Breath=0x168;
+constexpr uint8_t BreathHeld=4,LungsEmpty=0x10;
 }
 // DSPlayerInventoryComponent (+0x54c8): back pointer to the entity +0x60; boots +0x4d80/+0x4d88; battery +0x4810 of
 // +0x4814 (+0x47f8 cleared); scan state +0x4850, scan count +0x4874.

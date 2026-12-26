@@ -8389,6 +8389,12 @@ With `E` the porter's entity (`player + 0x70`):
 | blood | `S+0xc0`, `S = *(E+0x54e0)` | `S+0xc4` | written from outside: `B+0x28` below followed it at once; the full recovery sets it through `0x27400f0` |
 | stamina | `S+0x110` | `S+0x104` (ceiling `S+0x108`) | the same; falls with a sprint and creeps back at rest |
 | battery | float `D+0x4810`, `D = *(E+0x54c8)` | `D+0x4814` | 1000 of 1000 in Episode 1; written lower it recharges slowly |
+| air in his lungs | `S+0x140` | `S+0x144` | static, 2026-12-26: the update of `S`, `0x2750490`, lowers it while the breath is held and fills it again after |
+
+**That he holds his breath (static, 2026-12-26; not read live yet):** bit 2 of the byte `S+0x168`. `0x2750490` sets it while the button is down and there is air
+left, clears it otherwise, and puts it, each time it runs, into the fact its resource calls `Fact_BreathHold` (`DSPlayerEntityResource +0x6f0`: `0x2751909` reads the
+byte, shifts it by two, and hands the bit to the fact at `0x27519be`). Bit 4 is set when the lungs ran empty and keeps bit 2 clear until they have filled. The mod reads
+bit 2 (`mod/vitals.h`) and tells the others with the presence flag `Quiet`.
 
 `DSPlayerSystem_sExportedRecoverBattery` is `0x26e6f30` (-> `0x27e1010`: `D+0x4810 = D+0x4814`, `D+0x47f8 = 0`).
 `DSPlayerSystem_sExportedRecoverFull` is `0x26e6f50` (-> `0x2738940`, all of the above). The registrar loads the function
