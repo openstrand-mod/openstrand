@@ -210,7 +210,7 @@ the mod keeps (`bossapi.h`, `catcherfar`); every boss of one kind shares that te
 | | whale | Partly: OverridePosition at its point, its mover clamp and every entity clamp at its radius (10 m by default); live 2026-11-25: with the mover clamp alone held whales left their points in their attack, with the mover clamped to 80 m they stayed within it, and with the entity clamps each stood within 10 m | W2, W3: which writer moves it in the attack; L |
 | | octopus | Now (live 2026-11-25): entity and catcher actor placed at the point, both clamped, put back each tick; within 10 m | Q1 |
 | | quad | Now (live 2026-11-25): the same, its third entity writer (`0x22e97f0`) clamped too; its territory kept at 400 m while held (its fight ended when the porter left its 140 m) | Q1 |
-| | ghost | Built, not run live: held like the octopus and the quad (body and catcher actor clamped, put back) | live check |
+| | ghost | Live 2026-12-26 for as long as its encounter lasts: held like the octopus and the quad (body and catcher actor clamped, put back), 10 m from its point after 15 s and after 30 s; then its grab had dragged Sam 240 m away and let him go, which ends the encounter | a full minute |
 | `hold` radius | octopus, quad, whale, ghost | Now: `move.radius` in `spawn`, the job and Strandbox (default 10 m; with hold only); the lab's `bossplace ... hold R` / `radius M` | S |
 | `roam` | all | Now (in its territory) | S |
 | `toward` | titan | Now: `path=toward` lays its route through the porter's place at the call | T1; S |

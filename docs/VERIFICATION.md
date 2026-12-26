@@ -359,6 +359,8 @@ Design: [jobs.md](reference/features/jobs.md#hostile-mode).
   `track-only`, with their places. On the way there it refused two that were right, a winner's with more points than it thought possible and one with a penalty; both are mended (`mod/jobs_test.cpp` hands every run it plays to the server's referee since).
 - <a id="f6-off-the-ground"></a>**Live 2026-12-26, F6 on a trike and in a match** (the same smoke, part `trikes`, two copies with a player's settings): in the middle of a race with somebody else F6 showed that race, with **Leave** on its only card, and the view stayed with him.
   Alone in it and on a trike, a line said to get off and the older menu stayed away; the game's own key took him down, and a moment later the view left him by itself, beside the trike. Unit tests: the wait and its end (`flyedit_test.cpp`, one mutant).
+- **Live 2026-12-26, one copy, the end of a job at full jets:** a truck at 105 km/h with its flames out behind it, the job left in that moment and a card on the screen: no flame stood in the picture any more. Unit test with a mutant (`arena_test.cpp`).
+- **Live 2026-12-26, one copy, the vehicles of a draft:** in the building view a truck and a trike stood on the flat ground and a second trike leaned with a hillside. Played from the view, the truck dropped on its wheels; after F6 the draft's own stood there again.
 - **Without the game, same day:** four simulated players in a team match through the real relay; 100 simulated players in one spot used 5 % of a core,
   27 MB and 16 Mbit/s on the server, 200 spread out 3 %.
 - **Not checked:** more than two real players, Epic and Xbox copies, HDR, a boss match won with a weapon.
