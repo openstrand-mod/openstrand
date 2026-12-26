@@ -848,10 +848,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-SHARE-013** The board is searched and filtered (near me, mode, length, tier, tags). Live-proven (value 2,
   size M) | docs/reference/features/job-finder.md; live 2026-12-22, two copies: search and shelves; not by distance |
   Depends on: SB-SHARE-008 | Accept: Near me lists jobs by start distance. | Matrix: no row yet
-- [ ] **SB-SHARE-014** Players rate, comment on and report community jobs.
-  Built not live (value 1, size M) | docs/reference/features/job-finder.md: like a job when it is over, report it with
-  **Del** (2026-12-24); no comments | Depends on: SB-SHARE-008 | Accept: A report reaches the owner's view. | Matrix:
-  no
+- [x] **SB-SHARE-014** Players rate, comment on and report community jobs.
+  Live-proven (value 1, size M) | docs/VERIFICATION.md#main-server-report (live 2026-12-26: a job reported from the
+  finder, the server's owner reads it; liked live 2026-12-26, part find); there are no comments | Depends on:
+  SB-SHARE-008 | Accept: A report reaches the owner's view. | Matrix: no
 - [x] **SB-SHARE-015** The author sees a job's versions and opens an older one.
   Live-proven (value 1, size S) | live 2026-12-24 (`dskit smoke jobmatch`, part `change`): **Version 1 again** under
   **P** brought version 1 back, and what was open was kept beside it | Depends on: SB-SHARE-006 | Accept: Opening
@@ -1049,9 +1049,9 @@ SB-PLACE-003 one that waits for its feature.
 | Triggers and logic | 18 | 0 | 0 | 0 | 1 | 19 |
 | Testing a job | 11 | 0 | 0 | 0 | 0 | 11 |
 | Convoy, race, hostile mode and co-op | 12 | 0 | 2 | 2 | 0 | 16 |
-| Save, share and publish | 12 | 3 | 1 | 1 | 0 | 17 |
+| Save, share and publish | 13 | 2 | 1 | 1 | 0 | 17 |
 | Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
 | Limits and safety | 10 | 2 | 0 | 0 | 0 | 12 |
-| **All** | **184** | **14** | **9** | **5** | **24** | **236** |
+| **All** | **185** | **13** | **9** | **5** | **24** | **236** |
 
-By value: value 3: 87 of 94 Live-proven; value 2: 85 of 100 Live-proven; value 1: 12 of 42 Live-proven.
+By value: value 3: 87 of 94 Live-proven; value 2: 85 of 100 Live-proven; value 1: 13 of 42 Live-proven.

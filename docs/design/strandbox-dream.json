@@ -148,8 +148,8 @@
   }
  ],
  "summary": {
-  "Live-proven": 184,
-  "Built not live": 14,
+  "Live-proven": 185,
+  "Built not live": 13,
   "Designed": 9,
   "Not started": 5,
   "Needs research": 24
@@ -5810,8 +5810,8 @@
    "id": "SB-SHARE-014",
    "area": "Save, share and publish",
    "behaviour": "Players rate, comment on and report community jobs.",
-   "status": "Built not live",
-   "evidence": "docs/reference/features/job-finder.md: like a job when it is over, report it with **Del** (2026-12-24); no comments",
+   "status": "Live-proven",
+   "evidence": "docs/VERIFICATION.md#main-server-report (live 2026-12-26: a job reported from the finder, the server's owner reads it; liked live 2026-12-26, part find); there are no comments",
    "value": 1,
    "size": "M",
    "deps": [
