@@ -122,9 +122,9 @@ Whoever has no co-op story yet starts with the ready-made one unless they choose
 
 | Kept by the server | Kept in the save you play with |
 |---|---|
-| Your points and best runs, the jobs you published, what you built for others | Where you are, your gear and cargo, your progress in the story |
+| Your porter level, side and crew, your points and best runs, the jobs you published, your home and what else you built for others | Where you are, your gear and cargo, your progress in the story |
 
-Your ordinary save is never changed, and what you do online never goes back into it.
+Your ordinary save is never changed, and what you do online never goes back into it. What there is to do there: [The world online](online-world.md).
 
 **What are you here for?** decides how the game receives you; you can change it before every start:
 

@@ -1,6 +1,6 @@
 # OpenStrand NEXT (alpha)
 
-Release notes for OpenStrand NEXT: a ready-made save for playing online, a level that stays, world events, BTs that hunt all of you, a load of your own to carry, and jobs that nobody disturbs. For players and
+Release notes for OpenStrand NEXT: an online world to come back to, with a ready-made save, a level that stays, sides, crews, homes and world events; BTs that hunt all of you; one rope for everybody; and jobs that nobody disturbs. For players and
 testers. Install, join and reporting instructions are in
 [Testing OpenStrand](https://github.com/openstrand-mod/openstrand/blob/main/docs/players/testers.md); the full list of changes is in the
 [changelog](https://github.com/openstrand-mod/openstrand/blob/main/CHANGELOG.md).
@@ -27,8 +27,13 @@ keys are kept. Everyone in a group needs this version, and a server of your own 
 - **Your porter level** stays for good, whatever save you play: points for jobs, matches, deliveries, building, walking and likes, with titles and medals. It stands behind your name.
 - **World events.** Sign up under **F11**; when it is time you are taken there and it begins. The more of you, the more enemies, and the tougher the bosses.
 - **A home that stays.** Build it in the Strandbox and take **Let it stay here**: it stands on the server for everybody, also while you are away. **F11**, **Homes**, takes you to anybody's.
-- **You are not alone out there.** People walk on paths that players took. Stop one, and they tell you what goes on.
+- **You are not alone out there.** People walk on paths that players took. Stop one, and they tell you what goes on, or give you something to take along for them.
+- **A side to play for.** Bridges, the MULEs or The Drowned: your rank stands behind your name, and together you hold the land round cities and preppers.
+- **Crews.** A name of your own, a mark before all your names, and points that all of you bring in.
+- **Quest lines.** Some jobs open only after another one; the play key offers you the next.
 - **A place to meet.** Servers can have a hub, with people who show you what there is to play and boards with the news.
+
+[The world online](https://github.com/openstrand-mod/openstrand/blob/main/docs/players/online-world.md) says where to begin.
 
 ## New: BTs for all of you
 
@@ -41,6 +46,8 @@ Both come with **MULEs and BTs react to every Sam** in the launcher, which is on
 ## New for your own jobs
 
 - **Everyone begins with.** Up to 20 crates of a kind on every back as the job starts, for each to bring: a race with the same load for all, or a convoy in which nobody may lose theirs. Ready job: **Delivery race**.
+- **Tied together.** Everyone is on one rope: whoever falls hangs from the others. Ready job: **On one rope**. And **Shared pain**: when one is hurt, all of you are.
+- **Guards look where you turn them.** Whoever holds a post has **Facing** in their settings.
 - **Undisturbed.** The MULEs and others who live out there take no notice of whoever plays, and their scan poles give nobody away, so a race may lead straight through a camp. The enemies you place notice everybody as before, and so do BTs.
 
 ## Better
@@ -48,6 +55,7 @@ Both come with **MULEs and BTs react to every Sam** in the launcher, which is on
 - A crate of a job is there as soon as any of you is near it, however far from whoever started the job.
 - Two of you with the same crate bring one, not two. One counts too when you set it down in the zone, or drive it there on a truck or a floating carrier.
 - The finder shows somebody who builds and waits for others before the job of the day.
+- The settings on the Strandbox pages show what they are set to. Before, they changed without a word.
 - A checkpoint nobody named is called **Checkpoint 1** while you play, as it is while you build.
 
 The rest is in the [changelog](https://github.com/openstrand-mod/openstrand/blob/main/CHANGELOG.md).

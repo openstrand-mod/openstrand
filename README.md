@@ -31,7 +31,7 @@ copy of the same version; or, experimental, the Xbox app's PC Game Pass copy, 1.
 <p align="center"><img alt="The launcher: Play online, Host a game, Join a friend, Play solo, The normal game" src="docs/assets/launcher.png" width="720"></p>
 
 - **Play online.** One button joins the main server, no invite needed. **F11** finds matches, deliveries and fights with
-  whoever is there.
+  whoever is there. Begin with the whole map open, or with your own save. Your level, side, crew and home stay on the server: [the world online](docs/players/online-world.md).
 - **Play the story with friends.** One of you hosts from the launcher and sends an invite. Everyone plays the same story:
   its orders, cargo, bosses and cutscenes are shared.
 - **Build your own jobs.** Press **F6**, fly over the world and place anything: ruins, camps, enemies, bosses, weapons, vehicles,

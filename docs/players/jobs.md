@@ -34,7 +34,7 @@ starts the game's own content for story jobs.
 
 ## The easy way
 
-Choose **Play online** in the launcher and press **F11** in the game: [Something to play](../reference/features/job-finder.md). Everything is on by itself there.
+Choose **Play online** in the launcher and press **F11** in the game: [Something to play](../reference/features/job-finder.md). [The world online](online-world.md) says what there is to do there besides. Everything is on by itself there.
 The rest of this page is for other servers and for the details.
 
 What you see on the way:

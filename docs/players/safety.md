@@ -28,7 +28,8 @@ trusting us as you trust any mod. Here is what you can check.
 ## What it sends, and to whom
 
 - **To the server you play on:** your nickname, where your character is and what it does, what you build and carry, and,
-  as with any online game, your IP address. That server is the project's main server (**Play online**), a friend's PC,
+  as with any online game, your IP address. Where you go a few hundred metres on foot, the points of that way are kept without your
+  name, for [people](../reference/features/passers.md) to walk there; **People on the way** in the launcher turns that off. That server is the project's main server (**Play online**), a friend's PC,
   or your own. Servers do not show your IP address or Steam name to other players.
 - **Of your Steam account:** the main server gets nothing. A friend's server (**Host a game**, **Join a friend**) knows players of the
   Steam version by their Steam id, the number that also finds your Steam profile: it keeps your place and what you built under it, the games of
