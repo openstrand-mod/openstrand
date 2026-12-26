@@ -191,7 +191,7 @@ bool Finder::acts(const Run& run,uint64_t now) const {
     return run.is!=Is::Running&&came_!=Came::Deliver&&((event_&&eventNear(now)&&!event_->me)||newest(now).first);}
 Act Finder::list(const Run& run,uint64_t now){
     Act a;if(!firstAt_)firstAt_=now;if(shown_)return a;
-    open(now);a.refresh=true;{const auto v=items(run,now);if(std::all_of(v.begin(),v.end(),[&](const Item& i){return i.is==Item::Is::Pick||(i.is==Item::Is::Job&&(!i.want||came_==Came::Deliver));}))shelf_=came_==Came::Deliver?Deliveries:came_==Came::People?People:All;}   // nobody asks: everything, the job of the day first
+    open(now);a.refresh=true;{const auto v=items(run,now);if(std::all_of(v.begin(),v.end(),[&](const Item& i){return i.is==Item::Is::Pick||(i.is==Item::Is::Job&&(!i.want||came_==Came::Deliver));}))shelf_=came_==Came::Deliver?Deliveries:came_==Came::People&&(!here_.empty()||jobs_.empty())?People:All;}   // nobody asks: everything, the job of the day first
     return a;}
 Act Finder::press(const Run& run,uint64_t now){
     using Is=Run::Is;Act a;

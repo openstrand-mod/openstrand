@@ -147,7 +147,9 @@ int main(){
      g.asking({{9,"Bea","race",9,1,false}},n);auto h=g.hint(o,n);CHECK(h.ask&&h.text=="Bea is building Ridge and wants to try it");CHECK(g.press(o,n).line=="fetch tryaaaaaaaa1 race"&&g.takeGoWhenLoaded());}
     // What he came for: the shelf it opens on when nobody asks, whether he is asked along, and what he is told first.
     {for(const auto& [w,c,shelf]:{std::tuple{"",Came::Matches,size_t(5)},{"matches",Came::Matches,size_t(5)},{"deliver",Came::Deliver,size_t(3)},{"people",Came::People,size_t(1)},{"build",Came::Build,size_t(5)}}){
-      Finder g(7,"F11");Run o;const uint64_t n=1000000;CHECK(cameFor(w)==c);g.came(c);g.builder("F6");g.jobs({job("aaaaaaaaaaa1","Hill","0000000500000000",{"race"},true,"message",0)});
+      Finder g(7,"F11");Run o;const uint64_t n=1000000;CHECK(cameFor(w)==c);g.came(c);
+      if(c==Came::People){Finder alone(7,"F11");alone.came(c);alone.jobs({job("aaaaaaaaaaa1","Hill","0000000500000000",{"race"},true,"message",0)});alone.press(o,n);CHECK(alone.catalogue(o,2,n).shelf==5);g.here({{9,"Bea",40,""}});}   // nobody to meet yet: what there is to play, not an empty page
+      g.builder("F6");g.jobs({job("aaaaaaaaaaa1","Hill","0000000500000000",{"race"},true,"message",0)});
       g.hello(n);CHECK(g.hint(o,n).key==(c==Came::Build?"F6":"F11")&&g.hint(o,n+HelloMs).key==(c==Came::Build?"F11":"F6")&&!g.hint(o,n+2*HelloMs).on);
       g.press(o,n);CHECK(g.catalogue(o,2,n).shelf==shelf);g.close();
       mod::jobclient::Asking u;u.player=9;u.name="Bea";u.mode="race";u.digest=5;u.ago=1;g.asking({u},n);const bool peace=c==Came::Deliver;
