@@ -3,6 +3,21 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
+## Unreleased (after v0.10.0, alpha)
+
+Everyone in a group needs this version, and a server of your own has to be updated too.
+
+### New: a load of your own
+
+- **Everyone begins with** crates, in the rules of a job: up to 20 of a kind on every back as it starts, for each to bring. That makes a race with the same load for all, or a convoy in which nobody may lose theirs. What does not fit on a back lies beside it, a crate that breaks lies at the start again, and all of them are gone with the job.
+- New ready job: **Delivery race**.
+
+### Fixed
+
+- A crate of a job more than 300 m from whoever had started it was there only once they came nearer. Now it is there as soon as any of you is near it, and once for all of you.
+- Of a job's crates each counts once, whoever brings it: two of you with the same crate bring one, and one counts too when you set it down in the zone or drive it there on a truck or a floating carrier.
+- The finder shows somebody who builds and waits for others before the job of the day.
+
 ## Unreleased (v0.10.0, alpha)
 
 Everyone in a group needs this version, and a server of your own has to be updated too.
