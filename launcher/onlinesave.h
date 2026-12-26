@@ -24,6 +24,7 @@ bool isReady(const playthroughs::Store&);             // the active one is made 
 // Carried out: a playthrough of `file` (a checkpoint signed for any account) for this account, active and borrowed. Nothing is left behind when it fails.
 void make(playthroughs::Store&,const saves::Account&,const std::string& file);
 void borrow(playthroughs::Store&,const std::string& id);
+bool lacks(const playthroughs::Store&,const std::string& id,const saves::Account&);   // it has no save for this account: made while another one was signed in. Then takeHostSave of the file first
 bool giveBack(playthroughs::Store&);                  // true: another playthrough is active now
 
 // What somebody comes for ("What are you here for?"): launcher.ini play_as, the game's play_as (../mod/finder.h Came).

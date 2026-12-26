@@ -718,8 +718,12 @@ static void worldEvents(){
     const auto events=[&]{return read(c).get("porters").get("me").get("deeds").get("events").integer();};
     for(int i=0;i<2;++i){auto run=s.start(one,c,"coop",50+i);s.now+=way.last;const auto r=s.end(run,c,way.text,way.ms);if(r.status!=200)std::fprintf(stderr,"jobs oracle: event %d %s\n",r.status,r.body.c_str());CHECK(r.status==200&&events()==1);s.now=start*1000+30000;}
     s.now=(start+2300)*1000;c=s.token("cid");auto run=s.start(one,c,"coop",60);s.now+=way.last;CHECK(s.end(run,c,way.text,way.ms).status==200&&events()==1);
-    // Each in turn, and one taken back makes room for another.
-    const auto two=s.publish(grows("Tide"),c);std::set<std::string> seen;for(int i=4;i<=5;++i)seen.insert(s.jobs.worldEvent(p,0,start+1200*i-60).get("name").string());CHECK(seen.size()==2);
+    // Each in turn, and one taken back makes room for another. Only a run of the one that was due counts.
+    const auto two=s.publish(grows("Tide"),c);
+    {   const int64_t next=start+2400;s.now=next*1000-20000;c=s.token("cid");const bool first=s.jobs.worldEvent(p,0,s.now/1000).get("id").string()==one.get("id").string();
+        const auto go=[&](const Value& pub,int64_t team){const auto w=track(s.fetch(pub));auto r=s.start(pub,c,"coop",team);s.now+=w.last;CHECK(s.end(r,c,w.text,w.ms).status==200);return events();};
+        const auto was=events();CHECK(go(first?two:one,61)==was);s.now=next*1000+60000;CHECK(go(first?one:two,62)==was+1);}
+    std::set<std::string> seen;for(int i=4;i<=5;++i)seen.insert(s.jobs.worldEvent(p,0,start+1200*i-60).get("name").string());CHECK(seen.size()==2);
     const auto before=s.jobs.worldEvent(p,0,s.now/1000).get("id").string();CHECK(s.call("POST","job-remove",object({{"id",Value(before)}}),c).status==200);CHECK(s.jobs.worldEvent(p,0,s.now/1000).get("id").string()==(before==one.get("id").string()?two:one).get("id").string());
     a=s.token("ann");s.policy("job_events=0");CHECK(read(a).get("event").isNull());
 }
@@ -743,6 +747,11 @@ static void sides(){
     // For one side only: its maker and that side may, others are told why; alone it is refused, with others it is not.
     d=document(360);d.set("name","For the tar");d.set("format",int64_t(8));d.set("faction","drowned");s.now+=60000;const auto tar=s.publish(d,a);CHECK(row(tar,b).get("locked").string()=="faction"&&row(tar,b).get("faction").string()=="drowned"&&!row(tar,a).has("locked")&&!row(tar,"").has("locked"));
     const auto begin=[&](const Value& pub,const std::string& tok){auto v=pub;v.set("mode","race");v.set("team",0);return s.call("POST","job-run-start",v,tok).status;};CHECK(begin(tar,b)==403&&begin(tar,a)==200);
+    // Taken along to it by somebody it is open to: it counts for him when they finish it too. A team of his own opens nothing.
+    {   const auto led=[&](int64_t team,bool both){const auto way=track(s.fetch(tar));s.now+=JobStartEveryMs;auto rb=s.start(tar,b,"race",team);Value ra;if(both)ra=s.start(tar,a,"race",team);s.now+=way.last;
+            CHECK(s.end(rb,b,way.text,way.ms).status==200);const auto alone=me(b).get("standing").integer();if(both)CHECK(s.end(ra,a,way.text,way.ms).status==200);return std::make_pair(alone,me(b).get("standing").integer());};
+        const auto was=me(b).get("standing").integer();const auto own=led(70,false);CHECK(own.first==was&&own.second==was);
+        const auto with=led(71,true);CHECK(with.first==was&&with.second==was+factions::Job);}
     // After another: open once that one is done, whenever that was; one that is gone holds nobody up.
     d=document(380);d.set("name","Next");d.set("format",int64_t(8));d.set("after",third.get("id").string());s.now+=60000;const auto next=s.publish(d,a);auto c=s.token("cid");
     CHECK(row(next,c).get("locked").string()=="after"&&row(next,c).get("after_name").string()=="Third"&&!row(next,b).has("locked")&&begin(next,c)==403&&begin(next,b)==200);
@@ -804,7 +813,7 @@ static void crews(){
     auto v=json::parse(R"({"next":1,"all":[{"id":3,"name":"One","mark":"ONE","leader":"x","members":[{"account":"ann","name":"Ann","since":5,"id":"11"}]},{"id":3,"name":"Two","mark":"TWO","members":[{"account":"bob","name":"Bob"}]},{"id":4,"name":"Three","mark":"THR","members":[]}]})");
     world::Crews k;CHECK(k.load(v)==2&&k.all().size()==1&&k.of("ann")->leader=="ann"&&k.make("bob",12,"Bob","Four Five",9).empty()&&k.of("bob")->id==4&&k.of("bob")->mark=="FF");
     {world::Crews c;const auto mark=[&](const char* who,const char* name){return c.make(who,1,who,name,9).empty()?c.of(who)->mark:std::string("none");};   // no word of its own by chance
-     CHECK(mark("a","Nightowls")=="NGH"&&mark("b","Kind King Kong")=="KND"&&mark("c","Silent Storm")=="SLN"&&mark("d","Aeio")=="AEI"&&mark("e","\xe3\x82\xa2\xe3\x82\xa4\xe3\x82\xa6\xe3\x82\xa8")=="\xe3\x82\xa2\xe3\x82\xa4\xe3\x82\xa6");}
+     CHECK(mark("a","Nightowls")=="NGH"&&mark("b","Kind King Kong")=="KND"&&mark("c","Silent Storm")=="SLN"&&mark("d","Aeio")=="AEI"&&mark("f","Assassins")=="A"&&mark("e","\xe3\x82\xa2\xe3\x82\xa4\xe3\x82\xa6\xe3\x82\xa8")=="\xe3\x82\xa2\xe3\x82\xa4\xe3\x82\xa6");}
 }
 int main(){
     worldEvents();serverEvents();underWay();

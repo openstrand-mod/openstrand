@@ -238,7 +238,7 @@ Act Finder::key(Key k,const Run& run,uint64_t now){
                 else if(c=="no thanks"){a.crew=crewCall("no",it.crew);crewSaid_="They are told nothing.";card_=0;}
                 else if(c=="send away"){a.crew=crewCall("out",0,it.player);crewSaid_=it.name+" is not in your crew any more.";}
                 else if(c=="ask along"){a.crew=crewCall("invite",0,it.player);crewSaid_=it.name+" is asked into your crew.";}
-                else if(c=="crew words"){for(auto& r:crews_->rows)if(r.id==it.crew&&r.lead)a.report="{\"player\":\""+std::to_string(r.lead)+"\",\"why\":\"words\"}";if(!a.report.empty())say("Telling the owner of this server...",now,true);}
+                else if(c=="crew words"){if(crews_)for(auto& r:crews_->rows)if(r.id==it.crew&&r.lead)a.report="{\"player\":\""+std::to_string(r.lead)+"\",\"why\":\"words\"}";if(!a.report.empty())say("Telling the owner of this server...",now,true);}
                 break;}
             if(it.side>=0){if(c!="back"){a.side="none";leaves_=true;say("Leaving that side...",now);}break;}
             if(!it.home.empty()){if(c=="change"){a.change=it.home;shown_=false;}else if(c=="down"){a.down=it.home;say("Taking it down...",now);}else if(c=="hide"){a.hide=it.home;say(hidden_.count(it.home)?"You see "+it.name+" again.":it.name+" is not shown in your game any more.",now,true);}break;}

@@ -2556,6 +2556,7 @@ You play a copy of your ordinary save. The ordinary one is not changed.	Du spiel
 The ready-made save could not be downloaded: no connection to github.com. Try again, or choose your own save.	Der fertige Spielstand konnte nicht geladen werden: keine Verbindung zu github.com. Versuch es noch einmal oder wähl deinen eigenen.
 The ready-made save could not be downloaded (github.com answered {1}). Try again later, or choose your own save.	Der fertige Spielstand konnte nicht geladen werden (github.com antwortete {1}). Versuch es später noch einmal oder wähl deinen eigenen.
 The ready-made save arrived damaged and was not used. Try again.	Der fertige Spielstand kam beschädigt an und wurde nicht verwendet. Versuch es noch einmal.
+Your own story could not be put back in place of the ready-made save, so nothing was started. Another program may be holding a save file: wait a moment and try again.	Deine eigene Geschichte konnte nicht an die Stelle des fertigen Spielstands zurückgesetzt werden, darum wurde nichts gestartet. Vielleicht hält ein anderes Programm eine Spielstanddatei fest: Warte einen Moment und versuche es erneut.
 Online: everything unlocked	Online: alles frei
 Find a delivery	Eine Lieferung finden
 See who is here	Sieh nach, wer hier ist

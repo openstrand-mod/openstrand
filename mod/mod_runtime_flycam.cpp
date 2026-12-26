@@ -991,6 +991,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(const auto st=mod::jobsaves::stats();st.saves!=jobSavesSeen){jobSavesSeen=st.saves;if(st.leftOut)note(("JOBSAVES a save was written without "+std::to_string(st.leftOut)+" of the job's crates\n").c_str());}
         if(!job&&jobCargoSet.idle()&&jobGearSet.idle()){if(mod::jobsaves::kept().size())mod::jobsaves::kept().now({});return;}
         if(!inWorldNow()&&!flyEditing){jobCargoAway=true;return;}
+        if(!jobSavesTried)jobSavesPatch();   // without a server of its own it was not put in at the start (somebody who plays a job alone)
         const auto anchor=anchorNow();uint64_t manager=0;
         if(!anchor.entity||!cargoManagerSlot||!sampler->read(cargoManagerSlot,&manager,8)||!manager)return;
         if(!cargoCreate||!cargoDelete){if(!jobCargoNoted){jobCargoNoted=true;note("JOBCARGO cargo cannot be made in this game build\n");}return;}
@@ -1010,7 +1011,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(given&&jobGiven.on){unsigned i=0;for(auto& g:job->start.give)if(const auto* k=mod::cargokinds::find(g.item))for(unsigned n=0;n<g.count;++n,++i)gear.push_back({"+"+std::to_string(i+1),k->hash,mod::cargoset::around(jobGiven.at,jobGiven.yaw,i),5,true});}
         std::vector<mod::jobs::Sample::Piece> pieces;auto point=[](const std::array<double,3>& p){return mod::jobs::Point{p[0],p[2],p[1]};};
         std::set<uint32_t> with;for(auto& c:*carried)with.insert(c.index);
-        std::vector<mod::cargoset::Seen> seen;for(auto& r:table)seen.push_back({r.index,r.hash,mod::cargo::location(r)==mod::cargo::InWorld,with.count(r.index)>0,r.position});
+        std::vector<mod::cargoset::Seen> seen;for(auto& r:table)seen.push_back({r.index,r.hash,mod::cargo::location(r)==mod::cargo::InWorld,with.count(r.index)>0,r.position,r.slot});
         // Back in the world: when a save was loaded meanwhile, it holds none of the run's (jobsaves.h). They are laid out again, and what he began with is given to him again where he is now.
         if(jobCargoAway){jobCargoAway=false;
             auto gone=jobCargoSet.loaded(seen);const auto gear2=jobGearSet.loaded(seen);gone.insert(gone.end(),gear2.begin(),gear2.end());

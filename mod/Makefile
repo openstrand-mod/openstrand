@@ -2318,7 +2318,7 @@ jobsaves-test: build/jobsaves-test
 .PHONY: jobsaves-test
 test: jobsaves-test
 CARGOSET_SRC = cargoset_test.cpp
-CARGOSET_MUTANTS = CARGOSET_FALLEN_ANEW
+CARGOSET_MUTANTS = CARGOSET_FALLEN_ANEW CARGOSET_HIS_OWN_KIND
 build/cargoset-test: $(CARGOSET_SRC) cargoset.h | build
 	$(CXX) $(FLAGS) $(CARGOSET_SRC) -o $@
 cargoset-test: build/cargoset-test

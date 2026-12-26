@@ -51,6 +51,9 @@ int main(){
      l.pop_back();a=g.step(w4,true,l,{10,0,0},1000);CHECK(a.lost==std::vector<std::string>{"o3"}&&g.records().size()==3&&g.loaded(l).empty());
      l={{5,8,true,false,{40,0,0}},{4,9,false,true,{0,0,0}}};CHECK(g.loaded(l)==std::vector<std::string>({"+1","o1"})&&g.records()==std::vector<uint32_t>{5});
      a=g.step(w4,true,l,{10,0,0},1500);CHECK(a.lost.empty()&&a.make.size()==2&&a.make[0].id=="+1"&&a.make[1].id=="o1"&&a.pieces.size()==3);}
+    // An older save has something of his own of the same kind at that very number: it is his, not the run's.
+    {Set g;const std::vector<Want> w5{{"o1",8,{20,0,0}}};a=g.step(w5,true,{},{10,0,0},0);std::vector<Seen> l{{4,8,true,false,{20,0,0},77}};a=g.step(w5,true,l,{10,0,0},500);CHECK(g.records()==std::vector<uint32_t>{4}&&g.loaded(l).empty());
+     l={{4,8,false,true,{0,0,0},91}};CHECK(g.loaded(l)==std::vector<std::string>{"o1"}&&g.records().empty());}
     {std::vector<std::array<double,3>> p;for(unsigned i=0;i<40;++i)p.push_back(around({100,50,7},1,i));bool apart=true;
      for(size_t i=0;i<p.size();++i){const double r=std::hypot(p[i][0]-100,p[i][1]-50);apart&=r>1.3&&r<MatchMetres&&p[i][2]==7;for(size_t k=0;k<i;++k)apart&=std::hypot(p[i][0]-p[k][0],p[i][1]-p[k][1])>.85;}
      CHECK(apart&&std::fabs(std::atan2(p[0][0]-100,p[0][1]-50)-1)<1e-6);}

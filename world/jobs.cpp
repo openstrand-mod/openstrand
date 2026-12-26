@@ -155,7 +155,7 @@ Value checkedScore(const Value& v,const Jobs::Run& r,int64_t elapsed){
 Value runSaved(const Jobs::Run& r){
     Value v=Value::object();v.set("id",r.id);v.set("job",r.job);v.set("account",r.account);v.set("name",r.name);v.set("version",r.version);v.set("digest",r.digest);v.set("mode",r.mode);v.set("team",r.team);v.set("start",r.start);
     v.set("last_event",r.lastEvent);v.set("last_seq",r.lastSeq);v.set("last_client",r.lastClient);v.set("done",r.done);v.set("outcome",r.outcome);v.set("verdict",r.verdict);v.set("ms",r.ms);v.set("when",r.when);v.set("events",r.events);v.set("track",r.track);v.set("stamps",r.stamps);
-    v.set("reason",r.reason);v.set("convoy",r.convoy);v.set("score",r.score);return v;
+    v.set("reason",r.reason);v.set("convoy",r.convoy);v.set("score",r.score);if(r.event)v.set("event",true);if(r.closed)v.set("closed",true);return v;
 }
 // The worst case of what the world file keeps of jobs, every limit full, in bytes of JSON (generous per field): it must
 // leave the rest of the world room under MaxWorldFileBytes, which loadWorld refuses to read past.
@@ -287,18 +287,22 @@ std::map<std::string,Jobs::Did> Jobs::did(const Policy& p,int64_t from,int64_t u
         return worth;};
     auto of=[&](const std::string& who,const std::string& name,int64_t when)->Did&{auto& r=rows[who];if(when>=r.when){r.when=when;r.name=name;}return r;};
     std::set<std::tuple<std::string,std::string,int64_t>> done;std::map<std::string,std::set<std::string>> guests;
-    for(const auto& [id,r]:runs_){if(!in(r.when)||!r.done||r.outcome!="finished"||r.verdict=="refused"||r.verdict.empty()||!ranked(p,r))continue;
+    // Somebody taken along to a job that is not open to him: with one it is open to, who finished it too.
+    std::set<std::tuple<std::string,int64_t,int64_t>> led;for(const auto& [id,r]:runs_)if(r.team&&!r.closed&&r.done&&r.outcome=="finished"&&r.verdict!="refused"&&!r.verdict.empty())led.insert({r.job,r.team,r.start});
+    const auto counts=[&](const Run& r){
+#ifndef MUTANT_JOB_CLOSED_COUNTS
+        if(r.closed&&!led.count({r.job,r.team,r.start}))return false;
+#endif
+        return in(r.when)&&r.done&&r.outcome=="finished"&&r.verdict!="refused"&&!r.verdict.empty();};
+    for(const auto& [id,r]:runs_){if(!counts(r)||!ranked(p,r))continue;
         const auto e=entries_.find(r.job);if(e==entries_.end()||e->second.removed)continue;
         if(done.insert({r.account,r.job,r.when/86400000}).second){auto& d=of(r.account,r.name,r.when);++d.jobs;d.crew+=forCrew(r.account,r.when,WeekJob);d.done.insert(r.job);d.standing+=forSide(r.account,r.when,factions::Job,e->second.versions.back().doc.work,e->second.versions.back().doc.land);}
         if(e->second.account!=r.account&&guests[r.job].insert(r.account).second){auto& m=rows[e->second.account];if(m.name.empty())m.name=e->second.name;m.made+=WeekMade;}}
-    // A world event seen through: a run of a job that grows, begun when one was due. Once for each event.
+    // A world event seen through: a run of its job, begun when it was due (Run::event). Once for each event.
     if(p.jobEvents){std::set<std::pair<std::string,int64_t>> seen;const int64_t every=p.jobEvents*60;
-        for(const auto& [id,r]:runs_){if(!in(r.when)||!r.done||r.outcome!="finished"||r.verdict=="refused"||r.verdict.empty()||r.mode!="coop")continue;
-            const auto e=entries_.find(r.job);if(e==entries_.end()||e->second.removed||!e->second.versions.back().doc.grows)continue;
-            const int64_t at=r.start/1000+30,slot=at/every*every;                    // half a minute early is on time
-#ifndef MUTANT_JOB_EVENT_ANYTIME
-            if(at-slot>EventLateSeconds+30)continue;
-#endif
+        for(const auto& [id,r]:runs_){if(!r.event||!counts(r)||r.mode!="coop")continue;
+            const auto e=entries_.find(r.job);if(e==entries_.end()||e->second.removed)continue;
+            const int64_t slot=(r.start/1000+EventEarlySeconds)/every*every;
             if(seen.insert({r.account,slot}).second){auto& d=of(r.account,r.name,r.when);++d.events;d.crew+=forCrew(r.account,r.when,WeekEvent);d.standing+=forSide(r.account,r.when,factions::Event,-1,e->second.versions.back().doc.land);}}}
     for(const auto& [job,who]:guests)if(const int64_t over=int64_t(who.size())*WeekMade-WeekMadeMost;over>0)rows[entries_.at(job).account].made-=over;   // one job cannot carry its maker all week
     std::map<std::pair<std::string,int64_t>,int64_t> wins;
@@ -740,7 +744,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
 #ifndef MUTANT_JOB_DIGEST
             if(digest!=v.doc.digest)fail(403,"job digest does not match version");
 #endif
-            if(!team&&p.openPlay=="on"){tally(p,now/1000);if(const auto no=locked(e,account);!no.empty())fail(403,no=="after"?"this one opens after another job":"this is the work of another side");}   // (with others: whoever may play it takes them along)
+            bool closed=false;if(p.openPlay=="on"){tally(p,now/1000);if(const auto no=locked(e,account);!no.empty()){if(!team)fail(403,no=="after"?"this one opens after another job":"this is the work of another side");closed=true;}}   // (with others: whoever may play it takes them along)
             allowed(p,v.doc);bool supported=false;for(const auto& m:v.doc.value.get("modes").items())if(m.string()==mode)supported=true;if(!supported)fail(403,"job does not support this mode");
 #ifndef MUTANT_JOB_HOSTILE_POLICY
             if(mode=="hostile"&&p.hostile!="on")fail(403,"hostile mode is off on this server (hostile)");
@@ -766,7 +770,18 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
             }
             Run r;r.id="run-"+std::to_string(nextRun_++);r.job=e.id;r.account=account;r.name=jobName(w.jobPlayerName(account,source));
             identity::PublicKey pub{};if(identity::keyOf(account,pub))r.relayId=identity::relayId(pub);
-            r.version=in.get("version").integer();r.digest=digest;r.mode=mode;r.team=team;r.start=start;runs_[r.id]=r;started_[account]=now;dirty_=true;return ok(runView(r));
+            r.version=in.get("version").integer();r.digest=digest;r.mode=mode;r.team=team;r.start=start;r.closed=closed;
+            if(p.openPlay=="on"&&p.jobEvents&&mode=="coop"){const int64_t every=p.jobEvents*60,at=start/1000+EventEarlySeconds,slot=at/every*every;const auto* due=eventAt(p,slot);
+#ifndef MUTANT_JOB_EVENT_ANY_JOB
+                r.event=due&&due->job==e.id;
+#else
+                r.event=due;
+#endif
+#ifndef MUTANT_JOB_EVENT_ANYTIME
+                if(at-slot>EventLateSeconds+EventEarlySeconds)r.event=false;
+#endif
+            }
+            runs_[r.id]=r;started_[account]=now;dirty_=true;return ok(runView(r));
         }
         if(call=="job-run-event"||call=="job-run-result"){
             if(call=="job-run-event")fields(in,{"run","events"});else fields(in,{"run","outcome","ms","events","track","score","side"});
@@ -1020,8 +1035,8 @@ size_t Jobs::restore(const Value& in){
         next.entries_.emplace(e.id,e);
     }catch(const std::exception& e){skip(e);}
     auto readRun=[&](const Value& v,bool row){
-        fields(v,{"id","job","account","name","version","digest","mode","team","start","last_event","last_seq","last_client","done","outcome","verdict","ms","when","events","track","stamps","reason","convoy","score"});
-        Run r;r.id=str(v,"id",64);r.job=str(v,"job",12);r.account=str(v,"account");r.name=jobName(v.get("name").isString()?v.get("name").string():std::string());r.version=number(v,"version",1,20);r.digest=now(r.job,str(v,"digest",32));r.mode=str(v,"mode",8);r.team=number(v,"team",0,0xffffff);r.start=number(v,"start",0,INT64_MAX-JobRunMaxMs);
+        fields(v,{"id","job","account","name","version","digest","mode","team","start","last_event","last_seq","last_client","done","outcome","verdict","ms","when","events","track","stamps","reason","convoy","score","event","closed"});
+        Run r;r.event=v.get("event").boolean();r.closed=v.get("closed").boolean();r.id=str(v,"id",64);r.job=str(v,"job",12);r.account=str(v,"account");r.name=jobName(v.get("name").isString()?v.get("name").string():std::string());r.version=number(v,"version",1,20);r.digest=now(r.job,str(v,"digest",32));r.mode=str(v,"mode",8);r.team=number(v,"team",0,0xffffff);r.start=number(v,"start",0,INT64_MAX-JobRunMaxMs);
         r.lastEvent=number(v,"last_event",0,INT64_MAX);r.lastSeq=number(v,"last_seq",0,1000000000);r.lastClient=number(v,"last_client",0,JobRunMaxMs);r.ms=number(v,"ms",0,JobRunMaxMs);r.when=number(v,"when",0,INT64_MAX);r.done=v.get("done").boolean();r.outcome=str(v,"outcome",16,true);r.verdict=str(v,"verdict",16,true);
         r.reason=v.get("reason").isString()?v.get("reason").string().substr(0,200):std::string();
         // Trimmed to what the API keeps: the convoy's names (each once, at most JobConvoyMax), the first events, the stamps.

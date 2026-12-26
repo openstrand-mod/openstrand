@@ -74,7 +74,7 @@ namespace mod_runtime {
     // The job's own enemies, the ones the mod made here, notice everybody. Nobody left alone: the sensor and the poles do as the game does.
     void Runtime::leaveAlone(uint64_t now){
         auto& st=*perceive;const bool mine=calmRun();
-        std::set<uint64_t> calm;if(mine&&config.playerId)calm.insert(config.playerId);
+        std::set<uint64_t> calm;if(mine)calm.insert(config.playerId);   // (0 for somebody who plays alone: the sensor knows him by that too)
         for(const auto& o:othersShown)if(o.connected&&(o.render.state.flags&ds::Calm))calm.insert(o.id);
         if(mine&&!st.polesTried&&sampler){st.polesTried=true;
             try{mod::poles::install(*sampler);st.polesIn=true;}

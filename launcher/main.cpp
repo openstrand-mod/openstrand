@@ -1145,6 +1145,10 @@ void ownStoryAgain(){
     if(!store||!store->ok()||store->busy())return;
     try{if(on::giveBack(*store)){diagnostic.Line("online save: the player's own story is active again");afterSavesChanged();}}
     catch(const std::exception& e){diagnostic.Line(std::string("online save: not given back: ")+e.what());}}
+// Before a start that is his own story's: never with the ready-made save in its place, which a group would take for the host's story.
+void ownStoryForStart(){
+    ownStoryAgain();
+    if(store&&store->ok()&&on::back(*store).what!=on::Plan::Stay)throw std::runtime_error("Your own story could not be put back in place of the ready-made save, so nothing was started. Another program may be holding a save file: wait a moment and try again.");}
 on::Pick onlinePick(){return on::pick(saved.onlineSave,store&&store->ok()&&!on::isReady(*store)&&ownSave().has_value());}
 void requireStart(){if(auto why=store?pf::startBlocker(*store):std::string("Your playthroughs are not loaded yet.");!why.empty())throw std::runtime_error(why);}
 void flatBar(HWND bar){
@@ -1247,13 +1251,16 @@ bool fetchReady(std::string& bytes,std::string& why){
 bool settleOnline(std::string& said){
     const auto pick=onlinePick();if(saved.onlineSave.empty()){saved.onlineSave=on::text(pick);saveSettings();}   // from now on it is his choice, whatever other saves he makes
     if(pick==on::Pick::Ready){
-        const auto p=on::ready(*store);if(p.what==on::Plan::Stay)return true;
+        const auto p=on::ready(*store);
+        if(p.what!=on::Plan::Make)if(const auto id=gameAccount();id.known()){const auto of=p.what==on::Plan::Stay?store->active():p.id;
+            if(on::lacks(*store,of,id)){std::string bytes;if(!fetchReady(bytes,said))return false;store->takeHostSave(of,id,bytes);}}
+        if(p.what==on::Plan::Stay)return true;
         if(p.what==on::Plan::Switch)on::borrow(*store,p.id);
         else{const auto id=gameAccount();if(!id.known())throw std::runtime_error(noAccount());
             std::string bytes;if(!fetchReady(bytes,said))return false;
             on::make(*store,id,bytes);}
         afterSavesChanged();said="You play the ready-made save. Your own story is active again when you stop.";return true;}
-    ownStoryAgain();
+    ownStoryForStart();
     if(ownSave())return true;
     const auto id=gameAccount();if(!id.known())throw std::runtime_error(noAccount());
     const auto from=ordinaryGame(id)/id.folder();
@@ -1265,7 +1272,7 @@ bool settleOnline(std::string& said){
 bool joinStory(const Session& s,const strand::Policy& rules,std::string& said){
     requireStart();
     if(s.mainServer)return settleSave(false,said)&&settleOnline(said);   // it keeps nobody's story: everyone brings the save he chose
-    ownStoryAgain();
+    ownStoryForStart();
     if(s.gameService&&!s.mainServer&&!s.noSteam&&rules.value("open_play")!="on"){   // on the game's own online service everyone plays their own save: the host's is not taken
         return settleSave(true,said);}
     if(!settleSave(false,said))return false;
@@ -1621,7 +1628,7 @@ void playthroughsView(){
 }
 const char* startedWords(){return xboxCopy()?"Xbox app launch requested":options.direct?"the test copy was started directly":epicCopy()?"Epic Games launch requested":"Steam launch requested";}   // a lab copy (--dev-direct) never goes through Steam
 void startGroup(){
-    requireStart();ownStoryAgain();
+    requireStart();ownStoryForStart();
     std::string settled;if(!settleSave(saved.gameService&&saveStore()==saves::Store::Steam,settled)){playStatus=settled;return;}
     Session s=chosenSession();s.group=Group::Host;s.secret=groupKey();s.ownerKey=world::identity::hex(keys.pub);options.game=gameFolder;
     launchGame(options,s,[&](Session& prepared){hostIdentity(prepared);if(!options.prepareOnly)shareBeforeStart(prepared);s=prepared;});
@@ -2446,7 +2453,7 @@ void primary(){
     if(choice==0)startGroup();
     else if(choice==3)joinPublic();
     else if(choice==4)startNormal();
-    else if(choice==2){requireStart();ownStoryAgain();auto s=chosenSession();s.secret=random32();options.game=gameFolder;launchGame(options,s);watchStart();playStatus=options.prepareOnly?"Configuration prepared; no game started.":std::string(storeName())+" launch requested using separate co-op saves.";}
+    else if(choice==2){requireStart();ownStoryForStart();auto s=chosenSession();s.secret=random32();options.game=gameFolder;launchGame(options,s);watchStart();playStatus=options.prepareOnly?"Configuration prepared; no game started.":std::string(storeName())+" launch requested using separate co-op saves.";}
     else {
         auto paste=utf8(text(child(Paste)));
         if(auto job=pl::jobLink(paste);!job.empty()){openJobId=job;openJobName.clear();set(Paste,L"");goStep(3);render();return;}   // a job of the main server

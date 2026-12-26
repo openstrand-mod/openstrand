@@ -40,7 +40,13 @@ int main(){
         try{on::make(s,me,"not a save");}catch(const std::exception&){threw=true;}
         CHECK(threw&&s.active()==story&&s.list().size()==1&&on::ready(s).what==on::Plan::Make);
         threw=false;t.running=true;try{on::make(s,me,file);}catch(const std::exception&){threw=true;}t.running=false;
-        CHECK(threw&&s.active()==story&&s.list().size()==1);}
+        CHECK(threw&&s.active()==story&&s.list().size()==1);
+        // A switch that fails leaves nothing that would later take a save back which he chose himself; one that was broken off knows the way back.
+        on::make(s,me,file);const auto online=s.active();CHECK(on::giveBack(s));threw=false;t.running=true;try{on::borrow(s,online);}catch(const std::exception&){threw=true;}t.running=false;
+        CHECK(threw&&s.active()==story&&s.field(online,on::Before).empty());
+        on::borrow(s,online);CHECK(s.field(online,on::Before)==story);
+        // Another account on this PC has no save in it yet.
+        const sv::Account other(87654321u);CHECK(!on::lacks(s,online,me)&&on::lacks(s,online,other));s.takeHostSave(online,other,file);CHECK(!on::lacks(s,online,other)&&!on::lacks(s,online,me)&&on::giveBack(s)&&s.active()==story);}
     {   // the file: a right copy in a folder first, a wrong one passed over, else the one address; only the right bytes are taken
         Tree t("file");char hex[65];sha256_hex(file.data(),file.size(),hex);const on::File f{"save-1.dat","v9.9.9",hex,file.size()};
         std::string asked,body=file;int code=200;bool net=true;

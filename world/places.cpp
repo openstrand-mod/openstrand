@@ -45,7 +45,10 @@ Reply Places::api(World& w,const std::string& method,const std::string& call,con
 #endif
             all_.erase(i);++serial_;dirty_=true;auto out=Value::object();out.set("removed",true);return ok(out);}
         // place-put: a new one, or with `id` that one as it is now.
-        const bool hub=in.get("hub").kind()==Value::Bool&&in.get("hub").boolean();if(hub&&!owner)fail(403,"only the server's owner makes its hub");
+        bool hub=in.get("hub").kind()==Value::Bool&&in.get("hub").boolean();if(hub&&!owner)fail(403,"only the server's owner makes its hub");
+#ifndef MUTANT_PLACE_HUB_SAID
+        if(in.has("id"))if(const auto i=all_.find(text(in,"id",16));i!=all_.end())hub=i->second.hub;   // what it is, it stays: the room and what may stand in it go by that
+#endif
         const auto& given=in.get("job");std::string why;const auto made=mod::places::read(given.isString()?given.string():given.dump(),metres(hub),&why);if(!made)fail(400,why.empty()?"invalid place":why);
         Place x;if(in.has("id")){const auto i=all_.find(text(in,"id",16));if(i==all_.end())fail(404,"no such place");
 #ifndef MUTANT_PLACE_ANYONES

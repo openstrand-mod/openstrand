@@ -12,7 +12,7 @@
 #include <vector>
 namespace mod::cargoset {
 struct Want { std::string id;uint32_t hash=0;std::array<double,3> at{};unsigned back=0;bool gone=false;unsigned number=0;bool wait=false; };   // game axes; back: seconds until there is another one, 0 never; gone: only for one that is gone, not for one he took; number: which of the job's crates, known by it to everybody in the run (0: his alone); wait: not to be made now
-struct Seen { uint32_t index=0,hash=0;bool lying=false,carried=false;std::array<double,3> at{}; };      // a cargo record; carried: by this porter
+struct Seen { uint32_t index=0,hash=0;bool lying=false,carried=false;std::array<double,3> at{};uint64_t handle=0; };      // a cargo record; carried: by this porter; handle: this very one's, 0 not known
 struct Piece { std::string id;std::array<double,3> at{};bool there=false,carried=false;uint32_t index=0;unsigned number=0; };   // there: made, with this record; else where it will be
 constexpr double NearMetres=300,MatchMetres=6;constexpr uint64_t AppearMs=8000;constexpr unsigned MakesPerStep=2;
 constexpr unsigned AgainMost=20;   // so many times one comes back in a run
@@ -36,14 +36,18 @@ public:
     // The records it has, those he took of what comes back among them: none of them is his for good.
     std::vector<uint32_t> records() const {std::vector<uint32_t> v;for(auto& [id,m]:mine_)if(!m.lost&&m.index>=0)v.push_back(uint32_t(m.index));return v;}
     // The game has loaded a save, which holds nothing of a run (jobsaves.h): what is gone since is not lost, it is made again at its place. Which those are.
-    std::vector<std::string> loaded(const std::vector<Seen>& seen){std::map<uint32_t,uint32_t> by;for(auto& x:seen)by[x.index]=x.hash;std::vector<std::string> gone;
+    std::vector<std::string> loaded(const std::vector<Seen>& seen){std::map<uint32_t,const Seen*> by;for(auto& x:seen)by[x.index]=&x;std::vector<std::string> gone;
         for(auto it=mine_.begin();it!=mine_.end();){auto& m=it->second;const auto x=m.index>=0?by.find(uint32_t(m.index)):by.end();
-            if(m.lost||(x!=by.end()&&x->second==m.want.hash)){++it;continue;}
+            bool same=x!=by.end()&&x->second->hash==m.want.hash;
+#ifndef MUTANT_CARGOSET_HIS_OWN_KIND
+            same=same&&(!m.handle||!x->second->handle||m.handle==x->second->handle);   // his own of the same kind, at that number in the save
+#endif
+            if(m.lost||same){++it;continue;}
             gone.push_back(it->first);it=mine_.erase(it);}
         return gone;}
     std::set<unsigned> coming() const {std::set<unsigned> n;for(auto& [id,m]:mine_)if(!m.lost&&m.index<0&&m.want.number)n.insert(m.want.number);return n;}   // asked for, and no record yet
 private:
-    struct Mine { Want want;uint64_t at=0;int64_t index=-1;bool lost=false,moved=false,taken=false;uint64_t goneAt=0;std::set<uint32_t> before; };   // before: records of its kind that were there already; taken: another one has its place
+    struct Mine { Want want;uint64_t at=0,handle=0;int64_t index=-1;bool lost=false,moved=false,taken=false;uint64_t goneAt=0;std::set<uint32_t> before; };   // before: records of its kind that were there already; taken: another one has its place
     std::map<std::string,Mine> mine_;std::map<std::string,unsigned> again_;
 };
 inline Step Set::step(const std::vector<Want>& wants,bool running,const std::vector<Seen>& seen,const std::array<double,3>& p,uint64_t now){
@@ -53,7 +57,7 @@ inline Step Set::step(const std::vector<Want>& wants,bool running,const std::vec
         if(m.index<0){const Seen* best=nullptr;double d=MatchMetres;
             for(auto& x:seen){const double away=std::hypot(x.at[0]-m.want.at[0],x.at[1]-m.want.at[1]);
                 if(x.hash==m.want.hash&&x.lying&&!m.before.count(x.index)&&!taken.count(x.index)&&away<=d){best=&x;d=away;}}
-            if(best){s.found.push_back({id,best->at,true,false,best->index});m.index=best->index;taken.insert(best->index);}
+            if(best){s.found.push_back({id,best->at,true,false,best->index});m.index=best->index;m.handle=best->handle;taken.insert(best->index);}
             else if(now>=m.at+AppearMs){m.lost=true;s.lost.push_back(id);}}
         else if(const auto x=by.find(uint32_t(m.index));x==by.end()||x->second->hash!=m.want.hash){m.lost=true;m.index=-1;s.lost.push_back(id);}
         else if(x->second->carried)m.moved=true;}

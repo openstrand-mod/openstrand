@@ -1643,7 +1643,7 @@ struct Runtime final {
     void tickLamps(const std::vector<Shining>&);void tickScenery(uint64_t now);bool sceneryCovers() const;void sceneryLine(const std::string& text);   // mod_runtime_scenery.cpp
     mod::stageset::Set stageSet;uint64_t stageAt=0,stagePorter=0;std::vector<mod::stageset::Want> stageWants;std::set<uint32_t> stageGiven;bool stageNoted=false;void tickStageSet(uint64_t now);
     // A run's own cargo (cargoset.h), and where its pieces are for the runner.
-    void jobSavesNow(const std::vector<mod::cargo::Record>&);uint64_t jobSavesSeen=0;bool jobCargoAway=false;   // jobCargoAway: he was out of the world since the crates were last looked at
+    void jobSavesNow(const std::vector<mod::cargo::Record>&);uint64_t jobSavesSeen=0;bool jobCargoAway=false,jobSavesTried=false;   // jobCargoAway: he was out of the world since the crates were last looked at
     mod::cargoset::Set jobCargoSet,jobGearSet;   // jobGearSet: arms and gear, each game its own
     // Those that everybody in the run shares (jobcrates.h). jobRides: the vehicles he has driven in it, by their carrier's id, and where each was last. jobBegan: when it began here (unix ms), and which run that is.
     mod::jobcrates::Crates jobCrates;struct JobRide {uint64_t entity=0;std::array<double,3> at{};};std::map<uint32_t,JobRide> jobRides;uint64_t jobRiding=0;std::pair<uint64_t,int64_t> jobBegan{};

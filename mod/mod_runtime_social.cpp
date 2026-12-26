@@ -654,8 +654,8 @@ namespace mod_runtime {
         note((std::string("FREEBUILD ")+mod::freebuild::label(freeBuild)+"\n").c_str());
     }
     void Runtime::jobSavesPatch() {
-        if(!sampler||!config.jobs)return;
-        const auto why=mod::jobsaves::install(*sampler);
+        if(!sampler||!config.jobs||jobSavesTried)return;
+        jobSavesTried=true;const auto why=mod::jobsaves::install(*sampler);
         note(why.empty()?"JOBSAVES on: a job's crates stay out of the saves\n":("JOBSAVES off: "+why+"\n").c_str());
     }
     void Runtime::serverWorldPatch() {

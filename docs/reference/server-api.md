@@ -979,7 +979,7 @@ Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
 - **`places`** (`GET`, rule `homes`): the [places that stay](features/places.md): `serial`, `homes` (how many each player may have), `owner` for whoever owns the server, and `places`, each with `id`, `name`, `by`, `hub`, `mine`, `version`, `region`, `at` and `metres`. With
   `since=SERIAL` of the last answer and nothing changed: `same` and no list. 404 while the rule is 0.
 - **`place`** (`GET`, `id`): one of them and its `job`, a job document of what stands there.
-- **`place-put`** (`POST`, job token for publishing or signature): `job`, a document or a `DSJ1-` string, and `id` to change one's own; `hub: true` is the owner's. Whatever does not stay is taken out (`left`: how many). One in 5 s, 48 KB each.
+- **`place-put`** (`POST`, job token for publishing or signature): `job`, a document or a `DSJ1-` string, and `id` to change one's own; `hub: true` is the owner's; what a place is, it stays when it is changed. Whatever does not stay is taken out (`left`: how many). One in 5 s, 48 KB each.
 - **`place-remove`** (`POST`, `id`): for whoever made it, and the owner.
 <a id="people-on-the-way"></a>
 

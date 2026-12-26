@@ -181,6 +181,11 @@ public:
         }else if(was.run)left(me,was.run,now);
         if(!run||!start)return;
         auto& r=runs_[run];
+#ifndef MUTANT_CASES_JOB_ANYONES
+        // Whoever began it is the only one who says so while he is in it: nobody else ends it with a start of his own.
+        if(const auto b=in_.find(r.by);r.start&&r.by!=me&&b!=in_.end()&&b->second.run==run)return;
+#endif
+        r.by=me;
 #ifndef MUTANT_CASES_JOB_LAST_RUNS
         if(r.start&&r.start!=start){r.crates.clear();for(auto& kv:cases_)if(kv.second.job==run&&!ended(kv.second))end(kv.second,now);}
 #endif
@@ -597,7 +602,7 @@ private:
     std::map<std::string,int64_t> seen_,giving_;
     struct In { uint32_t run=0;int64_t at=0;bool idle=false; };   // at: when he named it last; idle: not for JobIdleSeconds
     // A run of a job: when it was started (its starter's game says so), and which of its crates have been made: the case of each.
-    struct JobRun { int64_t start=0;std::map<uint32_t,std::string> crates; };
+    struct JobRun { int64_t start=0;std::string by;std::map<uint32_t,std::string> crates; };
     std::map<uint32_t,JobRun> runs_;
     std::map<std::string,In> in_;int64_t since_=0;   // who is in which run of a job; since_: this server's first upkeep (neither is saved: after a restart everyone has JobOverSeconds to name his again)
     std::deque<std::pair<std::string,uint64_t>> removed_;

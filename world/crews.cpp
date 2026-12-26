@@ -18,7 +18,9 @@ std::string Crews::markFor(const std::string& name) const {
         for(size_t i=s.size();i<u.size()&&n<3;){const size_t from=i;const auto c=unicode::next(u,i);if(c<128&&std::string("AEIOU").find(char(c))!=std::string::npos)continue;s+=u.substr(from,i-from);++n;}
         return n<2?unicode::first(u,3):s;};
     std::string m;if(words.size()>1)for(size_t i=0;i<words.size()&&i<4;++i)m+=up(unicode::first(words[i],1));else m=sounds(words[0]);
-    for(const char* no:{"KKK","SS","FAG","ASS","CUM","KYS","NIG","TIT","WTF"})if(m==no)m=sounds(words[0]);
+    const auto bad=[](const std::string& s){for(const char* no:{"KKK","SS","FAG","ASS","CUM","KYS","NIG","TIT","WTF"})if(s==no)return true;return false;};
+    if(bad(m))m=sounds(words[0]);
+    if(bad(m))m=up(unicode::first(words[0],1));                                      // "Assassins" says it twice
     if(m.empty())m="C";
     const auto taken=[&](const std::string& t){return std::any_of(crews_.begin(),crews_.end(),[&](const auto& c){return c.second.mark==t;});};
     if(!taken(m))return m;

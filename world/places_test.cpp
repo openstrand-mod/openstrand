@@ -84,6 +84,10 @@ static void hub(){
     CHECK(s.put(draft(0,0,"Hub"),o,"",true).status==200&&s.put(draft(1000,0,"Hub 2"),o,"",true).status==403);
     CHECK(s.put(draft(270,0),a).status==403&&s.put(draft(280,0),a).status==200&&s.put(draft(2000,0,"His own"),o).status==200);   // a hub is no home of its owner
     const auto all=s.list(a);auto hubs=0;for(auto& p:all.get("places").items())hubs+=p.get("hub").boolean();CHECK(hubs==1);
+    // The hub is changed without saying again that it is one, and keeps its room; a home does not become one by saying so.
+    std::string hubId,homeId;for(auto& p:all.get("places").items()){if(p.get("hub").boolean())hubId=p.get("id").string();else if(p.get("name").string()=="His own")homeId=p.get("id").string();}
+    const auto wide=[&](double x,const char* name){return draft(x,0,name,(",{\"id\":\"o3\",\"asset\":\"sign\",\"text\":\"x\","+at(x+61,0)+"}").c_str());};
+    CHECK(!hubId.empty()&&!homeId.empty()&&s.put(wide(0,"Hub"),o,hubId).status==200&&s.put(wide(2000,"His own"),o,homeId,true).status==400);
     auto gone=Value::object();for(auto& p:all.get("places").items())if(p.get("mine").boolean())gone.set("id",p.get("id"));CHECK(s.call("POST","place-remove",gone,o).status==200);   // the owner clears away what does not belong here
 }
 int main(){whatStays();nearest();homes();hub();if(failures)return 1;std::puts("places: kept, one each, with land between them, and only its maker changes one");return 0;}

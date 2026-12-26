@@ -29,4 +29,4 @@ Four MULEs with 50 % are four for one player, six for two, ten for four. It coun
 - **`event` in `GET jobs`, `POST job-event`**: [server API](../server-api.md#job-call-fields).
 - **Getting there and beginning** (`Finder::eventStep`, `mod/finder.cpp`): the game of whoever signed up fetches the job and goes to its start 45 s before. The first on the list who stands there begins it; if nothing happened, the
   next after six seconds more.
-- **Seen through:** a run of an event's job that began from 30 s before to 15 minutes after its time, finished, once for each time (`Jobs::tally`).
+- **Seen through:** a run of the job that was due, begun from 30 s before to 15 minutes after its time (`Run::event`, set as it begins), finished, once for each time (`Jobs::did`).

@@ -804,6 +804,11 @@ static void jobCrates(){
         CHECK(l.s.find(one)->where=="gone"&&l.s.find(one)->holder.empty()&&l.s.find(far)->where=="gone");
         CHECK(l.s.find(own)->where=="ground"&&l.s.find(other)->where=="ground");   // no other run's, and nothing that is no job's
         CHECK(has(l.feed("bob").get("cases"),one));}
+    // Another start is another run and ends the crates of the last: only by whoever began it, or by another once they are out of it.
+    {   Lab l;l.s.playing("bob",7,500,l.now);l.s.playing("cee",7,0,l.now);const auto one=id(l.say("ann",body(1,7)));
+        l.s.playing("cee",7,900,l.now);l.s.playing("bob",7,500,l.now);CHECK(l.s.find(one)->where=="ground");
+        l.s.playing("bob",7,900,l.now);CHECK(l.s.find(one)->where=="gone");const auto two=id(l.say("ann",body(2,7)));
+        l.s.playing("bob",0,0,l.now);CHECK(l.s.find(two)->where=="ground");l.s.playing("cee",7,1200,l.now);CHECK(l.s.find(two)->where=="gone");}
     // He who leaves with one on his back leaves it where he stood, for those who go on; so does one whose game is gone.
     {   Lab l;l.s.playing("bob",7,0,l.now);l.s.playing("cee",7,0,l.now);const auto one=id(l.say("ann",body(1,7))),two=id(l.say("ann",body(2,7)));
         CHECK(l.move("bob",one,"take").status==200&&l.move("cee",two,"take").status==200);

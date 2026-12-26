@@ -56,7 +56,9 @@ public:
         std::string id,job,account,name,digest,mode,outcome,verdict,reason;int64_t team=0,version=0,start=0,lastEvent=0,lastSeq=0,lastClient=0,ms=0,when=0,points=0,side=0;   // points: the last it reported (a points match), side: his team in it
         uint64_t relayId=0;
         json::Value score;
-        bool done=false;json::Value events=json::Value::array(),track,stamps=json::Value::array(),convoy=json::Value::array();
+        bool done=false,event=false,closed=false;json::Value events=json::Value::array(),track,stamps=json::Value::array(),convoy=json::Value::array();
+        // event: begun as the world event that was due. closed: taken along to a job that is not open to him yet; it counts when somebody it is open to
+        // finishes it in the same team.
         // In memory only: the relay's places of the runner (about one a second), the checkpoints the server saw him
         // enter, the finish he entered. A restart abandons a run that has not ended (its evidence is gone).
         std::vector<RelaySample> relay;std::set<std::string> stamped;int64_t finish=0;bool relayLost=false;
@@ -86,7 +88,7 @@ public:
     // World events: with a job that grows with the players on the list, the rule job_events is a timetable instead: every so many minutes by the
     // server's clock one of those jobs, each in turn. Players sign up before (in memory; the signed-up games bring their players there and begin it, the
     // first on the list first). It is told until EventOnSeconds after its start, then the next one is.
-    static constexpr int64_t EventOnSeconds=60,EventLateSeconds=900;static constexpr size_t EventSignedMax=1000;   // Late: a run begun up to so long after counts as the event
+    static constexpr int64_t EventOnSeconds=60,EventLateSeconds=900,EventEarlySeconds=30;static constexpr size_t EventSignedMax=1000;   // Late: a run begun up to so long after counts as the event
     json::Value worldEvent(const Policy&,uint64_t relayId,int64_t seconds);
     bool signUp(const Policy&,int64_t start,uint64_t relayId,const std::string& name,bool on,int64_t seconds);   // false: no such event (any more)
     std::string event(const Policy&,size_t players,int64_t now);

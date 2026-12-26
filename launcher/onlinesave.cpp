@@ -34,12 +34,14 @@ Plan back(const pt::Store& s){
     for(auto& p:s.list())if(s.field(p.id,Field)!="1"&&p.lastPlayed>newest){newest=p.lastPlayed;id=p.id;}
     return id.empty()?Plan{Plan::Make,{}}:Plan{Plan::Switch,id};}
 void borrow(pt::Store& s,const std::string& id){
-    const auto was=s.active();
-    s.activate(id);
+    // Kept before the switch: a launcher that ends in the middle of it, or an index that can no longer be written, leaves the way back known.
 #ifndef MUTANT_ONLINESAVE_FORGETS
-    s.setField(id,Before,was);
+    s.setField(id,Before,s.active());
 #endif
+    try{s.activate(id);}
+    catch(...){try{if(s.active()!=id)s.setField(id,Before,"");}catch(const std::exception&){}throw;}   // the first reason is the one to tell
     }
+bool lacks(const pt::Store& s,const std::string& id,const saves::Account& account){return !saves::newest(s.setFolder(id)/account.folder());}
 void make(pt::Store& s,const saves::Account& account,const std::string& file){
     const auto id=s.create("Online: everything unlocked",pt::Kind::Own);
     try{s.takeHostSave(id,account,file);s.setField(id,Field,"1");borrow(s,id);}

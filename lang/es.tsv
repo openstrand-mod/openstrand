@@ -2556,6 +2556,7 @@ You play a copy of your ordinary save. The ordinary one is not changed.	Juegas c
 The ready-made save could not be downloaded: no connection to github.com. Try again, or choose your own save.	No se pudo descargar la partida lista: sin conexión con github.com. Inténtalo de nuevo o elige tu propia partida.
 The ready-made save could not be downloaded (github.com answered {1}). Try again later, or choose your own save.	No se pudo descargar la partida lista (github.com respondió {1}). Inténtalo más tarde o elige tu propia partida.
 The ready-made save arrived damaged and was not used. Try again.	La partida lista llegó dañada y no se usó. Inténtalo de nuevo.
+Your own story could not be put back in place of the ready-made save, so nothing was started. Another program may be holding a save file: wait a moment and try again.	No se pudo volver a poner tu propia historia en lugar de la partida lista, así que no se ha iniciado nada. Puede que otro programa esté usando un archivo de guardado: espera un momento e inténtalo de nuevo.
 Online: everything unlocked	En línea: todo desbloqueado
 Find a delivery	Busca una entrega
 See who is here	Mira quién está aquí

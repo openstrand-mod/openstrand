@@ -199,7 +199,7 @@ JOBS['pickspoints'] = job('Smoke picks points', format=6, modes=['race'], object
 # They catch each other; two portals, a piece of road over their heads for a strand, and everybody can shove. And a truck that only goes with somebody beside it.
 JOBS['party'] = job('Smoke catch', format=7, modes=['race'], powers=dict(strand=120, shove=12, leap=40), objects=[dict(id='in', asset='portal', at=at(-16, 0, -1.2), yaw=90, radius=3, to='out'), dict(id='out', asset='portal', at=at(34, 6, 1), yaw=90, radius=3, to='in'),
                     dict(id='o1', asset='scenery:mnmd_road_b006_c002', at=at(0, 34, 36), yaw=0)], stages=[dict(id='s1', objectives=[dict(points=dict(to=10000, seconds=600, catch='tag', lead=12))])])
-JOBS['rope'] = job('Smoke rope', format=8, powers=dict(tied=10, pain=50), objects=[dict(id='o1', asset='scenery:mnmd_road_b006_c002', at=at(0, 32, 24), yaw=0)], stages=[dict(id='s1', objectives=[dict(points=dict(to=10000, seconds=600))])])
+JOBS['rope'] = job('Smoke rope', format=8, powers=dict(tied=10, pain=50), objects=[dict(id='o1', asset='scenery:mnmd_road_b006_c002', at=at(0, 32, 24), yaw=0)], checkpoints=[dict(id='c1', name='End', at=at(0, 900), radius=10)])
 JOBS['hide'] = job('Smoke hide and seek', format=7, modes=['race'], stages=[dict(id='s1', objectives=[dict(points=dict(to=10000, seconds=600, catch='spread', hide=True, lead=14))])])
 JOBS['escort'] = job('Smoke escort', format=7, objects=[dict(id='w1', name='Big Blue', asset='scenery:gmrl_vhcl_b002_c002', at=at(14, 0), yaw=90, moves={'as': 'route', 'path': 'r1', 'pace': 9, 'with': 12})],
                      paths=[dict(id='r1', mode='once', points=challenge('Path', [at(14, 0), at(40, 4), at(64, 0)]))], stages=[dict(id='s1', objectives=[dict(escort='w1')])])
@@ -1257,7 +1257,7 @@ def party():
 def editor():
     """The Strandbox pages on the ground (docs/players/strandbox.md): a patrol recorded by walking it, and the pages out of the way of whoever types."""
     said = lambda rx, k, seconds=10: bool(until(lambda: re.search(rx, log(0)[k:], re.M), seconds)); edit = lambda *w: ds(0, 'cmd', 'puppet.job', 'edit', *w)
-    goto(0, -90, 0, yaw=90); time.sleep(6); edit('new'); time.sleep(1); edit('write', 'Patrol'); k = len(log(0)); edit('rec', 'path'); live.require('records', said(r'^STRANDBOX rec path: recording a patrol route', k))
+    goto(0, -20, 0, yaw=90); time.sleep(6); edit('new'); time.sleep(1); edit('write', 'Patrol'); k = len(log(0)); edit('rec', 'path'); live.require('records', said(r'^STRANDBOX rec path: recording a patrol route', k))
     ds(0, 'pad', 'key W 16000', 'wait 500'); k = len(log(0)); edit('rec', 'stop'); got = until(lambda: re.search(r'^STRANDBOX rec stop: recorded patrol route r1: (\d+) m, (\d+) points', log(0)[k:], re.M), 10)
     report['patrol'] = got and got.groups(); check('patrol_by_walking', bool(got) and int(got[1]) >= 40 and int(got[2]) >= 2)
     edit('save'); time.sleep(2); folder = Path(mods[0]).parent / 'jobs'; doc = json.loads(max(folder.glob('*.dsjob.json'), key=lambda p: p.stat().st_mtime).read_text()); check('kept_in_the_draft', [p['id'] for p in doc.get('paths', [])] == ['r1'])
