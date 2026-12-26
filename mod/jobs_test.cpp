@@ -1117,6 +1117,11 @@ static void joinedLate(){
      n.g[2]->abandon("gone",n.ms);n.run(10);CHECK(!n.g[0]->runner()->convoy().active().count(3));std::string why;CHECK(n.g[2]->load(coop,"coop",f,&why));n.x[2]=0;n.team[2]=0;n.run(30);
      CHECK(n.g[2]->join(n.g[0]->runner()->team(),began,n.ms).empty());n.run(200);CHECK(n.g[0]->runner()->convoy().active().count(3)==1&&n.g[1]->runner()->convoy().active().count(3)==1&&n.g[2]->runner()->convoy().reached(0,1)&&n.g[2]->runner()->convoy().active().size()==3);
      n.walk(0,201);n.run(20);CHECK(n.g[2]->runner()->stage()==1);}                                                                                                                             // the stage ends for him too
+    // What only the host's game makes is not made in his: he knows whoever began it by the number of the team. Ann, back in what she began, is its host again.
+    {const auto only=replaceOnce(coop,"\"count\":3,","\"count\":3,\"options\":{\"games\":\"host\"},");Net n{{},1000,{},{},{},f,{}};n.add(only,"coop",0);n.add(only,"coop",0);n.run(30);CHECK(n.g[0]->go(n.ms,true).empty());n.run(60);const uint64_t began=n.ms-1000;const auto team=n.g[0]->runner()->team();
+     n.add(only,"coop",0);n.run(30);CHECK(n.g[2]->join(team,began,n.ms).empty()&&!n.g[2]->mayHost());n.run(200);CHECK(n.g[2]->runner()->state()==State::Running&&n.g[2]->host()==1&&!n.g[2]->mayHost()&&!n.g[1]->mayHost()&&n.g[0]->mayHost());
+     n.walk(1,140);n.run(20);auto mules=[&](size_t i){unsigned m=0;for(auto& p:n.posts[i])m+=p.rfind("spawn mule 3",0)==0;return m;};CHECK(mules(0)==1&&mules(1)==0&&mules(2)==0);
+     n.g[0]->abandon("gone",n.ms);n.run(10);std::string why;CHECK(n.g[0]->load(only,"coop",f,&why));n.team[0]=0;n.run(30);CHECK(n.g[0]->join(team,began,n.ms).empty());n.run(100);CHECK(n.g[0]->runner()->state()==State::Running&&n.g[0]->mayHost()&&n.g[2]->host()==1);}
     // Enemies that came to Ann (near) are hers for him who joins late too: beside her, not around him, and only once he knows where she is.
     {const auto near=replaceOnce(replaceOnce(coop,"\"count\":3,","\"count\":3,\"options\":{\"near\":0},"),"\"format\":2","\"format\":3");
      Net n{{},1000,{},{},{},f,{}};n.add(near,"coop",0);n.add(near,"coop",0);n.run(30);CHECK(n.g[0]->go(n.ms,true).empty());n.run(60);const uint64_t began=n.ms-1000;n.walk(0,140);n.run(20);

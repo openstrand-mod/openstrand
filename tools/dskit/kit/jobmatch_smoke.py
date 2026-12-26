@@ -37,7 +37,8 @@ powers    a server with the rule powers=on: both leap 80 m without any job, and 
 party     they catch each other: s0 catches s1 once the head start is over, and s1 him again; s0 shoves s1 away; s0 goes through a portal and hangs on a strand, and s1 sees both; then hide and seek, over when both are found.
 escort    a truck along a route that only goes with somebody beside it: with s0, with both quicker, not alone; as far on its way in both games, and at the end of it the job is done for both.
 crates    a job's crates: s1 sees all three from the start, with nobody near them. A race: each takes one, s0 is home first, and s1 still has theirs and the third; with s1 home too nothing
-          is left in either game or at the server. A convoy: s1 leaves with one on the back; it lies where s1 stood, s0 takes it up, it counts, and all is gone when it is over.
+          is left in either game or at the server. A convoy: s1 leaves with one on the back; it lies where s1 stood, s0 takes it up, it counts; s1 comes back into the run and
+          there is no second set of them; all is gone when it is over.
 stages    a convoy with two stages: a message for whoever comes first, for each and once all are there; the second stage says so in both games and alarms the camps; a case that is
           gone sets off its trigger, and not before somebody had one.
 routes    two MULEs on routes, both porters over 50 m away: one goes to the end of its way and stays there, the other turns back there and comes the same way; neither minds a porter
@@ -205,7 +206,7 @@ TOKENS = {}                                           # slot: the job token of i
 def configure(c, slot):
     c.update(jobs=True, job_actions='boss', virtual_pad=True, puppet_probe=True)
     if {'people', 'opening', 'walkers'} & AS: c.update(overlay=True, passenger_key=0x4a, job_tour=True)
-    if PLAYER or {'shoot', 'online', 'opening', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits'} & AS:   # the server listens by now: a job token for this copy's account, as hostile_smoke (the rules of the server come with it)
+    if PLAYER or {'shoot', 'online', 'opening', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'party', 'escort', 'crates'} & AS:   # the server listens by now: a job token for this copy's account, as hostile_smoke (the rules of the server come with it)
         c.update(hostile=True)
         token = live.http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}, header='X-Coop-Job-Token').get('token', '')
         check(f'job_token_s{slot}', bool(token)); TOKENS[slot] = token
@@ -214,7 +215,7 @@ def configure(c, slot):
     if 'shoot' in AS: c.update(hostile=True, hostile_damage='job', overlay=True)   # (as for whoever joins a server that has it: what the job says)
     if 'powers' in AS: c.update(powers=True)   # (the launcher writes it for whoever joins a server with that rule)
     if {'publish', 'trial', 'change', 'together', 'best'} & AS: c.update(strandbox=True)
-    if {'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits'} & AS: c.update(job_finder=True, hostile_key=0x55)
+    if {'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best', 'limits', 'crates'} & AS: c.update(job_finder=True, hostile_key=0x55)
 
 
 def write_jobs():
@@ -236,11 +237,27 @@ def points(slot, mark=0):
     found = re.findall(r'^JOB points (\d+), best rival (\d+)', log(slot)[mark:], re.M); return tuple(map(int, found[-1])) if found else (0, 0)
 
 
-def begin(name, mode):
+def on_the_server(name):
+    """The job published by s0, as a player does it (one a minute): its id there."""
+    for _ in range(5):
+        mark = len(log(0)); ds(0, 'cmd', 'puppet.job', 'publish', name)
+        got = until(lambda: re.search(r'^JOB (?:published ([0-9a-z]{12}) v|server publish\S*: \d)', log(0)[mark:], re.M), 20)
+        if got and got.group(1): return got.group(1)
+        time.sleep(16)
+    live.require(name + '_published', False)
+
+
+def counts(what, marks):
+    """The run is in the server's books for everyone: it refuses a report that has anything it does not know."""
+    check(what, bool(both(r'^JOB verdict (track-only|verified)', 30, marks))); report[what + '_lines'] = [re.findall(r'^JOB (?:verdict|run not|report).*$', log(s)[marks[s]:], re.M)[-3:] for s in ALL]
+
+
+def begin(name, mode, listed=False):
+    """listed: from the server's list, so that the run is reported to it."""
     for s in ALL: goto(s, 4 * s, 4 * s)
-    time.sleep(8)
+    time.sleep(8); ident = on_the_server(name) if listed else None
     marks = [len(log(s)) for s in ALL]
-    for s in ALL: ds(s, 'cmd', 'puppet.job', 'load', name, mode)
+    for s in ALL: ds(s, 'cmd', 'puppet.job', *(('fetch', ident, mode) if ident else ('load', name, mode)))
     live.require(name + '_both_ready', both(r'^JOB state loaded -> ready', 30, marks))
     time.sleep(3)   # JobJoin every 2 s: s0 counts s1 at the start
     ds(0, 'cmd', 'puppet.job', 'go')
@@ -275,8 +292,9 @@ def crate(name, m):
 def fetch(name, m, s=0, where=None, got=None):
     """A crate of the job (where its maker's game says it lies, or at a place) onto that copy's back, with the game's own key. got: it is there (else s0's game says so)."""
     if not where:
-        if not until(lambda: crate(name, m), 15): return False
-        time.sleep(4); where = crate(name, m); report.setdefault('crates', {})[name] = where
+        until(lambda: crate(name, m), 12); time.sleep(4); where = crate(name, m) or crate(name, (0, 0))   # (said once for a place: where the run before had it, it is not said again)
+        if not where: return False
+        report.setdefault('crates', {})[name] = where
     times = lambda: len(re.findall(r'^JOBCARGO \d of \d there, [1-9] carried', log(s)[m[s]:], re.M)); had = times(); got = got or (lambda: times() > had)
     # The teleport stands him up: E held at once; on the next sides after C twice, for a Sam who sat down again.
     for k, (dx, dy, h) in enumerate(((-.9, 0, 0), (.9, 0, 180), (0, -.9, 90), (0, .9, 270)) * 2):
@@ -287,8 +305,23 @@ def fetch(name, m, s=0, where=None, got=None):
     return False
 
 
+CRATES = dict(o1=0x0782598d, o2=0x485b9f46, o3=0x09e6bb84)     # what the job's crates are (mod/cargokinds.h)
+
+
+def held(s, had=None):
+    """How many of those kinds that copy's Sam carries (more than HAD)."""
+    load = {int(h): n for h, n in (runtime.reader(s, 'groupstate.py', 'carry') or {}).items()}; return {o: load.get(h, 0) - (had or {}).get(o, 0) for o, h in CRATES.items()}
+
+
+def lying(s):
+    """The crates of those kinds on the ground around there in that game: (id, x, y)."""
+    k = len(log(s)); ds(s, 'cmd', 'puppet.cargo', 'list', '0'); rows = until(lambda: re.search(r'^CARGO list \d+ records[^\n]*', log(s)[k:], re.M), 15, .5)
+    found = re.findall(r'i=\d+ slot=\w+ h=0x\w+ s=0x(\w+) item=0x(\w+) at=([-\d.e+]+),([-\d.e+]+),', rows.group(0) if rows else '')
+    return sorted((o, round(float(x), 1), round(float(y), 1)) for state, item, x, y in found for o, h in CRATES.items() if int(item, 16) == h and int(state, 16) >> 8 & 0xff == 1 and math.hypot(float(x) - X, float(y) - Y) < 120)
+
+
 def delivery():
-    m = begin('delivery', 'coop')
+    had = [held(s) for s in (0, 1)]; m = begin('delivery', 'coop')
     live.require('host_made_both', until(lambda: re.search(r'^JOBCARGO 2 of 2 there', log(0)[m[0]:], re.M), 25))
     check('visitor_made_none', 'asked for' not in ''.join(l for l in log(1)[m[1]:].splitlines(True) if l.startswith('JOBCARGO')))
     time.sleep(8); live.pictures('crates')
@@ -296,39 +329,31 @@ def delivery():
     live.require('first_crate', fetch('o1', m)); live.require('second_crate', fetch('o2', m), essential=False); live.pictures('carried')
     goto(0, -40, 0)
     check('both_delivered', bool(both(r'^JOB state running -> finished', 40, m)))
-    check('crates_gone', bool(until(lambda: len(re.findall(r'^JOBCARGO record \d+ taken away', log(0)[m[0]:], re.M)) >= 2, 15))); live.pictures('delivered')
-
-
-CRATES = dict(o1=0x0782598d, o2=0x485b9f46, o3=0x09e6bb84)     # what the job's crates are (mod/cargokinds.h)
+    check('crates_gone', bool(until(lambda: not any(any(held(s, had[s]).values()) or lying(s) for s in (0, 1)), 20, 1))); live.pictures('delivered')
 
 
 def crates():
     """A job's crates belong to whoever plays it (docs/design/case-ledger.md, "A job's crates")."""
-    load = lambda s: {int(h): n for h, n in (runtime.reader(s, 'groupstate.py', 'carry') or {}).items()}; had = [load(s) for s in (0, 1)]
-    held = lambda s: {o: load(s).get(h, 0) - had[s].get(h, 0) for o, h in CRATES.items()}; ended = lambda s, m: bool(re.search(r'^JOB state running -> finished', log(s)[m[s]:], re.M))
-
-    def lying(s):
-        """The crates of those kinds on the ground around there in that game: (id, x, y)."""
-        k = len(log(s)); ds(s, 'cmd', 'puppet.cargo', 'list', '0'); rows = until(lambda: re.search(r'^CARGO list \d+ records[^\n]*', log(s)[k:], re.M), 15, .5)
-        found = re.findall(r'i=\d+ slot=\w+ h=0x\w+ s=0x(\w+) item=0x(\w+) at=([-\d.e+]+),([-\d.e+]+),', rows.group(0) if rows else '')
-        return sorted((o, round(float(x), 1), round(float(y), 1)) for state, item, x, y in found for o, h in CRATES.items() if int(item, 16) == h and int(state, 16) >> 8 & 0xff == 1 and math.hypot(float(x) - X, float(y) - Y) < 120)
-
+    had = [held(s) for s in (0, 1)]; on_back = lambda s: held(s, had[s]); ended = lambda s, m: bool(re.search(r'^JOB state running -> finished', log(s)[m[s]:], re.M))
     kinds = lambda s: sorted(o for o, *_ in lying(s)); before = [lying(s) for s in (0, 1)]
     listed = lambda: [c for c in live.http('GET', f'/coop/cases?area=200&r=3000&x={X:g}&z={Y:g}', token=live.tokens[0], header='X-Coop-Token')['cases'] if c.get('job') and c['where'] != 'gone']
-    nothing = lambda: all(lying(s) == before[s] and not any(held(s).values()) for s in (0, 1)) and not listed(); report['crates_before'] = before; live.require('none_there_before', not any(before) and not listed())
+    nothing = lambda: all(lying(s) == before[s] and not any(on_back(s).values()) for s in (0, 1)) and not listed(); report['crates_before'] = before; live.require('none_there_before', not any(before) and not listed())
     made = lambda m: bool(until(lambda: re.search(r'^JOBCARGO 3 of 3 there', log(0)[m[0]:], re.M), 25)) and bool(until(lambda: len(re.findall(r'^CASES create c\w+ item', log(1)[m[1]:], re.M)) >= 3, 20))
     # Everybody for themselves.
     m = begin('crates', 'race'); live.require('seen_from_the_start', made(m)); time.sleep(4); report['crates_seen'] = [lying(s) for s in (0, 1)]; check('all_three_in_both', kinds(0) == kinds(1) == ['o1', 'o2', 'o3']); check('three_at_the_server', len(listed()) == 3)
-    live.require('s1_takes_one', fetch('o1', m, 1, got=lambda: held(1)['o1'] == 1)); check('gone_for_s0', bool(until(lambda: kinds(0) == ['o2', 'o3'], 20, 1))); live.require('s0_takes_one', fetch('o2', m, got=lambda: held(0)['o2'] == 1)); check('gone_for_s1', bool(until(lambda: kinds(1) == ['o3'], 20, 1))); live.pictures('crates-taken')
-    goto(0, -40, 0); check('s0_home_first', bool(until(lambda: ended(0, m), 30))); time.sleep(12); report['crates_first_home'] = [(lying(s), held(s)) for s in (0, 1)]
-    check('s1_goes_on_with_theirs', not ended(1, m) and held(1)['o1'] == 1 and 'o3' in kinds(1)); check('none_left_with_s0', lying(0) == before[0] and not any(held(0).values())); live.pictures('crates-first-home')
+    live.require('s1_takes_one', fetch('o1', m, 1, got=lambda: on_back(1)['o1'] == 1)); check('gone_for_s0', bool(until(lambda: kinds(0) == ['o2', 'o3'], 20, 1))); live.require('s0_takes_one', fetch('o2', m, got=lambda: on_back(0)['o2'] == 1)); check('gone_for_s1', bool(until(lambda: kinds(1) == ['o3'], 20, 1))); live.pictures('crates-taken')
+    goto(0, -40, 0); check('s0_home_first', bool(until(lambda: ended(0, m), 30))); time.sleep(12); report['crates_first_home'] = [(lying(s), on_back(s)) for s in (0, 1)]
+    check('s1_goes_on_with_theirs', not ended(1, m) and on_back(1)['o1'] == 1 and 'o3' in kinds(1)); check('none_left_with_s0', lying(0) == before[0] and not any(on_back(0).values())); live.pictures('crates-first-home')
     goto(1, -40, 3); check('s1_home', bool(until(lambda: ended(1, m), 30))); check('all_gone_after_the_race', bool(until(nothing, 40, 2))); live.pictures('crates-race-over')
     # Together, and one of them leaves with a crate.
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
-    m = begin('crates', 'coop'); live.require('seen_again', made(m)); live.require('s1_takes_one_again', fetch('o1', m, 1, got=lambda: held(1)['o1'] == 1)); stand(1, 24, 6); time.sleep(6); ds(1, 'cmd', 'puppet.job', 'abandon')
-    near = lambda: [(x, y) for o, x, y in lying(0) if o == 'o1' and math.hypot(x - X - 24, y - Y - 6) < 6]; check('lies_where_s1_left_it', bool(until(near, 25, 1))); check('none_left_with_s1', bool(until(lambda: lying(1) == before[1] and not any(held(1).values()), 15, 1))); live.pictures('crates-left')
+    m = begin('crates', 'coop', listed=True); live.require('seen_again', made(m)); live.require('s1_takes_one_again', fetch('o1', m, 1, got=lambda: on_back(1)['o1'] == 1)); stand(1, 24, 6); time.sleep(6); ds(1, 'cmd', 'puppet.job', 'abandon')
+    near = lambda: [(x, y) for o, x, y in lying(0) if o == 'o1' and math.hypot(x - X - 24, y - Y - 6) < 6]; check('lies_where_s1_left_it', bool(until(near, 25, 1))); check('none_left_with_s1', bool(until(lambda: lying(1) == before[1] and not any(on_back(1).values()), 15, 1))); live.pictures('crates-left')
     found = near(); k = len(log(0)); ds(0, 'cmd', 'puppet.cargo', 'groundz', *[f'{v:.2f}' for v in found[0]]) if found else None; z = until(lambda: re.findall(r'^GROUNDZ \S+ \S+ (-?[\d.]+)', log(0)[k:], re.M), 5) if found else None
-    live.require('s0_takes_it_up', bool(z) and fetch('o1', m, 0, (*found[0], float(z[-1])), lambda: held(0)['o1'] == 1)); check('counts_for_s0', held(0)['o1'] == 1 and bool(re.search(r'^JOBCARGO 2 of 3 there, 1 carried', log(0)[m[0]:], re.M)))
+    live.require('s0_takes_it_up', bool(z) and fetch('o1', m, 0, (*found[0], float(z[-1])), lambda: on_back(0)['o1'] == 1)); check('counts_for_s0', on_back(0)['o1'] == 1 and bool(re.search(r'^JOBCARGO 2 of 3 there, 1 carried', log(0)[m[0]:], re.M)))
+    # And in again: whoever comes later makes none of them anew.
+    k = len(log(1)); back_into('crates'); live.require('s1_in_it_again', bool(until(lambda: re.search(r'^JOB state held -> running', log(1)[k:], re.M), 70))); check('sees_what_is_left', bool(until(lambda: kinds(1) == ['o2', 'o3'], 30, 2)))
+    time.sleep(10); report['crates_joined'] = [listed(), [lying(s) for s in (0, 1)], re.findall(r'^(?:JOBCARGO|CASES (?:create|gone|make)).*$', log(1)[k:], re.M)[-20:]]; check('no_second_set', len(listed()) == 3 and kinds(0) == kinds(1) == ['o2', 'o3'] and not re.search(r'^JOBCARGO \S+ asked for', log(1)[k:], re.M)); live.pictures('crates-joined')
     goto(0, -40, 0); check('home_with_it', bool(until(lambda: ended(0, m), 30))); check('all_gone_after_the_convoy', bool(until(nothing, 40, 2))); k = [len(log(s)) for s in (0, 1)]; time.sleep(10); check('and_stays_gone', nothing() and not any('CASES create' in log(s)[k[s]:] for s in (0, 1)))
     report['crates_lines'] = [re.findall(r'^(?:JOBCARGO|CASES (?:create|gone|make|take|put|delete)|JOB state).*$', log(s)[m[s]:], re.M)[-40:] for s in (0, 1)]
 
@@ -399,7 +424,10 @@ def find():
     ds(1, 'cmd', 'puppet.job', 'find', 'press'); time.sleep(1); report['find_after'] = state(1); check('offers_the_way_back', 'on Play again' in report['find_after'])   # again, a like, then the way back
     ds(1, 'cmd', 'puppet.job', 'find', 'key', 'right'); ds(1, 'cmd', 'puppet.job', 'find', 'key', 'enter')
     check('liked', bool(until(lambda: re.search(r'^JOB liked', log(1)[m[1]:], re.M), 12))); live.pictures('next')
-    ds(1, 'cmd', 'puppet.job', 'find', 'key', 'right'); report['find_back'] = state(1); check('way_back_beside_it', 'on Go back' in report['find_back'])
+    for _ in range(3):   # a like put him back on Play again
+        if 'on Go back' in state(1): break
+        ds(1, 'cmd', 'puppet.job', 'find', 'key', 'right'); time.sleep(.4)
+    report['find_back'] = state(1); check('way_back_beside_it', 'on Go back' in report['find_back'])
     ds(1, 'cmd', 'puppet.job', 'find', 'key', 'enter'); check('went_back', bool(until(lambda: re.search(r'^FINDER back to where he was', log(1)[m[1]:], re.M), 10))); time.sleep(10); live.pictures('back')
     report['finder_lines'] = [re.findall(r'^FINDER (?!state).*$', log(s)[m[s]:], re.M)[-12:] for s in (0, 1)]
 
@@ -520,6 +548,15 @@ def best():
     report['finder_week'] = state(0); live.pictures('best-week'); check('week_shelf', 'Porters of the week' in report['finder_week']); ds(0, 'cmd', 'puppet.job', 'find', 'key', 'esc')
 
 
+def back_into(name):
+    """s1 gives the job up, goes away, and into the run under way from the finder's list, as a player does it."""
+    ds(1, 'cmd', 'puppet.job', 'unload'); goto(1, -200, 0, 40); time.sleep(8); ds(1, 'cmd', 'puppet.job', 'find', 'press'); time.sleep(3)
+    for _ in range(5):
+        if 'shelf Right now' in state(1): break
+        ds(1, 'cmd', 'puppet.job', 'find', 'key', 'pgup'); time.sleep(1)
+    live.require(name + '_is_listed', bool(until(lambda: '(Join' in state(1), 40, 3))); report[name + '_state'] = state(1); live.pictures(name + '-list'); ds(1, 'cmd', 'puppet.job', 'find', 'key', 'enter')
+
+
 def under():
     until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2); mark = len(log(0)); ds(0, 'cmd', 'puppet.job', 'publish', 'match')
     live.require('match_published', bool(until(lambda: re.search(r'^JOB published ', log(0)[mark:], re.M), 20)))
@@ -533,12 +570,7 @@ def under():
     ds(1, 'cmd', 'puppet.job', 'find', 'press'); live.require('told_under_way', bool(until(lambda: 'is under way' in state(1), 60, 3))); report['under_hint'] = state(1); live.pictures('under-hint')
     ds(1, 'cmd', 'puppet.job', 'find', 'press'); live.require('in_it', ran(1)); in_it('has_the_others_points'); check('s0_is_told', bool(re.search(r'^JOB .*joins\.', log(0)[m[0]:], re.M)))
     # He leaves, and comes back from the list.
-    ds(1, 'cmd', 'puppet.job', 'unload'); goto(1, -200, 0, 40); time.sleep(8); ds(1, 'cmd', 'puppet.job', 'find', 'press'); time.sleep(3)
-    for _ in range(5):
-        if 'shelf Right now' in state(1): break
-        ds(1, 'cmd', 'puppet.job', 'find', 'key', 'pgup'); time.sleep(1)
-    live.require('it_is_listed', bool(until(lambda: '(Join' in state(1), 40, 3))); report['under_state'] = state(1); live.pictures('under-list')
-    ds(1, 'cmd', 'puppet.job', 'find', 'key', 'enter'); live.require('in_it_again', ran(2)); in_it('has_them_again')
+    back_into('under'); live.require('in_it_again', ran(2)); in_it('has_them_again')
     check('both_finished', bool(both(r'^JOB state running -> finished', 240, m))); report['under_ends'] = [re.findall(r'^JOB (?:result|Smoke match).*$', log(s)[m[s]:], re.M)[-3:] for s in (0, 1)]
 
 
@@ -593,8 +625,9 @@ def enemies(s):
 
 
 def camps(s):
-    """How alarmed each camp near is in this game (3 and more: alarmed)."""
-    out = subprocess.run([*kitenv.WINPY, smokelib.win(Path(kitenv.TOOLS) / 'actors.py'), str(run_pid(s))], capture_output=True, text=True, errors='replace', timeout=90).stdout; return [int(p) for p in re.findall(r'^MuleCP .* phase (\d+)', out, re.M)]
+    """How alarmed each camp is in this game (3 and more: alarmed), the nearest to the smoke's place first."""
+    out = subprocess.run([*kitenv.WINPY, smokelib.win(Path(kitenv.TOOLS) / 'actors.py'), str(run_pid(s))], capture_output=True, text=True, errors='replace', timeout=90).stdout
+    return [p for _, p in sorted((math.hypot(float(x) - X, float(y) - Y), int(p)) for x, y, p in re.findall(r'^MuleCP .* at (-?[\d.]+),(-?[\d.]+),.* phase (\d+)', out, re.M))]
 
 
 def stages():
@@ -609,7 +642,7 @@ def stages():
     for i in mine[-1:]: ds(0, 'cmd', 'puppet.cargo', 'delete', str(i))
     check('a_lost_case_is_told', bool(until(lambda: told(0, 'A case is gone.') == 1, 15))); check('only_to_him', told(1, 'A case is gone.') == 0)
     goto(0, 0, -40); check('second_stage_in_both', bool(until(lambda: both_told('Now the second one.'), 25))); time.sleep(6); report['camps_after'] = [camps(s) for s in (0, 1)]; live.pictures('second-stage')
-    check('camps_alarmed', any(p < 3 for c in report['camps_before'] for p in c) and any(c and all(p >= 3 for p in c) for c in report['camps_after']))   # (in the game that set it off)
+    check('camps_alarmed', all(c and max(c) < 3 for c in report['camps_before']) and all(c and min(c[:4]) >= 3 and sum(p >= 3 for p in c) >= len(c) - 1 for c in report['camps_after']))   # (one far away the game leaves calm)
     check('not_done_yet', all(not re.search(r'^JOB state running -> finished', log(s)[m[s]:], re.M) for s in (0, 1))); goto(1, -40, 0); check('done_after_the_second', bool(both(r'^JOB state running -> finished', 40, m)))
 
 
@@ -639,7 +672,8 @@ def limits():
     ds(1, 'cmd', 'puppet.job', 'find', 'press'); listed = until(lambda: 'Smoke match' in state(1) and state(1), 60, 4); report['listed'] = listed; check('the_other_finds_it', bool(listed)); live.pictures('limits-listed')
     report['removed'] = live.http('POST', '/coop/job-remove', {'player': ACCOUNTS[0], 'id': ident}, TOKENS[0], 'X-Coop-Job-Token')
     gone = until(lambda: 'Smoke match' not in state(1) and state(1), 90, 5); report['after'] = gone; check('gone_from_his_list', bool(gone)); live.pictures('limits-gone'); ds(1, 'cmd', 'puppet.job', 'find', 'press')
-    k = len(log(0)); ds(0, 'cmd', 'puppet.job', 'fetch', ident, 'race'); report['fetch_after'] = until(lambda: re.findall(r'^JOB (?:server fetch|fetched|not ).*$', log(0)[k:], re.M), 15); check('nor_to_be_fetched', bool(report['fetch_after']) and 'fetched' not in report['fetch_after'][0])
+    def fetched(s): k = len(log(s)); ds(s, 'cmd', 'puppet.job', 'fetch', ident, 'race'); return until(lambda: re.search(r'^JOB (?:server fetch\S*: .*|fetched .*|not fetched.*)$', log(s)[k:], re.M), 20)
+    report['fetch_after'] = [r and r.group(0) for r in map(fetched, (1, 0))]; check('nor_to_be_fetched', '404 job is hidden' in (report['fetch_after'][0] or '')); check('its_author_still_has_it', 'fetched' in (report['fetch_after'][1] or ''))
 
 
 def rival():
@@ -682,7 +716,7 @@ def publish():
     ds(0, 'pad', 'key P 120', 'wait 800', *down, *right * 2, 'press A 150', 'wait 1500'); check('opened_from_the_text', said(r'^STRANDBOX opened ridge from the clipboard', 10)); live.pictures('publish-pasted')
     ds(0, 'pad', 'key ENTER 150', 'wait 1000'); check('played_as_a_race', said(r'^JOB loaded .* as race$', 60)); report['played'] = re.findall(r'^(?:JOB|STRANDBOX) .*$', log(0)[m[0]:], re.M)[-14:]; time.sleep(4); live.pictures('publish-played')
     ds(0, 'pad', 'key F6 150', 'wait 4000')
-    ds(1, 'cmd', 'puppet.job', 'find', 'press'); check('the_other_finds_it', bool(until(lambda: 'ridge' in state(1).lower(), 60, 5))); report['found'] = state(1); check('its_finder_is_open', not report['found'].startswith('closed')); live.pictures('publish-found'); time.sleep(3); live.pictures('publish-plan'); check('its_plan_is_asked', said(r'^FINDER plan of 000000000001: [2-9]', 10, 1))
+    ds(1, 'cmd', 'puppet.job', 'find', 'press'); check('the_other_finds_it', bool(until(lambda: 'ridge' in state(1).lower(), 60, 5))); report['found'] = state(1); check('its_finder_is_open', not report['found'].startswith('closed')); live.pictures('publish-found'); time.sleep(3); live.pictures('publish-plan'); check('its_plan_is_asked', said(r'^FINDER plan of [0-9a-z]{12}: [2-9]', 10, 1))
     ds(0, 'pad', 'key F6 150', 'wait 3000')
 
 
@@ -730,6 +764,15 @@ def look_at(s, x, y, name, back=75, up=16):
     live.pictures(name); ds(s, 'cmd', 'puppet.flycam', 'off'); time.sleep(3)
 
 
+def get_off(s):
+    """He gets off what he drives, if he does: brakes and presses the key, a few times over."""
+    riding = lambda: (re.findall(r'^RIDE local kind=(\d)', log(s), re.M) or ['0'])[-1] != '0'
+    for brake in (0, 900, 0, 900, 0):
+        if not riding(): break
+        live.pad_done(s, (f'key S {brake}', 'key F 300', 'wait 4000') if brake else ('key F 300', 'wait 4000'))
+    return not riding()
+
+
 def machine(m, said, place):
     """One drives the job's truck with jets; the other game is told of it."""
     check('truck_in_both', bool(both(r'^JOBVEHICLE o1 stands there', 30, m)))
@@ -739,8 +782,8 @@ def machine(m, said, place):
         if said(0, r'^RIDE local kind=2', 1): break
     check('s0_drives', bool(said(0, r'^RIDE local kind=2', 1))); live.pictures('wild-in')
     check('s1_told_of_the_machine', bool(said(1, r"^WILD another player's machine: jets wings, 5 wagons", 10)))
-    ds(0, 'pad', 'key W 900', 'key W+SHIFT 450', 'key S 3000', 'wait 100'); time.sleep(1.2); live.pictures('wild-jets'); time.sleep(6)   # (the canyon is 80 m that way; over 65 km/h the wings go out, S no longer brakes but climbs, and he is gone)
-    live.pad_done(0, ('key F 300', 'wait 5000'))
+    ds(0, 'pad', 'key W 900', 'key W+SHIFT 250', 'key S 3000', 'wait 100'); time.sleep(1.05); live.pictures('wild-jets'); time.sleep(6)   # (the canyon is 80 m that way; over 65 km/h the wings go out, S no longer brakes but climbs, and he is gone)
+    check('s0_gets_off', get_off(0))
     # With DSKIT_PLAYER=1 vehicles that are left are shared through the server. The job's own are not among them: they stay in both games, and nobody is offered this one.
     lines = [re.findall(r'^PARKED (?!the server|reads).*$', log(s)[m[s]:], re.M) for s in (0, 1)]; report['parked'] = [x[-6:] for x in lines]
     check('truck_is_the_jobs_alone', not any('yjob-' in l or 'left their vehicle' in l for x in lines for l in x))
@@ -796,7 +839,7 @@ def wild():
 
 def boss():
     """One of them is the titan: it strikes the other, who brings it down; both games end the job, and who was the titan stands there unhurt."""
-    m = begin('boss', 'coop'); said = lambda s, rx, seconds, at0=0: until(lambda: re.search(rx, log(s)[max(m[s], at0):], re.M), seconds); place = lambda s, x, y, z, h: ds(s, 'cmd', 'puppet.ride', 'place', *(f'{v:.2f}' for v in (x, y, z, h)))
+    m = begin('boss', 'coop', listed=True); said = lambda s, rx, seconds, at0=0: until(lambda: re.search(rx, log(s)[max(m[s], at0):], re.M), seconds); place = lambda s, x, y, z, h: ds(s, 'cmd', 'puppet.ride', 'place', *(f'{v:.2f}' for v in (x, y, z, h)))
     goto(0, 0, 14); goto(1, 26, 20); check('titan_in_both', bool(both(r'^SPAWNREG group \d+ \w+ ready', 60, m))); time.sleep(17); goto(0, 0, 16); time.sleep(4); ds(0, 'pad', 'key J 200'); live.require('s0_is_the_titan', bool(said(0, r'^BEAST led: ', 10)))
     ds(0, 'cmd', 'puppet.wild', 'beast', 'watch', '60000'); ds(0, 'pad', 'key W 3000', 'wait 100'); time.sleep(4); at_ = lambda: tuple(float(v) for v in re.findall(r'^BEAST led at (\S+) (\S+) (\S+) yaw (\S+)', log(0)[m[0]:], re.M)[-1]); x, y, z, yaw = at_()
     look_at(1, x, y, 'boss-seen'); ds(0, 'pad', 'look 0 -0.6 600'); time.sleep(2.5); aims = re.findall(r'^BEAST led at .* aim (\S+) (\S+) ', log(0)[m[0]:], re.M); hit = tuple(float(v) for v in aims[-1]) if aims else (x, y + 20)
@@ -807,7 +850,7 @@ def boss():
     lives = lambda s: re.findall(r'^TRAPSYNC traplife .*?-> (\d+)%', log(s)[m[s]:], re.M); check('its_life_is_one', bool(until(lambda: lives(0) and int(lives(0)[-1]) <= 65, 10))); time.sleep(1.5); live.pictures('boss-hurt')
     ds(1, 'cmd', 'puppet.cargo', 'killgroup', 'trap', 't1')
     report['boss'] = dict(hits=re.findall(r'^(?:BOSSSTATE|BOSSHIT|TRAPSYNC|KILLGROUP).*$', log(1)[m[1]:], re.M)[-8:], s0=lives(0), lines=[re.findall(r'^(?:BEAST (?!led at|at )|JOB (?:state|result|warning)|WILD (?!sam)).*$', log(s)[m[s]:], re.M)[-24:] for s in (0, 1)])
-    check('brought_down', bool(both(r'^JOB state running -> finished', 20, m))); check('titan_let_him_go', bool(said(0, r'^BEAST (?:it is gone|let go)', 10))); time.sleep(4); live.pictures('boss-over')
+    check('brought_down', bool(both(r'^JOB state running -> finished', 20, m))); counts('boss_counts', m); check('titan_let_him_go', bool(said(0, r'^BEAST (?:it is gone|let go)', 10))); time.sleep(4); live.pictures('boss-over')
     check('s0_lives', not (runtime.reader(0, 'groupstate.py', 'vitals') or {}).get('dead'))
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
 
@@ -894,7 +937,7 @@ def folk(s, who):
 
 def walkers():
     """Somebody who comes along (docs/design/people.md): behind the one who leads them in both games, taken over by the other, there for both; and one who walks about is at the same place in both."""
-    m = begin('walkers', 'coop'); said = lambda s, rx, seconds, at0=0: until(lambda: re.search(rx, log(s)[max(m[s], at0):], re.M), seconds); marks = lambda: [len(log(s)) for s in (0, 1)]; report['walkers_at'] = []
+    m = begin('walkers', 'coop', listed=True); said = lambda s, rx, seconds, at0=0: until(lambda: re.search(rx, log(s)[max(m[s], at0):], re.M), seconds); marks = lambda: [len(log(s)) for s in (0, 1)]; report['walkers_at'] = []
     apart = lambda who: (lambda a, b: math.hypot(a[0] - b[0], a[1] - b[1]) if a and b else 99)(folk(0, who), folk(1, who)); note = lambda what: report['walkers_at'].append([what, *[folk(s, 'p1') for s in (0, 1)], round(apart('p1'), 2), round(apart('p2'), 2)])
     check('stand_in_both', bool(both(r'^PEOPLE 2 of 2 shown', 40, m))); note('start'); time.sleep(4); far = []
     for _ in range(8): far.append(round(apart('p2'), 2)); time.sleep(1.5)
@@ -905,7 +948,7 @@ def walkers():
     # The other one takes them over, and brings them home.
     lx, ly = folk(1, 'p1')[:2]; stand(1, lx - X + .6, ly - Y - 1.2, 334); time.sleep(6); at_ = marks(); ds(1, 'pad', 'key J 150'); check('s1_takes_over', bool(said(1, r'^PEOPLE p1 comes along', 6, at_[1]))); check('with_s1_in_both', bool(until(lambda: folk(0, 'p1')[4] and folk(0, 'p1')[4] == folk(1, 'p1')[4], 5)))
     ds(1, 'pad', 'key J 150'); time.sleep(1); stand(1, 0, -44); time.sleep(8); note('told to wait'); live.pictures('walkers-wait'); at_ = marks(); stand(1, *[a - b for a, b in zip(folk(1, 'p1')[:2], (X - .6, Y + 1.2))], 334); time.sleep(5); ds(1, 'pad', 'key J 150'); said(1, r'^PEOPLE p1 comes along', 6, at_[1])
-    stand(1, 0, -55); check('walkers_done_in_both', bool(both(r'^JOB state running -> finished', 40, m))); time.sleep(1); note('there'); live.pictures('walkers-done'); check('told_both', all(re.search(r'^JOB Home, both of you', log(s)[m[s]:], re.M) for s in (0, 1))); check('said_once', sum(len(re.findall(r'^PEOPLE p1 is there', log(s)[m[s]:], re.M)) for s in (0, 1)) == 1)
+    stand(1, 0, -55); check('walkers_done_in_both', bool(both(r'^JOB state running -> finished', 40, m))); counts('walkers_count', m); time.sleep(1); note('there'); live.pictures('walkers-done'); check('told_both', all(re.search(r'^JOB Home, both of you', log(s)[m[s]:], re.M) for s in (0, 1))); check('said_once', sum(len(re.findall(r'^PEOPLE p1 is there', log(s)[m[s]:], re.M)) for s in (0, 1)) == 1)
     report['walkers'] = [re.findall(r'^(?:PEOPLE (?!CHARACTER)|JOB (?:state|result|Home)).*$', log(s)[m[s]:], re.M)[-40:] for s in (0, 1)]
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
 
@@ -935,9 +978,9 @@ def picks():
     report['picksrace'] = [re.findall(r'^(?:PICKS|JOB (?:state|result)).*$', log(s)[m[s]:], re.M)[-20:] for s in (0, 1)]
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
     # For their points.
-    m = begin('pickspoints', 'race'); clear(); at_ = marks(); hop(0, (-10, -11)); said(0, has(0, 1, 3), 10, at_[0]); hop(0, (-10, -18)); hop(1, (-10, -11)); time.sleep(1.5);   # out of the way: two who stand there when it is back both have it
+    m = begin('pickspoints', 'race', listed=True); clear(); at_ = marks(); hop(0, (-10, -11)); said(0, has(0, 1, 3), 10, at_[0]); hop(0, (-10, -18)); hop(1, (-10, -11)); time.sleep(1.5);   # out of the way: two who stand there when it is back both have it
     a = points(1, m[1]); report['picks_points'] = [a]; check('points_to_the_taker', a == (0, 25))   # each log says what the other has as soon as it changes, his own only when there is something to say
-    check('back_again', bool(until(lambda: points(0, m[0])[1] == 25, 14))); hop(0, (-3, -11)); time.sleep(5); live.pictures('picks-points'); hop(0, (4, -11)); check('won_by_points', bool(both(r'^JOB state running -> finished', 20, m)))
+    check('back_again', bool(until(lambda: points(0, m[0])[1] == 25, 14))); hop(0, (-3, -11)); time.sleep(5); live.pictures('picks-points'); hop(0, (4, -11)); check('won_by_points', bool(both(r'^JOB state running -> finished', 20, m))); counts('points_count', m)
     report['picks_points'].append([points(s, m[s]) for s in (0, 1)]); time.sleep(2); live.pictures('picks-won')
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
 
@@ -1019,7 +1062,7 @@ def shoot():
 
 def raid():
     """Two sides steal each other's crate (docs/design/raid.md): one is taken, seen over its carrier in both games and brought home for the points; the other's carrier is shot, it lies there, and one of its side sends it home; then the match is won."""
-    m = begin('raid', 'hostile'); said = lambda s, rx, seconds, at0=0: until(lambda: re.search(rx, log(s)[max(m[s], at0):], re.M), seconds); marks = lambda: [len(log(s)) for s in (0, 1)]
+    m = begin('raid', 'hostile', listed=True); said = lambda s, rx, seconds, at0=0: until(lambda: re.search(rx, log(s)[max(m[s], at0):], re.M), seconds); marks = lambda: [len(log(s)) for s in (0, 1)]
     in_both = lambda rx, seconds, at: all([bool(said(s, rx, seconds, at[s])) for s in (0, 1)]); blow = lambda s, what: ds(s, 'cmd', 'puppet.cargo', 'shotat', str(what))
     check('each_in_a_base', all(said(s, r'^JOBBASE b\d: he begins there', 10) for s in (0, 1))); base = {s: re.findall(r'^JOBBASE (b\d): he begins', log(s)[m[s]:], re.M)[-1] for s in (0, 1)}; way = {s: 30 if base[s] == 'b2' else -30 for s in (0, 1)}; own = {s: 1 if base[s] == 'b2' else 0 for s in (0, 1)}
     check('crates_at_home', in_both(r'^RAID crate 0 at home', 10, m) and in_both(r'^RAID crate 1 at home', 10, m)); goto(0, way[0] + (6 if way[0] < 0 else -6), 5); goto(1, way[1] + (6 if way[1] < 0 else -6), 5); time.sleep(8); live.pictures('raid-homes')
@@ -1030,7 +1073,7 @@ def raid():
         if re.search(r'^JOBBACK out', log(1)[at[1]:], re.M): break
         blow(0, 1012); time.sleep(1.2)
     check('it_lies_in_both', in_both(rf'^RAID crate {own[0]} lies', 6, at)); live.pictures('raid-lies'); goto(0, 4, 0); check('sent_home_in_both', in_both(rf'^RAID crate {own[0]} at home[^\n]*', 12, [at[s] + log(s)[at[s]:].rfind(f'RAID crate {own[0]} lies') for s in (0, 1)]))
-    at = marks(); goto(0, way[1], 0); in_both(rf'^RAID crate {own[1]} carried by', 12, at); goto(0, way[0], 0); check('won_in_both', bool(both(r'^JOB state running -> finished', 20, m))); time.sleep(2); live.pictures('raid-won')
+    at = marks(); goto(0, way[1], 0); in_both(rf'^RAID crate {own[1]} carried by', 12, at); goto(0, way[0], 0); check('won_in_both', bool(both(r'^JOB state running -> finished', 20, m))); counts('raid_counts', m); time.sleep(2); live.pictures('raid-won')
     report['raid'] = [re.findall(r'^(?:RAID|JOBBASE|JOBBACK|JOB (?:You|The|Your|Host|Visiting|state|result|points)).*$', log(s)[m[s]:], re.M)[-60:] for s in (0, 1)]
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
 
@@ -1060,15 +1103,15 @@ def party():
     check('s1_sees_the_strand', report['party_strands'][1] and report['party_strands'][1]['strands'] == 1); time.sleep(5); check('and_that_it_is_gone', seen(1)['party']['strands'] == 0)
     report['party'] = [re.findall(r'^(?:PARTY|JOB (?:state|result|You|.*caught|points)).*$', log(s)[m[s]:], re.M)[-40:] for s in (0, 1)]
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
-    time.sleep(3); m = begin('hide', 'race'); time.sleep(4); live.pictures('party-hide'); exact(1, 14, 10, 0); time.sleep(13); live.pictures('party-seek'); at_ = marks(); exact(0, 14, 8.8, 0)
-    check('found_in_both', in_both(r'^PARTY \d+ caught \d+', 12, at_)); check('hide_over_in_both', bool(both(r'^JOB state running -> finished', 20, m))); time.sleep(2); live.pictures('party-over')
+    time.sleep(3); m = begin('hide', 'race', listed=True); time.sleep(4); live.pictures('party-hide'); exact(1, 14, 10, 0); time.sleep(13); live.pictures('party-seek'); at_ = marks(); exact(0, 14, 8.8, 0)
+    check('found_in_both', in_both(r'^PARTY \d+ caught \d+', 12, at_)); check('hide_over_in_both', bool(both(r'^JOB state running -> finished', 20, m))); counts('hide_counts', m); time.sleep(2); live.pictures('party-over')
     report['hide'] = [re.findall(r'^(?:PARTY|JOB (?:state|result|You|.*caught|points)).*$', log(s)[m[s]:], re.M)[-20:] for s in (0, 1)]
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
 
 
 def escort():
     """What only goes on with somebody beside it (docs/design/party.md, moving.md): as far on its way in both games, and done for both."""
-    m = begin('escort', 'coop'); rolls = lambda s: ((seen(s).get('party') or {}).get('rolls') or [{}])[0]; way = report['escort'] = []; note = lambda what: way.append([what, *[rolls(s) for s in (0, 1)]]) or way[-1]
+    m = begin('escort', 'coop', listed=True); rolls = lambda s: ((seen(s).get('party') or {}).get('rolls') or [{}])[0]; way = report['escort'] = []; note = lambda what: way.append([what, *[rolls(s) for s in (0, 1)]]) or way[-1]
     check('truck_in_both', bool(both(r'^SCENERY w1 stands', 40, m))); goto(0, -8, -8); goto(1, -10, -4); time.sleep(6); a = note('nobody near'); time.sleep(4); b = note('still nobody'); check('it_waits', a[1].get('metres') == b[1].get('metres') and b[1].get('with') == 0)
     exact(0, 14, 5, 90); time.sleep(3); ds(0, 'pad', 'key W 1500', 'wait 60'); time.sleep(3); c = note('s0 beside it'); live.pictures('escort-one'); check('it_goes_with_s0', c[1].get('metres', 0) > b[1].get('metres', 0) + 3); check('as_far_in_both', abs(c[1].get('metres', 0) - c[2].get('metres', 99)) < 2.5)
     x = c[1].get('metres', 0); exact(1, 14 + x + 2, 7, 90); exact(0, 14 + x, 5, 90); time.sleep(2.5); d = note('both beside it'); live.pictures('escort-two'); check('two_are_with_it', d[1].get('with') == 2 and d[2].get('with') == 2)
@@ -1078,7 +1121,7 @@ def escort():
         got = rolls(1)
         if not got or got.get('left', 0) < .5: break
         exact(1, 14 + got['metres'] + 4, 6, 90); time.sleep(3)
-    check('escort_done_in_both', bool(both(r'^JOB state running -> finished', 25, m))); note('there'); time.sleep(1); live.pictures('escort-done')
+    check('escort_done_in_both', bool(both(r'^JOB state running -> finished', 25, m))); counts('escort_counts', m); note('there'); time.sleep(1); live.pictures('escort-done')
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
 
 
@@ -1122,6 +1165,7 @@ def tidy(stopped):
     if not live.alive(): raise SystemExit('a game is gone')
     for s in ALL:
         over(s); ds(s, 'cmd', 'puppet.job', 'abandon'); ds(s, 'cmd', 'puppet.job', 'edit', 'close'); ds(s, 'cmd', 'puppet.flycam', 'off')
+        get_off(s)
         if state(s).startswith('open'): ds(s, 'cmd', 'puppet.job', 'find', 'key', 'back')
         ds(s, 'cmd', 'puppet.job', 'unload')
         if stopped: goto(s, 4 * s, 4 * s)
@@ -1130,7 +1174,7 @@ def tidy(stopped):
 
 try:
     on = lambda rule, *parts: ('--policy-set', rule) if set(parts) & AS else ()
-    live.setup(configure, (*on('job_actions=enemies', 'limits'), *on('open_play=on', 'limits'), *on('hostile=on', 'shoot', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best'), *on('job_events=2', 'events'), *on('powers=on', 'powers')), before_launch=write_jobs)
+    live.setup(configure, (*on('job_actions=enemies', 'limits'), *on('open_play=on', 'limits'), *on('hostile=on', 'shoot', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best', 'crates'), *on('job_events=2', 'events'), *on('powers=on', 'powers')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
     for part in PARTS:

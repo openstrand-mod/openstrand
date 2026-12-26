@@ -342,6 +342,16 @@ Design: [jobs.md](reference/features/jobs.md#hostile-mode).
   a job built, named and published from the air; **Del** on it in **F11** reported that it cannot be finished, and the server took it.
 - **The first two strangers on the main server, 2026-12-23** (its journal): they came within 35 s of each other and stayed 17 minutes. One game signed in again after its ticket's two minutes and was refused four times until a
   new start; the first invitation came three seconds after the second player. Both changed since, not yet on the server.
+- <a id="routes"></a>**Live 2026-12-26, ways that end and ways that turn back** (`dskit smoke jobmatch`, part `routes`, two copies): two MULEs, one who walks a way once and one who walks it there and back, watched for two minutes.
+  The first stood at the end from the 52nd second on; the second turned at the end, came back round the same corner and set off again. Neither minded the porters, who stood farther off than the 20 m of their setting; when one came
+  near, he was turned on. In both games each stood at the same place, 0.2 and 0.3 m apart. Not checked: a steep slope, a BT's way.
+- **Live 2026-12-26, what a server does not allow** (the same smoke, part `limits`, two copies on a server whose jobs may bring enemies but no boss): a job with a boss was refused, to publish it and to play it from a file; so was a
+  second publish within the minute. A published job was in the other player's finder, and gone from it within 90 s once its author had removed it.
+- <a id="stages"></a>**Live 2026-12-26, a job with two stages** (the same smoke, part `stages`, two copies): one message for whoever came first, one for each and one once all were there, each told as often as it should be and to whom it should be; then the second stage in
+  both games with a goal of its own, and with it eight of the nine MULE camps alarmed in both (one far away the game itself left calm). A trigger for lost cargo stayed quiet at the start and went off, for him alone, when a crate he had taken up was gone.
+  `delivery`, the same day: two crates taken up, brought to the finish, done for both, and nothing of them left in either game.
+- <a id="counted-runs"></a>**Live 2026-12-26, runs in the server's books** (the same smoke): the server took what both players reported of an escort, hide and seek, a match for the other side's crate, one for what lies about (points), a round against a player who is the boss, and a job with people who walk along. All of them came as
+  `track-only`, with their places. On the way there it refused two that were right, a winner's with more points than it thought possible and one with a penalty; both are mended (`mod/jobs_test.cpp` hands every run it plays to the server's referee since).
 - **Without the game, same day:** four simulated players in a team match through the real relay; 100 simulated players in one spot used 5 % of a core,
   27 MB and 16 Mbit/s on the server, 200 spread out 3 %.
 - **Not checked:** more than two real players, Epic and Xbox copies, HDR, a boss match won with a weapon.

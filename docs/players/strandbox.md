@@ -326,7 +326,7 @@ All of this is in the settings of the enemies you have chosen.
 ### Goals, and trying it
 
 - **Goals:** checkpoints, a capture zone, cargo with a delivery point, crystals to collect, enemies that have to be beaten, and **Stay alive for** some minutes in the job's rules (the settings while nothing is chosen).
-- **Its crates** are there for everybody who plays the job, and for nobody else. Any of you can carry any of them. Whoever leaves puts down what they carry, and all of it is gone once the last of you is out.
+- **Its crates** are there for everybody who plays the job, and for nobody else. Any of you can carry any of them. Whoever leaves puts down what they carry, and all of it is gone once the last of you is out. One that lies more than 300 m from whoever started the job is there once they come nearer.
 - **Try only these:** choose one group of enemies or several and press **Ctrl** and **Enter**. You stand a little way off and only they come, at once, whatever else the job has; the rest may be unfinished. **F6** ends it.
 - **Unhurt while you try it** is among the job's rules. It is only for your own test and is not saved with the job.
 
@@ -621,6 +621,6 @@ publish and the dry run are refused.
 ## Limits
 
 - Not in Strandbox: conditions that combine, a wait between actions, and changing an objective's numbers in place (delete
-  it and add it again). Polygons, stages, several actions, who and every, the arena and story jobs have run only
+  it and add it again). An arena (a fight of the game's own Boss Battle in a job) and story jobs have run only
   without the game: [STATUS.md](../../STATUS.md#orders-races-and-jobs) says when they are tested in it.
 - A server keeps at most 50 jobs per player, 500 jobs in all, and 20 versions of a job.
