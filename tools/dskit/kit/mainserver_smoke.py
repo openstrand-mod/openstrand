@@ -5,7 +5,7 @@ the checkout's launcher runs with --dev-direct --dev-start --prepare-only --play
 exactly as its Play online card does. The test adds auto_continue and nothing else: no debug menu, no test mode, no scripted
 pad, so every key is a real key press and the game has to be in front (nobody may use the PC meanwhile).
 Checks: the launcher turned the player's parts on and the tests' off; the card of the first visits; F6 takes off with the kept draft, P opens the shelf, the job is
-named, published, and its link is on the clipboard; F11 lists it, Del reports it, Enter plays it and its trike stays there; alive, no fault record, saves unchanged,
+named, published, and its link is on the clipboard; F11 lists it, Del reports it and the server's owner reads that, Enter plays it and its trike stays there; alive, no fault record, saves unchanged,
 the slot verifies.
 MAINSERVER_PARTS=meet instead: both copies come from the launcher as two players with keys of their own (with the lab's lines on, to put one of them 900 m
 away); s0 finds the other in F11 under Who is here, goes there, stands beside him, and goes back.
@@ -111,6 +111,7 @@ def alone():
     keys('tap:7A', 'wait:3000'); ds(0, 'shot', 'finder')
     mark = len(modlog(0)); keys('tap:2E', 'wait:800'); ds(0, 'shot', 'report'); keys('tap:RIGHT', 'wait:300', 'tap:ENTER', 'wait:1500'); ds(0, 'shot', 'reported')   # Del, then: it cannot be finished
     check('job_reported', said(r'^FINDER reports \{"job":"%s","why":"broken"\}' % got.group(1), 5, mark) and said(r'^FINDER report: 200', 10, mark)); keys('tap:ESC', 'wait:500')
+    told = owner('GET', 'owner/reports'); report['reports'] = told; check('owner_reads_it', any(r.get('job') == got.group(1) and r.get('why') == 'broken' for r in told.get('reports') or []))
     # Then he plays it: Enter on the job, F11 takes him to its start and shows the way, F11 begins.
     check('vehicles_left_are_shared', said(r'^PARKED on', 5))
     mark = len(modlog(0)); keys('tap:7A', 'wait:3000', 'tap:ENTER', 'wait:2000'); check('job_taken', said(r'^JOB loaded ', 20, mark)); time.sleep(3)
@@ -194,10 +195,8 @@ try:
         c.jobs.mkdir(parents=True, exist_ok=True); (c.jobs / 'autosave.dsjob.json').write_text(json.dumps(draft()))
     shutil.copy(W / 'world/build/openstrand-server.exe', RUN / 'openstrand-server.exe')
     secret = f'w{100000 + int(time.time()) % 800000}'
-    own = []
-    if PART == 'strangers':
-        subprocess.run(['./openstrand-server.exe', 'keygen', '--out', 'owner.key'], cwd=RUN, check=True, capture_output=True)
-        own = ['--owner', subprocess.run(['./openstrand-server.exe', 'pubkey', '--key', 'owner.key'], cwd=RUN, check=True, capture_output=True, text=True).stdout.strip()]
+    subprocess.run(['./openstrand-server.exe', 'keygen', '--out', 'owner.key'], cwd=RUN, check=True, capture_output=True)
+    own = ['--owner', subprocess.run(['./openstrand-server.exe', 'pubkey', '--key', 'owner.key'], cwd=RUN, check=True, capture_output=True, text=True).stdout.strip()]
     server = subprocess.Popen(['./openstrand-server.exe', '--port', str(PORT), '--bind', '127.0.0.1', '--prefix', secret, '--public-prefix', 'public', '--data', 'world.json',
         '--relay-port', str(PORT), '--relay-key', secret, '--name', 'Main', *own, '--log', 'events.log', '--policy', 'public', *[x for r in RULES for x in ('--policy-set', r)]],
         cwd=RUN, stdin=subprocess.DEVNULL, stdout=open(RUN / 'server.out', 'w'), stderr=subprocess.STDOUT, start_new_session=True)

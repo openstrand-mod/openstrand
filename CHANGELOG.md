@@ -33,6 +33,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - **In v0.9.0 the lamps of a job stayed dark**, all of those in Night delivery among them. Only what had been given a colour shone, and a lamp then from the middle of its post. They all shine again, from where their light is.
 - **The crates of a job stayed lying about after it**, for everybody on the server, and while you played your friends saw one only once whoever had started the job had come up to it. They are there for all of you from the beginning now, for nobody else, and gone when the last of you is out.
 - A crate that a friend had carried before you did not count for whoever had started the job. It does now.
+- A trigger for lost cargo (**Cases below**) went off as the job began, for everybody who carried less than that anyway. It waits until somebody had so much now.
 - What hangs on the very thing a job ends with (a message, a song or a camera once somebody is home or the last checkpoint is reached) was left out now and then, for one player and not for another. It always comes now, before the end.
 - Leaps drove the BB to autotoxemia: a single landing upset it for forty seconds. A flight leaves it calm now.
 - The far parts of a ready job longer than a few hundred metres floated or sank where the ground was not loaded yet.
