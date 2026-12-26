@@ -545,6 +545,7 @@ How it works: [party.md](design/party.md).
 - **Live 2026-12-26, two copies** (`dskit smoke jobmatch`, part `party`): one shoves the other, and both games say so; one goes through a portal and stands before the other one 50 m away, in both games; one hangs on a strand, and the other game knows of it until he lets go.
 - **Live 2026-12-27, two copies, shared pain:** one lost 299 of 1000 blood in a job where half of it is shared; the other lost 149.
 - **Live 2026-12-27, two copies, tied together** (part `rope`): on a road 24 m up, one walked off the edge: the rope held him 10 m from the other, he hung there, climbed back up with **W** held and stood on the road again. Walking away on the road, he was pulled back at 10 m.
+- **Live 2026-12-27, a second time, and what it found:** he went over the edge with the rope almost all out. The rope then ran straight through the road instead of over its edge, so that the way up led into its underside. The edge is now looked for as long as he hangs, not only in the first moment, and whoever hangs right under it goes up when **W** is held and not by himself (`make -C mod tether-test`, mutant LEAP_ROPE_SLACK). Not seen again since.
 - **Found and fixed that way:** whoever was set down somewhere by the game counted as having gone through every portal on the way; a landing upset the BB for forty seconds, which is all of its nerves; whoever looked where he was going found nothing to hold on to.
 - **Game-free:** `make -C mod portals-test leap-test jobs-test`.
 - **Not seen yet:** a truck through a portal in a job of one's own; **Off the island** with players; two PCs; the Epic and Xbox versions.
@@ -567,7 +568,7 @@ How it works: [world-events.md](reference/features/world-events.md).
 - **Game-free:** `make -C world jobs-test` (mutants JOB_EVENT_ANYTIME, JOB_EVENT_ASKS_TOO); `make -C mod finder-test jobs-test`.
 - **Live 2026-12-26, two copies:** one signed up at its card, the other with the play key once it was near; both were taken there, it began by itself, the same four enemies stood in both games (two for one player), and both had the points of an event. The three beginnings were made and played by two: **MULE storm** with thirteen MULEs in both games, **Night of the whale** with a tougher boss, **The titan's guard** with the titan and two groups of five.
 - **Live 2026-12-27, two copies, side against side as an event** (`dskit smoke jobmatch`, part `battle`): two of different sides signed up, were taken there and each began in the base of their own side; the zone counted for the side of whoever stood in it, that side won 20 to 0, and both had the points of the event and twice those of the match for their side.
-- **Not seen yet:** more than two players; players on different PCs; a boss of an event in both games since bosses are everybody's by default (2026-12-27: before, a boss without the setting stood in one game only, and nobody could finish when that player died).
+- **Not seen yet:** more than two players; players on different PCs; a whale of an event in both games (that of a quest was, 2026-12-27: before, a boss without the setting stood in one game only, and nobody could finish when that player died).
 
 <a id="the-world-that-is-ready"></a>
 ### The world that is ready
@@ -576,7 +577,8 @@ How it works: [ready-world.md](hosting/ready-world.md).
 
 - **Game-free:** `make -C world jobs-test places-test` (mutant READY_COMES_BACK): every job is accepted and listed, a changed one becomes the next version, one the owner took away stays away, the rule takes all of them out and back in, the hub makes room for the owner's own.
 - **Played live:** see [quest lines](#sides), [world events](#world-events) and the hub under [homes](#homes): the documents are the same.
-- **Not seen yet:** a server that has them by itself, in the game.
+- **Live 2026-12-27, two copies, a fresh server** (`dskit smoke jobmatch`, part `ready`): all eleven jobs were on the shelves by themselves, the quest lines each said whose they are, an event came on its timetable, and the hub stood in both games with six people in it. The last quest of the Drowned was played to its end by two, 1:14. **The titan's guard**, the third event, came after that.
+- **Not seen yet:** the same on a server hosted from the launcher with **More to play**.
 
 <a id="homes"></a>
 ### Homes and other places
@@ -606,6 +608,7 @@ How it works: [factions.md](reference/features/factions.md).
 
 - **Game-free:** `make -C world jobs-test`; `make -C mod finder-test`.
 - **Live 2026-12-27, two copies:** the shelf has a card for each side; one joined, and the server kept it. A job that comes after another was closed until its first part was finished, then it was offered under the result and could be played. The points counted for the side.
+- **Live 2026-12-27, two copies, what everyone does together:** the card **Everyone together** among the **Porters** said how far this week's goal is (43 %) after a few jobs and a match.
 - **Live 2026-12-27, two copies, quest lines:** **Medicine**, **Stay in the light**, **What they won't miss** and three more of the nine were played from their beginning to their end: talked to, fetched, walked along with, brought. **This camp is ours** counted every group for both players and brought the next one; it was not played to its hundred points.
 - **Not seen yet:** the ranks over days, a job only for one side with players of two sides, more than two players.
 
@@ -3085,6 +3088,11 @@ Design: [boss trap options](design/boss-trap-options.md).
 > and back to 0); quad `life` 200 % (54000 to 108000), its abandon distance 140 to 400 m, held; whale dive and fly
 > flags 0, abandon 320 to 400 m, held; octopus `aware=calm` (asleep, 0 m moved), `weather=off`, abandon 200 to 400 m.
 > Every group ready in about 180-190 ms, despawned in 0 ms. Result: passed.
+
+> **2026-12-27, live, two copies.** `games=nearest` in a job for a group, three times: with the first player nearer the
+> place the MULE stood in their game and not in the other, with the second nearer the other way round, and with both
+> side by side in the first one's only. The settings of a spawn on the **Traps** page of the Strandbox on foot change
+> with left and right (the kind through titan, gazer, Demens, soldiers and guns; the count). Result: passed.
 
 <a id="patrol-paths"></a>
 ### Mod-owned patrol paths for spawned soldiers and MULEs
