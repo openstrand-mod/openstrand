@@ -17,7 +17,7 @@ always does the next thing; a line at the top of the screen says what:
 | A job is over | Opens **Right now**: **Play again** (the others are asked too), **I liked it** (once; its maker is told and it moves up the list), **Go back** |
 | A job runs | Opens the list; **Right now** has **Leave** |
 
-The **job of the day** stands first and under **Right now**, with the best of today and how long it lasts. When nobody looks for players F11 opens on it.
+The **job of the day** stands first and under **Right now**, with the best of today and how long it lasts. Under **Right now** whoever wants to play and whoever builds something with others comes before it. When nobody looks for players F11 opens on it.
 
 **Who is here** lists everyone else on the server, the nearest first: how far away they are, what they do (in a job, looking for players, building), and
 their likes, distance and deliveries as a porter. **Go to them** sets you

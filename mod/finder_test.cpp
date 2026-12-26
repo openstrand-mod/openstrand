@@ -93,7 +93,9 @@ int main(){
      g.asking({},n+100000);g.press(o,n+100000);CHECK(g.catalogue(o,2,n+100000).shelf!=0);}
     // The job he took from the list can be opened to change it, not while he is in it, and only where he can build.
     // What others build together now: a card under Right now, only where he can build.
-    for(const bool can:{true,false}){Finder g(7,"F11");Run o;if(can)g.builder("F6");g.building({{"b7","Ridge run","Ann",2}});g.open(1000);const auto c=g.catalogue(o,2,1000);CHECK(c.cards.size()==size_t(can));if(can)CHECK(c.cards[0].name=="Build with Ann"&&c.cards[0].about.find("2 players build it")!=std::string::npos&&g.key(Key::Enter,o,1000).along=="b7"&&!g.shown());}
+    for(const bool can:{true,false}){Finder g(7,"F11");Run o;if(can)g.builder("F6");g.building({{"b7","Ridge run","Ann",2}});g.open(1000);const auto c=g.catalogue(o,2,1000);CHECK(c.cards.size()==size_t(can));if(can)CHECK(c.cards[0].name=="Build with Ann"&&c.cards[0].about.find("2 players build it")!=std::string::npos&&g.key(Key::Enter,o,1000).along=="b7"&&!g.shown());
+     auto day=job("aaaaaaaaaaa1","Hill","0000000500000000",{"race"},false,"message",0);day.today=true;g.jobs({day});g.press(o,2000);for(int i=0;i<6&&g.catalogue(o,2,2000).shelf;++i)g.key(Key::PageUp,o,2000);   // and before the job of the day, which is there all day
+     std::string names;for(auto& k:g.catalogue(o,2,2000).cards)names+=k.name+";";CHECK(names==(can?"Build with Ann;Hill;":"Hill;"));}
     for(const bool can:{true,false}){Finder g(7,"F11");Run o;uint64_t n=1000000;if(can)g.builder("F6");g.jobs({job("aaaaaaaaaaa1","Hill","0000000500000000",{"race"},true,"message",0)});g.press(o,n);CHECK(g.key(Key::Enter,o,n).line=="fetch aaaaaaaaaaa1 race");
      o.is=Run::Is::Running;o.name="Hill";auto cards=[&]{g.press(o,n);for(int i=0;i<6&&g.catalogue(o,2,n).shelf;++i)g.key(Key::PageUp,o,n);std::string v;for(auto& c:g.catalogue(o,2,n).cards)v+=c.name+";";g.close();return v;};CHECK(cards()=="Leave Hill;");
      o.is=Run::Is::Over;const auto v=cards();CHECK((v.find("Change it;")!=std::string::npos)==can);
