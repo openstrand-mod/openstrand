@@ -1027,9 +1027,12 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(!job)return;
         for(auto& o:job->objects){const auto* k=mod::vehiclekinds::find(o.vehicle);if(!k||jobVehicles.count(o.id)||std::find(held.begin(),held.end(),o.id)!=held.end())continue;
             const auto& p=o.spawn.at;const auto& me=flyEditing?flycamView.at:anchor.pose.position;if(std::hypot(p.x-me[0],p.z-me[1])>300)continue;
-            const double a=o.yaw*3.14159265358979/180;const float c=float(std::cos(a)),s=float(std::sin(a));
+            const double ground=jobGround({p.x,p.z,p.y});double ahead=0,right=0;
+            if(draft){const double a=o.yaw*3.14159265358979/180,s=std::sin(a),c=std::cos(a),r=1.2;   // while it is built nothing lets it drop on its wheels: it is set down as the ground lies there
+                const auto rise=[&](double x,double y){const auto to=groundUnder(p.x+x*r,p.z+y*r,ground),from=groundUnder(p.x-x*r,p.z-y*r,ground);return to.found&&from.found&&std::fabs(to.z-ground)<r&&std::fabs(from.z-ground)<r?(double(to.z)-double(from.z))/(2*r):0.;};
+                ahead=rise(s,c);right=rise(c,-s);}
             mod::parked::Vehicle v;v.id="yjob-"+std::to_string(std::hash<std::string>{}(mod::runStamp())%1000000)+"-"+std::to_string(++jobVehicleSerial);
-            v.kind=k->kind;v.area=gameArea;v.at.position={p.x,p.z,jobGround({p.x,p.z,p.y})+0.5};v.at.rotation={c,-s,0,s,c,0,0,0,1};   // rows right, forward, up; 0 north, 90 east
+            v.kind=k->kind;v.area=gameArea;v.at.position={p.x,p.z,ground+(draft?.02:.5)};v.at.rotation=mod::parked::standing(o.yaw,ahead,right);
             std::set<uint64_t> before;if(debugVehicles->unitActors)for(auto& u:debugVehicles->unitActors(v.kind))before.insert(u.actor);
             const bool asked=debugVehicles->spawn(v);note(("JOBVEHICLE "+o.id+" "+o.vehicle+(asked?" asked for as ":" refused as ")+v.id+"\n").c_str());
             jobVehicles[o.id]={v.id,now,stamp(o),false};

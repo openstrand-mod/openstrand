@@ -98,6 +98,8 @@ void speak(Scene&);                             // every line of it in that lang
 unsigned scriptsOf(const Scene&);               // the scripts its words need beyond Latin (tongue.h)
 unsigned scripts();                             // and all that were needed so far: the fonts for them are read once
 void camera(const Camera&);                     // every frame
+inline constexpr uint64_t CameraFreshMs=250;    // so long what moves with it is drawn, once no other comes (a job is over): a flame would stand still in the picture
+void aged(Camera&,uint64_t ms);                 // a camera of so long ago: without its flames and strands
 double clock();                                 // the seconds the drawing goes by (Racer)
 bool drawing();                                 // the overlay has drawn a frame lately: the game's own caption is not needed
 std::string trouble();                          // why it cannot draw, "" when it can (or has not tried)

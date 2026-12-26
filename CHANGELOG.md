@@ -58,6 +58,8 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - When you came back to building from a job you had tried, the catalogue flashed up over the screen once more.
 - **F6 on a trike or at the wheel** opened an old menu, which took the very key you get off with; so did the end of a try of your own job. Now one line says to get off, and you are back to building by yourself once you have.
 - In the middle of a match F6 let you leave Sam and look from the air where the others were. In a job with others it shows that job now, to go on with it or to leave it.
+- **Flames stuck on the screen.** A job that ended, or was left, while your jets were burning left their flames standing still in the picture for as long as a card was shown.
+- **Trikes and trucks in the building view** stand on the ground, and lean with it on a hillside. They hung half a metre in the air there.
 
 ## v0.9.0 (2026-12-25, alpha)
 

@@ -153,6 +153,12 @@ void onlyShared(Seen& s){
 #endif
         it=fromServer(it->first)?std::next(it):s.copies.erase(it);}
 }
+std::array<float,9> standing(double yaw,double ahead,double right){
+    const double a=yaw*3.14159265358979/180,s=std::sin(a),c=std::cos(a);std::array<double,3> f{s,c,ahead},r{c,-s,right};
+    const auto unit=[](std::array<double,3>& v){const double n=std::sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]);for(auto& x:v)x/=n;};
+    unit(f);const double d=f[0]*r[0]+f[1]*r[1]+f[2]*r[2];for(size_t i=0;i<3;++i)r[i]-=f[i]*d;
+    unit(r);return {float(r[0]),float(r[1]),float(r[2]),float(f[0]),float(f[1]),float(f[2]),float(r[1]*f[2]-r[2]*f[1]),float(r[2]*f[0]-r[0]*f[2]),float(r[0]*f[1]-r[1]*f[0])};
+}
 std::vector<std::string> leftOver(const std::map<std::string,Copy>& copies,const std::set<std::string>& mine,uint64_t riding){
     std::vector<std::string> out;
     for(auto& c:copies){

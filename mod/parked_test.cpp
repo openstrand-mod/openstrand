@@ -186,6 +186,12 @@ static void ownCopies(){
     // What an old save brought back of a job goes, but not from under him; what this run made stays, and so does all that is no job's.
     const std::map<std::string,Copy> after{{"yjob-7-1",{0xa1,Bike,true}},{"yjob-3-4",{0xa5,0xe5,true}},{"yjob-3-5",{0,0}},{"ydebug-7-1",{0xa2,0xe2}},{"ydrive-11",{0xa3,0xe3}},{"y1",{0xa4,0xe4}}};
     CHECK(leftOver(after,{"yjob-7-1"},0)==std::vector<std::string>{"yjob-3-4"}&&leftOver(after,{"yjob-7-1"},0xe5).empty()&&leftOver(after,{},0).size()==2&&leftOver(held,{"yjob-7-1"},0).empty());
+    // How a thing stands: rows right, forward, up; level, and on ground that rises.
+    const auto is=[](const std::array<float,9>& a,const std::array<float,9>& b){for(size_t i=0;i<9;++i)if(std::fabs(a[i]-b[i])>.001f)return false;return true;};
+    CHECK(is(standing(0),{1,0,0,0,1,0,0,0,1})&&is(standing(90),{0,-1,0,1,0,0,0,0,1}));
+    CHECK(is(standing(0,1),{1,0,0,0,.7071f,.7071f,0,-.7071f,.7071f})&&is(standing(90,0,1),{0,-.7071f,.7071f,1,0,0,0,.7071f,.7071f}));
+    const auto q=standing(200,.4,-.3);for(size_t i=0;i<3;++i)for(size_t k=0;k<3;++k){double d=0;for(size_t n=0;n<3;++n)d+=double(q[i*3+n])*double(q[k*3+n]);CHECK(std::fabs(d-(i==k))<1e-5);}   // three rows of one, each across the others
+    CHECK(std::fabs(q[5]/std::hypot(q[3],q[4])-.4)<.001&&q[8]>.8);
 }
 static void courier(){
     std::vector<std::string> posted;std::mutex m;int reads=0;
