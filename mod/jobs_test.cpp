@@ -1241,6 +1241,11 @@ static void joinedLate(){
      n.add(only,"coop",0);n.run(30);CHECK(n.g[2]->join(team,began,n.ms).empty()&&!n.g[2]->mayHost());n.run(200);CHECK(n.g[2]->runner()->state()==State::Running&&n.g[2]->host()==1&&!n.g[2]->mayHost()&&!n.g[1]->mayHost()&&n.g[0]->mayHost());
      n.walk(1,140);n.run(20);auto mules=[&](size_t i){unsigned m=0;for(auto& p:n.posts[i])m+=p.rfind("spawn mule 3",0)==0;return m;};CHECK(mules(0)==1&&mules(1)==0&&mules(2)==0);
      n.g[0]->abandon("gone",n.ms);n.run(10);std::string why;CHECK(n.g[0]->load(only,"coop",f,&why));n.team[0]=0;n.run(30);CHECK(n.g[0]->join(team,began,n.ms).empty());n.run(100);CHECK(n.g[0]->runner()->state()==State::Running&&n.g[0]->mayHost()&&n.g[2]->host()==1);}
+    // Whoever is nearest gets them: her alone who stands there; of two who stand together one; and when each could think the other is nearer, both rather than nobody.
+    {const auto one=replaceOnce(coop,"\"count\":3,","\"count\":3,\"options\":{\"games\":\"nearest\"},");const auto of=[&](double first,double second,double firstSeen,double secondSeen){
+        Net n{{},1000,{},{},{},f,{}};n.add(one,"coop",0);n.add(one,"coop",0);n.run(30);CHECK(n.g[0]->go(n.ms,true).empty());n.run(60);n.g[0]->others({{2,{secondSeen,10,0}}});n.g[1]->others({{1,{firstSeen,10,0}}});n.x[0]=first;n.x[1]=second;n.run(20);
+        std::pair<unsigned,unsigned> m{};for(auto& p:n.posts[0])m.first+=p.rfind("spawn mule 3",0)==0;for(auto& p:n.posts[1])m.second+=p.rfind("spawn mule 3",0)==0;return m;};
+     using P=std::pair<unsigned,unsigned>;const auto a=of(0,140,0,140),b=of(140,60,140,60),c=of(140,140,140,140),d=of(140,142.5,139.5,143),e=of(140,141.5,140,142.5);CHECK(a==P(0,1)&&b==P(1,0)&&c==P(1,0)&&d==P(1,1)&&e==P(1,0));}
     // Enemies that came to Ann (near) are hers for him who joins late too: beside her, not around him, and only once he knows where she is.
     {const auto near=replaceOnce(replaceOnce(coop,"\"count\":3,","\"count\":3,\"options\":{\"near\":0},"),"\"format\":2","\"format\":3");
      Net n{{},1000,{},{},{},f,{}};n.add(near,"coop",0);n.add(near,"coop",0);n.run(30);CHECK(n.g[0]->go(n.ms,true).empty());n.run(60);const uint64_t began=n.ms-1000;n.walk(0,140);n.run(20);

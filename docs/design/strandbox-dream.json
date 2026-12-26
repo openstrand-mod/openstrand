@@ -149,8 +149,8 @@
  ],
  "summary": {
   "Live-proven": 189,
-  "Built not live": 11,
-  "Designed": 9,
+  "Built not live": 12,
+  "Designed": 8,
   "Not started": 5,
   "Needs research": 22
  },
@@ -3259,8 +3259,8 @@
    "id": "SB-PATH-010",
    "area": "Movement, routes and targeting",
    "behaviour": "A trap goes to the convoy member nearest its place (`games=nearest`).",
-   "status": "Designed",
-   "evidence": "docs/design/boss-trap-options.md#co-op-which-games-make-a-trap",
+   "status": "Built not live",
+   "evidence": "boss-trap-options.md#co-op-which-games-make-a-trap (`games=nearest`, 2026-12-27); game-free tests only",
    "value": 2,
    "size": "S",
    "deps": [

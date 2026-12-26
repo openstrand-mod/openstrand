@@ -455,6 +455,16 @@ bool Glue::makesHere(const jobs::Dispatch& d,double away,std::string& why) const
         if(selfName_.empty()||lower(selfName_)!=lower(name)){why="games player: "+name+"'s game makes it";return false;}
 #endif
         return true;}
+    if(games=="nearest"){   // whoever of them is nearest its place. Two games never see the same place at the same moment: when it is close both make it rather than neither
+        const auto with=runner_?runner_->players():std::set<uint64_t>{};
+        for(const auto& [id,at]:others_){if(id==self_||!with.count(id))continue;const double nearer=away-route::ground(at,d.action.at);
+#ifndef MUTANT_JOB_NEAREST_NEITHER
+            const bool his=nearer>NearestClearMetres||(std::fabs(nearer)<=NearestClearMetres/2&&id<self_);
+#else
+            const bool his=nearer>NearestClearMetres/2||id<self_;
+#endif
+            if(his){why="games nearest: another player is nearer";return false;}}
+        return true;}
     const bool race=runner_&&jobs::racing(runner_->mode());
     if(games=="all"||(games=="rival"&&!race)){   // every member near (rival outside a race: there are no others to send it to), bosses too: each game its own copy at the same place
         const double range=double(d.action.options.number("range",300));

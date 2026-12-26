@@ -33,6 +33,7 @@ constexpr size_t SendQueueMax=64,PostsKept=16;
 //   and is never offered to visitors (fights.h: the arena driver's fight counts as a boss fight there); the others are
 //   told it is that member's. A visitor's shown copy is the catcher command at the porter, which would be another boss.
 constexpr double ConvoyTrapMetres=300;
+constexpr double NearestClearMetres=4;   // games nearest: so much nearer is clear in both games; half of it and less, the lower number has it
 // A titan or whale trap as this game's job wants it (bosstrap.h Want, mod.cpp runs the driver): nothing; its arena
 // loaded ahead (the porter within the preload distance, flat, of an arena trap's place whose trigger has not fired for
 // this runner, the run loaded, ready or under way); or its fight at the trap's place, from when it fired until its

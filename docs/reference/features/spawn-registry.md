@@ -249,7 +249,7 @@ Built in this build:
 | `until.after` `run` | any | The job keeps the trap to the run's end, not only its stage's |
 | `respawn.times` 1..1000, `respawn.seconds` 1..3600 | any | Placed again so long after it is beaten (1 time, 10 s when only one is given), as a new group of the same trap |
 | `wave.count` 2..100, `wave.every` 1..3600 | any | The group again every so many seconds (30 when not given), each wave a group of the same trap |
-| `games` `all`\|`trigger`\|`host`\|`player`, `player` NAME, `range` 10..5000 | any | Which games of a convoy make it, one shared boss life, cleared once ([jobs.md](jobs.md#spawn-traps-in-a-convoy-trapsync)) |
+| `games` `all`\|`trigger`\|`nearest`\|`host`\|`player`, `player` NAME, `range` 10..5000 | any | Which games of a convoy make it, one shared boss life, cleared once ([jobs.md](jobs.md#spawn-traps-in-a-convoy-trapsync)) |
 | `owner` `trigger`\|`host` | with `games` `all` | Whose game says where the members are; the other copies follow ([jobs.md](jobs.md#trap-members-in-the-same-place)) |
 | `sync` `owner`\|`authority` | with `games` `all` | `owner`: the owner's game says every member's place; `authority`: the game of the Sam a member engages owns it, the other copies are puppets ([jobs.md](jobs.md#authority-the-engaged-sams-game-owns-a-member)). Absent: `authority` for MULEs, Demens and soldiers, else `owner` |
 

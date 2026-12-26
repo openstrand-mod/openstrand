@@ -526,7 +526,7 @@ A new trap or trigger fires once, for the first runner who sets it off (change t
   that long after it appears, or once you are that far away; `until.after` run: kept to the run's end), `respawn.times`
   and `respawn.seconds` (back so long after it is beaten) and `wave.count` and `wave.every` (the trap again every so many
   seconds); in a convoy `games` (all: every player near gets the trap, bosses too, one shared boss life; trigger: only
-  who set it off; host: only who started the convoy; player: only the player named with `player`, typed as
+  who set it off; nearest: only whoever is nearest to it; host: only who started the convoy; player: only the player named with `player`, typed as
   `spawnopt N player "Porter D"`; double quotes and backslashes inside the name use `\"` and `\\`), `range`, `near` (so many metres ahead of whoever set it off; 0: around them) and
   `owner` (with all: whose game the others' copies follow, who set it off or
   the host). Every other option is saved with the job and Strandbox says

@@ -462,8 +462,9 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   (following and sleeping run live, hunts and grabs not; off) | Depends on: SB-PATH-009 | Accept: A gazer that hunts
   player 2 catches player 2, and player 1 sees it go there. | Matrix: needs `copy2`
 - [ ] **SB-PATH-010** A trap goes to the convoy member nearest its place (`games=nearest`).
-  Designed (value 2, size S) | docs/design/boss-trap-options.md#co-op-which-games-make-a-trap | Depends on: SB-MODE-007
-  | Accept: With members at 50 m and 250 m only the nearer copy makes it. | Matrix: needs `copy2`
+  Built not live (value 2, size S) | boss-trap-options.md#co-op-which-games-make-a-trap (`games=nearest`, 2026-12-27);
+  game-free tests only | Depends on: SB-MODE-007 | Accept: With members at 50 m and 250 m only the nearer copy makes
+  it. | Matrix: needs `copy2`
 - [x] **SB-PATH-011** Race and hostile traps go to the other runners' games (`games=rival`).
   Live-proven (value 2, size M) | docs/VERIFICATION.md#trouble-for-the-others; live 2026-12-24, two copies in one
   match (`JOBMATCH_PARTS=rival dskit smoke jobmatch`) | Depends on: SB-MODE-007, SB-MODE-003 | Accept: A rival trap
@@ -1043,7 +1044,7 @@ SB-PLACE-003 one that waits for its feature.
 | Placing and editing | 23 | 0 | 1 | 0 | 0 | 24 |
 | Enemies and bosses: kinds, counts, speed | 26 | 1 | 0 | 0 | 8 | 35 |
 | Boss options | 15 | 2 | 2 | 0 | 11 | 30 |
-| Movement, routes and targeting | 16 | 2 | 1 | 1 | 0 | 20 |
+| Movement, routes and targeting | 16 | 3 | 0 | 1 | 0 | 20 |
 | Structures, props and assets | 8 | 0 | 0 | 1 | 0 | 9 |
 | Cargo, orders and objectives | 13 | 1 | 1 | 0 | 2 | 17 |
 | Weather, time and BT areas | 8 | 0 | 1 | 0 | 0 | 9 |
@@ -1053,6 +1054,6 @@ SB-PLACE-003 one that waits for its feature.
 | Save, share and publish | 13 | 2 | 1 | 1 | 0 | 17 |
 | Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
 | Limits and safety | 10 | 2 | 0 | 0 | 0 | 12 |
-| **All** | **189** | **11** | **9** | **5** | **22** | **236** |
+| **All** | **189** | **12** | **8** | **5** | **22** | **236** |
 
 By value: value 3: 88 of 94 Live-proven; value 2: 88 of 100 Live-proven; value 1: 13 of 42 Live-proven.

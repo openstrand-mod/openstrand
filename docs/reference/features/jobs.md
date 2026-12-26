@@ -651,6 +651,7 @@ the trap says which games make it (`Glue::makesHere`):
 | `trigger` | Only the game of who set it off |
 | `host` | Only the convoy's host: the member who started it together (RaceGo's sender; alone, this player) |
 | `player` | Only the game of the player named by `player` (their name, case ignored) |
+| `nearest` | The game of whoever of the run is nearest its place then. Clearly nearer is 4 m; of two who stand together the lower number has it, and in between both make it rather than nobody |
 
 The copies stay one trap through three JobEvent kinds of the convoy's (`EventKind`; never reported to the server):
 
