@@ -91,10 +91,11 @@ void Runtime::finderSignals(const std::vector<ds::broadcast::SignalNews>& in,uin
 std::string Runtime::finderCommand(const std::vector<std::string>& w,uint64_t now){
     if(!finder)return "the job finder is off here";
     using K=mod::finder::Key;static const std::map<std::string,K> keys={{"up",K::Up},{"down",K::Down},{"left",K::Left},{"right",K::Right},{"enter",K::Enter},{"back",K::Back},{"pgup",K::PageUp},{"pgdn",K::PageDown},{"erase",K::Erase},{"more",K::More}};
-    if(w[1]=="press"&&w.size()==3)finderDo(finder->press(finderRun(now),now),now);
+    if(w[1]=="list"&&w.size()==3)finderDo(finder->list(finderRun(now),now),now);
+    else if(w[1]=="press"&&w.size()==3)finderDo(finder->press(finderRun(now),now),now);
     else if(w[1]=="key"&&w.size()==4&&keys.count(w[2]))finderDo(finder->key(keys.at(w[2]),finderRun(now),now),now);
     else if(w[1]=="type"&&w.size()==4)for(size_t i=0;i<w[2].size();)finder->type(unicode::next(w[2],i));
-    else if(w[1]!="state")return "find press, key KEY, type WORD or state";
+    else if(w[1]!="state")return "find press, list, key KEY, type WORD or state";
     const auto c=finder->catalogue(finderRun(now),gameArea,now);const auto h=finder->hint(finderRun(now),now);
     note(("FINDER state "+std::string(finder->shown()?"open":"closed")+", "+std::to_string(finder->known())+" jobs, shelf "+(c.shelf<c.shelves.size()?c.shelves[c.shelf].name:std::string())+", "+std::to_string(c.cards.size())+" cards"
           +(c.cards.empty()?std::string():", on "+c.cards[c.card].name+" ("+c.cards[c.card].verb+(c.cards[c.card].tag.empty()?std::string():", "+c.cards[c.card].tag)+")")+(h.on?"; "+h.key+": "+h.text+(h.sub.empty()?"":" - "+h.sub):std::string())+"\n").c_str());
@@ -113,7 +114,10 @@ void Runtime::tickFinder(uint64_t now){
     if(finder->shown()&&(!world||other||inEvent))finder->close();
     const auto run=finderRun(now);finder->saw(run,now);
     {const bool alone=run.is==mod::finder::Run::Is::Ready&&!run.here;if(alone&&!finderAlone)finderListAt=0;finderAlone=alone;}   // are the others in the middle of it already?
-    if(finderEdge.pressed(modKey(config.playKey),now)&&world&&!other&&!inEvent)finderDo(finder->press(run,now),now);
+    // Where the key would do something at once it waits to be let go: held it opens the list instead.
+    {const bool down=modKey(config.playKey),may=world&&!other&&!inEvent;
+     if(finderEdge.pressed(down,now)&&may){if(finder->acts(run,now))finderHeld=now;else finderDo(finder->press(run,now),now);}
+     if(finderHeld){if(!may)finderHeld=0;else if(!down){finderHeld=0;finderDo(finder->press(run,now),now);}else if(now>=finderHeld+mod::finder::HoldMs){finderHeld=0;finderDo(finder->list(run,now),now);}}}
     if(world&&!other&&!inEvent)if(const auto a=finder->eventStep(run,now);a.go||!a.line.empty())finderDo(a,now);
     if(auto j=finder->takeJoin()){finderJoin=j;finderJoinUntil=now+60000;}
     if(finderJoin){   // into a run under way: as soon as he stands at its start

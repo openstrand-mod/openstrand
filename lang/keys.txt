@@ -1858,6 +1858,7 @@ Waiting for players
 {1} is building {2} and wants to try it
 {1} wants to play {2}
 Join: you are taken to the start
+Hold for the list
 What next?
 Again, like it, or something else
 Again, or something else

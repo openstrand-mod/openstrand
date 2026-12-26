@@ -15,15 +15,17 @@ int main(){
     CHECK(f.catalogue(r,1,t).cards[0].facts.find("another part of the map")!=std::string::npos&&c.cards[0].facts.find("another")==std::string::npos);
     f.key(Key::Right,r,t);a=f.key(Key::Enter,r,t);CHECK(a.line=="fetch aaaaaaaaaaa1 race"&&!f.shown()&&!f.takeGoWhenLoaded());
     // The key then: to the start when it is far, a walk when it is near, begin, nothing while it runs.
-    r.is=Run::Is::Loaded;r.name="Hill";r.metres=900;CHECK(f.press(r,t).go&&f.hint(r,t).sub=="900 m away");
+    r.is=Run::Is::Loaded;r.name="Hill";r.metres=900;CHECK(f.press(r,t).go&&f.hint(r,t).sub=="900 m away. Hold for the list");
     r.reachable=false;CHECK(!f.press(r,t).go&&f.hint(r,t).text.find("another part")!=std::string::npos);r.reachable=true;t+=SayMs+1;
     r.why="Get off your vehicle first.";CHECK(!f.press(r,t).go&&f.hint(r,t).text==r.why);r.why.clear();t+=SayMs+1;
     r.metres=30;CHECK(!f.press(r,t).go);t+=SayMs+1;CHECK(f.hint(r,t).text=="Walk to the start: 30 m");
-    r.is=Run::Is::Ready;r.here=1;CHECK(f.press(r,t).line=="go"&&f.hint(r,t).sub=="2 players here");r.min=3;CHECK(f.hint(r,t).text=="Waiting for players");r.min=1;
+    r.is=Run::Is::Ready;r.here=1;CHECK(f.press(r,t).line=="go"&&f.hint(r,t).sub=="2 players here. Hold for the list");r.min=3;CHECK(f.hint(r,t).text=="Waiting for players");r.min=1;
     r.is=Run::Is::Running;CHECK(!f.hint(r,t).on);f.press(r,t);CHECK(f.shown());c=f.catalogue(r,2,t);CHECK(c.cards.size()==1&&c.cards[0].verb=="Leave"&&f.key(Key::Enter,r,t).line=="unload");
     // Someone asks: his own wish never; an unknown one has the list read once; the key joins and goes along.
     r=Run();CHECK(!f.heard(7,0xa,t)&&f.heard(9,0xa,t)&&!f.heard(9,0xa,t+100));f.asking({{9,"Bea","race",0xa,2},{7,"Me","race",0xa,1},{8,"Old","coop",0xb,900}},t);
-    auto h=f.hint(r,t);CHECK(h.on&&h.ask&&h.text=="Bea wants to play Hill");a=f.press(r,t);CHECK(a.line=="fetch aaaaaaaaaaa1 race"&&f.takeGoWhenLoaded()&&!f.takeGoWhenLoaded());
+    auto h=f.hint(r,t);CHECK(h.on&&h.ask&&h.text=="Bea wants to play Hill");CHECK(f.acts(r,t)&&h.sub.size()>18&&h.sub.compare(h.sub.size()-17,17,"Hold for the list")==0);
+    {Finder held=f;auto l=held.list(r,t);CHECK(held.shown()&&l.refresh&&l.line.empty()&&!held.takeGoWhenLoaded()&&held.catalogue(r,2,t).shelf==0&&!held.acts(r,t));held.list(r,t);CHECK(held.shown());}   // held it only looks, and does not close what is open
+    a=f.press(r,t);CHECK(a.line=="fetch aaaaaaaaaaa1 race"&&f.takeGoWhenLoaded()&&!f.takeGoWhenLoaded());
     CHECK(!f.hint(r,t+AskMs).on);{Finder e(7,"F11");e.jobs({job("aaaaaaaaaaa1","Hill","0000000a00000000",{"race","coop"},true,"message",2)});e.asking({{UINT64_MAX,"OpenStrand","race",0xa,2,true}},t);auto n=e.hint(r,t);CHECK(n.ask&&n.text=="Hill starts now");}f.movedFrom(true);f.open(t);c=f.catalogue(r,2,t);CHECK(c.cards.size()==2&&c.cards[0].tag=="Bea"&&c.cards[0].verb=="Join"&&c.cards[1].name=="Go back");
     f.key(Key::Right,r,t);CHECK(f.key(Key::Enter,r,t).back);
     // The job of the day: first of everything, also under Right now, in the first hint, with the best of today.
@@ -117,7 +119,7 @@ int main(){
     {Finder g(7,"F11");Run o;g.jobs({job("aaaaaaaaaaa1","Hill","0000000500000000",{"race"},true,"message",0)});uint64_t n=1000000;mod::jobclient::Asking u;u.player=uint64_t(1)<<63|77;u.name="Bea";u.mode="race";u.digest=5;u.team=77;u.since=130;u.players=3;g.asking({u},n);
      CHECK(!g.hint(o,n).ask);g.press(o,n);auto w=g.catalogue(o,2,n);CHECK(w.shelf==0&&w.cards.size()==1&&w.cards[0].tag=="Under way"&&w.cards[0].verb=="Join"&&w.cards[0].about=="3 players are in it, for 2 minutes");
      CHECK(g.key(Key::Enter,o,n).line=="fetch aaaaaaaaaaa1 race"&&g.takeGoWhenLoaded());auto j=g.takeJoin();CHECK(j&&j->first==77&&j->second==n-130000&&!g.takeJoin());
-     mod::jobclient::Asking b;b.player=9;b.name="Cid";b.mode="race";b.digest=5;b.ago=1;g.asking({u,b},n);g.press(o,n+1);CHECK(g.takeGoWhenLoaded()&&!g.takeJoin());g.asking({u,b},n);g.over(9,4);CHECK(g.hint(o,n).ask);g.over(9,5);CHECK(!g.hint(o,n).ask);{Run at;at.is=Run::Is::Ready;at.name="Hill";at.digest=5;g.asking({u},n+60000);auto h=g.hint(at,n+60000);CHECK(h.on&&h.text=="Hill is under way"&&h.sub=="Join: 3 players are in it");CHECK(g.press(at,n+60000).line.empty());auto q=g.takeJoin();CHECK(q&&q->first==77);at.here=1;CHECK(g.press(at,n+60000).line=="go"&&!g.takeJoin());}
+     mod::jobclient::Asking b;b.player=9;b.name="Cid";b.mode="race";b.digest=5;b.ago=1;g.asking({u,b},n);g.press(o,n+1);CHECK(g.takeGoWhenLoaded()&&!g.takeJoin());g.asking({u,b},n);g.over(9,4);CHECK(g.hint(o,n).ask);g.over(9,5);CHECK(!g.hint(o,n).ask);{Run at;at.is=Run::Is::Ready;at.name="Hill";at.digest=5;g.asking({u},n+60000);auto h=g.hint(at,n+60000);CHECK(h.on&&h.text=="Hill is under way"&&h.sub=="Join: 3 players are in it. Hold for the list");CHECK(g.press(at,n+60000).line.empty());auto q=g.takeJoin();CHECK(q&&q->first==77);at.here=1;CHECK(g.press(at,n+60000).line=="go"&&!g.takeJoin());}
      g.asking({},n+100000);g.press(o,n+100000);CHECK(g.catalogue(o,2,n+100000).shelf!=0);}
     // The run he has just played himself is not offered as under way, though the server lists it for a while; he begins anew. Another's still is, and so is one he dropped.
     for(const bool dropped:{false,true}){Finder g(7,"F11");Run o;g.jobs({job("aaaaaaaaaaa1","Hill","0000000500000000",{"race"},false,"message",0)});uint64_t n=1000000;mod::jobclient::Asking u;u.player=uint64_t(1)<<63|77;u.name="Bea";u.mode="race";u.digest=5;u.team=77;u.since=50;u.players=2;

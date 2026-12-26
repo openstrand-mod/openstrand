@@ -169,6 +169,14 @@ Act Finder::eventStep(const Run& run,uint64_t now){
     size_t turn=0;while(turn<e.who.size()&&e.who[turn].first!=self_)++turn;
     if(now<e.at+turn*EventTurnMs)return a;
     eventGo_=now+10000;a.line="go";return a;}
+bool Finder::acts(const Run& run,uint64_t now) const {
+    using Is=Run::Is;if(shown_)return false;
+    if(run.is==Is::Loaded||run.is==Is::Ready||run.is==Is::Starting||underWay(run,now))return true;
+    return run.is!=Is::Running&&came_!=Came::Deliver&&((event_&&eventNear(now)&&!event_->me)||newest(now).first);}
+Act Finder::list(const Run& run,uint64_t now){
+    Act a;if(!firstAt_)firstAt_=now;if(shown_)return a;
+    open(now);a.refresh=true;{const auto v=items(run,now);if(std::all_of(v.begin(),v.end(),[&](const Item& i){return i.is==Item::Is::Pick||(i.is==Item::Is::Job&&(!i.want||came_==Came::Deliver));}))shelf_=came_==Came::Deliver?Deliveries:came_==Came::People?People:All;}   // nobody asks: everything, the job of the day first
+    return a;}
 Act Finder::press(const Run& run,uint64_t now){
     using Is=Run::Is;Act a;
     if(!firstAt_)firstAt_=now;
@@ -183,8 +191,7 @@ Act Finder::press(const Run& run,uint64_t now){
     if(run.is!=Is::Running&&came_!=Came::Deliver&&!newest(now).first&&eventNear(now)&&!event_->me)return signUp(now);
     if(run.is!=Is::Running&&came_!=Came::Deliver)
         if(const auto [w,j]=newest(now);w){goWhenLoaded_=true;join_.reset();return load(*j,w->mode.empty()?modeOf(*j):w->mode);}
-    open(now);a.refresh=true;{const auto v=items(run,now);if(std::all_of(v.begin(),v.end(),[&](const Item& i){return i.is==Item::Is::Pick||(i.is==Item::Is::Job&&(!i.want||came_==Came::Deliver));}))shelf_=came_==Came::Deliver?Deliveries:came_==Came::People?People:All;}   // nobody asks: everything, the job of the day first
-    return a;}
+    return list(run,now);}
 Act Finder::key(Key k,const Run& run,uint64_t now){
     Act a;if(!shown_)return a;
     constexpr size_t Columns=4;auto v=items(run,now);const size_t n=v.size();if(card_>=n)card_=n?n-1:0;
@@ -446,6 +453,8 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
     if(now<sayUntil_){c.nothing=c.say=say_;c.good=good_;}
     return c;}
 overlay::Hint Finder::hint(const Run& run,uint64_t now) const {
+    auto h=line(run,now);if(h.on&&!h.key.empty()&&h.key==key_&&acts(run,now))h.sub+=(h.sub.empty()?"":h.sub.back()=='.'?" ":". ")+std::string("Hold for the list");return h;}
+overlay::Hint Finder::line(const Run& run,uint64_t now) const {
     using Is=Run::Is;overlay::Hint h;if(shown_)return h;h.key=key_;
     if(now<sayUntil_){h.on=true;h.text=say_;h.key.clear();h.color=Amber;return h;}
     switch(run.is){

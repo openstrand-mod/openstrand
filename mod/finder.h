@@ -18,7 +18,7 @@
 #include <vector>
 namespace mod::finder {
 std::shared_ptr<const overlay::Plan> planOf(const jobs::Job&);   // its places from above; nullptr when it has none
-constexpr uint64_t AskMs=45000,HelloMs=15000,SayMs=6000,AfterMs=40000;   // how long an ask is offered, the first hint shown, a line said, what comes next asked after a run
+constexpr uint64_t AskMs=45000,HelloMs=15000,SayMs=6000,AfterMs=40000,HoldMs=450;   // how long an ask is offered, the first hint shown, a line said, what comes next asked after a run, the key held for the list
 inline std::string linkOf(const std::string& id,const std::string& name={}){const auto n=unicode::slug(name);return "https://openstrand-mod.github.io/openstrand/join/#job="+id+(n.empty()?"":"/"+n);}   // as the launcher's jobLinkOf; the name is for who reads the link
 constexpr uint64_t EventAheadMs=45000,EventTurnMs=6000,EventNearMs=300000,EventSoonMs=90000;   // taken to its start so long before; who is next on the list begins it if the one before did not; told so long before, and in its last minute and a half
 constexpr double GoMetres=60;                              // farther from the start than this the key takes him there
@@ -62,6 +62,8 @@ public:
     void close(){about_.reset();shown_=false;search_.clear();}
     bool shown() const {return shown_;}
     Act press(const Run&,uint64_t now);                                            // the play key
+    bool acts(const Run&,uint64_t now) const;                                      // pressed now it would do something else than open or close the list: held (HoldMs) it opens the list all the same
+    Act list(const Run&,uint64_t now);                                             // the play key, held
     Act key(Key,const Run&,uint64_t now);
     void type(char32_t c);
     void quiet(std::set<uint64_t> ids){quiet_=std::move(ids);}   // whom he does not want to hear: said on their cards, their wish to play not shown
@@ -86,6 +88,7 @@ private:
     struct About { uint64_t player=0;std::string job,name;size_t card=0;std::string home={};bool mine=false;int side=-1;uint64_t crew=0;bool naming=false,mate=false; };   // what the choices are about; card: where he was
     std::vector<Item> items(const Run&,uint64_t now) const;
     const jobclient::Listed* byDigest(uint32_t) const;
+    overlay::Hint line(const Run&,uint64_t now) const;                            // the hint without what holding the key does
     std::pair<const Want*,const jobclient::Listed*> newest(uint64_t now) const;
     size_t shelves() const;
     std::string modeOf(const jobclient::Listed&) const;

@@ -740,7 +740,7 @@ def give():
 
 
 # A save written while a job's crates are on his back and its generator stands there; loaded with the job, and without it.
-JOBS['saves'] = json.loads(json.dumps(JOBS['give'])); JOBS['saves'].update(title='Smoke parcel', objects=[dict(id='g1', asset='generator', at=at(6, 14), yaw=0)])
+JOBS['saves'] = json.loads(json.dumps(JOBS['give'])); JOBS['saves'].update(name='Smoke parcel', objects=[dict(id='g1', asset='generator', at=at(6, 14), yaw=0)])
 
 
 def saves():
@@ -1304,7 +1304,7 @@ def teams():
 
 def shelf(slot, name):
     """The finder open on the shelf NAME."""
-    if not state(slot).startswith('open'): ds(slot, 'cmd', 'puppet.job', 'find', 'press')
+    if not state(slot).startswith('open'): ds(slot, 'cmd', 'puppet.job', 'find', 'list')
     for _ in range(9):
         now = state(slot)
         if f'shelf {name},' in now: return now
@@ -1406,7 +1406,7 @@ def crews():
     check('both_have_the_mark', bool(until(lambda: [x.get('crew') for x in view(0)['porters']['here']] == ['NGH', 'NGH'], 30, 2))); goto(0, -6, 0, .6, 90); goto(1, 0, 1, .6, 90); time.sleep(50); live.pictures('crews-tag')
     m = len(log(1)); ds(1, 'cmd', 'puppet.job', 'find', 'press'); ds(1, 'cmd', 'puppet.job', 'find', 'type', task); time.sleep(1); key(1, 'enter'); live.require('crew_fetched', told(1, m, r'^JOB state loaded -> ready', 40)); ds(1, 'cmd', 'puppet.job', 'go')
     live.require('crew_begun', told(1, m, r'^JOB state held -> running', 40)); goto(1, 40, 0); live.require('crew_done', told(1, m, r'^JOB state running -> finished', 40)); check('counts_for_the_crew', bool(until(lambda: view(0)['crews']['mine']['points'] == 10, 20, 2)))
-    shelf(0, 'Crews'); report['crew_card'] = state(0); live.pictures('crews-points'); key(0, 'back'); until(lambda: 'F11: ' not in state(1), 90, 3); m = len(log(1)); shelf(1, 'Crews'); key(1, 'more'); time.sleep(.5); key(1, 'enter'); check('left_it', told(1, m, r'^FINDER crew: 200') and bool(until(lambda: len(view(0)['crews']['mine']['members']) == 1, 10, 1)))
+    shelf(0, 'Crews'); report['crew_card'] = state(0); live.pictures('crews-points'); key(0, 'back'); m = len(log(1)); shelf(1, 'Crews'); key(1, 'more'); time.sleep(.5); key(1, 'enter'); check('left_it', told(1, m, r'^FINDER crew: 200') and bool(until(lambda: len(view(0)['crews']['mine']['members']) == 1, 10, 1)))
     if state(1).startswith('open'): key(1, 'back')
 
 
@@ -1423,7 +1423,14 @@ def passers():
     # Another path further off, at whose ends somebody can wait for a parcel.
     goto(1, -340, 0, 40); time.sleep(8); far = level(1, range(-420, -259, 10), (24, -40, 90, 0)); report['second_way'] = far
     live.http('POST', '/coop/walk-put', dict(region=0, points=far), TOKENS[1], 'X-Coop-Job-Token'); check('second_path', bool(there(far)))
-    way = level(0, range(-120, 37, 12), (-23, -10, 0, 12, -36)); report['passers_way'] = way
+    def across(s, ys, sides):   # the same along the other axis
+        out = []
+        for x in sides:
+            p = []
+            for y in ys: k = len(log(s)); ds(s, 'cmd', 'puppet.cargo', 'groundz', f'{X + x:g}', f'{Y + y:g}'); z = until(lambda: re.findall(r'^GROUNDZ \S+ \S+ (-?[\d.]+)', log(s)[k:], re.M), 5); p.append([X + x, float(z[-1]) if z else Z, Y + y])
+            out.append(p)
+        return min(out, key=lambda p: max(abs(a[1] - b[1]) for a, b in zip(p, p[1:])))
+    steep = lambda p: max(abs(a[1] - b[1]) for a, b in zip(p, p[1:])); way = min((level(0, range(-70, 87, 12), (-23, -10, 0)), across(0, range(-130, 27, 12), (-60, -40, -20, 0, 20)), across(0, range(-60, 97, 12), (-60, -40, -20, 0))), key=steep); report['passers_way'] = way; report['passers_steepest'] = steep(way)
     live.http('POST', '/coop/walk-put', dict(region=0, points=way), TOKENS[0], 'X-Coop-Job-Token'); live.require('path_kept', bool(there(way))); who = there(way) + '/p'
     live.require('path_known_in_both', bool(both(r'^PASSERS [1-9]\d* paths near him', 150, [0, 0]))); goto(0, -20, 0, .6); goto(1, 20, 0, .6)
     live.require('somebody_walks_in_both', bool(until(lambda: all(folk(s, who) and folk(s, who)[3] for s in (0, 1)), 40, 2))); seen = []
@@ -1450,7 +1457,10 @@ def passers():
         stand(1, end[0] - X, end[2] - Y - 4); time.sleep(10); live.pictures('passers-waits'); ds(1, 'pad', 'key J 150', 'wait 2400', 'key ENTER 120', 'wait 2400', 'key ENTER 120', 'wait 1500'); over(1); live.pictures('passers-thanks')
         check('brought', bool(until(lambda: re.search(r'^FAVOUR done', log(1)[m[1]:], re.M), 20))); check('server_counts_it', bool(until(lambda: re.search(r'^FAVOUR server: 200', log(1)[m[1]:], re.M), 10))); report['favour_lines'] = re.findall(r'^(?:FAVOUR|JOB (?!posted|digest)).*$', log(1)[m[1]:], re.M)[-30:]; ds(1, 'cmd', 'puppet.job', 'unload')
     # His own way.
-    stand(0, -60, -60, 90); time.sleep(3); m = len(log(0)); ds(0, 'pad', 'stick 0 1 75000'); live.pictures('passers-walks'); over(0, 100); got = until(lambda: re.findall(r'^PASSERS he walked a path of (\d+) m, (\d+) points', log(0)[m:], re.M), 60, 2)
+    stand(0, -60, -60, 90); time.sleep(3); ds(0, 'pad', 'stick 0 1 3000'); over(0); time.sleep(1); m = len(log(0)); feet = lambda: (lambda l: [round(l[k]) for k in 'xzy'] if l and l.get('available') else None)(globals()['seen'](0).get('local')); went = []
+    ds(0, 'pad', 'stick 0 1 115000')
+    for i in range(11): time.sleep(10); went.append((lambda: (live.pictures('passers-walks') if i == 3 else None, feet())[1])())
+    report['he_went'] = went; over(0, 100); got = until(lambda: re.findall(r'^PASSERS he walked a path of (\d+) m, (\d+) points', log(0)[m:], re.M), 60, 2)
     report['his_way'] = got or folk(0, who); check('his_own_way_becomes_a_path', bool(got)); time.sleep(6); report['walks'] = len(live.http('GET', f'/coop/walks?x={X:g}&z={Y:g}&region=0')['walks']); check('the_server_has_both', report['walks'] >= 2)
 
 
