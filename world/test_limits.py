@@ -138,11 +138,9 @@ def idle_ends(port):
 def mutant(macro, d):
     """The server built with -DMUTANT_<macro> (the objects of the normal build reused where the macro is not seen)."""
     exe = os.path.join(d, 'openstrand-server-' + macro.lower())
-    mono = [str(ROOT / '../vendor/monocypher' / f) for f in ('monocypher.c', 'monocypher-ed25519.c')]
     cache = [sys.executable, '-B', str(ROOT / '../tools/objcache.py')] if os.name == 'posix' else []
     subprocess.run([*cache, 'g++', '-std=c++17', '-O1', '-pthread', '-DMUTANT_' + macro,
-                    *[str(ROOT / f) for f in ('../directory/protocol.cpp', '../directory/http.cpp', 'main.cpp', 'persist.cpp', 'front.cpp', 'travel.cpp', 'dashboard.cpp','api.cpp', 'link_events.cpp', 'link.cpp', 'world.cpp','../common/characters.cpp', 'stats.cpp', 'collections.cpp', 'collection.cpp', 'relay.cpp','voice.cpp',
-                                              'identity.cpp', 'signatures.cpp', 'challenges.cpp', 'jobs.cpp', 'crews.cpp', 'job_document.cpp', 'passers.cpp', '../mod/passers.cpp', 'places.cpp', '../mod/places.cpp', '../mod/jobs.cpp', '../mod/raid.cpp', '../mod/picks.cpp', '../mod/route.cpp')], *mono, '-o', exe], check=True)
+                    *servertest.server_sources(), '-o', exe], check=True)
     return exe
 
 

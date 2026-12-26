@@ -23,6 +23,7 @@ still runs when the test's process ends (a check failed before the test reached 
 import atexit
 import http.client
 import json
+import re
 import socket
 import subprocess
 import sys
@@ -254,3 +255,11 @@ class Server:
         status, out = self.call('POST', '/gate/e/' + name, body, {'Authorization': 'Bearer ' + session})
         self.check(status == 200, (name, out))
         return out
+
+
+def server_sources():
+    """Every source of the server, as world/Makefile lists them (SERVER_SOURCES): a test that builds a mutant of it keeps no list of its own."""
+    world = Path(__file__).resolve().parent.parent / 'world'
+    line = re.search(r'^SERVER_SOURCES := (.*)$', (world / 'Makefile').read_text(encoding='utf-8'), re.M)[1].replace('$(MONO)', '../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c')
+    assert '$' not in line, 'an unknown variable in SERVER_SOURCES: ' + line
+    return [str(world / f) for f in line.split()]
