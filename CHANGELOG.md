@@ -19,7 +19,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - The finder shows somebody who builds and waits for others before the job of the day.
 - A checkpoint nobody named is **Checkpoint 1** while you play, as it is while you build. It was "CP 1" there, in every language.
 
-## Unreleased (v0.10.0, alpha)
+## v0.10.0 (2026-12-26, alpha)
 
 Everyone in a group needs this version, and a server of your own has to be updated too.
 

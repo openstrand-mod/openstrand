@@ -68,7 +68,8 @@ private:
     Act load(const jobclient::Listed&,const std::string& mode);
     uint64_t self_;std::string key_;std::vector<jobclient::Listed> jobs_;std::vector<jobclient::Building> rooms_;std::vector<travel::Here> here_;std::optional<jobclient::Week> week_;std::map<uint64_t,Want> wants_;std::map<std::string,std::string> mode_;
     std::pair<std::string,std::string> last_;std::set<std::string> liked_;std::map<std::string,std::shared_ptr<const overlay::Plan>> plans_;std::optional<std::pair<uint32_t,uint64_t>> join_;std::string peeked_;uint64_t peekedAt_=0;   // the job he loaded last here (id, mode); those he has liked
-    bool shown_=false,canGoBack_=false;size_t shelf_=0,card_=0;std::string search_,link_,say_,build_;std::set<uint64_t> quiet_;std::optional<About> about_;bool pad_=false,good_=false;std::function<std::string(const std::string&)> words_;uint64_t overAt_=0,sayUntil_=0,openedAt_=0,firstAt_=0,readAt_=0;bool goWhenLoaded_=false;std::set<uint32_t> done_;   // done_: the convoys whose run is over for him
+    bool shown_=false,canGoBack_=false;size_t shelf_=0,card_=0;std::string search_,link_,say_,build_;std::set<uint64_t> quiet_;std::optional<About> about_;bool pad_=false,good_=false;std::function<std::string(const std::string&)> words_;uint64_t overAt_=0,sayUntil_=0,openedAt_=0,firstAt_=0,readAt_=0;bool goWhenLoaded_=false;std::map<uint32_t,uint64_t> done_;   // done_: the convoys whose run is over for him, since when
+    bool playedOut(const jobclient::Asking&,uint64_t now) const;                   // of a run under way: the one that is over for him, not one begun since
 public:
     // The run under way he chose to join: its convoy and when it began, once he stands at the start.
     std::optional<std::pair<uint32_t,uint64_t>> takeJoin(){auto j=join_;join_.reset();return j;}
