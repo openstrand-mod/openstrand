@@ -31,7 +31,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - **On a server the trikes and trucks of a job vanished the moment they appeared**, in every version since v0.5.0. They stay now, and one you got off is not handed to everybody else on the server.
 - A trike or a truck of a job that was in your save when you left came back with it and stood about for good. It is taken away once its job is over.
 - **In v0.9.0 the lamps of a job stayed dark**, all of those in Night delivery among them. Only what had been given a colour shone, and a lamp then from the middle of its post. They all shine again, from where their light is.
-- **The crates of a job stayed lying about after it**, for everybody on the server, and while you played your friends saw one only once whoever had started the job had come up to it. They are there for all of you from the beginning now, for nobody else, and gone when the last of you is out.
+- **The crates of a job stayed lying about after it**, for everybody on the server, and while you played your friends saw one only once whoever had started the job had come up to it, in every version since v0.5.0. They are there for all of you from the beginning now, for nobody else, and gone when the last of you is out.
 - A crate that a friend had carried before you did not count for whoever had started the job. It does now.
 - A trigger for lost cargo (**Cases below**) went off as the job began, for everybody who carried less than that anyway. It waits until somebody had so much now.
 - What hangs on the very thing a job ends with (a message, a song or a camera once somebody is home or the last checkpoint is reached) was left out now and then, for one player and not for another. It always comes now, before the end.

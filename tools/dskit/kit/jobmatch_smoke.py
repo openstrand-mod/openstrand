@@ -117,7 +117,8 @@ JOBS['wild'] = job('Smoke wild', format=5, powers=dict(leap=80, again=1, glide=T
                             dict(id='o2', asset=os.environ.get('WILD_MONSTER', 'titan'), count=1, at=at(0, 32), behaviour='roam', options=dict(lead='ride', games='all'))],
                    triggers=[dict(id='t1', when=dict(near=25), do=[dict(place=['o2'])])]   # (its tar would have the truck: it comes once that is done with)
                    , stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
-JOBS['crates'] = job('Smoke crates', modes=['coop', 'race'], finish=dict(at=at(-40, 0), radius=12), objects=[dict(id='o1', asset='resins_small', at=at(42, 8)), dict(id='o2', asset='metals', at=at(38, -30)), dict(id='o3', asset='ceramics', at=at(-30, -34))],
+JOBS['crates'] = job('Smoke crates', modes=['coop', 'race'], finish=dict(at=at(-40, 0), radius=12), restrictions=[dict(rule='no_fast_travel', on='warn')],   # (set down from place to place: a race would fail them for it)
+                     objects=[dict(id='o1', asset='resins_small', at=at(42, 8)), dict(id='o2', asset='metals', at=at(38, -30)), dict(id='o3', asset='ceramics', at=at(-30, -34))],
                      stages=[dict(id='s1', objectives=[dict(deliver=dict(cases=1, to='finish'))])])
 JOBS['trikes'] = job('Smoke trikes', format=5, modes=['race'], checkpoints=[dict(id='c1', name='End', at=at(0, 900), radius=10)], objects=[dict(id='o1', asset='trike', at=at(12, 0), yaw=180), dict(id='o2', asset='trike', at=at(12, 6), yaw=180)],
                      stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
