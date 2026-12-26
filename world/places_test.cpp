@@ -97,6 +97,7 @@ static void hub(){
     Server s;auto k=identity::makeKeys();const auto owner=identity::account(k.pub);s.w.setOwner(owner);auto a=s.token("ann"),o=s.token(owner,&k);CHECK(s.put(draft(0,0,"Hub"),a,"",true).status==403);
     CHECK(s.put(draft(0,0,"Hub"),o,"",true).status==200&&s.put(draft(1000,0,"Hub 2"),o,"",true).status==403);
     CHECK(s.put(draft(270,0),a).status==403&&s.put(draft(280,0),a).status==200&&s.put(draft(2000,0,"His own"),o).status==200);   // a hub is no home of its owner
+    {Server h;h.w.setHostAccount("dan");auto d=h.token("dan"),e=h.token("eve");CHECK(h.list(d).get("owner").boolean()&&!h.list(e).has("owner")&&h.put(draft(0,0,"Hub"),e,"",true).status==403&&h.put(draft(0,0,"Hub"),d,"",true).status==200);}   // a server without keys: the host's game
     const auto all=s.list(a);auto hubs=0;for(auto& p:all.get("places").items())hubs+=p.get("hub").boolean();CHECK(hubs==1);
     // The hub is changed without saying again that it is one, and keeps its room; a home does not become one by saying so.
     std::string hubId,homeId;for(auto& p:all.get("places").items()){if(p.get("hub").boolean())hubId=p.get("id").string();else if(p.get("name").string()=="His own")homeId=p.get("id").string();}

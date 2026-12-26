@@ -414,10 +414,11 @@ public:
     // The host's game on a server that does not take keys (identity none): the account that game signs in as (the Steam
     // id, or the /k/NAME its launcher writes for an Epic copy), given by the host's launcher with each start (--host-account)
     // and not saved. That game is the host in the game's own matters (who leads the title screen, the host's vote in a
-    // cutscene, the host's story facts), as the owner key's game is on a server with keys. It gives no owner rights: signed
+    // cutscene, the host's story facts, the hub), as the owner key's game is on a server with keys. It gives no owner rights: signed
     // calls are the owner's only with the owner key. Under keys it names nobody (a key's account signs in by ticket only).
     void setHostAccount(const std::string& account);
     std::string hostAccount() const {std::lock_guard<std::mutex> g(lock_);return host_;}
+    bool isHost(const std::string& account) const {std::lock_guard<std::mutex> g(lock_);return isHostLocked(account);}   // the owner's key, or that game
     // A player of this world or its owner (signatures.h keeps the nonces of other keys apart).
     bool knownAccount(const std::string& key) const {std::lock_guard<std::mutex> g(lock_);return players_.count(key)||(!owner_.empty()&&key==owner_);}
     // One gateway call: `name` is the last path element ("createObject"), `body` the request body as received.

@@ -1304,7 +1304,9 @@ def rope():
     def up(s, dx, dy, yaw):   # on the road in the sky, which is found from right above it
         k = len(log(s)); ds(s, 'cmd', 'puppet.cargo', 'groundz', f'{X + dx:.2f}', f'{Y + dy:.2f}', f'{Z + 32:.2f}'); got = until(lambda: re.findall(r'^GROUNDZ \S+ \S+ (-?[\d.]+)', log(s)[k:], re.M), 5); z = float(got[-1]) if got else Z + 25; top.append(round(z - Z, 1))
         ds(s, 'cmd', 'puppet.ride', 'place', f'{X + dx:.2f}', f'{Y + dy:.2f}', f'{z + .3:.2f}', f'{90 - yaw:g}'); time.sleep(.4); ds(s, 'cmd', 'puppet.flycam', 'behind', f'{yaw:g}')
-    up(0, 0, 37, 0); up(1, 2.5, 34, 20); time.sleep(4); report['rope_top'] = top; high = Z + top[0]; live.pictures('rope-stand'); report['rope_tied'] = [(seen(s).get('party') or {}) for s in (0, 1)]; check('tied_in_both', all(p.get('tied') == 2 for p in report['rope_tied']))
+    up(0, 0, 37, 0); up(1, 2.5, 34, 20); time.sleep(3)
+    for s in (0, 1): ds(s, 'pad', 'key C 200', 'wait 3500', 'key C 200', 'wait 2500')   # whoever nobody plays falls asleep, and a sleeper does not walk
+    report['rope_top'] = top; high = Z + top[0]; live.pictures('rope-stand'); report['rope_tied'] = [(seen(s).get('party') or {}) for s in (0, 1)]; check('tied_in_both', all(p.get('tied') == 2 for p in report['rope_tied']))
     k = len(log(0)); ds(0, 'pad', 'key W 2200', 'wait 60'); check('the_rope_holds', bool(said(0, r'^WILD the rope holds him', 10, k))); time.sleep(3.5); live.pictures('rope-hangs'); low = way(k)[-1:]; report['rope_low'] = low and round(low[0][2] - high, 1)
     check('hangs_under_the_edge', bool(low) and -10.5 < low[0][2] - high < -1.5); check('still_on_it', (seen(0).get('party') or {}).get('rope') is True)
     k = len(log(0)); ds(0, 'pad', 'key W 9000', 'wait 60'); check('climbs_back_up', bool(said(0, r'^WILD lands', 12, k))); time.sleep(1.2); live.pictures('rope-up'); now = way(k)[-1:]; report['rope_up'] = now and round(now[0][2] - high, 1); check('stands_on_the_road', bool(now) and abs(now[0][2] - high) < .8)
@@ -1590,7 +1592,7 @@ def tidy(stopped):
 
 try:
     on = lambda rule, *parts: ('--policy-set', rule) if set(parts) & AS else ()
-    live.setup(configure, (*on('job_actions=enemies', 'limits'), *on('open_play=on', 'limits'), *on('hostile=on', 'shoot', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'level', 'storm', 'homes', 'crewhome', 'doors', 'passers', 'sides', 'crews', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best', 'crates'), *on('job_events=2', 'events'), *on('job_events=4', 'storm'), *on('powers=on', 'powers')), before_launch=write_jobs)
+    live.setup(configure, ('--host-account', ACCOUNTS[0], *on('job_actions=enemies', 'limits'), *on('open_play=on', 'limits'), *on('hostile=on', 'shoot', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'level', 'storm', 'homes', 'crewhome', 'doors', 'passers', 'sides', 'crews', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best', 'crates'), *on('job_events=2', 'events'), *on('job_events=4', 'storm'), *on('powers=on', 'powers')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
     for part in PARTS:

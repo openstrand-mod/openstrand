@@ -27,7 +27,7 @@ Reply Places::api(World& w,const std::string& method,const std::string& call,con
         std::string account=signer;if(account.empty()&&!token.empty())account=w.jobAccount(token,call=="place-put",now/1000);
         if(account.empty()&&!read)fail(403,"a job token or signed call is required");
         if(!account.empty()&&w.banned(account))fail(403,"player is banned");
-        const bool owner=!account.empty()&&account==w.owner();
+        const bool owner=w.isHost(account);   // the owner, or the host's game on a server without keys
         const auto crew=[&](const std::string& who)->uint64_t{return who.empty()||!crewOf?0:crewOf(who);};const uint64_t his=crew(account);
         std::lock_guard<std::mutex> g(lock_);
         // Who may change it: its maker, and the crew it was opened to while its maker is still in it.
