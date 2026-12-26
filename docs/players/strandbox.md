@@ -621,6 +621,6 @@ publish and the dry run are refused.
 ## Limits
 
 - Not in Strandbox: conditions that combine, a wait between actions, and changing an objective's numbers in place (delete
-  it and add it again). An arena (a fight of the game's own Boss Battle in a job) and story jobs have run only
-  without the game: [STATUS.md](../../STATUS.md#orders-races-and-jobs) says when they are tested in it.
+  it and add it again). An arena (a fight of the game's own Boss Battle in a job) and a story job with a Boss Battle have not
+  been played to their end in the game yet; [STATUS.md](../../STATUS.md#orders-races-and-jobs) says when they are.
 - A server keeps at most 50 jobs per player, 500 jobs in all, and 20 versions of a job.
