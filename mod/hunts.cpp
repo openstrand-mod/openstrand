@@ -43,23 +43,23 @@ std::optional<Said> own(const huntertar::HunterSnapshot& h,const Vec3& him){
         ){Said s;s.dragged=c.state==hc::Holds;s.kind=c.kind;s.at=s.dragged?him:c.centre;return s;}
     return std::nullopt;}
 std::map<uint64_t,Said> Others::due(const Vec3& me,const std::function<bool(uint64_t)>& up,uint64_t now){
-    std::vector<std::pair<double,uint64_t>> near;
+    std::vector<std::pair<double,uint64_t>> within;
     for(auto i=heard_.begin();i!=heard_.end();){
 #ifndef MUTANT_HUNTS_FOR_EVER
         if(now>i->second.at+SilentMs){i=heard_.erase(i);continue;}
 #endif
         const auto& p=i->second.said.at;const double d=std::hypot(p[0]-me[0],p[1]-me[1]);
 #ifndef MUTANT_HUNTS_FLICKER
-        if(d<=(up(i->first)?HideMetres:ShowMetres))near.push_back({d,i->first});
+        if(d<=(up(i->first)?HideMetres:ShowMetres))within.push_back({d,i->first});
 #else
-        if(d<=ShowMetres)near.push_back({d,i->first});
+        if(d<=ShowMetres)within.push_back({d,i->first});
 #endif
         ++i;}
-    std::sort(near.begin(),near.end());
+    std::sort(within.begin(),within.end());
 #ifndef MUTANT_HUNTS_ALL
-    if(near.size()>ShowMax)near.resize(ShowMax);
+    if(within.size()>ShowMax)within.resize(ShowMax);
 #endif
-    std::map<uint64_t,Said> v;for(auto& [d,id]:near)v[id]=heard_[id].said;return v;}
+    std::map<uint64_t,Said> v;for(auto& [d,id]:within)v[id]=heard_[id].said;return v;}
 Api native(const discovery::Sampler& s){
 #ifdef _WIN32
     if(auto no=problems(s);!no.empty())throw std::runtime_error(no);
