@@ -683,6 +683,18 @@ namespace mod_runtime {
         for(auto& f:caseNamesNow)named.push_back({f.key,0,f.name,f.at,0});
         for(auto& f:caseFriendNames)named.push_back({f.key,0,f.name,f.at,playerColour(f.player)});
         for(auto& n:named)if(n.body)n.colour=playerColour(n.key);
+        // While the game shows its list of orders, no name stands on it (nametag.h overList).
+#ifndef MOD_FAKE_NETWORK
+        if(!named.empty()&&anchor.entity&&mod::uinative::trackerShown(*sampler,sampler->base,storyTracker)&&flycamReady()&&flycamApis.stack.available())
+            if(const uint64_t player=flycamApis.stack.player(anchor.entity))if(const auto st=flycamApis.stack.stack(player);st&&!st->empty())
+                if(const auto eye=flycamApis.stack.read(st->back());eye.available){
+                    mod::overlay::Camera c;c.at=eye.position;for(size_t i=0;i<9;++i)c.rotation[i]=eye.rotation[i];
+                    float fov=0;if(sampler->read(st->back()+mod::flycam::CameraFov,&fov,4)&&fov>10&&fov<150)c.fov=fov;
+                    constexpr double Wide=16.0/9;   // the picture's shape: only the part of it matters
+                    named.erase(std::remove_if(named.begin(),named.end(),[&](const auto& n){
+                        const auto at=n.body?labelPoint(n.body):n.at;if(!at)return false;
+                        const auto s=mod::overlay::project(c,*at,Wide,1);return mod::nametag::overList(s[0]/Wide,s[1],s[2]);}),named.end());}
+#endif
         nameTags->limit(tagLimit);
         nameTags->tick(!(inEvent&&!photoGuard.paused()),named,anchor.pose.available&&anchor.pose.coherent?&anchor.pose.position:nullptr,mod::nowMs());
     }

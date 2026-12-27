@@ -198,6 +198,8 @@ int main(){
         Hud hud;Tags tags(hud.api(),[](uint64_t){return std::optional<std::array<double,3>>({1,1,2});},{});
         tags.tick(true,pair,&viewer);std::set<double> heights;for(auto& l:hud.live)heights.insert(l.second.second[2]);CHECK(heights.size()==2);
     }
+    // The game's list of orders, top left: a name there waits, one beside it, under it or behind the camera does not (MUTANT_NAMETAG_OVER_LIST).
+    CHECK(overList(0.29,0.22,1.5)&&overList(0.29,0.08,1.5)&&!overList(0.8,0.2,5)&&!overList(0.3,0.5,5)&&!overList(0.29,0.22,-1)&&!overList(-0.2,0.2,5)&&!overList(0.29,0.01,5));
     {   // the record list, as the game's record constructor and destructor keep it: ids in turn, under the lock, removal by
         // id from the back with the others kept in order; the array's memory is kept
         alignas(16) uint8_t list[0x40]{};uint8_t* store[8]{};int locks=0,unlocks=0;bool locked=false;

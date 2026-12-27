@@ -57,6 +57,10 @@ struct Named {uint64_t key=0,body=0;std::u16string name;std::optional<std::array
 // for every metre to the viewer.
 constexpr double SameSpotMetres=0.8,StackMetres=0.16,StackPerMetre=0.035;
 void stack(const std::vector<Named>&,std::vector<std::optional<std::array<double,3>>>& at,const std::array<double,3>* viewer);
+// The game's own list of orders (top left, a few seconds after one is taken or a goal is reached) covers this part of the picture; a name whose
+// middle lies here would stand on its lines, so it waits until the list has gone. x and y: 0..1 of the picture, metres: how far before the camera.
+constexpr double ListRight=0.60,ListTop=0.03,ListBottom=0.34;
+bool overList(double x,double y,double metres);
 class Tags {
 public:
     Tags(Api api,Where where,std::function<void(const std::string&)> log,size_t limit=LabelsAtOnce):api_(std::move(api)),where_(std::move(where)),log_(std::move(log)),limit_(limit){}

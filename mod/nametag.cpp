@@ -100,6 +100,11 @@ void Tag::forget(const char* why){
 }
 // Players in one spot (all of them after an arrival, where the game puts every Sam on the same mark): one name above the other, by key, so
 // two never swap. Farther away a name covers more metres of the picture, so the step grows with the distance.
+bool overList(double x,double y,double metres){
+#ifdef MUTANT_NAMETAG_OVER_LIST
+    if(metres>0)return false;
+#endif
+    return metres>0&&x>=0&&x<ListRight&&y>ListTop&&y<ListBottom;}
 void stack(const std::vector<Named>& named,std::vector<std::optional<std::array<double,3>>>& at,const std::array<double,3>* viewer){
     std::vector<size_t> order;
     for(size_t i=0;i<named.size()&&i<at.size();++i)if(named[i].body&&at[i])order.push_back(i);
