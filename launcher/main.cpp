@@ -2480,7 +2480,7 @@ void layoutGroup(int W){
     line(StyleForAllFx,fw::on()?55:30,10);
     head(HMine);showCharacter();
     row(297,MyCharacter,W-col);y-=2;line(298,col,10);
-    row(299,JoinerCargo,W-col);y-=2;line(281,col,10);row(300,TakeGear,W-col);y-=2;line(301,col,10);
+    row(299,JoinerCargo,W-col);y-=2;line(281,col,10);row(282,TakeGear,W-col);y-=2;line(283,col,10);
     show(ShowCharacters,true);{int sh=optionH(ShowCharacters,W);place(ShowCharacters,X0,y,W,sh);y+=sh+8;}
     show(SelfCharacter,true);{int sh=optionH(SelfCharacter,W);place(SelfCharacter,X0,y,W,sh);y+=sh+8;}
     head(HVeteran);box(SkipBtCamera,"skip_bt_camera");box(HideTips,"hide_tips");box(SkipResults,"skip_results");box(SkipLoadingWait,"skip_loading_wait");box(SkipKnownScenes,"skip_known_scenes");box(SkipAllScenes,"skip_all_scenes");box(FewCargoLabels,"few_cargo_labels");box(NoCargoLabels,"no_cargo_labels");
@@ -3282,7 +3282,7 @@ void buildControls(){
     control(PageGroup,StyleForAll,L"BUTTON",L"When I host, everyone who joins uses my choices",BS_AUTOCHECKBOX|WS_GROUP);SendMessageW(child(StyleForAll),BM_SETCHECK,styleForAll?BST_CHECKED:BST_UNCHECKED,0);label(PageGroup,StyleForAllFx,L"");
     control(PageGroup,ShowAllBox,L"BUTTON",L"Show every setting",BS_AUTOCHECKBOX|WS_GROUP);SendMessageW(child(ShowAllBox),BM_SETCHECK,showAll?BST_CHECKED:BST_UNCHECKED,0);
     label(PageGroup,299,L"Host's cargo in my game:");control(PageGroup,JoinerCargo,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);label(PageGroup,281,L"If the server asks, a question appears in the game on the first join. A choice here answers it for you. Items put aside are kept safe; F9 in the game gives them back.");
-    label(PageGroup,300,L"My gear when I go on from another save:");control(PageGroup,TakeGear,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);label(PageGroup,301,L"What you do not play with is kept safe; F9 in the game gives it to you.");
+    label(PageGroup,282,L"My gear when I go on from another save:");control(PageGroup,TakeGear,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);label(PageGroup,283,L"What you do not play with is kept safe; F9 in the game gives it to you.");
     label(PageGroup,297,L"My character:");control(PageGroup,MyCharacter,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);label(PageGroup,298,L"");
     control(PageGroup,ShowCharacters,L"BUTTON",L"Show other players as their characters",BS_AUTOCHECKBOX);
     control(PageGroup,SelfCharacter,L"BUTTON",L"See myself as my character",BS_AUTOCHECKBOX);
