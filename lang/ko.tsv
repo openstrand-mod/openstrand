@@ -1952,7 +1952,6 @@ You joined {1}	{1}에 참가했어요
 You joined a friend	친구 게임에 참가했어요
 Wait here	여기서 기다려요
 When {1} chooses Continue, your game loads too. Continue does nothing until then.	{1} 님이 계속하기를 선택하면 내 게임도 불러와요. 그때까지 계속하기는 아무 일도 하지 않아요.
-Go in now. {1} is not on this screen any more.	지금 들어가요. {1} 님은 이 화면에 더는 없어요.
 Go in now. You meet the others in the world.	지금 들어가요. 다른 사람과는 월드에서 만나요.
 In the game: {1}	게임 안에서: {1}
 {1} to find something to play	{1}: 플레이할 것 찾기
@@ -2598,7 +2597,6 @@ The game starts a new story.	게임이 새 스토리를 시작해요.
 To use a save you have: Saves, Copy my saves.	가진 저장 파일을 쓰려면 저장 파일, 내 저장 파일 복사로 가요.
 How you play together: {1}.	함께 플레이하는 방식: {1}.
 your own mix	직접 조합
-Send this to your friends. They choose Join a friend and paste it.	이걸 친구에게 보내요. 친구는 친구 게임 참가를 선택하고 붙여넣어요.
 
 # ==== Launcher: join a friend page
 No invite yet? Your friend gets one when they choose Host a game.	초대 코드가 아직 없나요? 친구가 게임 호스트를 선택하면 받아요.
@@ -3399,6 +3397,8 @@ Agree to finish early: hold F10 for one second	일찍 끝내는 데 동의: F10�
 The game is loading.	게임을 불러오는 중이에요.
 No shared story order.	공유 중인 스토리 의뢰가 없어요.
 Friends on the same order as you share its cases.	같은 의뢰를 가진 친구는 그 화물을 공유해요.
+Your orders have one case each: nothing to share out.	의뢰마다 화물이 하나뿐이라 나눌 것이 없어요.
+The group menu shows all orders under way.	그룹 메뉴에 진행 중인 의뢰가 모두 나와요.
 The host is saving the group's checkpoint.	호스트가 그룹의 체크포인트를 저장하는 중이에요.
 This server is older: some story steps are not shared.	이 서버는 구버전이라 일부 스토리 단계는 공유되지 않아요.
 Go to the destination	목적지로 가기
@@ -3571,7 +3571,6 @@ This invite works only inside your home.	이 초대 코드는 우리 집 안에�
 For friends elsewhere, use Tailscale: see How friends elsewhere can join.	다른 곳에 있는 친구와는 Tailscale을 써요: ‘다른 곳에 있는 친구가 참가하는 방법’을 봐요.
 Friends elsewhere? Tick the box below, or see How friends elsewhere can join.	친구가 다른 곳에 있나요? 아래 항목을 켜거나 ‘다른 곳에 있는 친구가 참가하는 방법’을 봐요.
 This invite works only inside the host's home. Your PC seems to be on another network, so it cannot get there.	이 초대 코드는 호스트의 집 안에서만 쓸 수 있어요. 내 PC는 다른 네트워크에 있는 것 같아서 연결할 수 없어요.
-Are you somewhere else? Then the host has to send you a new invite. In Host a game they tick "My friends are not at my home", or you both use Tailscale. The steps are there under "How friends elsewhere can join".	다른 곳에 있나요? 그러면 호스트가 새 초대 코드를 보내야 해요. 호스트가 ‘게임 호스트’에서 ‘친구가 우리 집에 있지 않아요’를 켜거나, 둘 다 Tailscale을 써요. 방법은 그곳의 ‘다른 곳에 있는 친구가 참가하는 방법’에 있어요.
 The host's PC can be reached from outside only through Tailscale (or another VPN), and this PC is not connected to one.	호스트의 PC는 밖에서 Tailscale(또는 다른 VPN)로만 연결할 수 있는데, 이 PC는 어디에도 연결되어 있지 않아요.
 Connect to the same one as the host, then join again.	호스트와 같은 것에 연결한 다음 다시 참가해요.
 You are both on a VPN such as Tailscale. Check that it is the same one and that the host shares their PC with you there. Then ask the host to start the game and to check their Windows Firewall.	둘 다 Tailscale 같은 VPN에 연결되어 있어요. 같은 VPN인지, 호스트가 거기서 자기 PC를 나와 공유했는지 확인해요. 그런 다음 호스트에게 게임을 시작하고 Windows 방화벽을 확인해 달라고 해요.
@@ -3780,14 +3779,56 @@ Co-op saves backed up to:	협동 저장 파일 백업 위치:
 Back up keeps the newest {#1} backups it made; {#2} older one was removed.	백업은 가장 최근 {#1}개만 유지해요. 오래된 백업 {#2}개를 지웠어요.
 Back up keeps the newest {#1} backups it made; {#2} older ones were removed.	백업은 가장 최근 {#1}개만 유지해요. 오래된 백업 {#2}개를 지웠어요.
 Backup complete	백업 완료
-Host: choose Shared story (everyone starts from your save) or Each our own story; this PC runs the group server and your game, and friends paste the invite under Join a friend.	호스트: 공유 스토리(모두가 내 저장 파일로 시작)나 각자의 스토리를 골라요. 이 PC가 그룹 서버와 내 게임을 실행하고, 친구는 친구 게임 참가에서 초대 코드를 붙여넣어요.
-Playing: shows which playthrough your saves are in; Change... lists them, switches and undoes.	플레이 중: 내 저장 파일이 어느 플레이 데이터에 있는지 보여줘요. 변경...에서 목록, 전환, 되돌리기를 할 수 있어요.
-Tab moves focus; Enter confirms; Esc returns to Play.	Tab으로 초점을 옮기고, Enter로 확인하고, Esc로 플레이로 돌아가요.
-Co-op saves are separate. Back up with the game closed.	협동 저장 파일은 따로 있어요. 게임을 닫고 백업해요.
-This development build exchanges read-only presence.	이 개발 빌드는 읽기 전용 접속 상태만 주고받아요.
-Proximity voice (group play): Settings, Proximity voice; the server owner must allow it.	근접 음성(그룹 플레이): 설정의 근접 음성에서 켜요. 서버 소유자가 허용해야 해요.
-Public servers: Play, Public servers.	공용 서버: 플레이의 공용 서버.
-Quick guide	빠른 안내
+First time here? How to play with friends, step by step	처음인가요? 친구와 함께하는 방법을 차근차근
+How to play with friends (F1)	친구와 함께하는 방법 (F1)
+How to play with friends	친구와 함께하는 방법
+First time here?	처음인가요?
+Show the steps	단계 보기
+The first guide seen	첫 안내 확인함
+Remembers that you closed the note about the step-by-step guide on the first page, so it does not come back.	첫 페이지의 단계별 안내 알림을 닫은 것을 기억해 다시 나타나지 않게 해요.
+Shows step by step how to play with friends, for the one who hosts and the ones who join.	친구와 함께하는 방법을 차근차근 보여 줘요. 호스트와 참가하는 사람 모두를 위한 안내예요.
+Ask on Discord	Discord에서 물어보기
+Opens our Discord in your browser: ask when something does not work, or look for people to play with.	브라우저에서 우리 Discord를 열어요. 잘 안 될 때 물어보거나 함께할 사람을 찾아보세요.
+Playing with friends, step by step	친구와 함께하기, 차근차근
+More, on the web...	웹에서 더 보기...
+Where does your story start?	스토리를 어디서 시작할까요?
+You have played this game on this PC before. OpenStrand keeps its saves apart from your ordinary ones, and there is none in co-op yet.	이 PC에서 이 게임을 해 본 적이 있어요. OpenStrand는 저장 파일을 일반 저장과 따로 두는데, 협동용 저장은 아직 없어요.
+Bring your own progress along? It is copied. Your ordinary save stays exactly as it is.	내 진행 상황을 가져올까요? 복사만 해요. 일반 저장 파일은 그대로 남아요.
+Bring my own progress	내 진행 상황 가져오기
+Start the story from the beginning	스토리를 처음부터 시작
+You go on from a copy of your ordinary save.	일반 저장 파일의 복사본에서 이어 가요.
+Your friend's game is ready	친구의 게임이 준비됐어요
+You play the host's story together. The first time you start from the host's save; after that your co-op save goes on from there.	호스트의 스토리를 함께 해요. 처음에는 호스트의 저장에서 시작하고, 그다음부터는 내 협동 저장이 거기서 이어져요.
+Everyone plays their own story and keeps their own save. You meet in the same world.	각자 자기 스토리를 하고 자기 저장을 유지해요. 같은 월드에서 만나요.
+Your ordinary saves are not touched.	일반 저장 파일은 건드리지 않아요.
+Play only with people you know: everyone who has the invite can join and change this world.	아는 사람하고만 함께하세요. 초대 코드가 있으면 누구나 참가해서 이 월드를 바꿀 수 있어요.
+All the rules, and what I share...	모든 규칙과 내가 공유하는 것...
+Send this to your friends. They choose Join a friend and paste it, once your game is running.	이걸 친구에게 보내요. 내 게임이 켜지면 친구는 친구 게임 참가를 선택하고 붙여넣어요.
+Are you somewhere else? Then the host has to send you a new invite. When you both have the game on Steam, they only tick "Friends can join through Steam" under Host a game and copy the invite again. Other ways are there under "How friends elsewhere can join".	다른 곳에 있나요? 그러면 호스트가 새 초대 코드를 보내야 해요. 둘 다 Steam 버전이면 호스트가 ‘게임 호스트’에서 ‘친구가 Steam으로 참가할 수 있어요’를 켜고 초대 코드를 다시 복사하면 돼요. 다른 방법은 그곳의 ‘다른 곳에 있는 친구가 참가하는 방법’에 있어요.
+BEFORE YOU START	시작하기 전에
+- Each of you needs the game on your own PC, and the same version of OpenStrand. You can live anywhere.	- 각자 자기 PC에 게임과 같은 버전의 OpenStrand가 있어야 해요. 어디에 살든 괜찮아요.
+- Keep Steam running. If your game is from the Epic Games Store or the Xbox app, keep that app running.	- Steam을 켜 두세요. Epic Games Store나 Xbox 앱의 게임이라면 그 앱을 켜 두세요.
+- Always start the game from OpenStrand. Started any other way it is the normal game, without your friends.	- 게임은 항상 OpenStrand에서 시작하세요. 다르게 시작하면 친구가 없는 일반 게임이에요.
+ONE OF YOU HOSTS	한 명이 호스트를 해요
+1. Choose Host a game. Everything there is already set the way most groups want it.	1. 게임 호스트를 선택하세요. 대부분의 그룹에 맞게 이미 설정되어 있어요.
+2. Press Copy invite and send it to your friends, for example in a chat.	2. 초대 코드 복사를 누르고 채팅 등으로 친구에게 보내세요.
+3. Press Start the shared story. If you are asked where your story starts, choose Bring my own progress to go on with the save you have.	3. 공유 스토리 시작을 누르세요. 스토리를 어디서 시작할지 물으면, 가진 저장으로 이어 가려면 내 진행 상황 가져오기를 선택하세요.
+4. If Windows asks about openstrand-server, choose Allow. Otherwise your friends may not reach you.	4. Windows가 openstrand-server에 대해 물으면 허용을 선택하세요. 그러지 않으면 친구가 접속하지 못할 수 있어요.
+5. In the game choose Continue, or New Game if you have never played.	5. 게임에서 계속하기를 선택하세요. 한 번도 안 해 봤다면 새 게임이에요.
+EVERYONE ELSE JOINS	나머지는 참가해요
+1. Wait until your friend's game is running.	1. 친구의 게임이 켜질 때까지 기다리세요.
+2. Choose Join a friend, paste the invite (it starts with DSG-) and press Join.	2. 친구 게임 참가를 선택하고 초대 코드(DSG-로 시작해요)를 붙여넣은 다음 참가를 누르세요.
+3. Your game starts by itself. The first screen in the game says what to choose there.	3. 게임은 저절로 시작돼요. 게임의 첫 화면이 무엇을 선택할지 알려 줘요.
+IN THE GAME	게임에서
+- The first start takes longer, and the game shows some notices of its own. Confirm them.	- 첫 시작은 더 오래 걸리고, 게임 자체의 안내가 몇 개 나와요. 확인을 누르세요.
+- You see your friends' names in the world. Hold F4 to see your group and what to do next.	- 월드에서 친구의 이름이 보여요. F4를 길게 누르면 그룹과 다음에 할 일이 보여요.
+- Hold F1 to see all the keys. F5 shows what works.	- F1을 길게 누르면 모든 키가 보여요. F5는 무엇이 작동하는지 보여 줘요.
+- To stop, leave the game as always. The next time the host starts, the same invite works again.	- 그만하려면 평소처럼 게임을 종료하세요. 다음에 호스트가 시작하면 같은 초대 코드를 다시 쓸 수 있어요.
+IF IT DOES NOT WORK	잘 안 될 때
+- "The group's server did not answer": the host has to start first, and allow openstrand-server in Windows.	- ‘그룹 서버가 응답하지 않았어요’: 호스트가 먼저 시작하고 Windows에서 openstrand-server를 허용해야 해요.
+- The game starts but nobody is there: it was not started from OpenStrand, or an antivirus program removed a file. Run OpenStrand-Setup.exe again.	- 게임은 켜지는데 아무도 없어요: OpenStrand에서 시작하지 않았거나 백신이 파일을 지웠어요. OpenStrand-Setup.exe를 다시 실행하세요.
+- Still stuck? Choose More, About and help, Ask on Discord.	- 아직도 안 되나요? 더 보기, 정보와 도움말, Discord에서 물어보기를 선택하세요.
+{1} has gone in already. Go in now, you meet in the world.	{1} 님은 이미 들어갔어요. 지금 들어가면 월드에서 만나요.
 
 # ==== Launcher: the page "playing" (while the game runs)
 You are playing	플레이 중
@@ -3931,7 +3972,6 @@ Steam Director's Cut build 13300582	Steam Director's Cut 빌드 13300582
 Invite/discovery reference code: coop-mod-kit (MIT).	초대/탐색 참고 코드: coop-mod-kit (MIT).
 Not affiliated with Kojima Productions or the game's publishers.	코지마 프로덕션이나 게임 퍼블리셔와 관련이 없어요.
 Wire version: {#1}	통신 버전: {#1}
-Quick guide (F1)	빠른 안내 (F1)
 Project and issue tracker	프로젝트와 이슈 트래커
 Remove OpenStrand from the game	게임에서 OpenStrand 제거
 Check for updates	업데이트 확인
@@ -4748,7 +4788,6 @@ Key for Strandbox	Strandbox 키
 A key that opens Strandbox, the job editor, in the game, besides the menu on F7.	F7 메뉴 외에 게임에서 임무 편집기 Strandbox를 여는 키.
 F6 is the default.	기본값은 F6이에요.
 Needs Publish jobs from Strandbox in Settings.	설정의 Strandbox 임무 공개가 필요해요.
-Opens the short guide to the launcher.	런처의 짧은 안내를 열어요.
 F1 does the same.	F1도 같은 일을 해요.
 Opens the OpenStrand page in your browser, where you can report a problem.	브라우저에서 OpenStrand 페이지를 열어요. 거기서 문제를 신고할 수 있어요.
 Saves a zip of logs for a bug report on your desktop.	버그 신고용 로그 zip을 바탕 화면에 저장해요.
@@ -5486,7 +5525,7 @@ Go along with the group	그룹과 함께하기
 Stay on my own save	내 저장 파일 유지
 Getting the group's save	그룹의 저장 파일 가져오는 중
 Taking the group's save: {#1} %	그룹의 저장 파일 받는 중: {#1} %
-You go on from the save of {1}.	{1} 님의 저장 파일에서 이어 해요.
+You go on from the save of {*1}.	{*1} 님의 저장 파일에서 이어 해요.
 You go on from your own save.	내 저장 파일에서 이어 해요.
 The group's save was not taken: {1}	그룹의 저장 파일을 받지 못했어요: {1}
 another player	다른 플레이어
@@ -5546,7 +5585,7 @@ The group goes on from the save you chose.	그룹이 고른 저장 파일로 이
 Everyone is asked at their next start.	모두에게 다음에 시작할 때 물어봐요.
 Stay with the save of {1}?	{1} 님의 저장 파일을 그대로 쓸까요?
 Go on from the save of {1}?	{1} 님의 저장 파일로 이어 갈까요?
-Go back to the save of {1}?	{1} 님의 저장 파일로 돌아갈까요?
+Go back to the save of {*1}?	{*1} 님의 저장 파일로 돌아갈까요?
 Order {1} is then still to do for the group.	그러면 그룹은 의뢰 {1}을(를) 다시 해야 해요.
 Orders {1} are then still to do for the group.	그러면 그룹은 의뢰 {1}을(를) 다시 해야 해요.
 Everyone else is asked at their next start whether they go along.	다른 사람들에게는 다음에 시작할 때 함께할지 물어봐요.

@@ -147,6 +147,7 @@ const std::vector<Option> base{
     {"GameServiceBox","game_service","Stay on the game's own online service","For you alone, on Steam: your game signs in to its own online service with your account while you play with friends. The Strandbox, shared cargo and materials and leaderboard entries are off for you then.",W::NextGame,H::Me,S::New},
     {"","service_told","The game's own online service explained","Remembers that the launcher told you once what staying on the game's own online service means.",W::Click,H::Me,S::Plain},
     {"","news_seen","What is new seen","Remembers the version whose news the launcher told you, so it tells you once after an update.",W::Click,H::Me,S::Plain},
+    {"","guide_seen","The first guide seen","Remembers that you closed the note about the step-by-step guide on the first page, so it does not come back.",W::Click,H::Me,S::Plain},
     {"","normal_told","The normal game explained","Remembers that the launcher told you once what a start of the normal game is, so it does not ask again.",W::Click,H::Me,S::Plain},
     {"","world_was_set","More to play was turned on","Remembers that this launcher turned on more to play on your server, so that turning it off can take it back.",W::AsHost,H::Host,S::Plain},
     {"","style_was_set","Style set on the server","Remembers that this launcher set the play style of your server, so that turning it off can take it back.",W::AsHost,H::Host,S::Plain},
@@ -221,7 +222,9 @@ const std::vector<Option> base{
     {"HostileKey","hostile_key","Key to shove in a hostile race","A key that shoves a nearby runner in a hostile race. Off leaves only the job's own shove. Needs a job queued as hostile.",W::NextGame,H::Me,S::InDevelopment},
     {"StrandboxKey","strandbox_key","Key for Strandbox","A key that opens Strandbox, the job editor, in the game, besides the menu on F7. F6 is the default. Off keeps F7 only. Needs Publish jobs from Strandbox in Settings.",W::NextGame,H::Me,S::InDevelopment},
     // ---- About
-    {"Guide","","Quick guide","Opens the short guide to the launcher. F1 does the same.",W::Click,H::Me,S::Plain},
+    {"Guide","","How to play with friends","Shows step by step how to play with friends, for the one who hosts and the ones who join. F1 does the same.",W::Click,H::Me,S::Plain},
+    {"FirstTime","","First time here?","Shows step by step how to play with friends, for the one who hosts and the ones who join.",W::Click,H::Me,S::Plain},
+    {"Discord","","Ask on Discord","Opens our Discord in your browser: ask when something does not work, or look for people to play with.",W::Click,H::Me,S::Plain},
     {"Home","","Project and issue tracker","Opens the OpenStrand page in your browser, where you can report a problem.",W::Click,H::Me,S::Plain},
     {"Diagnose","","Send diagnostics","Saves a zip of logs for a bug report on your desktop. Nothing is uploaded. Look inside before you share it.",W::Click,H::Me,S::Plain},
     {"Remove","","Remove OpenStrand","Takes OpenStrand out of the game folder. Your co-op saves and settings stay.",W::Click,H::Me,S::Plain},

@@ -159,7 +159,7 @@ Testers report with the issue forms:
 
 - **Test result**: one feature or task from [docs/TASKS.md](docs/TASKS.md) tried, with the version, the mode (story
   shared, story side by side, post-story, server hosting), the setup and the result (pass, partly, fail). Attach the
-  diagnostics zip (`OpenStrand-diagnostics-<time>.zip`, from the launcher's **About**, **Send diagnostics**).
+  diagnostics zip (`OpenStrand-diagnostics-<time>.zip`, from the launcher's **More**, **About and help**, **Send diagnostics**).
 - **Bug report**: something broke. Press **F2** in the game when it happens, then attach the diagnostics zip.
 - **Playtest report**: how a whole session went, including what worked.
 

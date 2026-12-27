@@ -1955,7 +1955,6 @@ You joined {1}	你加入了{1}
 You joined a friend	你加入了一位好友
 Wait here	在这里等
 When {1} chooses Continue, your game loads too. Continue does nothing until then.	当{1}选择“继续”时，你的游戏也会载入。在那之前“继续”不起作用。
-Go in now. {1} is not on this screen any more.	现在进去吧。{1}已不在这个界面了。
 Go in now. You meet the others in the world.	现在进去吧。你们会在世界里相遇。
 In the game: {1}	游戏中：{1}
 {1} to find something to play	按{1}找点东西来玩
@@ -2601,7 +2600,6 @@ The game starts a new story.	游戏开始新的剧情。
 To use a save you have: Saves, Copy my saves.	要使用你已有的存档：存档，复制我的存档。
 How you play together: {1}.	你们一起玩的方式：{1}。
 your own mix	你自己的组合
-Send this to your friends. They choose Join a friend and paste it.	把这个发给你的好友。他们选择“加入好友的游戏”并粘贴。
 
 # ==== Launcher: join a friend page
 No invite yet? Your friend gets one when they choose Host a game.	还没有邀请？你的好友选择“主持游戏”时就会得到一份。
@@ -3402,6 +3400,8 @@ Agree to finish early: hold F10 for one second	同意提前完成：按住F10一
 The game is loading.	游戏载入中。
 No shared story order.	没有共享的剧情订单。
 Friends on the same order as you share its cases.	与你接同一订单的好友共享它的货箱。
+Your orders have one case each: nothing to share out.	你的每个订单只有一个货箱，没有可分配的。
+The group menu shows all orders under way.	小组菜单会显示所有进行中的订单。
 The host is saving the group's checkpoint.	主机正在保存组的检查点。
 This server is older: some story steps are not shared.	这台服务器版本较旧：部分剧情步骤不共享。
 Go to the destination	前往目的地
@@ -3574,7 +3574,6 @@ This invite works only inside your home.	这个邀请只能在你家里用。
 For friends elsewhere, use Tailscale: see How friends elsewhere can join.	别处的好友请用Tailscale：见“别处的好友如何加入”。
 Friends elsewhere? Tick the box below, or see How friends elsewhere can join.	好友在别处？勾选下面的选项，或查看“别处的好友如何加入”。
 This invite works only inside the host's home. Your PC seems to be on another network, so it cannot get there.	这个邀请只能在主机家里用。你的电脑似乎在另一个网络中，所以连不上。
-Are you somewhere else? Then the host has to send you a new invite. In Host a game they tick "My friends are not at my home", or you both use Tailscale. The steps are there under "How friends elsewhere can join".	你在别处吗？那么主机需要给你发一个新邀请。主机在“主持游戏”中勾选“我的好友不在我家”，或者你们都用Tailscale。步骤就在那里的“别处的好友如何加入”。
 The host's PC can be reached from outside only through Tailscale (or another VPN), and this PC is not connected to one.	从外面只能通过Tailscale（或其他VPN）连到主机的电脑，而这台电脑没有连接任何VPN。
 Connect to the same one as the host, then join again.	请连接到与主机相同的VPN，然后重新加入。
 You are both on a VPN such as Tailscale. Check that it is the same one and that the host shares their PC with you there. Then ask the host to start the game and to check their Windows Firewall.	你们都连接了Tailscale之类的VPN。请确认是同一个，并且主机在那里把自己的电脑共享给了你。然后请主机启动游戏，并检查其Windows防火墙。
@@ -3783,14 +3782,56 @@ Co-op saves backed up to:	合作存档已备份到：
 Back up keeps the newest {#1} backups it made; {#2} older one was removed.	备份会保留它做的最新{#1}份备份；已移除{#2}份更早的。
 Back up keeps the newest {#1} backups it made; {#2} older ones were removed.	备份会保留它做的最新{#1}份备份；已移除{#2}份更早的。
 Backup complete	备份完成
-Host: choose Shared story (everyone starts from your save) or Each our own story; this PC runs the group server and your game, and friends paste the invite under Join a friend.	主机：选择“共享剧情”（所有人从你的存档开始）或“各玩各的剧情”；这台电脑运行组服务器和你的游戏，好友在“加入好友的游戏”下粘贴邀请。
-Playing: shows which playthrough your saves are in; Change... lists them, switches and undoes.	正在玩：显示你的存档在哪个游戏进度中；“更改...”会列出它们、切换和撤销。
-Tab moves focus; Enter confirms; Esc returns to Play.	Tab移动焦点；Enter确认；Esc回到“游玩”。
-Co-op saves are separate. Back up with the game closed.	合作存档是独立的。请在游戏关闭时备份。
-This development build exchanges read-only presence.	这个开发版本只交换只读的在线状态。
-Proximity voice (group play): Settings, Proximity voice; the server owner must allow it.	就近语音（组游玩）：设置，就近语音；服务器所有者必须允许。
-Public servers: Play, Public servers.	公共服务器：游玩，公共服务器。
-Quick guide	快速指南
+First time here? How to play with friends, step by step	第一次来？一步步教你和好友一起玩
+How to play with friends (F1)	如何和好友一起玩（F1）
+How to play with friends	如何和好友一起玩
+First time here?	第一次来？
+Show the steps	查看步骤
+The first guide seen	已看过入门指南
+Remembers that you closed the note about the step-by-step guide on the first page, so it does not come back.	记住你已关闭首页上关于分步指南的提示，使其不再出现。
+Shows step by step how to play with friends, for the one who hosts and the ones who join.	一步步说明如何和好友一起玩，主持的人和加入的人都有。
+Ask on Discord	在Discord上提问
+Opens our Discord in your browser: ask when something does not work, or look for people to play with.	在浏览器中打开我们的Discord：有问题可以提问，也可以找人一起玩。
+Playing with friends, step by step	和好友一起玩：一步一步来
+More, on the web...	在网页上查看更多...
+Where does your story start?	你的剧情从哪里开始？
+You have played this game on this PC before. OpenStrand keeps its saves apart from your ordinary ones, and there is none in co-op yet.	你在这台电脑上玩过这个游戏。OpenStrand的存档和普通存档是分开的，合作里还没有存档。
+Bring your own progress along? It is copied. Your ordinary save stays exactly as it is.	要带上你自己的进度吗？只是复制，你的普通存档会原样保留。
+Bring my own progress	带上我自己的进度
+Start the story from the beginning	从头开始剧情
+You go on from a copy of your ordinary save.	你从普通存档的副本继续。
+Your friend's game is ready	你好友的游戏已就绪
+You play the host's story together. The first time you start from the host's save; after that your co-op save goes on from there.	你们一起玩主机的剧情。第一次从主机的存档开始，之后你的合作存档会从那里继续。
+Everyone plays their own story and keeps their own save. You meet in the same world.	每个人玩自己的剧情，保留自己的存档。你们在同一个世界里相遇。
+Your ordinary saves are not touched.	你的普通存档不会被动到。
+Play only with people you know: everyone who has the invite can join and change this world.	只和认识的人一起玩：拿到邀请的人都可以加入并改变这个世界。
+All the rules, and what I share...	所有规则，以及我分享的内容...
+Send this to your friends. They choose Join a friend and paste it, once your game is running.	把这个发给你的好友。你的游戏运行后，他们选择“加入好友的游戏”并粘贴。
+Are you somewhere else? Then the host has to send you a new invite. When you both have the game on Steam, they only tick "Friends can join through Steam" under Host a game and copy the invite again. Other ways are there under "How friends elsewhere can join".	你在别处吗？那么主机需要给你发一个新邀请。如果你们的游戏都在Steam上，主机只要在“主持游戏”中勾选“好友可以通过Steam加入”，再重新复制邀请。其他方法在那里的“别处的好友如何加入”。
+BEFORE YOU START	开始之前
+- Each of you needs the game on your own PC, and the same version of OpenStrand. You can live anywhere.	- 每个人都要在自己的电脑上装好游戏和相同版本的OpenStrand。住在哪里都可以。
+- Keep Steam running. If your game is from the Epic Games Store or the Xbox app, keep that app running.	- 保持Steam运行。如果你的游戏来自Epic Games Store或Xbox应用，就保持那个应用运行。
+- Always start the game from OpenStrand. Started any other way it is the normal game, without your friends.	- 一定要从OpenStrand启动游戏。用别的方式启动就是普通游戏，没有你的好友。
+ONE OF YOU HOSTS	其中一人主持
+1. Choose Host a game. Everything there is already set the way most groups want it.	1. 选择“主持游戏”。那里的设置已经适合大多数小组。
+2. Press Copy invite and send it to your friends, for example in a chat.	2. 按“复制邀请”，发给你的好友，比如在聊天里。
+3. Press Start the shared story. If you are asked where your story starts, choose Bring my own progress to go on with the save you have.	3. 按“开始共享剧情”。如果问你的剧情从哪里开始，选“带上我自己的进度”就能接着你已有的存档玩。
+4. If Windows asks about openstrand-server, choose Allow. Otherwise your friends may not reach you.	4. 如果Windows询问openstrand-server，选择“允许”。否则好友可能连不上你。
+5. In the game choose Continue, or New Game if you have never played.	5. 在游戏里选“继续”，从没玩过就选“新游戏”。
+EVERYONE ELSE JOINS	其他人加入
+1. Wait until your friend's game is running.	1. 等好友的游戏运行起来。
+2. Choose Join a friend, paste the invite (it starts with DSG-) and press Join.	2. 选择“加入好友的游戏”，粘贴邀请（以DSG-开头），然后按“加入”。
+3. Your game starts by itself. The first screen in the game says what to choose there.	3. 你的游戏会自动启动。游戏的第一个画面会告诉你选什么。
+IN THE GAME	在游戏里
+- The first start takes longer, and the game shows some notices of its own. Confirm them.	- 第一次启动会久一些，游戏会显示几条自己的提示，确认即可。
+- You see your friends' names in the world. Hold F4 to see your group and what to do next.	- 你会在世界里看到好友的名字。按住F4可以看到你的小组和下一步要做什么。
+- Hold F1 to see all the keys. F5 shows what works.	- 按住F1查看所有按键。F5显示哪些功能正常。
+- To stop, leave the game as always. The next time the host starts, the same invite works again.	- 想停下时照常退出游戏。下次主机启动时，同一个邀请还能用。
+IF IT DOES NOT WORK	如果不行
+- "The group's server did not answer": the host has to start first, and allow openstrand-server in Windows.	- “组服务器没有响应”：主机要先启动，并在Windows里允许openstrand-server。
+- The game starts but nobody is there: it was not started from OpenStrand, or an antivirus program removed a file. Run OpenStrand-Setup.exe again.	- 游戏启动了却没有人：不是从OpenStrand启动的，或者杀毒软件删掉了文件。再运行一次OpenStrand-Setup.exe。
+- Still stuck? Choose More, About and help, Ask on Discord.	- 还是不行？选择“更多”、“关于与帮助”、“在Discord上提问”。
+{1} has gone in already. Go in now, you meet in the world.	{1}已经进去了。现在进去吧，你们会在世界里相遇。
 
 # ==== Launcher: the page "playing" (while the game runs)
 You are playing	你正在玩
@@ -3934,7 +3975,6 @@ Steam Director's Cut build 13300582	Steam导演剪辑版 build 13300582
 Invite/discovery reference code: coop-mod-kit (MIT).	邀请/发现参考代码：coop-mod-kit（MIT）。
 Not affiliated with Kojima Productions or the game's publishers.	与小岛工作室及游戏发行商无关联。
 Wire version: {#1}	通信版本：{#1}
-Quick guide (F1)	快速指南（F1）
 Project and issue tracker	项目与问题追踪
 Remove OpenStrand from the game	从游戏中移除OpenStrand
 Check for updates	检查更新
@@ -4751,7 +4791,6 @@ Key for Strandbox	Strandbox的按键
 A key that opens Strandbox, the job editor, in the game, besides the menu on F7.	除F7的菜单外，在游戏中打开任务编辑器Strandbox的键。
 F6 is the default.	默认是F6。
 Needs Publish jobs from Strandbox in Settings.	需要“设置”里的“从Strandbox发布任务”。
-Opens the short guide to the launcher.	打开启动器的简短指南。
 F1 does the same.	F1的作用相同。
 Opens the OpenStrand page in your browser, where you can report a problem.	在浏览器中打开OpenStrand页面，你可以在那里报告问题。
 Saves a zip of logs for a bug report on your desktop.	在你桌面上保存一个用于错误报告的日志压缩包。
@@ -5489,7 +5528,7 @@ Go along with the group	跟组一起继续
 Stay on my own save	留在我自己的存档
 Getting the group's save	正在获取组的存档
 Taking the group's save: {#1} %	正在取得组的存档：{#1} %
-You go on from the save of {1}.	你从{1}的存档继续。
+You go on from the save of {*1}.	你从{*1}的存档继续。
 You go on from your own save.	你从自己的存档继续。
 The group's save was not taken: {1}	没有采用组的存档：{1}
 another player	另一位玩家
@@ -5549,7 +5588,7 @@ The group goes on from the save you chose.	组会从你选择的存档继续。
 Everyone is asked at their next start.	每个人下次启动时都会收到询问。
 Stay with the save of {1}?	继续使用{1}的存档？
 Go on from the save of {1}?	从{1}的存档继续？
-Go back to the save of {1}?	回到{1}的存档？
+Go back to the save of {*1}?	回到{*1}的存档？
 Order {1} is then still to do for the group.	这样，组还需要完成订单{1}。
 Orders {1} are then still to do for the group.	这样，组还需要完成订单{1}。
 Everyone else is asked at their next start whether they go along.	其他人下次启动时会被询问是否跟上。

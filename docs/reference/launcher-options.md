@@ -254,7 +254,9 @@ Opened by **Change...** on **Play**.
 
 | Option | Key | What it does | Applies | Who | Label |
 |---|---|---|---|---|---|
-| Quick guide |  | Opens the short guide to the launcher. F1 does the same. | when clicked | me | none |
+| How to play with friends |  | Shows step by step how to play with friends, for the one who hosts and the ones who join. F1 does the same. | when clicked | me | none |
+| First time here? |  | The same guide, offered on the first page until you have a co-op save or close the note. | when clicked | me | none |
+| Ask on Discord |  | Opens our Discord in your browser: ask when something does not work, or look for people to play with. | when clicked | me | none |
 | Project and issue tracker |  | Opens the OpenStrand page in your browser, where you can report a problem. | when clicked | me | none |
 | Send diagnostics |  | Saves a zip of logs for a bug report on your desktop. Nothing is uploaded. Look inside before you share it. | when clicked | me | none |
 | Remove OpenStrand |  | Takes OpenStrand out of the game folder. Your co-op saves and settings stay. | when clicked | me | none |

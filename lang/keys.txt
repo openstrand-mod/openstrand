@@ -1961,7 +1961,6 @@ You joined {1}
 You joined a friend
 Wait here
 When {1} chooses Continue, your game loads too. Continue does nothing until then.
-Go in now. {1} is not on this screen any more.
 Go in now. You meet the others in the world.
 In the game: {1}
 {1} to find something to play
@@ -2614,7 +2613,6 @@ The game starts a new story.
 To use a save you have: Saves, Copy my saves.
 How you play together: {1}.
 your own mix
-Send this to your friends. They choose Join a friend and paste it.
 # ==== Launcher: join a friend page
 No invite yet? Your friend gets one when they choose Host a game.
 # ==== Launcher: play online page
@@ -3395,6 +3393,8 @@ Agree to finish early: hold F10 for one second
 The game is loading.
 No shared story order.
 Friends on the same order as you share its cases.
+Your orders have one case each: nothing to share out.
+The group menu shows all orders under way.
 The host is saving the group's checkpoint.
 This server is older: some story steps are not shared.
 Go to the destination
@@ -3567,7 +3567,6 @@ This invite works only inside your home.
 For friends elsewhere, use Tailscale: see How friends elsewhere can join.
 Friends elsewhere? Tick the box below, or see How friends elsewhere can join.
 This invite works only inside the host's home. Your PC seems to be on another network, so it cannot get there.
-Are you somewhere else? Then the host has to send you a new invite. In Host a game they tick "My friends are not at my home", or you both use Tailscale. The steps are there under "How friends elsewhere can join".
 The host's PC can be reached from outside only through Tailscale (or another VPN), and this PC is not connected to one.
 Connect to the same one as the host, then join again.
 You are both on a VPN such as Tailscale. Check that it is the same one and that the host shares their PC with you there. Then ask the host to start the game and to check their Windows Firewall.
@@ -3769,14 +3768,56 @@ Co-op saves backed up to:
 Back up keeps the newest {#1} backups it made; {#2} older one was removed.
 Back up keeps the newest {#1} backups it made; {#2} older ones were removed.
 Backup complete
-Host: choose Shared story (everyone starts from your save) or Each our own story; this PC runs the group server and your game, and friends paste the invite under Join a friend.
-Playing: shows which playthrough your saves are in; Change... lists them, switches and undoes.
-Tab moves focus; Enter confirms; Esc returns to Play.
-Co-op saves are separate. Back up with the game closed.
-This development build exchanges read-only presence.
-Proximity voice (group play): Settings, Proximity voice; the server owner must allow it.
-Public servers: Play, Public servers.
-Quick guide
+First time here? How to play with friends, step by step
+How to play with friends (F1)
+How to play with friends
+First time here?
+Show the steps
+The first guide seen
+Remembers that you closed the note about the step-by-step guide on the first page, so it does not come back.
+Shows step by step how to play with friends, for the one who hosts and the ones who join.
+Ask on Discord
+Opens our Discord in your browser: ask when something does not work, or look for people to play with.
+Playing with friends, step by step
+More, on the web...
+Where does your story start?
+You have played this game on this PC before. OpenStrand keeps its saves apart from your ordinary ones, and there is none in co-op yet.
+Bring your own progress along? It is copied. Your ordinary save stays exactly as it is.
+Bring my own progress
+Start the story from the beginning
+You go on from a copy of your ordinary save.
+Your friend's game is ready
+You play the host's story together. The first time you start from the host's save; after that your co-op save goes on from there.
+Everyone plays their own story and keeps their own save. You meet in the same world.
+Your ordinary saves are not touched.
+Play only with people you know: everyone who has the invite can join and change this world.
+All the rules, and what I share...
+Send this to your friends. They choose Join a friend and paste it, once your game is running.
+Are you somewhere else? Then the host has to send you a new invite. When you both have the game on Steam, they only tick "Friends can join through Steam" under Host a game and copy the invite again. Other ways are there under "How friends elsewhere can join".
+BEFORE YOU START
+- Each of you needs the game on your own PC, and the same version of OpenStrand. You can live anywhere.
+- Keep Steam running. If your game is from the Epic Games Store or the Xbox app, keep that app running.
+- Always start the game from OpenStrand. Started any other way it is the normal game, without your friends.
+ONE OF YOU HOSTS
+1. Choose Host a game. Everything there is already set the way most groups want it.
+2. Press Copy invite and send it to your friends, for example in a chat.
+3. Press Start the shared story. If you are asked where your story starts, choose Bring my own progress to go on with the save you have.
+4. If Windows asks about openstrand-server, choose Allow. Otherwise your friends may not reach you.
+5. In the game choose Continue, or New Game if you have never played.
+EVERYONE ELSE JOINS
+1. Wait until your friend's game is running.
+2. Choose Join a friend, paste the invite (it starts with DSG-) and press Join.
+3. Your game starts by itself. The first screen in the game says what to choose there.
+IN THE GAME
+- The first start takes longer, and the game shows some notices of its own. Confirm them.
+- You see your friends' names in the world. Hold F4 to see your group and what to do next.
+- Hold F1 to see all the keys. F5 shows what works.
+- To stop, leave the game as always. The next time the host starts, the same invite works again.
+IF IT DOES NOT WORK
+- "The group's server did not answer": the host has to start first, and allow openstrand-server in Windows.
+- The game starts but nobody is there: it was not started from OpenStrand, or an antivirus program removed a file. Run OpenStrand-Setup.exe again.
+- Still stuck? Choose More, About and help, Ask on Discord.
+{1} has gone in already. Go in now, you meet in the world.
 # ==== Launcher: the page "playing" (while the game runs)
 You are playing
 Leave this window open while you play. Your friends join with your invite.
@@ -3913,7 +3954,6 @@ Steam Director's Cut build 13300582
 Invite/discovery reference code: coop-mod-kit (MIT).
 Not affiliated with Kojima Productions or the game's publishers.
 Wire version: {#1}
-Quick guide (F1)
 Project and issue tracker
 Remove OpenStrand from the game
 Check for updates
@@ -4720,7 +4760,6 @@ Key for Strandbox
 A key that opens Strandbox, the job editor, in the game, besides the menu on F7.
 F6 is the default.
 Needs Publish jobs from Strandbox in Settings.
-Opens the short guide to the launcher.
 F1 does the same.
 Opens the OpenStrand page in your browser, where you can report a problem.
 Saves a zip of logs for a bug report on your desktop.
@@ -5460,7 +5499,7 @@ Go along with the group
 Stay on my own save
 Getting the group's save
 Taking the group's save: {#1} %
-You go on from the save of {1}.
+You go on from the save of {*1}.
 You go on from your own save.
 The group's save was not taken: {1}
 another player
@@ -5520,7 +5559,7 @@ The group goes on from the save you chose.
 Everyone is asked at their next start.
 Stay with the save of {1}?
 Go on from the save of {1}?
-Go back to the save of {1}?
+Go back to the save of {*1}?
 Order {1} is then still to do for the group.
 Orders {1} are then still to do for the group.
 Everyone else is asked at their next start whether they go along.

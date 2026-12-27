@@ -35,7 +35,7 @@ trusting us as you trust any mod. Here is what you can check.
   Steam version by their Steam id, the number that also finds your Steam profile: it keeps your place and what you built under it, the games of
   the others there can read it, and your game asks it which of your Steam friends play there, by their ids. In a shared story the host's save goes to
   the friends who join, and a save has its owner's Steam id in it. No server gets your password or anything it could sign in to Steam with.
-- **To GitHub:** once a day the launcher looks whether there is a new version. You can turn that off under **About**.
+- **To GitHub:** once a day the launcher looks whether there is a new version. You can turn that off under **More**, **About and help**.
 - **To us:** nothing. There is no telemetry. Diagnostics are a file on your desktop until you send it yourself.
 - **To the game's publisher:** nothing while you play co-op, unless you turn on **Stay on the game's own online
   service**. **The normal game** is the game as you bought it.
@@ -101,6 +101,6 @@ reads the reports of the main server; on a friend's server your friend does, in 
 
 ## Remove it
 
-Run Setup and choose **Remove OpenStrand**, or use the launcher's **About** page. The file in the game folder, the shortcut
+Run Setup and choose **Remove OpenStrand**, or use the launcher's **More**, **About and help** page. The file in the game folder, the shortcut
 and the links go. Your co-op saves stay in `%LOCALAPPDATA%\OpenStrand` in case you come back; delete that folder and
 nothing is left.

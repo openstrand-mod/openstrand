@@ -74,5 +74,5 @@ DSG-XXXXX-XXXXX-XXXXX 203.0.113.5
 - The host's game must be running. The server starts with it.
 - **Windows Firewall on the host's PC** must allow `openstrand-server` on private and public networks. Windows asks at the first start; if
   you chose Cancel then, allow it under **Windows Security**, **Firewall & network protection**, **Allow an app through firewall**.
-- Everyone needs the same version of OpenStrand. **About** shows it.
+- Everyone needs the same version of OpenStrand. **More**, **About and help** shows it.
 - A server that is always there, without anybody's PC: [a rented server](../hosting/rented-server.md).

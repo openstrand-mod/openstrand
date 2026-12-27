@@ -24,7 +24,7 @@ About 10 minutes, apart from the testing itself.
 
 Before:
 
-1. In the launcher, **About**: note the version. Compare it with the newest on the
+1. In the launcher, **More**, **About and help**: note the version. Compare it with the newest on the
    [Releases page](https://github.com/openstrand-mod/openstrand/releases). If it is older, run the new
    `OpenStrand-Setup.exe` and choose **Update**. Everyone in a group needs the same version.
 2. Choose one or more tasks in [docs/TASKS.md](../TASKS.md) and write down their ids
@@ -42,7 +42,7 @@ After:
 
 1. Fill in one [Test result](https://github.com/openstrand-mod/openstrand/issues/new?template=test-result.yml) per
    task, also when it worked.
-2. For Partly and Fail: **About**, **Send diagnostics** on every PC, look inside each zip, attach them
+2. For Partly and Fail: **More**, **About and help**, **Send diagnostics** on every PC, look inside each zip, attach them
    ([Report the result](#report-the-result)).
 3. A real bug gets its own [bug report](https://github.com/openstrand-mod/openstrand/issues/new?template=bug.yml).
 4. Optional: one post for the whole session in the **#test-results** forum on Discord.
@@ -67,7 +67,7 @@ After:
    load shows several "New additional content found" notices. Press OK through them. On a slow PC, lower the graphics
    once in the game (Options, Graphics Settings); the co-op game keeps its own settings.
 
-To remove it, run Setup again and choose **Uninstall**, or use the launcher's **About**, **Remove OpenStrand from the
+To remove it, run Setup again and choose **Remove OpenStrand**, or use the launcher's **More**, **About and help**, **Remove OpenStrand from the
 game**. Starting the game from Steam then plays without the mod. Full steps, update and repair:
 [install.md](install.md).
 
@@ -235,7 +235,7 @@ new information. For a whole session rather than one task, use the
 
 1. Press **F2** in the game when something goes wrong. It marks the moment in your logs, in the logs of nearby
    players who can see you and in the server's log. One press every 2 seconds counts, at most 30 an hour.
-2. In the launcher, **About**, **Send diagnostics**. This saves `OpenStrand-diagnostics-...zip` on your
+2. In the launcher, **More**, **About and help**, **Send diagnostics**. This saves `OpenStrand-diagnostics-...zip` on your
    Desktop and shows it in Explorer. Use this button; do not zip your logs by hand. Only the button replaces your
    Windows user and computer names, network addresses, Steam ids, account numbers and e-mail addresses before the zip
    is saved. The launcher sends nothing; you send the zip.

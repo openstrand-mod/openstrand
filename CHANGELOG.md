@@ -17,6 +17,14 @@ verification status is in [STATUS.md](STATUS.md).
 - **Your gear stays yours.** When you go on from a friend's save, or from the host's, you keep what you carried and what lies in your private lockers. What the friend had instead is put aside. **Group settings**, **My gear when I go on from another save** has two other ways: both, or the gear of that save.
 - **The group menu.** Tap **F4** (on a controller both sticks): one menu for everything your group shares. **While you were away** says what friends and MULEs did with your cargo. **Cargo** lists your things by place, with friends who carry them, and shows you the way.
   **Story** has the orders under way, who has the cases, and the open questions. Before you fetch something, go along with the group or go back to your own save, it says what will happen. Hold **F4** for the group panel, as before.
+- **You stay your character in the cargo menu and at terminals.** Whoever plays as Higgs, Fragile or anybody else saw Sam there. The figure of the cargo menu is your character now, with the load on its back, and it no longer turns into Sam at a terminal.
+- **Friends stay themselves when you close a menu.** After the pause menu or the cargo menu a friend's character stood there as Sam, or without a backpack, for some seconds.
+- **Cargo sits in the backpack.** On a character the load was one wide block with the empty pack's frame around it. It now lies under its cover and straps, as on Sam, for you and on your friends.
+- **One pair of boots.** Sam's boots were drawn over your character's own.
+- **First time here?** The launcher shows step by step how to play with friends: on its first page until you have a co-op save, and with **F1**. The same with more detail: [Your first time](docs/players/first-time.md).
+- **Where does your story start?** You have played before and host or play solo for the first time: the launcher asks whether to bring your own progress along. Until now it began a new story without a word.
+- **Joining is one short window.** It says whose story you play and that your own saves are not touched. The server's rules and what you share are one click behind it.
+- **Ask on Discord** is a button in the launcher, under **More**, **About and help**.
 - **Mistakes can be undone.** Something you used up, recycled, broke or lost can wait for you once more, within a week, and what you fetched by mistake can be put back. Whoever runs a server decides whether that is allowed: **Taking used cargo back**; it is off on servers that are open to everybody.
 - **What happened while you were away** also comes up as a card, once, after the start.
 - **Settings in the game.** The page **Settings** of the group menu has the launcher's switches; most count from the next start on, the comfort ones at once.

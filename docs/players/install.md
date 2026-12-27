@@ -63,7 +63,7 @@ running or is not build 13300582.
 The launcher checks the [Releases page](https://github.com/openstrand-mod/openstrand/releases) for a newer version once
 a day. When there is one it asks before doing anything; **Yes** downloads `OpenStrand-Setup.exe`, checks it against the
 SHA-256 published with the release, starts it and closes the launcher. It never updates while the game runs and sends
-nothing about you. In the launcher, **About** has **Check for updates**, **Skip this version** and two checkboxes: the
+nothing about you. In the launcher, **More**, **About and help** has **Check for updates**, **Skip this version** and two checkboxes: the
 daily check, and pre-releases (off by default). Details: [Automatic updates](../reference/features/auto-updates.md).
 
 To update by hand, download the new `OpenStrand-Setup.exe` and run it. One button shows the action needed:
@@ -83,7 +83,7 @@ Setup removes `avrt.dll`, installed package files, the desktop shortcut, invite 
 modified after install and files from other programs are left untouched and listed. Co-op saves, settings and logs
 remain in `%LOCALAPPDATA%\OpenStrand\`; delete that folder to remove them completely.
 
-To remove only OpenStrand from the game folder from inside the launcher, choose **About**, **Remove OpenStrand from the
+To remove only OpenStrand from the game folder from inside the launcher, choose **More**, **About and help**, **Remove OpenStrand from the
 game**.
 
 ## Scripted install and uninstall

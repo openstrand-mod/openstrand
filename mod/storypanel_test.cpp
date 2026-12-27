@@ -44,6 +44,10 @@ int main(){
     {auto d=golden("server_offline");auto p=panelRows(d);CHECK(has(p,"Server not reachable"));}
     {auto d=golden("host_save_pending");CHECK(has(panelRows(d),"The host is saving"));}
     {auto d=golden("cutscene_majority");CHECK(has(panelRows(d),"No shared story order")&&has(panelRows(d),"Cutscene skip: majority skips"));}
+    // Orders of one case each are not "no shared order": each has his own case. One with more cases among them keeps the old line.
+    {auto d=golden("not_shared");CHECK(has(panelRows(d),"No shared story order")&&!has(panelRows(d),"one case each"));
+     auto one=json::Value::array();one.push(json::parse(d.get("orders").items().at(0).dump()));d.set("orders",one);
+     CHECK(has(panelRows(d),"one case each")&&has(panelRows(d),"The group menu")&&!has(panelRows(d),"No shared story order"));}
     // The panel for each scenario.
     {auto d=golden("shared_order_each");auto p=panelRows(d);
      CHECK(has({p[0]},"GROUP STORY")&&has({p[0]},"Ann"));

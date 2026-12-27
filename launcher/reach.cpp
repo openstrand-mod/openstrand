@@ -32,7 +32,7 @@ std::string noAnswer(const std::vector<ci_route>& invite,const std::vector<uint3
 #endif
     if(r.internet||near)return "The group's server did not answer. Ask the host to start it, check the invite and the host's Windows Firewall, then try again.";
     if(!r.vpn)return "This invite works only inside the host's home. Your PC seems to be on another network, so it cannot get there.\n\n"
-        "Are you somewhere else? Then the host has to send you a new invite. In Host a game they tick \"My friends are not at my home\", or you both use Tailscale. The steps are there under \"How friends elsewhere can join\".";
+        "Are you somewhere else? Then the host has to send you a new invite. When you both have the game on Steam, they only tick \"Friends can join through Steam\" under Host a game and copy the invite again. Other ways are there under \"How friends elsewhere can join\".";
     if(!vpn)return "The host's PC can be reached from outside only through Tailscale (or another VPN), and this PC is not connected to one.\n\nConnect to the same one as the host, then join again.";
     return "The group's server did not answer.\n\nYou are both on a VPN such as Tailscale. Check that it is the same one and that the host shares their PC with you there. Then ask the host to start the game and to check their Windows Firewall.";}
 std::string noSteamAnswer(SteamEnd e,const std::string& why){

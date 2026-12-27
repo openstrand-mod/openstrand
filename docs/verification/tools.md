@@ -197,7 +197,7 @@ was on; a player without saves reached the title screen with New Game.
   conversion, newest-first byte budget including oversized dumps, dump size preservation, shared redaction rules,
   pre-redaction chain results and every manifest SHA-256. Fixed during alpha testing: Steam account numbers were not
   redacted, and one redaction rule was quadratic (minutes on a 1 MB log, reduced to seconds).
-- **Not verified:** real Windows hardware/network/WER/Defender/firewall queries (skipped by `-Fixture`), **About** →
+- **Not verified:** real Windows hardware/network/WER/Defender/firewall queries (skipped by `-Fixture`), **More**, **About and help** →
   **Send diagnostics** Explorer selection across diverse Windows setups, and an actual game crash producing a real
   minidump parsed by `tools/diag_report.py`.
 

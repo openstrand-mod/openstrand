@@ -14,7 +14,7 @@ working, with the reason ([status screen](../reference/features/status-screen.md
 1. Press **F2** in the game when a problem happens. This writes a numbered `BUGMARK` line into your log, saves the
    previous 60 s in a flight file, and (in group play) sends the same mark number to nearby players and the server log.
    One press every 2 s counts, up to 30 per hour.
-2. In the launcher, open **About**, **Send diagnostics** (or run `openstrand.exe --diagnostics-zip`).
+2. In the launcher, open **More**, **About and help**, **Send diagnostics** (or run `openstrand.exe --diagnostics-zip`).
 3. Wait for the zip to finish (if it takes longer than 2 minutes, the launcher reports that it is still working; check
    your Desktop once it completes). The launcher saves `Desktop\OpenStrand-diagnostics-<UTC>.zip` and selects
    it in Explorer. Nothing is uploaded automatically.

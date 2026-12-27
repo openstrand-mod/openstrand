@@ -14,10 +14,10 @@ repository root. The player's view: [Update and repair](../../players/install.md
 
 ## What the launcher does
 
-1. At most once a day at start (and whenever the player chooses **About** → **Check for updates**) the launcher asks
+1. At most once a day at start (and whenever the player chooses **More**, **About and help** → **Check for updates**) the launcher asks
    GitHub for the project's release list.
 2. If a newer version is allowed by the settings, an automatic check asks once ("Download it now and run its Setup?").
-   **No** leaves the offer on **About**: **Download and install** and **Skip this version** stay available.
+   **No** leaves the offer on **More**, **About and help**: **Download and install** and **Skip this version** stay available.
 3. **Download and install** fetches the release's `OpenStrand-Setup.exe.sha256`, then `OpenStrand-Setup.exe`, and
    starts the Setup only when the size and SHA-256 match. The launcher then closes; the player chooses **Update** in
    Setup ([installer.md](../installer.md)).
@@ -29,7 +29,7 @@ launcher started for a lab copy (`--dev-direct`) or with `--prepare-only` does n
 
 ## Settings
 
-`launcher.ini`, section `[launcher]`; both switches are checkboxes on **About**.
+`launcher.ini`, section `[launcher]`; both switches are checkboxes on **More**, **About and help**.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -86,7 +86,7 @@ the version the launcher compares.
 | `launcher/update.h`, `launcher/update.cpp` | Version parsing and precedence, the release list, the choice, due check, settings, checksum file, address allow-list, the check and the download over a `Fetch` function. Portable, no network. |
 | `launcher/update_win.h` | The WinHTTP `Fetch` (timeouts 5 s connect, 15 s send, 20 s receive; a body over the allowed size fails) and the background thread. |
 | `launcher/update_stage.h` | Versioned staging and a second checksum check against the saved file. |
-| `launcher/main.cpp` | The **About** controls, the timer that collects the result, the offer dialog and starting the Setup. |
+| `launcher/main.cpp` | The **More**, **About and help** controls, the timer that collects the result, the offer dialog and starting the Setup. |
 | `launcher/update_test.cpp` | The game-free test: `make -C launcher update-test`. |
 
 The test covers versions (numeric order, pre-release order, invalid forms), the list (drafts, missing assets, foreign

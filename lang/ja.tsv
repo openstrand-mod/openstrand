@@ -1955,7 +1955,6 @@ You joined {1}	{1}に参加した
 You joined a friend	友だちに参加した
 Wait here	ここで待って
 When {1} chooses Continue, your game loads too. Continue does nothing until then.	{1}が「つづきから」を選ぶと、あなたのゲームもロードされる。それまで「つづきから」は何も起きない。
-Go in now. {1} is not on this screen any more.	先に進もう。{1}はもうこの画面にいない。
 Go in now. You meet the others in the world.	先に進もう。ワールドで仲間と会う。
 In the game: {1}	ゲーム内：{1}
 {1} to find something to play	{1}で遊ぶものを探す
@@ -2601,7 +2600,6 @@ The game starts a new story.	ゲームは新しいストーリーで始まりま
 To use a save you have: Saves, Copy my saves.	手持ちのセーブを使うには：セーブ、「セーブをコピー」。
 How you play together: {1}.	一緒に遊ぶスタイル：{1}。
 your own mix	自分なりの組み合わせ
-Send this to your friends. They choose Join a friend and paste it.	これを友だちに送ってください。友だちは「友だちに参加」を選んで貼り付けます。
 
 # ==== Launcher: join a friend page
 No invite yet? Your friend gets one when they choose Host a game.	まだ招待がない？友だちが「ゲームをホスト」を選ぶと届きます。
@@ -3402,6 +3400,8 @@ Agree to finish early: hold F10 for one second	早期完了に同意：F10を1�
 The game is loading.	ゲームを読み込んでいます。
 No shared story order.	共有中のストーリー依頼はありません。
 Friends on the same order as you share its cases.	同じ依頼を持つ友だちは、その荷物を共有します。
+Your orders have one case each: nothing to share out.	どの依頼も荷物は1つずつです。分け合うものはありません。
+The group menu shows all orders under way.	グループメニューに進行中の依頼がすべて表示されます。
 The host is saving the group's checkpoint.	ホストがグループのチェックポイントを保存しています。
 This server is older: some story steps are not shared.	このサーバーは古いため、一部のストーリーの段階は共有されません。
 Go to the destination	目的地に向かう
@@ -3574,7 +3574,6 @@ This invite works only inside your home.	この招待は自宅の中でしか使
 For friends elsewhere, use Tailscale: see How friends elsewhere can join.	離れた友だちにはTailscaleを使ってください。「離れた友だちが参加する方法」を見てください。
 Friends elsewhere? Tick the box below, or see How friends elsewhere can join.	友だちが離れた場所にいますか？下の項目をオンにするか、「離れた友だちが参加する方法」を見てください。
 This invite works only inside the host's home. Your PC seems to be on another network, so it cannot get there.	この招待はホストの自宅の中でしか使えません。あなたのPCは別のネットワークにあるようなので、つながりません。
-Are you somewhere else? Then the host has to send you a new invite. In Host a game they tick "My friends are not at my home", or you both use Tailscale. The steps are there under "How friends elsewhere can join".	別の場所にいますか？その場合、ホストに新しい招待を送ってもらう必要があります。ホストが「ゲームをホスト」で「友だちは自宅にいません」をオンにするか、二人ともTailscaleを使います。手順はそこの「離れた友だちが参加する方法」にあります。
 The host's PC can be reached from outside only through Tailscale (or another VPN), and this PC is not connected to one.	ホストのPCに外からつなぐにはTailscale（または他のVPN）が必要ですが、このPCはどれにも接続していません。
 Connect to the same one as the host, then join again.	ホストと同じものに接続してから、もう一度参加してください。
 You are both on a VPN such as Tailscale. Check that it is the same one and that the host shares their PC with you there. Then ask the host to start the game and to check their Windows Firewall.	二人ともTailscaleなどのVPNに接続しています。同じものか、ホストがそこで自分のPCをあなたと共有しているかを確認してください。それから、ホストにゲームの起動とWindowsファイアウォールの確認を頼んでください。
@@ -3783,14 +3782,56 @@ Co-op saves backed up to:	コープのセーブのバックアップ先：
 Back up keeps the newest {#1} backups it made; {#2} older one was removed.	バックアップは作成した最新{#1}件を保持します。古いもの{#2}件を削除しました。
 Back up keeps the newest {#1} backups it made; {#2} older ones were removed.	バックアップは作成した最新{#1}件を保持します。古いもの{#2}件を削除しました。
 Backup complete	バックアップ完了
-Host: choose Shared story (everyone starts from your save) or Each our own story; this PC runs the group server and your game, and friends paste the invite under Join a friend.	ホスト：「共有ストーリー」（全員があなたのセーブから開始）か「それぞれ別のストーリー」を選びます。このPCがグループサーバーとゲームを動かし、友だちは「友だちに参加」で招待を貼り付けます。
-Playing: shows which playthrough your saves are in; Change... lists them, switches and undoes.	プレイ中：セーブがどのプレイスルーにあるかを表示。「変更...」で一覧、切り替え、元に戻す操作ができます。
-Tab moves focus; Enter confirms; Esc returns to Play.	Tabでフォーカス移動、Enterで決定、Escで「プレイ」に戻ります。
-Co-op saves are separate. Back up with the game closed.	コープのセーブは別になっています。ゲームを閉じてバックアップしてください。
-This development build exchanges read-only presence.	この開発ビルドは、読み取り専用のプレゼンスをやり取りします。
-Proximity voice (group play): Settings, Proximity voice; the server owner must allow it.	近接ボイス（グループプレイ）：「設定」の「近接ボイス」。サーバーオーナーの許可が必要です。
-Public servers: Play, Public servers.	公開サーバー：「プレイ」の「公開サーバー」。
-Quick guide	クイックガイド
+First time here? How to play with friends, step by step	はじめての方へ：友だちと遊ぶ方法を順番に
+How to play with friends (F1)	友だちと遊ぶ方法（F1）
+How to play with friends	友だちと遊ぶ方法
+First time here?	はじめての方へ
+Show the steps	手順を見る
+The first guide seen	最初のガイドを確認済み
+Remembers that you closed the note about the step-by-step guide on the first page, so it does not come back.	最初のページにある手順ガイドのお知らせを閉じたことを記憶し、再び表示しないようにします。
+Shows step by step how to play with friends, for the one who hosts and the ones who join.	友だちと遊ぶ方法を順番に説明します。ホストする人と参加する人の両方の手順があります。
+Ask on Discord	Discordで質問
+Opens our Discord in your browser: ask when something does not work, or look for people to play with.	ブラウザーで私たちのDiscordを開きます。うまくいかないときの質問や、一緒に遊ぶ人探しに使えます。
+Playing with friends, step by step	友だちと遊ぶ：順番に
+More, on the web...	Webでもっと詳しく...
+Where does your story start?	どこからストーリーを始めますか？
+You have played this game on this PC before. OpenStrand keeps its saves apart from your ordinary ones, and there is none in co-op yet.	このPCでこのゲームを遊んだことがあります。OpenStrandのセーブは通常のセーブとは別に保存され、コープにはまだセーブがありません。
+Bring your own progress along? It is copied. Your ordinary save stays exactly as it is.	自分の進行状況を持ってきますか？コピーするだけなので、通常のセーブはそのまま残ります。
+Bring my own progress	自分の進行状況を持ってくる
+Start the story from the beginning	ストーリーを最初から始める
+You go on from a copy of your ordinary save.	通常のセーブのコピーから続けます。
+Your friend's game is ready	友だちのゲームの準備ができています
+You play the host's story together. The first time you start from the host's save; after that your co-op save goes on from there.	ホストのストーリーを一緒に遊びます。最初はホストのセーブから始まり、その後は自分のコープのセーブで続きます。
+Everyone plays their own story and keeps their own save. You meet in the same world.	それぞれが自分のストーリーを遊び、自分のセーブを保ちます。同じワールドで会えます。
+Your ordinary saves are not touched.	通常のセーブには触れません。
+Play only with people you know: everyone who has the invite can join and change this world.	知っている人とだけ遊びましょう。招待を持っている人は誰でも参加して、このワールドを変えられます。
+All the rules, and what I share...	すべてのルールと、共有する内容...
+Send this to your friends. They choose Join a friend and paste it, once your game is running.	これを友だちに送ってください。あなたのゲームが動いたら、友だちは「友だちに参加」を選んで貼り付けます。
+Are you somewhere else? Then the host has to send you a new invite. When you both have the game on Steam, they only tick "Friends can join through Steam" under Host a game and copy the invite again. Other ways are there under "How friends elsewhere can join".	別の場所にいますか？その場合、ホストに新しい招待を送ってもらう必要があります。二人ともSteam版なら、ホストが「ゲームをホスト」で「友だちがSteamを通して参加できる」をオンにして、招待をコピーし直すだけです。ほかの方法はそこの「離れた友だちが参加する方法」にあります。
+BEFORE YOU START	始める前に
+- Each of you needs the game on your own PC, and the same version of OpenStrand. You can live anywhere.	- 全員が自分のPCにゲームと、同じバージョンのOpenStrandを入れておく必要があります。住んでいる場所は関係ありません。
+- Keep Steam running. If your game is from the Epic Games Store or the Xbox app, keep that app running.	- Steamを起動したままにします。Epic Games StoreやXboxアプリのゲームなら、そのアプリを起動したままにします。
+- Always start the game from OpenStrand. Started any other way it is the normal game, without your friends.	- ゲームは必ずOpenStrandから起動します。ほかの方法で起動すると、友だちのいない普通のゲームになります。
+ONE OF YOU HOSTS	一人がホストになる
+1. Choose Host a game. Everything there is already set the way most groups want it.	1. 「ゲームをホスト」を選びます。ほとんどのグループに合う設定がすでに入っています。
+2. Press Copy invite and send it to your friends, for example in a chat.	2. 「招待をコピー」を押して、チャットなどで友だちに送ります。
+3. Press Start the shared story. If you are asked where your story starts, choose Bring my own progress to go on with the save you have.	3. 「共有ストーリーを始める」を押します。どこから始めるか聞かれたら、今あるセーブで続けるには「自分の進行状況を持ってくる」を選びます。
+4. If Windows asks about openstrand-server, choose Allow. Otherwise your friends may not reach you.	4. Windowsがopenstrand-serverについて聞いてきたら「許可」を選びます。そうしないと友だちがつながらないことがあります。
+5. In the game choose Continue, or New Game if you have never played.	5. ゲームで「つづきから」を選びます。初めて遊ぶなら「ニューゲーム」です。
+EVERYONE ELSE JOINS	ほかの全員が参加する
+1. Wait until your friend's game is running.	1. 友だちのゲームが動くまで待ちます。
+2. Choose Join a friend, paste the invite (it starts with DSG-) and press Join.	2. 「友だちに参加」を選び、招待（DSG-で始まります）を貼り付けて「参加」を押します。
+3. Your game starts by itself. The first screen in the game says what to choose there.	3. ゲームは自動で起動します。何を選べばいいかは、ゲームの最初の画面に出ます。
+IN THE GAME	ゲームの中で
+- The first start takes longer, and the game shows some notices of its own. Confirm them.	- 初回の起動は時間がかかり、ゲーム自身のお知らせがいくつか出ます。確認して進んでください。
+- You see your friends' names in the world. Hold F4 to see your group and what to do next.	- 友だちの名前がワールドに表示されます。F4を長押しすると、グループと次にすることが見られます。
+- Hold F1 to see all the keys. F5 shows what works.	- F1を長押しするとすべてのキーが見られます。F5で何が動いているか分かります。
+- To stop, leave the game as always. The next time the host starts, the same invite works again.	- やめるときは、いつも通りゲームを終了します。次にホストが始めたとき、同じ招待がまた使えます。
+IF IT DOES NOT WORK	うまくいかないとき
+- "The group's server did not answer": the host has to start first, and allow openstrand-server in Windows.	- 「グループのサーバーが応答しませんでした」：先にホストが始めて、Windowsでopenstrand-serverを許可する必要があります。
+- The game starts but nobody is there: it was not started from OpenStrand, or an antivirus program removed a file. Run OpenStrand-Setup.exe again.	- ゲームは起動するのに誰もいない：OpenStrandから起動していないか、ウイルス対策ソフトがファイルを削除しました。OpenStrand-Setup.exeをもう一度実行してください。
+- Still stuck? Choose More, About and help, Ask on Discord.	- まだ困っていますか？「その他」、「情報とヘルプ」、「Discordで質問」を選んでください。
+{1} has gone in already. Go in now, you meet in the world.	{1}はもう先に入っています。今入れば、ワールドで会えます。
 
 # ==== Launcher: the page "playing" (while the game runs)
 You are playing	プレイ中
@@ -3934,7 +3975,6 @@ Steam Director's Cut build 13300582	Steam版ディレクターズカット ビ�
 Invite/discovery reference code: coop-mod-kit (MIT).	招待/探索の参照コード：coop-mod-kit（MIT）。
 Not affiliated with Kojima Productions or the game's publishers.	コジマプロダクションおよびゲームの発売元とは無関係です。
 Wire version: {#1}	通信バージョン：{#1}
-Quick guide (F1)	クイックガイド（F1）
 Project and issue tracker	プロジェクトと問題トラッカー
 Remove OpenStrand from the game	ゲームからOpenStrandを削除
 Check for updates	更新を確認
@@ -4751,7 +4791,6 @@ Key for Strandbox	Strandbox用のキー
 A key that opens Strandbox, the job editor, in the game, besides the menu on F7.	F7のメニューのほかに、ゲーム内でジョブエディターのStrandboxを開くキー。
 F6 is the default.	初期値はF6です。
 Needs Publish jobs from Strandbox in Settings.	「設定」の「Strandboxのジョブを公開」が必要です。
-Opens the short guide to the launcher.	ランチャーの短いガイドを開きます。
 F1 does the same.	F1でも同じです。
 Opens the OpenStrand page in your browser, where you can report a problem.	ブラウザでOpenStrandのページを開きます。問題はそこから報告できます。
 Saves a zip of logs for a bug report on your desktop.	バグ報告用のログのzipを、デスクトップに保存します。
@@ -5489,7 +5528,7 @@ Go along with the group	グループに合わせる
 Stay on my own save	自分のセーブのまま続ける
 Getting the group's save	グループのセーブを取得中
 Taking the group's save: {#1} %	グループのセーブを取得中：{#1}%
-You go on from the save of {1}.	{1}のセーブから続けます。
+You go on from the save of {*1}.	{*1}のセーブから続けます。
 You go on from your own save.	自分のセーブから続けます。
 The group's save was not taken: {1}	グループのセーブは使われませんでした：{1}
 another player	ほかのプレイヤー
@@ -5549,7 +5588,7 @@ The group goes on from the save you chose.	グループは選んだセーブか�
 Everyone is asked at their next start.	全員に次の起動時に確認します。
 Stay with the save of {1}?	{1}のセーブのまま続けますか？
 Go on from the save of {1}?	{1}のセーブから続けますか？
-Go back to the save of {1}?	{1}のセーブに戻しますか？
+Go back to the save of {*1}?	{*1}のセーブに戻しますか？
 Order {1} is then still to do for the group.	その場合、依頼{1}はグループではこれからになります。
 Orders {1} are then still to do for the group.	その場合、依頼{1}はグループではこれからになります。
 Everyone else is asked at their next start whether they go along.	ほかの全員には、次の起動時に合わせるかどうかを確認します。

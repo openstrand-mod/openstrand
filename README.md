@@ -141,14 +141,18 @@ status: [docs/VERIFICATION.md](docs/VERIFICATION.md). Plans: [docs/ROADMAP.md](d
 
 ## Quick start
 
-Requirements: DEATH STRANDING DIRECTOR'S CUT on Steam, build 13300582 (betas: None), with Steam running, or
-(both experimental) the Epic Games Store copy of the same version or the Xbox app's PC Game Pass copy, 1.4.1961.0; 64-bit Windows 10 or 11.
+**Never used a mod before? [Your first time](docs/players/first-time.md) goes from the download to standing next to your friend, step by step.** The
+launcher shows the same steps under **First time here?** and with **F1**.
+
+You need DEATH STRANDING DIRECTOR'S CUT on a 64-bit Windows 10 or 11 PC: the current Steam version, or (both experimental) the Epic Games Store or the
+Xbox app's PC Game Pass version. Everyone needs their own copy of the game.
 
 1. Download `OpenStrand-Setup.exe` from the
    [Releases page](https://github.com/openstrand-mod/openstrand/releases) and run it. Choose **Install**.
-2. Start **OpenStrand** (`openstrand.exe`) from the desktop shortcut and set your name. Use a nickname.
-3. To join a server: **Play**, **Join a friend**, paste the group invite (`DSG-...`), **Join**.
-4. To host one: **Play**, **Host a game**, choose **Shared story** or **Each our own story**, then **Start the shared story** or **Start the game**. Send the `DSG-...` invite shown there to your players.
+2. Start **OpenStrand** from its icon on your desktop and type the name your friends should see.
+3. One of you hosts: **Host a game**, **Copy invite**, send it to your friends, **Start the shared story**. The launcher asks whether to bring your own
+   progress along; your normal saves are never changed.
+4. Everyone else joins once the host's game is running: **Join a friend**, paste the invite, **Join**.
 5. Friends in other homes? When you all have the game on Steam, the invite works as it is. Otherwise they need one more step: your router or Tailscale. [Playing with friends who are not in your home](docs/players/friends-elsewhere.md).
 
 Setup, the launcher and the mod are not code-signed yet, so SmartScreen warns on first run
@@ -260,7 +264,7 @@ More: [STATUS.md](STATUS.md#known-gaps) and [docs/players/troubleshooting.md](do
 ## Reporting a bug
 
 1. Press **F2** in the game when something goes wrong. This marks the moment in the logs.
-2. In the launcher, **About**, **Send diagnostics**. This saves
+2. In the launcher, **More**, **About and help**, **Send diagnostics**. This saves
    `OpenStrand-diagnostics-<time>.zip` on your Desktop, with user and computer names, addresses and Steam ids
    removed. Check its contents before you send it.
 3. Open an issue with the [bug form](https://github.com/openstrand-mod/openstrand/issues/new?template=bug.yml) and

@@ -23,7 +23,7 @@ int main(int n,char** a){
         add(v,Is::Back,99,0,0,100,26,"Back");add(v,Is::Title,98,0,32,w,32,v.title);
         add(v,Is::Card,20,0,80,w/2-8,100,"Shared story","Everyone plays your story. A friend starts from your save the first time.",true);add(v,Is::Card,21,w/2+8,80,w/2-8,100,"Each our own story","Everyone keeps their own story and saves. You meet in the same world.");
         add(v,Is::Label,22,0,208,w-150,24,"Playing: My co-op story, Order 12");add(v,Is::Button,23,w-130,200,130,38,"Change...");
-        add(v,Is::Heading,24,0,262,w,26,"Invite your friends");add(v,Is::Caption,25,0,296,w,22,"Send this to your friends. They choose Join a friend and paste it.");
+        add(v,Is::Heading,24,0,262,w,26,"Invite your friends");add(v,Is::Caption,25,0,296,w,22,"Send this to your friends. They choose Join a friend and paste it, once your game is running.");
         add(v,Is::Text,26,0,324,w-150,46,"DSG-XXXXX-XXXXX-XXXXX");add(v,Is::Button,27,w-130,324,130,46,"Copy invite");
         add(v,Is::Check,28,0,388,w,28,"My friends are not at my home: open my router's port while I host  (In development - not ready for testing)","",true);add(v,Is::Check,29,0,424,w,28,"Show other players as their characters  (New - please test)");
         auto& c=add(v,Is::Combo,30,0,466,300,38,"");c.items={"Off","Push to talk","Voice activation"};c.selected=1;auto& l=add(v,Is::List,31,320,466,w-320,90,"");l.items={"Anna's game | 1/8 | 4 ms","Tailscale host | 2/4 | 23 ms"};l.selected=0;

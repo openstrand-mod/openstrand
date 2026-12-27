@@ -38,6 +38,7 @@ inline constexpr Text Table[]={
     {"game_service","Stay on the game's own online service","For you alone, on Steam: your game signs in to its own online service with your account while you play with friends.","Group settings"},
     {"service_told","The game's own online service explained","Remembers that the launcher told you once what staying on the game's own online service means.","Group settings"},
     {"news_seen","What is new seen","Remembers the version whose news the launcher told you, so it tells you once after an update.","Group settings"},
+    {"guide_seen","The first guide seen","Remembers that you closed the note about the step-by-step guide on the first page, so it does not come back.","Group settings"},
     {"normal_told","The normal game explained","Remembers that the launcher told you once what a start of the normal game is, so it does not ask again.","Group settings"},
     {"world_was_set","More to play was turned on","Remembers that this launcher turned on more to play on your server, so that turning it off can take it back.","Group settings"},
     {"style_was_set","Style set on the server","Remembers that this launcher set the play style of your server, so that turning it off can take it back.","Group settings"},

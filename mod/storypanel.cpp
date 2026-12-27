@@ -250,8 +250,14 @@ std::vector<std::u16string> panelRows(const Value& doc){
 #endif
     if(orders.size()>2)orders.resize(2);
     if(orders.empty()){
-        text("No shared story order.");
-        text("Friends on the same order as you share its cases.");}
+        // Friends on the same order of one case each have a case of their own: "not shared" sounded as if they were not on it together.
+        size_t mine=0,single=0;for(auto& o:doc.get("orders").items())if(o.get("here").boolean()){++mine;if(o.get("units").get("total").integer()==1)++single;}
+#ifndef MUTANT_STORYPANEL_SINGLE
+        if(mine&&single==mine){text("Your orders have one case each: nothing to share out.");text("The group menu shows all orders under way.");}
+        else
+#endif
+        {text("No shared story order.");
+        text("Friends on the same order as you share its cases.");}}
     for(size_t k=0;k<orders.size();++k){
         const Value& o=*orders[k];const int64_t m=o.get("mission").integer();
         {Line l(PanelVisible);const bool named=o.get("name").isString()&&!o.get("name").string().empty();

@@ -16,7 +16,7 @@ For contributors and maintainers. The install core and diagnostics exporter are 
 nothing:
 
 1. Runs `make all` with `<version>` embedded in every binary's `VERSIONINFO` (`tools/versioninfo.py`) and in the
-   launcher's **About** page.
+   launcher's **More**, **About and help** page.
 2. If `SIGN_CMD` is set, signs every `.exe` and `.dll` before hashing and embedding.
 3. Stages the package with `tools/package.py` and generates `coop-mod.json` (`tools/mod_manifest.py`).
 4. Builds both the payload-less Setup included inside `openstrand-<version>.zip` and the standalone single-file

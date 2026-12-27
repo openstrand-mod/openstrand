@@ -1952,7 +1952,6 @@ You joined {1}	Você entrou em {1}
 You joined a friend	Você entrou com um amigo
 Wait here	Espere aqui
 When {1} chooses Continue, your game loads too. Continue does nothing until then.	Quando {1} escolher Continuar, seu jogo também carrega. Continuar não faz nada até lá.
-Go in now. {1} is not on this screen any more.	Entre agora. {1} não está mais nesta tela.
 Go in now. You meet the others in the world.	Entre agora. Você encontra os outros no mundo.
 In the game: {1}	No jogo: {1}
 {1} to find something to play	{1} para encontrar algo para jogar
@@ -2598,7 +2597,6 @@ The game starts a new story.	O jogo começa uma nova história.
 To use a save you have: Saves, Copy my saves.	Para usar um save que você tem: Saves, Copiar meus saves.
 How you play together: {1}.	Como vocês jogam juntos: {1}.
 your own mix	sua própria combinação
-Send this to your friends. They choose Join a friend and paste it.	Envie isto aos seus amigos. Eles escolhem Entrar com um amigo e colam.
 
 # ==== Launcher: join a friend page
 No invite yet? Your friend gets one when they choose Host a game.	Ainda sem convite? Seu amigo recebe um ao escolher Criar uma partida.
@@ -3399,6 +3397,8 @@ Agree to finish early: hold F10 for one second	Concordar em concluir antes: segu
 The game is loading.	O jogo está carregando.
 No shared story order.	Nenhum pedido compartilhado da história.
 Friends on the same order as you share its cases.	Os amigos no mesmo pedido que você dividem as caixas dele.
+Your orders have one case each: nothing to share out.	Seus pedidos têm só uma caixa cada: não há nada para dividir.
+The group menu shows all orders under way.	O menu do grupo mostra todos os pedidos em andamento.
 The host is saving the group's checkpoint.	O anfitrião está salvando o ponto de controle do grupo.
 This server is older: some story steps are not shared.	Este servidor é antigo: alguns passos da história não são compartilhados.
 Go to the destination	Vá até o destino
@@ -3571,7 +3571,6 @@ This invite works only inside your home.	Este convite só funciona dentro da sua
 For friends elsewhere, use Tailscale: see How friends elsewhere can join.	Para amigos em outros lugares, use o Tailscale: veja “Como amigos em outros lugares podem entrar”.
 Friends elsewhere? Tick the box below, or see How friends elsewhere can join.	Amigos em outros lugares? Marque a caixa abaixo ou veja “Como amigos em outros lugares podem entrar”.
 This invite works only inside the host's home. Your PC seems to be on another network, so it cannot get there.	Este convite só funciona dentro da casa do anfitrião. Seu PC parece estar em outra rede, então não consegue chegar lá.
-Are you somewhere else? Then the host has to send you a new invite. In Host a game they tick "My friends are not at my home", or you both use Tailscale. The steps are there under "How friends elsewhere can join".	Você está em outro lugar? Então o anfitrião precisa enviar um novo convite. Em “Criar uma partida”, ele marca “Meus amigos não estão na minha casa”, ou vocês dois usam o Tailscale. Os passos estão lá, em “Como amigos em outros lugares podem entrar”.
 The host's PC can be reached from outside only through Tailscale (or another VPN), and this PC is not connected to one.	O PC do anfitrião só pode ser acessado de fora pelo Tailscale (ou outra VPN), e este PC não está conectado a nenhuma.
 Connect to the same one as the host, then join again.	Conecte-se à mesma que o anfitrião e entre de novo.
 You are both on a VPN such as Tailscale. Check that it is the same one and that the host shares their PC with you there. Then ask the host to start the game and to check their Windows Firewall.	Vocês dois estão em uma VPN como o Tailscale. Verifique se é a mesma e se o anfitrião compartilha o PC dele com você lá. Depois, peça ao anfitrião para iniciar o jogo e conferir o Firewall do Windows.
@@ -3780,14 +3779,56 @@ Co-op saves backed up to:	Saves de co-op copiados para:
 Back up keeps the newest {#1} backups it made; {#2} older one was removed.	O backup guarda os {#1} mais recentes que fez; {#2} mais antigo foi removido.
 Back up keeps the newest {#1} backups it made; {#2} older ones were removed.	O backup guarda os {#1} mais recentes que fez; {#2} mais antigos foram removidos.
 Backup complete	Backup concluído
-Host: choose Shared story (everyone starts from your save) or Each our own story; this PC runs the group server and your game, and friends paste the invite under Join a friend.	Hospedar: escolha História compartilhada (todos começam do seu save) ou Cada um a sua história; este PC roda o servidor de grupo e seu jogo, e os amigos colam o convite em Entrar com um amigo.
-Playing: shows which playthrough your saves are in; Change... lists them, switches and undoes.	Jogando: mostra em qual campanha estão seus saves; Mudar... lista, troca e desfaz.
-Tab moves focus; Enter confirms; Esc returns to Play.	Tab move o foco; Enter confirma; Esc volta para Jogar.
-Co-op saves are separate. Back up with the game closed.	Os saves de co-op são separados. Faça backup com o jogo fechado.
-This development build exchanges read-only presence.	Esta versão de desenvolvimento troca apenas presença somente leitura.
-Proximity voice (group play): Settings, Proximity voice; the server owner must allow it.	Voz por proximidade (jogo em grupo): Configurações, Voz por proximidade; o dono do servidor precisa permitir.
-Public servers: Play, Public servers.	Servidores públicos: Jogar, Servidores públicos.
-Quick guide	Guia rápido
+First time here? How to play with friends, step by step	Primeira vez aqui? Como jogar com amigos, passo a passo
+How to play with friends (F1)	Como jogar com amigos (F1)
+How to play with friends	Como jogar com amigos
+First time here?	Primeira vez aqui?
+Show the steps	Ver os passos
+The first guide seen	Primeiro guia visto
+Remembers that you closed the note about the step-by-step guide on the first page, so it does not come back.	Lembra que você fechou o aviso sobre o guia passo a passo na primeira página, para que ele não volte.
+Shows step by step how to play with friends, for the one who hosts and the ones who join.	Mostra passo a passo como jogar com amigos, para quem cria a partida e para quem entra.
+Ask on Discord	Perguntar no Discord
+Opens our Discord in your browser: ask when something does not work, or look for people to play with.	Abre nosso Discord no navegador: pergunte se algo não funcionar ou procure gente para jogar.
+Playing with friends, step by step	Jogar com amigos, passo a passo
+More, on the web...	Mais, na web...
+Where does your story start?	Onde começa a sua história?
+You have played this game on this PC before. OpenStrand keeps its saves apart from your ordinary ones, and there is none in co-op yet.	Você já jogou este jogo neste PC. O OpenStrand guarda os saves dele separados dos seus saves comuns, e no co-op ainda não há nenhum.
+Bring your own progress along? It is copied. Your ordinary save stays exactly as it is.	Quer trazer o seu progresso? Ele é copiado. Seu save comum fica exatamente como está.
+Bring my own progress	Trazer meu progresso
+Start the story from the beginning	Começar a história do início
+You go on from a copy of your ordinary save.	Você continua a partir de uma cópia do seu save comum.
+Your friend's game is ready	O jogo do seu amigo está pronto
+You play the host's story together. The first time you start from the host's save; after that your co-op save goes on from there.	Vocês jogam juntos a história do anfitrião. Na primeira vez você começa do save dele; depois, seu save do co-op continua dali.
+Everyone plays their own story and keeps their own save. You meet in the same world.	Cada um joga a própria história e mantém o próprio save. Vocês se encontram no mesmo mundo.
+Your ordinary saves are not touched.	Seus saves comuns não são tocados.
+Play only with people you know: everyone who has the invite can join and change this world.	Jogue só com quem você conhece: todos que têm o convite podem entrar e mudar este mundo.
+All the rules, and what I share...	Todas as regras e o que eu compartilho...
+Send this to your friends. They choose Join a friend and paste it, once your game is running.	Envie isto aos seus amigos. Quando o seu jogo estiver aberto, eles escolhem Entrar com um amigo e colam.
+Are you somewhere else? Then the host has to send you a new invite. When you both have the game on Steam, they only tick "Friends can join through Steam" under Host a game and copy the invite again. Other ways are there under "How friends elsewhere can join".	Você está em outro lugar? Então o anfitrião precisa enviar um novo convite. Se vocês dois têm o jogo na Steam, basta marcar “Amigos podem entrar pela Steam” em “Criar uma partida” e copiar o convite de novo. Há outras formas lá, em “Como amigos em outros lugares podem entrar”.
+BEFORE YOU START	ANTES DE COMEÇAR
+- Each of you needs the game on your own PC, and the same version of OpenStrand. You can live anywhere.	- Cada um precisa do jogo no próprio PC e da mesma versão do OpenStrand. Não importa onde vocês moram.
+- Keep Steam running. If your game is from the Epic Games Store or the Xbox app, keep that app running.	- Deixe a Steam aberta. Se o seu jogo é da Epic Games Store ou do app Xbox, deixe esse app aberto.
+- Always start the game from OpenStrand. Started any other way it is the normal game, without your friends.	- Sempre inicie o jogo pelo OpenStrand. Iniciado de outro jeito, é o jogo normal, sem os seus amigos.
+ONE OF YOU HOSTS	UM DE VOCÊS CRIA A PARTIDA
+1. Choose Host a game. Everything there is already set the way most groups want it.	1. Escolha Criar uma partida. Tudo já está ajustado como a maioria dos grupos quer.
+2. Press Copy invite and send it to your friends, for example in a chat.	2. Clique em Copiar convite e envie aos seus amigos, por exemplo num chat.
+3. Press Start the shared story. If you are asked where your story starts, choose Bring my own progress to go on with the save you have.	3. Clique em Iniciar a história compartilhada. Se perguntarem onde começa a sua história, escolha Trazer meu progresso para continuar com o save que você tem.
+4. If Windows asks about openstrand-server, choose Allow. Otherwise your friends may not reach you.	4. Se o Windows perguntar sobre openstrand-server, escolha Permitir. Senão seus amigos podem não conseguir chegar até você.
+5. In the game choose Continue, or New Game if you have never played.	5. No jogo, escolha Continuar, ou Novo jogo se você nunca jogou.
+EVERYONE ELSE JOINS	TODOS OS OUTROS ENTRAM
+1. Wait until your friend's game is running.	1. Espere o jogo do seu amigo estar aberto.
+2. Choose Join a friend, paste the invite (it starts with DSG-) and press Join.	2. Escolha Entrar com um amigo, cole o convite (começa com DSG-) e clique em Entrar.
+3. Your game starts by itself. The first screen in the game says what to choose there.	3. O seu jogo abre sozinho. A primeira tela do jogo diz o que escolher ali.
+IN THE GAME	NO JOGO
+- The first start takes longer, and the game shows some notices of its own. Confirm them.	- O primeiro início demora mais, e o jogo mostra alguns avisos próprios. Confirme-os.
+- You see your friends' names in the world. Hold F4 to see your group and what to do next.	- Você vê os nomes dos seus amigos no mundo. Segure F4 para ver o seu grupo e o que fazer a seguir.
+- Hold F1 to see all the keys. F5 shows what works.	- Segure F1 para ver todas as teclas. F5 mostra o que funciona.
+- To stop, leave the game as always. The next time the host starts, the same invite works again.	- Para parar, saia do jogo como sempre. Na próxima vez que o anfitrião iniciar, o mesmo convite vale de novo.
+IF IT DOES NOT WORK	SE NÃO FUNCIONAR
+- "The group's server did not answer": the host has to start first, and allow openstrand-server in Windows.	- “O servidor do grupo não respondeu”: o anfitrião precisa iniciar primeiro e permitir openstrand-server no Windows.
+- The game starts but nobody is there: it was not started from OpenStrand, or an antivirus program removed a file. Run OpenStrand-Setup.exe again.	- O jogo abre mas não há ninguém: ele não foi iniciado pelo OpenStrand, ou um antivírus removeu um arquivo. Execute o OpenStrand-Setup.exe de novo.
+- Still stuck? Choose More, About and help, Ask on Discord.	- Ainda não deu? Escolha Mais, Sobre e ajuda, Perguntar no Discord.
+{1} has gone in already. Go in now, you meet in the world.	{1} já entrou. Entre agora, vocês se encontram no mundo.
 
 # ==== Launcher: the page "playing" (while the game runs)
 You are playing	Você está jogando
@@ -3931,7 +3972,6 @@ Steam Director's Cut build 13300582	Steam Director's Cut build 13300582
 Invite/discovery reference code: coop-mod-kit (MIT).	Código de referência de convite/descoberta: coop-mod-kit (MIT).
 Not affiliated with Kojima Productions or the game's publishers.	Sem ligação com a Kojima Productions nem com as publicadoras do jogo.
 Wire version: {#1}	Versão de protocolo: {#1}
-Quick guide (F1)	Guia rápido (F1)
 Project and issue tracker	Projeto e rastreador de problemas
 Remove OpenStrand from the game	Remover o OpenStrand do jogo
 Check for updates	Buscar atualizações
@@ -4748,7 +4788,6 @@ Key for Strandbox	Tecla do Strandbox
 A key that opens Strandbox, the job editor, in the game, besides the menu on F7.	Uma tecla que abre o Strandbox, o editor de trabalhos, no jogo, além do menu em F7.
 F6 is the default.	F6 é o padrão.
 Needs Publish jobs from Strandbox in Settings.	Precisa de Publicar trabalhos do Strandbox em Configurações.
-Opens the short guide to the launcher.	Abre o guia curto do launcher.
 F1 does the same.	F1 faz o mesmo.
 Opens the OpenStrand page in your browser, where you can report a problem.	Abre a página do OpenStrand no navegador, onde você pode relatar um problema.
 Saves a zip of logs for a bug report on your desktop.	Salva na sua área de trabalho um zip de logs para um relatório de bug.
@@ -5486,7 +5525,7 @@ Go along with the group	Seguir com o grupo
 Stay on my own save	Ficar no meu save
 Getting the group's save	Obtendo o save do grupo
 Taking the group's save: {#1} %	Pegando o save do grupo: {#1} %
-You go on from the save of {1}.	Você continua do save de {1}.
+You go on from the save of {*1}.	Você continua do save de {*1}.
 You go on from your own save.	Você continua do seu próprio save.
 The group's save was not taken: {1}	O save do grupo não foi usado: {1}
 another player	outro jogador
@@ -5546,7 +5585,7 @@ The group goes on from the save you chose.	O grupo continua do save que você es
 Everyone is asked at their next start.	Todos recebem a pergunta no próximo início.
 Stay with the save of {1}?	Ficar com o save de {1}?
 Go on from the save of {1}?	Continuar do save de {1}?
-Go back to the save of {1}?	Voltar ao save de {1}?
+Go back to the save of {*1}?	Voltar ao save de {*1}?
 Order {1} is then still to do for the group.	O pedido {1} fica então por fazer para o grupo.
 Orders {1} are then still to do for the group.	Os pedidos {1} ficam então por fazer para o grupo.
 Everyone else is asked at their next start whether they go along.	Os outros recebem no próximo início a pergunta se vão junto.

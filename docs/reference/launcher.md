@@ -26,13 +26,13 @@ records, see [docs/verification/launcher-proxy.md](../verification/launcher-prox
 requiring no GUI framework or extra runtime. It follows the
 [coop-mod-kit standard](https://github.com/TommoDotCommo/coop-mod-kit/blob/main/STANDARD.md):
 
-- **A1:** tabs **Play**, **Saves**, **Challenges** (the one game-specific tab), **Jobs**, **Settings**, **Group settings**, **About**.
+- **A1:** tabs **Play**, **Saves**, **Challenges** (the one game-specific tab), **Jobs**, **Settings**, **Group settings**, **About** (shown as **Play**, **Saves**, **Settings** and **More**).
 - **A2 / A3:** **Host**, **Join**, **Public servers** and **Solo** with one primary action.
 - **B1/B2:** CRC-checked group invites. The standard's lobby, discovery, readiness and start handshake are not used.
 - **E1, F1, G3:** settings saved on change, isolated co-op saves and backups, per-user protocol URI registration.
 
 The UI uses standard Win32 controls with keyboard focus and resizes to 1280x720. **Enter** confirms the focused
-action, **Esc** returns to **Play** and **F1** opens the quick guide.
+action, **Esc** returns to **Play** and **F1** opens the guide **Playing with friends, step by step** (`launcher/firstguide.h`).
 
 ## Generated config and solo play
 

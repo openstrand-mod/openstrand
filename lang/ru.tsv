@@ -1952,7 +1952,6 @@ You joined {1}	Вы присоединились к {1}
 You joined a friend	Вы присоединились к другу
 Wait here	Ждите здесь
 When {1} chooses Continue, your game loads too. Continue does nothing until then.	Когда {1} выберет «Продолжить», загрузится и ваша игра. До этого «Продолжить» ничего не делает.
-Go in now. {1} is not on this screen any more.	Заходите. {1} уже не на этом экране.
 Go in now. You meet the others in the world.	Заходите. Остальных вы встретите в мире.
 In the game: {1}	В игре: {1}
 {1} to find something to play	{1}, чтобы найти, во что сыграть
@@ -2598,7 +2597,6 @@ The game starts a new story.	Игра начинает новую историю
 To use a save you have: Saves, Copy my saves.	Чтобы использовать имеющееся сохранение: «Сохранения», «Скопировать мои сохранения».
 How you play together: {1}.	Как вы играете вместе: {1}.
 your own mix	свой набор
-Send this to your friends. They choose Join a friend and paste it.	Отправьте это друзьям. Они выберут «Присоединиться к другу» и вставят.
 
 # ==== Launcher: join a friend page
 No invite yet? Your friend gets one when they choose Host a game.	Приглашения ещё нет? Друг получит его, когда выберет «Создать игру».
@@ -3399,6 +3397,8 @@ Agree to finish early: hold F10 for one second	Согласиться на до�
 The game is loading.	Игра загружается.
 No shared story order.	Общего сюжетного заказа нет.
 Friends on the same order as you share its cases.	Друзья с тем же заказом, что и у вас, делят с вами его ящики.
+Your orders have one case each: nothing to share out.	В каждом вашем заказе один ящик: делить нечего.
+The group menu shows all orders under way.	В меню группы видны все текущие заказы.
 The host is saving the group's checkpoint.	Хозяин сохраняет контрольную точку группы.
 This server is older: some story steps are not shared.	Этот сервер устарел: некоторые шаги истории не общие.
 Go to the destination	Отправляйтесь в место назначения
@@ -3571,7 +3571,6 @@ This invite works only inside your home.	Это приглашение рабо�
 For friends elsewhere, use Tailscale: see How friends elsewhere can join.	Для друзей из других мест используйте Tailscale: см. «Как присоединиться друзьям из других мест».
 Friends elsewhere? Tick the box below, or see How friends elsewhere can join.	Друзья в других местах? Отметьте пункт ниже или смотрите «Как присоединиться друзьям из других мест».
 This invite works only inside the host's home. Your PC seems to be on another network, so it cannot get there.	Это приглашение работает только дома у хозяина. Похоже, ваш ПК в другой сети и не может туда подключиться.
-Are you somewhere else? Then the host has to send you a new invite. In Host a game they tick "My friends are not at my home", or you both use Tailscale. The steps are there under "How friends elsewhere can join".	Вы в другом месте? Тогда хозяину нужно отправить вам новое приглашение. В разделе «Создать игру» он отмечает «Мои друзья не у меня дома», или вы оба используете Tailscale. Шаги там же, в «Как присоединиться друзьям из других мест».
 The host's PC can be reached from outside only through Tailscale (or another VPN), and this PC is not connected to one.	К ПК хозяина снаружи можно подключиться только через Tailscale (или другой VPN), а этот ПК ни к одному не подключён.
 Connect to the same one as the host, then join again.	Подключитесь к тому же, что и хозяин, и присоединитесь снова.
 You are both on a VPN such as Tailscale. Check that it is the same one and that the host shares their PC with you there. Then ask the host to start the game and to check their Windows Firewall.	Вы оба в VPN, например Tailscale. Проверьте, что он один и тот же и что хозяин открыл вам там доступ к своему ПК. Затем попросите хозяина запустить игру и проверить брандмауэр Windows.
@@ -3780,14 +3779,56 @@ Co-op saves backed up to:	Кооперативные сохранения ско
 Back up keeps the newest {#1} backups it made; {#2} older one was removed.	Резервное копирование хранит новейшие копии, созданные им ({#1}); удалено старых: {#2}.
 Back up keeps the newest {#1} backups it made; {#2} older ones were removed.	Резервное копирование хранит новейшие копии, созданные им ({#1}); удалено старых: {#2}.
 Backup complete	Резервное копирование завершено
-Host: choose Shared story (everyone starts from your save) or Each our own story; this PC runs the group server and your game, and friends paste the invite under Join a friend.	Хозяин: выберите «Общая история» (все начинают с вашего сохранения) или «У каждого своя история»; этот ПК запускает групповой сервер и вашу игру, а друзья вставляют приглашение в «Присоединиться к другу».
-Playing: shows which playthrough your saves are in; Change... lists them, switches and undoes.	Играете: показывает, в каком прохождении ваши сохранения; «Изменить...» перечисляет их, переключает и отменяет.
-Tab moves focus; Enter confirms; Esc returns to Play.	Tab переключает фокус; Enter подтверждает; Esc возвращает к «Играть».
-Co-op saves are separate. Back up with the game closed.	Кооперативные сохранения отдельные. Делайте копии при закрытой игре.
-This development build exchanges read-only presence.	Эта сборка для разработки обменивается данными присутствия только для чтения.
-Proximity voice (group play): Settings, Proximity voice; the server owner must allow it.	Голос по близости (групповая игра): «Настройки», «Голос по близости»; владелец сервера должен это разрешить.
-Public servers: Play, Public servers.	Открытые серверы: «Играть», «Открытые серверы».
-Quick guide	Краткое руководство
+First time here? How to play with friends, step by step	Впервые здесь? Как играть с друзьями, шаг за шагом
+How to play with friends (F1)	Как играть с друзьями (F1)
+How to play with friends	Как играть с друзьями
+First time here?	Впервые здесь?
+Show the steps	Показать шаги
+The first guide seen	Первая инструкция просмотрена
+Remembers that you closed the note about the step-by-step guide on the first page, so it does not come back.	Запоминает, что вы закрыли заметку о пошаговой инструкции на первой странице, чтобы она больше не появлялась.
+Shows step by step how to play with friends, for the one who hosts and the ones who join.	Показывает шаг за шагом, как играть с друзьями: и тому, кто создаёт игру, и тем, кто присоединяется.
+Ask on Discord	Спросить в Discord
+Opens our Discord in your browser: ask when something does not work, or look for people to play with.	Открывает наш Discord в браузере: спросите, если что-то не работает, или найдите, с кем играть.
+Playing with friends, step by step	Игра с друзьями, шаг за шагом
+More, on the web...	Подробнее на сайте...
+Where does your story start?	С чего начать вашу историю?
+You have played this game on this PC before. OpenStrand keeps its saves apart from your ordinary ones, and there is none in co-op yet.	Вы уже играли в эту игру на этом ПК. OpenStrand хранит свои сохранения отдельно от обычных, и в кооперативе их пока нет.
+Bring your own progress along? It is copied. Your ordinary save stays exactly as it is.	Взять с собой свой прогресс? Он копируется. Обычное сохранение останется таким, как есть.
+Bring my own progress	Взять свой прогресс
+Start the story from the beginning	Начать историю с начала
+You go on from a copy of your ordinary save.	Вы продолжаете с копии обычного сохранения.
+Your friend's game is ready	Игра вашего друга готова
+You play the host's story together. The first time you start from the host's save; after that your co-op save goes on from there.	Вы вместе проходите историю хозяина. В первый раз вы начинаете с его сохранения, а дальше продолжает ваше сохранение кооператива.
+Everyone plays their own story and keeps their own save. You meet in the same world.	Каждый проходит свою историю и хранит своё сохранение. Вы встречаетесь в одном мире.
+Your ordinary saves are not touched.	Ваши обычные сохранения не затрагиваются.
+Play only with people you know: everyone who has the invite can join and change this world.	Играйте только с теми, кого знаете: любой, у кого есть приглашение, может зайти и изменить этот мир.
+All the rules, and what I share...	Все правила и чем я делюсь...
+Send this to your friends. They choose Join a friend and paste it, once your game is running.	Отправьте это друзьям. Когда ваша игра запустится, они выберут «Присоединиться к другу» и вставят.
+Are you somewhere else? Then the host has to send you a new invite. When you both have the game on Steam, they only tick "Friends can join through Steam" under Host a game and copy the invite again. Other ways are there under "How friends elsewhere can join".	Вы в другом месте? Тогда хозяину нужно отправить вам новое приглашение. Если у вас обоих игра в Steam, достаточно отметить «Друзья могут присоединиться через Steam» в разделе «Создать игру» и заново скопировать приглашение. Другие способы там же, в «Как присоединиться друзьям из других мест».
+BEFORE YOU START	ПЕРЕД НАЧАЛОМ
+- Each of you needs the game on your own PC, and the same version of OpenStrand. You can live anywhere.	- Каждому нужна игра на своём ПК и одинаковая версия OpenStrand. Где вы живёте, неважно.
+- Keep Steam running. If your game is from the Epic Games Store or the Xbox app, keep that app running.	- Держите Steam запущенным. Если игра из Epic Games Store или приложения Xbox, держите запущенным его.
+- Always start the game from OpenStrand. Started any other way it is the normal game, without your friends.	- Всегда запускайте игру из OpenStrand. Запущенная иначе, это обычная игра, без ваших друзей.
+ONE OF YOU HOSTS	ОДИН ИЗ ВАС СОЗДАЁТ ИГРУ
+1. Choose Host a game. Everything there is already set the way most groups want it.	1. Выберите «Создать игру». Там уже всё настроено так, как нужно большинству групп.
+2. Press Copy invite and send it to your friends, for example in a chat.	2. Нажмите «Скопировать приглашение» и отправьте его друзьям, например в чате.
+3. Press Start the shared story. If you are asked where your story starts, choose Bring my own progress to go on with the save you have.	3. Нажмите «Начать общую историю». Если спросят, с чего начать вашу историю, выберите «Взять свой прогресс», чтобы продолжить со своего сохранения.
+4. If Windows asks about openstrand-server, choose Allow. Otherwise your friends may not reach you.	4. Если Windows спросит про openstrand-server, выберите «Разрешить». Иначе друзья могут до вас не достучаться.
+5. In the game choose Continue, or New Game if you have never played.	5. В игре выберите «Продолжить» или «Новая игра», если вы ещё не играли.
+EVERYONE ELSE JOINS	ОСТАЛЬНЫЕ ПРИСОЕДИНЯЮТСЯ
+1. Wait until your friend's game is running.	1. Подождите, пока у друга запустится игра.
+2. Choose Join a friend, paste the invite (it starts with DSG-) and press Join.	2. Выберите «Присоединиться к другу», вставьте приглашение (начинается с DSG-) и нажмите «Присоединиться».
+3. Your game starts by itself. The first screen in the game says what to choose there.	3. Ваша игра запустится сама. Первый экран в игре подскажет, что там выбрать.
+IN THE GAME	В ИГРЕ
+- The first start takes longer, and the game shows some notices of its own. Confirm them.	- Первый запуск идёт дольше, и игра показывает несколько своих уведомлений. Подтвердите их.
+- You see your friends' names in the world. Hold F4 to see your group and what to do next.	- Имена друзей видны в мире. Удерживайте F4, чтобы увидеть группу и что делать дальше.
+- Hold F1 to see all the keys. F5 shows what works.	- Удерживайте F1, чтобы увидеть все клавиши. F5 показывает, что работает.
+- To stop, leave the game as always. The next time the host starts, the same invite works again.	- Чтобы закончить, выйдите из игры как обычно. Когда хозяин запустит её снова, подойдёт то же приглашение.
+IF IT DOES NOT WORK	ЕСЛИ НЕ РАБОТАЕТ
+- "The group's server did not answer": the host has to start first, and allow openstrand-server in Windows.	- «Сервер группы не ответил»: сначала должен запустить хозяин и разрешить openstrand-server в Windows.
+- The game starts but nobody is there: it was not started from OpenStrand, or an antivirus program removed a file. Run OpenStrand-Setup.exe again.	- Игра запускается, но никого нет: её запустили не из OpenStrand или антивирус удалил файл. Запустите OpenStrand-Setup.exe ещё раз.
+- Still stuck? Choose More, About and help, Ask on Discord.	- Всё ещё не получается? Выберите «Ещё», «О программе и помощь», «Спросить в Discord».
+{1} has gone in already. Go in now, you meet in the world.	{1} уже в игре. Заходите, вы встретитесь в мире.
 
 # ==== Launcher: the page "playing" (while the game runs)
 You are playing	Вы играете
@@ -3931,7 +3972,6 @@ Steam Director's Cut build 13300582	Steam Director's Cut, сборка 13300582
 Invite/discovery reference code: coop-mod-kit (MIT).	Код-образец приглашений и поиска: coop-mod-kit (MIT).
 Not affiliated with Kojima Productions or the game's publishers.	Не связано с Kojima Productions и издателями игры.
 Wire version: {#1}	Версия протокола: {#1}
-Quick guide (F1)	Краткое руководство (F1)
 Project and issue tracker	Проект и трекер ошибок
 Remove OpenStrand from the game	Удалить OpenStrand из игры
 Check for updates	Проверить обновления
@@ -4748,7 +4788,6 @@ Key for Strandbox	Клавиша Strandbox
 A key that opens Strandbox, the job editor, in the game, besides the menu on F7.	Клавиша, открывающая Strandbox, редактор заданий, в игре, помимо меню на F7.
 F6 is the default.	По умолчанию F6.
 Needs Publish jobs from Strandbox in Settings.	Нужна настройка «Публиковать задания из Strandbox» в «Настройках».
-Opens the short guide to the launcher.	Открывает краткое руководство по лаунчеру.
 F1 does the same.	F1 делает то же.
 Opens the OpenStrand page in your browser, where you can report a problem.	Открывает страницу OpenStrand в браузере, где можно сообщить о проблеме.
 Saves a zip of logs for a bug report on your desktop.	Сохраняет на рабочем столе архив журналов для отчёта об ошибке.
@@ -5486,7 +5525,7 @@ Go along with the group	Продолжить с группой
 Stay on my own save	Остаться на своём сохранении
 Getting the group's save	Получаем сохранение группы
 Taking the group's save: {#1} %	Берём сохранение группы: {#1} %
-You go on from the save of {1}.	Вы продолжаете с сохранения игрока {1}.
+You go on from the save of {*1}.	Вы продолжаете с сохранения игрока {*1}.
 You go on from your own save.	Вы продолжаете со своего сохранения.
 The group's save was not taken: {1}	Сохранение группы не взято: {1}
 another player	другой игрок
@@ -5546,7 +5585,7 @@ The group goes on from the save you chose.	Группа продолжит с в
 Everyone is asked at their next start.	Всех спросят при следующем запуске.
 Stay with the save of {1}?	Оставить сохранение: {1}?
 Go on from the save of {1}?	Продолжить с сохранения: {1}?
-Go back to the save of {1}?	Вернуться к сохранению: {1}?
+Go back to the save of {*1}?	Вернуться к сохранению: {*1}?
 Order {1} is then still to do for the group.	Заказ {1} группе тогда ещё предстоит.
 Orders {1} are then still to do for the group.	Заказы {1} группе тогда ещё предстоят.
 Everyone else is asked at their next start whether they go along.	Остальных спросят при следующем запуске, идут ли они вместе со всеми.

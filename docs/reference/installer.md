@@ -148,7 +148,7 @@ Until 2026-11 the project was Death Stranding Co-op: data folder `%LOCALAPPDATA%
 
 ## Diagnostics exporter
 
-`dist/diag.ps1` and `dist/diag-rules.json` are embedded as resources in `openstrand.exe`. Choosing **About** →
+`dist/diag.ps1` and `dist/diag-rules.json` are embedded as resources in `openstrand.exe`. Choosing **More**, **About and help** →
 **Send diagnostics** or running `openstrand.exe --diagnostics-zip` executes that matching copy in hidden
 Windows PowerShell, writes `Desktop\OpenStrand-diagnostics-<UTC>.zip` and selects it in Explorer. Nothing is
 uploaded. PowerShell was chosen to reuse the MDK2 and Witness co-op diagnostics design and Windows' built-in hardware,

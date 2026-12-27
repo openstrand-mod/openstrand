@@ -23,6 +23,8 @@ constexpr float StripX=128,StripY=330,BoardX=128,BoardY=212;
 constexpr int FontSize=14;constexpr float RowStep=34;
 constexpr mod::hudtext::Place StripPlace{mod::hudtext::Anchor::TopLeft,StripX,StripY,1300,RowStep,FontSize,0};
 constexpr mod::hudtext::Place BoardPlace{mod::hudtext::Anchor::TopLeft,BoardX,BoardY,1300,RowStep,FontSize,1};
+// While the game shows its orders with their to-dos it has the left side down to y 430: the held panel is beside it (live gs56: one on top of the other).
+constexpr mod::hudtext::Place BoardSidePlace{mod::hudtext::Anchor::TopLeft,860,BoardY,1040,RowStep,FontSize,1};
 // The two cards (storycards.h) sit in the right part of the 1920 canvas, left aligned from x 1180. They are 680 wide: a full row of 56
 // characters needs about 660 (live gs28: at 520 a row broke after 43 and its rest lay over the next one). The hand-in card is at y 584: above it
 // the delivery page has its person and order block (to about y 555), below it are the usable
@@ -82,6 +84,7 @@ void Runtime::storyTap(uint64_t logic){
      hudCovered.store(hudCover.covered());}
     if(storyStrip)storyStrip->apply(H);
     if(storyBoard)storyBoard->apply(H);
+    if(storyBoardSide)storyBoardSide->apply(H);
     if(storyHand)storyHand->apply(H);
     if(storyHandLow)storyHandLow->apply(H);
     if(storyVote)storyVote->apply(H);
@@ -163,6 +166,7 @@ void Runtime::tickStoryPanel(uint64_t now){
 #endif
             storyStrip=std::make_unique<mod::hudtext::Panel>(StripPlace,mod::storypanel::StripRows,storyBackend());
             storyBoard=std::make_unique<mod::hudtext::Panel>(BoardPlace,mod::storypanel::PanelRows,storyBackend());
+            storyBoardSide=std::make_unique<mod::hudtext::Panel>(BoardSidePlace,mod::storypanel::PanelRows,storyBackend());
             storyHand=std::make_unique<mod::hudtext::Panel>(HandPlace,mod::storycards::HandRows,storyBackend());
             storyHandLow=std::make_unique<mod::hudtext::Panel>(HandLowPlace,mod::storycards::HandRows,storyBackend());
             storyVote=std::make_unique<mod::hudtext::Panel>(VotePlace,mod::storycards::VoteRows,storyBackend());
@@ -174,7 +178,7 @@ void Runtime::tickStoryPanel(uint64_t now){
             storyPanelUp=true;
             note(("STORYPANEL on: hold key "+std::to_string(config.storyPanelKey)+" for the group panel\n").c_str());
         }catch(const std::exception& e){
-            storyPanelWhy=e.what();storyStrip.reset();storyBoard.reset();storyHand.reset();storyHandLow.reset();storyVote.reset();statusPanel.reset();
+            storyPanelWhy=e.what();storyStrip.reset();storyBoard.reset();storyBoardSide.reset();storyHand.reset();storyHandLow.reset();storyVote.reset();statusPanel.reset();
             note(("STORYPANEL unavailable: "+storyPanelWhy+"\n").c_str());
             if(config.storyPanel)health.unavailable("story_panel","cannot draw the story strip, the group panel and the hand-in cards here (the game's HUD differs); orders and cases still work",mod::nowMs());
             if(config.statusScreen)health.unavailable("status_screen","cannot draw the status screen here (the game's HUD differs); you still get a short message when something stops working",mod::nowMs());}}
@@ -215,7 +219,7 @@ void Runtime::tickStoryPanel(uint64_t now){
                         ||storyStripWanted||storyBoardWanted||storyHandWanted||storyVoteWanted);
     if(same&&now<storyPanelAt+(f.held?200:500)){
 #ifdef MOD_FAKE_NETWORK
-        storyStrip->apply(1);storyBoard->apply(1);storyHand->apply(1);storyHandLow->apply(1);storyVote->apply(1);statusPanel->apply(1);
+        storyStrip->apply(1);storyBoard->apply(1);storyBoardSide->apply(1);storyHand->apply(1);storyHandLow->apply(1);storyVote->apply(1);statusPanel->apply(1);
 #endif
         return;}
     if(f.held!=storyFacts.held||f.paused!=storyFacts.paused)
@@ -242,9 +246,9 @@ void Runtime::tickStoryPanel(uint64_t now){
     if(common::tongue::foreign()){
         const auto say=[](const std::string& t){return common::tongue::say(t,common::tongue::Said::Name);};
         for(auto* x:{&r.strip,&r.panel,&cards.hand,&cards.vote})*x=mod::rowwords::rows(std::move(*x),say);}
-    storyStrip->want(std::move(r.strip));storyBoard->want(std::move(r.panel));(f.cargoPage?storyHand:storyHandLow)->want({});(f.cargoPage?storyHandLow:storyHand)->want(std::move(cards.hand));storyVote->want(std::move(cards.vote));++storyPanelSets;
+    storyStrip->want(std::move(r.strip));(f.tracker?storyBoard:storyBoardSide)->want({});(f.tracker?storyBoardSide:storyBoard)->want(std::move(r.panel));(f.cargoPage?storyHand:storyHandLow)->want({});(f.cargoPage?storyHandLow:storyHand)->want(std::move(cards.hand));storyVote->want(std::move(cards.vote));++storyPanelSets;
 #ifdef MOD_FAKE_NETWORK
-    storyStrip->apply(1);storyBoard->apply(1);storyHand->apply(1);storyHandLow->apply(1);storyVote->apply(1);statusPanel->apply(1);
+    storyStrip->apply(1);storyBoard->apply(1);storyBoardSide->apply(1);storyHand->apply(1);storyHandLow->apply(1);storyVote->apply(1);statusPanel->apply(1);
 #endif
 }
 // The status screen (modstatus.h): the key's press (an edge) opens page 1 and turns the page, Escape closes, a cutscene, a load, the pause menu
@@ -278,7 +282,7 @@ void Runtime::tickStatusScreen(uint64_t now,const mod::storypanel::Facts& f){
 void Runtime::shutdownStoryPanel(){
     if(!storyPanelUp)return;
     // Hidden by the next HUD update, then the tap is taken out; the HUD update is not left calling into this module.
-    storyStrip->want({});storyBoard->want({});storyHand->want({});storyHandLow->want({});storyVote->want({});if(statusPanel)statusPanel->want({});
+    storyStrip->want({});storyBoard->want({});storyBoardSide->want({});storyHand->want({});storyHandLow->want({});storyVote->want({});if(statusPanel)statusPanel->want({});
 #ifndef MOD_FAKE_NETWORK
     std::this_thread::sleep_for(std::chrono::milliseconds(120));
     mod::uinative::hudTapOff();

@@ -31,6 +31,7 @@
 #include "ownthings.h"
 #include "groupflow.h"
 #include "whatsnew.h"
+#include "firstguide.h"
 #include "settings.h"
 #include "crashcard.h"
 #include "startwatch.h"
@@ -143,7 +144,7 @@ bool voiceMuted=false,voiceDeafened=false,voiceSawGame=false,voiceDevicesLoaded=
 std::vector<ds::voice::AudioDevice> voiceInputs,voiceOutputs;
 enum {Name=101,Host,Join,Solo,Primary,Paste,Status,Invite,Copy,BackUp,OpenSaves,GamePath,Port,Protocol,Guide,Home,Diagnose,Import,Remove,GroupPolicy,Strand,Owner,BuildReceived,TestList,UseTest,GetTest,OthersDrawn,
       ChRecorded,ChName,ChWidth,ChStart,ChFinish,ChGrace,ChTime,ChCases,ChVehicles,ChCopy,ChPublish,ChUse,ChPaste,ChServer,ChRefresh,ChRun,ChClear,ChResults,ChSend,
-      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JIdeas,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,PubRows,PubAddr,PubRefresh,PubLabel,PubNote,PubRegionLabel,PubRegion,PubQuick,QuickChatBox=300,Spectate,StoryBosses,FightsBox,EnemyAuth,BodyDetail,BodyHide,CutsceneSkip,CutsceneVote,PlayChange,HostShared,HostOwn,StoryFinish,StoryEarly,StoryLead,CrashNote,CrashSend,CrashDismiss,LanguageBox,WhatsNew};
+      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JIdeas,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,PubRows,PubAddr,PubRefresh,PubLabel,PubNote,PubRegionLabel,PubRegion,PubQuick,QuickChatBox=300,Spectate,StoryBosses,FightsBox,EnemyAuth,BodyDetail,BodyHide,CutsceneSkip,CutsceneVote,PlayChange,HostShared,HostOwn,StoryFinish,StoryEarly,StoryLead,CrashNote,CrashSend,CrashDismiss,LanguageBox,WhatsNew,FirstTime,Discord};
 const char* PolicyNames[]={"friends","solo","public"};
 const char* CutsceneRules[]={"each","majority","all","host"};   // the order of the choices of CutsceneSkip
 HWND child(int id){return GetDlgItem(window,id);}
@@ -625,6 +626,22 @@ int runPopup(Popup& p,const wchar_t* title,int width,int height,const std::funct
 }
 // The join screen, and "My choices": the server's rules in words, what the player has there, his two choices for
 // this server. true: he chose (in `c`); false: he cancelled.
+// Joining a friend, in a few words. The rules and the choices behind it are one button away (choicesScreen).
+enum class JoinAnswer {No,Yes,Details};
+JoinAnswer joinScreen(const strand::Policy& rules){
+    enum {Text=411,Go=407,Cancel=408,More=412};
+    Popup pop;auto answer=JoinAnswer::No;
+    pop.command=[&](int id){answer=id==Go?JoinAnswer::Yes:id==More?JoinAnswer::Details:JoinAnswer::No;pop.done=true;};
+    const std::wstring story=rules.value("story_save")=="on"?L"You play the host's story together. The first time you start from the host's save; after that your co-op save goes on from there."
+        :L"Everyone plays their own story and keeps their own save. You meet in the same world.";
+    runPopup(pop,L"Your friend's game is ready",720,440,[&](HWND h){
+        popupControl(h,Text,L"STATIC",(story+L"\n\nYour ordinary saves are not touched.\n\nPlay only with people you know: everyone who has the invite can join and change this world.").c_str(),SS_LEFT,20,20,664,170);
+        popupControl(h,Go,L"BUTTON",L"Join",BS_DEFPUSHBUTTON,20,206,664,50);
+        popupControl(h,More,L"BUTTON",L"All the rules, and what I share...",0,20,268,664,40);
+        popupControl(h,Cancel,L"BUTTON",L"Cancel",0,20,320,664,40);
+        ui::role(GetDlgItem(h,Go),ui::Role::Primary);focusOn(GetDlgItem(h,Go));});
+    return answer;
+}
 bool choicesScreen(const strand::Policy& rules,const std::string& mine,strand::Choices& c,const wchar_t* go){
     enum {Rules=401,BuildYes,BuildNo,BuildAsk,OldYes,OldNo,Go,Cancel};
     Popup pop;auto checked=[&](int id){return SendMessageW(GetDlgItem(pop.h,id),BM_GETCHECK,0,0)==BST_CHECKED;};
@@ -662,7 +679,10 @@ bool agreeToServer(Session& s,strand::Policy* rulesOut=nullptr,bool mainServer=f
     if(me.known&&!me.offerBuilds.empty())chosen.offerBuilds=me.offerBuilds;   // what the server has for him, when he chose there before
     if(me.known&&!me.offerOld.empty())chosen.offerOld=me.offerOld;
     // On the main server the rules and the two choices are shown the first time; they stay under My strand on this server.
-    if(!(mainServer&&me.known&&!me.offerBuilds.empty())&&!choicesScreen(rules,mine,chosen,L"Join with these choices"))return false;
+    // A friend's server asks one question; its test mode is a rule nobody should miss, so then all of them are shown.
+    if(!(mainServer&&me.known&&!me.offerBuilds.empty())){
+        const auto test=rules.value("test_mode");auto answer=mainServer||(!test.empty()&&test!="off")||rules.value("open_play")=="on"?JoinAnswer::Details:joinScreen(rules);
+        if(answer==JoinAnswer::No||(answer==JoinAnswer::Details&&!choicesScreen(rules,mine,chosen,L"Join with these choices")))return false;}
     if(mainServer&&onlinePick()==on::Pick::Ready)chosen.offerOld="no";   // what stands in the ready-made save is nobody's here
     auto j=strand::join(t,send,readIniForChange(),chosen);atomicWrite(settingsFile,j.ini);
     if(!j.start)throw std::runtime_error(j.message);
@@ -1293,6 +1313,32 @@ pf::Spoof askSpoof(const std::string& serverName,const std::string& oldName){
         ui::role(GetDlgItem(h,New),ui::Role::Primary);focusOn(GetDlgItem(h,New));});
     return answer;
 }
+// The first start of a co-op story with nothing in it yet: somebody who has played the game before expects to go on from there, and would
+// otherwise find himself in the opening scene. Asked until there is a co-op save; false: the game is not started, `said` tells why.
+enum class FirstSave {Cancel,Bring,New};
+FirstSave askFirst(){
+    enum {Text=891,Bring,New,Cancel};
+    Popup pop;auto answer=FirstSave::Cancel;pop.command=[&](int id){answer=id==Bring?FirstSave::Bring:id==New?FirstSave::New:FirstSave::Cancel;pop.done=true;};
+    runPopup(pop,L"Where does your story start?",720,430,[&](HWND h){
+        popupControl(h,Text,L"STATIC",L"You have played this game on this PC before. OpenStrand keeps its saves apart from your ordinary ones, and there is none in co-op yet.\n\nBring your own progress along? It is copied. Your ordinary save stays exactly as it is.",SS_LEFT,20,20,664,130);
+        popupControl(h,Bring,L"BUTTON",L"Bring my own progress",BS_DEFPUSHBUTTON,20,168,664,50);
+        popupControl(h,New,L"BUTTON",L"Start the story from the beginning",0,20,230,664,44);
+        popupControl(h,Cancel,L"BUTTON",L"Cancel: do not start the game",0,20,286,664,40);
+        ui::role(GetDlgItem(h,Bring),ui::Role::Primary);focusOn(GetDlgItem(h,Bring));});
+    return answer;
+}
+bool settleFirst(std::string& said){
+    if(!store||!store->ok()||store->busy()||ownSave())return true;
+    const auto id=gameAccount();if(!id.known())return true;   // said by the start itself
+    const auto from=ordinaryGame(id)/id.folder();
+    if(!saves::newest(from))return true;                      // no save on this PC: a new story is the only way
+    const auto answer=askFirst();
+    if(answer==FirstSave::New)return true;
+    if(answer==FirstSave::Cancel){said="Not started: you cancelled before the game started.";return false;}
+    if(!backupAllowed(gameRunning(gameFolder)))throw std::runtime_error("Close the game before copying saves.");
+    saves::importOrdinary(from,coopGame(id)/id.folder(),options.data/"backups"/("before-import-"+std::to_string(std::time(nullptr))));
+    afterSavesChanged();said="You go on from a copy of your ordinary save.";return true;
+}
 // The host's save from the server, with its progress and a Cancel (the part already received is kept to resume).
 // `group`: the group's save instead of the host's (groupflow.h).
 bool downloadStory(const strand::Target& t,const storysave::Meta& m,std::string& bytes,std::string& why,const gf::Meta* group=nullptr){
@@ -1387,7 +1433,7 @@ bool settleOnline(std::string& said){
 std::string groupAnswer;   // --group-catch-up yes|no: the answer of a start without a window
 std::string awayAnswer;    // --group-away yes|no: play on alone when the server does not answer
 constexpr const char* AwayLater=" The orders you finish go to the group when its server is back.";
-struct GroupStory {bool on=false,exiting=false,back=false;std::optional<ci_invite> away;gf::Session session;std::string refused,news,line,gear;std::optional<gf::Turn::Back> own;std::string turn;int64_t asked=0;DWORD next=0;int rounds=0;} groupStory;
+struct GroupStory {bool on=false,exiting=false,back=false;std::optional<ci_invite> away;gf::Session session;std::string refused,news,line,gear;std::optional<gf::Turn::Back> own;gf::Turn first;std::string turn;int64_t asked=0;DWORD next=0;int rounds=0;} groupStory;
 update::Job groupJob;gf::Round groupGot;std::string groupGotRefused;
 bool keepsGroupStory(const strand::Policy& rules){return rules.value("story_save")=="on"&&!rules.value("group_story").empty()&&rules.value("group_story")!="off";}   // an older server has no such rule
 int64_t groupNumber(const std::string& id,const char* key){try{return std::stoll(store->field(id,key));}catch(const std::exception&){return 0;}}
@@ -1491,7 +1537,7 @@ void tellTurn(gf::Turn t){
     t.back=groupStory.own;const auto text=world::groupstory::document(t).dump();if(text==groupStory.turn)return;
     try{atomicWrite(finishMod()/world::groupstory::TurnFile,text);groupStory.turn=text;}catch(const std::exception& e){launcher::logSwallow("group story: telling the game about the next start",e);}}
 GroupPick groupAtStart(strand::Target t,const strand::Policy& rules,const std::string& id){
-    GroupPick out;if(!keepsGroupStory(rules)||!gameAccount().known())return out;
+    GroupPick out;groupStory.first={};if(!keepsGroupStory(rules)||!gameAccount().known())return out;
     try{
         std::string why;if(!gf::introduce(t,rules,int64_t(std::time(nullptr)),why)){diagnostic.Line("group story at the start: "+why);return out;}
         const auto wish=gf::readWish(finishMod());const bool undone=out.undone=wishedUndo(wish,id);
@@ -1502,12 +1548,14 @@ GroupPick groupAtStart(strand::Target t,const strand::Policy& rules,const std::s
         out.state=r.state;out.compared=r.decision.next!=gf::Next::Unknown;if(r.adopt)keepGroupNumber(id,gf::EpochField,r.state.epoch);
         // What he said to it in the game's menu, or that he has just gone back to his own save: that was the answer.
         auto said=undone?std::optional<bool>(false):gf::answered(wish,id,r);
+        // For the game's menu from its first moment on: the launcher may be closed before it asks the server again.
+        const auto stays=[&]{if(out.take)return;if(r.decision.next==gf::Next::Moved){keepGroupNumber(id,gf::DeclinedField,r.state.save->generation);r.decision.next=gf::Next::Own;}
+            groupStory.first=gf::turn(r,id,rules.value("cargo")=="on"?groupChoices.takeGear:std::string());};
         if(said){groupStory.asked=r.state.save->generation;out.take=*said;diagnostic.Line(std::string("group story at the start: decided in the game, ")+(out.take?"go along":"stay on the own save"));
-            if(!out.take&&r.decision.next==gf::Next::Moved)keepGroupNumber(id,gf::DeclinedField,r.state.save->generation);
-            return out;}
-        if((r.decision.next!=gf::Next::CatchUp&&r.decision.next!=gf::Next::Moved)||!groupChoices.storyCatchUp)return out;
+            stays();return out;}
+        if((r.decision.next!=gf::Next::CatchUp&&r.decision.next!=gf::Next::Moved)||!groupChoices.storyCatchUp){stays();return out;}
         groupStory.asked=r.state.save->generation;out.take=askGroup(gf::question(r.decision,r.state,store->progress(id),own::words(ownBefore(id,rules),groupChoices.takeGear)));
-        if(!out.take&&r.decision.next==gf::Next::Moved)keepGroupNumber(id,gf::DeclinedField,r.state.save->generation);
+        stays();
     }catch(const std::exception& e){diagnostic.Line(std::string("group story at the start: ")+e.what());out.take=false;}
     return out;
 }
@@ -1539,7 +1587,7 @@ bool joinStory(const Session& s,const strand::Policy& rules,std::string& said){
         return settleSave(true,said);}
     if(!settleSave(false,said))return false;
     auto rule=pf::rulesOf(rules);
-    if(rule.storySave!="on")return true;                      // the server keeps no story save: the active playthrough carries on
+    if(rule.storySave!="on")return settleFirst(said);         // the server keeps no story save: the active playthrough carries on
     auto t=targetOf(s);{std::string why;if(!strand::identify(t,rules,int64_t(std::time(nullptr)),why)){said="The host's save was not looked at ("+why+"). You start from your own save.";return true;}}
     auto send=strand::transport(t);pf::Looked look;std::optional<storysave::Meta> finished;
     {storysave::Description d;look.ok=storysave::describe(t,send,d,look.why);if(look.ok){look.meta=d.save;look.next=d.nextGeneration;look.hostShared=d.hostShared;finished=d.finished;}}
@@ -1611,7 +1659,7 @@ void prepareFinishContext(Session& s,const strand::Policy& rules,bool publisher)
     const auto mod=finishMod();std::error_code ec;
     // The capture the mod made and the launcher did not send yet, and what the mod already told the player, stay across launches.
     for(auto name:{"story-finish-offer.json","story-finish-reset.json"})fs::remove(mod/name,ec);
-    {const auto asked=groupStory.asked;groupStory=GroupStory{};groupStory.asked=asked;for(auto name:{gf::SessionFile,gf::NewsFile,world::groupstory::TurnFile})fs::remove(mod/name,ec);}
+    {const auto asked=groupStory.asked;auto first=std::move(groupStory.first);groupStory=GroupStory{};groupStory.asked=asked;groupStory.first=std::move(first);for(auto name:{gf::SessionFile,gf::NewsFile,world::groupstory::TurnFile})fs::remove(mod/name,ec);}
     if(!p||rules.server.empty()){fs::remove(mod/"story-finish-session.json",ec);return;}
     finishContext={world::identity::newNonce(),p->id,rules.server,false,false};finishContext.name=world::storysave::title(s.name);
     if(publisher){
@@ -1639,7 +1687,7 @@ void prepareFinishContext(Session& s,const strand::Policy& rules,bool publisher)
     if(s.sharedStory&&!s.gameService&&keepsGroupStory(rules)){   // the mod asks for a save after an order when this story is offered; the rounds send it (groupTick)
         groupStory.on=true;groupStory.session=groupSession(p->id);groupStory.own=undoable(p->id);groupStory.gear=rules.value("cargo")=="on"?groupChoices.takeGear:std::string();
         try{fs::create_directories(mod);atomicWrite(mod/gf::SessionFile,gf::sessionDocument(groupStory.session.offer).dump());}catch(const std::exception& e){launcher::logSwallow("group story: telling the game",e);}
-        gf::Turn t;t.of=p->id;tellTurn(std::move(t));
+        gf::Turn t;t.of=p->id;tellTurn(groupStory.first.of==p->id?groupStory.first:std::move(t));
     }
 }
 // While the game runs and after it: this player's story goes to the group when it is further on, and the game says when a friend's is.
@@ -1941,7 +1989,7 @@ void playthroughsView(){
 const char* startedWords(){return xboxCopy()?"Xbox app launch requested":options.direct?"the test copy was started directly":epicCopy()?"Epic Games launch requested":"Steam launch requested";}   // a lab copy (--dev-direct) never goes through Steam
 void startGroup(){
     requireStart();ownStoryForStart();
-    std::string settled;if(!settleSave(saved.gameService&&saveStore()==saves::Store::Steam,settled)){playStatus=settled;return;}
+    std::string settled;if(!settleSave(saved.gameService&&saveStore()==saves::Store::Steam,settled)||!settleFirst(settled)){playStatus=settled;return;}
     Session s=chosenSession();s.group=Group::Host;s.secret=groupKey();s.ownerKey=world::identity::hex(keys.pub);options.game=gameFolder;
     launchGame(options,s,[&](Session& prepared){hostIdentity(prepared);if(!options.prepareOnly)shareBeforeStart(prepared);s=prepared;});
     jobLaunched(s);
@@ -2386,6 +2434,7 @@ void layoutPlay(int W){
     set(StepTitle,atHome?L"What do you want to do?":ModeTitles[std::clamp(choice,0,4)]);at(StepTitle,X0,y,W,32);y+=32+12;
     int listTop=0;
     if(atHome){
+        if(!played){at(FirstTime,X0,y,W,th::sizes.button);y+=th::sizes.button+14;}   // until there is a co-op save; later under More, About and help
         const int gap=14,w=(W-gap)/2,h=126;
         const struct {int id;wchar_t icon;const wchar_t* sub;} cards[]={
             {Host,0xE716,L"Play your story with friends. You get an invite to send."},
@@ -2416,7 +2465,7 @@ void layoutPlay(int W){
     if(host){
         auto st=ad::styleOf(adviceSet());set(HostStyle,wtext(std::string("How you play together: ")+(st==ad::Style::Custom?"your own mix":ad::text(st).label)+"."));
         at(HostStyle,X0,y+9,W-150,th::sizes.labelRow);at(HostStyleChange,X0+W-130,y,130,th::sizes.button);y+=th::sizes.button+22;
-        at(HInvite,X0,y,W,26);y+=32;set(203,L"Send this to your friends. They choose Join a friend and paste it.");line(203,8);
+        at(HInvite,X0,y,W,26);y+=32;set(203,L"Send this to your friends. They choose Join a friend and paste it, once your game is running.");line(203,8);
         std::string code;try{code=groupCode();}catch(const std::exception& e){code=e.what();}set(Invite,wtext(code));
         at(Invite,X0,y,W-150,46);at(Copy,X0+W-130,y,130,46);y+=46+10;
         {const auto routes=inviteRoutes();const auto far=launcher::reach::of(routes);const bool steam=steamHostNumber()!=0;const auto now=hostLinkLine();
@@ -2647,7 +2696,8 @@ void layoutAbout(int W){
     place(UpdateCheck,X0,y,third,th::sizes.button);place(UpdateInstall,X0+third+12,y,third,th::sizes.primaryButton);place(UpdateSkip,X0+2*(third+12),y,third,th::sizes.button);y+=th::sizes.primaryButton+10;
     int oh=optionH(UpdateAuto,W);place(UpdateAuto,X0,y,W,oh);y+=oh+4;oh=optionH(UpdatePre,W);place(UpdatePre,X0,y,W,oh);y+=oh+22;
     place(HHelp,X0,y,W,26);y+=34;
-    place(WhatsNew,X0,y,third,th::sizes.button);place(Guide,X0+third+12,y,third,th::sizes.button);place(Home,X0+2*(third+12),y,third,th::sizes.button);y+=th::sizes.button+10;
+    place(Guide,X0,y,half,th::sizes.button);place(Discord,X0+half+12,y,half,th::sizes.button);y+=th::sizes.button+10;
+    place(WhatsNew,X0,y,half,th::sizes.button);place(Home,X0+half+12,y,half,th::sizes.button);y+=th::sizes.button+10;
     place(Diagnose,X0,y,half,th::sizes.button);place(Remove,X0+half+12,y,half,th::sizes.button);
     updateShow();ui::role(child(Remove),ui::Role::Danger);
     ui::tone(child(UpdateNote),th::toneOfStatus(utf8(text(child(UpdateNote)))));
@@ -2785,6 +2835,16 @@ void offerClipboard(){
     ci_clipboard_prompt(name,prompt,sizeof(prompt));
     if(say(window,wtext(prompt).c_str(),L"OpenStrand invite",MB_YESNO|MB_ICONQUESTION)==IDYES){char code[CI_CODE_MAX];ci_encode(&invite,prefix,code,sizeof(code));set(Paste,wtext(code));goStep(1);switchTab(PagePlay);}
 }
+// The short guide for somebody who has never done this: both sides, step by step. The long one is on the project's page.
+constexpr const wchar_t* GuidePage=L"https://github.com/openstrand-mod/openstrand/blob/main/docs/players/first-time.md";
+void firstGuide(){
+    enum {Text=895,Page,Close};
+    Popup pop;pop.command=[&](int id){if(id==Page){ShellExecuteW(window,L"open",GuidePage,nullptr,nullptr,SW_SHOWNORMAL);return;}pop.done=true;};
+    runPopup(pop,L"Playing with friends, step by step",820,720,[&](HWND h){
+        popupControl(h,Text,L"EDIT",wtext(crlf(launcher::firstGuideText())).c_str(),ES_READONLY|ES_MULTILINE|WS_VSCROLL,20,20,764,560);
+        popupControl(h,Close,L"BUTTON",L"Close",BS_DEFPUSHBUTTON,20,596,374,44);popupControl(h,Page,L"BUTTON",L"More, on the web...",0,410,596,374,44);
+        ui::role(GetDlgItem(h,Close),ui::Role::Primary);focusOn(GetDlgItem(h,Close));});
+}
 // The normal game with only the comfort switches. Explained once, before the first start: what it is, and that it is a modification all the same.
 void startNormal(){
     requireStart();const auto on=launcher::comfortOf(groupChoices);
@@ -2800,7 +2860,7 @@ void primary(){
     if(choice==0)startGroup();
     else if(choice==3)joinPublic();
     else if(choice==4)startNormal();
-    else if(choice==2){requireStart();ownStoryForStart();auto s=chosenSession();s.secret=random32();options.game=gameFolder;launchGame(options,s);watchStart();playStatus=options.prepareOnly?"Configuration prepared; no game started.":std::string(storeName())+" launch requested using separate co-op saves.";}
+    else if(choice==2){requireStart();ownStoryForStart();std::string first;if(!settleFirst(first)){playStatus=first;render();return;}auto s=chosenSession();s.secret=random32();options.game=gameFolder;launchGame(options,s);watchStart();playStatus=options.prepareOnly?"Configuration prepared; no game started.":std::string(storeName())+" launch requested using separate co-op saves.";}
     else {
         auto paste=utf8(text(child(Paste)));
         if(auto job=pl::jobLink(paste);!job.empty()){openJobId=job;openJobName.clear();set(Paste,L"");goStep(3);render();return;}   // a job of the main server
@@ -3038,6 +3098,10 @@ void preview(const std::string& name){
         for(auto& kv:controlNames)if(kv.second==name.substr(5))for(int page=0;page<Pages;++page)for(auto c:controls[page])if(GetDlgCtrlID(c)==kv.first){
             switchTab(page);helpTexts[page]=wtext(launcher::optiontext::helpLine(kv.second));render();return;}
         return;}
+    if(name=="guide"){goHome();render();firstGuide();return;}
+    if(name=="firstsave"){goStep(0);render();askFirst();return;}
+    if(name=="friendready"){goStep(1);render();strand::Policy p;p.settings.push_back({"story_save","on","on",""});joinScreen(p);return;}
+    if(name=="about"){switchTab(PageAbout);return;}
     if(name=="elsewhere"){goStep(0);render();showElsewhere();return;}
     if(name=="joinfail"){goStep(1);render();ci_route home{};home.kind=CI_LAN;home.ip[0]=192;home.ip[1]=168;home.ip[3]=20;say(window,wtext(launcher::reach::noAnswer({home},{0x0a000005})).c_str(),L"OpenStrand - try again",MB_OK|MB_ICONERROR);return;}
     if(name=="join"||name=="public"){
@@ -3296,7 +3360,8 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id==OpenSaves){fs::create_directories(options.data/"redirect-data");ShellExecuteW(h,L"open",(options.data/"redirect-data").c_str(),nullptr,nullptr,SW_SHOWNORMAL);}
                 if(id==BackUp){if(!backupAllowed(gameRunning(gameFolder)))throw std::runtime_error("Close the game before backing up.");auto made=launcher::backups::make(options.data,std::time(nullptr),[&](const fs::path& into){backup(options.data,into);});say(h,(L"Co-op saves backed up to:\n"+made.dir.wstring()+(made.removed.empty()?L"":L"\n\nBack up keeps the newest "+std::to_wstring(launcher::backups::Keep)+L" backups it made; "+std::to_wstring(made.removed.size())+L" older "+(made.removed.size()==1?L"one was":L"ones were")+L" removed.")).c_str(),L"Backup complete",MB_OK);}
                 if(id==WhatsNew)whatIsNew();
-                if(id==Guide)say(h,L"Host: choose Shared story (everyone starts from your save) or Each our own story; this PC runs the group server and your game, and friends paste the invite under Join a friend.\nPlaying: shows which playthrough your saves are in; Change... lists them, switches and undoes.\nTab moves focus; Enter confirms; Esc returns to Play.\nCo-op saves are separate. Back up with the game closed.\nThis development build exchanges read-only presence.\nProximity voice (group play): Settings, Proximity voice; the server owner must allow it.\nPublic servers: Play, Public servers.",L"Quick guide",MB_OK);
+                if(id==Guide||id==FirstTime)firstGuide();
+                if(id==Discord)ShellExecuteW(h,L"open",L"https://discord.gg/cXVDf3dfSt",nullptr,nullptr,SW_SHOWNORMAL);
                 if(id==Home)ShellExecuteW(h,L"open",L"https://github.com/openstrand-mod/openstrand",nullptr,nullptr,SW_SHOWNORMAL);
                 if(id==Diagnose){EnableWindow(child(Diagnose),FALSE);try{auto file=saveDiagnosticsZip();
                     say(h,(L"Saved:\n"+file.wstring()+L"\n\nAttach this zip to a bug report. Nothing was uploaded.").c_str(),L"Diagnostics saved",MB_OK);
@@ -3320,7 +3385,7 @@ void buildControls(){
     {auto help=CreateWindowExW(0,L"STATIC",L"",WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS|SS_LEFT,0,0,0,0,window,reinterpret_cast<HMENU>(INT_PTR(HelpLine)),nullptr,nullptr);ui::kind(help,ui::Kind::Help);
      CreateWindowExW(0,L"OpenStrandRule",L"",WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS,0,0,0,0,window,reinterpret_cast<HMENU>(INT_PTR(HelpBack)),nullptr,nullptr);}   // HelpBack fills the rest of the strip so a scrolled page is cut off there
     CreateWindowExW(0,L"OpenStrandScroll",L"",WS_CHILD|WS_CLIPSIBLINGS,0,0,0,0,window,reinterpret_cast<HMENU>(INT_PTR(ScrollBar)),nullptr,nullptr);
-    label(0,252,L"Your name");control(0,Name,L"EDIT",player.c_str(),ES_AUTOHSCROLL);SendMessageW(child(Name),EM_SETLIMITTEXT,32,0);    control(0,Host,L"BUTTON",L"Host a game",WS_GROUP);control(0,Join,L"BUTTON",L"Join a friend");control(0,PubChoice,L"BUTTON",L"Play online");control(0,Solo,L"BUTTON",L"Play solo");control(0,Normal,L"BUTTON",L"The normal game");
+    control(0,FirstTime,L"BUTTON",L"First time here? How to play with friends, step by step");label(0,252,L"Your name");control(0,Name,L"EDIT",player.c_str(),ES_AUTOHSCROLL);SendMessageW(child(Name),EM_SETLIMITTEXT,32,0);    control(0,Host,L"BUTTON",L"Host a game",WS_GROUP);control(0,Join,L"BUTTON",L"Join a friend");control(0,PubChoice,L"BUTTON",L"Play online");control(0,Solo,L"BUTTON",L"Play solo");control(0,Normal,L"BUTTON",L"The normal game");
     label(0,NormalWhat,L"The game as it is: your own saves and the game's own online service. Nothing of co-op is in it. OpenStrand adds only what you turn on here. These are the same switches as in Settings, Group settings, I have played this before.");
     label(0,NormalNote,L"A start from Steam, Epic or the Xbox app itself has none of them.");
     control(0,NormalBtCamera,L"BUTTON",L"No camera swing at BTs",BS_AUTOCHECKBOX);control(0,NormalTips,L"BUTTON",L"No tip cards",BS_AUTOCHECKBOX);control(0,NormalResults,L"BUTTON",L"Pages after a delivery go by themselves",BS_AUTOCHECKBOX);control(0,NormalLoading,L"BUTTON",L"Loading screens close by themselves",BS_AUTOCHECKBOX);control(0,NormalKnown,L"BUTTON",L"Skip scenes the game repeats",BS_AUTOCHECKBOX);control(0,NormalAll,L"BUTTON",L"Skip every cutscene",BS_AUTOCHECKBOX);control(0,NormalFew,L"BUTTON",L"Fewer labels on loaded cargo",BS_AUTOCHECKBOX);control(0,NormalNone,L"BUTTON",L"No labels on loaded cargo",BS_AUTOCHECKBOX);
@@ -3497,7 +3562,7 @@ void buildControls(){
         for(auto& o:launcher::keyOptions()){SendMessageW(child(id),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(wtext(o.label).c_str()));if(o.vk==keyVk)sel=at;++at;}
         SendMessageW(child(id),CB_SETCURSEL,sel,0);}
     label(PageGroup,267,L"The line under a setting says what your present choice means. \"Everyone\" means it only works between players who both have it on.");
-    control(PageAbout,WhatsNew,L"BUTTON",L"What is new");control(PageAbout,Guide,L"BUTTON",L"Quick guide (F1)");control(PageAbout,Home,L"BUTTON",L"Project and issue tracker");control(PageAbout,Diagnose,L"BUTTON",L"Send diagnostics");control(PageAbout,Remove,L"BUTTON",L"Remove OpenStrand from the game");
+    control(PageAbout,WhatsNew,L"BUTTON",L"What is new");control(PageAbout,Guide,L"BUTTON",L"How to play with friends (F1)");control(PageAbout,Discord,L"BUTTON",L"Ask on Discord");control(PageAbout,Home,L"BUTTON",L"Project and issue tracker");control(PageAbout,Diagnose,L"BUTTON",L"Send diagnostics");control(PageAbout,Remove,L"BUTTON",L"Remove OpenStrand from the game");
     label(PageAbout,UpdateNote,L"");control(PageAbout,UpdateCheck,L"BUTTON",L"Check for updates");control(PageAbout,UpdateInstall,L"BUTTON",L"Download and install");control(PageAbout,UpdateSkip,L"BUTTON",L"Skip this version");
     control(PageAbout,UpdateAuto,L"BUTTON",L"Check for updates once a day",BS_AUTOCHECKBOX);SendMessageW(child(UpdateAuto),BM_SETCHECK,updateSettings.check?BST_CHECKED:BST_UNCHECKED,0);
     control(PageAbout,UpdatePre,L"BUTTON",L"Also offer pre-releases (release candidates)",BS_AUTOCHECKBOX);SendMessageW(child(UpdatePre),BM_SETCHECK,updateSettings.prereleases?BST_CHECKED:BST_UNCHECKED,0);
@@ -3565,7 +3630,7 @@ void faceNodes(HWND parent,const std::vector<HWND>& all,float left,float top,fac
         if(k==L"ListBox"||k==L"ComboBox"||k==L"Edit")n.at={n.at.x-2,n.at.y-2,n.at.w+4,n.at.h+4};   // the border the controls draw around themselves
         out.nodes.push_back(std::move(n));}
 }
-constexpr int FaceGame=2100,FaceDetails=2101,FaceNews=2102,FaceNewsSeen=2103,FaceDay=2104,FaceStartSeen=2105;bool faceDetails=false;
+constexpr int FaceGame=2100,FaceDetails=2101,FaceNews=2102,FaceNewsSeen=2103,FaceDay=2104,FaceStartSeen=2105,FaceGuideSeen=2106;bool faceDetails=false;
 void showGame(){   // brings the game's window to the front
     EnumWindows([](HWND h,LPARAM)->BOOL{
         if(!IsWindowVisible(h)||GetWindow(h,GW_OWNER))return TRUE;DWORD pid=0;GetWindowThreadProcessId(h,&pid);const HANDLE p=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);if(!p)return TRUE;
@@ -3591,7 +3656,8 @@ face::Scene faceScene(){
         if(const auto told=startWatch.says();!told.empty()){h.news=told;h.answersTo={{FaceStartSeen,"Dismiss"}};}
         else if(crashCard.show){h.news=crashCard.text;h.answersTo={{CrashSend,"Send diagnostics"},{CrashDismiss,"Dismiss"}};}
         else if(newsDue){h.good=true;h.news="OpenStrand "+std::string(COOP_VERSION)+" is here.";h.answersTo={{FaceNews,"What is new"},{FaceNewsSeen,"Dismiss"}};}
-        const bool played=ownSave().has_value();auto mode=[&](int id,int c,const char* name,const char* words,uint16_t icon){h.modes.push_back({id,name,words,(played||c==4)&&choice==c?"Last time":"",icon});};
+        const bool played=ownSave().has_value();
+        if(h.news.empty()&&!played&&!saved.guideSeen){h.good=true;h.news="First time here? How to play with friends, step by step";h.answersTo={{FirstTime,"Show the steps"},{FaceGuideSeen,"Dismiss"}};}auto mode=[&](int id,int c,const char* name,const char* words,uint16_t icon){h.modes.push_back({id,name,words,(played||c==4)&&choice==c?"Last time":"",icon});};
         mode(PubChoice,3,"Play online","Matches, deliveries and fights with everyone on the main server. No invite needed.",0xE774);mode(Host,0,"Host a game","Play your story with friends. You get an invite to send.",0xE716);
         mode(Join,1,"Join a friend","Paste the invite your friend sent you.",0xE8FA);mode(Solo,2,"Play solo","Your co-op story on your own. Press F6 in the game to build jobs.",0xE77B);
         mode(Normal,4,"The normal game","Your own saves, online as usual, plus the comfort switches you like.",0xE7FC);
@@ -3614,7 +3680,7 @@ void faceDid(const face::Act& a){
             if(a.what==W::Part){for(auto& [id,page]:SubPages)if(id==a.id)switchTab(page);return;}
             if(a.what==W::Tongue){chooseLanguage();return;}
             if(a.what==W::Update){startUpdateDownload(false);return;}
-            if(a.id==FaceGame){showGame();return;}if(a.id==FaceDetails){faceDetails=true;return;}if(a.id==FaceNews){whatIsNew();return;}if(a.id==FaceNewsSeen){newsRead();return;}if(a.id==FaceStartSeen){startWatch.stop();return;}
+            if(a.id==FaceGame){showGame();return;}if(a.id==FaceDetails){faceDetails=true;return;}if(a.id==FaceNews){whatIsNew();return;}if(a.id==FaceNewsSeen){newsRead();return;}if(a.id==FaceGuideSeen){saved.guideSeen=true;saveSettings();return;}if(a.id==FaceStartSeen){startWatch.stop();return;}
             if(a.id==FaceDay&&!mainNow.day.id.empty()){openJobId=mainNow.day.id;openJobName=mainNow.day.name;goStep(3);render();return;}}
         const HWND c=faceControl(a.id);if(!c||!IsWindowEnabled(c))return;
         const auto k=ui::className(c);auto tell=[&](UINT code){SendMessageW(parent,WM_COMMAND,MAKEWPARAM(a.id,code),reinterpret_cast<LPARAM>(c));};
@@ -3682,7 +3748,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         saved.onlineSave=utf8(read(L"online_save",L""));if(saved.onlineSave!="ready"&&saved.onlineSave!="own")saved.onlineSave.clear();
         saved.playAs=utf8(read(L"play_as",L""));if(!saved.playAs.empty())saved.playAs=on::Ways[on::wayOf(saved.playAs)].key;
         saved.newsSeen=utf8(read(L"news_seen",L""));{const bool before=!strand::iniGet(readIni(),"launcher","name").empty();newsDue=launcher::whatsnew::due(saved.newsSeen,COOP_VERSION,before);if(!newsDue)saved.newsSeen=COOP_VERSION;}   // kept with the next save
-        saved.normalTold=GetPrivateProfileIntW(L"launcher",L"normal_told",0,settingsFile.c_str())!=0;
+        saved.normalTold=GetPrivateProfileIntW(L"launcher",L"normal_told",0,settingsFile.c_str())!=0;saved.guideSeen=GetPrivateProfileIntW(L"launcher",L"guide_seen",0,settingsFile.c_str())!=0;
         saved.gameService=GetPrivateProfileIntW(L"launcher",L"game_service",0,settingsFile.c_str())!=0;saved.serviceTold=GetPrivateProfileIntW(L"launcher",L"service_told",0,settingsFile.c_str())!=0;
         port=GetPrivateProfileIntW(L"launcher",L"port",49000,settingsFile.c_str());if(port<launcher::MinHostPort||port>launcher::MaxHostPort)port=49000;
         hostSet=pf::hostSettings(readIni());

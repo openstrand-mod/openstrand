@@ -2,6 +2,7 @@
 
 How to use the OpenStrand launcher (`openstrand.exe`) to join or host a
 group server, manage your structures and settings, run route challenges and jobs, and send bug reports. For players and testers.
+New here? [Your first time](first-time.md) is the short way, step by step.
 For saves and test saves, see [test-saves.md](test-saves.md). For proximity voice chat, see [voice.md](voice.md).
 
 - [First launch and keyboard controls](#first-launch-and-keyboard-controls)
@@ -25,7 +26,7 @@ For saves and test saves, see [test-saves.md](test-saves.md). For proximity voic
 ## First launch and keyboard controls
 
 1. Start **OpenStrand** from the desktop shortcut or `openstrand.exe`.
-2. **Play** asks what you want to do: **Host a game**, **Join a friend**, **Play online** or **Play solo**. Set your player name there
+2. **Play** asks what you want to do: **Host a game**, **Join a friend**, **Play online**, **Play solo** or **The normal game**. Set your player name there
    first (up to 32 letters of any language; about 10 in Chinese, Japanese or Korean, 16 in Russian; no quotation mark or backslash). Use a nickname; it appears over your character.
 3. In **Settings**, confirm the copy of DEATH STRANDING DIRECTOR'S CUT you play is selected (Steam, Epic Games Store or Xbox app). The game and co-op data
    folders may have any name, including letters outside English (a Windows user name like `José` or `Müller`, a
@@ -34,7 +35,7 @@ For saves and test saves, see [test-saves.md](test-saves.md). For proximity voic
 Each choice opens a step with only what it needs; **Back** returns to the first screen. There are four tabs: **Play**, **Saves**, **Settings**
 (**Game and launcher**, **Group settings**) and **More** (**About and help**, **Challenges**, **Jobs**).
 
-Keyboard shortcuts in the launcher: **Enter** confirms the focused button, **Esc** returns to the first screen, and **F1** opens the quick guide.
+Keyboard shortcuts in the launcher: **Enter** confirms the focused button, **Esc** returns to the first screen, and **F1** shows how to play with friends, step by step.
 
 ## Using a controller
 
@@ -67,14 +68,18 @@ no lobby or Ready step.
 1. In **Play**, choose **Join a friend**.
 2. Paste the `DSG-...` group invite (a code, a web join link or an `openstrand://` link; a copied invite is
    offered from the clipboard) and choose **Join**.
-3. Review the server's rules and your existing items there, then set your two choices for this server:
-   - **Share what I build here:** **Yes** (shared under the server's rules), **No** (kept as your personal archive on
-     that server) or **Ask me** (waits until you offer it).
-   - **Let this server take my older strand:** **Yes** (uploads structures already in your save one by one while you
-     play) or **No** (only new builds while connected go to this server).
-4. Choose **Join with these choices**. The launcher remembers your choices per server.
-5. When the server keeps the host's story save, the launcher may offer it before the game starts, as the next section
-   describes. Then it starts the game through Steam.
+3. **Your friend's game is ready** says whose story you play and what happens to your saves. **Join** again starts the game.
+
+**All the rules, and what I share...** in that window shows the server's rules and your items there, with two choices for this server. You also see them
+first on a public server and on one that anyone may join:
+
+- **Share what I build here:** **Yes** (shared under the server's rules), **No** (kept as your personal archive on
+  that server) or **Ask me** (waits until you offer it).
+- **Let this server take my older strand:** **Yes** (uploads structures already in your save one by one while you
+  play) or **No** (only new builds while connected go to this server).
+
+**Join with these choices** starts the game. The launcher remembers your choices per server. When the server keeps the host's story save, the launcher may
+offer it before the game starts, as the next section describes.
 
 On servers with player keys (the Public preset), your launcher signs in with `player.key` in
 `%LOCALAPPDATA%\OpenStrand\`. Keep `player.key` private and back it up separately if you play on public servers
@@ -191,10 +196,7 @@ Structures brought in across an OpenStrand link from another server are not list
 
 ## Hosting a group server
 
-1. In **Settings**, tick **Show every setting** and choose **Rules of a new group world**: **Friends** (everything shared), **Solo archive** (one
-   player) or **Public** (members' builds only, owner review, 200-object limit per player, withdrawn objects stay as
-   remnants, player keys).
-2. In **Play**, choose **Host a game** and answer one question:
+1. In **Play**, choose **Host a game** and answer one question:
    - **Shared story** (the default in a new launcher): everyone plays the same story. Your newest save is kept on the server, and a friend who joins
      starts from it the first time and then continues their own.
    - **Each our own story:** everyone plays their own story with their own saves.
@@ -202,11 +204,17 @@ Structures brought in across an OpenStrand link from another server are not list
    **More to play** below adds quests, world events, homes and a place to meet to either of them, for everyone who joins
    ([The world that is ready](../hosting/ready-world.md)).
 
-   Copy the `DSG-...` group invite shown there for your players. Delete the `group_secret` line in `launcher.ini` if you
-   want to generate a new invite key.
-3. Choose **Start the shared story** or **Start the game**. The launcher starts `openstrand-server.exe` on port 49100 (by default, TCP and UDP)
+   **Friends can join through Steam** is on by default: friends in other homes who have the Steam version need nothing but the invite. For anyone else read
+   [Playing with friends who are not in your home](friends-elsewhere.md).
+2. **Copy invite** copies the `DSG-...` group invite. Send it to your friends.
+3. Choose **Start the shared story** or **Start the game**. When you have played the game before and have no co-op save yet, **Where does your story
+   start?** asks whether to go on with a copy of your ordinary save (**Bring my own progress**) or to begin a new story. The launcher starts `openstrand-server.exe` on port 49100 (by default, TCP and UDP)
    and launches your game. Allow `openstrand-server.exe` through Windows Firewall when Windows prompts. The server stops
    automatically 6 hours after the last player leaves.
+
+The rules of a new world are the ones for friends (everything shared). To choose others first, tick **Show every setting** in **Settings** and open **Rules
+of a new group world**: **Friends**, **Solo archive** (one player) or **Public** (members' builds only, owner review, 200-object limit per player,
+withdrawn objects stay as remnants, player keys). To get a new invite key, delete the `group_secret` line in `launcher.ini`.
 
 With **Shared story**, the launcher sends your newest save to the server when the game starts, at most every two minutes
 while you play and after the game exits, using your owner key. **Play** says in a line whether the server has your
@@ -429,15 +437,15 @@ When started from an extracted release zip (`coop-mod.json`, `avrt.dll` and `red
 and `%LOCALAPPDATA%\OpenStrand\`. It never replaces another mod's `avrt.dll`, or one changed since it was
 installed.
 
-The launcher also checks once a day for a newer release and asks before downloading it (**About** → **Check for
+The launcher also checks once a day for a newer release and asks before downloading it (**More**, **About and help** → **Check for
 updates**; the daily check can be switched off there): [Update and repair](install.md#update-and-repair).
 
-To remove OpenStrand from the game folder while keeping your co-op saves and settings, open **About** and choose
-**Remove OpenStrand from the game**, or run `OpenStrand-Setup.exe` and choose **Uninstall**.
+To remove OpenStrand from the game folder while keeping your co-op saves and settings, open **More**, **About and help** and choose
+**Remove OpenStrand from the game**, or run `OpenStrand-Setup.exe` and choose **Remove OpenStrand**.
 
 ## Bug reports and other programs
 
-- **Send diagnostics:** press **F2** in the game when an issue occurs, then open **About** → **Send diagnostics** (or
+- **Send diagnostics:** press **F2** in the game when an issue occurs, then open **More**, **About and help** → **Send diagnostics** (or
   run `openstrand.exe --diagnostics-zip`). This saves a redacted diagnostics zip on your Desktop and highlights
   it in Explorer. Nothing is uploaded automatically; inspect it before sharing. After a game crash, **Play** shows the
   same button in a notice with **Dismiss**; the zip includes the game's crash report (`error.txt`).

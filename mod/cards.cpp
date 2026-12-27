@@ -32,7 +32,7 @@ overlay::Greeting title(const TitleFacts& f){
         row("Wait here","When "+host+" chooses Continue, your game loads too. Continue does nothing until then.","itm_continue");}
     else{
         g.title="You joined "+(f.hostName.empty()?std::string("a friend"):f.hostName);
-        row("Continue",f.hostSeen?"Go in now. "+(f.hostName.empty()?std::string("The host"):f.hostName)+" is not on this screen any more.":std::string("Go in now. You meet the others in the world."),"itm_continue");}
+        row("Continue",f.hostSeen?(f.hostName.empty()?std::string("The host"):f.hostName)+" has gone in already. Go in now, you meet in the world.":std::string("Go in now. You meet the others in the world."),"itm_continue");}
     std::string keys;const auto say=[&](const std::string& key,const char* before,const char* what){if(!key.empty())keys+=(keys.empty()?"":", ")+(before+key)+what;};
     say(f.playKey,""," to find something to play");say(f.buildKey,""," to build your own jobs");say(f.groupKey,"hold "," for your group");say(f.statusKey,""," for what works");
     if(!keys.empty())g.tip="In the game: "+keys+".";
