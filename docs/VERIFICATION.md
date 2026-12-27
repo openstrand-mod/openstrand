@@ -1756,7 +1756,14 @@ held the copies from deploy to shutdown, with the deployed build's hash checked 
 > the pause menu, in the cargo menu (her figure with the load, 248 ms after opening) and at the delivery terminal. Each showed one pair of boots; the
 > memory of both copies read the porter's own boots hidden. Loads lay under the cover and straps on both. Higgs was there, with backpack and cases, in the
 > first picture after the pause menu and the cargo menu closed. After a terminal his backpack was missing for about 8 s (the wait after a game event,
-> now 1.2 s for a terminal). Not seen yet: the terminal's own cargo pages, a delivery, the private room, and the Xbox app's build. Result: partly passed.
+> now 1.2 s for a terminal).
+>
+> **Later the same day, two more rounds in the same place with that change.** Ten characters were put on the friend one after another and looked at from the
+> host's copy (Cliff, Heartman, Die-Hardman, Lockne, Amelie, Fragile's suit, the porter, the medic, Sam as a MULE, Higgs), with Deadman and Mama played: each was
+> itself, with one pair of shoes (Amelie barefoot, as in the game), backpack, cases, pod and cuff in place. The terminal's Private Locker page showed Fragile with
+> her load. After a terminal the friend stood there with backpack and cases in the second picture (about 1.3 s; before about 8 s). Seen and left: a small yellow
+> piece of the pack shows through Deadman's coat. Not seen yet: a delivery, the private room, the terminal's other cargo pages, and the Xbox app's build.
+> Result: partly passed.
 
 > **2026-12-16, live, two copies on one PC, Episode 3 save (Lake Knot terminal), group play.** Both games had `my_character`
 > fragile; the first had the self view on (the default), the second off. The first game's log: `SELFVIEW mesh controller
