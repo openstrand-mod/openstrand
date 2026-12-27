@@ -15,6 +15,10 @@ int main(){
     {Mem m;m.put<uint8_t>(0x1000+OptionCameraOnce,0);m.put<uint16_t>(0x90000+PlayerSeen,0);Camera c;CHECK(c.tick(m.read,m.write,0x1000,0x90000)&&m.at(0x1000+36)==1&&m.at(0x90000+PlayerSeen)==1&&m.at(0x90000+PlayerSeen+1)==1);
      CHECK(!c.tick(m.read,m.write,0x1000,0x90000));m.put<uint16_t>(0x90000+PlayerSeen,0);CHECK(c.tick(m.read,m.write,0x1000,0x90000));CHECK(!c.tick(m.read,m.write,0,0));c.restore(m.write);CHECK(m.at(0x1000+36)==0&&!c.on());}
     {Mem m;m.put<uint8_t>(0x1000+OptionCameraOnce,1);Camera c;c.tick(m.read,m.write,0x1000,0);c.restore(m.write);CHECK(m.at(0x1000+36)==1);}   // he had it on himself
+    // The tips: at never, whatever he had; a load brings the save's own back and it is set again; off again, the option is as he had it; never or none is his own.
+    for(uint8_t had:{0,1,3}){Mem m;m.put<uint8_t>(0x1000+OptionTips,had);Tips t;CHECK(t.tick(m.read,m.write,0x1000)&&m.at(0x1000+58)==2&&!t.tick(m.read,m.write,0x1000)&&!t.tick(m.read,m.write,0));
+     m.put<uint8_t>(0x1000+OptionTips,had);CHECK(t.tick(m.read,m.write,0x1000)&&m.at(0x1000+58)==2);t.restore(m.write);CHECK(m.at(0x1000+58)==had);}
+    for(uint8_t had:{2,4}){Mem m;m.put<uint8_t>(0x1000+OptionTips,had);Tips t;CHECK(!t.tick(m.read,m.write,0x1000));t.restore(m.write);CHECK(m.at(0x1000+58)==had);}
     // The results: held at every step, the last page confirmed once, the question whether to run again left alone, anything else never touched.
     const uint64_t image=0x140000000;auto code=[&](uint64_t r){return image+r;};
     auto make=[&](Mem& m,uint8_t part,uint8_t parts,int count,int now){const uint64_t o=0x5000,p=0x6000,q=0x6800,f=0x7000;

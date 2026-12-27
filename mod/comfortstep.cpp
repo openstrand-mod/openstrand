@@ -6,11 +6,16 @@
 #include "settingsmatch.h"
 #include "vehicleload.h"
 namespace mod::comfort {
+uint64_t Step::options() const {
+    const uint64_t profile=pointer(s_.base+settingsmatch::ProfileGlobalRva);return profile?pointer(profile+settingsmatch::ProfileBlock+settingsmatch::ProfileBytes):0;}
+void Step::tips(uint64_t now) {
+    if(now<tipsAt_+1000)return;
+    tipsAt_=now;if(tips_.tick([this](uint64_t a,void* p,size_t n){return s_.read(a,p,n);},write_,options()))note_("FLOW the cards with tips: the game's own option at never\n");
+}
 void Step::camera(bool player,uint64_t now) {
     if(now<cameraAt_+1000)return;
     cameraAt_=now;const auto read=[this](uint64_t a,void* p,size_t n){return s_.read(a,p,n);};
-    const uint64_t profile=pointer(s_.base+settingsmatch::ProfileGlobalRva),options=profile?pointer(profile+settingsmatch::ProfileBlock+settingsmatch::ProfileBytes):0;
-    if(camera_.tick(read,write_,options,player?pointer(s_.base+game::DSPlayerSystem::Slot):0))note_("FLOW the camera at BTs: the game's own option on\n");
+    if(camera_.tick(read,write_,options(),player?pointer(s_.base+game::DSPlayerSystem::Slot):0))note_("FLOW the camera at BTs: the game's own option on\n");
 }
 void Step::results() {
     const uint64_t hub=pointer(s_.base+game::UIHub::Slot);if(!hub)return;

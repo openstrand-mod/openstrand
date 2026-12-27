@@ -36,6 +36,7 @@ struct Comfort {
         if(cutOk)cut.feed(cutstate::read(*sampler,me.entity),double(now));
         if(set.results)step->results();
         if(set.btCamera)step->camera(me.entity!=0,now);
+        if(set.tips)step->tips(now);
         if(set.loadingWait)step->loading(now);
         step->scenes(set.scenes,cut.now(),false,nullptr,now);
         if(set.labels!=cargolabels::Show::All&&world)label(now);

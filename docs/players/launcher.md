@@ -349,6 +349,7 @@ already uses is named under the key lists.
 | Switch | What it does |
 |---|---|
 | **No camera swing at BTs** | When BTs are near, the picture stays where you look |
+| **No tip cards** | The big cards with tips on the right of the picture stay away, all but a few the game always shows. You find every tip in the cuff links |
 | **Pages after a delivery go by themselves** | The score, the likes and the grade run through without a key. You still get all of it |
 | **Loading screens close by themselves** | A loading screen that is done does not wait for Resume Game |
 | **Skip scenes the game repeats** | Scenes you see again and again are skipped, new ones play |

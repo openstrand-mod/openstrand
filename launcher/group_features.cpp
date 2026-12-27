@@ -41,7 +41,7 @@ const std::vector<Extra>& extras() {
         {"group_signals",&GroupChoices::groupSignals,true},{"group_shout",&GroupChoices::groupShout,true},{"group_rescue",&GroupChoices::groupRescue,true},
         {"lost_cargo_notices",&GroupChoices::lostCargoNotices,true},{"group_materials",&GroupChoices::groupMaterials,true},{"group_signs",&GroupChoices::groupSigns,true},{"story_panel",&GroupChoices::storyPanel,true},
         {"case_markers",&GroupChoices::caseMarkers,true},{"status_screen",&GroupChoices::statusScreen,true},{"overlay",&GroupChoices::overlay,true},{"keep_own_look",&GroupChoices::keepOwnLook,true},{"people_on_way",&GroupChoices::peopleOnWay,true},
-        {"skip_bt_camera",&GroupChoices::skipBtCamera,false},{"skip_results",&GroupChoices::skipResults,false},{"skip_loading_wait",&GroupChoices::skipLoadingWait,false},{"skip_known_scenes",&GroupChoices::skipKnownScenes,false},{"skip_all_scenes",&GroupChoices::skipAllScenes,false},
+        {"skip_bt_camera",&GroupChoices::skipBtCamera,false},{"hide_tips",&GroupChoices::hideTips,false},{"skip_results",&GroupChoices::skipResults,false},{"skip_loading_wait",&GroupChoices::skipLoadingWait,false},{"skip_known_scenes",&GroupChoices::skipKnownScenes,false},{"skip_all_scenes",&GroupChoices::skipAllScenes,false},
         {"few_cargo_labels",&GroupChoices::fewCargoLabels,false},{"no_cargo_labels",&GroupChoices::noCargoLabels,false}};
     return v;
 }
@@ -257,14 +257,15 @@ std::string ownLookConfig(const Session& s) {
 #endif
     return out;
 }
-bool veteran(const std::string& key) {return key=="skip_bt_camera"||key=="skip_results"||key=="skip_loading_wait"||key=="skip_known_scenes"||key=="skip_all_scenes"||key=="few_cargo_labels"||key=="no_cargo_labels";}
+bool veteran(const std::string& key) {return key=="skip_bt_camera"||key=="hide_tips"||key=="skip_results"||key=="skip_loading_wait"||key=="skip_known_scenes"||key=="skip_all_scenes"||key=="few_cargo_labels"||key=="no_cargo_labels";}
 mod::comfort::Settings comfortOf(const GroupChoices& c) {
-    mod::comfort::Settings s;s.btCamera=c.skipBtCamera;s.results=c.skipResults;s.loadingWait=c.skipLoadingWait;
+    mod::comfort::Settings s;s.btCamera=c.skipBtCamera;s.tips=c.hideTips;s.results=c.skipResults;s.loadingWait=c.skipLoadingWait;
     s.scenes=c.skipAllScenes?mod::flow::Scenes::All:c.skipKnownScenes?mod::flow::Scenes::Repeated:mod::flow::Scenes::Off;
     s.labels=c.noCargoLabels?mod::cargolabels::Show::None:c.fewCargoLabels?mod::cargolabels::Show::Few:mod::cargolabels::Show::All;return s;}
 std::string veteranConfig(const Session& s) {
     std::string out;const auto& c=s.choices;
     if(c.skipBtCamera)out+=",\"skip_bt_camera\":true";
+    if(c.hideTips)out+=",\"hide_tips\":true";
     if(c.skipResults)out+=",\"skip_results\":true";
     if(c.skipLoadingWait)out+=",\"skip_loading_wait\":true";
     if(c.skipAllScenes||c.skipKnownScenes)out+=std::string(",\"skip_scenes\":\"")+(c.skipAllScenes?"all":"repeated")+"\"";

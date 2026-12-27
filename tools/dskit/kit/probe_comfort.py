@@ -15,7 +15,7 @@ from probekit import Probe
 import probe_labels, probe_veteran
 
 DATA = Path(LAB) / 's0/redirect-data'
-ON = dict(skip_bt_camera=True, skip_results=True, skip_loading_wait=True, skip_scenes='all', cargo_labels='none')
+ON = dict(skip_bt_camera=True, hide_tips=True, skip_results=True, skip_loading_wait=True, skip_scenes='all', cargo_labels='none')
 
 
 def said(p):

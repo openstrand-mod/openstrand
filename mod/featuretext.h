@@ -74,6 +74,7 @@ inline constexpr Text Table[]={
     {"people_on_way","People on the way","Porters and preppers walk the roads of a server, on paths that players walked.","Group settings"},
     {"keep_own_look","Keep my own look in the host's save","Your own glasses, cap, suit colour and worn hats are put back after the host's save loads, and a change at a locker is remembered.","Group settings"},
     {"skip_bt_camera","No camera swing at BTs","When BTs are near, the picture stays where you look; the scanner still points at them.","Group settings"},
+    {"hide_tips","No tip cards","The big cards with tips on the right of the picture stay away, all but a few the game always shows.","Group settings"},
     {"skip_results","Pages after a delivery go by themselves","The score, the likes and the grade after a delivery run through without a key.","Group settings"},
     {"skip_loading_wait","Loading screens close by themselves","A loading screen that is done goes away without a key.","Group settings"},
     {"skip_known_scenes","Skip scenes the game repeats","Scenes the game shows again and again, as handing in an order, the private room and the lift, are skipped by themselves; new ones play.","Group settings"},

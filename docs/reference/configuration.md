@@ -303,6 +303,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `overlay` | bool | true | Drawing over the game's picture: the card on the title screen, the scoreboard of a points match and the Strandbox's building screens. `false`: the game's own captions only | [doc](features/overlay.md) |
 | `status_screen` | bool | true | The mod status screen: what runs, what is not working and why; a short notice when a feature stops working | [doc](features/status-screen.md) |
 | `skip_bt_camera` | bool | false | The camera does not swing round to the scanner when BTs come near (the game's own option for it) | [doc](features/veteran.md) |
+| `hide_tips` | bool | false | The cards with tips stay away (the game's own option for them, Tips Display, at never) | [doc](features/veteran.md) |
 | `skip_results` | bool | false | The pages after a delivery run through by themselves | [doc](features/veteran.md) |
 | `skip_loading_wait` | bool | false | A loading screen that is done closes by itself | [doc](features/veteran.md) |
 | `skip_scenes` | string | off | Cutscenes skipped by themselves: `off`, `repeated` (those the game shows again and again) or `all` that can be skipped | [doc](features/veteran.md) |

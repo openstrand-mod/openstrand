@@ -34,7 +34,7 @@ struct GroupChoices {
         groupWear=true,
          groupZiplines=true,groupBoard=true,groupPullFree=true,groupScan=false,groupRoster=true,groupCarry=true,
          groupSignals=true,groupShout=true,groupRescue=true,lostCargoNotices=true,groupMaterials=true,groupSigns=true,storyPanel=true,
-         skipBtCamera=false,skipResults=false,skipLoadingWait=false,skipKnownScenes=false,skipAllScenes=false,fewCargoLabels=false,noCargoLabels=false,   // "I have played this before" (the mod's skip_bt_camera, skip_results, skip_loading_wait, skip_scenes, cargo_labels): the player's own, in every mode and alone, no style touches them
+         skipBtCamera=false,hideTips=false,skipResults=false,skipLoadingWait=false,skipKnownScenes=false,skipAllScenes=false,fewCargoLabels=false,noCargoLabels=false,   // "I have played this before" (the mod's skip_bt_camera, hide_tips, skip_results, skip_loading_wait, skip_scenes, cargo_labels): the player's own, in every mode and alone, no style touches them
          keepOwnLook=true,    // keep_own_look: the player's own look is put back after a start from another player's save; on in every mode, written only when turned off
          statusScreen=true,   // status_screen: the mod status screen (F5), on in every mode; written only when turned off (the mod defaults to on)
          peopleOnWay=true,    // people_on_way: people walk the roads of a server, on the ways players went on foot, the own among them; written only when turned off

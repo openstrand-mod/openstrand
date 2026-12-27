@@ -130,6 +130,7 @@ const std::vector<Setting>& settings() {
             {"people_on_way","People on the way","On a server with people on its roads you meet porters and preppers, on paths that players walked. The way you go on foot becomes one too: its points are sent, without your name.","You meet none of them, and nothing of where you walk is sent."},
             {"keep_own_look","Keep my own look in the host's save","Your own glasses, cap, suit colour and worn hats are put back once the host's save has loaded, and a change at a locker is remembered.","The host's save brings the host's look."},
             {"skip_bt_camera","No camera swing at BTs","When BTs are near, the picture stays where you look. The scanner still points at them.","When BTs come near, the camera swings round to the scanner on your shoulder."},
+            {"hide_tips","No tip cards","The big cards with tips on the right of the picture stay away, all but a few the game always shows. You find every tip in the cuff links.","Cards with tips come up on the right of the picture."},
             {"skip_results","Pages after a delivery go by themselves","The score, the likes and the grade run through without a key. You still get all of it.","You confirm the pages after each delivery."},
             {"skip_loading_wait","Loading screens close by themselves","A loading screen that is done goes away without a key.","A loading screen that is done waits until you press Resume Game."},
             {"skip_known_scenes","Skip scenes the game repeats","Scenes the game shows again and again (handing in an order, the private room, the lift) are skipped by themselves. New ones play.","You skip the scenes you know yourself."},
@@ -220,7 +221,7 @@ bool styleNamed(const std::string& name,Style& out) {
 }
 }
 bool shared(const std::string& key) {
-    for(auto own:{"quick_chat","spectate","gestures","group_roster","rider_pose","vehicle_push","story_dialogs","status_screen","overlay","people_on_way","keep_own_look","skip_bt_camera","skip_results","skip_loading_wait","skip_known_scenes","skip_all_scenes","few_cargo_labels","no_cargo_labels","my_character","show_characters","self_character","joiner_cargo"})if(key==own)return false;   // personal: never the host's style
+    for(auto own:{"quick_chat","spectate","gestures","group_roster","rider_pose","vehicle_push","story_dialogs","status_screen","overlay","people_on_way","keep_own_look","skip_bt_camera","hide_tips","skip_results","skip_loading_wait","skip_known_scenes","skip_all_scenes","few_cargo_labels","no_cargo_labels","my_character","show_characters","self_character","joiner_cargo"})if(key==own)return false;   // personal: never the host's style
     return setting(key)!=nullptr;
 }
 std::string rule(const Set& s) {

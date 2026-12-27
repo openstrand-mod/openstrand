@@ -1,7 +1,8 @@
 #pragma once
-// "I have seen this before" (docs/reference/features/veteran.md): what the game shows a player again and again, gone through by itself. Three
+// "I have seen this before" (docs/reference/features/veteran.md): what the game shows a player again and again, gone through by itself. Four
 // parts, each its own setting, all off by default, each this player's own (nothing is sent, nobody else is affected):
 //  - the camera that swings round to the scanner when BTs are near: the game's own option for it (OdradekDemoSkip) and the marks that it was seen;
+//  - the cards with tips on the right of the picture: the game's own option for them (ShowTutorialTelop), at never;
 //  - the pages after a delivery: the game's own auto-skip, which it switches off again at every delivery, held on, and its last page confirmed;
 //  - cutscenes: the game's own skip, asked by itself, for the scenes it repeats (its own list of them) or for all that can be skipped.
 // Every step still runs, so what a delivery or a scene gives is given. Pure: the reads and writes are the caller's.
@@ -29,6 +30,15 @@ public:
     bool tick(const Read&,const Write&,uint64_t options,uint64_t player);
     void restore(const Write&);                                              // the option as he had it
     bool on() const {return was_.has_value();}
+private:
+    uint64_t at_=0;std::optional<uint8_t> was_;
+};
+// The cards with tips: the option (Tips Display in its Game options) is 0 always, 1 each once, 2 never; the reader 0x3056a07 shows none at 4 either.
+constexpr uint64_t OptionTips=58;constexpr uint8_t TipsNever=2,TipsNone=4;    // EDSPlayerProfileValueType::ShowTutorialTelop
+class Tips {
+public:
+    bool tick(const Read&,const Write&,uint64_t options);                    // true: written now
+    void restore(const Write&);                                              // the option as he had it
 private:
     uint64_t at_=0;std::optional<uint8_t> was_;
 };

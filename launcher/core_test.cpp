@@ -707,11 +707,11 @@ int main(int argc,char** argv) {
         launcher::GroupChoices c;require_exit_msg(!launcher::comfortOf(c).any(),"nothing chosen, nothing on");
         c.skipKnownScenes=c.skipBtCamera=c.fewCargoLabels=true;auto on=mod::comfort::parse(mod::comfort::text(launcher::comfortOf(c)));
         require_exit_msg(on.btCamera&&!on.results&&!on.loadingWait&&on.scenes==mod::flow::Scenes::Repeated&&on.labels==mod::cargolabels::Show::Few,"the same switches as under Group settings");
-        c.skipAllScenes=c.noCargoLabels=c.skipResults=c.skipLoadingWait=true;on=mod::comfort::parse(mod::comfort::text(launcher::comfortOf(c)));
-        require_exit_msg(on.results&&on.loadingWait&&on.scenes==mod::flow::Scenes::All&&on.labels==mod::cargolabels::Show::None,"the wider of two wins");
+        c.skipAllScenes=c.noCargoLabels=c.skipResults=c.hideTips=c.skipLoadingWait=true;on=mod::comfort::parse(mod::comfort::text(launcher::comfortOf(c)));
+        require_exit_msg(on.results&&on.tips&&on.loadingWait&&on.scenes==mod::flow::Scenes::All&&on.labels==mod::cargolabels::Show::None,"the wider of two wins");
         // Whatever else is chosen, nothing of it reaches the file.
         for(auto& e:launcher::extras())c.*e.field=true;
-        c.spectate=c.storyBosses=c.fights=true;require_exit_msg(mod::comfort::text(launcher::comfortOf(c))=="{\"skip_bt_camera\":true,\"skip_results\":true,\"skip_loading_wait\":true,\"skip_scenes\":\"all\",\"cargo_labels\":\"none\"}\n","no co-op choice is in it");
+        c.spectate=c.storyBosses=c.fights=true;require_exit_msg(mod::comfort::text(launcher::comfortOf(c))=="{\"skip_bt_camera\":true,\"hide_tips\":true,\"skip_results\":true,\"skip_loading_wait\":true,\"skip_scenes\":\"all\",\"cargo_labels\":\"none\"}\n","no co-op choice is in it");
     }
     {   // A player named José with the game in D:\Spiele\Ä: the ticket carries the folders as UTF-8 and reads back the same.
         const std::string jose="C:\\Users\\Jos\xc3\xa9 M\xc3\xbcller\\AppData",game="D:\\Spiele\\\xc3\x84\\\xe6\x9d\x8e \xce\xa9\\ds.exe";
@@ -1114,7 +1114,7 @@ int main(int argc,char** argv) {
             const auto off=launcher::config(s);require_exit_msg(off.find("skip_")==std::string::npos&&off.find("cargo_labels")==std::string::npos&&mod::parseConfig(off).skipScenes=="off"&&mod::parseConfig(off).cargoLabels=="all","nothing goes by itself unless chosen");
             s.choices.skipBtCamera=s.choices.skipKnownScenes=true;auto m=mod::parseConfig(launcher::config(s));require_exit_msg(m.skipBtCamera&&!m.skipResults&&m.skipScenes=="repeated"&&m.cargoLabels=="all","the camera and the repeated scenes");
             s.choices.fewCargoLabels=true;require_exit_msg(mod::parseConfig(launcher::config(s)).cargoLabels=="few","one label of a kind");s.choices.noCargoLabels=true;require_exit_msg(mod::parseConfig(launcher::config(s)).cargoLabels=="none","none wins over fewer");
-            s.choices.skipResults=s.choices.skipLoadingWait=s.choices.skipAllScenes=true;m=mod::parseConfig(launcher::config(s));require_exit_msg(m.skipBtCamera&&m.skipResults&&m.skipLoadingWait&&m.skipScenes=="all","everything goes by itself");}
+            s.choices.skipResults=s.choices.hideTips=s.choices.skipLoadingWait=s.choices.skipAllScenes=true;m=mod::parseConfig(launcher::config(s));require_exit_msg(m.skipBtCamera&&m.hideTips&&m.skipResults&&m.skipLoadingWait&&m.skipScenes=="all","everything goes by itself");}
         {   // all of them at once, with everything they build on, parse
             launcher::Session all;all.group=Group::Host;all.server="100.70.1.2";all.playerId=77;all.noticeToken="Ab12cd34";
             for(auto& e:launcher::extras())all.choices.*e.field=true;

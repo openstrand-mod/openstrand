@@ -15,6 +15,13 @@ bool Camera::tick(const Read& r,const Write& w,uint64_t options,uint64_t player)
     if(player){const auto v=get<std::array<uint8_t,2>>(r,player+PlayerSeen);const std::array<uint8_t,2> both{1,1};if(v&&*v!=both)any|=w(player+PlayerSeen,both.data(),2);}
     return any;}
 void Camera::restore(const Write& w){if(at_&&was_)w(at_,&*was_,1);at_=0;was_.reset();}
+bool Tips::tick(const Read& r,const Write& w,uint64_t options){
+    if(!options)return false;
+    const uint64_t at=options+OptionTips;const auto v=get<uint8_t>(r,at);
+    if(!v||*v==TipsNever||*v==TipsNone)return false;
+    if(!w(at,&TipsNever,1))return false;
+    at_=at;was_=*v;return true;}
+void Tips::restore(const Write& w){if(at_&&was_)w(at_,&*was_,1);at_=0;was_.reset();}
 Page Results::tick(const Read& r,const Write& w,uint64_t o,const std::function<uint64_t(uint64_t)>& code){
     if(!is(r,o,code(ResultsVtable))){confirmed_=0;return Page::None;}
     const auto part=get<uint8_t>(r,o+ResultsPart),held=get<uint8_t>(r,o+ResultsAuto);

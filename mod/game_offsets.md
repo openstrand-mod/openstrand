@@ -16744,6 +16744,8 @@ Build 13300582 (`mod/flow.h`; live 2026-12-23, `dskit probe veteran`).
 - **The scanner's scene at BTs.** Profile value 36 (`EDSPlayerProfileValueType::OdradekDemoSkip`, a byte in the profile's table that the difficulty is read from) is the game's option: 1 once per
   save, 0 every time. `playerSystem+0x10382` and `+0x10383` (both saved) are the marks that it was seen. The scene is one demo request, and its id is at `playerSystem+0x20708`: `0x377addf`,
   `0x10275e2b`, `0x624cdd28` one after the other, 12 s; `0x7c51ba5b` is the second camera's. With the option at 1 and the marks set the request is never made.
+- **The cards with tips.** Profile value 58 (`ShowTutorialTelop`, Tips Display in the Game options): 0 always, 1 each once, 2 never. The one that shows a card (`0x30569a0`) reads it through
+  `0x2dc8ec0` at `0x3056a07`: at 2 and 4 it returns, at 3 it shows only the calls whose last argument is set, at 1 it asks whether this card was seen; a caller may ask to pass the option by.
 - **The pages after a delivery.** `hub+0x288` (hub `*(image+0x7c00128)`), vtable `0x3e90138`: `+0x22` the auto-skip, which the game clears when the page opens, between two results and when it
   closes; `+0x28` the part (1 the order, 2 the porter's grade, 3 the question whether to try again); results at `+0x48`/`+0x58`; the part's page at `+0x60` or `+0x68`, whose menu (`+0x30`,
   vtable `0x3e8ed10`) advances when its byte `+0x141` is set. The last page is the one the auto-skip leaves to the player.

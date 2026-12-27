@@ -124,13 +124,14 @@ namespace mod_runtime {
         }
         if(!scene.active&&!cutvoteTrigger.pending())cutvoteLab=false;
     }
-    // The lab's line (puppet.environment): `flow camera|results on|off`, `flow scenes off|repeated|all`, `flow watch on|off`.
+    // The lab's line (puppet.environment): `flow camera|tips|results on|off`, `flow scenes off|repeated|all`, `flow watch on|off`.
     void Runtime::flowLine(const std::string& line){
         std::istringstream in(line);std::string what,value;in>>what>>value;const bool on=value=="on";
         if(what=="loading")config.skipLoadingWait=on;else if(what=="camera"){config.skipBtCamera=on;if(!on)comfortStep().cameraOff();}
+        else if(what=="tips"){config.hideTips=on;if(!on)comfortStep().tipsOff();}
         else if(what=="results")config.skipResults=on;else if(what=="scenes"&&mod::flow::scenesOf(value))config.skipScenes=value;else if(what=="watch")flowWatch=on;
-        else{note("FLOW lab: camera|results|loading|watch on|off, scenes off|repeated|all\n");return;}
-        note(("FLOW lab: camera "+std::string(config.skipBtCamera?"on":"off")+", results "+(config.skipResults?"on":"off")+", loading "+(config.skipLoadingWait?"on":"off")+", scenes "+config.skipScenes+", watch "+(flowWatch?"on":"off")+"\n").c_str());}
+        else{note("FLOW lab: camera|tips|results|loading|watch on|off, scenes off|repeated|all\n");return;}
+        note(("FLOW lab: camera "+std::string(config.skipBtCamera?"on":"off")+", tips "+(config.hideTips?"never":"as set")+", results "+(config.skipResults?"on":"off")+", loading "+(config.skipLoadingWait?"on":"off")+", scenes "+config.skipScenes+", watch "+(flowWatch?"on":"off")+"\n").c_str());}
     // Alone the game does not look for a server to log in to (titleflow.h loginStep): from the title on, as long as this game runs.
     void Runtime::tickLogin(uint64_t now){
         if(now<loginAt+200||!sampler||!config.gameThread||!dispatchVerified)return;
@@ -151,7 +152,7 @@ namespace mod_runtime {
         return *comfortStep_;}
     // What he has seen before, gone through by itself (flow.h). His own game only.
     void Runtime::tickFlow(uint64_t now){
-        if(!sampler||!config.gameThread||!dispatchVerified||(!config.skipBtCamera&&!config.skipResults&&config.skipScenes=="off"&&!config.skipLoadingWait&&!flowWatch))return;
+        if(!sampler||!config.gameThread||!dispatchVerified||(!config.skipBtCamera&&!config.hideTips&&!config.skipResults&&config.skipScenes=="off"&&!config.skipLoadingWait&&!flowWatch))return;
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
         if(flowWatch){   // lab: the slow motion the scanner's scene asks for (its id decides the camera), and the page after a delivery
             const auto read=[this](uint64_t a,void* p,size_t n){return sampler->read(a,p,n);};
@@ -163,6 +164,7 @@ namespace mod_runtime {
         auto& step=comfortStep();
         if(config.skipResults)step.results();
         if(config.skipBtCamera)step.camera(cache.available,now);
+        if(config.hideTips)step.tips(now);
         if(config.skipLoadingWait)step.loading(now);
         // Under a vote the group decides: there his vote is cast (tickCutvote). Alone or each for himself the game's own skip is asked.
         const auto want=mod::flow::scenesOf(config.skipScenes).value_or(mod::flow::Scenes::Off);

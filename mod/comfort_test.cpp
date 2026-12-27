@@ -10,9 +10,9 @@ static bool refused(const std::string& text,const std::string& why=""){
     return false;}
 int main() {
     {const auto none=comfort::parse("{}");CHECK(!none.any()&&comfort::text(none)=="{}\n"&&comfort::words(none).empty());}
-    comfort::Settings all;all.btCamera=all.results=all.loadingWait=true;all.scenes=flow::Scenes::All;all.labels=cargolabels::Show::None;
+    comfort::Settings all;all.btCamera=all.tips=all.results=all.loadingWait=true;all.scenes=flow::Scenes::All;all.labels=cargolabels::Show::None;
     const auto back=comfort::parse(comfort::text(all));
-    CHECK(back.btCamera&&back.results&&back.loadingWait&&back.scenes==flow::Scenes::All&&back.labels==cargolabels::Show::None&&back.any());
+    CHECK(back.btCamera&&back.tips&&back.results&&back.loadingWait&&back.scenes==flow::Scenes::All&&back.labels==cargolabels::Show::None&&back.any());
     // Each alone is said and read back, and turns nothing else on.
     for(auto* key:comfort::Keys){const std::string k=key,v=k=="skip_scenes"?"\"repeated\"":k=="cargo_labels"?"\"few\"":"true";
         const auto one=comfort::parse("{\""+k+"\":"+v+"}");check_msg(one.any()&&comfort::text(one)=="{\""+k+"\":"+v+"}\n"&&comfort::words(one).find(',')==std::string::npos,k);}

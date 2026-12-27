@@ -3,11 +3,12 @@
 Things the game shows a player again and again go by themselves or stay away. For players who know the game. Each is its own setting, off by default, and each player's own: nothing is sent,
 nobody else is affected, and every step still runs, so what a delivery or a scene gives is given. Works in every mode and alone.
 
-Configuration: `skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`, `cargo_labels`. In the launcher: Group settings, **I have played this before**.
+Configuration: `skip_bt_camera`, `hide_tips`, `skip_results`, `skip_loading_wait`, `skip_scenes`, `cargo_labels`. In the launcher: Group settings, **I have played this before**.
 
 | Setting | Launcher | What it does |
 |---|---|---|
 | `skip_bt_camera` | No camera swing at BTs | The camera does not swing round to the scanner when BTs come near |
+| `hide_tips` | No tip cards | The big cards with tips on the right of the picture stay away |
 | `skip_results` | Pages after a delivery go by themselves | The likes, the score and the grade after a delivery run through without a key |
 | `skip_loading_wait` | Loading screens close by themselves | A loading screen that is done does not wait for "Resume Game" |
 | `skip_scenes: "repeated"` | Skip scenes the game repeats | The scenes on the game's own list of repeated ones are skipped once they begin |
@@ -22,6 +23,8 @@ The code is `mod/flow.{h,cpp}` (pure, `flow_test.cpp`) and `Runtime::tickFlow` (
 - **The camera.** The game has an option for it (the profile value `OdradekDemoSkip`, in its Game options). The mod sets that option and the two marks the player system keeps for "seen
   already", once a second, because a load brings the save's own back. If the player changes any of the
   game's options while the setting is on, the game keeps this one on too; it is in the game's own Options, Game.
+- **The cards with tips.** The game has an option for these too (the profile value `ShowTutorialTelop`; **Tips Display** in its Game options): always, each once, or never. The mod sets never,
+  once a second, because a load brings the save's own back. The few cards the game shows whatever the option says still come, and every tip can be read in the cuff links.
 - **The pages after a delivery.** The results object of the UI hub has an auto-skip of its own, which the game switches on while the skip key is held and off again at every delivery. The
   mod holds it on. The last page waits for a confirmation, and the mod gives it once per delivery.
 - **Loading screens.** The game marks a loading screen that only waits for the player. Once that held for 0.8 s the mod gives the screen the same press a key does, on the game's own

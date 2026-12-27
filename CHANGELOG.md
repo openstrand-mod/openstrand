@@ -3,6 +3,11 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
+## Unreleased
+
+- **No tip cards.** The big cards with tips on the right of the picture can stay away: **Settings**, **Group settings**, **I have played this before**, or under **The normal game**. You find every tip in the cuff links.
+- A server no longer refuses the story number of a finished save, over and over.
+
 ## v0.11.1 (2026-12-27, alpha)
 
 Plays together with v0.11.0.

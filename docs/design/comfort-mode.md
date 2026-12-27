@@ -44,6 +44,7 @@ ever added. So the comfort switches are a library of their own, and what is not 
 | Switch | What is written or called |
 |---|---|
 | No camera swing at BTs | the game's own option for it, and the two marks that the scene was seen |
+| No tip cards | the game's own option for them (Tips Display), at never |
 | Pages after a delivery | the results page's own auto-skip, and the confirmation of its last page |
 | Loading screens | the press that "Resume Game" waits for |
 | Skipped scenes | the game's own skip, asked for a scene that can be skipped |

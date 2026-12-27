@@ -1861,10 +1861,10 @@ priority = 2
 
 [[feature]]
 id = "veteran"
-name = "I have played this before: no camera swing at BTs, the pages after a delivery, loading screens and cutscenes go by themselves, fewer labels on loaded cargo"
+name = "I have played this before: no camera swing at BTs, no tip cards, the pages after a delivery, loading screens and cutscenes go by themselves, fewer labels on loaded cargo"
 pillar = "both"
 area = "session"
-keys = ["skip_bt_camera", "skip_results", "skip_loading_wait", "skip_scenes", "cargo_labels"]
+keys = ["skip_bt_camera", "hide_tips", "skip_results", "skip_loading_wait", "skip_scenes", "cargo_labels"]
 status = "Experimental"
 verified = "2026-12-23"
 record = "docs/VERIFICATION.md#veteran"
