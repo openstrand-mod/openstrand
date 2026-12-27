@@ -1291,7 +1291,8 @@ bool settleOnline(std::string& said){
 // ---- Catching up with the group (groupflow.h, docs/design/group-story-save.md) ----
 std::string groupAnswer;   // --group-catch-up yes|no: the answer of a start without a window
 std::string awayAnswer;    // --group-away yes|no: play on alone when the server does not answer
-struct GroupStory {bool on=false,exiting=false;std::optional<ci_invite> away;gf::Session session;std::string refused,news,line;int64_t asked=0;DWORD next=0;int rounds=0;} groupStory;
+constexpr const char* AwayLater=" The orders you finish go to the group when its server is back.";
+struct GroupStory {bool on=false,exiting=false,back=false;std::optional<ci_invite> away;gf::Session session;std::string refused,news,line;int64_t asked=0;DWORD next=0;int rounds=0;} groupStory;
 update::Job groupJob;gf::Round groupGot;std::string groupGotRefused;
 bool keepsGroupStory(const strand::Policy& rules){return rules.value("story_save")=="on"&&!rules.value("group_story").empty()&&rules.value("group_story")!="off";}   // an older server has no such rule
 int64_t groupNumber(const std::string& id,const char* key){try{return std::stoll(store->field(id,key));}catch(const std::exception&){return 0;}}
@@ -1484,15 +1485,16 @@ void groupTick(){
     if(groupJob.finished()){
         groupJob.collect();auto r=std::move(groupGot);groupStory.refused=groupGotRefused;const auto& id=groupStory.session.playthrough;
         groupStory.next=GetTickCount()+(r.look==gf::Look::None?600000:r.look==gf::Look::Failed||r.sent==gf::Sent::Failed?30000:groupStory.exiting?3000:15000);
-        keepPublish(id,r);const bool away=groupStory.away.has_value();if(away&&r.look==gf::Look::Failed)groupStory.next=GetTickCount()+60000;
+        keepPublish(id,r);const bool away=groupStory.away.has_value();if(away&&r.look==gf::Look::Failed){groupStory.next=GetTickCount()+60000;groupStory.back=false;}
         if(r.look==gf::Look::Ok){
             if(r.adopt&&groupStory.session.epoch!=r.state.epoch){groupStory.session.epoch=r.state.epoch;keepGroupNumber(id,gf::EpochField,r.state.epoch);}
             if(r.sent)diagnostic.Line("group story: "+gf::line(r));
             // What the player was asked at this start is not said again.
-            const auto told=gf::news(r,id,away);
+            const bool back=away&&!groupStory.back;const auto told=gf::news(r,id,back);
+            if(back){groupStory.back=true;if(const auto at=playStatus.find(AwayLater);at!=std::string::npos)playStatus.erase(at,std::strlen(AwayLater));}
             if(!told.get("kind").string().empty()&&told.dump()!=groupStory.news&&!(r.state.save&&r.state.save->generation==groupStory.asked&&!r.sent)){
                 try{atomicWrite(finishMod()/gf::NewsFile,told.dump());groupStory.news=told.dump();}catch(const std::exception& e){launcher::logSwallow("group story: telling the game",e);}
-                if(const auto now=gf::playLine(r,away);now!=groupStory.line){   // one line with the status, the newest only
+                if(const auto now=gf::playLine(r,back);now!=groupStory.line){   // one line with the status, the newest only
                     if(auto at=groupStory.line.empty()?std::string::npos:playStatus.find(groupStory.line);at!=std::string::npos)playStatus.replace(at,groupStory.line.size(),now);else playStatus+=(playStatus.empty()?"":" ")+now;
                     groupStory.line=now;lastState.clear();}}
         }
@@ -1814,7 +1816,7 @@ bool playAway(const ci_invite& invite,std::string& said){
     launchGame(options,s,[&](Session& prepared){prepared.lookFromOther=loadsHostSave(gameAccount());
         if(offers)try{fs::create_directories(mod);atomicWrite(mod/gf::SessionFile,gf::sessionDocument(true).dump());}catch(const std::exception& e){launcher::logSwallow("group story: telling the game",e);}});
     groupStory.on=offers;groupStory.away=invite;groupStory.session=groupSession(mine->id);diagnostic.Line(std::string("group story: the server is not there, playing on alone")+(offers?", offered later":""));
-    said=std::string(options.prepareOnly?"Configuration prepared; no game started.":startedWords())+(options.prepareOnly?"":".")+" You play on alone in "+mine->name+"."+(offers?" The orders you finish go to the group when its server is back.":"");
+    said=std::string(options.prepareOnly?"Configuration prepared; no game started.":startedWords())+(options.prepareOnly?"":".")+" You play on alone in "+mine->name+"."+(offers?AwayLater:"");
     return true;}
 void joinGroup(const ci_invite& invite){
     const int route=groupRoute(invite,probeServers(invite));
