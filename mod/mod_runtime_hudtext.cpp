@@ -25,13 +25,15 @@ constexpr mod::hudtext::Place StripPlace{mod::hudtext::Anchor::TopLeft,StripX,St
 constexpr mod::hudtext::Place BoardPlace{mod::hudtext::Anchor::TopLeft,BoardX,BoardY,1300,RowStep,FontSize,1};
 // The two cards (storycards.h) sit in the right part of the 1920 canvas, left aligned from x 1180. They are 680 wide: a full row of 56
 // characters needs about 660 (live gs28: at 520 a row broke after 43 and its rest lay over the next one). The hand-in card is at y 584: above it
-// the delivery page has its person and order block (to about y 555) and the hand-in page its cargo pictures, below it are the usable
+// the delivery page has its person and order block (to about y 555), below it are the usable
 // materials (from y 810). The vote card is at the top. Both are on the layer over the pause menu; the hand card over the terminal's menu is
 // proven (cd5, gs28); the vote card over a movie is not yet (it needs two players in one cutscene).
 constexpr float CardX=1180,CardWidth=680;
 // The status screen (modstatus.h): where the group panel draws, on the same layer; the strip and the panel are hidden while it is open.
 constexpr mod::hudtext::Place StatusPlace{mod::hudtext::Anchor::TopLeft,BoardX,BoardY,1300,RowStep,FontSize,1};
 constexpr mod::hudtext::Place HandPlace{mod::hudtext::Anchor::TopLeft,CardX,584,CardWidth,RowStep,FontSize,1};
+// The hand-in page has the pictures of the cargo there, three rows of them for an order of nine (to y 770, live gs33): the card goes under them.
+constexpr mod::hudtext::Place HandLowPlace{mod::hudtext::Anchor::TopLeft,CardX,815,CardWidth,RowStep,FontSize,1};
 constexpr mod::hudtext::Place VotePlace{mod::hudtext::Anchor::TopLeft,CardX,60,CardWidth,RowStep,FontSize,1};
 }
 mod::hudtext::Backend Runtime::storyBackend(){
@@ -81,6 +83,7 @@ void Runtime::storyTap(uint64_t logic){
     if(storyStrip)storyStrip->apply(H);
     if(storyBoard)storyBoard->apply(H);
     if(storyHand)storyHand->apply(H);
+    if(storyHandLow)storyHandLow->apply(H);
     if(storyVote)storyVote->apply(H);
     if(statusPanel)statusPanel->apply(H);
 #else
@@ -161,6 +164,7 @@ void Runtime::tickStoryPanel(uint64_t now){
             storyStrip=std::make_unique<mod::hudtext::Panel>(StripPlace,mod::storypanel::StripRows,storyBackend());
             storyBoard=std::make_unique<mod::hudtext::Panel>(BoardPlace,mod::storypanel::PanelRows,storyBackend());
             storyHand=std::make_unique<mod::hudtext::Panel>(HandPlace,mod::storycards::HandRows,storyBackend());
+            storyHandLow=std::make_unique<mod::hudtext::Panel>(HandLowPlace,mod::storycards::HandRows,storyBackend());
             storyVote=std::make_unique<mod::hudtext::Panel>(VotePlace,mod::storycards::VoteRows,storyBackend());
             statusPanel=std::make_unique<mod::hudtext::Panel>(StatusPlace,mod::modstatus::MaxPanelRows,storyBackend());
 #ifndef MOD_FAKE_NETWORK
@@ -170,7 +174,7 @@ void Runtime::tickStoryPanel(uint64_t now){
             storyPanelUp=true;
             note(("STORYPANEL on: hold key "+std::to_string(config.storyPanelKey)+" for the group panel\n").c_str());
         }catch(const std::exception& e){
-            storyPanelWhy=e.what();storyStrip.reset();storyBoard.reset();storyHand.reset();storyVote.reset();statusPanel.reset();
+            storyPanelWhy=e.what();storyStrip.reset();storyBoard.reset();storyHand.reset();storyHandLow.reset();storyVote.reset();statusPanel.reset();
             note(("STORYPANEL unavailable: "+storyPanelWhy+"\n").c_str());
             if(config.storyPanel)health.unavailable("story_panel","cannot draw the story strip, the group panel and the hand-in cards here (the game's HUD differs); orders and cases still work",mod::nowMs());
             if(config.statusScreen)health.unavailable("status_screen","cannot draw the status screen here (the game's HUD differs); you still get a short message when something stops working",mod::nowMs());}}
@@ -190,7 +194,7 @@ void Runtime::tickStoryPanel(uint64_t now){
     // was decided (the card says so for a moment), and their switches.
     f.terminal=terminalNow;
 #ifndef MOD_FAKE_NETWORK
-    if(terminalNow&&sampler){f.handPage=mod::ui::handInPage(mod::ui::terminalPage(*sampler,sampler->base));f.box=f.handPage&&mod::ui::dialogOpen(*sampler,sampler->base);}
+    if(terminalNow&&sampler){const int page=mod::ui::terminalPage(*sampler,sampler->base);f.handPage=mod::ui::handInPage(page);f.cargoPage=page==mod::ui::PageHandOver;f.box=f.handPage&&mod::ui::dialogOpen(*sampler,sampler->base);}
 #endif
     if(terminalNow&&f.inWorld)for(auto& [mission,m]:caseMissions)   // where each shared order is handed in, from the last look at the orders
         if(m.hasDestination&&mod::storycards::elsewhere(m.destination,{cache.local.position[0],cache.local.position[1],cache.local.position[2]}))f.elsewhere.insert(int64_t(mission));
@@ -206,12 +210,12 @@ void Runtime::tickStoryPanel(uint64_t now){
     tickStatusScreen(now,f);
     const bool same=statusOpen==statusShown&&f.inWorld==storyFacts.inWorld&&f.cutscene==storyFacts.cutscene&&f.loading==storyFacts.loading&&f.paused==storyFacts.paused
                     &&f.photoMode==storyFacts.photoMode&&f.dead==storyFacts.dead&&f.held==storyFacts.held&&f.tracker==storyFacts.tracker
-                    &&f.elsewhere==storyFacts.elsewhere&&f.box==storyFacts.box&&f.terminal==storyFacts.terminal&&f.handPage==storyFacts.handPage&&f.voteScene==storyFacts.voteScene&&f.voteDecidedMs==storyFacts.voteDecidedMs;
+                    &&f.elsewhere==storyFacts.elsewhere&&f.box==storyFacts.box&&f.terminal==storyFacts.terminal&&f.handPage==storyFacts.handPage&&f.cargoPage==storyFacts.cargoPage&&f.voteScene==storyFacts.voteScene&&f.voteDecidedMs==storyFacts.voteDecidedMs;
     const bool anything=config.storyPanel&&(mod::storypanel::stripShown(f)||mod::storypanel::panelShown(f)||mod::storycards::handCardShown(f)||mod::storycards::voteCardShown(f)
                         ||storyStripWanted||storyBoardWanted||storyHandWanted||storyVoteWanted);
     if(same&&now<storyPanelAt+(f.held?200:500)){
 #ifdef MOD_FAKE_NETWORK
-        storyStrip->apply(1);storyBoard->apply(1);storyHand->apply(1);storyVote->apply(1);statusPanel->apply(1);
+        storyStrip->apply(1);storyBoard->apply(1);storyHand->apply(1);storyHandLow->apply(1);storyVote->apply(1);statusPanel->apply(1);
 #endif
         return;}
     if(f.held!=storyFacts.held||f.paused!=storyFacts.paused)
@@ -235,9 +239,9 @@ void Runtime::tickStoryPanel(uint64_t now){
             note(("STORYPANEL cards terminal="+std::to_string(f.terminal)+" vote_scene="+std::to_string(f.voteScene)+" in_world="+std::to_string(f.inWorld)+" event="+std::to_string(f.cutscene)
                   +" paused="+std::to_string(f.paused)+" "+why+"\n").c_str());}}
     storyHandWanted=!cards.hand.empty();storyVoteWanted=!cards.vote.empty();
-    storyStrip->want(std::move(r.strip));storyBoard->want(std::move(r.panel));storyHand->want(std::move(cards.hand));storyVote->want(std::move(cards.vote));++storyPanelSets;
+    storyStrip->want(std::move(r.strip));storyBoard->want(std::move(r.panel));(f.cargoPage?storyHand:storyHandLow)->want({});(f.cargoPage?storyHandLow:storyHand)->want(std::move(cards.hand));storyVote->want(std::move(cards.vote));++storyPanelSets;
 #ifdef MOD_FAKE_NETWORK
-    storyStrip->apply(1);storyBoard->apply(1);storyHand->apply(1);storyVote->apply(1);statusPanel->apply(1);
+    storyStrip->apply(1);storyBoard->apply(1);storyHand->apply(1);storyHandLow->apply(1);storyVote->apply(1);statusPanel->apply(1);
 #endif
 }
 // The status screen (modstatus.h): the key's press (an edge) opens page 1 and turns the page, Escape closes, a cutscene, a load, the pause menu
@@ -271,7 +275,7 @@ void Runtime::tickStatusScreen(uint64_t now,const mod::storypanel::Facts& f){
 void Runtime::shutdownStoryPanel(){
     if(!storyPanelUp)return;
     // Hidden by the next HUD update, then the tap is taken out; the HUD update is not left calling into this module.
-    storyStrip->want({});storyBoard->want({});storyHand->want({});storyVote->want({});if(statusPanel)statusPanel->want({});
+    storyStrip->want({});storyBoard->want({});storyHand->want({});storyHandLow->want({});storyVote->want({});if(statusPanel)statusPanel->want({});
 #ifndef MOD_FAKE_NETWORK
     std::this_thread::sleep_for(std::chrono::milliseconds(120));
     mod::uinative::hudTapOff();

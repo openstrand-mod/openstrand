@@ -63,7 +63,11 @@ int main(){
     // A replay says so.
     {auto d=golden("shared_order_each");d.set("source","replay");CHECK(has({panelRows(d)[0]},"(replay)"));}
     // A friend handed in and this player's own copy lies at the destination: the strip says so.
-    {auto d=golden("terminal_pick_up");auto r=stripRows(d,0);CHECK(has(r,"Pick up at the destination: 1 case")&&has(r,"then hand in"));}
+    {auto d=golden("terminal_pick_up");auto r=stripRows(d,0);CHECK(has(r,"Pick up at the destination: 1 case")&&has(r,"then hand in"));
+     // The friend had them all: nothing is missing and nothing is in the way, and the order is still this player's to finish.
+     auto o=json::parse(d.get("orders").items().at(0).dump());auto units=json::parse(o.get("units").dump());units.set("missing",json::Value::array());o.set("units",units);
+     auto orders=json::Value::array();orders.push(o);d.set("orders",orders);d.set("blockers",json::Value::array());d.set("decisions",json::Value::array());CHECK(pendingOrder(d)==0&&has(stripRows(d,pendingOrder(d)),"Pick up at the destination"));
+     units.set("pick_up",json::Value::array());o.set("units",units);orders=json::Value::array();orders.push(o);d.set("orders",orders);CHECK(pendingOrder(d)==-1);}
     // Several orders: the one nearest to finishing first; at most two; each its number.
     {auto d=golden("shared_order_each");auto second=d.get("orders").items()[0];second.set("mission",int64_t(2000));
      json::Value units=json::Value::object();units.set("total",int64_t(2));units.set("delivered_here",json::Value::array());units.set("delivered_group",json::Value::array());units.set("missing",json::Value::array());

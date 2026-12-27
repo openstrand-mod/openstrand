@@ -33,7 +33,7 @@ struct Facts {
     // where cargo is handed in (ui.h handInPage; true while the page cannot be read), a group cutscene vote runs
     // (the vote's own scene, not the game's cutscene flag), how long ago this game's vote was decided (-1: it is not), and the two
     // switches that decide whether each card is drawn at all (config story_card_terminal, story_card_cutscene).
-    bool terminal=false,handPage=true,voteScene=false;int64_t voteDecidedMs=-1;bool cardTerminal=true,cardCutscene=true;
+    bool terminal=false,handPage=true,cargoPage=false,voteScene=false;int64_t voteDecidedMs=-1;bool cardTerminal=true,cardCutscene=true;
     bool box=false;                // a box of the game is open on that page (ui.h dialogOpen): the hand-in card waits, both stand in the same place
     std::set<int64_t> elsewhere;   // the orders handed in somewhere else than where this porter stands (storycards::elsewhere)
 };

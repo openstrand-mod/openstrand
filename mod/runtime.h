@@ -1129,7 +1129,7 @@ struct Runtime final {
     // held, both the game's own HUD text built from the group story state (storyStateDocument). The game thread decides the rows
     // (tickStoryPanel, 5 times a second at most, at once when the facts change) and hands them over (Panel::want); the elements are
     // only touched inside the HUD update (uinative::hudTapOn calls storyTap there). Fake builds apply from the tick and record.
-    std::unique_ptr<mod::hudtext::Panel> storyStrip,storyBoard,storyHand,storyVote;
+    std::unique_ptr<mod::hudtext::Panel> storyStrip,storyBoard,storyHand,storyHandLow,storyVote;
     // The game's own HUD while he builds or is flown along a job (hudcover.h): wanted by the tick, done in the HUD update. Its notices are
     // drawn by the overlay meanwhile.
     std::atomic<bool> hudCoverWanted{false},hudCovered{false};mod::hudcover::Cover hudCover;bool hudCoverNoted=false;std::vector<mod::overlay::News> hudNews;void tickHudCover(uint64_t now);bool overlaySizeRead=false;void overlaySize(int step);void overlayLanguage();std::string gameTongue,overlayTongue="-";uint64_t tongueAt=0;bool hudTold(const std::u16string&,uint32_t rgb);std::u16string feedWords(const std::u16string&) const,pageWords(const std::u16string&) const;mod::help::Api tongued(mod::help::Api);mod::dialog::Api tongued(mod::dialog::Api);

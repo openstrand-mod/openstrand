@@ -194,6 +194,10 @@ int pendingOrder(const Value& doc){
         if(!o.get("here").boolean()||!o.get("shared").boolean())continue;
         const int64_t m=o.get("mission").integer();
         bool pending=missingCount(o)>0;
+#ifndef MUTANT_STORYPANEL_PICK_UP_UNSAID
+        // A friend handed it all in: nothing is missing, but this player's own copies still wait at the destination (live gs33: not a word).
+        pending=pending||!o.get("units").get("pick_up").items().empty();
+#endif
         for(auto& b:doc.get("blockers").items())if(!b.get("mission").isNull()&&b.get("mission").integer()==m){
             const std::string c=b.get("code").string();
             if(c=="missing_units"||c=="other_porter_holds_case"||c=="waiting_for_players"||c=="not_at_destination"||c=="decision_open"||c=="stale_announcement")pending=true;}
