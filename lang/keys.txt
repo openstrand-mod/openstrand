@@ -1949,7 +1949,7 @@ Continue
 New Game
 Your newest co-op save.
 You are on a group server
-Your own story and your own save. You meet the others in the world.
+The save you chose in the launcher. You meet the others in the world.
 You host this story
 Your newest save. Friends can join you at any time.
 Your newest save. Your friends load in with you.

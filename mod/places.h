@@ -27,4 +27,8 @@ constexpr int64_t BeyondMs=600000;
 const Listed* beyond(const std::vector<Listed>&,const std::string& from,unsigned region,int64_t clockMs,const std::function<bool(const std::string&)>& hidden={});
 // All that stands in them as one job for whoever shows jobs: its things are named PLACE/THING.
 jobs::Job together(const std::vector<std::pair<std::string,const jobs::Job*>>&);
+// Something of a place stands where something of the job is (its start, end, checkpoints, areas, route or things): whoever has that job does not see the place meanwhile, or the
+// one stood in the other (v0.11.0: the hub on the ground of 25 jobs). A place next to a job, or between two of its ends, stays.
+constexpr double WayMetres=8;                                                  // that much room around each
+bool inTheWay(const jobs::Job& place,const jobs::Job& played);
 }

@@ -83,11 +83,13 @@ void Runtime::tickHomes(uint64_t now){
     finder->homes(v.all,v.hidden);
     if(!v.open.empty()&&(!editor||!editor->active()||editor->draftSerial()!=v.openDraft))v.open.clear();
     std::vector<std::pair<std::string,const mod::jobs::Job*>> stand;std::vector<std::string> shown;std::string key;
+    const auto* run=jobGlue?jobGlue->runner():nullptr;const auto* played=run&&!flyEditing?&run->job():nullptr;
     for(const auto* x:mod::places::near(v.all,me,gameArea,v.shown)){
         if(v.hidden.count(x->id)||x->id==v.open)continue;                      // (what is being changed stands there as his draft)
         shown.push_back(x->id);const auto d=v.docs.find(x->id);
         if(d==v.docs.end()||d->second.first!=x->version){auto& at=v.asked[x->id];size_t busy=0;for(auto& [id,t]:v.asked)busy+=t&&now<t+TakenMs&&id!=x->id;
             if((!at||now>=at+TakenMs)&&busy<AskedAtOnce){at=now;jobWorker->post({"place:"+x->id,"GET",std::string(api::Place)+"?id="+x->id,""});}}
+        if(d!=v.docs.end()&&played&&mod::places::inTheWay(d->second.second,*played)){key+=x->id+" makes way ";continue;}   // (from the moment he has the job until it is put away)
         if(d!=v.docs.end()){stand.push_back({x->id,&d->second.second});key+=x->id+"."+std::to_string(d->second.first)+" ";}}
     v.shown=shown;
     // Whoever walks near him by now, by the server's clock.
@@ -143,11 +145,13 @@ bool Runtime::homesAnswer(const std::string& tag,const mod::jobclient::Answer& a
     v.open=id;v.openVersion=p->version;v.openDraft=editor->draftSerial();v.nearAt=0;if(jobGlue&&jobGlue->runner())jobGlue->unload();
     flySay=p->mine?std::string("Your home: Save and share puts it into the world again"):"The home of "+(p->by.empty()?std::string("your crew"):p->by)+": Save and share puts it into the world again";flyGood=true;flySaidAt=now;flySayUntil=now+8000;
     const auto& s=editor->draft().start.at;mod::flycam::View at;at.at={s.x,s.z-28,s.y+24};at.yaw=0;at.pitch=0.7;flyResume=at;flyWanted=true;return true;}
+// Which way he looks there: to the middle of what stands in it, once that is here.
+std::optional<mod::jobs::Point> Runtime::homesLooksTo(const std::string& id) const {if(!homes)return std::nullopt;const auto d=homes->docs.find(id);return d==homes->docs.end()?std::nullopt:mod::jobs::looksTo(d->second.second);}
 // To the middle of one of them; the finder takes him back.
 void Runtime::homesGo(const mod::places::Listed& p,uint64_t now){
     const auto& at=cache.local.position;if(!finderFrom)finderFrom={at[0],at[2],at[1]};
     if(finder)finder->movedFrom(true);
-    const double k=double(config.playerId%16)*0.392699;finderMove={{p.at.x+Off*std::cos(k),p.at.z+Off*std::sin(k),p.at.y},now,now+12000,0,true};note(("HOMES to "+p.id+" "+p.name+"\n").c_str());}
+    const double k=double(config.playerId%16)*0.392699;finderMove={{p.at.x+Off*std::cos(k),p.at.z+Off*std::sin(k),p.at.y},now,now+12000,0,true,p.id};flyUp=true;note(("HOMES to "+p.id+" "+p.name+"\n").c_str());}
 // A portal that has no other in its place (places.h beyond): what is written over it, and through it. portal: PLACE/THING.
 std::string Runtime::homesBeyond(const std::string& portal) const {
     if(!homes)return {};

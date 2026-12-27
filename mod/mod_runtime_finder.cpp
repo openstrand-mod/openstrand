@@ -21,7 +21,8 @@ mod::finder::Run Runtime::finderRun(uint64_t now) const {
 void Runtime::finderDo(const mod::finder::Act& a,uint64_t now){
     if(!a.say.empty())finder->say(a.say,now);
     if(a.refresh)finderListAt=0;
-    if(!a.line.empty()){note(("FINDER "+a.line+"\n").c_str());commandInbox.post("puppet.job",mod::commands::line(a.line,mod::runStamp()),now);}
+    if(!a.line.empty()){if(a.line.rfind("fetch ",0)==0||a.line=="go")flyUp=true;   // (he rests, or fell asleep over the list: up)
+        note(("FINDER "+a.line+"\n").c_str());commandInbox.post("puppet.job",mod::commands::line(a.line,mod::runStamp()),now);}
     if(!a.build.empty()&&jobWorker){note(("FINDER opens "+a.build+" to change it\n").c_str());jobWorker->post({"build","GET",std::string(api::Job)+"?id="+a.build,""});finder->say("Opening it...",now);}
     if(!a.along.empty()){note(("FINDER builds along: "+a.along+"\n").c_str());alongJoin(a.along,now);finder->say("Opening it...",now);}
     if(a.visit){travelWanted=std::to_string(a.visit);travelVisit=true;travelNextPoll=0;note(("FINDER asks for the way to player "+travelWanted+"\n").c_str());}
@@ -74,11 +75,12 @@ void Runtime::tickFinderMove(uint64_t now){
     if(!inWorldNow()){if(now>finderMove.until)finderMove.on=false;return;}
     finderMove.at=now+200;const auto& to=finderMove.to;
     const auto g=floorUnder(to[0],to[1],to[2]);const bool ground=g.found&&std::fabs(g.z-to[2])<6;
-    mod::puppet::Transform t;t.position=to;t.rotation=mod::puppet::turned(0);if(const auto* run=jobGlue?jobGlue->runner():nullptr)if(const auto goal=mod::jobs::looksTo(run->job()))t.rotation=mod::puppet::turned(std::atan2(goal->x-to[0],goal->z-to[1]));t.position[2]=(ground?double(g.z):to[2])+(ground?0.3:1.0);
+    mod::puppet::Transform t;t.position=to;t.rotation=mod::puppet::turned(0);const auto* run=jobGlue?jobGlue->runner():nullptr;
+    if(const auto goal=!finderMove.place.empty()?homesLooksTo(finderMove.place):run?mod::jobs::looksTo(run->job()):std::nullopt)t.rotation=mod::puppet::turned(std::atan2(goal->x-to[0],goal->z-to[1]));t.position[2]=(ground?double(g.z):to[2])+(ground?0.3:1.0);
     const auto& at=cache.local.position;const bool there=std::hypot(at[0]-to[0],at[2]-to[1])<4;
     if(ground&&there&&now>=finderMove.from+1500){
         if(++finderMove.stood==1)movePorter(t,true);
-        else if(finderMove.stood==2)cameraBehind();
+        else if(finderMove.stood==2){if(!cameraBehind(&t.rotation)&&now<finderMove.until)finderMove.stood=1;}   // (the first time in a game its calls are only just being found)
         else if(finderMove.stood>=5){finderMove.on=false;note("FINDER he stands there\n");}
         return;}
     if(now>finderMove.until){finderMove.on=false;movePorter(t,ground);note(ground?"FINDER he was set down there\n":"FINDER no ground was found under the place\n");return;}

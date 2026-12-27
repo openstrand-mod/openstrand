@@ -54,6 +54,20 @@ static void whatStays(){
     if(m){const auto twice=pl::read(mod::jobs::canonical(m->job),60);CHECK(twice&&mod::jobs::canonical(twice->job)==mod::jobs::canonical(m->job));
         const auto all=pl::together({{"p1",&m->job},{"p2",&m->job}});CHECK(all.objects.size()==4&&all.objects[0].id=="p1/o1"&&all.objects[3].id=="p2/o2");}
 }
+// A job on the same ground: the place makes way for whoever has it. Beside it, or far away, it stays.
+static void ways(){
+    const auto m=pl::read(draft(0,0,"The hub").dump(),pl::HomeMetres);CHECK(m.has_value());if(!m)return;const auto& home=m->job;const auto& first=home.objects.front().spawn.at;
+    using namespace mod::jobs;const Point far{first.x+500,first.y,first.z},here{first.x+3,first.y,first.z},beside{first.x+60,first.y,first.z+60};
+    const auto job=[&](const Point& at){Job j;j.start.at=at;j.start.radius=10;j.objects.clear();return j;};
+    CHECK(pl::inTheWay(home,job(here))&&!pl::inTheWay(home,job(far))&&!pl::inTheWay(home,job(beside)));
+    {auto j=job(here);j.start.anywhere=true;CHECK(!pl::inTheWay(home,j));}
+    {auto j=job(far);Object o;o.id="o1";o.spawn.at=here;j.objects={o};CHECK(pl::inTheWay(home,j));j.objects[0].spawn.at=beside;CHECK(!pl::inTheWay(home,j));}
+    {auto j=job(far);Checkpoint c;c.at=here;j.checkpoints={c};CHECK(pl::inTheWay(home,j));}
+    {auto j=job(far);j.finish=Zone{here,10};CHECK(pl::inTheWay(home,j));}
+    {auto j=job(far);j.line=Line{};j.line->decoded={far,here};CHECK(pl::inTheWay(home,j));}
+    {auto j=job(far);Area a;a.id="z1";a.at={first.x+30,first.y,first.z};a.radius=400;j.areas={a};CHECK(!pl::inTheWay(home,j));   // wide, and only for a trigger
+        j.areas[0].radius=30;j.areas[0].capture=true;CHECK(pl::inTheWay(home,j));j.areas[0].capture=false;j.areas[0].side=1;CHECK(pl::inTheWay(home,j));}
+}
 // Portals stay too: each leads to the other of its own place, and one alone to another place.
 static void doors(){
     std::string why;const auto door=[&](const char* id,const char* to,double x){return std::string(",{\"id\":\"")+id+"\",\"asset\":\"portal\""+(*to?std::string(",\"to\":\"")+to+"\"":"")+","+at(x,5)+"}";};
@@ -142,4 +156,4 @@ static void crewHome(){
     CHECK(crew(a,"leave").status==200&&s.put(draft(5,0,"Too late"),b,id).status==403&&!seen(b).get("may").boolean(false));   // its maker is in that crew no more
     CHECK(share(a,id,"crew",false).status==200&&s.put(draft(5,0),a,id).status==200);
 }
-int main(){whatStays();doors();nearest();homes();hub();hubThatComes();crewHome();if(failures)return 1;std::puts("places: kept, one each, with land between them, and only its maker changes one");return 0;}
+int main(){whatStays();ways();doors();nearest();homes();hub();hubThatComes();crewHome();if(failures)return 1;std::puts("places: kept, one each, with land between them, and only its maker changes one");return 0;}

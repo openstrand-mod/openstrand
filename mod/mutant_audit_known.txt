@@ -6,6 +6,8 @@ MUTANT_DIAG_REPEAT
 
 # Run by the server's suite (world/test_mutants.py, places_test.cpp), which shares places.cpp with the mod.
 MUTANT_PLACE_BEYOND_MAP
+MUTANT_PLACE_WAY_AREAS
+MUTANT_PLACE_WAY_THINGS
 
 # Compiled, run and SURVIVED (2026-12-07): the tests do not cover these guards. Each needs a test first.
 MUTANT_BTPROBE_ALL_SKIP

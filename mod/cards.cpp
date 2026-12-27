@@ -19,7 +19,7 @@ overlay::Greeting title(const TitleFacts& f){
         row("Continue","Your newest co-op save.","itm_continue");}
     else if(!f.shared){
         g.title="You are on a group server";
-        row("Continue","Your own story and your own save. You meet the others in the world.","itm_continue");}
+        row("Continue","The save you chose in the launcher. You meet the others in the world.","itm_continue");}
     else if(f.host){
         g.title="You host this story";
         row("Continue",f.here.empty()?"Your newest save. Friends can join you at any time.":"Your newest save. Your friends load in with you.","itm_continue");

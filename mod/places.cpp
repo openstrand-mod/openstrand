@@ -55,4 +55,18 @@ const Listed* beyond(const std::vector<Listed>& all,const std::string& from,unsi
 jobs::Job together(const std::vector<std::pair<std::string,const jobs::Job*>>& places){
     jobs::Job all;for(const auto& [id,job]:places){for(auto p:job->paths){p.id=id+"/"+p.id;all.paths.push_back(std::move(p));}for(auto o:job->objects){o.id=id+"/"+o.id;if(!o.leads.empty())o.leads=id+"/"+o.leads;if(!o.walks.path.empty())o.walks.path=id+"/"+o.walks.path;all.objects.push_back(std::move(o));}}
     return all;}
+bool inTheWay(const jobs::Job& place,const jobs::Job& played){
+    struct Spot { double x,z,wide; };std::vector<Spot> at;const auto put=[&](const jobs::Point& p,double wide){if(std::hypot(p.x-place.start.at.x,p.z-place.start.at.z)<HubMetres+wide+WayMetres+40)at.push_back({p.x,p.z,wide+WayMetres});};   // (40: the widest thing)
+    if(!played.start.anywhere)put(played.start.at,played.start.radius);
+    if(played.finish)put(played.finish->at,played.finish->radius);
+    for(const auto& c:played.checkpoints)put(jobs::middle(c),0);
+#ifndef MUTANT_PLACE_WAY_AREAS
+    for(const auto& a:played.areas){if(a.capture||a.side)put(jobs::middle(a),a.circle?a.radius:0);if(!a.circle)for(const auto& c:a.corners)put({c[0],0,c[1]},0);}   // (an area only for a trigger may be as wide as the land)
+#endif
+    if(played.line)for(const auto& p:played.line->decoded)put(p,0);
+#ifndef MUTANT_PLACE_WAY_THINGS
+    for(const auto& o:played.objects)put(o.spawn.at,jobs::standingRadius(o.structure));
+#endif
+    for(const auto& o:place.objects){const double wide=jobs::standingRadius(o.structure);for(const auto& s:at)if(std::hypot(o.spawn.at.x-s.x,o.spawn.at.z-s.z)<wide+s.wide)return true;}
+    return false;}
 }
