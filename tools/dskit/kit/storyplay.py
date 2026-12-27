@@ -107,13 +107,14 @@ def in_room(state):
 
 def leave_room(tag, slot, tries=30):
     """ledgerplaces_smoke.leave_room: the number keys act on what the room camera faces; only real mouse moves turn it.
-    Turn -1400, then -100 a step and `tap 1` after each settled step; a Cutscene (the shower) is waited out. Returns the
-    try that left (0: none)."""
+    The view Sam is put in on entering already has the door on `1`, so that is tried before the first turn. Then turn
+    -1400, then -100 a step and `tap 1` after each settled step; a Cutscene (the shower) is waited out. Returns the try that
+    left, counted from 1 (0: none)."""
     if not in_room(ui(tag, slot)):
         return -1
-    ds(tag, slot, 'keys', 'focus', 'look:-1400:0', 'wait:1500')
-    for n in range(1, tries + 1):
-        ds(tag, slot, 'keys', 'focus', 'look:-100:0', 'wait:1500')
+    for n in range(1, tries + 2):
+        if n > 1:
+            ds(tag, slot, 'keys', 'focus', 'look:%d:0' % (-1500 if n == 2 else -100), 'wait:1500')
         pad_done(tag, slot, ['tap 1 200', 'wait 2500'], timeout=20)
         start, scene = time.monotonic(), False
         while time.monotonic() - start < 60:
