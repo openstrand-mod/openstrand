@@ -92,16 +92,23 @@ class Pair:
                 source = self.data(slot) / name
                 if source.exists():
                     shutil.move(str(source), str(self.kept / f's{slot}-{name}'))
+                else:
+                    (self.kept / f's{slot}-{name}.none').touch()
         self.put_aside = True
 
     def restore(self):
-        """What the run made goes, what was there comes back. True when every copy is as before."""
+        """What the run made goes, what was there comes back. True when every copy is as before.
+
+        A restore that was cut off can run again: a name with neither a kept copy nor a "was not there" mark is back already."""
         if not self.put_aside:
             return True
         ok = True
         for slot, names in KEPT.items():
             for name in names:
                 made, kept = self.data(slot) / name, self.kept / f's{slot}-{name}'
+                none = self.kept / f's{slot}-{name}.none'
+                if not kept.exists() and not none.exists():
+                    continue
                 try:
                     if made.is_dir():
                         shutil.rmtree(made)
@@ -109,6 +116,7 @@ class Pair:
                         made.unlink()
                     if kept.exists():
                         shutil.move(str(kept), str(made))
+                    none.unlink(missing_ok=True)
                 except OSError:
                     ok = False
         return ok

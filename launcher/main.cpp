@@ -1164,9 +1164,6 @@ std::string hostLinkLine(){
     const int n=hostLink.friends();if(n)return n==1?"1 friend is connected through Steam.":std::to_string(n)+" friends are connected through Steam.";
     if(hostLink.running()&&hostLink.state()==sl::State::NoSteam)return "The way through Steam is closed: "+hostLink.why();
     return {};}
-void steamLinkTick(){
-    static DWORD at=0;if(GetTickCount()-at<1000)return;
-    at=GetTickCount();if(const auto now=hostLinkLine();now!=hostLinkSaid){hostLinkSaid=now;diagnostic.Line("steam link: "+(now.empty()?std::string("quiet"):now));lastState.clear();render();}}
 // The group's server of an invite: at one of its addresses, else through Steam. false: nobody there, `why` says it when Steam was tried. `waiting`: called
 // while Steam looks for the host (some seconds).
 bool reachGroup(const ci_invite& invite,const Session& mine,Session& out,std::string& why,const std::function<void()>& waiting={}){
@@ -2995,6 +2992,14 @@ void linkTick(){
     }catch(const std::exception& e){launcher::logSwallow("reading the link state",e);}
     linkLine=note;
 }
+void steamLinkTick(){
+    static DWORD at=0;if(GetTickCount()-at<1000)return;
+    static DWORD mended=0;
+    if(gameWasUp&&haveStrand&&GetTickCount()-mended>15000){   // the way broke while the game runs: open it again
+        const bool host=strandSession.group==Group::Host&&steamForFriends()&&!hostLink.running(),guest=strandSession.steam&&!friendLink.running();
+        if(host||guest){mended=GetTickCount();diagnostic.Line("steam link: it had ended while the game runs; opened again");if(host)openHostLink(strandSession,false);
+            if(guest&&TryAcquireSRWLockExclusive(&friendLinkLock)){friendLink.again();ReleaseSRWLockExclusive(&friendLinkLock);}}}
+    at=GetTickCount();if(const auto now=hostLinkLine();now!=hostLinkSaid){hostLinkSaid=now;diagnostic.Line("steam link: "+(now.empty()?std::string("quiet"):now));lastState.clear();render();}}
 void timer(){
     updateTick();
     linkTick();

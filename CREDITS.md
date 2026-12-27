@@ -16,6 +16,12 @@ Kinds: code (ported or adapted source), design (a mechanism or rule set rebuilt 
 addresses, layouts and call sequences, checked against this build), data (tables), test (a test idea). Rewritten for
 server authority and any number of players unless the row says otherwise.
 
+### Steam connection
+
+| What | Their source (path@commit) | In OpenStrand |
+|---|---|---|
+| research: how the newer Steam networking interfaces are reached through the game's own `steam_api64.dll`, their function places and the layouts of the identity and message | `native/include/stcoop/steam_net_abi.hpp@f3d3242` | [`launcher/steamlink_win.h`](launcher/steamlink_win.h) |
+
 ### Story bosses
 
 | What | Their source (path@commit) | In OpenStrand |

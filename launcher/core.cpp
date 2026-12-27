@@ -76,6 +76,9 @@ std::string worldAddress(const Session& s){
     // names him by his player id. The host and everybody on another PC are their own Steam accounts.
     std::string who;
 #ifndef MUTANT_GROUP_SAME_PC
+#ifdef MUTANT_GROUP_STEAM_IS_HOST
+    if(s.group==Group::Join&&loopback(s.server)&&s.steam)who="/k/p"+std::to_string(s.playerId);
+#endif
     if(s.group==Group::Join&&loopback(s.server)&&!s.steam)who="/k/p"+std::to_string(s.playerId);
 #endif
 #ifndef MUTANT_GROUP_EPIC_NAMED

@@ -47,7 +47,8 @@ The launcher keeps the world file (`world.json`) in `world\` inside `%LOCALAPPDA
 
 Step by step, for players: [Playing with friends who are not in your home](../players/friends-elsewhere.md).
 
-Players on your LAN or Tailscale need nothing more. Players elsewhere on the internet need the server's port (TCP and
+Players on your LAN or Tailscale need nothing more, and neither do players with the Steam version when you host from the launcher with
+**Friends can join through Steam** ticked. Players elsewhere on the internet otherwise need the server's port (TCP and
 UDP, the same number) to reach this PC through your router. Two ways:
 
 - **Automatic (UPnP, NAT-PMP, PCP).** In **Settings**, turn on **Open my router's port while hosting (UPnP, NAT-PMP)**

@@ -81,7 +81,7 @@ one of you hosts.
 - **Two or more players, the way to test:** a group server. One player hosts it from the launcher, or on a rented machine, and sends
   the `DSG-...` invite. Hosting from the launcher: **Play**, **Host a game**, **Shared story** or **Each our own story**, then
   **Start the shared story**; the host's Windows Firewall must allow the server's port, and players in other
-  homes need a route to the host (the launcher's **Open my router's port while hosting** setting, a port forwarded by hand,
+  homes need a route to the host (**Friends can join through Steam** when all have the Steam version, the launcher's **Open my router's port while I host** setting, a port forwarded by hand,
   or a VPN: [friends who are not in your home](friends-elsewhere.md)). A rented machine avoids this:
   [group-server.md](../hosting/group-server.md#hosting-from-the-launcher),
   [rented-server.md](../hosting/rented-server.md).

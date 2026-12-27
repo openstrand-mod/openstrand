@@ -14,7 +14,7 @@ enum class State:LONG {Starting,NoSteam,Ready,Calling,Linked,Refused,Waiting,End
 struct Control {
     uint32_t size;LONG host;uint32_t secret,serverPort;uint64_t target;LONG launcher;wchar_t dll[1024];   // asked. target: the host's Steam number (the friend's side)
     LONG stop;                                                                                              // told to end
-    LONG pid,state,friends,port,tries;uint64_t me;char why[240];                                            // answered. port: the friend's side's door on this PC
+    LONG pid,here,state,friends,port,tries;uint64_t me;char why[240];                                            // answered. here: the process has opened this block. port: the friend's side's door on this PC
 };
 inline constexpr unsigned DoorFirst=49140,DoorLast=49199;
 inline constexpr int64_t LeaveAfterMs=120000,NoGameYetMs=900000,StartMs=240000;
@@ -76,7 +76,7 @@ inline int run(const std::wstring& name,bool afterGame){
     auto* c=static_cast<Control*>(MapViewOfFile(map,FILE_MAP_ALL_ACCESS,0,0,sizeof(Control)));if(!c||c->size!=sizeof(Control))return 1;
     WSADATA ws;if(WSAStartup(MAKEWORD(2,2),&ws))return 1;
     timeBeginPeriod(1);
-    c->pid=LONG(GetCurrentProcessId());c->friends=0;
+    c->pid=c->here=LONG(GetCurrentProcessId());c->friends=0;
     auto tell=[&](State s,const std::string& why={}){c->state=LONG(s);const auto n=std::min(why.size(),sizeof(c->why)-1);std::memcpy(c->why,why.data(),n);c->why[n]=0;};
     auto now=[]{return int64_t(GetTickCount64());};
     auto game=[]{try{return gameRunning({},true);}catch(...){return true;}};
@@ -144,9 +144,11 @@ class Link {
     bool spawn(bool after){
         wchar_t self[32768];if(!GetModuleFileNameW(nullptr,self,32768))return false;
         std::wstring line=L"\""+std::wstring(self)+L"\" --steam-link "+name_+(after?L" after-game":L"");
-        STARTUPINFOW s{};s.cb=sizeof s;PROCESS_INFORMATION p{};c_->stop=0;c_->state=LONG(after?State::Waiting:State::Starting);c_->pid=0;c_->tries=0;c_->why[0]=0;
+        STARTUPINFOW s{};s.cb=sizeof s;PROCESS_INFORMATION p{};c_->stop=c_->here=0;c_->state=LONG(after?State::Waiting:State::Starting);c_->pid=0;c_->tries=0;c_->why[0]=0;
         if(!CreateProcessW(self,line.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,nullptr,&s,&p)){c_->state=LONG(State::Ended);return false;}
-        c_->pid=LONG(p.dwProcessId);CloseHandle(p.hThread);CloseHandle(p.hProcess);return true;}
+        c_->pid=LONG(p.dwProcessId);CloseHandle(p.hThread);
+        for(int i=0;i<200&&c_->here!=LONG(p.dwProcessId)&&WaitForSingleObject(p.hProcess,25)==WAIT_TIMEOUT;++i){}   // the block lives as long as somebody holds it: this launcher may end right away
+        CloseHandle(p.hProcess);return c_->here==LONG(p.dwProcessId);}
     void forget(){if(c_)UnmapViewOfFile(c_);if(map_)CloseHandle(map_);c_=nullptr;map_=nullptr;}
 public:
     ~Link(){forget();}
@@ -178,6 +180,7 @@ public:
         CloseHandle(h);return done;}
     // Steam is about to be asked to start the game: let go of it, and come back once the game runs.
     void makeWay(){if(!running())return;end();spawn(true);}
+    bool again(){return !running()&&c_&&c_->size==sizeof(Control)&&c_->state!=LONG(State::Refused)&&spawn(false);}   // it ended by itself (a crash) and is still needed: the same way, the same port
     void close(){end();forget();name_.clear();}
 };
 // Waits until Steam no longer counts the game as running: it notices some seconds (2 to 6 were seen) after the last program that held it has ended.

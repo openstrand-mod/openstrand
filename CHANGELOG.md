@@ -5,6 +5,8 @@ verification status is in [STATUS.md](STATUS.md).
 
 ## Unreleased
 
+- **Friends join through Steam.** Everyone has the game on Steam? Then your friends come in from any home: no router to set, no Tailscale, nothing to install. Send the invite as always. The box **Friends can join through Steam** on **Host a game** is
+  ticked from the start; the invite then names your Steam account, and Steam shows you as playing while you host. Friends with the Epic or Xbox version need an address in the invite, as before.
 - **An invite says how far it reaches.** The invite of **Host a game** holds the addresses of your PC, and a home address works only inside your home. The launcher now says so under the invite, opens your router's port as soon as you tick the box,
   and shows the steps for friends in other homes (**How friends elsewhere can join**). A join that cannot work says why, where it used to blame the firewall.
 - **Your router has to be set by hand?** Friends can paste your internet address behind the invite.

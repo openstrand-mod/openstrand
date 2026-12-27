@@ -67,7 +67,8 @@ The launcher watches what becomes of a start and says so on **Play**:
 
 ## "The group's server did not answer" when you join
 
-Most often the invite holds only the address of the host's home network, and you are somewhere else. The launcher says so when it can tell. The host needs to
+Most often the invite holds only the address of the host's home network, and you are somewhere else. The launcher says so when it can tell. Do you both have the game on Steam? Then the host
+ticks **Friends can join through Steam** on **Host a game**, starts, and sends a new invite. Otherwise the host needs to
 send a new invite after one of the steps in [Playing with friends who are not in your home](friends-elsewhere.md).
 
 ## The game cannot reach the server

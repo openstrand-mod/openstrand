@@ -22,6 +22,7 @@ inline constexpr Text Table[]={
     {"defaults_version","Defaults upgraded","Remembers that this launcher turned the new co-op features on once, so it does not do it again.","Settings"},
     {"player_id","Player number","A random number the launcher made once so servers can tell players apart.","Settings"},
     {"host_world","More to play","Your server has quests for three sides, world events every 20 minutes, homes that stay and a place to meet, for everyone who joins.","Settings"},
+    {"steam_join","Friends can join through Steam","For friends who have the game on Steam: nothing to install, no router.","Settings"},
     {"build_received","Build other players' structures","Builds the structures the server hands your game at once, even where the game's own spacing and area checks would stop them.","Settings"},
     {"publish_jobs","Publish jobs from Strandbox","Lets your game publish jobs to the group server and report runs.","Settings"},
     {"port_mapping","Open my router's port","While you host, asks your router to forward the port so friends outside your home can join.","Settings"},

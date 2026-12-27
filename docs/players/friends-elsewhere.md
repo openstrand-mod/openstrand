@@ -15,11 +15,27 @@ goes:
 |---|---|
 | This invite works only inside your home | Players on your home network |
 | ... and for friends who are connected to the same Tailscale (or other VPN) as you | Those, and friends on the same VPN |
+| This invite works from anywhere for friends who have the game on Steam | Everyone with the Steam version, and everyone in your home |
 | This invite works from anywhere | Everyone you send it to |
 
 Send a **new** invite after each change below. An old one keeps the old addresses.
 
 None of this is remote play: each of you runs your own copy of the game, and nobody sees or controls anybody's screen.
+
+## You all have the game on Steam: nothing to do
+
+1. In **Play**, **Host a game**, leave **Friends can join through Steam** ticked. It is on from the start.
+2. **Copy** the invite, send it, and choose **Start**.
+3. Your friends choose **Join a friend** and paste it. When your PC cannot be reached at its address, their launcher looks for you through Steam.
+
+Steam has to be running on every PC, each with an account that has the game. You need not be friends on Steam. There is nothing to install, no router and no VPN.
+
+Good to know:
+
+- The invite then names your Steam account. Clear the box if you do not want that, and use one of the ways below.
+- While you host, Steam shows you as playing, also when only the launcher is open. That ends two minutes after you close it.
+- When you start your game while friends are already playing, their connection pauses for some seconds and comes back by itself.
+- It works with the Steam version only. A friend with the Epic or Xbox version needs one of the ways below; the others can still come in through Steam.
 
 ## Way 1: your router (nothing to install)
 

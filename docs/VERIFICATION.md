@@ -3464,3 +3464,16 @@ The native setter can advance its day counter for backwards corrections; effects
 on quests/saves are unknown. Rain is shared differently (see "Works", 2026-11-09): not by copying the forecast,
 whose state is not deterministic from a seed, but by placing the game's own local rain or clear influence around the
 host. See `mod/README.md` for the one-copy experiments.
+
+## Friends join through Steam (2026-12-28)
+
+Design: [steam-link.md](design/steam-link.md). Test without Steam: `make -C launcher steamlink-test` (connections and datagrams through the tunnel, twenty at once, a reader that does not read, a stranger's invite, no server).
+
+Live on two PCs in one home, each with its own Steam account, with test copies of the game. The invite held no address, only the way through Steam:
+
+- The friend's launcher was connected 3.8 seconds after it began to look, took the host's save through it, and the game started from it. A second join found the running link and took 1.3 seconds.
+- Both games were connected and showed the other player for as long as they ran (some minutes); round trip 12 to 20 ms, about 5 KB a second each way.
+- The link on the friend's PC was ended by force while both played. Once it was open again, the game was connected again by itself.
+- An invite with another group's key was turned away, and nothing of it reached the server.
+
+Not seen yet: two homes on different internet connections, more than one friend, and a long session.

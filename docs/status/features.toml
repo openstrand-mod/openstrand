@@ -2987,6 +2987,20 @@ test = "Setup: a Windows PC with OpenStrand installed; a reachable directory wit
 needs = "game"
 
 [[feature]]
+id = "steam-link"
+name = "Friends join a hosted group through Steam (no router, no VPN)"
+pillar = "foundation"
+area = "hosting"
+focus = true
+status = "In development"
+verified = "partly 2026-12-28"
+record = "docs/VERIFICATION.md#friends-join-through-steam-2026-12-28"
+next = "live-test"
+task = "Play together from two different homes through Steam alone, with more than one friend and for a longer session (two PCs in one home with two Steam accounts have)."
+test = "Setup: two PCs in different homes, each with OpenStrand, Steam running with its own account that has the game, and no VPN. Do: one player uses **Host a game** with **Friends can join through Steam** ticked, sends the `DSG-` invite and starts; the other uses **Join a friend**. Pass: the friend's launcher connects, both see each other in the game, and both still do after ten minutes and after the host starts their game again."
+needs = "two-pcs"
+
+[[feature]]
 id = "port-mapping"
 name = "Router port mapping (UPnP, NAT-PMP, PCP) for players who host"
 pillar = "foundation"
