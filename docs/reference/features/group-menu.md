@@ -16,6 +16,7 @@ terminal, in the pause menu, or while Sam is down.
 |---|---|
 | **While you were away** | What friends, MULEs and accidents did with your cargo, what came back to you, and how far the group's story got |
 | **Cargo** | Your things by place: waiting for you, with you, in your vehicle, in your private lockers, with others, lying out there, taken by MULEs. Order cargo has the order's name |
+| **Story** | The orders under way: how much is delivered, who is on them, who has the cases, how far the destination is. A question whether to finish an order early stands at the top and can be answered here |
 | **History** | Everything of the last days, newest first |
 
 ## What can be done

@@ -1675,7 +1675,7 @@ struct Runtime final {
     mod::arrivals::Watch arrivals;bool cardsDrew=false,quickDrawn=false;   // the overlay has drawn here before; it draws the quick chat's wheel now
     // The group's menu (groupmenu.h, mod_runtime_groupmenu.cpp).
     struct GroupMenu;std::shared_ptr<GroupMenu> groupMenu;bool sticksHeld=false,sticksLong=false;bool groupMenuTried=false;bool groupMenuShown() const;bool groupMenuFresh();bool groupPanelHeld() const;void groupMenuStart();void groupMenuStop();void groupMenuHands(bool on);void groupMenuFrame();
-    void groupMenuDo(const mod::groupmenu::Act&,uint64_t now);void groupMenuAnswers(uint64_t now);void groupMenuThings(uint64_t now);void tickGroupMenu(uint64_t now);void groupMenuCommand(const std::string& text,uint64_t now);void groupMenuPaint(mod::overlay::Scene&,std::string& key,uint64_t now);
+    void groupMenuDo(const mod::groupmenu::Act&,uint64_t now);void groupMenuAnswers(uint64_t now);void groupMenuThings(uint64_t now);void groupMenuStory(uint64_t now);void groupMenuWayEnds();void tickGroupMenu(uint64_t now);void groupMenuCommand(const std::string& text,uint64_t now);void groupMenuPaint(mod::overlay::Scene&,std::string& key,uint64_t now);
     std::unique_ptr<mod::welcome::Guide> welcomeGuide;void tickWelcome(uint64_t now,bool world);   // welcome.h, kept in mod/welcome.txt
     void finderSignals(const std::vector<ds::broadcast::SignalNews>&,uint64_t now);std::string finderCommand(const std::vector<std::string>&,uint64_t now);
     struct JobVehicle {std::string id;uint64_t at=0,run=0;bool there=false;uint64_t entity=0;};std::map<std::string,JobVehicle> jobVehicles;uint64_t jobVehicleAt=0,jobVehicleSweepAt=0,jobVehiclePorter=0,jobVehicleSerial=0;bool jobVehicleNoted=false;void tickJobVehicles(uint64_t now);

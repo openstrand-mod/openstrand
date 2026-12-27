@@ -142,7 +142,7 @@ int main(int n,char** a){
             Stage t;t.begin(what=="find"?"start:heist":"start:teams",0,10);for(const char* id:{"a1","a2","a3","a4","a5","a6"})f.plan(id,t.e.document());if(what=="porters"){jobclient::Week w;w.left=3*86400;w.players=14;const char* n[]={"Visiting Sam","Host Sam","Porter 7","Bea","Mountain goat","Lou","Heartman's nap"};int64_t pts[]={186,151,97,64,60,35,20};for(int i=0;i<7;++i){jobclient::Porter p;p.place=unsigned(i+1);p.name=n[i];p.points=pts[i];p.jobs=9-i;p.wins=i<4?4-i:0;p.best=i<2?2-i:0;p.made=i==1?12:0;p.mine=i==2;w.rows.push_back(p);}f.week(w);while(f.catalogue(r,2,100000).shelf!=5)f.key(finder::Key::PageDown,r,100000);}
             if(what=="people"||what=="busy"||what=="report"||what=="reportjob"){f.here({{9,"Visiting Sam",40,"",1204318,2410000,9120},{11,"Bea",2400,"",40217,119600,237},{12,"Porter 7",-1,"region"},{13,"Host Sam",310,"busy"}});f.open(100000);f.key(finder::Key::PageDown,r,100000);if(what=="report")f.key(finder::Key::More,r,100000);if(what=="reportjob"){for(int i=0;i<4;++i)f.key(finder::Key::PageDown,r,100000);}if(what=="busy"){f.key(finder::Key::Right,r,100000);f.key(finder::Key::Enter,r,100000);}}
             card.catalogue=f.catalogue(r,2,100000);}else card.hint=f.hint(r,100000);}
-    else if(what.rfind("menu",0)==0||what=="tidings"){   // the group's menu (groupmenu.h): menuaway, menucargo, menuask, menumine, menuhistory, menuset, and the card after a start
+    else if(what.rfind("menu",0)==0||what=="tidings"){   // the group's menu (groupmenu.h): menuaway, menucargo, menuask, menumine, menustory, menustoryask, menuorder, menuhistory, menuset, and the card after a start
         card.play=true;groupmenu::Menu m("F4",true);const uint64_t now=500000000;using K=groupmenu::Key;
         static const std::map<uint32_t,std::pair<const char*,double>> things={{1,{"Ceramics",12}},{2,{"Chiral crystals",3.2}},{3,{"Lost cargo: medical supplies",20.5}},{4,{"PCC Level 2",10}},{5,{"Bridge boots Lv. 2",2}},{6,{"Hematic grenades",1.4}},{7,{"Order cargo: thermal pads",30}}};
         m.names({[](uint32_t h,double){const auto i=things.find(h);return i==things.end()?std::string():std::string(i->second.first);},[](int64_t n){return "Order No. "+std::to_string(n);},[](uint32_t h,double){const auto i=things.find(h);return i==things.end()?-1.:i->second.second;}});
@@ -160,9 +160,14 @@ int main(int n,char** a){
         m.read(*groupmenu::journalOf(body,int64_t(now/1000)),now);using T=groupmenu::Thing;
         m.things({{T::Is::With,1,0,"c1"},{T::Is::With,1,0,"c4"},{T::Is::With,7,0,"c2","","",38},{T::Is::Locker,4,0,"c5","","Lake Knot City"},{T::Is::Other,3,0,"c6","Bea","",0,1840,overlay::Vec3{1,2,3}},{T::Is::Ground,2,0,"c7","","",0,310,overlay::Vec3{1,2,3}}});
         m.settings({{"cargo_labels","Names over cargo","Shows whose cargo it is, and its condition, over what lies about.",true,false},{"group_menu_news","While you were away","A card after a start with what happened since you played last.",true,false},{"voice","Talk to the others","Push to talk, heard by whoever is near you.",false,true}});
+        {using S=groupmenu::Story;S st;S::Order o;o.mission=38;o.number=38;o.name="Recovery: Thermonuclear Bomb";o.here=true;o.total=9;o.delivered=4;o.mine=2;o.lying=1;o.mules=1;o.with={{"Bea",1}};o.who={{"",true,false},{"Bea",false,true},{"Visiting Sam",false,false}};o.why="waiting_for_players";o.at=overlay::Vec3{1,2,3};o.metres=2340;st.orders.push_back(o);
+         o={};o.mission=39;o.number=39;o.name="Order";o.here=true;o.total=1;o.mine=1;o.who={{"",true,false}};o.why="not_shared:single_case";o.metres=410;o.at=overlay::Vec3{1,2,3};st.orders.push_back(o);
+         o={};o.mission=40;o.number=40;o.total=3;o.who={{"Porter 7",false,false}};o.with={{"Porter 7",3}};st.orders.push_back(o);
+         if(what=="menustory"||what=="menustoryask")st.asks.push_back({38,2,7,3,1,3,74,"Bea","can_answer"});m.story(st,now);}
         m.room(overlay::MenuLayout::of(1920,1080).room());
         if(what=="tidings"){m.calm(now);card.tidings=m.tidings(now+1);}
-        else{m.open();m.step();const int turns=what=="menuaway"?0:what=="menuhistory"?2:what=="menuset"?3:1;for(int i=0;i<turns;++i)m.key(K::Right,now);
+        else{m.open();m.step();const int turns=what=="menuaway"?0:what=="menuhistory"?3:what=="menuset"?4:what.rfind("menustory",0)==0?0:what=="menuorder"?2:1;for(int i=0;i<turns;++i)m.key(K::Right,now);
+            if(what=="menustoryask")m.key(K::Enter,now);
             if(what=="menuask")m.key(K::More,now);if(what=="menuhistory")for(int i=0;i<6;++i)m.key(K::Down,now);if(what=="menuset")m.key(K::Down,now);
             if(what=="menumine"){for(int i=0;i<3;++i)m.key(K::Down,now);groupmenu::Act a;a.is=groupmenu::Act::Is::Fetch;m.answered(a,200,"",3,now);}
             card.menu=m.picture(now+1);}}

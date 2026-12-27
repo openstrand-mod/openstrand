@@ -322,8 +322,22 @@ static void dialogs(){
      CHECK(pic.answers.size()==1&&pic.answers[0].no&&pic.answers[0].to==1);
      s.run(2);auto asker=s.p[0].f->picture(s.now);bool any=false;for(auto& a:asker.answers)any=any||a.no;CHECK(any||asker.asks.empty());}
 }
+// The group menu's buttons: only the very question he was shown is answered.
+static void replies(){
+    using R=Finish::Reply;
+    {Net s(3);s.dialogsOn();s.run(1);s.hand(0,batch({0}));s.run(2);const auto nonce=s.nonce(0);auto& two=*s.p[1].f;auto& three=*s.p[2].f;
+     CHECK(nonce&&!two.reply(M,1,nonce+1,R::Yes,s.now)&&!two.reply(M,3,nonce,R::Yes,s.now)&&!two.reply(M2,1,nonce,R::Yes,s.now)&&!two.reply(M,1,nonce,R::Back,s.now));
+     s.run(3);CHECK(!s.said(0,Agreed)&&s.dialog(1,"early:ask"));
+     CHECK(two.reply(M,1,nonce,R::Yes,s.now)&&three.reply(M,1,nonce,R::Yes,s.now));s.run(4);
+     CHECK(!s.dialog(1,"early:ask")&&s.said(0,Agreed)&&s.hand(0,batch({0}))==Verdict::Pass);
+     CHECK(!two.reply(M,1,nonce,R::No,s.now));}                                           // it is over: the asker has his permission
+    {Net s(2);s.dialogsOn();s.run(1);s.hand(0,batch({0}));s.run(2);CHECK(s.p[1].f->reply(M,1,s.nonce(0),R::No,s.now));s.run(3);CHECK(s.nonce(0)==0&&!s.said(0,Agreed));}
+    {Net s(2);s.dialogsOn();s.run(1);s.hand(0,batch({0}));s.run(2);const auto nonce=s.nonce(0);auto& one=*s.p[0].f;
+     CHECK(!one.reply(M,1,nonce+1,R::Back,s.now)&&s.nonce(0)==nonce&&one.reply(M,1,nonce,R::Back,s.now));
+     s.run(3);CHECK(s.nonce(0)==0&&!s.dialog(0,"early:wait")&&!s.dialog(1,"early:ask")&&!one.reply(M,1,nonce,R::Back,s.now));}
+}
 int main(){
-    gate();agree(2);agree(3);timing();voters();members();wire();dialogs();
+    replies();gate();agree(2);agree(3);timing();voters();members();wire();dialogs();
     if(failures){std::fprintf(stderr,"%u earlyfinish oracle failures\n",failures);return 1;}
     std::puts("earlyfinish: gate, question, votes, permission, lifetime and wire passed");return 0;
 }

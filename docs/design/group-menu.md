@@ -115,4 +115,4 @@ thing, put it back, fetch all; take back a recycled case; each page with a contr
 1. The journal, the list of what waits, fetching single things, `aside`, `undo`.
 2. The menu's pages and pictures.
 3. In the game: *While you were away* and *Cargo*.
-4. *Story*, *History* with the launcher's part, then *Settings*. The hand-in card, votes and early-finish questions move in and are translated.
+4. *Story* (built: the page reads the story state document, and answers an early-finish question through `earlyfinish::Finish::reply`), *History* with the launcher's part, then *Settings*. The hand-in card and votes move in; everything is translated.

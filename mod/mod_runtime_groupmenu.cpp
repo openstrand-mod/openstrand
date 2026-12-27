@@ -13,14 +13,14 @@ namespace mod_runtime {
 #endif
 namespace {
 namespace gm=mod::groupmenu;
-constexpr uint64_t ReadMs=30000,OpenReadMs=4000,AfterMs=400,LostMs=15000,ThingsMs=300,CalmMs=6000;   // how often the journal is read, and while the menu is open; how long after something was done; again after no answer; his things; so long nothing goes on before the card comes
+constexpr uint64_t ReadMs=30000,OpenReadMs=4000,AfterMs=400,LostMs=15000,ThingsMs=300,StoryMs=1000,CalmMs=6000;   // how often the journal is read, and while the menu is open; how long after something was done; again after no answer; his things; what the story is at; so long nothing goes on before the card comes
 constexpr unsigned JournalMs=3000;constexpr float QuickMouse=1.5f;
 constexpr double Reached=4;                                                                     // so near nobody needs to be shown the way
 int64_t seconds(uint64_t now){return int64_t(now/1000);}
 }
 struct Runtime::GroupMenu {
     std::unique_ptr<gm::Menu> menu;std::unique_ptr<mod::jobclient::Worker> worker;gm::OneKey key,sticks;gm::OneKey::Now pressed;std::optional<mod::dialog::Hold> controls;   // controls: the game's own lock on the player's controls while the menu is open, a controller's buttons among them
-    uint64_t readAt=0,thingsAt=0,calmFrom=0,nextAsk=1;bool reading=false,told=false,dirty=false;int status=-1;
+    uint64_t readAt=0,thingsAt=0,storyAt=0,calmFrom=0,nextAsk=1;bool reading=false,told=false,dirty=false;int status=-1;
     // What was asked of the ledger: one act may be several requests, answered one by one.
     struct Open { gm::Act act;size_t left=0;uint64_t moved=0;int status=200;std::string code; };std::vector<std::shared_ptr<Open>> open;std::map<uint64_t,std::shared_ptr<Open>> asked;
     std::map<std::string,gm::Act> posted;uint64_t nextPost=1;
@@ -82,6 +82,10 @@ void Runtime::groupMenuDo(const gm::Act& a,uint64_t now){
     if(a.is==Is::Way){g.way=a.ids.empty()?std::string():a.ids[0];g.wayName=a.name;g.wayAt=a.at;g.waySeen=now;g.menu->way(g.way);g.menu->close();note(("GROUPMENU shows the way to "+g.way+"\n").c_str());return;}
     if(a.is==Is::NoWay){g.way.clear();g.wayAt.reset();g.menu->way({});return;}
     if(a.is==Is::Undo||a.is==Is::Seen){for(auto& b:bodies){const auto tag="say "+std::to_string(g.nextPost++);g.posted[tag]=a;g.worker->post({tag,"POST",api::Journal,b});}if(a.is==Is::Undo)note(("GROUPMENU asks to take back line "+std::to_string(a.line)+"\n").c_str());return;}
+    if(a.is==Is::Answer){using R=mod::earlyfinish::Finish::Reply;bool took=false;
+        {std::lock_guard<std::mutex> guard(earlyLock);took=earlyFinish.reply(uint64_t(a.mission),a.party,a.nonce,a.key=="back"?R::Back:a.key=="yes"?R::Yes:R::No,now);}
+        note(("GROUPMENU answers the question about order "+std::to_string(a.mission)+": "+a.key+(took?"":", which is over")+"\n").c_str());
+        g.menu->answered(a,took?200:409,took?"":"over",0,now);g.storyAt=0;return;}
     if(a.is!=Is::Fetch&&a.is!=Is::Aside)return;
     if(!caseCore){g.menu->answered(a,0,{},0,now);return;}
     auto o=std::make_shared<GroupMenu::Open>();o->act=a;
@@ -107,6 +111,17 @@ void Runtime::groupMenuAnswers(uint64_t now){
         if(--o->left)continue;
         note(("GROUPMENU answered: status "+std::to_string(o->status)+(o->code.empty()?"":" "+o->code)+", "+std::to_string(o->moved)+" things\n").c_str());
         g.menu->answered(o->act,o->moved?200:o->status,o->code,o->moved,now);g.dirty=true;g.readAt=std::min(g.readAt,now+AfterMs);}}
+// What the group's story is at: the document everything else that shows it goes by.
+void Runtime::groupMenuStory(uint64_t now){
+    auto& g=*groupMenu;if(!config.storyShared||now<g.storyAt)return;
+    g.storyAt=now+StoryMs;
+    auto s=gm::storyOf(storyStateDocument().dump());if(!s)return;
+    const bool order=g.way.size()>1&&g.way[0]=='o';bool led=false;
+    for(auto& o:s->orders){if(const auto m=caseMissions.find(uint64_t(o.mission));o.here&&m!=caseMissions.end()&&m->second.hasDestination)gm::put(o.at,o.metres,m->second.destination,cache.local.position);
+        if(order&&g.way=="o"+std::to_string(o.mission)&&o.at){g.wayAt=o.at;g.waySeen=now;led=true;}}
+    if(order&&!led&&now>g.waySeen+OpenReadMs)groupMenuWayEnds();                       // handed in, or not his any more
+    g.menu->story(std::move(*s),now);if(g.menu->shown())g.dirty=true;}
+void Runtime::groupMenuWayEnds(){auto& g=*groupMenu;note("GROUPMENU the way ends\n");g.way.clear();g.wayAt.reset();g.menu->way({});}
 void Runtime::groupMenuThings(uint64_t now){
     auto& g=*groupMenu;if(now<g.thingsAt)return;
     g.thingsAt=now+ThingsMs;
@@ -115,9 +130,9 @@ void Runtime::groupMenuThings(uint64_t now){
         if(m.is==M::Ground)gm::put(t,m.at,cache.local.position);his.push_back(std::move(t));}
     auto all=gm::thingsOf(std::move(his),g.menu->elsewhere(),under,int64_t(gameArea),cache.local.position);
     // The way goes with the thing; it ends when he has it, or nobody knows where it is any more.
-    if(!g.way.empty()){const auto t=std::find_if(all.begin(),all.end(),[&](const gm::Thing& x){return x.id==g.way;});
+    if(!g.way.empty()&&g.way[0]!='o'){const auto t=std::find_if(all.begin(),all.end(),[&](const gm::Thing& x){return x.id==g.way;});
         if(t!=all.end()&&t->at){g.wayAt=t->at;g.waySeen=now;}
-        else if((t!=all.end()&&t->is==gm::Thing::Is::With)||now>g.waySeen+OpenReadMs){note("GROUPMENU the way ends\n");g.way.clear();g.wayAt.reset();g.menu->way({});}}
+        else if((t!=all.end()&&t->is==gm::Thing::Is::With)||now>g.waySeen+OpenReadMs)groupMenuWayEnds();}
     // The names of the orders that are spoken of.
     if(sampler&&now>=g.ordersAt){g.ordersAt=now+OpenReadMs;std::vector<uint64_t> ids;for(auto m:g.menu->orders())if(m>0&&!g.orders.count(m))ids.push_back(uint64_t(m));for(auto& t:all)if(t.order>0&&!g.orders.count(t.order))ids.push_back(uint64_t(t.order));
         if(!ids.empty())for(auto& o:orderNames.read(*sampler,sampler->base,ids))if(o.found&&(o.number||o.named)&&g.items.order(*sampler,sampler->base,o.address))g.orders[int64_t(o.mission)]=(o.number?"[Order No. "+std::to_string(o.number)+"] ":std::string())+o.name;}
@@ -130,18 +145,19 @@ void Runtime::tickGroupMenu(uint64_t now){
     const bool world=inWorldNow()&&!pauseOnlyNow;
     if(world&&!g.reading&&now>=g.readAt){g.reading=true;g.readAt=now+(m.shown()||!g.way.empty()?OpenReadMs:ReadMs);g.worker->post({"read","GET",std::string(api::Journal)+"?where=1&version="+m.version(),""});}
     if(m.shown()||!g.way.empty()||now>=g.thingsAt+ReadMs)groupMenuThings(now);
+    if(m.shown()||!g.way.empty())groupMenuStory(now);
     const bool other=(debugPanel&&debugPanel->isOpen())||(editor&&editor->shown())||flyEditing||(jobBoard&&jobBoard->shown())||(finder&&finder->shown())||(chatBox&&chatBox->typing())||(helpPage&&helpPage->shown())||(roster&&roster->shown())||statusOpen||spectating()||terminalNow||photoModeNow;
     const bool may=world&&!other&&!inEvent&&!vitalsSeen.dead&&!vitalsSeen.caught;
     if(m.shown()&&!may)m.close();
     const bool was=m.shown();const unsigned vk=config.groupMenuKey?config.groupMenuKey:config.storyPanelKey;
     g.pressed=g.key.look(modKey(vk),m.shown(),now);
-    if(g.pressed.press){if(m.shown())m.close();else if(may&&mod::overlay::trouble().empty()&&(!dialogApi||!dialogApi->free||dialogApi->free())){m.open();g.readAt=0;g.thingsAt=0;g.ordersAt=0;groupMenuThings(now);note("GROUPMENU opened\n");}}
+    if(g.pressed.press){if(m.shown())m.close();else if(may&&mod::overlay::trouble().empty()&&(!dialogApi||!dialogApi->free||dialogApi->free())){m.open();g.readAt=0;g.thingsAt=0;g.ordersAt=0;g.storyAt=0;groupMenuThings(now);groupMenuStory(now);note("GROUPMENU opened\n");}}
     // Both sticks of a controller: a tap is the menu, held it is Strandbox where that is on (mod_runtime_interface.cpp). The lab's debug menu keeps them for itself.
     if(!mod::debugmenu::enabled(config)){
         const auto s=g.sticks.look((flyPad().buttons&mod::debugmenu::PadOpen)==mod::debugmenu::PadOpen,m.shown(),now);
         if(s.held&&!sticksHeld&&!m.shown())sticksLong=true;else if(!s.held)sticksLong=false;
         sticksHeld=s.held;
-        if(s.press){if(m.shown())m.close();else if(may&&mod::overlay::trouble().empty()&&(!dialogApi||!dialogApi->free||dialogApi->free())){m.open();m.hands(true);g.readAt=0;g.thingsAt=0;g.ordersAt=0;groupMenuThings(now);note("GROUPMENU opened with the sticks\n");}}}
+        if(s.press){if(m.shown())m.close();else if(may&&mod::overlay::trouble().empty()&&(!dialogApi||!dialogApi->free||dialogApi->free())){m.open();m.hands(true);g.readAt=0;g.thingsAt=0;g.ordersAt=0;g.storyAt=0;groupMenuThings(now);groupMenuStory(now);note("GROUPMENU opened with the sticks\n");}}}
     if(m.shown()!=g.taken)groupMenuHands(m.shown());
     auto act=[&](const gm::Act& a){g.dirty=true;groupMenuDo(a,now);};
     if(g.taken){
@@ -180,7 +196,7 @@ void Runtime::groupMenuCommand(const std::string& text,uint64_t now){
     auto& g=*groupMenu;auto& m=*g.menu;using K=gm::Key;static const std::map<std::string,K> keys={{"up",K::Up},{"down",K::Down},{"left",K::Left},{"right",K::Right},{"enter",K::Enter},{"back",K::Back},{"more",K::More}};
     std::istringstream in(text);std::vector<std::string> w;for(std::string x;in>>x;)w.push_back(x);
     if(w.size()<2||w.back()!=mod::runStamp()){note("GROUPMENU ignored a command for another process\n");return;}
-    if(w[0]=="open"){m.open();g.readAt=0;g.thingsAt=0;g.ordersAt=0;groupMenuThings(now);}
+    if(w[0]=="open"){m.open();g.readAt=0;g.thingsAt=0;g.ordersAt=0;g.storyAt=0;groupMenuThings(now);groupMenuStory(now);}
     else if(w[0]=="close")m.close();
     else if(w[0]=="key"&&w.size()==3&&keys.count(w[1]))groupMenuDo(m.key(keys.at(w[1]),now),now);
     else if(w[0]=="row"&&w.size()>2){std::string part=w[1];for(size_t i=2;i+1<w.size();++i)part+=" "+w[i];const auto p=m.picture(now);size_t at=gm::Menu::npos;for(size_t i=p.rows.size();i--;)if((p.rows[i].text+" "+p.rows[i].sub+" "+p.rows[i].head).find(part)!=std::string::npos)at=i;
@@ -201,10 +217,10 @@ void Runtime::groupMenuPaint(mod::overlay::Scene& scene,std::string& key,uint64_
     if(g.wayAt&&!scene.goal){
         if(!arenaCamera)placesLook();
         const auto& at=cache.local.position;const double metres=std::hypot((*g.wayAt)[0]-at[0],(*g.wayAt)[1]-at[2]);
-        if(arenaCamera){mod::overlay::Vec3 to=*g.wayAt;to[2]+=1;constexpr uint32_t Gold=0xff5ccfff;
+        if(arenaCamera){mod::overlay::Vec3 to=*g.wayAt;to[2]+=1;constexpr uint32_t Gold=0xff5ccfff;const auto icon=uint16_t(g.way[0]=='o'?mod::icons::Flag:mod::icons::Crate);
             char far[24];if(metres<1000)std::snprintf(far,sizeof far,"%.0f m",metres);else std::snprintf(far,sizeof far,"%.1f km",metres/1000);
-            if(metres>Reached)scene.goal=mod::overlay::Goal{to,g.wayName,far,Gold,uint16_t(mod::icons::Crate)};
-            mod::overlay::Label l;l.at=to;l.text=g.wayName;l.sub=far;l.color=Gold;l.icon=uint16_t(mod::icons::Crate);scene.labels.push_back(std::move(l));
+            if(metres>Reached)scene.goal=mod::overlay::Goal{to,g.wayName,far,Gold,icon};
+            mod::overlay::Label l;l.at=to;l.text=g.wayName;l.sub=far;l.color=Gold;l.icon=icon;scene.labels.push_back(std::move(l));
             scene.play=true;key+=(key.empty()?"way|":"+way|")+std::to_string(now/100);}}}
 #ifndef _WIN32
 #pragma GCC visibility pop

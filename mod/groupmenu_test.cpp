@@ -98,12 +98,43 @@ void far(){
     // A case of his order that only his game knows: with its place, and once, though the server tells of it too.
     T own{T::Is::Ground,6,0,"e5"};own.order=38;mod::groupmenu::put(own,{3,2,4},{0,0,0});const auto both=thingsOf({{T::Is::With,1,0,"c1"},own},j->elsewhere,{38},7,{0,0,0});CHECK(both.size()==7&&both[2].id=="e5"&&both[2].metres==5&&both[2].at&&*both[2].at==mod::overlay::Vec3({3,4,2}));
     CHECK(!made(d).elsewhere().empty());}
+// The Story page: from the document of the group story state, as it is built for every display.
+const char* const Doc=R"j({"format":1,"me":1,"orders":[
+ {"mission":38,"number":38,"name":"Nine crates","here":true,"units":{"total":9,"delivered_here":[0,1],"delivered_group":[1,2],"missing":[3,4,5,6,7,8],"pick_up":[2]},
+  "participants":[{"party":1,"name":null,"you":true,"status":"ready"},{"party":2,"name":"Bea","you":false,"status":"under_way"},{"party":3,"name":null,"you":false,"status":"ready"}],
+  "cases":[{"id":"u38.0","where":"delivered","mine":false},{"id":"u38.3","where":"porter","mine":true},{"id":"u38.4","where":"porter","mine":false,"holder_name":"Bea"},{"id":"u38.5","where":"truck","mine":false,"holder_name":"Bea"},{"id":"u38.6","where":"ground","mine":false},{"id":"u38.7","where":"mule","mine":false},{"id":"u38.8","where":"porter","mine":false,"holder_name":null}]},
+ {"mission":40,"number":null,"name":null,"here":false,"units":{"total":null,"delivered_here":[],"delivered_group":[],"missing":[],"pick_up":[]},"participants":[{"party":2,"name":"Bea","you":false,"status":"under_way"}],"cases":[]}],
+ "blockers":[{"code":"missing_units","mission":38,"detail":{}},{"code":"waiting_for_players","mission":38,"detail":{"ready":2,"of":3}}],
+ "decisions":[{"type":"early_finish","mission":38,"asker":2,"asker_name":"Bea","nonce":77,"missing_units":[3,4],"agreed":0,"of":2,"mine":"can_answer","deadline_s":41}]})j";
+void tale(){
+    for(const char* bad:{"","[]","{}","{\"format\":2,\"orders\":[]}","{\"format\":1}"})CHECK(!storyOf(bad));
+    auto s=storyOf(Doc);CHECK(s&&s->orders.size()==2&&s->asks.size()==1);if(!s||s->orders.size()!=2||s->asks.size()!=1)return;
+    CHECK(s->orders[0].delivered==3&&s->orders[0].total==9&&s->orders[0].mine==1&&s->orders[0].lying==1&&s->orders[0].mules==1&&s->orders[0].with.size()==2&&s->orders[0].with[0]==(std::pair<std::string,int>("Bea",2))&&s->orders[0].why=="waiting_for_players");
+    s->orders[0].at=mod::overlay::Vec3{5,6,7};s->orders[0].metres=1500;
+    auto m=made(body("a",Two));m.names({[](uint32_t h,double){return "Item "+std::to_string(h);},[](int64_t o){return o==38?std::string("[Order No. 38] Nine crates"):std::string();},{}});
+    m.open();CHECK(m.picture(Now).page==0&&m.picture(Now).pages.size()==3);m.close();
+    // A question that waits for him comes first, before what is new.
+    m.story(*s,Now);m.open();auto p=m.picture(Now);CHECK(p.pages.size()==4&&p.page==2&&p.pages[2].count==1&&p.pages[2].news&&p.rows.size()==3);if(p.rows.size()!=3)return;
+    CHECK(p.rows[0].head=="Questions"&&p.rows[0].text=="Bea wants to finish an order early"&&p.rows[0].sub=="[Order No. 38] Nine crates|0 of 2 agreed"&&p.rows[0].side=="41 s"&&p.detail.acts.size()==2);
+    CHECK(!m.key(K::Enter,Now));p=m.picture(Now);CHECK(p.detail.ask&&p.detail.acts[0].text=="Agree"&&p.detail.points.size()==3);
+    auto a=m.key(K::Enter,Now);CHECK(a.is==Is::Answer&&a.key=="yes"&&a.mission==38&&a.party==2&&a.nonce==77&&bodies(a).empty());m.answered(a,200,"",0,Now);CHECK(m.picture(Now).say=="You agreed.");
+    a=m.key(K::More,Now);CHECK(a.is==Is::Answer&&a.key=="no");m.answered(a,409,"over",0,Now);CHECK(m.picture(Now).say=="That has changed in the meantime."&&!m.picture(Now).good);
+    // It is over while he reads: the question goes, and he agreed to nothing.
+    m.key(K::Enter,Now);CHECK(m.picture(Now).detail.ask);auto over=*s;over.asks[0].nonce=78;m.story(over,Now);CHECK(!m.picture(Now).detail.ask&&m.picture(Now).say=="That has changed in the meantime.");
+    over.asks[0].mine="asker";m.story(over,Now);a=m.key(K::Enter,Now);CHECK(a.key=="back"&&a.nonce==78);over.asks[0].mine="answered";m.story(over,Now);CHECK(m.picture(Now).detail.acts.empty()&&!m.picture(Now).pages[2].news);
+    // The orders: how many cases are in, and who has the rest.
+    m.key(K::Down,Now);p=m.picture(Now);CHECK(p.rows[1].head=="Under way"&&p.rows[1].text=="[Order No. 38] Nine crates"&&p.rows[1].sub=="3 of 9 delivered|With Bea, Another player"&&p.rows[1].side=="1.5 km");
+    CHECK(p.detail.points==(std::vector<std::string>{"You have 1 of its cases.","Bea has 2 of its cases.","Another player has 1 of its cases.","1 of its cases lies out there.","MULEs have 1 of its cases.","The others have handed in your cases too. Yours still lie at the destination.","It ends once all of you are at the destination: 2 of 3 are there."}));
+    a=m.key(K::Enter,Now);CHECK(a.is==Is::Way&&a.ids==std::vector<std::string>{"o38"}&&a.at&&(*a.at)[1]==6);m.way("o38");CHECK(m.key(K::Enter,Now).is==Is::NoWay);
+    m.key(K::Down,Now);p=m.picture(Now);CHECK(p.rows[2].head=="What the others are on"&&p.rows[2].text=="An order"&&p.rows[2].sub=="With Bea"&&p.detail.text=="You have not taken this order."&&p.detail.acts.empty());
+    m.key(K::Up,Now);m.key(K::More,Now);CHECK(m.picture(Now).page==1);
+    auto none=made(body("a","[]","[]",31));none.story({},Now);none.open();none.key(K::Right,Now);CHECK(none.picture(Now).page==2&&none.picture(Now).nothing=="No order is under way.");}
 void card(){
     auto m=made(body("a",Two));CHECK(!m.tidings(Now).on);m.calm(Now);const auto t=m.tidings(Now+1);CHECK(t.on&&t.rows.size()==4&&t.key=="F4"&&!m.tidings(Now+CardMs).on);m.calm(Now+2*CardMs);CHECK(!m.tidings(Now+2*CardMs+1).on);   // once
     auto o=made(body("a",Two));o.open();o.close();o.calm(Now);CHECK(!o.tidings(Now+1).on);                                 // he has looked already
     auto off=made(body("a",Two),false);off.calm(Now);CHECK(!off.tidings(Now+1).on);auto old=made(body("a","[]","[]",31));old.calm(Now);CHECK(!old.tidings(Now+1).on);}
 }
 int main(){
-    try{reading();away();fetching();mine();rest();why();key();far();card();}catch(const std::exception& e){std::fprintf(stderr,TEST_LABEL " oracle: %s\n",e.what());return 1;}
+    try{reading();away();fetching();mine();rest();why();key();far();tale();card();}catch(const std::exception& e){std::fprintf(stderr,TEST_LABEL " oracle: %s\n",e.what());return 1;}
     if(failures)return 1;
     std::puts("group menu tests: ok");return 0;}

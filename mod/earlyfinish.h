@@ -66,6 +66,9 @@ public:
         int64_t self=0;std::vector<Asked> asks;std::vector<Answer> answers;std::vector<std::pair<uint64_t,uint64_t>> permits;   // mission, expires
     };
     Picture picture(uint64_t now) const;
+    // The group menu's buttons (groupmenu.h): exactly the question he was shown, asked by `party`; his own is only taken back. False when it is over.
+    enum class Reply : uint8_t { Yes,No,Back };
+    bool reply(uint64_t mission,int64_t party,int64_t nonce,Reply,uint64_t now);
 private:
     std::string told_;uint64_t toldUntil_=0;
     struct Ask {int64_t nonce=0;std::set<uint8_t> units;uint64_t started=0,said=0;unsigned quick=0;};

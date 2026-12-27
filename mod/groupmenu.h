@@ -45,28 +45,39 @@ struct Thing {
     enum class Is : uint8_t { With,Vehicle,Locker,Other,Ground,Mule } is=Is::With;
     uint32_t hash=0;double amount=0;std::string id={},who={},place={};int64_t order=0;double metres=-1;std::optional<overlay::Vec3> at={}; };   // id: the case, "" none; who: has it; place: the name of the locker's place, "" not known
 std::vector<Thing> thingsOf(std::vector<Thing> his,const std::vector<Far>&,const std::set<int64_t>& underWay,int64_t area,const std::array<double,3>& me);   // his: what is with him; underWay: the orders whose cases he asks after; me: as Far::at
-void put(Thing&,const std::array<double,3>& at,const std::array<double,3>& me);           // where it lies and how far that is; both as Far::at
+void put(std::optional<overlay::Vec3>& at,double& metres,const std::array<double,3>& there,const std::array<double,3>& me);   // where it is on the picture and how far that is; both places as Far::at
+inline void put(Thing& t,const std::array<double,3>& there,const std::array<double,3>& me){put(t.at,t.metres,there,me);}
+// ---- What the group's story is at (world/storystate.h document)
+struct Story {
+    struct Who { std::string name;bool you=false,ready=false; };                            // name: "" not known; ready: at the destination
+    struct Order { int64_t mission=0,number=-1;std::string name;bool here=false;int total=-1,delivered=0,missing=0,pickUp=0,mine=0,lying=0,mules=0;std::vector<Who> who;std::vector<std::pair<std::string,int>> with;std::string why;std::optional<overlay::Vec3> at={};double metres=-1; };   // here: he has taken it; with: who has how many of its cases; why: what keeps it from ending for all, a code of the document; at: where it goes, when that is one place on this map
+    struct Ask { int64_t mission=0,party=0,nonce=0,missing=0,agreed=0,of=0,left=0;std::string by,mine; };   // somebody wants to finish an order without all of its cases. mine: "can_answer", "answered", "asker", "not_asked"; left: seconds
+    std::vector<Order> orders;std::vector<Ask> asks;
+};
+std::optional<Story> storyOf(const std::string& document);                               // nothing when it is no such document
 struct Setting { std::string key,name,text;bool on=false,later=false; };                 // later: from the next start on
 struct Names { std::function<std::string(uint32_t hash,double amount)> item;std::function<std::string(int64_t mission)> order;std::function<double(uint32_t hash,double amount)> weight; };   // in the player's language, "" (below 0) not known
 // ---- What he does
 enum class Key : uint8_t { Up,Down,Left,Right,Enter,Back,PageUp,PageDown,More };          // Left, Right, PageUp, PageDown: the page before and after; More: the second thing that can be done
 struct Act {
-    enum class Is : uint8_t { None,Fetch,Aside,Undo,Seen,Way,NoWay,Set } is=Is::None;
+    enum class Is : uint8_t { None,Fetch,Aside,Undo,Seen,Way,NoWay,Set,Answer } is=Is::None;
     std::vector<std::pair<std::string,std::vector<int64_t>>> batches;                      // Fetch: which things of which batch
     std::vector<std::string> ids;uint64_t line=0;                                          // Aside; Undo, Seen
     std::string name,key;std::optional<overlay::Vec3> at;bool on=false;                    // Way; Set
+    int64_t mission=0,party=0,nonce=0;                                                    // Answer: to which question; key: "yes", "no", "back" (his own question)
     explicit operator bool() const {return is!=Is::None;}
-    bool operator==(const Act& o) const {return is==o.is&&batches==o.batches&&ids==o.ids&&line==o.line&&key==o.key&&on==o.on;}
+    bool operator==(const Act& o) const {return is==o.is&&batches==o.batches&&ids==o.ids&&line==o.line&&key==o.key&&on==o.on&&mission==o.mission&&party==o.party&&nonce==o.nonce;}
 };
 std::string codeOf(const std::string& body);                                              // why the server refused, the word at the end of its message: "found"
 std::vector<std::string> bodies(const Act&);                                               // the requests of it: Fetch and Aside to the ledger, Undo and Seen to the journal
 class Menu {
 public:
-    enum class Page : uint8_t { Away,Cargo,History,Settings };
+    enum class Page : uint8_t { Away,Cargo,Story,History,Settings };
     Menu(std::string keyName,bool card):key_(std::move(keyName)),card_(card){}
     void names(Names n){names_=std::move(n);}
     void read(Journal,uint64_t now);
     void things(std::vector<Thing> v){things_=std::move(v);}
+    void story(groupmenu::Story v,uint64_t now){story_=std::move(v);hasStory_=true;check(now);}
     void settings(std::vector<Setting> v){settings_=std::move(v);}
     void room(float points){room_=points;}                                                // how high the list is (overlay::MenuLayout::room)
     void hands(bool pad){pad_=pad;}
@@ -88,11 +99,11 @@ public:
     void calm(uint64_t now){if(card_&&!cardAt_&&!cardDone_&&known_&&since_&&!recent().empty())cardAt_=now;}   // he stands in the world and nothing goes on: the card may come
     overlay::Tidings tidings(uint64_t now) const;
 private:
-    struct Offer { std::string text;Act act;std::string why={};std::optional<overlay::Menu::Detail> ask={};std::optional<Page> to={}; };   // why: it cannot be done; ask: shown first; to: only leads there
+    struct Offer { std::string text;Act act;std::string why={};std::optional<overlay::Menu::Detail> ask={};std::optional<Page> to={};std::string yes={}; };   // why: it cannot be done; ask: shown first, with `yes` on the button that does it; to: only leads there
     struct Entry { std::string id;overlay::Menu::Row row;overlay::Menu::Detail detail;std::vector<Offer> offers; };
     std::vector<Page> pages() const;
     std::vector<Entry> entries(uint64_t now) const;
-    std::vector<Entry> away(uint64_t now) const;std::vector<Entry> cargo(uint64_t now) const;std::vector<Entry> history(uint64_t now) const;std::vector<Entry> switches() const;
+    std::vector<Entry> away(uint64_t now) const;std::vector<Entry> cargo(uint64_t now) const;std::vector<Entry> tale() const;std::vector<Entry> history(uint64_t now) const;std::vector<Entry> switches() const;
     Entry entry(const Line&,uint64_t now) const;
     Offer undo(const Line&) const;Offer fetch(const std::vector<std::pair<const Batch*,const Item*>>&,bool all) const;
     std::vector<const Line*> recent() const;                                              // what others did, and what became of his own things, since he was here last
@@ -100,9 +111,9 @@ private:
     size_t chosen(const std::vector<Entry>&) const;
     void choose(const std::vector<Entry>&,size_t);void turn(Page);void check(uint64_t now);void say(std::string t,uint64_t now,bool good=false){say_=std::move(t);good_=good;sayUntil_=now+SayMs;}
     Act offer(const Entry&,size_t,uint64_t now);
-    std::string key_;bool card_;Names names_;Journal journal_;std::vector<Thing> things_;std::vector<Setting> settings_;
+    std::string key_;bool card_;Names names_;Journal journal_;std::vector<Thing> things_;groupmenu::Story story_;bool hasStory_=false;std::vector<Setting> settings_;
     bool cardDone_=false,known_=false,shown_=false,pad_=false,good_=false;std::optional<uint64_t> since_;uint64_t looked_=0,told_=0,cardAt_=0,sayUntil_=0;float room_=670;
     Page page_=Page::Away;std::map<Page,std::pair<std::string,size_t>> at_;std::map<Page,size_t> first_;std::string say_,way_;   // at_: the row he chose on a page, by its name and by its place
-    struct Ask { Act act;overlay::Menu::Detail detail; };std::optional<Ask> ask_;
+    struct Ask { Act act;overlay::Menu::Detail detail;std::string yes; };std::optional<Ask> ask_;
 };
 }

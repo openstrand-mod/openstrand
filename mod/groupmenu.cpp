@@ -87,7 +87,28 @@ std::optional<Journal> journalOf(const std::string& body,int64_t seconds){
         if(e.has("x")){f.placed=true;f.at={e.get("x").real(),e.get("y").real(),e.get("z").real()};}
         j.elsewhere.push_back(std::move(f));}
     return j;}
-void put(Thing& t,const std::array<double,3>& at,const std::array<double,3>& me){t.at=overlay::Vec3{at[0],at[2],at[1]};t.metres=std::hypot(at[0]-me[0],at[2]-me[2]);}
+std::optional<Story> storyOf(const std::string& document){
+    const Value d=parsed(document);if(!d.isObject()||d.get("format").integer(0)!=1||!d.get("orders").isArray())return {};
+    const auto text=[](const Value& v){return v.isString()?v.string():std::string();};
+    Story s;const int64_t me=d.get("me").integer(0);
+    for(auto& e:d.get("orders").items()){Story::Order o;o.mission=e.get("mission").integer(0);if(o.mission<=0)continue;
+        o.number=e.get("number").isInt()?e.get("number").integer():-1;o.name=text(e.get("name"));o.here=e.get("here").boolean();
+        const auto& u=e.get("units");std::set<int64_t> in;for(const char* k:{"delivered_here","delivered_group"})for(auto& n:u.get(k).items())in.insert(n.integer(0));
+        o.total=u.get("total").isInt()?int(u.get("total").integer()):-1;o.delivered=int(in.size());o.missing=int(u.get("missing").items().size());o.pickUp=int(u.get("pick_up").items().size());
+        for(auto& p:e.get("participants").items())o.who.push_back({text(p.get("name")),p.get("you").boolean(),text(p.get("status"))=="ready"});
+        for(auto& c:e.get("cases").items()){const auto where=text(c.get("where"));
+            if(where=="delivered"||where=="gone")continue;
+            if(c.get("mine").boolean())++o.mine;
+            else if(where=="ground")++o.lying;
+            else if(where=="mule"||where=="post")++o.mules;
+            else{const auto who=text(c.get("holder_name"));auto w=std::find_if(o.with.begin(),o.with.end(),[&](auto& x){return x.first==who;});if(w==o.with.end())o.with.push_back({who,1});else ++w->second;}}
+        s.orders.push_back(std::move(o));}
+    // What keeps an order from ending for everybody: the first thing said of it that he can do something about, or that explains it.
+    for(auto& b:d.get("blockers").items())for(auto& o:s.orders)if(o.mission==b.get("mission").integer(0)&&o.why.empty()){const auto c=text(b.get("code"));if(c=="multiple_destinations"||c=="not_shared"||c=="waiting_for_players")o.why=c=="not_shared"?c+":"+text(b.get("detail").get("reason")):c;}
+    for(auto& e:d.get("decisions").items())if(text(e.get("type"))=="early_finish"){Story::Ask a;a.mission=e.get("mission").integer(0);a.party=e.get("asker").integer(0);a.nonce=e.get("nonce").integer(0);a.by=text(e.get("asker_name"));a.mine=text(e.get("mine"));
+        a.missing=int64_t(e.get("missing_units").items().size());a.agreed=e.get("agreed").integer(0);a.of=e.get("of").integer(0);a.left=e.get("deadline_s").integer(0);if(a.mission>0&&(a.party||me==0))s.asks.push_back(std::move(a));}
+    return s;}
+void put(std::optional<overlay::Vec3>& at,double& metres,const std::array<double,3>& there,const std::array<double,3>& me){at=overlay::Vec3{there[0],there[2],there[1]};metres=std::hypot(there[0]-me[0],there[2]-me[2]);}
 std::vector<Thing> thingsOf(std::vector<Thing> out,const std::vector<Far>& far,const std::set<int64_t>& underWay,int64_t area,const std::array<double,3>& me){
     std::set<std::string> with;for(auto& t:out)if(!t.id.empty())with.insert(t.id);
     for(auto& f:far){
@@ -125,6 +146,7 @@ void Menu::check(uint64_t now){
     if(a.is==Act::Is::Fetch)for(auto& [id,items]:a.batches){const auto b=std::find_if(journal_.waiting.begin(),journal_.waiting.end(),[&](const Batch& x){return x.id==id;});good=good&&b!=journal_.waiting.end();
         if(good)for(auto n:items)good=good&&std::any_of(b->items.begin(),b->items.end(),[&](const Item& x){return x.n==n;});}
     if(a.is==Act::Is::Aside)for(auto& id:a.ids)good=good&&journal_.fetched.count(id);
+    if(a.is==Act::Is::Answer)good=std::any_of(story_.asks.begin(),story_.asks.end(),[&](const Story::Ask& q){return q.mission==a.mission&&q.party==a.party&&q.nonce==a.nonce&&q.mine==(a.key=="back"?"asker":"can_answer");});
     if(a.is==Act::Is::Undo)good=std::any_of(journal_.lines.begin(),journal_.lines.end(),[&](const Line& l){return l.id==a.line&&l.undo;});
 #endif
     if(!good){ask_.reset();say("That has changed in the meantime.",now);}}
@@ -142,10 +164,14 @@ std::vector<const Line*> Menu::recent() const {
 std::set<int64_t> Menu::orders() const {std::set<int64_t> s;for(auto& l:journal_.lines){if(l.order)s.insert(l.order);s.insert(l.orders.begin(),l.orders.end());}return s;}
 size_t Menu::news() const {size_t n=0;for(auto* l:recent())n+=l->id>told_;return n;}
 size_t Menu::waits() const {size_t n=0;for(auto& b:journal_.waiting)n+=b.items.size();return n;}
-std::vector<Menu::Page> Menu::pages() const {std::vector<Page> v{Page::Away,Page::Cargo,Page::History};if(!settings_.empty())v.push_back(Page::Settings);return v;}
+std::vector<Menu::Page> Menu::pages() const {std::vector<Page> v{Page::Away,Page::Cargo};if(hasStory_)v.push_back(Page::Story);v.push_back(Page::History);if(!settings_.empty())v.push_back(Page::Settings);return v;}
 void Menu::open(){
     shown_=true;ask_.reset();cardDone_=true;sayUntil_=0;
-    // On what is new; else on what waits for him.
+    // On a question that waits for him; on what is new; else on what waits for him.
+#ifndef MUTANT_GROUPMENU_QUESTION_LATER
+    if(std::any_of(story_.asks.begin(),story_.asks.end(),[](const Story::Ask& a){return a.mine=="can_answer";}))turn(Page::Story);
+    else
+#endif
     if(news())turn(Page::Away);else if(page_==Page::Away&&recent().empty())turn(Page::Cargo);
 }
 void Menu::turn(Page p){if(page_==Page::Away&&p!=Page::Away)looked_=told_;page_=p;ask_.reset();}
@@ -182,12 +208,57 @@ std::vector<Menu::Entry> Menu::away(uint64_t now) const {
     static const char* const heads[]={"The story","Your cargo","Your own things"};std::vector<Entry> out;const auto lines=recent();
     for(int p=0;p<3;++p){bool first=true;for(auto* l:lines)if(partOf(*l)==p){out.push_back(entry(*l,now));if(std::exchange(first,false))out.back().row.head=heads[p];}}
     return out;}
+// The orders under way with their cases and who has them, and before them the questions that wait for an answer.
+std::vector<Menu::Entry> Menu::tale() const {
+    std::vector<Entry> out;const auto who=[](const std::string& n){return n.empty()?std::string("Another player"):n;};
+    const auto named=[&](int64_t m){auto t=order(m);if(!t.empty())return t;for(auto& o:story_.orders)if(o.mission==m)return !o.name.empty()?o.name:o.number>=0?"Order No. "+num(o.number):std::string("An order");return std::string("An order");};
+    bool first=true;
+    for(auto& a:story_.asks){
+        Entry e;e.id="q"+num(a.mission)+"/"+num(a.party)+"/"+num(a.nonce);const bool own=a.mine=="asker",open=a.mine=="can_answer";if(std::exchange(first,false))e.row.head="Questions";
+        e.row.text=own?"You asked to finish an order early":who(a.by)+" wants to finish an order early";e.row.icon=icons::Message;e.row.tint=open?Gold:Grey;e.row.fresh=open;e.row.side=num(a.left)+" s";
+        part(e.row.sub,named(a.mission));if(a.of)part(e.row.sub,num(a.agreed)+" of "+num(a.of)+" agreed");if(a.mine=="answered")part(e.row.sub,"You have answered");
+        auto& d=e.detail;d.title=e.row.text;d.text="If everybody agrees, the order ends without the cases that are missing.";d.icon=icons::Message;d.tint=e.row.tint;d.facts={{"Order",named(a.mission)},{"Missing cases",num(a.missing)}};
+        if(a.of)d.facts.push_back({"Agreed",num(a.agreed)+" of "+num(a.of)});
+        d.facts.push_back({"Time left",num(a.left)+" s"});
+        Act act;act.is=Act::Is::Answer;act.mission=a.mission;act.party=a.party;act.nonce=a.nonce;
+        if(open){Offer yes;yes.text="Agree";yes.act=act;yes.act.key="yes";yes.yes="Agree";overlay::Menu::Detail q;q.ask=true;q.title="Agree to finish early?";q.icon=icons::Tick;q.tint=Good;q.text="This is what happens:";q.facts=d.facts;
+            q.points={"Once everybody has agreed, "+who(a.by)+" can hand in without the missing cases.","The order is then finished for the whole group.","It cannot be taken back afterwards."};yes.ask=std::move(q);e.offers.push_back(std::move(yes));
+            Offer no;no.text="Do not agree";no.act=act;no.act.key="no";e.offers.push_back(std::move(no));}
+        else if(own){Offer back;back.text="Take the question back";back.act=act;back.act.key="back";e.offers.push_back(std::move(back));}
+        out.push_back(std::move(e));}
+    for(int here=1;here>=0;--here){first=true;for(auto& o:story_.orders)if(o.here==(here==1)){
+        Entry e;e.id="o"+num(o.mission);if(std::exchange(first,false))e.row.head=here?"Under way":"What the others are on";
+        std::string on,there;size_t others=0,ready=0;for(auto& w:o.who){if(w.ready)++ready;if(!w.you){++others;if(!on.empty())on+=", ";on+=who(w.name);}if(w.ready){if(!there.empty())there+=", ";there+=w.you?"You":who(w.name);}}
+        e.row.text=named(o.mission);e.row.icon=icons::Delivery;e.row.tint=!here?Grey:o.total>0&&o.delivered>=o.total?Good:Gold;
+        if(o.total>0)part(e.row.sub,num(o.delivered)+" of "+num(o.total)+" delivered");
+        if(others)part(e.row.sub,"With "+on);
+        if(o.metres>=0)e.row.side=metres(o.metres);
+        auto& d=e.detail;d.title=e.row.text;d.icon=e.row.icon;d.tint=e.row.tint;
+        d.text=!here?"You have not taken this order.":others?"You play it together. What one of you delivers counts for all of you.":"Nobody else has taken it yet.";
+        if(o.total>0)d.facts.push_back({"Delivered",num(o.delivered)+" of "+num(o.total)});
+        if(others)d.facts.push_back({"On it with you",on});
+        if(!there.empty())d.facts.push_back({"At the destination",there});
+        if(o.metres>=0)d.facts.push_back({"How far",e.row.side});
+        const auto cases=[](int n){return n==1?std::string(" 1 of its cases"):" "+num(n)+" of its cases";};
+        if(o.mine)d.points.push_back("You have"+cases(o.mine)+".");
+        for(auto& [n,c]:o.with)d.points.push_back(who(n)+" has"+cases(c)+".");
+        if(o.lying)d.points.push_back(o.lying==1?"1 of its cases lies out there.":num(o.lying)+" of its cases lie out there.");
+        if(o.mules)d.points.push_back("MULEs have"+cases(o.mules)+".");
+        if(o.pickUp)d.points.push_back("The others have handed in your cases too. Yours still lie at the destination.");
+        if(here){if(o.why=="multiple_destinations")d.points.push_back("It goes to several places, so everybody delivers their own cases.");
+            else if(o.why=="not_shared:single_case")d.points.push_back("It has a single case, so everybody delivers their own.");
+            else if(o.why=="not_shared:sharing_off")d.points.push_back("Orders are not shared on this server.");
+            else if(o.why=="waiting_for_players")d.points.push_back("It ends once all of you are at the destination: "+num(int64_t(ready))+" of "+num(int64_t(o.who.size()))+" are there.");}
+        if(here&&o.at){Offer w;const bool now=way_==e.id;w.text=now?"Stop showing the way":"Show me the way";w.act.is=now?Act::Is::NoWay:Act::Is::Way;w.act.ids={e.id};w.act.at=o.at;w.act.name=e.row.text;e.offers.push_back(std::move(w));}
+        if(o.mine||o.lying||o.mules||!o.with.empty()){Offer w;w.text="See where your cargo is";w.to=Page::Cargo;e.offers.push_back(std::move(w));}
+        out.push_back(std::move(e));}}
+    return out;}
 std::vector<Menu::Entry> Menu::history(uint64_t now) const {
     std::vector<Entry> out;std::string last;for(auto& l:journal_.lines){out.push_back(entry(l,now));const std::string h=when(std::max<int64_t>(0,int64_t(now/1000)-l.at));if(h!=last)out.back().row.head=last=h;out.back().row.fresh=false;}
     return out;}
 // What fetching these would do, from what the server says about them.
 Menu::Offer Menu::fetch(const std::vector<std::pair<const Batch*,const Item*>>& v,bool all) const {
-    Offer o;o.text=all?"Fetch everything":"Fetch it";o.act.is=Act::Is::Fetch;size_t back=0,place=0,locker=0;double kg=0;bool weighed=bool(names_.weight);
+    Offer o;o.text=all?"Fetch everything":"Fetch it";o.yes="Fetch";o.act.is=Act::Is::Fetch;size_t back=0,place=0,locker=0;double kg=0;bool weighed=bool(names_.weight);
     for(auto& [b,i]:v){if(!b->ready)continue;
         if(o.act.batches.empty()||o.act.batches.back().first!=b->id){auto k=std::find_if(o.act.batches.begin(),o.act.batches.end(),[&,id=b->id](auto& x){return x.first==id;});if(k==o.act.batches.end())o.act.batches.push_back({b->id,{}});else std::iter_swap(k,o.act.batches.end()-1);}
         o.act.batches.back().second.push_back(i->n);
@@ -236,7 +307,7 @@ std::vector<Menu::Entry> Menu::cargo(uint64_t now) const {
                 if(journal_.fetched.count(x->id))
 #endif
                     back.ids.push_back(x->id);
-            if((t.is==Thing::Is::With||t.is==Thing::Is::Vehicle||t.is==Thing::Is::Locker)&&!back.ids.empty()&&t.is!=Thing::Is::Vehicle){Offer o;o.text="Put it back";o.act=back;overlay::Menu::Detail q;q.ask=true;q.title="Put it back?";q.icon=icons::Undo;q.tint=Sky;q.text="It waits for you again, as before you fetched it.";
+            if((t.is==Thing::Is::With||t.is==Thing::Is::Vehicle||t.is==Thing::Is::Locker)&&!back.ids.empty()&&t.is!=Thing::Is::Vehicle){Offer o;o.text=o.yes="Put it back";o.act=back;overlay::Menu::Detail q;q.ask=true;q.title="Put it back?";q.icon=icons::Undo;q.tint=Sky;q.text="It waits for you again, as before you fetched it.";
                 q.facts={{"What",times(item(t.hash,t.amount),int64_t(back.ids.size()))}};q.points={"It leaves your back at once.","You can fetch it again whenever you like."};if(t.is==Thing::Is::Locker)q.points[0]="It leaves your locker at once.";
                 o.ask=std::move(q);e.offers.push_back(std::move(o));}
             if(t.at&&(t.is==Thing::Is::Ground||t.is==Thing::Is::Other||t.is==Thing::Is::Mule)){Offer o;const bool on=!t.id.empty()&&t.id==way_;o.text=on?"Stop showing the way":"Show me the way";o.act.is=on?Act::Is::NoWay:Act::Is::Way;o.act.ids={t.id};o.act.at=t.at;o.act.name=e.row.text;e.offers.push_back(std::move(o));}
@@ -248,7 +319,7 @@ std::vector<Menu::Entry> Menu::switches() const {
     std::vector<Entry> out;for(auto& s:settings_){Entry e;e.id=s.key;e.row.text=s.name;e.row.icon=icons::Gear;e.row.tint=s.on?Good:Grey;e.row.on=s.on;if(s.later)e.row.sub="From the next start on";
         e.detail={s.name,s.text,icons::Gear,s.on?Good:Grey,{{"Now",s.on?"On":"Off"}},{},false,{}};Offer o;o.text=s.on?"Switch it off":"Switch it on";o.act.is=Act::Is::Set;o.act.key=s.key;o.act.on=!s.on;e.offers.push_back(std::move(o));out.push_back(std::move(e));}
     return out;}
-std::vector<Menu::Entry> Menu::entries(uint64_t now) const {return page_==Page::Away?away(now):page_==Page::Cargo?cargo(now):page_==Page::History?history(now):switches();}
+std::vector<Menu::Entry> Menu::entries(uint64_t now) const {return page_==Page::Away?away(now):page_==Page::Cargo?cargo(now):page_==Page::Story?tale():page_==Page::History?history(now):switches();}
 // The row he chose, also when others came before it or it went.
 size_t Menu::chosen(const std::vector<Entry>& v) const {
     const auto i=at_.find(page_);if(i==at_.end()||v.empty())return 0;
@@ -262,7 +333,7 @@ Act Menu::offer(const Entry& e,size_t n,uint64_t now){
     const auto& o=e.offers[n];if(o.to){turn(*o.to);return {};}
     if(!o.why.empty()){say(o.why,now);return {};}
 #ifndef MUTANT_GROUPMENU_NO_PREVIEW
-    if(o.ask){ask_=Ask{o.act,*o.ask};return {};}
+    if(o.ask){ask_=Ask{o.act,*o.ask,o.yes.empty()?"Take it back":o.yes};return {};}
 #endif
     return o.act;}
 Act Menu::key(Key k,uint64_t now){
@@ -294,9 +365,10 @@ void Menu::answered(const Act& a,int status,const std::string& code,uint64_t mov
         if(a.is==Is::Fetch)say(!moved?"Nothing could be given back right now.":moved==1?"It is with you now.":num(int64_t(moved))+" things are with you now.",now,moved!=0);
         else if(a.is==Is::Aside)say("It waits for you again.",now,true);
         else if(a.is==Is::Undo)say("It waits for you now, on the page Cargo.",now,true);
+        else if(a.is==Is::Answer)say(a.key=="yes"?"You agreed.":a.key=="no"?"You did not agree.":"The question is taken back.",now,true);
         else if(a.is==Is::Set){const auto s=std::find_if(settings_.begin(),settings_.end(),[&](const Setting& x){return x.key==a.key;});say(s!=settings_.end()&&s->later?"It counts from the next start on.":a.on?"It is on now.":"It is off now.",now,true);}
         return;}
-    say(status==0||(status>=500&&code!="full")?"The server does not answer. Try again in a moment.":code=="cargo-undo-off"?"The owner of this server does not allow that.":code=="found"?"Somebody has found it already.":code=="not-undoable"?"That cannot be taken back any more.":
+    say(status==0||(status>=500&&code!="full")?"The server does not answer. Try again in a moment.":code=="over"?"That has changed in the meantime.":code=="cargo-undo-off"?"The owner of this server does not allow that.":code=="found"?"Somebody has found it already.":code=="not-undoable"?"That cannot be taken back any more.":
         code=="not-yours"||code=="missing"?"It is not with you any more.":code=="not-fetched"?"Only what you fetched can be put back.":code=="caps"||code=="full"?"There is no more room for things that wait.":"The server does not allow that.",now);}
 overlay::Menu Menu::picture(uint64_t now) const {
     overlay::Menu m;if(!shown_)return m;
@@ -304,14 +376,15 @@ overlay::Menu Menu::picture(uint64_t now) const {
     for(auto p:pages()){m.page=p==page_?m.pages.size():m.page;
         if(p==Page::Away)m.pages.push_back({"While you were away",icons::Clock,Sky,news()?news():recent().size(),news()!=0});
         else if(p==Page::Cargo)m.pages.push_back({"Cargo",icons::Crate,Gold,w,w!=0});
+        else if(p==Page::Story){size_t n=0;for(auto& a:story_.asks)n+=a.mine=="can_answer";m.pages.push_back({"Story",icons::Route,Good,n?n:story_.orders.size(),n!=0});}
         else if(p==Page::History)m.pages.push_back({"History",icons::Undo,Violet,0,false});
         else m.pages.push_back({"Settings",icons::Gear,Grey,0,false});}
     const auto v=entries(now);for(auto& e:v)m.rows.push_back(e.row);
     m.row=chosen(v);if(const auto f=first_.find(page_);f!=first_.end())m.first=f->second;
     m.first=overlay::MenuLayout::keep(m.rows,m.row,m.first,room_);
-    if(ask_){m.detail=ask_->detail;m.detail.acts={{pad_?"A":"Enter",ask_->act.is==Act::Is::Fetch?"Fetch":ask_->act.is==Act::Is::Aside?"Put it back":"Take it back"},{pad_?"B":"Esc","Leave it as it is"}};}
+    if(ask_){m.detail=ask_->detail;m.detail.acts={{pad_?"A":"Enter",ask_->yes},{pad_?"B":"Esc","Leave it as it is"}};}
     else if(!v.empty()){const auto& e=v[m.row];m.detail=e.detail;for(size_t i=0;i<e.offers.size()&&i<2;++i)m.detail.acts.push_back({i?pad_?"X":"Del":pad_?"A":"Enter",e.offers[i].text,e.offers[i].why.empty()});}
-    m.nothing=!known_?"Asking the server...":page_==Page::Away?"Nothing happened while you were away.":page_==Page::Cargo?"You have no cargo out there, and nothing waits for you.":"Nothing has happened yet.";
+    m.nothing=!known_?"Asking the server...":page_==Page::Away?"Nothing happened while you were away.":page_==Page::Cargo?"You have no cargo out there, and nothing waits for you.":page_==Page::Story?"No order is under way.":"Nothing has happened yet.";
     if(ask_)m.keys={{m.detail.acts[0].key,m.detail.acts[0].text},{m.detail.acts[1].key,m.detail.acts[1].text}};
     else if(pad_)m.keys={{"D-pad","Choose, and turn the page"},{"B","Close"}};
     else m.keys={{"\xE2\x86\x91 \xE2\x86\x93","Choose"},{"\xE2\x86\x90 \xE2\x86\x92","Turn the page"},{"Esc","Close"}};

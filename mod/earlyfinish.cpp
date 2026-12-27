@@ -294,6 +294,22 @@ unsigned Finish::declined(uint64_t mission,const Ask& a) const {
     }
     return n;
 }
+bool Finish::reply(uint64_t mission,int64_t party,int64_t nonce,Reply r,uint64_t now){
+    if(r==Reply::Back){
+        const auto a=asks_.find(mission);
+#ifndef MUTANT_EARLY_REPLY_ANY
+        if(a==asks_.end()||a->second.nonce!=nonce||now>=a->second.started+AskMs)return false;
+#else
+        if(a==asks_.end())return false;
+#endif
+        withdraw(mission,now);waited_.erase({mission,nonce});return true;}
+    const Who who{mission,party};const auto o=others_.find(who);
+#ifndef MUTANT_EARLY_REPLY_ANY
+    if(o==others_.end()||o->second.nonce!=nonce||!open(who,o->second,now))return false;
+#else
+    if(o==others_.end())return false;
+#endif
+    cast(who,nonce,r==Reply::No);return true;}
 Finish::Picture Finish::picture(uint64_t now) const {
     Picture p;p.self=self_;
     for(auto& [m,a]:asks_)if(now<a.started+AskMs){Picture::Asked x;x.mission=m;x.party=self_;x.nonce=a.nonce;x.units.assign(a.units.begin(),a.units.end());x.started=a.started;x.own=true;p.asks.push_back(x);}
