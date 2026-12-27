@@ -356,7 +356,7 @@ namespace mod_runtime {
 #endif
             if(!orders.empty()){mod::jobrunner::OrderSeen o;
                 for(auto& x:orders)if(x.id==id){o.found=true;o.state=x.state;o.result=x.result;o.detail=x.detail;}
-                for(auto& u:units)if(u.mission==id){++o.units;if(u.state==mod::orders::Delivered)++o.delivered;}
+                for(auto& u:units)if(u.mission==id&&!u.extra){++o.units;if(u.state==mod::orders::Delivered)++o.delivered;}
                 g.orderSeen(o,now);}}
         // A titan or whale trap's own fight (bosstrap.h): its record active and the boss's life (bossstate.h), by the
         // fight's actor id, twice a second; nothing of it while the driver has made no fight in this world.

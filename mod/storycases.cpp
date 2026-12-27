@@ -141,7 +141,7 @@ Step Share::step(const View& v,uint64_t now){
 #endif
 #ifndef MUTANT_STORYCASES_SINGLE
     // An order of one case cannot be split: its case stays each game's own (a story scene may need it where it is).
-    {std::map<uint64_t,unsigned> cases;for(auto& u:v.units)++cases[u.mission];
+    {std::map<uint64_t,unsigned> cases;for(auto& u:v.units)if(!u.extra)++cases[u.mission];
         for(auto it=missions.begin();it!=missions.end();)if(cases[*it]<2)it=missions.erase(it);else ++it;}
 #endif
 #ifndef MUTANT_STORYCASES_MULTI_GOAL

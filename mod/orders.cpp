@@ -46,6 +46,31 @@ std::vector<Unit> readUnits(const discovery::Sampler& s,mod::ImageBase base){
     }
     return out;
 }
+int32_t cargoCount(const discovery::Sampler& s,uint64_t resource){
+    uint8_t category=255;int32_t n[2]{};   // count, capacity
+    if(!resource||!s.read(resource+ResourceCategory,&category,1))return 0;
+#ifndef MUTANT_ORDER_CARGO_KIND
+    if(category>1)return 0;   // the other kinds have another layout
+#endif
+    if(!s.read(resource+CargoList,n,sizeof n)||n[0]<0||n[0]>n[1]||n[0]>64)return 0;
+    return n[0];
+}
+void markExtra(const discovery::Sampler& s,const Table& t,std::vector<Unit>& units){
+    std::map<uint64_t,int32_t> counts;for(auto& u:units)counts[u.mission]=0;
+    if(counts.empty()||!t.ok)return;
+    for(int32_t i=0;i<t.count;++i){
+        const uint8_t* e=t.record(i);uint64_t id=0,resource=0;std::memcpy(&id,e+RecordId,8);
+        auto c=id?counts.find(id):counts.end();if(c==counts.end())continue;
+        std::memcpy(&resource,e,8);c->second=cargoCount(s,resource);
+    }
+    for(auto& u:units){
+        const int32_t n=counts[u.mission];
+#ifndef MUTANT_ORDER_EXTRA_NO_LIST
+        if(!n)continue;   // no list: every row counts, as before
+#endif
+        u.extra=u.unit>=n;
+    }
+}
 std::vector<Unit> UnitSync::observe(const std::vector<Unit>& units,const std::vector<uint64_t>& missions){
     std::vector<Unit> out;std::map<uint64_t,uint16_t> next;
     for(auto& u:units){
@@ -307,7 +332,12 @@ FinishResult finishOrder(const discovery::Sampler& s,mod::ImageBase base,const F
     if((flags&8)||(kind44==2&&kind48!=3)||((flags>>7&1)&&kind48==3))return refuse("the resource takes the terminal's other branch (not modelled)");
 #endif
 #ifndef MUTANT_FINISH_UNITS
-    {unsigned rows=0,open=0;for(auto& u:readUnits(s,base))if(u.mission==id){++rows;if(u.state!=Delivered)++open;}
+    {unsigned rows=0,open=0;const int32_t cargo=cargoCount(s,resource);
+     for(auto& u:readUnits(s,base))if(u.mission==id){
+#ifndef MUTANT_FINISH_EXTRA
+         if(cargo&&u.unit>=cargo)continue;   // no case of the order
+#endif
+         ++rows;if(u.state!=Delivered)++open;}
      if(!rows)return refuse("no unit rows for the order");
      if(open)return refuse(std::to_string(open)+" of "+std::to_string(rows)+" units are not delivered");
      r.steps.push_back(std::to_string(rows)+" unit rows, all delivered");}
@@ -374,7 +404,7 @@ const std::vector<Unit>& Snapshot::units(const discovery::Sampler& s,mod::ImageB
 #ifndef MUTANT_ORDER_SNAPSHOT_EVERY
     if(unitsRead_&&now>=unitsAt_&&now-unitsAt_<FreshMs)return units_;
 #endif
-    units_=readUnits(s,base);unitsAt_=now;unitsRead_=true;++unitReads_;
+    units_=readUnits(s,base);markExtra(s,table(s,base,now),units_);unitsAt_=now;unitsRead_=true;++unitReads_;
     return units_;
 }
 }

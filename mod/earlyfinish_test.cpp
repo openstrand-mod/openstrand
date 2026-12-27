@@ -64,6 +64,9 @@ static void gate(){
     {auto r=rows(3);r[2].state=orders::Delivered;CHECK(missing(group({0,1}),r,{})->empty());}
     {auto r=rows(3);r[2].state=9;CHECK(!missing(group({0,1}),r,{}));}
     {auto r=rows(3);r.push_back(r[2]);CHECK(!missing(group({0,1}),r,{}));}
+    {   // The order's own list ends before the last row: that one is never missing, taken along or not.
+        auto r=rows(3);r[2].extra=true;CHECK(missing(group({0,1}),r,{})->empty());CHECK(missing(group({0,1,2}),r,{})->empty());
+        CHECK(*missing(group({0}),r,{})==std::set<uint8_t>{1});}
     CHECK(!missing(group({0}),{},{})&&!missing(group({0,5}),rows(3),{}));
     CHECK(missing(group({0},Choice::Complete,M2),rows(3),{})==std::nullopt);
     auto ask=[&](View v,handin::Batch b,uint64_t now=1000){Finish f;f.look(std::move(v));return f.decide(b,now);};

@@ -20,7 +20,8 @@ int main(){
     {   // Ann's game: order 7 (no. 414, premium, 3 cases) under way. Bob stands 5 m away; Dee 200 m; Eve rode beside her
         // 50 s ago and is now 80 m away; Fay was beside her 70 s ago only.
         Watch w;std::map<uint64_t,Facts> facts{{7,{PremiumFlag|4,414}}};
-        CHECK(w.step(0,{order(7,Progress,2)},rows(7,3),facts,here,{at(6,"Fay",101,200)}).deliveries.empty());
+        auto four=rows(7,4);four[3].extra=true;   // a row that is no case of the order is not counted
+        CHECK(w.step(0,{order(7,Progress,2)},four,facts,here,{at(6,"Fay",101,200)}).deliveries.empty());
         CHECK(w.step(20000,{order(7,Progress,2)},rows(7,3),facts,here,{at(5,"Eve",102,200)}).deliveries.empty());
         CHECK(w.near()==2);
         auto s=w.step(70500,{order(7,SuccessState,Completed)},{},{},here,{at(2,"Bob",105,200),at(4,"Dee",300,200),at(5,"Eve",180,200)});

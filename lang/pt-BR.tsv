@@ -5008,6 +5008,45 @@ Your other game has already answered this for this save.	Seu outro jogo já resp
 That answer stands.	Essa resposta vale.
 {#1} items of the other player's cargo were put aside, kept safe on the server.	{#1} itens da carga da outra pessoa foram separados e estão em segurança no servidor.
 {#1} item of the other player's cargo was put aside, kept safe on the server.	{#1} item da carga da outra pessoa foi separado e está em segurança no servidor.
+Group's story	História do grupo
+Group's story (split)	História do grupo (dividida)
+This server keeps no story save of the group: the rule "group_story" is off, or the server is an older one.	Este servidor não guarda o save da história do grupo: a regra "group_story" está desligada ou o servidor é antigo.
+The server keeps no story save of the group yet.	O servidor ainda não guarda nenhum save da história do grupo.
+It gets one when somebody who plays the group's story has finished a main order.	Ele recebe um quando alguém que joga a história do grupo conclui um pedido principal.
+Players who are behind can catch up to the group's save.	Quem está atrasado pode alcançar o save do grupo.
+The ones from before are kept in case something went wrong.	Os anteriores ficam guardados caso algo tenha dado errado.
+Select the save the group goes on from.	Escolha o save de onde o grupo continua.
+Another player	Outro jogador
+{1} does not have it.	{1} não o concluiu.
+{1} does not have them.	{1} não os concluiu.
+The other save does not have it.	No outro save, não está concluído.
+The other save does not have them.	No outro save, não estão concluídos.
+The group's save: {1}, main orders finished: {#2}, {3}	Save do grupo: {1}, pedidos principais concluídos: {#2}, {3}
+The other side of the split: {1}, main orders finished: {#2}, {3}	O outro lado: {1}, pedidos principais concluídos: {#2}, {3}
+Kept from before: {1}, main orders finished: {#2}, {3}	De antes: {1}, pedidos principais concluídos: {#2}, {3}
+The group goes on from this save...	O grupo continua deste save...
+Empty the group's story...	Esvaziar a história...
+Select another save first.	Escolha outro save primeiro.
+Empty the group's story on this server?	Esvaziar a história do grupo neste servidor?
+The saves in this list are deleted there.	Os saves desta lista são apagados lá.
+Every player keeps their own save, and the next one who plays on brings the group a new one.	Cada jogador mantém o próprio save, e o próximo que continuar jogando traz um novo para o grupo.
+The group's story is empty.	A história do grupo está vazia.
+The next player who plays on brings a new save.	O próximo jogador que continuar traz um save novo.
+The group goes on from the save you chose.	O grupo continua do save que você escolheu.
+Everyone is asked at their next start.	Todos recebem a pergunta no próximo início.
+Stay with the save of {1}?	Ficar com o save de {1}?
+Go on from the save of {1}?	Continuar do save de {1}?
+Go back to the save of {1}?	Voltar ao save de {1}?
+Order {1} is then still to do for the group.	O pedido {1} fica então por fazer para o grupo.
+Orders {1} are then still to do for the group.	Os pedidos {1} ficam então por fazer para o grupo.
+Everyone else is asked at their next start whether they go along.	Os outros recebem no próximo início a pergunta se vão junto.
+Nobody loses a save: Playthroughs keeps them.	Ninguém perde save: Campanhas guarda todos.
+Your group's story has split	A história do seu grupo se dividiu
+The group goes on from one of the two saves, and you run the server: which one?	O grupo continua de um dos dois saves, e você cuida do servidor: de qual?
+Go on from the save of {1} (main orders finished: {#2})	Continuar do save de {1} (pedidos principais concluídos: {#2})
+Decide later	Decidir depois
+Choose which way it goes on: Server owner, Group's story.	Escolha por onde ela segue: Dono do servidor, História do grupo.
+The split of the group's story is still open: {1}	A divisão da história do grupo continua em aberto: {1}
 Your group's story has split.	A história do seu grupo se dividiu.
 Whoever runs the server chooses which way it goes on.	Quem cuida do servidor escolhe por onde ela segue.
 The group goes on from another save now.	O grupo agora continua de outro save.

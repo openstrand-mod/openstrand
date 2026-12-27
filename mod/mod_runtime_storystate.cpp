@@ -26,7 +26,7 @@ void Runtime::publishStoryState(const mod::storycases::View& v,const mod::storyc
         if(!mod::orders::story(o)||o.state!=mod::orders::Progress||o.result==mod::orders::Completed)continue;
         ss::Local l;l.mission=o.id;l.kind=o.detail;
         const auto text=v.texts.find(o.id);if(text!=v.texts.end()){l.number=text->second.number;l.category=text->second.category;l.name=text->second.name;}
-        for(auto& u:v.units)if(u.mission==o.id){++l.units;if(u.state==mod::orders::Delivered)l.delivered.insert(u.unit);}
+        for(auto& u:v.units)if(u.mission==o.id&&!u.extra){++l.units;if(u.state==mod::orders::Delivered)l.delivered.insert(u.unit);}
         if(caseCore)l.collected=caseCore->withPorter(o.id);
         l.shared=storyCases.underWay().count(o.id)>0;l.destKnown=v.goals.count(o.id)>0;l.destMultiple=v.multipleGoals.count(o.id)>0;
         l.latched=storyCases.latched(o.id);

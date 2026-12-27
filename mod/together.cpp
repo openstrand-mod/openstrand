@@ -42,7 +42,7 @@ Step Watch::step(uint64_t now,const std::vector<orders::Order>& list,const std::
         if(!orders::shareable(o))continue;   // a main or sub order is the story: never said
 #endif
         if(o.state==orders::Progress){
-            auto& r=runs_[o.id];int n=0;for(auto& u:units)if(u.mission==o.id)++n;
+            auto& r=runs_[o.id];int n=0;for(auto& u:units)if(u.mission==o.id&&!u.extra)++n;
             r.cases=std::max(r.cases,n);   // the rows of its cargo, as many as were seen while it was under way
             auto f=facts.find(o.id);if(f!=facts.end())r.facts=f->second;
             continue;}

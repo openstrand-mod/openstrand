@@ -112,7 +112,8 @@ the launcher asks whether you go on from there. It names who finished which orde
 - **Catch up** takes that save. Likes, porter grade and finished side orders are then those of the player it came from.
 - **Not this time** starts your own save. You are asked again next time.
 - Your own save goes to the playthrough's history first: **Change...**, **Undo last host save** puts it back.
-- When two of you finished different orders apart from each other, the story has split. Whoever runs the server chooses which way it goes on.
+- When two of you finished different orders apart from each other, the story has split. Whoever runs the server chooses which way it goes on: at their next start, or under **Server owner**, **Group's story**.
+  There they can also go back to one of the two saves from before. Everyone else is asked at their next start, and nobody's own save is lost.
 
 Two switches under **Group settings** are yours alone: **Tell me when the group is further on** (off: you are never asked) and **Offer my story to the
 group** (off: your saves stay on your PC). The server's rule is [`group_story`](../hosting/server-rules.md).

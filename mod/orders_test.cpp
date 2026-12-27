@@ -105,6 +105,7 @@ struct FinishWorld {
         c.push=[this](uint64_t sys,const void* e){calls.push_back(sys==System?"push":"push wrong system");entry.assign(static_cast<const uint8_t*>(e),static_cast<const uint8_t*>(e)+0x18);return pushOk;};
         return c;}
 };
+static constexpr uint64_t Heap0=FinishWorld::Heap+0x600;   // the order list's header
 // The shared order and unit tables (Snapshot): one walk for every consumer in FreshMs, a fresh one after it or when a
 // caller needs current pointers, and one category cache dropped when the mission system changes.
 static void snapshotChecks(){
@@ -125,8 +126,30 @@ static void snapshotChecks(){
     w.put<uint64_t>(World::Base+0x7c0aff8,World::System+0x40);w.put<uint64_t>(World::System+0x40+0x108,World::List);
     CHECK(snap.orders(counted,World::Base,3000)[0].detail==3);
 }
+// A story order's unit beyond its own cargo list is no case of it; other kinds of orders and an order without a list keep all.
+static void extraChecks(){
+    FinishWorld w;const auto read=[&]{auto t=readTable(w.sampler,FinishWorld::Base);auto u=readUnits(w.sampler,FinishWorld::Base);markExtra(w.sampler,t,u);return u;};
+    const auto extras=[&](uint64_t id){std::string out;for(auto& u:read())if(u.mission==id)out+=u.extra?'x':'.';return out;};
+    const auto list=[&](int i,int32_t count,int32_t capacity){w.put<int32_t>(FinishWorld::res(i)+CargoList,count);w.put<int32_t>(FinishWorld::res(i)+CargoList+4,capacity);};
+    w.put<uint64_t>(FinishWorld::System+0x108,Heap0);w.put<int32_t>(Heap0,11);w.put<uint64_t>(Heap0+8,FinishWorld::Records);
+    CHECK(extras(0x30001)=="..");                        // no list: as before
+    list(0,1,1);list(1,2,2);list(3,1,1);w.unit(0x30004,1,NotDelivered);
+    CHECK(extras(0x30001)==".x"&&extras(0x30002)==".."&&extras(0x99)==".");
+    CHECK(extras(0x30004)=="..");                        // a standard delivery: another layout at that place
+    list(0,1,0);CHECK(extras(0x30001)=="..");            // no list at all: more than its room
+    list(0,-1,4);CHECK(extras(0x30001)=="..");
+    list(0,65,99);CHECK(cargoCount(w.sampler,FinishWorld::res(0))==0);
+    CHECK(cargoCount(w.sampler,0)==0&&cargoCount(w.sampler,0x10)==0);
+    // The shared table marks them too, and the finish does not wait for one.
+    list(1,1,1);Snapshot snap;const auto& units=snap.units(w.sampler,FinishWorld::Base,1000);bool marked=false;
+    for(auto& u:units)if(u.mission==0x30002&&u.unit==1)marked=u.extra;
+    CHECK(marked);
+    mod::orders::FinishAsk ask;ask.id=0x30002;
+    list(1,2,2);CHECK(!finishOrder(w.sampler,FinishWorld::Base,ask,w.fake()).done);
+    list(1,1,1);CHECK(finishOrder(w.sampler,FinishWorld::Base,ask,w.fake()).done);
+}
 int main(){
-    snapshotChecks();
+    snapshotChecks();extraChecks();
     // Units: one that goes from not delivered to delivered in a shared order under way is news, once; the partner's
     // hand-in marks a waiting unit only, and is not sent back.
     { auto unit=[](uint64_t m,uint8_t n,uint16_t st){Unit u;u.mission=m;u.unit=n;u.state=st;u.stateAt=0x1000+n;return u;};

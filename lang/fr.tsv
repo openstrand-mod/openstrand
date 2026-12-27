@@ -5008,6 +5008,45 @@ Your other game has already answered this for this save.	Ton autre jeu a déjà 
 That answer stands.	Cette réponse reste valable.
 {#1} items of the other player's cargo were put aside, kept safe on the server.	{#1} objets de la cargaison de l’autre personne ont été mis de côté, en sécurité sur le serveur.
 {#1} item of the other player's cargo was put aside, kept safe on the server.	{#1} objet de la cargaison de l’autre personne a été mis de côté, en sécurité sur le serveur.
+Group's story	Histoire du groupe
+Group's story (split)	Histoire du groupe (divisée)
+This server keeps no story save of the group: the rule "group_story" is off, or the server is an older one.	Ce serveur ne garde pas de sauvegarde de l’histoire du groupe : la règle « group_story » est désactivée, ou le serveur est plus ancien.
+The server keeps no story save of the group yet.	Le serveur n’a pas encore de sauvegarde de l’histoire du groupe.
+It gets one when somebody who plays the group's story has finished a main order.	Il en recevra une quand quelqu’un aura terminé une commande principale dans l’histoire du groupe.
+Players who are behind can catch up to the group's save.	Ceux qui sont en retard peuvent rattraper la sauvegarde du groupe.
+The ones from before are kept in case something went wrong.	Les précédentes sont gardées au cas où quelque chose se serait mal passé.
+Select the save the group goes on from.	Choisis la sauvegarde à partir de laquelle le groupe continue.
+Another player	Un autre joueur
+{1} does not have it.	{1} ne l’a pas.
+{1} does not have them.	{1} ne les a pas.
+The other save does not have it.	Elle manque dans l’autre sauvegarde.
+The other save does not have them.	Elles manquent dans l’autre sauvegarde.
+The group's save: {1}, main orders finished: {#2}, {3}	Sauvegarde du groupe : {1}, commandes principales terminées : {#2}, {3}
+The other side of the split: {1}, main orders finished: {#2}, {3}	L’autre côté : {1}, commandes principales terminées : {#2}, {3}
+Kept from before: {1}, main orders finished: {#2}, {3}	D’avant : {1}, commandes principales terminées : {#2}, {3}
+The group goes on from this save...	Le groupe continue à partir de celle-ci…
+Empty the group's story...	Vider l’histoire du groupe…
+Select another save first.	Choisis d’abord une autre sauvegarde.
+Empty the group's story on this server?	Vider l’histoire du groupe sur ce serveur ?
+The saves in this list are deleted there.	Les sauvegardes de cette liste y sont supprimées.
+Every player keeps their own save, and the next one who plays on brings the group a new one.	Chacun garde sa propre sauvegarde, et la prochaine personne qui continue en apporte une nouvelle au groupe.
+The group's story is empty.	L’histoire du groupe est vide.
+The next player who plays on brings a new save.	La prochaine personne qui continue apporte une nouvelle sauvegarde.
+The group goes on from the save you chose.	Le groupe continue à partir de la sauvegarde que tu as choisie.
+Everyone is asked at their next start.	Chacun aura la question à son prochain lancement.
+Stay with the save of {1}?	Garder la sauvegarde de {1} ?
+Go on from the save of {1}?	Continuer à partir de la sauvegarde de {1} ?
+Go back to the save of {1}?	Revenir à la sauvegarde de {1} ?
+Order {1} is then still to do for the group.	La commande {1} restera alors à faire pour le groupe.
+Orders {1} are then still to do for the group.	Les commandes {1} resteront alors à faire pour le groupe.
+Everyone else is asked at their next start whether they go along.	Les autres auront la question à leur prochain lancement : suivre ou non.
+Nobody loses a save: Playthroughs keeps them.	Personne ne perd de sauvegarde : Parcours les garde.
+Your group's story has split	L’histoire de ton groupe s’est divisée
+The group goes on from one of the two saves, and you run the server: which one?	Le groupe continue à partir d’une des deux sauvegardes, et c’est toi qui gères le serveur : laquelle ?
+Go on from the save of {1} (main orders finished: {#2})	Continuer à partir de la sauvegarde de {1} (commandes principales terminées : {#2})
+Decide later	Décider plus tard
+Choose which way it goes on: Server owner, Group's story.	Choisis la suite : Propriétaire du serveur, Histoire du groupe.
+The split of the group's story is still open: {1}	La division de l’histoire du groupe n’est pas encore réglée : {1}
 Your group's story has split.	L’histoire de votre groupe s’est divisée.
 Whoever runs the server chooses which way it goes on.	La personne qui gère le serveur choisit la suite.
 The group goes on from another save now.	Le groupe continue maintenant à partir d’une autre sauvegarde.

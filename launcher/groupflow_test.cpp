@@ -120,6 +120,15 @@ int main(){
         ben.play(3,{10,144});auto r=ben.go();CHECK(r.sent==Sent::Split&&r.state.split&&r.state.split->by==ben.t.account&&r.state.save->hash==hashOf(2));CHECK(news(r,"p").get("kind").string()=="split");
         r=ben.go();CHECK(!r.sent&&r.decision.next==Next::Waiting);
         host.play(4,{10,150});CHECK(host.go().decision.next==Next::Waiting);
+        {   // What the owner reads and picks from: both sides, who finished what, and what each choice costs.
+            r.state.save->name="Anna";r.state.split->name="Ben";const auto rows=ownerRows(r.state,[](int64_t){return std::string("today");});
+            CHECK(rows.size()==3&&rows[0].op=="choose"&&rows[1].op=="choose"&&rows[1].generation==r.state.split->generation&&rows[2].op=="rollback");     // MUTANT_GROUPFLOW_OWNER_SPLIT
+            CHECK(rows[0].text=="The group's save: Anna, main orders finished: 2, today"&&rows[1].ask.find("Go on from the save of Ben?\n\nOrder "+numbers({142})+" is then still to do for the group.")==0);
+            CHECK(rows[2].ask.find("Order "+numbers({142})+" is then still to do")!=std::string::npos);
+            CHECK(ownerText(r.state).find("Anna finished order "+numbers({142})+". Ben does not have it.\nBen finished order "+numbers({144})+". Anna does not have it.")!=std::string::npos);
+            const auto q=splitQuestion(r.state);CHECK(q.yes=="Go on from the save of Anna (main orders finished: 2)"&&q.no.find("Ben")!=std::string::npos&&q.text.find("Nobody loses a save")!=std::string::npos);
+            CHECK(playLine(r).find("Whoever runs")!=std::string::npos&&playLine(r,false,true).find("Server owner")!=std::string::npos);
+            CHECK(ownerRows(State{},{}).empty()&&ownerText(State{}).find("no story save")!=std::string::npos);}
         State after;std::string why;CHECK(!settle(ben.t,s.fetch(),"choose",r.state.split->generation,after,why));CHECK(settle(host.t,s.fetch(),"choose",r.state.split->generation,after,why)&&after.save->hash==hashOf(3)&&!after.split&&after.epoch==2);
         r=ben.go();CHECK(r.decision.next==Next::Nothing&&ben.c.epoch==2);
         r=anna.go();CHECK(!r.sent&&r.decision.next==Next::Moved&&r.decision.gained==Orders({144})&&r.decision.lost==Orders({142}));

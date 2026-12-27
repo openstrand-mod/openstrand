@@ -209,6 +209,17 @@ Never replace anything automatically. The current group save stays, the other is
 The owner picks one, which raises the epoch; everyone else is then offered it. The other save stays in its owner's history.
 A further split while one is open replaces only that same player's candidate; otherwise it is refused and stays on their PC.
 
+In the launcher (`launcher/groupflow.h`: `ownerRows`, `ownerText`, `splitQuestion`) the owner meets it in two places:
+
+- **At their own start**, before their story is compared with the group's: who finished what, one button for each of the two
+  saves, and **Decide later**, which has the focus, so that a quick Enter chooses nothing for the group.
+- **Server owner**, **Group's story**: the group's save, the other side of a split and the saves kept from before. **The group
+  goes on from this save...** settles a split or goes back; **Empty the group's story...** removes them all. Both say
+  what is then still to do for the group, and both ask first. The tile's name says when there is a split.
+
+The other players' line under **Play** says that whoever runs the server chooses; the owner's says where. A start without a window
+takes `--group-split group` or `other`; without it the split stays open.
+
 ## Safety and privacy
 
 - A save now comes from any trusted player, not just the host, so it is untrusted input to the launcher and the game. Keep all

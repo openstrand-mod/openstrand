@@ -24,6 +24,8 @@ inline bool story(const Order& o){return o.detail==0||o.detail==1;}
 // pointer}, records of 0xa0 bytes (+0 resource, +0x2a result, +0x2c state, +0x30 flags, +0x38 id). Every reader of the
 // orders walks such a copy (board.h, together.h, ordernames.h too); Snapshot below shares one between them.
 constexpr size_t RecordBytes=0xa0;
+constexpr size_t RecordId=0x38;                 // u64
+constexpr uint64_t ResourceCategory=0x46;       // u8 of the order's resource: 0 main, 1 sub
 constexpr int32_t TableMax=8192;
 struct Table {
     bool ok=false; uint64_t system=0,data=0; int32_t count=0; std::vector<uint8_t> blob;
@@ -58,10 +60,18 @@ private:
 // row: where the row's state is, to mark it delivered here.
 // packed (+4 after the state) and life (+0x10, +0x14: the cargo's two condition values) are what a real hand-in
 // writes beside the state; the game's delivery screen and evaluation read them.
-struct Unit { uint64_t mission=0; uint8_t unit=0; uint16_t state=0; uint64_t stateAt=0; uint32_t packed=0; float life[2]{}; };
+// extra: a row the order's own cargo list does not have (markExtra below).
+struct Unit { uint64_t mission=0; uint8_t unit=0; uint16_t state=0; uint64_t stateAt=0; uint32_t packed=0; float life[2]{}; bool extra=false; };
 constexpr uint16_t NotDelivered=1,Delivered=2;
 constexpr uint8_t UnitBase=100;                      // an order change's `what` for "unit N delivered" is UnitBase+N
 std::vector<Unit> readUnits(const discovery::Sampler&,mod::ImageBase base);
+// How many cases a main or sub order asks for: the length of its resource's cargo list (count and capacity at CargoList).
+// 0: an order without one, another kind of order, or unreadable. A story order can have a unit row beyond that list: one
+// story order has nine cases and a tenth unit the game puts straight into the porter's private locker, and the terminal
+// counts nine. Nobody carries that one, so it is no case: not counted, not missing, nothing waits for it.
+constexpr uint64_t CargoList=0xe8;
+int32_t cargoCount(const discovery::Sampler&,uint64_t resource);
+void markExtra(const discovery::Sampler&,const Table&,std::vector<Unit>&);
 // A split delivery: each unit one player hands in is marked delivered for the partner, so partial hand-ins add up.
 class UnitSync {
 public:

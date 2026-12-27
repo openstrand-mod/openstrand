@@ -89,7 +89,7 @@ namespace pf=launcher::playflow;namespace on=launcher::onlinesave;namespace pt=l
 namespace ff=launcher::finishflow;namespace gf=launcher::groupflow;namespace own=launcher::ownthings;namespace cc=launcher::crashcard;
 ff::Session finishContext;std::string finishHostPlaythrough,finishNote;ff::Taken finishTaken;int finishEpoch=0;
 void prepareFinishContext(Session&,const strand::Policy&,bool publisher);void catchUpHost(Session&,const strand::Policy&);
-fs::path finishMod();int64_t localOffset(int64_t);
+fs::path finishMod();int64_t localOffset(int64_t);std::string crlf(const std::string&);
 bool finishMode(const strand::Policy&,const Session&);
 std::unique_ptr<pt::Store> store;
 pf::HostSettings hostSet;   // what Host a game starts (Settings, Play)
@@ -847,18 +847,22 @@ void strandView(){
 // "Server owner": the owner's actions on the group server this launcher hosts and gave its key as the owner's
 // (owner.h): the players with their counts, members, removing all of a player's objects, the review queue and the
 // rules, each a call signed with this install's key. Built without being seen on a screen (README).
-bool ownerOpensOnRules=false,ownerOpensOnReports=false;   // --ui-preview owner-rules, owner-reports
+bool ownerOpensOnRules=false,ownerOpensOnReports=false,ownerOpensOnStory=false;   // --ui-preview owner-rules, owner-reports, owner-story
+gf::State sampleSplit(){   // --ui-preview owner-story, story-split
+    gf::State s;const auto save=[](int64_t generation,const char* name,int64_t at,world::groupstory::Orders done){gf::Meta m;m.generation=generation;m.name=name;m.created=at;m.done=std::move(done);return m;};
+    s.save=save(7,"Anna",1798300000,{10,20,30,170});s.split=save(8,"Ben",1798360000,{10,20,30,150,160});s.older={save(5,"North",1798200000,{10,20})};return s;}
 void ownerView(){
     const bool sample=uiPreview.rfind("owner",0)==0;   // --ui-preview: made-up rows, no server
     if(!sample&&(!haveStrand||!owner::available(strandSession,keys)))throw std::runtime_error("Host a group server from this launcher first: only its owner key makes these calls.");
     auto t=targetOf(strandSession);auto send=strand::transport(t);
     if(!sample){strand::Policy first;std::string why;if(!owner::connect(t,send,first,why))throw std::runtime_error(why);}
     enum {Info=601,Players,MemberYes,MemberNo,AcceptPlayer,RejectPlayer,RemovePlayer,BanThem,Queue,AcceptSelected,RejectSelected,Rules,Value,SetRule,Preset,UsePreset,Note,Refresh,Close,
-          SecPlayers,SecRules,SecReports,Reports,ReportsLabel,ReportText,BanPlayer,LiftBan,HideJob,Dealt,PlayersLabel,WaitingLabel,RulesLabel,RuleDetail,ValueChoice,ValueLabel,RangeNote,PresetLabel,PresetNote};
+          SecPlayers,SecRules,SecReports,SecStory,StoryText,Stories,StoryUse,StoryEmpty,Reports,ReportsLabel,ReportText,BanPlayer,LiftBan,HideJob,Dealt,PlayersLabel,WaitingLabel,RulesLabel,RuleDetail,ValueChoice,ValueLabel,RangeNote,PresetLabel,PresetNote};
     namespace orl=launcher::ownerrules;
-    Popup pop;owner::View view;bool shown=false;
+    Popup pop;owner::View view;bool shown=false;gf::State story;std::vector<gf::OwnerRow> storyRows;   // the group's story save (groupflow.h)
     std::vector<int> rowSetting;   // each row of the rules list: the index in view.policy.settings, or -1 for a group heading
     const std::vector<int> playerIds{PlayersLabel,Players,MemberYes,MemberNo,AcceptPlayer,RejectPlayer,RemovePlayer,BanThem,WaitingLabel,Queue,AcceptSelected,RejectSelected};
+    const std::vector<int> storyIds{StoryText,Stories,StoryUse,StoryEmpty};
     const std::vector<int> reportIds{ReportsLabel,Reports,ReportText,BanPlayer,LiftBan,HideJob,Dealt};
     const std::vector<int> ruleIds{RulesLabel,Rules,RuleDetail,ValueLabel,Value,ValueChoice,RangeNote,SetRule,PresetLabel,Preset,UsePreset,PresetNote};
     auto item=[&](int id){return GetDlgItem(pop.h,id);};
@@ -868,11 +872,14 @@ void ownerView(){
     auto showReport=[&]{   // the report chosen: who said so, the words; the buttons that fit it
         const auto* r=told();SetWindowTextW(item(ReportText),wtext(r?r->detail():shown&&!view.reportsWhy.empty()?view.reportsWhy:view.reports.empty()?std::string("Nobody reported anything. Players do that with F11: a player or a job, then Del."):std::string("Select one to read who said so and what was written.")).c_str());
         for(int id:{BanPlayer,LiftBan})EnableWindow(item(id),r&&!r->player.empty());EnableWindow(item(HideJob),r&&!r->job.empty());EnableWindow(item(Dealt),r!=nullptr);};
-    auto section=[&](bool rules,bool reports=false){
-        for(int id:playerIds)ShowWindow(item(id),rules||reports?SW_HIDE:SW_SHOW);
+    auto storyRow=[&]()->const gf::OwnerRow*{const int i=int(SendMessageW(item(Stories),LB_GETCURSEL,0,0));return i<0||size_t(i)>=storyRows.size()?nullptr:&storyRows[size_t(i)];};
+    auto showStory=[&]{const auto* r=storyRow();EnableWindow(item(StoryUse),r&&!r->op.empty());EnableWindow(item(StoryEmpty),story.save.has_value());};
+    auto section=[&](bool rules,bool reports=false,bool stories=false){
+        for(int id:storyIds)ShowWindow(item(id),stories?SW_SHOW:SW_HIDE);SendMessageW(item(SecStory),BM_SETCHECK,stories?BST_CHECKED:BST_UNCHECKED,0);
+        for(int id:playerIds)ShowWindow(item(id),rules||reports||stories?SW_HIDE:SW_SHOW);
         for(int id:reportIds)ShowWindow(item(id),reports?SW_SHOW:SW_HIDE);SendMessageW(item(SecReports),BM_SETCHECK,reports?BST_CHECKED:BST_UNCHECKED,0);
         for(int id:ruleIds)ShowWindow(item(id),rules?SW_SHOW:SW_HIDE);
-        SendMessageW(item(SecPlayers),BM_SETCHECK,rules||reports?BST_UNCHECKED:BST_CHECKED,0);SendMessageW(item(SecRules),BM_SETCHECK,rules?BST_CHECKED:BST_UNCHECKED,0);
+        SendMessageW(item(SecPlayers),BM_SETCHECK,rules||reports||stories?BST_UNCHECKED:BST_CHECKED,0);SendMessageW(item(SecRules),BM_SETCHECK,rules?BST_CHECKED:BST_UNCHECKED,0);
         if(rules){   // the editor that fits the selected rule
             int i=int(SendMessageW(item(Rules),LB_GETCURSEL,0,0));bool pick=false;
             if(i>=0&&size_t(i)<rowSetting.size()&&rowSetting[size_t(i)]>=0){auto r=orl::find(view.policy.settings[size_t(rowSetting[size_t(i)])].key);pick=r&&r->kind==orl::Kind::Choice;}
@@ -923,10 +930,18 @@ void ownerView(){
         fill(Queue,rows);
         if(shown)showRules();else{SendMessageW(item(Rules),LB_RESETCONTENT,0,0);rowSetting.clear();}
         for(int id:{MemberYes,MemberNo,AcceptPlayer,RejectPlayer,RemovePlayer,BanThem,AcceptSelected,RejectSelected,SetRule,UsePreset,Value,ValueChoice})EnableWindow(item(id),shown);
-        const bool atReports=SendMessageW(item(SecReports),BM_GETCHECK,0,0)==BST_CHECKED,atPlayers=SendMessageW(item(SecPlayers),BM_GETCHECK,0,0)==BST_CHECKED;showRule();   // that shows the rules' part
+        const bool atReports=SendMessageW(item(SecReports),BM_GETCHECK,0,0)==BST_CHECKED,atPlayers=SendMessageW(item(SecPlayers),BM_GETCHECK,0,0)==BST_CHECKED,atStory=SendMessageW(item(SecStory),BM_GETCHECK,0,0)==BST_CHECKED;showRule();   // that shows the rules' part
         rows.clear();if(shown)for(auto& r:view.reports)rows.push_back(r.text());
         fill(Reports,rows);if(!rows.empty())SendMessageW(item(Reports),LB_SETCURSEL,0,0);
-        SetWindowTextW(item(SecReports),wtext("Reports"+(view.reports.empty()?std::string():" ("+std::to_string(view.reports.size())+")")).c_str());showReport();if(atReports||atPlayers)section(false,atReports);};
+        SetWindowTextW(item(SecReports),wtext("Reports"+(view.reports.empty()?std::string():" ("+std::to_string(view.reports.size())+")")).c_str());showReport();
+        // The group's story: what the server keeps, and a split at the top of it. Read with the rest, so it is as fresh as the rest.
+        std::string storyWhy="This server keeps no story save of the group: the rule \"group_story\" is off, or the server is an older one.";story=gf::State{};
+        if(sample){story=sampleSplit();storyWhy.clear();}
+        else if(shown){std::string no;const auto look=gf::describe(t,send,story,no);if(look==gf::Look::Ok)storyWhy.clear();else if(look==gf::Look::Failed)storyWhy=no;}
+        storyRows=gf::ownerRows(story,[](int64_t at){return pf::dateText(at,localOffset(at));});rows.clear();for(auto& r:storyRows)rows.push_back(r.text);
+        fill(Stories,rows);if(!rows.empty())SendMessageW(item(Stories),LB_SETCURSEL,0,0);
+        SetWindowTextW(item(StoryText),wtext(crlf(storyWhy.empty()?gf::ownerText(story):storyWhy)).c_str());SetWindowTextW(item(SecStory),story.split?L"Group's story (split)":L"Group's story");showStory();
+        if(atReports||atPlayers||atStory)section(false,atReports,atStory);};
     auto player=[&]()->const owner::Player&{
         int i=int(SendMessageW(item(Players),LB_GETCURSEL,0,0));
         if(i<0||size_t(i)>=view.players.size())throw std::runtime_error("Select a player first.");
@@ -936,12 +951,21 @@ void ownerView(){
     pop.notify=[&](int id,int code){
         if(code==LBN_SELCHANGE&&id==Rules)showRule();
         if(code==LBN_SELCHANGE&&id==Reports)showReport();
+        if(code==LBN_SELCHANGE&&id==Stories)showStory();
         if(code==CBN_SELCHANGE&&id==Preset){int i=int(SendMessageW(item(Preset),CB_GETCURSEL,0,0));SetWindowTextW(item(PresetNote),i>=0&&i<3?wtext(orl::presetSentence(PolicyNames[i])).c_str():L"");}};
     pop.command=[&](int id){
         if(id==Close){pop.done=true;return;}
         if(id==SecPlayers){section(false);return;}
         if(id==SecRules){section(true);return;}
         if(id==SecReports){section(false,true);return;}
+        if(id==SecStory){section(false,false,true);return;}
+        if(id==StoryUse||id==StoryEmpty){
+            const auto* r=storyRow();if(id==StoryUse&&(!r||r->op.empty()))throw std::runtime_error("Select another save first.");
+            const auto chosen=id==StoryUse?*r:gf::OwnerRow{"remove",0,"","Empty the group's story on this server?\n\nThe saves in this list are deleted there. Every player keeps their own save, and the next one who plays on brings the group a new one."};
+            if(say(pop.h,wtext(chosen.ask).c_str(),L"Group's story",MB_YESNO|MB_ICONWARNING|MB_DEFBUTTON2)!=IDYES)return;
+            if(sample)return;
+            gf::State after;std::string why;const bool done=gf::settle(t,send,chosen.op,chosen.generation,after,why);refresh();
+            note(!done?why:chosen.op=="remove"?"The group's story is empty. The next player who plays on brings a new save.":"The group goes on from the save you chose. Everyone is asked at their next start.");return;}
         if(id==BanPlayer||id==LiftBan||id==HideJob||id==Dealt){
             const auto* r=told();if(!r)throw std::runtime_error("Select a report first.");
             const auto it=*r;
@@ -993,6 +1017,10 @@ void ownerView(){
         popupControl(h,SecPlayers,L"BUTTON",L"Players and waiting",BS_AUTORADIOBUTTON|WS_GROUP,20,82,270,40);ui::role(item(SecPlayers),ui::Role::Tile);
         popupControl(h,SecRules,L"BUTTON",L"Rules",BS_AUTORADIOBUTTON,298,82,150,40);ui::role(item(SecRules),ui::Role::Tile);
         popupControl(h,SecReports,L"BUTTON",L"Reports",BS_AUTORADIOBUTTON,456,82,230,40);ui::role(item(SecReports),ui::Role::Tile);
+        popupControl(h,SecStory,L"BUTTON",L"Group's story",BS_AUTORADIOBUTTON,694,82,286,40);ui::role(item(SecStory),ui::Role::Tile);
+        popupControl(h,StoryText,L"EDIT",L"",ES_READONLY|ES_MULTILINE|WS_VSCROLL,20,134,960,120);
+        popupControl(h,Stories,L"LISTBOX",L"",LBS_NOTIFY|LBS_NOINTEGRALHEIGHT|WS_VSCROLL,20,266,960,212);
+        popupControl(h,StoryUse,L"BUTTON",L"The group goes on from this save...",0,20,490,360,36);popupControl(h,StoryEmpty,L"BUTTON",L"Empty the group's story...",0,390,490,280,36);
         popupControl(h,ReportsLabel,L"STATIC",L"What players told you, the most told first:",SS_LEFT,20,134,960,22);
         popupControl(h,Reports,L"LISTBOX",L"",LBS_NOTIFY|LBS_NOINTEGRALHEIGHT|WS_VSCROLL|WS_HSCROLL,20,158,960,170);
         popupControl(h,ReportText,L"EDIT",L"",ES_READONLY|ES_MULTILINE|WS_VSCROLL,20,340,960,140);
@@ -1022,7 +1050,7 @@ void ownerView(){
         popupControl(h,Refresh,L"BUTTON",L"Refresh",0,760,566,100,36);popupControl(h,Close,L"BUTTON",L"Close",BS_DEFPUSHBUTTON,874,566,106,36);
         for(int id:{Info,RuleDetail,RangeNote,PresetNote,PresetLabel,RulesLabel,ValueLabel,PlayersLabel,WaitingLabel})if(id==RangeNote||id==PresetNote||id==PresetLabel||id==RulesLabel||id==PlayersLabel||id==WaitingLabel)ui::kind(item(id),ui::Kind::Dim);
         SendMessageW(item(Players),LB_SETHORIZONTALEXTENT,1600,0);SendMessageW(item(Queue),LB_SETHORIZONTALEXTENT,1600,0);SendMessageW(item(Reports),LB_SETHORIZONTALEXTENT,1600,0);
-        refresh();section(ownerOpensOnRules,ownerOpensOnReports);});
+        refresh();section(ownerOpensOnRules,ownerOpensOnReports,ownerOpensOnStory);});
 }
 // Group play (README "A group on one server"). The host's invite: the group's key, the server's port and this PC's
 // addresses. It is the same every session while the key and the addresses stay the same.
@@ -1316,6 +1344,29 @@ bool askGroup(const gf::Question& q,const std::string& given=groupAnswer){
         ui::role(GetDlgItem(h,Yes),ui::Role::Primary);focusOn(GetDlgItem(h,Yes));});
     return yes;
 }
+std::string splitAnswer;   // --group-split group|other: the owner's answer at a start without a window
+// The story of the group is split and this player runs the server: which side it goes on from. 0: decided later.
+int64_t askSplit(const gf::State& s){
+    if(!s.save||!s.split)return 0;
+    if(!splitAnswer.empty()||!window)return splitAnswer=="group"?s.save->generation:splitAnswer=="other"?s.split->generation:0;
+    enum {Text=871,Save,Other,Later};const auto q=gf::splitQuestion(s);
+    Popup pop;int64_t chosen=0;pop.command=[&](int id){chosen=id==Save?s.save->generation:id==Other?s.split->generation:0;pop.done=true;};
+    runPopup(pop,wtext(q.title).c_str(),780,500,[&](HWND h){
+        popupControl(h,Text,L"EDIT",wtext(crlf(q.text)).c_str(),ES_READONLY|ES_MULTILINE|WS_VSCROLL,20,20,724,240);
+        popupControl(h,Save,L"BUTTON",wtext(q.yes).c_str(),0,20,276,724,44);popupControl(h,Other,L"BUTTON",wtext(q.no).c_str(),0,20,328,724,44);
+        popupControl(h,Later,L"BUTTON",L"Decide later",0,20,390,724,40);focusOn(GetDlgItem(h,Later));});   // nothing chosen for the group by a quick Enter
+    return chosen;
+}
+// The owner's own start: a split is settled first, then their story is compared with what the group goes on from.
+void settleAtStart(strand::Target t,const strand::Policy& rules){
+    if(!keepsGroupStory(rules))return;
+    try{
+        std::string why;gf::State s,after;const auto send=strand::transport(t);if(!gf::introduce(t,rules,int64_t(std::time(nullptr)),why)||gf::describe(t,send,s,why)!=gf::Look::Ok||!s.split)return;
+        const auto chosen=askSplit(s);if(!chosen){diagnostic.Line("group story at the start: split, the owner decides later");return;}
+        if(gf::settle(t,send,"choose",chosen,after,why))diagnostic.Line(std::string("group story at the start: the owner settled the split, ")+(chosen==s.save->generation?"the group's save":"the other side"));
+        else{styleNote+=" The split of the group's story is still open: "+why;diagnostic.Line("group story at the start: the split was not settled: "+why);}
+    }catch(const std::exception& e){diagnostic.Line(std::string("group story at the start: ")+e.what());}
+}
 // At a start, before the game: whether the group is further on than the playthrough `id` and the player wants to go on from there. A story that
 // is further on than the group's goes up here too, for a launcher that was closed while the game ran. It never stands in the way of the start.
 struct GroupPick {bool take=false;gf::State state;};
@@ -1363,7 +1414,7 @@ void groupTaken(const std::string& id,const gf::State& state){
 // The host's own start: his server just answered. A friend may have finished orders on it while the host was away.
 void catchUpHost(Session& s,const strand::Policy& rules){
     if(hostSet.story!=pf::Story::Shared||s.gameService||!store||!store->ok()||!store->error().empty()||store->busy()||rules.server.empty())return;
-    const auto id=store->active();const auto t=targetOf(s);auto pick=groupAtStart(t,rules,id);if(!pick.take)return;
+    const auto id=store->active();const auto t=targetOf(s);if(owner::available(s,keys))settleAtStart(t,rules);auto pick=groupAtStart(t,rules,id);if(!pick.take)return;
     std::string bytes,why;const auto& save=*pick.state.save;
     try{
         if(!downloadStory(t,gf::plain(save),bytes,why,&save)){styleNote+=" The group's save was not taken: "+why+" You go on from your own save.";return;}
@@ -1494,7 +1545,7 @@ void groupTick(){
             if(back){groupStory.back=true;if(const auto at=playStatus.find(AwayLater);at!=std::string::npos)playStatus.erase(at,std::strlen(AwayLater));}
             if(!told.get("kind").string().empty()&&told.dump()!=groupStory.news&&!(r.state.save&&r.state.save->generation==groupStory.asked&&!r.sent)){
                 try{atomicWrite(finishMod()/gf::NewsFile,told.dump());groupStory.news=told.dump();}catch(const std::exception& e){launcher::logSwallow("group story: telling the game",e);}
-                if(const auto now=gf::playLine(r,back);now!=groupStory.line){   // one line with the status, the newest only
+                if(const auto now=gf::playLine(r,back,haveStrand&&owner::available(strandSession,keys));now!=groupStory.line){   // one line with the status, the newest only
                     if(auto at=groupStory.line.empty()?std::string::npos:playStatus.find(groupStory.line);at!=std::string::npos)playStatus.replace(at,groupStory.line.size(),now);else playStatus+=(playStatus.empty()?"":" ")+now;
                     groupStory.line=now;lastState.clear();}}
         }
@@ -2888,6 +2939,7 @@ void preview(const std::string& name){
         gf::State st;st.epoch=2;gf::Meta m;m.name="Anna";m.title="Order In Progress: No. 25 \"Delivery\" - 31:20:11";st.save=m;gf::Decision d;d.name="Anna";
         if(name=="catch-up"){d.next=gf::Next::CatchUp;d.gained={160,170};}else{d.next=gf::Next::Moved;d.gained={170};d.lost={160};d.sure=false;}
         pt::Summary mine;mine.known=true;mine.title="Order In Progress: No. 23 \"Delivery\" - 28:51:39";own::Before b;b.save="x";b.gear=own::Gear{};auto things=json::Value::array();for(int i=0;i<34;++i)things.push(json::Value::object());b.gear->items=things;askGroup(gf::question(d,st,mine,own::words(b,groupChoices.takeGear)));return;}
+    if(name=="story-split"){askSplit(sampleSplit());return;}   // the owner's question at the start
     if(name=="away"){pt::Summary mine;mine.known=true;mine.title="Order In Progress: No. 23 \"Delivery\" - 28:51:39";askGroup(gf::awayQuestion("Anna's group",mine,true,true));return;}   // the group's server does not answer
     if(name=="spoof"){askSpoof("Anna's server","Anna's server");return;}
     if(name=="blocked"){store.reset();pt::Config c;c.data=options.data;c.store=[]{return saveStore();};c.gameRunning=[]{return false;};store=std::make_unique<pt::Store>(std::move(c));
@@ -2898,7 +2950,7 @@ void preview(const std::string& name){
     else if(name=="strand")strandView();
     else if(name=="who")friendsView(t,send);
     else if(name=="import")importView(t,send);
-    else if(name=="owner"||name=="owner-rules"||name=="owner-reports"){ownerOpensOnRules=name=="owner-rules";ownerOpensOnReports=name=="owner-reports";ownerView();}
+    else if(name=="owner"||name=="owner-rules"||name=="owner-reports"||name=="owner-story"){ownerOpensOnStory=name=="owner-story";ownerOpensOnRules=name=="owner-rules";ownerOpensOnReports=name=="owner-reports";ownerView();}
     else if(name=="keyboard")typeWithPad(child(Name));
 }
 // The window's DPI: per monitor (the manifest asks for it), OPENSTRAND_UI_DPI for a test copy (to look at 150 %), else the system's.
@@ -3540,6 +3592,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
             else if(a==L"--group-host")groupMode=1;
             else if(a==L"--group-undo")undoFirst=true;
             else if(a==L"--group-away"){awayAnswer=utf8(value());if(awayAnswer!="yes"&&awayAnswer!="no")throw std::runtime_error("--group-away takes yes or no");}
+            else if(a==L"--group-split"){splitAnswer=utf8(value());if(splitAnswer!="group"&&splitAnswer!="other")throw std::runtime_error("--group-split takes group or other");}
             else if(a==L"--group-catch-up"){groupAnswer=utf8(value());if(groupAnswer!="yes"&&groupAnswer!="no")throw std::runtime_error("--group-catch-up takes yes or no");}
             else if(a==L"--play-online")groupMode=3;           // the main server, as the window's Play online
             else if(a==L"--main-server")mainGiven=utf8(value());

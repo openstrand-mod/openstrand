@@ -23,7 +23,11 @@ std::optional<std::set<uint8_t>> missing(const handin::Group& group,const std::v
         if(u.flags&1)included.insert(u.index);}
     std::vector<uint8_t> required;std::vector<orders::Unit> rows;std::set<uint8_t> known;
     for(auto u:units)if(u.mission==g.order){
-        if(known.insert(u.unit).second)required.push_back(u.unit);
+        const bool first=known.insert(u.unit).second;
+#ifndef MUTANT_EARLY_EXTRA
+        if(u.extra)continue;   // no case of the order: never missing
+#endif
+        if(first)required.push_back(u.unit);
 #ifndef MUTANT_EARLY_ARRIVED
         if(u.state==orders::NotDelivered&&arrived.count(orders::UnitSync::key(u.mission,u.unit)))u.state=orders::Delivered;
 #endif

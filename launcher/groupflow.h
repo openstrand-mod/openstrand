@@ -57,6 +57,12 @@ storysave::Meta plain(const Meta&);
 std::string numbers(const Orders&);                     // "19, 20 and 22"; the numbers the game shows
 struct Question { std::string title,text,yes,no; };
 Question question(const Decision&,const State&,const playthroughs::Summary& mine,const std::string& gear={});   // gear: what becomes of the player's own (ownthings.h words)
+// ---- the server's owner: a split, and going back to an older save ----
+// The saves the server keeps, for the "Server owner" window. op "": the group goes on from it already.
+struct OwnerRow { std::string op;int64_t generation=0;std::string text,ask; };
+std::vector<OwnerRow> ownerRows(const State&,const std::function<std::string(int64_t)>& when);   // when: a time of the server in words
+std::string ownerText(const State&);                    // what the group's story is at, and for a split who finished what
+Question splitQuestion(const State&);                   // asked of the owner before the game: yes = the group's save, no = the other side
 // ---- one round while the game runs, after it and at a start ----
 struct Session { bool offer=true;int64_t epoch=0,declined=0;std::string playthrough;saves::Store store=saves::Store::Steam; };
 json::Value sessionDocument(bool offer);
@@ -64,7 +70,7 @@ struct Round { Look look=Look::Failed;State state;Decision decision;std::optiona
 // `refused`: the fingerprint of a save the server did not take, so it is not offered again every round.
 Round round(const strand::Target&,const Fetch&,const Session&,const std::filesystem::path& mod,const std::filesystem::path& account,std::string& refused);
 std::string line(const Round&);       // for the launcher's log: no names, no orders, no fingerprints
-std::string playLine(const Round&,bool away=false);   // for the Play page; away: he plays alone, and this was the first word from the server
+std::string playLine(const Round&,bool away=false,bool owner=false);   // for the Play page; away: he plays alone, and this was the first word from the server; owner: this launcher runs the server
 // What the running game tells the player, once for each save: somebody else is further on, or the story is split.
 json::Value news(const Round&,const std::string& playthrough,bool away=false);
 // ---- the group's server is not there: play on alone, the group gets it later ----

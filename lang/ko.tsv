@@ -5008,6 +5008,45 @@ Your other game has already answered this for this save.	이 세이브에 대해
 That answer stands.	그 답이 유지돼요.
 {#1} items of the other player's cargo were put aside, kept safe on the server.	다른 플레이어의 화물 {#1}개를 서버에 안전하게 보관했어요.
 {#1} item of the other player's cargo was put aside, kept safe on the server.	다른 플레이어의 화물 {#1}개를 서버에 안전하게 보관했어요.
+Group's story	그룹의 이야기
+Group's story (split)	그룹의 이야기 (갈라짐)
+This server keeps no story save of the group: the rule "group_story" is off, or the server is an older one.	이 서버는 그룹의 이야기 저장 파일을 보관하지 않아요. "group_story" 규칙이 꺼져 있거나 서버가 오래된 버전이에요.
+The server keeps no story save of the group yet.	서버에 아직 그룹의 이야기 저장 파일이 없어요.
+It gets one when somebody who plays the group's story has finished a main order.	그룹의 이야기를 플레이하는 누군가가 메인 의뢰를 마치면 생겨요.
+Players who are behind can catch up to the group's save.	뒤처진 플레이어는 그룹의 저장 파일로 따라잡을 수 있어요.
+The ones from before are kept in case something went wrong.	이전 저장 파일은 문제가 생겼을 때를 위해 보관돼요.
+Select the save the group goes on from.	그룹이 이어 갈 저장 파일을 고르세요.
+Another player	다른 플레이어
+{1} does not have it.	{1} 님은 아직이에요.
+{1} does not have them.	{1} 님은 모두 아직이에요.
+The other save does not have it.	다른 저장 파일에서는 아직이에요.
+The other save does not have them.	다른 저장 파일에서는 모두 아직이에요.
+The group's save: {1}, main orders finished: {#2}, {3}	그룹의 저장 파일: {1}, 마친 메인 의뢰: {#2}, {3}
+The other side of the split: {1}, main orders finished: {#2}, {3}	다른 쪽: {1}, 마친 메인 의뢰: {#2}, {3}
+Kept from before: {1}, main orders finished: {#2}, {3}	이전 것: {1}, 마친 메인 의뢰: {#2}, {3}
+The group goes on from this save...	그룹이 이 저장 파일로 이어 가기...
+Empty the group's story...	그룹의 이야기 비우기...
+Select another save first.	먼저 다른 저장 파일을 고르세요.
+Empty the group's story on this server?	이 서버에서 그룹의 이야기를 비울까요?
+The saves in this list are deleted there.	이 목록의 저장 파일이 서버에서 삭제돼요.
+Every player keeps their own save, and the next one who plays on brings the group a new one.	각자의 저장 파일은 그대로 남고, 다음에 이어서 플레이하는 사람이 그룹에 새 저장 파일을 가져와요.
+The group's story is empty.	그룹의 이야기가 비었어요.
+The next player who plays on brings a new save.	다음에 이어서 플레이하는 사람이 새 저장 파일을 가져와요.
+The group goes on from the save you chose.	그룹이 고른 저장 파일로 이어 가요.
+Everyone is asked at their next start.	모두에게 다음에 시작할 때 물어봐요.
+Stay with the save of {1}?	{1} 님의 저장 파일을 그대로 쓸까요?
+Go on from the save of {1}?	{1} 님의 저장 파일로 이어 갈까요?
+Go back to the save of {1}?	{1} 님의 저장 파일로 돌아갈까요?
+Order {1} is then still to do for the group.	그러면 그룹은 의뢰 {1}을(를) 다시 해야 해요.
+Orders {1} are then still to do for the group.	그러면 그룹은 의뢰 {1}을(를) 다시 해야 해요.
+Everyone else is asked at their next start whether they go along.	다른 사람들에게는 다음에 시작할 때 함께할지 물어봐요.
+Nobody loses a save: Playthroughs keeps them.	누구의 저장 파일도 사라지지 않아요. “플레이 데이터”에 남아 있어요.
+Your group's story has split	그룹의 이야기가 둘로 갈라졌어요
+The group goes on from one of the two saves, and you run the server: which one?	그룹은 두 저장 파일 중 하나로 이어 가고, 서버 주인은 나예요. 어느 쪽으로 할까요?
+Go on from the save of {1} (main orders finished: {#2})	{1} 님의 저장 파일로 이어 가기 (마친 메인 의뢰: {#2})
+Decide later	나중에 정하기
+Choose which way it goes on: Server owner, Group's story.	어느 쪽으로 이어 갈지 정하세요: 서버 소유자, 그룹의 이야기.
+The split of the group's story is still open: {1}	그룹의 이야기가 갈라진 것이 아직 해결되지 않았어요: {1}
 Your group's story has split.	그룹의 이야기가 둘로 갈라졌어요.
 Whoever runs the server chooses which way it goes on.	어느 쪽으로 이어 갈지는 서버 주인이 정해요.
 The group goes on from another save now.	그룹이 이제 다른 저장 파일에서 이어 해요.

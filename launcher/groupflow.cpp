@@ -160,6 +160,37 @@ Question question(const Decision& d,const State& s,const playthroughs::Summary& 
     if(mine.known)q.text+="\n\nYour own save ("+mine.title+") is kept. You can put it back: Playthroughs, Undo last host save.";
     return q;}
 
+namespace {
+std::string whose(const Meta& m){return m.name.empty()?std::string("another player"):m.name;}
+// What `a` has finished and `b` has not, as one sentence; "" when there is nothing.
+std::string ahead(const Meta& a,const Meta& b){const auto d=without(a.done,b.done);return d.empty()?std::string():(a.name.empty()?std::string("Another player"):a.name)+(d.size()==1?" finished order ":" finished orders ")+numbers(d)+". "+(b.name.empty()||b.name==a.name?std::string("The other save"):b.name)+(d.size()==1?" does not have it.":" does not have them.");}
+std::string sides(const Meta& a,const Meta& b){const auto x=ahead(a,b),y=ahead(b,a);return x+(x.empty()||y.empty()?"":"\n")+y;}
+const char* const EveryoneAsked="Everyone else is asked at their next start whether they go along. Nobody loses a save: Playthroughs keeps them.";
+}
+std::vector<OwnerRow> ownerRows(const State& s,const std::function<std::string(int64_t)>& when){
+    std::vector<OwnerRow> out;if(!s.save)return out;
+    auto row=[&](const char* head,const char* op,const char* ask,const Meta& m,const Orders& leaves){
+        OwnerRow r;r.op=op;r.generation=m.generation;r.text=std::string(head)+": "+whose(m)+", main orders finished: "+std::to_string(m.done.size())+", "+when(m.created);
+        r.ask=ask+whose(m)+"?";const auto n=without(leaves,m.done);
+        if(!n.empty())r.ask+="\n\n"+std::string(n.size()==1?"Order ":"Orders ")+numbers(n)+(n.size()==1?" is then still to do for the group.":" are then still to do for the group.");
+        r.ask+=std::string("\n\n")+EveryoneAsked;out.push_back(std::move(r));};
+    // Chosen or not, a split is over with the owner's word: the group's own save can be chosen, too.
+    row("The group's save",s.split?"choose":"","Stay with the save of ",*s.save,s.split?s.split->done:Orders{});
+#ifndef MUTANT_GROUPFLOW_OWNER_SPLIT
+    if(s.split)row("The other side of the split","choose","Go on from the save of ",*s.split,s.save->done);
+#endif
+    for(auto& m:s.older)row("Kept from before","rollback","Go back to the save of ",m,s.save->done);
+    return out;}
+std::string ownerText(const State& s){
+    if(!s.save)return "The server keeps no story save of the group yet. It gets one when somebody who plays the group's story has finished a main order.";
+    if(s.split)return "Your group's story has split.\n"+sides(*s.save,*s.split)+"\nSelect the save the group goes on from.";
+    return "Players who are behind can catch up to the group's save. The ones from before are kept in case something went wrong.";}
+Question splitQuestion(const State& s){
+    Question q;q.title="Your group's story has split";if(!s.save||!s.split)return q;
+    const auto of=[](const Meta& m){return "Go on from the save of "+whose(m)+" (main orders finished: "+std::to_string(m.done.size())+")";};
+    q.text=sides(*s.save,*s.split)+"\n\nThe group goes on from one of the two saves, and you run the server: which one?\n\n"+EveryoneAsked;
+    q.yes=of(*s.save);q.no=of(*s.split);return q;}
+
 json::Value sessionDocument(bool offer){auto v=Value::object();v.set("format",1);v.set("offer",offer);return v;}
 Round round(const strand::Target& t,const Fetch& fetch,const Session& c,const fs::path& mod,const fs::path& account,std::string& refused){
     Round r;r.look=describe(t,fetch,r.state,r.message);
@@ -186,11 +217,11 @@ std::string line(const Round& r){
     static const char* sent[]={"sent","sent as the other side of a split","not needed: the same is there","not needed: the group is further on","not taken: the group went on from another save","not taken: split already","refused by the server","not sent this time"};
     return std::string(next[int(r.decision.next)])+(r.sent?std::string("; ")+sent[int(*r.sent)]:std::string());}
 namespace { const char* const BackLine="Your group's server is back. Close the game and join again to play together."; }
-std::string playLine(const Round& r,bool away){
-    if(away){const auto rest=playLine(r);return r.look!=Look::Ok?rest:rest+(rest.empty()?"":" ")+BackLine;}
+std::string playLine(const Round& r,bool away,bool owner){
+    if(away){const auto rest=playLine(r,false,owner);return r.look!=Look::Ok?rest:rest+(rest.empty()?"":" ")+BackLine;}
     const auto who=r.decision.name.empty()?std::string("Your group"):r.decision.name;
     if(r.sent==Sent::Current)return "Your group can go on from your save.";
-    if(r.sent==Sent::Split||r.decision.next==Next::Waiting)return "Your group's story has split. Whoever runs the server chooses which way it goes on.";
+    if(r.sent==Sent::Split||r.decision.next==Next::Waiting)return owner?"Your group's story has split. Choose which way it goes on: Server owner, Group's story.":"Your group's story has split. Whoever runs the server chooses which way it goes on.";
     if(r.decision.next==Next::CatchUp)return who+" is further on in the story. You are asked at your next start whether you go on from there.";
     if(r.decision.next==Next::Moved)return "The group goes on from another save now. You are asked at your next start.";
     return {};}

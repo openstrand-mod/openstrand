@@ -17,6 +17,7 @@ static size_t says(const Step& s,const char* kind,int value){size_t n=0;for(auto
 // Which orders are shared: a story order under way with at least two cases and one goal point; nothing else, and nothing while loading.
 static void scope(){
     {Share s;auto v=view();s.step(v,1000);CHECK(s.underWay()==std::set<uint64_t>{M});}
+    {Share s;auto v=view(2);v.units[1].extra=true;s.step(v,1000);CHECK(s.underWay().empty());}   // one case and a row that is none
     for(auto detail:{uint8_t(0),uint8_t(1)}){Share s;auto v=view();v.orders[0].detail=detail;s.step(v,1000);CHECK(s.underWay().count(M));}
     for(auto detail:{uint8_t(2),uint8_t(3)}){Share s;auto v=view();v.orders[0].detail=detail;s.step(v,1000);CHECK(s.underWay().empty());}   // standard orders are the group orders'
     for(auto state:{orders::Available,uint16_t(8),uint16_t(16)}){Share s;auto v=view();v.orders[0].state=state;s.step(v,1000);CHECK(s.underWay().empty());}

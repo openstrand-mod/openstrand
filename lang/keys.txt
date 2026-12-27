@@ -4982,6 +4982,45 @@ Your other game has already answered this for this save.
 That answer stands.
 {#1} items of the other player's cargo were put aside, kept safe on the server.
 {#1} item of the other player's cargo was put aside, kept safe on the server.
+Group's story
+Group's story (split)
+This server keeps no story save of the group: the rule "group_story" is off, or the server is an older one.
+The server keeps no story save of the group yet.
+It gets one when somebody who plays the group's story has finished a main order.
+Players who are behind can catch up to the group's save.
+The ones from before are kept in case something went wrong.
+Select the save the group goes on from.
+Another player
+{1} does not have it.
+{1} does not have them.
+The other save does not have it.
+The other save does not have them.
+The group's save: {1}, main orders finished: {#2}, {3}
+The other side of the split: {1}, main orders finished: {#2}, {3}
+Kept from before: {1}, main orders finished: {#2}, {3}
+The group goes on from this save...
+Empty the group's story...
+Select another save first.
+Empty the group's story on this server?
+The saves in this list are deleted there.
+Every player keeps their own save, and the next one who plays on brings the group a new one.
+The group's story is empty.
+The next player who plays on brings a new save.
+The group goes on from the save you chose.
+Everyone is asked at their next start.
+Stay with the save of {1}?
+Go on from the save of {1}?
+Go back to the save of {1}?
+Order {1} is then still to do for the group.
+Orders {1} are then still to do for the group.
+Everyone else is asked at their next start whether they go along.
+Nobody loses a save: Playthroughs keeps them.
+Your group's story has split
+The group goes on from one of the two saves, and you run the server: which one?
+Go on from the save of {1} (main orders finished: {#2})
+Decide later
+Choose which way it goes on: Server owner, Group's story.
+The split of the group's story is still open: {1}
 Your group's story has split.
 Whoever runs the server chooses which way it goes on.
 The group goes on from another save now.
