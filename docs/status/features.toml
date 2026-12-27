@@ -2991,7 +2991,6 @@ id = "steam-link"
 name = "Friends join a hosted group through Steam (no router, no VPN)"
 pillar = "foundation"
 area = "hosting"
-focus = true
 status = "In development"
 verified = "partly 2026-12-28"
 record = "docs/VERIFICATION.md#friends-join-through-steam-2026-12-28"

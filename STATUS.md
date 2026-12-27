@@ -42,11 +42,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 81 | 48 | 0 | 129 |
+| [New — please test](#new--please-test) | 0 | 81 | 49 | 0 | 130 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 38 | 30 | 17 | 85 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 127 | 78 | 17 | 265 |
+| All | 43 | 127 | 79 | 17 | 266 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -189,6 +189,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="group-board"></a>Shared delivery board (`group_board`) | Both | In development | — | [record](docs/VERIFICATION.md#shared-delivery-board-in-group-play) |
 | <a id="login-ticket-guard"></a>Steam sign-in answers for another game on the same account are ignored (`login_ticket_guard`) | Foundation | In development | — | [reference](docs/reference/features/login-ticket-guard.md#live-checks) |
 | <a id="server-rules"></a>Server rules: presets, limits, review, withdrawal, removing a player's builds | Foundation | Experimental | 2026-11-17 | [record](docs/VERIFICATION.md#server-policy) |
+| <a id="steam-link"></a>Friends join a hosted group through Steam (no router, no VPN) | Foundation | In development | Partly, 2026-12-28 | [record](docs/VERIFICATION.md#friends-join-through-steam-2026-12-28) |
 | <a id="epic-store"></a>The Epic Games Store copy of the game | <a id="foundation-tools"></a>Foundation | Experimental | 2026-12-16 | [record](docs/verification/tools.md#epic-games-store-copy) |
 | <a id="xbox-store"></a>The Xbox app (PC Game Pass) copy of the game | Foundation | Experimental | 2026-12-20 | [record](docs/verification/tools.md#xbox-app-copy) |
 | <a id="crash-recorder"></a>Crash and hang recorder | Foundation | Experimental | 2026-11-08 | [record](docs/VERIFICATION.md#crash-and-hang-recorder) |

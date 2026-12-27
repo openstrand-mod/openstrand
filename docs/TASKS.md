@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 129 | 0 | 0 | 0 | 0 | 129 |
+| [New — please test](#new--please-test) | 130 | 0 | 0 | 0 | 0 | 130 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 56 | 4 | 12 | 6 | 1 | 79 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 196 | 4 | 12 | 6 | 2 | 220 |
+| All | 197 | 4 | 12 | 6 | 2 | 221 |
 
 ## New — please test
 
@@ -412,6 +412,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Server rules: presets, limits, review, withdrawal, removing a player's builds** (id `server-rules`): Experimental; needs two PCs. [status](../STATUS.md#server-rules) · [record](VERIFICATION.md#server-policy)
   - Task: Play under the Public rules and check owner review, withdrawal and removing a player's builds as they show in the players' games.
   - Test: Setup: host from the launcher with **Rules of a new group world** set to **Public**; a second player joins. Do: the second player builds a ladder; the host accepts it in **Server owner**, **Accept selected**; the builder then uses **Withdraw selected**; finally the host uses **Remove all of player...**. Expect: the ladder appears in the host's game only after acceptance, then becomes a remnant or goes as the rules say, and is gone after the removal.
+- **Friends join a hosted group through Steam (no router, no VPN)** (id `steam-link`): In development; needs two PCs. [status](../STATUS.md#steam-link) · [record](VERIFICATION.md#friends-join-through-steam-2026-12-28)
+  - Task: Play together from two different homes through Steam alone, with more than one friend and for a longer session (two PCs in one home with two Steam accounts have).
+  - Test: Setup: two PCs in different homes, each with OpenStrand, Steam running with its own account that has the game, and no VPN. Do: one player uses **Host a game** with **Friends can join through Steam** ticked, sends the `DSG-` invite and starts; the other uses **Join a friend**. Pass: the friend's launcher connects, both see each other in the game, and both still do after ten minutes and after the host starts their game again.
 - **The Epic Games Store copy of the game** (id `epic-store`): Experimental; needs two PCs. [status](../STATUS.md#epic-store) · [record](verification/tools.md#epic-games-store-copy)
   - Task: An Epic player on their own PC joins a Steam host (and hosts one), plays a shared story save across the two stores; check Help struggle free and the double's construction request live on the Epic copy (mapped game-free).
   - Test: Setup: a Steam player and an Epic Games Store player on different PCs, each with OpenStrand installed. Do: the Steam player hosts, the Epic player uses Join a friend; then swap who hosts. Expect: both see each other move with name tags, cargo hand-over works, and the Epic player's mod log says `GAME build epic` and `ACHIEVEMENTS guard ON (Epic)`; press F2 at any problem and send diagnostics.
