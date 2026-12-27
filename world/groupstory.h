@@ -120,11 +120,19 @@ class Store {
             if(!next.split||next.kept.empty())return reply(409,"there is no split to settle");
             if(gen==next.split->meta.generation)next.kept.insert(next.kept.begin(),*next.split);
             else if(gen!=next.kept.front().meta.generation)return reply(409,"the split changed: look again");   // the owner answers what was shown
+#ifndef MUTANT_GROUPSTORY_CHOICE_FINAL
+            else next.kept.insert(next.kept.begin()+1,*next.split);   // a wrong choice can be taken back: the other one stays in the list
+#endif
             next.split.reset();}
         else if(op=="rollback"){
             auto it=std::find_if(next.kept.begin(),next.kept.end(),[&](const Save& s){return s.meta.generation==gen;});
             if(it==next.kept.end()||it==next.kept.begin())return reply(409,"that save is not kept here");
-            next.kept.erase(next.kept.begin(),it);next.split.reset();}
+#ifndef MUTANT_GROUPSTORY_BACK_FINAL
+            std::rotate(next.kept.begin(),it,it+1);if(next.split)next.kept.push_back(*next.split);   // the ones after it stay in the list, so that going back can be taken back
+#else
+            next.kept.erase(next.kept.begin(),it);
+#endif
+            next.split.reset();}
         else return reply(400,"unknown group story operation");
         // A launcher that still holds the other progress played from the old epoch and cannot put it back by itself.
 #ifndef MUTANT_GROUPSTORY_EPOCH_RAISED

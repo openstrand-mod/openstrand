@@ -100,15 +100,18 @@ static void splits(){
     CHECK(verdict(s.upload(s.ben,{18,20,21,23},"ben again",2))=="split"&&verdict(s.upload(s.anna,{18,20,21,22,23},"anna both",2))=="current"&&!body(s.get(s.anna)).has("split"));
     // Staying with the group's own save settles it too.
     s.upload(s.ben,{18,20,21,24},"ben once more",2);const auto stay=body(s.get(s.anna)).get("save").get("generation").integer();
-    CHECK(s.decide(&s.owner,"choose",stay).status==200&&s.epoch()==3&&!body(s.get(s.anna)).has("split")&&s.decide(&s.owner,"choose",stay).status==409);}
+    CHECK(s.decide(&s.owner,"choose",stay).status==200&&s.epoch()==3&&!body(s.get(s.anna)).has("split")&&gs::orders(body(s.get(s.anna)).get("older").items()[0].get("orders"))==Orders({18,20,21,24})&&s.decide(&s.owner,"choose",stay).status==409);}
 static void goingBack(){
     Server s;for(int64_t n=1;n<=5;++n){Orders o;for(int64_t i=1;i<=n;++i)o.push_back(i);CHECK(verdict(s.upload(s.anna,o,"save "+std::to_string(n)))=="current");}
     auto older=body(s.get(s.anna)).get("older");CHECK(older.items().size()==2&&older.items()[1].get("generation").integer()==3);
     CHECK(s.decide(&s.anna,"rollback",4).status==403&&s.decide(&s.owner,"rollback",1).status==409&&s.decide(&s.owner,"rollback",5).status==409);
     CHECK(s.decide(&s.owner,"rollback",4).status==200&&s.current()==Orders({1,2,3,4})&&s.range(s.ben,4,0,6).body=="save 4");
+    const auto kept=[&]{std::vector<int64_t> v;const auto all=body(s.get(s.anna)).get("older");for(auto& m:all.items())v.push_back(m.get("generation").integer());return v;};
+    CHECK(kept()==std::vector<int64_t>({5,3}));   // the newer one is still there: a wrong click is taken back the same way
+    CHECK(s.decide(&s.owner,"rollback",5).status==200&&s.current()==Orders({1,2,3,4,5})&&kept()==std::vector<int64_t>({4,3})&&s.decide(&s.owner,"rollback",4).status==200&&s.epoch()==4);
     auto again=s.upload(s.anna,{1,2,3,4,5},"save 5");CHECK(again.status==409&&verdict(again)=="moved"&&s.current()==Orders({1,2,3,4}));   // not back by itself
-    CHECK(verdict(s.upload(s.ben,{1,2,3,4,6},"another way",2))=="current");
-    s.policy("group_story=off");CHECK(s.decide(&s.owner,"rollback",4).status==403&&s.decide(&s.owner,"remove").status==200);s.policy("group_story=everyone");CHECK(s.current().empty()&&s.epoch()==3);
+    CHECK(verdict(s.upload(s.ben,{1,2,3,4,6},"another way",4))=="current");
+    s.policy("group_story=off");CHECK(s.decide(&s.owner,"rollback",4).status==403&&s.decide(&s.owner,"remove").status==200);s.policy("group_story=everyone");CHECK(s.current().empty()&&s.epoch()==5);
     CHECK(s.decide(&s.owner,"something").status==400);}
 static void onDisk(){
     testsup::TempDir temp("group-story");const auto path=temp.path/"world.json",file=temp.path/"world.json.group-story";

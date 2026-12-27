@@ -83,7 +83,7 @@ heads. It must not copy the check of `.story-save`, which adds the world file an
 | `GET /coop/group-story-range` | Same | Bytes of a named generation |
 | `POST /coop/group-story` `begin`, `chunk` | Signed by a player the rule allows | Upload; the server gives the generation when the save is whole |
 | `POST /coop/owner/group-story` `choose` | Owner | Settles a split: the current save or the candidate |
-| `POST /coop/owner/group-story` `rollback`, `remove` | Owner | Goes back to a kept save, or empties the store |
+| `POST /coop/owner/group-story` `rollback`, `remove` | Owner | Goes to another kept save, or empties the store. The saves not chosen, by `choose` too, stay in the list as long as there is room, so a wrong choice is taken back the same way |
 
 Server rules on upload:
 

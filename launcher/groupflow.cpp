@@ -181,7 +181,7 @@ std::vector<OwnerRow> ownerRows(const State& s,const std::function<std::string(i
 #ifndef MUTANT_GROUPFLOW_OWNER_SPLIT
     if(s.split)row("The other side of the split","choose","Go on from the save of ",*s.split,s.save->done);
 #endif
-    for(auto& m:s.older)row("Kept from before","rollback","Go back to the save of ",m,s.save->done);
+    for(auto& m:s.older)row("Kept from before","rollback",m.generation>s.save->generation?"Go on from the save of ":"Go back to the save of ",m,s.save->done);
     return out;}
 std::string ownerText(const State& s){
     if(!s.save)return "The server keeps no story save of the group yet. It gets one when somebody who plays the group's story has finished a main order.";
