@@ -49,6 +49,7 @@ double gap(const std::array<double,3>& a,const std::array<double,3>& b){return s
 }
 namespace {
 using SelfState=Runtime::SelfViewState;
+}
 // The porter's own pose of this frame on the board for body `e` (p.posed), and the body's identity for the poser.
 void selfPose(Runtime& r,uint64_t porter,uint64_t e,mod::charpose::Player& p){
     auto& st=*r.selfState;auto& s=*r.sampler;
@@ -62,6 +63,25 @@ void selfPose(Runtime& r,uint64_t porter,uint64_t e,mod::charpose::Player& p){
     if(auto pose=mod::skeleton::fromRecords(rec.data(),samShape->joints,samShape->layout,samShape->hips,samShape->importance,size_t(1)<<20)){
         mod::enemypose::Snapshot snap;
         if(mod::skeleton::toSnapshot(*pose,e,1.0f,snap)&&r.characterPoseBoard().publish(e,snap)){p.posed=true;++st.published;}}}
+// The latch, the fit and the hook registration of a body of this player (charpose.h).
+std::unique_ptr<mod::charpose::Poser> selfPoser(Runtime& r,const char* tag){
+    mod::charpose::Settings cs;cs.poseWaitMs=r.config.characterPoseWaitMs;cs.params.latchFrames=r.config.characterLatchFrames;
+    mod::charpose::Api api;
+    api.add=[](const mod::animpose::Registration& r){auto* hk=mod::animpose::hook();return hk&&hk->add(r);};
+    api.remove=[&r](uint64_t model){auto* hk=mod::animpose::hook();if(!hk)return true;const bool ok=hk->remove(model);if(!ok)r.animState->animLeft.insert(model);return ok;};
+    api.counts=[](uint64_t model,uint64_t& w,uint64_t& r){if(auto* hk=mod::animpose::hook())hk->bodyCounters(model,w,r);};
+    api.names=[&r](const mod::charpose::Target& t,std::vector<std::string>& n){return r.sampler&&jointNames(*r.sampler,t.skeleton,t.joints,n);};
+    api.readLocal=[&r](const mod::charpose::Target& t,mod::charfit::Frame& fr){
+        uint64_t b=0;int32_t k=0;
+        if(!r.sampler||!t.model||!r.sampler->read(t.model+mod::game::SkinnedModel::PoseIndex,&k,4)||k<0||k>1||!readPtr(*r.sampler,t.model+mod::game::SkinnedModel::jointsOf(k),b)||!b)return false;
+        std::vector<float> rec(size_t(t.joints)*12);
+        if(!r.sampler->read(b,rec.data(),rec.size()*sizeof(float)))return false;
+        fr.assign(t.joints,mod::charfit::Joint{});
+        for(size_t j=0;j<t.joints;++j){const float* x=&rec[12*j];fr[j].q={x[0],x[1],x[2],x[3]};fr[j].t={x[4],x[5],x[6]};fr[j].s={x[8],x[9],x[10]};}
+        return true;};
+    api.log=[&r,tag=std::string(tag)](const std::string& s){r.note((tag+s).c_str());};
+    return std::make_unique<mod::charpose::Poser>(std::move(api),cs);}
+namespace {
 // Where the backpack's copy sits against the body, both as the last frame drew them: read before the body is moved.
 void packSeen(Runtime& r){
     r.selfState->packRel=r.packAgainst(mod::chargear::SelfGearKey,r.selfBodyOf());}
@@ -77,6 +97,7 @@ uint64_t Runtime::selfBodyLive() const {
     const auto& st=*selfState;
     return st.bodies&&st.bodies->state(SelfViewState::Key)==mod::charbody::State::Live?st.bodies->entity(SelfViewState::Key):0;}
 void Runtime::selfViewDrop(const char* why){
+    menuFigureDrop();
     auto& st=*selfState;
     if(st.masked&&st.api&&st.api->reason){st.api->reason(st.masked,false);++st.clears;}   // checked: a porter that does not read as one is not written
     st.masked=0;st.onSam=false;st.camNear=false;st.armed=false;selfViewWantCamera=false;
@@ -176,7 +197,7 @@ void Runtime::tickSelfView(uint64_t now){
         wants.push_back(w);}
     mod::charbody::Context ctx;ctx.now=now;ctx.world=porter;
     ctx.stopped=stopped||!porter;
-    ctx.event=sv::Gate::away(d.why);
+    ctx.event=sv::Gate::away(d.why)||d.why==sv::Why::Scene;   // (in a scene none is made; the one there is stays, hidden)
     st.bodies->tick(ctx,wants);
     const uint64_t body=st.bodies->shownEntity(SelfViewState::Key);
     if(const uint64_t e=st.bodies->entity(SelfViewState::Key);e!=st.poseEntity){if(st.poseEntity)characterPoseBoard().clear(st.poseEntity);st.poseEntity=e;}
@@ -186,23 +207,7 @@ void Runtime::tickSelfView(uint64_t now){
         mod::charpose::Player p;p.player=SelfViewState::Key;p.shown=true;p.armSpreadDeg=characters::fitFor(st.bodies->id(SelfViewState::Key)).arm_spread_deg;
         if(porter&&anchor.pose.available)selfPose(*this,porter,e,p);
         if(!p.posed)characterPoseBoard().clear(e);
-        if(!st.poser){
-            mod::charpose::Settings cs;cs.poseWaitMs=config.characterPoseWaitMs;cs.params.latchFrames=config.characterLatchFrames;
-            mod::charpose::Api api;
-            api.add=[](const mod::animpose::Registration& r){auto* hk=mod::animpose::hook();return hk&&hk->add(r);};
-            api.remove=[this](uint64_t model){auto* hk=mod::animpose::hook();if(!hk)return true;const bool ok=hk->remove(model);if(!ok)animState->animLeft.insert(model);return ok;};
-            api.counts=[](uint64_t model,uint64_t& w,uint64_t& r){if(auto* hk=mod::animpose::hook())hk->bodyCounters(model,w,r);};
-            api.names=[this](const mod::charpose::Target& t,std::vector<std::string>& n){return sampler&&jointNames(*sampler,t.skeleton,t.joints,n);};
-            api.readLocal=[this](const mod::charpose::Target& t,mod::charfit::Frame& fr){
-                uint64_t b=0;int32_t k=0;
-                if(!sampler||!t.model||!sampler->read(t.model+mod::game::SkinnedModel::PoseIndex,&k,4)||k<0||k>1||!readPtr(*sampler,t.model+mod::game::SkinnedModel::jointsOf(k),b)||!b)return false;
-                std::vector<float> r(size_t(t.joints)*12);
-                if(!sampler->read(b,r.data(),r.size()*sizeof(float)))return false;
-                fr.assign(t.joints,mod::charfit::Joint{});
-                for(size_t j=0;j<t.joints;++j){const float* x=&r[12*j];fr[j].q={x[0],x[1],x[2],x[3]};fr[j].t={x[4],x[5],x[6]};fr[j].s={x[8],x[9],x[10]};}
-                return true;};
-            api.log=[this](const std::string& s){note(("SELFVIEW "+s).c_str());};
-            st.poser=std::make_unique<mod::charpose::Poser>(std::move(api),cs);}
+        if(!st.poser)st.poser=selfPoser(*this,"SELFVIEW ");
         st.poser->tick(now,{p},st.samNames);
         uint64_t writes=0,refused=0;
         if(auto* hk=mod::animpose::hook();hk&&st.poser->registered(SelfViewState::Key))hk->bodyCounters(p.body.model,writes,refused);

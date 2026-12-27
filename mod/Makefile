@@ -168,6 +168,8 @@ SRC += ../common/characters.cpp charbody.cpp charplan.cpp mod_runtime_characters
 # The self view (selfview.h, docs/design/character-choice.md stage 9): the player sees themself as their own character;
 # mod_runtime_selfview.cpp drives it after the other players' bodies.
 SRC += selfview.cpp mod_runtime_selfview.cpp
+# The figure of the cargo menu as the player's character (menufigure.h).
+SRC += menufigure.cpp mod_runtime_menufigure.cpp
 # Other players who ride, in the seat of the vehicle drawn here in every frame (rideseat.h).
 SRC += rideseat.cpp
 HELD_SRC = held_test.cpp held.cpp looks.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp
@@ -184,8 +186,8 @@ held-test: build/held-test
 .PHONY: held-test
 test: held-test
 # How the gear on other players' bodies looks (gearlook.h): ArtPartsVariations, shader variables and the BB's pod light.
-SRC += gearlook.cpp
-GEARLOOK_SRC = gearlook_test.cpp gearlook.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp
+SRC += gearlook.cpp packlook.cpp mod_runtime_packlook.cpp
+GEARLOOK_SRC = gearlook_test.cpp gearlook.cpp packlook.cpp charlooks.cpp looks.cpp ../common/characters.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp
 GEARLOOK_MUTANTS = GEARLOOK_IDLE_BLIND GEARLOOK_OWNER GEARLOOK_REMOVED_ENTRY GEARLOOK_EXCLUDE GEARLOOK_TIER_HYST GEARLOOK_PCT_STEP GEARLOOK_CREEP GEARLOOK_EXACT_REST GEARLOOK_FIGHT_GAME GEARLOOK_POD_LIGHT GEARLOOK_POD_REFERENCE GEARLOOK_ROOM GEARLOOK_MARK GEARLOOK_DECODE_DUP GEARLOOK_DECODE_RANGE GEARLOOK_STABLE GEARLOOK_REMOVE_UNRESOLVED GEARLOOK_EMPTY_STRIP GEARLOOK_SETTLE GEARLOOK_ONE_STEP GEARLOOK_FORGET GEARLOOK_PART_RANGE GEARLOOK_PART_COUNT
 build/gearlook-test: $(GEARLOOK_SRC) gearlook.h gear.h puppet.h discovery.h ../common/hash.h | build
 	$(CXX) $(FLAGS) $(GEARLOOK_SRC) -o $@
@@ -194,6 +196,16 @@ gearlook-test: build/gearlook-test
 	python3 -B mutants.py --sources "$(GEARLOOK_SRC)" --prefix build/mutant-gearlook- $(GEARLOOK_MUTANTS) && echo KILLED $(words $(GEARLOOK_MUTANTS)) gearlook mutants
 .PHONY: gearlook-test
 test: gearlook-test
+# The backpack under its load, on the copies (packlook.h): the parts and the frame, and the events they go out in.
+PACKLOOK_SRC = packlook_test.cpp packlook.cpp gearlook.cpp charlooks.cpp looks.cpp ../common/characters.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp
+PACKLOOK_MUTANTS = PACKLOOK_HIDDEN_DRAWN PACKLOOK_WEAPON_COUNTS PACKLOOK_STRETCH_UNSENT PACKLOOK_OTHER_MODEL PACKLOOK_FOLDED GEARLOOK_PACK_HALF
+build/packlook-test: $(PACKLOOK_SRC) packlook.h gearlook.h charlooks.h gear.h charfit.h enemypose.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) $(PACKLOOK_SRC) -o $@
+packlook-test: build/packlook-test
+	./build/packlook-test
+	python3 -B mutants.py --sources "$(PACKLOOK_SRC)" --prefix build/mutant-packlook- $(PACKLOOK_MUTANTS) && echo KILLED $(words $(PACKLOOK_MUTANTS)) packlook mutants
+.PHONY: packlook-test
+test: packlook-test
 SRC += promptlab.cpp hudrow.cpp handprompt.cpp
 # The game's UI calls the player build uses (ui_native.h); the native-UI lab on top of them (uiprobe.h) is lab only.
 SRC += ui_native.cpp
@@ -1656,10 +1668,10 @@ build/storyboss-test: $(STORYBOSS_SRC) storyboss.h titanfight.h catchfeed.h cens
 storyboss-test: build/storyboss-test
 	./build/storyboss-test
 	python3 -B mutants.py --sources "$(STORYBOSS_SRC)" --prefix build/mutant-storyboss- $(STORYBOSS_MUTANTS) && echo KILLED $(words $(STORYBOSS_MUTANTS)) storyboss mutants
-CROWD_SRC = crowd_test.cpp crowd.cpp charwire.cpp ../common/characters.cpp held.cpp looks.cpp gearlook.cpp others.cpp double.cpp puppet.cpp pose.cpp providers.cpp controls.cpp nametag.cpp gear.cpp carry_visual.cpp carry_place.cpp cargo_stack.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp ../world/relay.cpp
+CROWD_SRC = crowd_test.cpp packlook.cpp charlooks.cpp crowd.cpp charwire.cpp ../common/characters.cpp held.cpp looks.cpp gearlook.cpp others.cpp double.cpp puppet.cpp pose.cpp providers.cpp controls.cpp nametag.cpp gear.cpp carry_visual.cpp carry_place.cpp cargo_stack.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp ../world/relay.cpp
 build/crowd-test: $(CROWD_SRC) crowd.h charwire.h looks.h others.h double.h puppet.h nametag.h gear.h carry_visual.h carry_place.h cargo_stack.h controls.h providers.h ../core/core.h ../core/broadcast.h ../core/broadcast_client.h ../world/relay.h | build
 	$(CXX) $(FLAGS) $(CROWD_SRC) -o $@
-OTHERS_SRC = others_test.cpp crowd.cpp charwire.cpp ../common/characters.cpp held.cpp looks.cpp gearlook.cpp others.cpp double.cpp puppet.cpp pose.cpp providers.cpp controls.cpp nametag.cpp gear.cpp carry_visual.cpp carry_place.cpp cargo_stack.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp ../world/relay.cpp
+OTHERS_SRC = others_test.cpp packlook.cpp charlooks.cpp crowd.cpp charwire.cpp ../common/characters.cpp held.cpp looks.cpp gearlook.cpp others.cpp double.cpp puppet.cpp pose.cpp providers.cpp controls.cpp nametag.cpp gear.cpp carry_visual.cpp carry_place.cpp cargo_stack.cpp discovery.cpp ../core/core.cpp ../core/broadcast_client.cpp ../world/relay.cpp
 build/others-test: $(OTHERS_SRC) crowd.h ../core/broadcast.h ../core/broadcast_client.h ../world/relay.h others.h double.h puppet.h nametag.h gear.h carry_visual.h carry_place.h cargo_stack.h controls.h providers.h ../core/core.h | build
 	$(CXX) $(FLAGS) $(OTHERS_SRC) -o $@
 others-test: build/others-test
@@ -1948,7 +1960,7 @@ game-thread-test-9: build/pad-test build/ride-test build/passenger-test build/pl
 	./build/place-test
 	python3 -B mutants.py --sources "carry_place_test.cpp carry_place.cpp structures.cpp discovery.cpp" --prefix build/mutant-place- CARRY_ITEM CARRY_ITEM_OWN && echo KILLED 2 placed item mutants
 	./build/others-test
-	python3 -B mutants.py --sources "$(OTHERS_SRC)" --prefix build/mutant-others- BODIES_ONE_NEW BODIES_EVENT_QUIET OTHERS_STALE BODIES_HIDE BODIES_REMOVE BODIES_WORLD_REMOVE BODIES_EVENT BODIES_CROWD_EVENT BODIES_ONCE BODIES_RATE BODIES_MIX OTHERS_LABEL_BODY OTHERS_LABEL_CHARACTER OTHERS_LABEL_NAME OTHERS_WEAR_BODY OTHERS_WEAR_MIX OTHERS_CARRY_LIMIT OTHERS_CARRY_NEAREST OTHERS_CARRY_FLAP OTHERS_CARRY_HIDDEN OTHERS_CARRY_PACK OTHERS_CARRY_MIX OTHERS_UNDRESS BODIES_BUDGET BODIES_ACQUIRE_BUDGET BODIES_RELOAD && echo KILLED 25 others mutants
+	python3 -B mutants.py --sources "$(OTHERS_SRC)" --prefix build/mutant-others- OTHERS_NO_CHARACTER BODIES_ONE_NEW BODIES_EVENT_QUIET OTHERS_STALE BODIES_HIDE BODIES_REMOVE BODIES_WORLD_REMOVE BODIES_EVENT BODIES_CROWD_EVENT BODIES_ONCE BODIES_RATE BODIES_MIX OTHERS_LABEL_BODY OTHERS_LABEL_CHARACTER OTHERS_LABEL_NAME OTHERS_WEAR_BODY OTHERS_WEAR_MIX OTHERS_CARRY_LIMIT OTHERS_CARRY_NEAREST OTHERS_CARRY_FLAP OTHERS_CARRY_HIDDEN OTHERS_CARRY_PACK OTHERS_CARRY_MIX OTHERS_UNDRESS BODIES_BUDGET BODIES_ACQUIRE_BUDGET BODIES_RELOAD && echo KILLED 25 others mutants
 	./build/guard-test
 	python3 -B mutants.py --sources "$(GUARD_SRC)" --prefix build/mutant-guard- GUARD_XBOX_PINNED_PLACES GUARD_LEAVE_PINNED_REGISTER && echo KILLED 2 Xbox guard mutants
 	./build/mapicons-test
@@ -3132,7 +3144,7 @@ test: charpose-test
 # gear.h's mirrors following the body that is shown.
 SRC += chargear.cpp mod_runtime_chargear.cpp
 CHARGEAR_SRC = chargear_test.cpp chargear.cpp gear.cpp ../common/characters.cpp puppet.cpp pose.cpp discovery.cpp
-CHARGEAR_MUTANTS = CHARGEAR_UNSOLID_SKIP CHARGEAR_UNSOLID_ONCE CHARGEAR_POD_HIDDEN CHARGEAR_SELF_STANDING_ONLY CHARGEAR_SELF_WAIT_SAME_BODY CHARGEAR_SELF_WAIT_AGAIN CHARGEAR_SELF_WAIT_FOREVER CHARGEAR_SELF_WAIT_UNWANTED CHARGEAR_SELF_NO_WAIT GEAR_PLANNED_ALWAYS CHARGEAR_SELF_PACK_ALWAYS CHARGEAR_SELF_NO_RESTORE CHARGEAR_SELF_RESTORE_ALL CHARGEAR_SELF_NO_REHIDE CHARGEAR_SELF_HIDE_UNWORN CHARGEAR_READ_UNCHECKED CHARGEAR_FIT_IGNORED CHARGEAR_OWN_ANY CHARGEAR_JOINT_INDEX CHARGEAR_NO_LOCAL CHARGEAR_SAM_WHILE_SHOWN CHARGEAR_LOADING_SAM CHARGEAR_NEAREST_FIRST CHAR_GEAR_FIT_IGNORED GEAR_PLACE_MISSING_MADE GEAR_PLACE_IGNORED GEAR_BODY_KEPT GEAR_JOINT_LOCAL_NEGATED CHARGEAR_SCALE_UNSET GEAR_OWN_RAW GEAR_OFFSET_SCALE
+CHARGEAR_MUTANTS = CHARGEAR_HIP_COUNTS CHARGEAR_SAM_BOOTS CHARGEAR_UNSOLID_SKIP CHARGEAR_UNSOLID_ONCE CHARGEAR_POD_HIDDEN CHARGEAR_SELF_STANDING_ONLY CHARGEAR_SELF_WAIT_SAME_BODY CHARGEAR_SELF_WAIT_AGAIN CHARGEAR_SELF_WAIT_FOREVER CHARGEAR_SELF_WAIT_UNWANTED CHARGEAR_SELF_NO_WAIT GEAR_PLANNED_ALWAYS CHARGEAR_SELF_PACK_ALWAYS CHARGEAR_SELF_NO_RESTORE CHARGEAR_SELF_RESTORE_ALL CHARGEAR_SELF_NO_REHIDE CHARGEAR_SELF_HIDE_UNWORN CHARGEAR_READ_UNCHECKED CHARGEAR_FIT_IGNORED CHARGEAR_OWN_ANY CHARGEAR_JOINT_INDEX CHARGEAR_NO_LOCAL CHARGEAR_SAM_WHILE_SHOWN CHARGEAR_LOADING_SAM CHARGEAR_NEAREST_FIRST CHAR_GEAR_FIT_IGNORED GEAR_PLACE_MISSING_MADE GEAR_PLACE_IGNORED GEAR_BODY_KEPT GEAR_JOINT_LOCAL_NEGATED CHARGEAR_SCALE_UNSET GEAR_OWN_RAW GEAR_OFFSET_SCALE
 build/chargear-test: $(CHARGEAR_SRC) chargear.h gear.h ../common/characters.h puppet.h discovery.h gamelayout.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(CHARGEAR_SRC) -o $@
 chargear-test: build/chargear-test
@@ -3683,7 +3695,7 @@ hudtext-test: build/hudtext-test
 	python3 -B mutants.py --sources "$(HUDTEXT_SRC)" --prefix build/mutant-hudtext- $(HUDTEXT_MUTANTS) && echo KILLED $(words $(HUDTEXT_MUTANTS)) hudtext mutants
 test: hudtext-test
 STORYPANEL_SRC = storypanel_test.cpp storypanel.cpp hudtext.cpp
-STORYPANEL_MUTANTS = STORYPANEL_TITLE STORYPANEL_FACTS STORYPANEL_COUNTDOWN STORYPANEL_YOU STORYPANEL_PICKUP STORYPANEL_PICK_UP_UNSAID STORYPANEL_TRACKER STORYPANEL_ORDER STORYPANEL_OPTIONS STORYPANEL_STRIP_HELD STORYPANEL_PAUSE STORYPANEL_QUESTION STORYPANEL_PERMIT HUDTEXT_ESCAPE
+STORYPANEL_MUTANTS = STORYPANEL_SINGLE STORYPANEL_TITLE STORYPANEL_FACTS STORYPANEL_COUNTDOWN STORYPANEL_YOU STORYPANEL_PICKUP STORYPANEL_PICK_UP_UNSAID STORYPANEL_TRACKER STORYPANEL_ORDER STORYPANEL_OPTIONS STORYPANEL_STRIP_HELD STORYPANEL_PAUSE STORYPANEL_QUESTION STORYPANEL_PERMIT HUDTEXT_ESCAPE
 build/storypanel-test: $(STORYPANEL_SRC) storypanel.h hudtext.h ui_native.h ../world/json.h ../world/testdata/storystate/shared_order_each.json | build
 	$(CXX) $(FLAGS) $(STORYPANEL_SRC) -o $@
 .PHONY: storypanel-test
@@ -3874,7 +3886,7 @@ test: character-rules-test
 # budget with 20 fake players (and the log saying which limit left a player as Sam), a cutscene, show_characters, the server rule on
 # the receiver, the retry ladder and the load clock.
 CHARPLAN_SRC = charplan_test.cpp charplan.cpp charbody.cpp ../common/characters.cpp
-CHARPLAN_MUTANTS = CHARACTERS_BUDGET_OFF CHARACTERS_KINDS_OFF CHARACTERS_CUTSCENE_KEEPS_BODY CHARACTERS_RETRY_NEVER CHARACTERS_SHOW_OFF_IGNORED CHARACTERS_RULE_ON_RECEIVER_IGNORED CHARPLAN_LIMIT_UNSAID
+CHARPLAN_MUTANTS = CHARACTERS_MENU_TAKES_BODIES CHARACTERS_BUDGET_OFF CHARACTERS_KINDS_OFF CHARACTERS_CUTSCENE_KEEPS_BODY CHARACTERS_RETRY_NEVER CHARACTERS_SHOW_OFF_IGNORED CHARACTERS_RULE_ON_RECEIVER_IGNORED CHARPLAN_LIMIT_UNSAID
 build/charplan-test: $(CHARPLAN_SRC) charplan.h charbody.h entityspawn.h character_rules.h ../common/characters.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(CHARPLAN_SRC) -o $@
 charplan-test: build/charplan-test
@@ -3886,7 +3898,7 @@ test: charplan-test
 # room, a cutscene, the clothes change and when the game hides him, the hold, the body's readiness, the mask's order and repair,
 # the throw guard.
 SELFVIEW_SRC = selfview_test.cpp selfview.cpp ../common/characters.cpp
-SELFVIEW_MUTANTS = SELFVIEW_SAM_GETS_BODY SELFVIEW_LOAD_SHOWS SELFVIEW_ROOM_SHOWS SELFVIEW_CUTSCENE_SHOWS SELFVIEW_UNKNOWN_OPEN SELFVIEW_CLOTHES_SHOWS SELFVIEW_NO_HOLD SELFVIEW_TRIP_NEVER_SESSION SELFVIEW_READY_UNPOSED SELFVIEW_MASK_BEFORE_BODY SELFVIEW_NO_REPAIR SELFTHROW_NO_SHAKE SELFTHROW_NO_DRAG SELFTHROW_NO_LIFT SELFTHROW_ONE_WINDOW SELFTHROW_JUDGES_EXCLUDED SELFVIEW_CAMERA_NEVER_NEAR SELFVIEW_CAMERA_NO_HYSTERESIS SELFVIEW_FRAME_NEVER SELFVIEW_FRAME_UNARMED SELFVIEW_FRAME_PAUSED SELFVIEW_FRAME_OLD_WORLD SELFVIEW_FRAME_STALE
+SELFVIEW_MUTANTS = SELFVIEW_MENU_ANY SELFVIEW_EVENT_FORGETS SELFVIEW_SAM_GETS_BODY SELFVIEW_LOAD_SHOWS SELFVIEW_ROOM_SHOWS SELFVIEW_CUTSCENE_SHOWS SELFVIEW_SCENE_SHOWS SELFVIEW_TERMINAL_IS_SCENE SELFVIEW_UNKNOWN_OPEN SELFVIEW_CLOTHES_SHOWS SELFVIEW_NO_HOLD SELFVIEW_TRIP_NEVER_SESSION SELFVIEW_READY_UNPOSED SELFVIEW_MASK_BEFORE_BODY SELFVIEW_NO_REPAIR SELFTHROW_NO_SHAKE SELFTHROW_NO_DRAG SELFTHROW_NO_LIFT SELFTHROW_ONE_WINDOW SELFTHROW_JUDGES_EXCLUDED SELFVIEW_CAMERA_NEVER_NEAR SELFVIEW_CAMERA_NO_HYSTERESIS SELFVIEW_FRAME_NEVER SELFVIEW_FRAME_UNARMED SELFVIEW_FRAME_PAUSED SELFVIEW_FRAME_OLD_WORLD SELFVIEW_FRAME_STALE
 build/selfview-test: $(SELFVIEW_SRC) selfview.h discovery.h ../common/characters.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(SELFVIEW_SRC) -o $@
 selfview-test: build/selfview-test
@@ -3894,6 +3906,16 @@ selfview-test: build/selfview-test
 	python3 -B mutants.py --sources "$(SELFVIEW_SRC)" --prefix build/mutant-selfview- $(SELFVIEW_MUTANTS) && echo KILLED $(words $(SELFVIEW_MUTANTS)) selfview mutants
 .PHONY: selfview-test
 test: selfview-test
+# The figure of the cargo menu (menufigure.h): the scene as read, when the figure stands, hiding its parts and giving them back.
+MENUFIGURE_SRC = menufigure_test.cpp menufigure.cpp discovery.cpp
+MENUFIGURE_MUTANTS = MENUFIGURE_PREVIEW MENUFIGURE_ASLEEP MENUFIGURE_OTHER_MODEL MENUFIGURE_NOT_BACK
+build/menufigure-test: $(MENUFIGURE_SRC) menufigure.h charlooks.h gamelayout.h discovery.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) $(MENUFIGURE_SRC) -o $@
+menufigure-test: build/menufigure-test
+	./build/menufigure-test
+	python3 -B mutants.py --sources "$(MENUFIGURE_SRC)" --prefix build/mutant-menufigure- $(MENUFIGURE_MUTANTS) && echo KILLED $(words $(MENUFIGURE_MUTANTS)) menufigure mutants
+.PHONY: menufigure-test
+test: menufigure-test
 # Another player's character between the ticks (glide.h): even steps in every frame at 24 to 144 frames a second, a teleport shown at
 # once, nothing guessed past the newest place, a delay that never stops or turns back the time shown, a turn that stays a rotation.
 GLIDE_MUTANTS = GLIDE_STEPS GLIDE_FLIES GLIDE_DELAY_LEAPS
@@ -3917,7 +3939,7 @@ test: rideseat-test
 
 # The character pick on the wire (charwire.h, docs/design/character-choice.md section 3.2): the event first in the Gear blob.
 SRC += charwire.cpp
-CHARWIRE_SRC = charwire_test.cpp charwire.cpp ../common/characters.cpp gear.cpp looks.cpp held.cpp gearlook.cpp puppet.cpp pose.cpp discovery.cpp ../core/core.cpp
+CHARWIRE_SRC = charwire_test.cpp packlook.cpp charlooks.cpp charwire.cpp ../common/characters.cpp gear.cpp looks.cpp held.cpp gearlook.cpp puppet.cpp pose.cpp discovery.cpp ../core/core.cpp
 CHARWIRE_MUTANTS = CHARWIRE_MARK_COLLIDES CHARWIRE_VERSION_ANY CHARWIRE_ID_RANGE
 build/charwire-test: $(CHARWIRE_SRC) charwire.h gear.h looks.h held.h gearlook.h ../common/characters.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(CHARWIRE_SRC) -o $@

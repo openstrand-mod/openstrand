@@ -90,6 +90,7 @@ struct Want {
     uint64_t player=0;
     uint8_t id=characters::SamId;   // the character this player is drawn as; Sam (or an unknown id): no body
     bool shown=true;                // false: the player is hidden (stale, a private room, a cutscene): the body is hidden too
+    bool waits=false;               // hidden behind this game's own menu or scene: not counted as hidden (HideMs)
     puppet::Transform at;           // where the player stands
     // Why a player who picked a character is wanted as Sam here (charplan.h's budget): too far (beyond character_metres,
     // `metres` away, `edge` the limit) or past character_bodies / character_kinds. None: the player's own choice.

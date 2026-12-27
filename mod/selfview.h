@@ -44,17 +44,35 @@ constexpr uint64_t SetPartVisible=0x26b4d80,ApplyMeshControl=0x26d9120,ApplyGlob
 
 // ---- The game state (DSGameState current | requested; ui.h flagName) -----------------------------------------------------
 constexpr uint64_t bit(unsigned n){return uint64_t(1)<<n;}
-// The body goes (and is made again after the quiet time) in a load, the private room, a cutscene and a game over; nothing
-// changes in the pause menus. The game's own stopping-event test (0x2dd3760) is not used: it is also true for the weapon
+// The body goes (and is made again after the quiet time) in a load, the private room, the long scenes and a game over. In a scene of the
+// world it is only hidden: another Sam plays there, and the character is back with the hold (made again, it took over ten seconds;
+// charbody.h takes it away after character_hide_s). At a terminal the game sets its cutscene flag, too, but it is the porter himself who
+// stands there and is drawn (live gs60: no hide reason on him), so he stays the character. Nothing changes in the pause menus. The game's own stopping-event test (0x2dd3760) is not used: it is also true for the weapon
 // wheel, the cuff menu, a radio call and a terminal, where Sam stays on screen and the body simply stays on him.
 constexpr uint64_t GsLoad=bit(22)|bit(29)|bit(12)|bit(41)|bit(26)|bit(30);   // Loading AreaChanging FastTravel WaitCloseLoadingScreen Setup DirectIntoPrivateRoom
 constexpr uint64_t GsRoom=bit(3)|bit(39);                                    // PrivateRoom StayPrivateRoom
-constexpr uint64_t GsCutscene=bit(6)|bit(18)|bit(19)|bit(20)|bit(52)|bit(53)|bit(9)|bit(23)|bit(25);   // Cutscene Movie InGameCutscene InGameActing EndingStaffRoll HeavyCutscene KnotSpace HeartmanRoom Onsen
+constexpr uint64_t GsCutscene=bit(52)|bit(53)|bit(9)|bit(23)|bit(25);        // EndingStaffRoll HeavyCutscene KnotSpace HeartmanRoom Onsen
+constexpr uint64_t GsScene=bit(6)|bit(18)|bit(19)|bit(20);                    // Cutscene Movie InGameCutscene InGameActing
+constexpr uint64_t GsTerminal=bit(0)|bit(1);                                  // TerminalOperation TerminalOperationSimple
+bool inScene(uint64_t gs);                                                    // a scene, and not only the porter at a terminal
+// The player's own cargo menu and nothing else: no terminal, scene, room or load, any of which can change his clothes and with them what the
+// copies of his gear on others were made from (a crash, 2026-11-30).
+bool onlyCargoMenu(uint64_t gs);
+constexpr uint64_t GsCargoMenu=bit(4)|bit(8)|bit(50);                          // BaggageSelect Subspace StaySubspace
 constexpr uint64_t GsOver=bit(13);                                           // GameOver
 constexpr uint64_t GsPaused=bit(2)|bit(28);                                  // PauseMenu SystemPause: frozen
+// A game event that was only the porter at a terminal or in their cargo menu, from its first tick to its last. The porter wears afterwards what
+// they wore before, so their gear can be read and copied soon after it (gearCalmSettleMs) instead of after the long wait that a load or a scene needs.
+class CalmEvent {
+public:
+    void step(bool event,bool known,uint64_t gs);
+    bool calm() const {return calm_;}
+private:
+    bool on_=false,calm_=false;
+};
 
 // ---- Why the body is or is not shown ------------------------------------------------------------------------------------
-enum class Why:uint8_t {Off,Sam,Refused,NoPorter,Event,Load,Room,Cutscene,Unknown,Clothes,GameHides,Hold,Waiting,Shown};
+enum class Why:uint8_t {Off,Sam,Refused,NoPorter,Event,Load,Room,Cutscene,Scene,Unknown,Clothes,GameHides,Hold,Waiting,Shown};
 const char* whyText(Why);
 // One tick's facts, read by the caller.
 struct Facts {
@@ -71,7 +89,7 @@ struct Decision {
     bool show=false;                    // the body may stand in for Sam now (the caller still waits for it to be ready)
     Why why=Why::Off;
 };
-// The gate. A blocking reason (a load, the room, a cutscene, a game over, an unreadable game state, the clothes change, the
+// The gate. A blocking reason (a load, the room, a long cutscene, a game over, a scene, an unreadable game state, the clothes change, the
 // game hiding Sam) shows Sam at once; the first four also take the body away (away()), the others only hide it; when it clears, the body waits HoldMs (ClothesHoldMs after the clothes change) before it may be
 // shown again, so the game's own camera cuts (the flags drop for a frame between shots) never flash the body. Frozen ticks
 // keep the last decision. A refusal (the throw guard) holds for this world, or for the session after a second one.

@@ -9,6 +9,8 @@
 #include "carry_place.h"
 #include "othervehicles.h"
 #include "commands.h"
+#include "cutstate.h"
+#include "selfview.h"
 #include <cmath>
 namespace mod_runtime {
 namespace {
@@ -42,6 +44,17 @@ void Runtime::takeCharacterCommand(){
         if(id)st.forced[player]=id;else st.forced.erase(player);}
     note(("CHARACTER lab: "+who+" is drawn as "+(id?key:std::string("what they chose"))+"\n").c_str());
 }
+void Runtime::charMenu(bool away){
+    charState->cargoMenu=false;if(!away||!sampler)return;
+    const auto r=mod::cutstate::read(*sampler,0);charState->cargoMenu=r.gsKnown&&mod::selfview::onlyCargoMenu(r.gs);
+}
+bool Runtime::charGearStays(uint64_t player){return charState->cargoMenu&&charWears(player)!=0;}
+uint64_t Runtime::charWears(uint64_t player){
+    if(const uint64_t e=charBodyOf(player))return e;
+    // Hidden for now (this player's own menu, or the tick it comes back in): the body that wears it already.
+    const auto* m=gears?gears->of(player):nullptr;const uint64_t e=m&&charState->bodies?charState->bodies->entity(player):0;
+    return e&&m->body()==e?e:0;
+}
 uint64_t Runtime::charBodyOf(uint64_t player){
     auto& st=*charState;
     return st.bodies&&st.bodies->samHidden(player)?st.bodies->entity(player):0;
@@ -59,10 +72,16 @@ void Runtime::tickCharacters(const mod::puppet::Anchor& anchor,bool event,uint64
      s.holdS=config.characterHoldS;s.stableMs=config.characterStableMs;s.retries=config.characterRetries;s.retryS=config.characterRetryS;
      s.loadMs=config.characterLoadMs;s.hideS=config.characterHideS;
      st.planner.settings(s);}
-    // A cutscene or other event (not Photo Mode, which keeps the bodies frozen) takes every body away; a pick, a hold or a
+    // An event (not Photo Mode, which keeps the bodies frozen) takes every body away; a pick, a hold or a
     // retry does not outlive it, and the remake waits for the quiet time (charbody.h).
-    const bool away=event&&!photoGuard.paused();
-    mod::charplan::Frame frame;frame.now=now;frame.world=anchor.entity;frame.event=away;
+    // Only a load, a private room, a long scene and a game over do: at the cargo menu, a terminal or a short scene (the self view's own
+    // rule, selfview.h) the bodies stay, hidden, and a friend is back as himself the moment it ends.
+    const bool inEvent=event&&!photoGuard.paused();bool away=inEvent;
+    if(inEvent&&anchor.entity){const auto r=mod::cutstate::read(*sampler,0);
+        namespace sv=mod::selfview;
+        if(r.gsKnown&&!(r.gs&(sv::GsLoad|sv::GsRoom|sv::GsCutscene|sv::GsOver)))away=false;}
+    st.hushed=inEvent&&!away;
+    mod::charplan::Frame frame;frame.now=now;frame.world=anchor.entity;frame.event=away;frame.hushed=st.hushed;
     frame.showCharacters=config.showCharacters;frame.rule=serverRule(config.characters);
     if(anchor.pose.available)frame.here=mod::puppet::transform(anchor.pose).position;
     std::vector<mod::charplan::Player> players;players.reserve(wants.size());
@@ -77,6 +96,7 @@ void Runtime::tickCharacters(const mod::puppet::Anchor& anchor,bool event,uint64
     }
     std::vector<mod::charbody::Want> asked=st.planner.plan(frame,players);
     bool any=false;for(const auto& a:asked)if(a.id!=characters::SamId)any=true;
+    st.waiting.clear();if(st.hushed)for(const auto& a:asked)if(a.id!=characters::SamId)st.waiting.push_back(a.player);
     // Nothing is wanted as a character and nothing is made: nothing happens at all.
     if(!any&&(!st.bodies||st.bodies->size()==0)){st.glides.clear();return;}
     if(!st.bodies&&!st.tried){
@@ -95,7 +115,7 @@ void Runtime::tickCharacters(const mod::puppet::Anchor& anchor,bool event,uint64
     st.porter=anchor.entity;
     mod::charbody::Context ctx;ctx.now=now;ctx.world=anchor.entity;
     ctx.stopped=(event||cache.gated)||!anchor.entity;
-    ctx.event=away;
+    ctx.event=inEvent;   // (hushed: none is begun; those there are stay, hidden)
 #ifndef MOD_LIVE_BODIES_TICK_ONLY
     // Each body's place of this tick goes on its line, and the body where the line is now; the frames until the next tick go on from there.
     const double t=double(mod::nowUs())/1000;
@@ -114,7 +134,7 @@ void Runtime::tickCharacters(const mod::puppet::Anchor& anchor,bool event,uint64
         if(mount){g.place=mod::glide::Places();a.at=*mount;}else if(seat)a.at=*seat;else{g.place.push(t,a.at);a.at=moversOn(g.place.at(shownAt),a.player,st.delay.ms());}
         g.packRel=packAgainst(a.player,st.bodies->shownEntity(a.player));}
     for(auto it=st.glides.begin();it!=st.glides.end();){bool here=false;for(const auto& a:asked)here|=a.player==it->first;if(here)++it;else it=st.glides.erase(it);}
-    st.tickAt=now;st.armed=!ctx.stopped&&!away;
+    st.tickAt=now;st.armed=!ctx.stopped&&!inEvent;
 #endif
     st.bodies->tick(ctx,asked);
     for(const auto& [player,g]:st.glides)if(const uint64_t e=st.bodies->shownEntity(player))updateEveryFrame(e,st.rated[player],"a player's character");
@@ -122,7 +142,7 @@ void Runtime::tickCharacters(const mod::puppet::Anchor& anchor,bool event,uint64
     for(auto& w:wants)if(st.bodies->samHidden(w.key)){w.goal=nullptr;w.sample=nullptr;}
     const std::array<size_t,4> state{{st.planner.wanted(),st.planner.chosen(),st.bodies->size(),st.bodies->live()}};
     if(state!=st.noted&&now-st.notedAt>=2000){st.noted=state;st.notedAt=now;
-        note(("CHARACTER wanted "+std::to_string(state[0])+" budget "+std::to_string(state[1])+" bodies "+std::to_string(state[2])+" shown "+std::to_string(state[3])+(away?" (an event is on)":"")+"\n").c_str());}
+        note(("CHARACTER wanted "+std::to_string(state[0])+" budget "+std::to_string(state[1])+" bodies "+std::to_string(state[2])+" shown "+std::to_string(state[3])+(away?" (an event is on)":st.hushed?" (hidden: a menu or a scene is on)":"")+"\n").c_str());}
 }
 std::optional<mod::puppet::Transform> Runtime::packAgainst(uint64_t key,uint64_t body){
     const uint64_t pack=body&&gears&&stacks&&sampler?gears->copyAt(key,"HLP_Backpack"):0;

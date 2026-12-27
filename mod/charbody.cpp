@@ -196,7 +196,7 @@ void Bodies::tick(const Context& c,const std::vector<Want>& wants){
                 }
             }else{
                 if(s.visible){if(api_.visible)api_.visible(s.entity,false);s.visible=false;}
-                if(!s.hiddenSince)s.hiddenSince=c.now;
+                if(!s.hiddenSince||w.waits)s.hiddenSince=c.now;   // behind this player's own menu the clock stands
                 if(c.now-s.hiddenSince>=uint64_t(settings_.hideS)*1000){remove(player,s,"the player has been hidden too long");gone=true;}
             }
         }

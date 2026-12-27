@@ -136,6 +136,21 @@ public:
 private:
     uint64_t body_=0,since_=0,waited_=0;bool stood_=false,waiting_=false,timing_=false;unsigned waits_=0,timeouts_=0;
 };
+// This porter's own pieces that go while the self body stands in: each with a copy on it (by the helper the copy hangs for), and his
+// boots (gear::bootsEntity; 0: none). The boots are an entity of their own on no helper, and every character has shoes on already: both
+// pairs were drawn and stuck out of each other as he ran (a tester, 2026-12-27; seen live gs63).
+std::vector<uint64_t> ownPieces(const std::vector<gear::Piece>& plan,const std::set<std::string>& copied,uint64_t boots);
+// Only what is on the back: a case at a hip or an arm is on the porter, not on the pack. Counted with those the load did not match its own
+// list, and every case went into the two wide columns that are for a load nobody has measured (a tester, 2026-12-27). P: carryplace::Placed.
+template<class P> void keepOnBack(std::vector<P>& placed){
+    constexpr uint8_t BackPackSlot=1;   // the game's slot kinds
+#ifndef MUTANT_CHARGEAR_HIP_COUNTS
+    std::vector<P> back;for(auto& p:placed)if(p.slot==BackPackSlot)back.push_back(p);
+    placed.swap(back);
+#else
+    (void)placed;(void)BackPackSlot;
+#endif
+}
 class SourceHider {
 public:
     // What one of the porter's own pieces reads as: shown, and whether it is still his worn gear (a child of the porter). The cargo

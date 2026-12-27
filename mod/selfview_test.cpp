@@ -31,7 +31,7 @@ void gate(){
     // Each place that takes the body away, and Sam for a hold afterwards.
     struct Case {uint64_t gs;Why why;};
     for(const Case c:{Case{bit(22),Why::Load},Case{bit(26),Why::Load},Case{bit(30),Why::Load},Case{bit(3),Why::Room},Case{bit(39),Why::Room},
-                      Case{bit(3)|bit(39)|bit(6),Why::Room},Case{bit(6),Why::Cutscene},Case{bit(18),Why::Cutscene},Case{bit(19),Why::Cutscene},
+                      Case{bit(3)|bit(39)|bit(6),Why::Room},Case{bit(52),Why::Cutscene},Case{bit(53),Why::Cutscene},Case{bit(6)|bit(53),Why::Cutscene},
                       Case{bit(9),Why::Cutscene},Case{bit(13),Why::Event}}){
         Gate g;uint64_t now=0;Facts f=play();untilShown(g,f,now);
         f.gs=c.gs;auto d=g.step(f,now+=100);
@@ -40,6 +40,16 @@ void gate(){
         f.frozen=true;d=g.step(f,now+=100);CHECK(!d.show&&!d.keep);f.frozen=false;
         f.gs=0;d=g.step(f,now+=100);CHECK(d.keep&&!d.show&&d.why==Why::Hold);
         const uint64_t t=untilShown(g,f,now);CHECK(t+100>=Gate::HoldMs&&t<=Gate::HoldMs);}
+    // A scene of the world: the body is hidden and kept, so that the character is back with the hold.
+    for(const uint64_t gs:{bit(6),bit(18),bit(19),bit(20),bit(0)|bit(19),bit(0)|bit(6)|bit(18)}){
+        Gate g;uint64_t now=0;Facts f=play();untilShown(g,f,now);
+        f.gs=gs;auto d=g.step(f,now+=100);CHECK(!d.show&&d.keep&&d.why==Why::Scene);CHECK(!Gate::away(d.why));
+        f.frozen=true;d=g.step(f,now+=100);CHECK(!d.show);f.frozen=false;                 // Photo Mode or a pause in it does not bring him back
+        f.gs=0;const uint64_t t=untilShown(g,f,now);CHECK(t+100>=Gate::HoldMs&&t<=Gate::HoldMs+100);}
+    // At a terminal the porter himself stands there: he stays the character, unless the game hides him.
+    for(const uint64_t gs:{bit(0),bit(1),bit(0)|bit(6),bit(1)|bit(6)}){
+        Gate g;uint64_t now=0;Facts f=play();untilShown(g,f,now);f.gs=gs;auto d=g.step(f,now+=100);CHECK(d.show&&d.why==Why::Shown);
+        f.gameHides=true;CHECK(!g.step(f,now+=100).show);}
     // A camera cut: the cutscene flag drops for one tick between shots and comes back: the body never shows.
     {Gate g;uint64_t now=0;Facts f=play();untilShown(g,f,now);
      for(int i=0;i<20;++i){f.gs=(i%5==4)?0:bit(19);CHECK(!g.step(f,now+=33).show);}}
@@ -59,7 +69,7 @@ void gate(){
      f.gs=bit(2);f.gameHides=true;CHECK(g.step(f,now+=100).show);f.gs=bit(28);CHECK(g.step(f,now+=100).show);}
     {Gate g;uint64_t now=0;Facts f=play();g.step(f,now);f.frozen=true;for(int i=0;i<30;++i)CHECK(!g.step(f,now+=100).show);}
     // Pause over a cutscene: still away.
-    {Gate g;uint64_t now=0;Facts f=play();untilShown(g,f,now);f.gs=bit(2)|bit(6);CHECK(!g.step(f,now+=100).keep);}
+    {Gate g;uint64_t now=0;Facts f=play();untilShown(g,f,now);f.gs=bit(2)|bit(6);CHECK(!g.step(f,now+=100).show);f.gs=bit(2)|bit(53);CHECK(!g.step(f,now+=100).keep);}
     // Refusal after a throw: this world, then a new world tries again, the second throw refuses it for the session.
     {Gate g;uint64_t now=0;Facts f=play();untilShown(g,f,now);
      g.refuse(Fragile);auto d=g.step(f,now+=100);CHECK(!d.keep&&d.why==Why::Refused&&g.trips(Fragile)==1);
@@ -139,7 +149,27 @@ void throwGuard(){
     {ThrowGuard g;double ms=0;for(int i=0;i<200;++i){ms+=16;g.sample(ms,{std::nan(""),0,0},false);}CHECK(!g.tripped());}
 }
 }
+namespace {
+void cargoMenu(){
+    using namespace mod::selfview;
+    CHECK(onlyCargoMenu(bit(4)|bit(8)|bit(50)));CHECK(onlyCargoMenu(bit(8)|bit(60)));   // open, and closing
+    CHECK(!onlyCargoMenu(0)&&!onlyCargoMenu(bit(2)));
+    for(unsigned b:{0u,1u,3u,6u,9u,12u,13u,18u,19u,20u,22u,23u,25u,26u,29u,30u,39u,41u,52u,53u})CHECK(!onlyCargoMenu(bit(4)|bit(8)|bit(50)|bit(b)));
+}
+void calmEvent(){
+    using namespace mod::selfview;const uint64_t terminal=bit(0)|bit(6),menu=bit(4)|bit(8)|bit(50);
+    {CalmEvent e;CHECK(!e.calm());e.step(false,true,0);CHECK(!e.calm());}                                       // nothing yet: the long wait
+    for(uint64_t gs:{terminal,menu,bit(1)|bit(6)}){CalmEvent e;e.step(true,true,gs);e.step(true,true,gs);e.step(true,true,0);e.step(false,true,0);CHECK(e.calm());}
+    // Whatever may change clothes, at any moment of it, makes it an ordinary event to its end; the next one begins anew.
+    for(unsigned b:{3u,9u,12u,13u,18u,19u,20u,22u,23u,25u,26u,29u,30u,39u,41u,52u,53u}){CalmEvent e;
+        e.step(true,true,terminal);e.step(true,true,terminal|bit(b));e.step(true,true,terminal);e.step(false,true,0);CHECK(!e.calm());
+        e.step(true,true,terminal);e.step(false,true,0);CHECK(e.calm());}
+    {CalmEvent e;e.step(true,true,terminal);e.step(true,true,bit(6));e.step(false,true,0);CHECK(!e.calm());}      // the scene goes on without the terminal
+    {CalmEvent e;e.step(true,false,0);e.step(true,true,terminal);e.step(false,true,0);CHECK(!e.calm());}          // the flags could not be read
+}
+}
 int main(){
+    cargoMenu();calmEvent();
     gate();ready();mask();cameraInside();betweenTicks();throwGuard();
     if(failures)std::fprintf(stderr,"selfview: %u failures\n",failures);
     return failures?1:0;

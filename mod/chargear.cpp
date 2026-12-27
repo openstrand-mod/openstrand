@@ -228,6 +228,14 @@ gear::WornSet selfWorn(const gear::WornSet& worn,bool casesDrawn){
     return out;
 #endif
 }
+std::vector<uint64_t> ownPieces(const std::vector<gear::Piece>& plan,const std::set<std::string>& copied,uint64_t boots){
+    std::vector<uint64_t> out;
+    for(const auto& p:plan)if(p.parent<0&&p.source&&copied.count(p.helper))out.push_back(p.source);
+#ifndef MUTANT_CHARGEAR_SAM_BOOTS
+    if(boots)out.push_back(boots);
+#endif
+    return out;
+}
 void SourceHider::tick(const std::vector<uint64_t>& sources,bool hide,Api& api){
     // What we hid and no longer should: shown again when it still reads as a gear entity and is hidden.
     for(auto it=hidden_.begin();it!=hidden_.end();){

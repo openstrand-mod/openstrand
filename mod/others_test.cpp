@@ -331,6 +331,13 @@ void wearing(){
     CHECK(d.others->counters().events>=3&&d.others->counters().gear==0&&d.others->counters().carried==0);
     // The wearers: one per body, each with its own player's set on its own player's body.
     auto w=wearers(s.shown,s.bodies);CHECK(w.size()==3);
+    {   // A player drawn as a character whose Sam body is away wears his set on the character; whoever has a Sam body keeps it there.
+        Bodies none(Bodies::Make{});const auto as=[](uint64_t id){return id==200?uint64_t(0xc00):uint64_t(0);};
+        CHECK(wearers(s.shown,none).empty());
+        const auto one=wearers(s.shown,none,as);CHECK(one.size()==1&&one[0].key==200&&one[0].body==0xc00&&one[0].worn==wc);
+        for(auto& x:wearers(s.shown,s.bodies,as))CHECK(x.body==s.bodies.entity(x.key));
+        Nearest n;const auto cases=carriers(s.shown,none,[](uint64_t){return uint64_t(0x77);},true,nullptr,8,n,as);
+        CHECK(cases.size()==1&&cases[0].key==200&&cases[0].body==0xc00&&cases[0].pack==0x77);}
     for(auto& x:w){CHECK(x.body&&x.body==s.bodies.entity(x.key)&&!x.local);
         CHECK(x.key==50?(x.worn&&*x.worn==wb):x.key==200?(x.worn&&*x.worn==wc):!x.worn);}
     // A changed set replaces the old one; an empty summary is "carries nothing".

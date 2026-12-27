@@ -387,5 +387,23 @@ int main(){
             shift=0;
         }
     }
+    {   // The porter's own pieces that go: those with a copy, not what hangs on another piece, and his boots.
+        std::vector<gear::Piece> plan(4);
+        plan[0].source=0x100;plan[0].helper="HLP_Back";plan[0].parent=-1;
+        plan[1].source=0x200;plan[1].helper="HLP_Bbp";plan[1].parent=-1;
+        plan[2].source=0x300;plan[2].helper="HLP_Back";plan[2].parent=0;
+        plan[3].source=0;plan[3].helper="HLP_Back";plan[3].parent=-1;
+        CHECK((chargear::ownPieces(plan,{"HLP_Back"},0x900)==std::vector<uint64_t>{0x100,0x900}));
+        CHECK((chargear::ownPieces(plan,{"HLP_Back"},0)==std::vector<uint64_t>{0x100}));
+        // No copy stands yet: the boots go all the same, the body has shoes of its own.
+        CHECK((chargear::ownPieces(plan,{},0x900)==std::vector<uint64_t>{0x900}));
+    }
+    {   // The load on the back: a case at a hip (4, 5), an arm (2, 3) or in a hand (6, 7) is not part of it; the order stays.
+        struct P{uint8_t slot;int n;};
+        std::vector<P> load{{1,10},{4,11},{1,12},{2,13},{7,14},{1,15}};
+        chargear::keepOnBack(load);
+        CHECK(load.size()==3&&load[0].n==10&&load[1].n==12&&load[2].n==15);
+        std::vector<P> hips{{4,1},{5,2}};chargear::keepOnBack(hips);CHECK(hips.empty());
+    }
     return failures?1:0;
 }

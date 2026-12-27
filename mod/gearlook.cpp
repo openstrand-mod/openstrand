@@ -264,6 +264,29 @@ bool partOk(const discovery::Sampler& s,uint64_t entity,uint16_t part){
     return part<=MaxPartsMask&&partCallable(s,apd,part);
 }
 // ---- The wire ----
+namespace {
+// ---- The backpack ----
+constexpr unsigned TurnBits=11,PlaceBits=15;constexpr float Half=0.70710678f;
+void putTurn(Bits& b,std::array<float,4> q){
+    unsigned top=0;for(unsigned i=1;i<4;++i)if(std::fabs(q[i])>std::fabs(q[top]))top=i;
+    if(q[top]<0)for(auto& x:q)x=-x;
+    b.put(top,2);const float most=float((1u<<TurnBits)-1);
+    for(unsigned i=0;i<4;++i)if(i!=top)b.put(uint64_t(std::lround(std::clamp((q[i]/Half+1.f)/2.f,0.f,1.f)*most)),TurnBits);}
+std::array<float,4> getTurn(Bits& b){
+    std::array<float,4> q{};const unsigned top=unsigned(b.get(2));const float most=float((1u<<TurnBits)-1);float n=0;
+    for(unsigned i=0;i<4;++i)if(i!=top){q[i]=(float(b.get(TurnBits))/most*2.f-1.f)*Half;n+=q[i]*q[i];}
+    q[top]=std::sqrt(std::max(0.f,1.f-n));return q;}
+void putPart(Bits& b,const packlook::Parts& p,unsigned countBits,unsigned maskBits){b.put(p.n,countBits);b.put(p.shown,1);if(maskBits)b.put(p.on,maskBits);}
+packlook::Parts getPart(Bits& b,unsigned countBits,unsigned maskBits){packlook::Parts p;p.n=uint8_t(b.get(countBits));p.shown=b.get(1)!=0;if(maskBits)p.on=uint32_t(b.get(maskBits));return p;}
+void packPart(const packlook::Look& l,std::vector<ds::CargoEvent>& out){
+    Bits b;putPart(b,l.pack,6,0);for(const auto& c:l.child)putPart(b,c,4,packlook::MaxChildParts);
+    out.push_back(event(MarkPack,l.pack.on,b));}
+void packFrame(const packlook::Frame& f,std::vector<ds::CargoEvent>& out){
+    for(unsigned g=0;g<packlook::SentJoints/3;++g){Bits b;for(unsigned i=0;i<3;++i)putTurn(b,f.q[3*g+i]);out.push_back(event(MarkPackTurn,g,b));}
+    for(unsigned g=0;g<packlook::Moving.size()/2;++g){Bits b;
+        for(unsigned i=0;i<2;++i)for(float x:f.t[2*g+i])b.put(uint64_t(std::lround((std::clamp(x,-1.5f,1.5f)+1.5f)*10000.f)),PlaceBits);
+        out.push_back(event(MarkPackPlace,g,b));}}
+}
 std::vector<ds::CargoEvent> encode(const Looks& l,size_t room){
     std::vector<ds::CargoEvent> out;
     auto full=[&]{
@@ -274,6 +297,14 @@ std::vector<ds::CargoEvent> encode(const Looks& l,size_t room){
 #endif
     };
     if(l.bb&&!full()){Bits b;b.put(l.bb->pct,8);b.put(l.bb->flags,8);out.push_back(event(MarkBb,0,b));}
+    if(l.pack&&packlook::sane(*l.pack)&&!full()){
+        packPart(*l.pack,out);
+#ifndef MUTANT_GEARLOOK_PACK_HALF
+        if(l.pack->frame&&out.size()+PackFrameEvents<=room)packFrame(*l.pack->frame,out);
+#else
+        if(l.pack->frame){packFrame(*l.pack->frame,out);if(out.size()>room)out.resize(room);}
+#endif
+    }
     for(auto& p:l.pieces){
         if(p.index>=gear::MaxPieces)continue;
         for(uint64_t id:p.variations){
@@ -291,13 +322,13 @@ std::vector<ds::CargoEvent> encode(const Looks& l,size_t room){
 }
 bool isEvent(const ds::CargoEvent& e){
 #ifndef MUTANT_GEARLOOK_MARK
-    uint64_t mark=e.ref>>32<<32;return e.type==WireType&&(mark==MarkVariation||mark==MarkVar||mark==MarkBb);
+    uint64_t mark=e.ref>>32<<32;return e.type==WireType&&(mark==MarkVariation||mark==MarkVar||mark==MarkBb||mark==MarkPack||mark==MarkPackTurn||mark==MarkPackPlace);
 #else
     return e.type==WireType&&(e.ref>>32)>=3;
 #endif
 }
 std::optional<Looks> decode(const std::vector<ds::CargoEvent>& events,size_t pieces){
-    Looks l;std::map<uint8_t,Piece> by;
+    Looks l;std::map<uint8_t,Piece> by;packlook::Frame frame;unsigned turns=0,places=0;
     for(auto& e:events){
         if(!isEvent(e))return std::nullopt;
         Bits b=payload(e);uint64_t mark=e.ref>>32<<32;
@@ -311,6 +342,18 @@ std::optional<Looks> decode(const std::vector<ds::CargoEvent>& events,size_t pie
 #endif
             l.bb=bb;continue;
         }
+        if(mark==MarkPack){
+            if(l.pack)return std::nullopt;
+            packlook::Look p;p.pack=getPart(b,6,0);p.pack.on=e.item;for(auto& c:p.child)c=getPart(b,4,packlook::MaxChildParts);
+            if(!packlook::sane(p))return std::nullopt;
+            l.pack=p;continue;}
+        if(mark==MarkPackTurn||mark==MarkPackPlace){
+            const bool turn=mark==MarkPackTurn;unsigned& seen=turn?turns:places;
+            if(e.item>=(turn?packlook::SentJoints/3:packlook::Moving.size()/2)||(seen>>e.item&1))return std::nullopt;
+            seen|=1u<<e.item;
+            if(turn)for(unsigned i=0;i<3;++i)frame.q[3*e.item+i]=getTurn(b);
+            else for(unsigned i=0;i<2;++i)for(float& x:frame.t[2*e.item+i])x=float(b.get(PlaceBits))/10000.f-1.5f;
+            continue;}
         unsigned index=unsigned(b.get(5));
 #ifndef MUTANT_GEARLOOK_DECODE_RANGE
         if(index>=pieces)return std::nullopt;
@@ -337,11 +380,14 @@ std::optional<Looks> decode(const std::vector<ds::CargoEvent>& events,size_t pie
 #endif
     }
     for(auto& [i,p]:by){normalise(p);l.pieces.push_back(std::move(p));}
+    if(turns||places){
+        if(!l.pack||turns!=(1u<<packlook::SentJoints/3)-1||places!=(1u<<packlook::Moving.size()/2)-1)return std::nullopt;   // whole or not at all
+        l.pack->frame=frame;if(!packlook::sane(*l.pack))return std::nullopt;}
     return l;
 }
 bool close(const Looks& a,const Looks& b){
 #ifndef MUTANT_GEARLOOK_CREEP
-    if(a.bb!=b.bb||a.pieces.size()!=b.pieces.size())return false;
+    if(a.bb!=b.bb||a.pieces.size()!=b.pieces.size()||a.pack.has_value()!=b.pack.has_value()||(a.pack&&!packlook::close(*a.pack,*b.pack)))return false;
     for(size_t i=0;i<a.pieces.size();++i){
         const auto &x=a.pieces[i],&y=b.pieces[i];
         if(x.index!=y.index||x.variations!=y.variations||x.vars.size()!=y.vars.size())return false;

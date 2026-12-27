@@ -1864,10 +1864,10 @@ pillar = "both"
 area = "together"
 keys = ["self_character"]
 status = "Experimental"
-verified = "2026-12-21"
+verified = "2026-12-28"
 record = "docs/VERIFICATION.md#seeing-yourself-as-your-character-self_character"
 next = "live-test"
-task = "Check a clothes change outside a load (the private room's own load, a cutscene, the bike, walking, running and the camera against a wall were checked live on the merged build); then playtesters."
+task = "Check the terminal's cargo pages, a delivery and the private room with a character, and a clothes change outside a load (cargo menu, pause menu, terminal, loads, cutscenes, the bike and the camera against a wall were checked live); then playtesters."
 test = "Setup: one game with My character set to Fragile and See myself as my character on (the default), a second game on the same server with it off. Do: walk, run, ride a bike, enter the private room from a terminal and leave it, watch a cutscene. Expect: the first game's own screen shows Fragile in place of Sam outside, plain Sam in the room, the cutscene and loads; the log says SELFVIEW showing and Sam shown again with the reason, throw calm, trips 0; the second game draws the first player as Fragile as before."
 needs = "game"
 priority = 2
@@ -3274,7 +3274,7 @@ verified = "2026-11-18"
 record = "docs/VERIFICATION.md#alpha-for-outside-testers"
 next = "live-test"
 task = "Align the F2 marks of three or more players' diagnostics zips from one group session with `tools/diag_report.py --align` (only two logs have been aligned so far)."
-test = "Setup: three players on one group server. Do: one player presses **F2** two or three times while near the others; each player then uses **About**, **Send diagnostics** in the launcher and sends the zip. Expect: `python3 tools/diag_report.py a.zip b.zip c.zip --timeline merged.txt --align` lines up the marks of all three logs without a warning."
+test = "Setup: three players on one group server. Do: one player presses **F2** two or three times while near the others; each player then uses **More**, **About and help**, **Send diagnostics** in the launcher and sends the zip. Expect: `python3 tools/diag_report.py a.zip b.zip c.zip --timeline merged.txt --align` lines up the marks of all three logs without a warning."
 needs = "two-pcs"
 
 [[feature]]
@@ -3310,7 +3310,7 @@ verified = "2026-11-19"
 record = "docs/VERIFICATION.md#discords-overlay-and-clips"
 next = "live-test"
 task = "Play with Discord's real in-game overlay on and check that it draws in the game and the game stays up (only an injected hook file has been tried)."
-test = "Setup: Discord running with its in-game overlay turned on for the game. Do: start the game from the launcher (**Play solo** is enough), play a few minutes and open Discord's overlay. Expect: the game keeps running and the overlay draws over it. If the game closes, press nothing else: use **About**, **Send diagnostics** and attach the zip."
+test = "Setup: Discord running with its in-game overlay turned on for the game. Do: start the game from the launcher (**Play solo** is enough), play a few minutes and open Discord's overlay. Expect: the game keeps running and the overlay draws over it. If the game closes, press nothing else: use **More**, **About and help**, **Send diagnostics** and attach the zip."
 needs = "game"
 
 [[feature]]
@@ -3389,7 +3389,7 @@ verified = "2026-11-08"
 record = "docs/VERIFICATION.md#crash-and-hang-recorder"
 next = "live-test"
 task = "Catch a real game crash with the crash recorder and read it with `tools/diag_report.py` (only a forced fault in a research build has been recorded live)."
-test = "Setup: play normally with OpenStrand. Do: when the game crashes or hangs, restart nothing; in the launcher **About**, **Send diagnostics**, and attach the zip to a bug report. Expect: the zip holds a crash log with module and offset stack (and a memory dump), and `python3 tools/diag_report.py <zip>` summarises it."
+test = "Setup: play normally with OpenStrand. Do: when the game crashes or hangs, restart nothing; in the launcher **More**, **About and help**, **Send diagnostics**, and attach the zip to a bug report. Expect: the zip holds a crash log with module and offset stack (and a memory dump), and `python3 tools/diag_report.py <zip>` summarises it."
 needs = "game"
 
 [[feature]]
@@ -3414,7 +3414,7 @@ status = "In development"
 record = "docs/reference/features/auto-updates.md"
 next = "live-test"
 task = "Run the launcher on Windows against the real release page and a test release: the offer, the download, the checksum refusal and the Setup start."
-test = "Setup: a Windows PC with OpenStrand installed, no game running; a launcher whose version is older than the newest release (a build with a lower VERSION, or edit nothing and wait for a newer release). Do: open **About** and choose **Check for updates**; choose **Download and install** and answer **Yes**. Expect: a message that the newer version is available, then Setup starts and the launcher closes; with the game running the same button says to close the game first; with the PC offline the check says the release page could not be reached and no dialog appears at start."
+test = "Setup: a Windows PC with OpenStrand installed, no game running; a launcher whose version is older than the newest release (a build with a lower VERSION, or edit nothing and wait for a newer release). Do: open **More**, **About and help** and choose **Check for updates**; choose **Download and install** and answer **Yes**. Expect: a message that the newer version is available, then Setup starts and the launcher closes; with the game running the same button says to close the game first; with the PC offline the check says the release page could not be reached and no dialog appears at start."
 needs = "none"
 
 [[feature]]

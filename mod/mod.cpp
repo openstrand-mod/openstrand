@@ -450,7 +450,7 @@ int mod_game_thread_frame(const mod_game_thread_context* context) {
         try{r.picksFrame();}catch(const std::exception& e){r.noteLimited("picks-frame",10000,std::string("PICKS stopped: ")+e.what());}
         try{r.raidFrame();}catch(const std::exception& e){r.noteLimited("raid-frame",10000,std::string("RAID stopped: ")+e.what());}
         try{r.peopleFrame();}catch(const std::exception& e){r.noteLimited("people-frame",10000,std::string("PEOPLE stopped: ")+e.what());}
-        r.movePassenger();r.moveCarried();r.ridersFrame();r.peopleSeats();r.othersFrame();r.charactersFrame();r.selfViewFrame();r.applySpectateFrame();r.flycamFrame();r.placesFrame();r.groupMenuFrame();r.wildFrame();r.enemyAnimFrame();r.animCopyFrame();r.btProbeFrame();return r.sampleControls()?1:0;}catch(...){return 0;}
+        r.movePassenger();r.moveCarried();r.ridersFrame();r.peopleSeats();r.othersFrame();r.charactersFrame();r.selfViewFrame();r.menuFigureFrame();r.packLooksFrame();r.applySpectateFrame();r.flycamFrame();r.placesFrame();r.groupMenuFrame();r.wildFrame();r.enemyAnimFrame();r.animCopyFrame();r.btProbeFrame();return r.sampleControls()?1:0;}catch(...){return 0;}
 }
 int mod_game_thread_tick(const mod_game_thread_context* context) {
     // A hook must never wait for bootstrap or shutdown to release lifecycle.
@@ -731,7 +731,7 @@ unsigned mod_status(char* out,unsigned cap) {
                  for(size_t at=0;!t.empty()&&at<=t.size();){const size_t br=t.find(u"<br>",at);const std::u16string line=t.substr(at,br==std::u16string::npos?std::u16string::npos:br-at);
                      o<<(first?"":",")<<"\""<<ascii(line)<<"\"";first=false;if(br==std::u16string::npos)break;at=br+4;}}
              o<<"]}";};
-         panel("strip",r.storyStrip.get());panel("panel",r.storyBoard.get());panel("hand",r.storyHand.get());panel("hand_low",r.storyHandLow.get());panel("vote",r.storyVote.get());
+         panel("strip",r.storyStrip.get());panel("panel",r.storyBoard.get());panel("panel_side",r.storyBoardSide.get());panel("hand",r.storyHand.get());panel("hand_low",r.storyHandLow.get());panel("vote",r.storyVote.get());
          if(!r.storyPanelWhy.empty())o<<",\"why\":\""<<ascii(unicode::units(r.storyPanelWhy))<<"\"";
          o<<"}";}
         {o<<",\"group_roster\":{\"on\":"<<(r.config.groupRoster&&r.crowd&&r.roster?"true":"false");

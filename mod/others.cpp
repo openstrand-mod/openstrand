@@ -186,10 +186,20 @@ std::vector<nametag::Named> labels(const std::vector<Shown>& shown,const Bodies&
     return out;
 }
 
-std::vector<gear::Wearer> wearers(const std::vector<Shown>& shown,const Bodies& bodies){
+namespace {
+uint64_t bodyOf(uint64_t id,const Bodies& bodies,const std::function<uint64_t(uint64_t)>& drawnAs){
+    if(const uint64_t e=bodies.entity(id))return e;
+#ifndef MUTANT_OTHERS_NO_CHARACTER
+    return drawnAs?drawnAs(id):0;
+#else
+    (void)drawnAs;return 0;
+#endif
+}
+}
+std::vector<gear::Wearer> wearers(const std::vector<Shown>& shown,const Bodies& bodies,const std::function<uint64_t(uint64_t)>& drawnAs){
     std::vector<gear::Wearer> out;out.reserve(shown.size());
     for(const auto& v:shown){
-        gear::Wearer w;w.key=v.id;w.body=bodies.entity(v.id);
+        gear::Wearer w;w.key=v.id;w.body=bodyOf(v.id,bodies,drawnAs);
 #ifndef MUTANT_OTHERS_WEAR_BODY
         if(!w.body)continue;   // no body yet, or the game refused one
 #else
@@ -233,7 +243,7 @@ std::vector<bool> Nearest::choose(const std::vector<std::pair<uint64_t,double>>&
     return chosen;
 }
 std::vector<Carrier> carriers(const std::vector<Shown>& shown,const Bodies& bodies,const std::function<uint64_t(uint64_t)>& pack,bool show,
-                              const std::array<double,3>* viewer,size_t limit,Nearest& nearest){
+                              const std::array<double,3>* viewer,size_t limit,Nearest& nearest,const std::function<uint64_t(uint64_t)>& drawnAs){
     std::vector<Carrier> all;std::vector<std::pair<uint64_t,double>> candidates;
     for(const auto& v:shown){
 #ifndef MUTANT_OTHERS_CARRY_HIDDEN
@@ -241,7 +251,7 @@ std::vector<Carrier> carriers(const std::vector<Shown>& shown,const Bodies& bodi
 #else
         (void)show;
 #endif
-        Carrier c;c.key=v.id;c.body=bodies.entity(v.id);if(!c.body)continue;
+        Carrier c;c.key=v.id;c.body=bodyOf(v.id,bodies,drawnAs);if(!c.body)continue;
         c.pack=pack?pack(v.id):0;
 #ifndef MUTANT_OTHERS_CARRY_PACK
         if(!c.pack)continue;

@@ -180,6 +180,7 @@ int main(){
     checkFaster(f.enemySettleMs,n.enemySettleMs);
     checkFaster(f.roadSettleMs,n.roadSettleMs);
     checkFaster(f.gearSettleMs,n.gearSettleMs);
+    checkFaster(f.gearCalmSettleMs,n.gearCalmSettleMs);
     checkFaster(f.wornReadMs,n.wornReadMs);
     checkFaster(f.outfitReadMs,n.outfitReadMs);
     checkFaster(f.progressWaitMs,n.progressWaitMs);

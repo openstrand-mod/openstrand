@@ -159,7 +159,7 @@ namespace mod_runtime {
     };
     constexpr TickRow TickCull[]={Stage("cull wait"),TICK_ROW(cullQuiet,Twin,cullQuiet(now))};
     constexpr TickRow TickBodies[]={Stage("bodies"),TICK_ROW(tickBodies,Twin,tickBodies(now)),
-        TICK_ROW(tickSelfView,Game,tickSelfView(now))};   // the self view, after the others' bodies (the animate hook's forced updates ran)
+        TICK_ROW(tickSelfView,Game,tickSelfView(now)),TICK_ROW(tickMenuFigure,Game,tickMenuFigure(now)),TICK_ROW(tickPackLooks,Game,tickPackLooks(now))};   // the self view, after the others' bodies (the animate hook's forced updates ran)
     constexpr TickRow TickGroup[]={
         Stage("carry"),
         TICK_ROW(tickCarry,Twin,tickCarry(now)),   // what this porter carries, for the other players

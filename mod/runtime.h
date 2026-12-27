@@ -812,6 +812,10 @@ struct Runtime final {
     void updateEveryFrame(uint64_t body,uint64_t& done,const char* who);             // the game updates that body in every frame it draws (once per body)
     void tickCharacterPoses(uint64_t now);   // poses on the shown character bodies (charpose.h; mod_runtime_registry.cpp, after skeletonShow's own bodies)
     void characterPoseDrop();                // every body out of the animate hook, their board entries cleared
+    void charMenu(bool away);                // before the others' bodies are planned: is this only the player's own cargo menu (their gear then stays on the characters)
+    uint64_t gearSettle() const {return calmEvent.calm()?mod::activeTimers().gearCalmSettleMs:mod::activeTimers().gearSettleMs;}   // how long after a game event gear is read and copied again
+    bool charGearStays(uint64_t player);     // ... and that player is drawn as a character with a body
+    uint64_t charWears(uint64_t player);     // the character body that player's gear goes on while there is no Sam body of theirs; 0: none
     uint64_t charBodyOf(uint64_t player);   // the entity of that player's shown character body, 0 when their Sam body is shown
     // Looks on the character bodies (charlooks.h, mod_runtime_charlooks.cpp; CharLooksState in runtime_charlooks.h; stage 8).
     struct CharLooksState;mod::FeatureState<CharLooksState> charLooksState;
@@ -833,6 +837,15 @@ struct Runtime final {
     uint64_t selfBodyOf() const;
     uint64_t selfBodyLive() const;
     void selfViewDrop(const char* why);      // Sam shown again and the self body taken away (shutdown, reload)
+    // The figure of the cargo menu as the own character (menufigure.h, mod_runtime_menufigure.cpp): a second body in its place.
+    struct MenuFigureState;mod::FeatureState<MenuFigureState> menuFigure;
+    void tickMenuFigure(uint64_t now);
+    void menuFigureFrame();
+    void menuFigureDrop();
+    // The copies of the backpack under their load (packlook.h; mod_runtime_packlook.cpp).
+    struct PackLookState;mod::FeatureState<PackLookState> packLook;
+    void tickPackLooks(uint64_t now);
+    void packLooksFrame();
     // Other players (others.h), presence only: a body each, besides the one partner. Config `others` is the most there
     // may be (0 = off). Through the relay's broadcast mode (`crowd`, crowd.h: one client for everybody); `others` is that
     // Crowd, and everything past the transport uses it.
@@ -957,7 +970,7 @@ struct Runtime final {
     std::function<void(uint32_t)> cargoGive,cargoDelete;std::function<void(uint8_t,const mod::puppet::Transform&,bool)> construct;std::function<uint32_t(uint8_t,const mod::puppet::Transform&,const std::vector<uint16_t>&)> constructRequest;std::function<bool(uint64_t,unsigned,bool)> partToggle;
     std::function<void(const std::array<float,4>&,const std::array<float,4>&,const mod::puppet::Transform&,bool,bool,bool)> unconstruct;
     std::function<void()> continueLastSave;mod::AutoContinue autoContinue;bool autoNoted=false,continueAgain=false;
-    std::function<bool()> gameEvent;bool inEvent=false;uint64_t eventOverAt=0;std::atomic<bool> fakeEvent{false};
+    std::function<bool()> gameEvent;bool inEvent=false;uint64_t eventOverAt=0;mod::selfview::CalmEvent calmEvent;std::atomic<bool> fakeEvent{false};
     // The game's cargo manager (cargo.h), found at start: the record table's owner.
     uint64_t cargoManagerSlot=0,cargoManagerVtable=0;
     unsigned cargoLimit=mod::cargo::FirstRecords;   // the quick-scan mark last logged
@@ -1133,7 +1146,7 @@ struct Runtime final {
     // held, both the game's own HUD text built from the group story state (storyStateDocument). The game thread decides the rows
     // (tickStoryPanel, 5 times a second at most, at once when the facts change) and hands them over (Panel::want); the elements are
     // only touched inside the HUD update (uinative::hudTapOn calls storyTap there). Fake builds apply from the tick and record.
-    std::unique_ptr<mod::hudtext::Panel> storyStrip,storyBoard,storyHand,storyHandLow,storyVote;
+    std::unique_ptr<mod::hudtext::Panel> storyStrip,storyBoard,storyBoardSide,storyHand,storyHandLow,storyVote;
     // The game's own HUD while he builds or is flown along a job (hudcover.h): wanted by the tick, done in the HUD update. Its notices are
     // drawn by the overlay meanwhile.
     std::atomic<bool> hudCoverWanted{false},hudCovered{false};mod::hudcover::Cover hudCover;bool hudCoverNoted=false;std::vector<mod::overlay::News> hudNews;void tickHudCover(uint64_t now);bool overlaySizeRead=false;void overlaySize(int step);void overlayLanguage();std::string gameTongue,overlayTongue="-";uint64_t tongueAt=0;bool hudTold(const std::u16string&,uint32_t rgb);std::u16string feedWords(const std::u16string&) const,pageWords(const std::u16string&) const;mod::help::Api tongued(mod::help::Api);mod::dialog::Api tongued(mod::dialog::Api);

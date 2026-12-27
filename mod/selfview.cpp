@@ -21,7 +21,8 @@ const char* whyText(Why w){
     case Why::Event:return "a game over";
     case Why::Load:return "a load";
     case Why::Room:return "the private room";
-    case Why::Cutscene:return "a cutscene";
+    case Why::Cutscene:return "a long cutscene";
+    case Why::Scene:return "a scene";
     case Why::Unknown:return "the game state does not read";
     case Why::Clothes:return "the game is changing Sam's clothes";
     case Why::GameHides:return "the game hides Sam";
@@ -36,6 +37,25 @@ const char* verdictText(ThrowGuard::Verdict v){
     case ThrowGuard::Verdict::Drag:return "drag";case ThrowGuard::Verdict::Lift:return "lift";case ThrowGuard::Verdict::NotJudged:return "not judged";}
     return "?";}
 
+bool inScene(uint64_t gs){
+#ifndef MUTANT_SELFVIEW_TERMINAL_IS_SCENE
+    if((gs&GsTerminal)&&(gs&GsScene)==bit(6))return false;
+#endif
+    return (gs&GsScene)!=0;}
+bool onlyCargoMenu(uint64_t gs){
+#ifndef MUTANT_SELFVIEW_MENU_ANY
+    if(gs&(GsLoad|GsRoom|GsCutscene|GsScene|GsTerminal|GsOver))return false;
+#endif
+    return (gs&GsCargoMenu)!=0;}
+void CalmEvent::step(bool event,bool known,uint64_t gs){
+    if(event&&!on_)calm_=true;
+    on_=event;if(!event)return;
+#ifndef MUTANT_SELFVIEW_EVENT_FORGETS
+    calm_=calm_&&known&&!(gs&(GsLoad|GsRoom|GsCutscene|GsOver))&&!inScene(gs);
+#else
+    calm_=known&&!(gs&(GsLoad|GsRoom|GsCutscene|GsOver))&&!inScene(gs);
+#endif
+}
 // ---- Gate ---------------------------------------------------------------------------------------------------------------------
 Decision Gate::step(const Facts& f,uint64_t now){
     Decision d;
@@ -62,9 +82,15 @@ Decision Gate::step(const Facts& f,uint64_t now){
         if(away==Why::Shown&&(gs&GsCutscene))away=Why::Cutscene;
 #endif
         if(away==Why::Shown&&(gs&GsOver))away=Why::Event;
-        // Frozen (Photo Mode, the pause menus, an unreadable porter for a tick): the last decision stands.
-        if(away==Why::Shown&&(f.frozen||(gs&GsPaused))&&last_.why!=Why::Off&&last_.why!=Why::Sam&&last_.why!=Why::NoPorter&&last_.why!=Why::Refused)return last_;
+#ifndef MUTANT_SELFVIEW_SCENE_SHOWS
+        const bool scene=inScene(gs);
+#else
+        const bool scene=false;
+#endif
+        // Frozen (Photo Mode, the pause menus, an unreadable porter for a tick): the last decision stands, but not into a scene.
+        if(away==Why::Shown&&!scene&&(f.frozen||(gs&GsPaused))&&last_.why!=Why::Off&&last_.why!=Why::Sam&&last_.why!=Why::NoPorter&&last_.why!=Why::Refused)return last_;
         Why block=away;
+        if(block==Why::Shown&&scene)block=Why::Scene;
 #ifndef MUTANT_SELFVIEW_UNKNOWN_OPEN
         if(block==Why::Shown&&!f.gsKnown)block=Why::Unknown;   // fails closed: Sam
 #endif

@@ -39,7 +39,7 @@ struct Rig {
     void tick(uint64_t dt=100){
         now+=dt;f.now=now;f.world=world;
         auto w=pl.plan(f,players);
-        charbody::Context c;c.now=now;c.world=world;c.stopped=stopped;c.event=f.event;
+        charbody::Context c;c.now=now;c.world=world;c.stopped=stopped||f.hushed;c.event=f.event||f.hushed;
         b.tick(c,w);}
     void run(uint64_t ms){for(uint64_t t=0;t<ms;t+=100)tick();}
     std::set<uint64_t> live() const {std::set<uint64_t> r;for(const auto& p:players)if(b.state(p.id)==State::Live)r.insert(p.id);return r;}
@@ -104,6 +104,30 @@ int main(){
         CHECK(r.g.begins==begun&&r.b.size()==0);   // the quiet time: nothing is made
         r.run(12000);CHECK(r.live()==nearest8&&r.g.begins>begun);
         CHECK(r.has("a cutscene or other event is on"));
+    }
+    // ---- a menu or a terminal only hides them: the same bodies are back in the tick it ends ----
+    {
+        Rig r;r.players=crowd();r.run(15000);CHECK(r.live()==nearest8);
+        const unsigned begun=r.g.begins;const auto all=r.players;
+        const auto shown=[&]{V v;for(const auto& p:all)if(r.b.shownEntity(p.id))v.insert(p.id);return v;};
+        CHECK(shown()==nearest8);
+        r.f.hushed=true;r.players.clear();r.run(300000);   // the caller lists nobody meanwhile; minutes at a terminal
+        CHECK(shown().empty()&&r.b.size()==8&&r.g.ends==0&&r.pl.chosen()==8);
+        r.f.hushed=false;r.players=all;r.tick();
+        CHECK(shown()==nearest8&&r.g.begins==begun);
+        // a load meanwhile takes them at once
+        r.f.hushed=true;r.players.clear();r.run(1000);CHECK(r.b.size()==8);
+        r.f.event=true;r.tick();CHECK(r.b.size()==0);
+        r.f.event=false;r.tick();CHECK(r.b.size()==0&&r.pl.wanted()==0);
+        // switched off meanwhile: gone; another world: forgotten
+        r.f.hushed=false;r.players=all;r.run(20000);CHECK(shown()==nearest8);
+        r.f.hushed=true;r.f.showCharacters=false;r.tick();CHECK(r.b.size()==0);
+        r.f.showCharacters=true;r.f.hushed=false;r.run(20000);CHECK(shown()==nearest8);
+        r.f.hushed=true;r.world=8;r.players.clear();r.tick();CHECK(r.b.size()==0&&r.pl.wanted()==0);
+        // a player who left meanwhile goes when it ends
+        Rig q;q.players={player(1,Fragile,10),player(2,Cliff,12)};q.run(12000);CHECK(q.live()==V({1,2}));
+        const auto two=q.players;q.f.hushed=true;q.players.clear();q.run(1000);
+        q.f.hushed=false;q.players={two[0]};q.tick();CHECK(q.b.size()==1&&q.b.shownEntity(1));
     }
     // ---- show_characters off removes all at once, on brings them back ----
     {

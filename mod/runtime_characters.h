@@ -17,6 +17,8 @@ namespace mod_runtime {
 #endif
 struct Runtime::CharactersState {
     std::unique_ptr<mod::charbody::Bodies> bodies;bool tried=false;uint64_t porter=0;
+    bool cargoMenu=false;                                        // only the player's own cargo menu is on (selfview::onlyCargoMenu)
+    bool hushed=false;std::vector<uint64_t> waiting;             // a menu, a terminal or a short scene is on: these players' bodies stay, hidden
     mod::charplan::Planner planner;                             // who is drawn as what: pick, debounce, budget, event and world rules (charplan.h)
     uint8_t forcedAll=0;std::map<uint64_t,uint8_t> forced;      // puppet.character: the lab forces a character (0: none)
     CharGearState gear;                                         // gear on the character bodies (runtime_chargear.h, stage 7)

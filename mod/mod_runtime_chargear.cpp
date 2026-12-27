@@ -169,10 +169,10 @@ void charGearSelfHide(Runtime& r,bool between){
     const uint64_t now0=mod::nowMs();
     if(!on){g.sources.clear();g.sourcesAt=0;}
     else if(!between&&now0-g.sourcesAt>=100){
-        g.sourcesAt=now0;g.sources.clear();
+        g.sourcesAt=now0;
         const auto helpers=r.gears->helpers(mod::chargear::SelfGearKey);
         const std::set<std::string> copied(helpers.begin(),helpers.end());
-        for(const auto& p:mod::gear::plan(r.gearNodes(porter),r.sampler->base))if(p.parent<0&&p.source&&copied.count(p.helper))g.sources.push_back(p.source);}
+        g.sources=mod::chargear::ownPieces(mod::gear::plan(r.gearNodes(porter),r.sampler->base),copied,mod::gear::bootsEntity(*r.sampler,porter));}
     const std::vector<uint64_t>& sources=g.sources;
     // Only once the copies stand: a body with no copy yet keeps the porter's own gear drawing. The pieces with a copy go.
     mod::chargear::SourceHider::Api api;
@@ -199,13 +199,14 @@ void charGearSelfHide(Runtime& r,bool between){
     }
     if(on){const uint64_t d=mod::nowUs()-t0;g.hideUs+=d;g.hideMaxUs=std::max(g.hideMaxUs,d);++g.hideTicks;}
     const uint64_t now=mod::nowMs();
-    if((g.hider.hidden()!=before||g.hider.rehides()!=rehides||g.hider.restores()!=restores)&&now-g.selfNotedAt>=500){g.selfNotedAt=now;
+    // The game shows his pieces again in every frame: that alone is worth a line a minute.
+    if((((g.hider.hidden()!=before||g.hider.restores()!=restores)&&now-g.selfNotedAt>=500)||(g.hider.rehides()!=rehides&&now-g.selfNotedAt>=60000))){g.selfNotedAt=now;
         r.note(("CHARGEAR own gear: "+std::to_string(g.hider.hidden())+" of the porter's own pieces hidden ("+std::to_string(sources.size())+" copies on the self body; hid "+std::to_string(g.hider.hides())+", again "+std::to_string(g.hider.rehides())+", shown again "+std::to_string(g.hider.restores())+"; hide step "+std::to_string(g.hideTicks?g.hideUs/g.hideTicks:0)+" us a tick, worst "+std::to_string(g.hideMaxUs)+" us over "+std::to_string(g.hideTicks)+" ticks)\n").c_str());}
 }
 void charGearOwnCarry(Runtime& r,const std::optional<mod::carry::Summary>& read,const std::optional<std::vector<mod::carryplace::Placed>>& placed){
     auto& g=state(r);
     g.carryItems=Runtime::backpackItems(read);g.carryKnown=read.has_value();
-    if(placed)g.carryPlaced=placed;
+    if(placed){g.carryPlaced=placed;mod::chargear::keepOnBack(*g.carryPlaced);}
 }
 bool charGearSelfLoad(Runtime& r,mod::stack::Load& l){
     auto& g=state(r);
@@ -218,7 +219,8 @@ bool charGearSelfLoad(Runtime& r,mod::stack::Load& l){
     const auto pose=r.packPose(pack,body);
     if(!shown||!pose.available||!pose.coherent)return true;
     l.permitted=true;l.anchor=mod::puppet::transform(pose);
-    if(g.carryPlaced&&!g.carryPlaced->empty()&&g.carryPlaced->size()==g.carryItems.size()){
+    // The measured load as it is; its list can be half a second behind the cases just taken or put down.
+    if(!g.carryItems.empty()&&g.carryPlaced&&!g.carryPlaced->empty()){
         l.placed.emplace();
         for(const auto& p:*g.carryPlaced){if(l.items.size()>=mod::stack::Stack::MaxPlaced)break;l.items.push_back({p.item,p.variant});l.placed->push_back(p.rel);}
     }else l.items=g.carryItems;

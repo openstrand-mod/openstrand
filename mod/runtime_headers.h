@@ -34,6 +34,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "cutscene.h"
 #include "cutscene_game.h"
 #include "cutstate.h"
+#include "selfview.h"
 #include "cutnames.h"
 #include "ordertimers.h"
 #include "cutfollow.h"

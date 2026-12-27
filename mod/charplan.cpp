@@ -8,7 +8,13 @@ double dist(const std::array<double,3>& a,const std::array<double,3>& b){
 std::vector<charbody::Want> Planner::plan(const Frame& f,const std::vector<Player>& players){
     wanted_=chosen_=0;
     // A new world: every identity is forgotten (the bodies' own side is charbody.h's, which makes no native call).
-    if(!started_||f.world!=world_){stable_.clear();lastAt_.clear();budget_.reset();world_=f.world;started_=true;}
+    if(!started_||f.world!=world_){stable_.clear();lastAt_.clear();given_.clear();budget_.reset();world_=f.world;started_=true;}
+#ifndef MUTANT_CHARACTERS_MENU_TAKES_BODIES
+    if(f.hushed&&!f.event&&f.showCharacters){
+        for(auto& w:given_){w.shown=false;w.waits=true;}
+        for(const auto& w:given_)wanted_+=w.id!=characters::SamId;
+        chosen_=wanted_;return given_;}
+#endif
     std::set<uint64_t> kept;
     for(const Player& p:players){kept.insert(p.id);if(p.goal)lastAt_[p.id]=*p.goal;}
     for(auto it=stable_.begin();it!=stable_.end();)if(kept.count(it->first))++it;else it=stable_.erase(it);
@@ -16,7 +22,7 @@ std::vector<charbody::Want> Planner::plan(const Frame& f,const std::vector<Playe
     // A cutscene or event: every body goes (the list is empty, so charbody.h removes them with the teardown it needs) and
     // the hold of the budget is over; the remake waits for the quiet time after the event.
 #ifndef MUTANT_CHARACTERS_CUTSCENE_KEEPS_BODY
-    if(f.event){budget_.reset();return {};}
+    if(f.event){budget_.reset();given_.clear();return {};}
 #endif
 #ifndef MUTANT_CHARACTERS_SHOW_OFF_IGNORED
     const bool show=f.showCharacters;
@@ -72,6 +78,7 @@ std::vector<charbody::Want> Planner::plan(const Frame& f,const std::vector<Playe
 #endif
         out.push_back(w);
     }
+    given_=out;
     return out;
 }
 }

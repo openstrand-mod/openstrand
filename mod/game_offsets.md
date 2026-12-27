@@ -16509,8 +16509,23 @@ by decompiling each function (`code.py c`) and reading the bytes of a lab copy o
 The bit is set and cleared with interlocked operations, only on an entity that reads as a `DSPlayerEntity` whose controller points
 back at it, on committed read-write memory. The self view sets it only after the body stands in (live, placed on Sam, posed
 lately) and clears it first whenever the body does not; a bit found set while no body stands in is cleared (the partner's repair
-of a lost clear). The cargo menu's figure (`DSPlayerAKukanEntity` in the subspace, the partner's section 15) is a separate
-entity and still shows Sam.
+of a lost clear).
+
+### The cargo menu's figure and the loaded backpack
+
+From Stranded Together (TrollTaylor/stranded-together@f3d3242, `docs/real-partner-body.md` sections 13 and 15, `native/mod/menu_figure.cpp`), read live in
+two copies on 2026-12-28.
+
+| Place | What | Verdict |
+|---|---|---|
+| `0x7be79b0` | pointer to the menu's work object: `+0x08` the kind shown, `+0x0c` the kind asked for, `+0x14` state (3 to 5: the figure stands), `+0x30` reference to the figure, `+0x50` the porter it shows, `+0x58` the figure | confirmed live |
+| `0x3d7de48` | vtable of the figure (`DSPlayerAKukanEntity`): 107 parts, 20 of them at the top | confirmed live |
+| kinds 6 and 7 | the private room's previews of suit and cap | from the partner; not seen live |
+| `0x3dcb9e0` | vtable of the backpack: 24 parts, 42 joints; its children hang by helper (belt without one, tools `HLP_WeaponGpcs`, cover `HLP_RainCover`, pouch `HLP_PodPouch`, cylinders `HLP_Cilinder`) | confirmed live |
+| porter `+0x54c8`, then `+0x4d80` | the boots, an entity of their own without a helper | confirmed live |
+
+The game writes the visibility of a copied pack's children again every frame, as for an empty pack, and leaves their parts alone: a piece that must be
+hidden gets its parts switched off, one that must show is shown again every frame.
 
 ## Online answers: the JSON reader
 

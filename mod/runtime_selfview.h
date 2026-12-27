@@ -34,6 +34,9 @@ struct Runtime::SelfViewState {
     uint64_t frames=0,followed=0;double frameGap=0,frameGapMax=0;   // since the last stats line: frames seen, followed, body-to-Sam distance on screen (metres, sum and largest)
     double gapMax=0;                                            // the largest body-to-Sam distance read at the tick (metres) since the last stats line
 };
+// The pose of `source` as his model made it last (the porter, or the figure of the cargo menu) on the board for body `e`, which has his layout.
+void selfPose(Runtime&,uint64_t source,uint64_t e,mod::charpose::Player&);
+std::unique_ptr<mod::charpose::Poser> selfPoser(Runtime&,const char* tag);
 #ifndef _WIN32
 #pragma GCC visibility pop
 #endif

@@ -453,7 +453,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
         // the read also finds his backpack (tickCarry measures the cases from it). Nothing is read until a load (a game
         // event) has been over for SettleMs: right after one the porter shows gear and parts he hides seconds later (live:
         // 7 pieces sent, then 2).
-        const uint64_t SettleMs=mod::activeTimers().gearSettleMs;
+        const uint64_t SettleMs=gearSettle();
         bool settled=!inEvent&&now-eventOverAt>=SettleMs&&anchor.pose.available;
         if(settled&&now-wornReadAt>=mod::activeTimers().wornReadMs){wornReadAt=now;stages.enter("gear worn",mod::nowUs());
             auto nodes=gearNodes(anchor.entity);
@@ -469,7 +469,9 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
             }
             if(config.othersGearLooks){
                 // How each of this porter's pieces looks and his BB, in the order of the set below; goes out with it.
-                others->gearLooks(mod::gearlook::read(*sampler,mod::gear::wornSources(nodes,sampler->base),anchor.entity),now);
+                auto gl=mod::gearlook::read(*sampler,mod::gear::wornSources(nodes,sampler->base),anchor.entity);
+                if(ownBackpack)gl.pack=mod::packlook::read(*sampler,ownBackpack);   // the pack under its load
+                others->gearLooks(gl,now);
             }
             heldWorn=mine;
             if(auto sent=others->wears(mine,now))note(("GEAR "+std::to_string(sent)+" events of this porter's "+std::to_string(mine.size())+" pieces -> other players\n").c_str());}}
@@ -481,7 +483,8 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
 #ifndef MOD_MUTANT_OTHERS_EVENT_GEAR
         if(!othersAway)
 #endif
-        if(forOthers)for(auto& w:mod::others::wearers(othersShown,*otherBodies))wearers.push_back(std::move(w));
+        if(forOthers)for(auto& w:mod::others::wearers(othersShown,*otherBodies,[this](uint64_t id){return charWears(id);}))wearers.push_back(std::move(w));
+        if(othersAway&&forOthers)for(auto key:gears->keys())if(key!=mod::chargear::SelfGearKey&&charGearStays(key)){mod::gear::Wearer w;w.key=key;w.body=charWears(key);wearers.push_back(std::move(w));}
 #ifndef MOD_MUTANT_PHOTO_HIDES
         if(photoGuard.inGrace(now))for(auto key:gears->keys())if(key&&photoGuard.holding(key,now)){
             bool listed=std::any_of(wearers.begin(),wearers.end(),[key](const mod::gear::Wearer& w){return w.key==key;});
@@ -490,7 +493,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
         gearPorter=anchor.entity;
         // A player drawn as a character wears the copies on that body (stage 7, runtime_chargear.h).
         charGearWearers(*this,wearers);
-        gears->hold(!settled);   // no copy is made from the porter's gear while an event is on or just over
+        gears->calm(calmEvent.calm());gears->hold(!settled);   // no copy is made from the porter's gear while an event is on or just over
         gears->tick(anchor.entity,wearers);
         charGearCheck(*this,now);
         if(!forOthers)return;
@@ -526,7 +529,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
             heldNoted.clear();return;}
         auto anchor=anchorNow();
         if(!anchor.entity||photoGuard.paused())return;
-        const bool settled=!inEvent&&now-eventOverAt>=mod::activeTimers().gearSettleMs&&anchor.pose.available;
+        const bool settled=!inEvent&&now-eventOverAt>=gearSettle()&&anchor.pose.available;
         // The send side: this porter's hands, read cheaply (one list, the weapons' own blocks only).
         if(settled&&others&&now-heldReadAt>=200){heldReadAt=now;
             std::optional<mod::held::Held> read;
@@ -641,6 +644,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
         }
         // A local game event or cutscene: the bodies go away, so none appears in one.
         bool event=gameEvent&&gameEvent();
+        if(event||inEvent){const auto r=event&&sampler?mod::cutstate::read(*sampler,0):mod::cutstate::Reading{};calmEvent.step(event,r.gsKnown,r.gs);}
         if(event!=inEvent){inEvent=event;if(!event)eventOverAt=now;note(event?"DOUBLE game event: double handed back\n":"DOUBLE game event over\n");}
         auto anchor=anchorNow();
         stages.enter("crowd",mod::nowUs());

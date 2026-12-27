@@ -16,7 +16,8 @@
 // docs/real-partner-body.md section 13); the addresses were checked in the RE atlas, game_offsets.md has each verdict.
 //
 // Wire (no new state kind): marked events of the gear state's type (7) in front of the gear set, after the looks event
-// (looks.h; the `ref` high word is the mark: 1 looks, 2 held items, 3 variation, 4 shader variable, 5 BB). A piece is named
+// (looks.h; the `ref` high word is the mark: 1 looks, 2 held items, 3 variation, 4 shader variable, 5 BB, 6 to 8 the backpack under
+// its load: packlook.h). A piece is named
 // by its index in the gear set that follows in the same blob. A variation: item = the low 32 bits of the id; payload =
 // piece (5 bits), the high 32 bits. A shader variable: item = the hash; payload = piece (5), count (3), part (9), four
 // half floats. The BB: pct (8), flags (8). The payload bits are carried in the ref's low word and three 22-bit centimetre
@@ -26,6 +27,7 @@
 #include "discovery.h"
 #include "gamelayout.h"
 #include "gear.h"
+#include "packlook.h"
 #include "../core/core.h"
 #include <cstdint>
 #include <functional>
@@ -36,7 +38,10 @@
 #include <vector>
 namespace mod::gearlook {
 constexpr uint8_t WireType=7;                 // gear::GearWireType (static_assert in gearlook.cpp)
-constexpr uint64_t MarkVariation=3ull<<32,MarkVar=4ull<<32,MarkBb=5ull<<32;
+constexpr uint64_t MarkVariation=3ull<<32,MarkVar=4ull<<32,MarkBb=5ull<<32,MarkPack=6ull<<32,MarkPackTurn=7ull<<32,MarkPackPlace=8ull<<32;
+// The backpack: one event with the parts drawn, eight with three joints' rotations each (11 bits a component, the largest left out), two
+// with two joints' places each (0.1 mm). The frame goes whole or not at all.
+constexpr unsigned PackFrameEvents=10;
 // Game layout (build 13300582; from Stranded Together, verified in the RE atlas). Entity: components +90 (count) / +98 (array),
 // ArtPartsData +180 (owner +48, shader variables +f0); the variation component (vtable 3cf4850): resource +30, owner +48, applied
 // +50; its resource (vtable 3cf4798) has the GUID at +8; the shader variable component (vtable 3cf4bc0): ArtPartsData +80,
@@ -108,9 +113,10 @@ struct Bb {
 struct Looks {
     std::vector<Piece> pieces;             // only pieces that have something to say, by index
     std::optional<Bb> bb;
-    bool operator==(const Looks& o) const {return pieces==o.pieces&&bb==o.bb;}
+    std::optional<packlook::Look> pack;    // the backpack under its load
+    bool operator==(const Looks& o) const {return pieces==o.pieces&&bb==o.bb&&pack==o.pack;}
     bool operator!=(const Looks& o) const {return !(*this==o);}
-    bool empty() const {return pieces.empty()&&!bb;}
+    bool empty() const {return pieces.empty()&&!bb&&!pack;}
 };
 // The BB's tiers and the pod's light (Stranded Together bb_rules.hpp: hysteresis 35/30 and 70/65 percent).
 enum class Tier:uint8_t{Calm=0,Uneasy=1,Stressed=2,Out=3};

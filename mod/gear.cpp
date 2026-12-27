@@ -414,7 +414,11 @@ void Mirror::tick(uint64_t body,uint64_t world,const std::function<std::vector<P
         else{
             if(now==candidate_)++stable_;else{candidate_=now;stable_=1;}
 #ifndef MUTANT_GEAR_FLICKER
-            if(stable_>=StableChecks)
+#ifndef MUTANT_GEAR_CALM_ALWAYS
+            if(stable_>=(calm_&&pieces_.empty()?1u:StableChecks))
+#else
+            if(stable_>=(calm_?1u:StableChecks))
+#endif
 #endif
             {
 #ifndef MUTANT_GEAR_REBUILD
@@ -557,7 +561,7 @@ void Mirrors::tick(uint64_t world,const std::vector<Wearer>& wearers){
             if(!w.local)return std::vector<Piece>{};
 #endif
             return plan(shared_,image_);};
-        mirror.hold(hold_);mirror.places(w.places);
+        mirror.hold(hold_);mirror.calm(calm_);mirror.places(w.places);
         mirror.tick(w.body,world,pieces,site->at,site->shown,&budget);
     }
 }

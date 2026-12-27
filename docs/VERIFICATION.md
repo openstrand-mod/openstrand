@@ -1752,6 +1752,12 @@ held the copies from deploy to shutdown, with the deployed build's hash checked 
 
 ### Seeing yourself as your character (`self_character`)
 
+> **2026-12-28, live, two copies on one PC, Episode 3 save (the Engineer's shelter), group play, Fragile hosting and Higgs joined.** Fragile stayed Fragile in
+> the pause menu, in the cargo menu (her figure with the load, 248 ms after opening) and at the delivery terminal. Each showed one pair of boots; the
+> memory of both copies read the porter's own boots hidden. Loads lay under the cover and straps on both. Higgs was there, with backpack and cases, in the
+> first picture after the pause menu and the cargo menu closed. After a terminal his backpack was missing for about 8 s (the wait after a game event,
+> now 1.2 s for a terminal). Not seen yet: the terminal's own cargo pages, a delivery, the private room, and the Xbox app's build. Result: partly passed.
+
 > **2026-12-16, live, two copies on one PC, Episode 3 save (Lake Knot terminal), group play.** Both games had `my_character`
 > fragile; the first had the self view on (the default), the second off. The first game's log: `SELFVIEW mesh controller
 > checked`, the body made in 129 ms with collision off (`physics instances 0, collision flag 0`), latched over 10 frames and

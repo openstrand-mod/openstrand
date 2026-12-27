@@ -452,21 +452,33 @@ it. Code: [`mod/selfview.h`](../../mod/selfview.h) (the pure rules and the pinne
 - **Order.** The bit goes on only after the body stands in (live, on Sam, a hook write since its registration and writes
   within 250 ms); it is cleared first whenever the body stops standing in; a bit found with no body is cleared (the partner's
   repair of a lost clear).
-- **Plain Sam.** In a load (`Loading`, `AreaChanging`, `FastTravel`, `WaitCloseLoadingScreen`, `Setup`,
+- **Plain Sam.** (A terminal is no cutscene here, see below.) In a load (`Loading`, `AreaChanging`, `FastTravel`, `WaitCloseLoadingScreen`, `Setup`,
   `DirectIntoPrivateRoom`), the private room, a cutscene (`Cutscene`, `Movie`, `InGameCutscene`, `InGameActing`, the knot
   space, Heartman's room, the onsen, the staff roll) and a game over the body is taken away and made again after charbody's
   quiet time; while the game changes his clothes (the streaming component busy), hides him itself, or the game state does
   not read, it is only hidden. After each, a hold of 1 s (0.5 s after the clothes change) so a camera cut never flashes it.
   The pause menus and Photo Mode keep the last decision. The game's own stopping-event test is not used: it also holds for
   the weapon wheel, a radio call and terminals, where the body simply stays on Sam. Vehicles, ladders and ropes keep the body.
+  A terminal sets `TerminalOperation` together with `Cutscene` while the porter still stands there and is drawn; that pair alone is not counted as a
+  cutscene (`selfview::inScene`, 2026-12-28; before it Sam was seen at every terminal).
 - **Throw guard.** Sam's position is judged in 1 s windows while the body stands in (shake, drag, lift; the partner's
   thresholds); riding, his capsule out of the world, a teleport or a frozen tick make a window not judged. Two bad windows
   take the body away for this world, a second trip for the session; the log says `SELFVIEW Sam is being thrown`.
 - **The camera inside the body.** The game fades its own Sam when the camera comes very close (against a wall); the body has
   no such fade. While the HUD's camera is within 0.5 m of Sam's upright line (0.7 m to count as far again) the body is
   moved under the ground, still posed, and the bit stays on, so nothing is drawn there (`camera inside` in the stats).
-- **Cargo menu figure.** Stays Sam: it is a separate entity in the subspace (the partner's section 15 shows it as their
-  figure route); not built here.
+- **Cargo menu figure.** Built 2026-12-28 after the partner's section 15 (`menufigure.*`, `mod_runtime_menufigure.cpp`). The figure is an entity of its own
+  (work object `0x7be79b0`, figure at `+58`). While it stands for this porter a second character body takes its place and pose, and only its own
+  meshes are hidden (its top parts, given back when the menu closes): backpack, boots and cases there stay the game's. The previews of the private room (kinds 6 and 7) show Sam's own clothes and stay his.
+- **Friends through my own menus.** A friend's character is kept, hidden, while I am in the pause or cargo menu, and shown again the tick it closes
+  (`charplan`). Their gear is kept too, but only in a menu that is nothing else than the cargo menu (`selfview::onlyCargoMenu`): a terminal, scene, room
+  or load can change this porter's clothes and with them what the copies were made from (crash of 2026-11-30). After a terminal it is made again after 1.2 s
+  instead of 8 (`selfview::CalmEvent`): whoever only stood at a terminal wears what they wore before.
+- **The pack under its load.** The game shows other parts and joints of the backpack when it is loaded (cover, straps, the frame pulled out). A copy was
+  always the empty pack. `packlook.*` reads the porter's own pack (which pieces and parts show, how far the frame is out), sends it with the gear's looks,
+  and sets the copies so, in every frame for the pieces the game keeps hiding.
+- **Boots.** Sam's boots are an entity of their own and hung on no helper, so they were drawn over the character's. `chargear::ownPieces` hides them with
+  the rest of the porter's own pieces.
 - **Own gear on the self body.** Built 2026-12-16 (`character_gear` and `self_character`, no new key). While the body stands in for Sam, `tickGear`
   lists a wearer under `SelfGearKey` on `selfBodyOf()`; gear.h copies the porter's own pieces onto it with the pick's places and fit (stage 7), the
   cases of the porter's own cargo go on the backpack copy (cargo_stack.h, read through `tickCarry`), and the porter's own pieces that have a copy are
@@ -742,7 +754,7 @@ Each stage names one live check and what the games must show.
   2026-12-17: his suit's black gloves lie against his black jacket on Sam's arm angles; his bodies now turn the arms out
   (3.6, [VERIFICATION.md](../VERIFICATION.md#deadmans-hands)).
 - **9 Self view (8 to 12 days).** Built 2026-12-16 (3.8): hide Sam and place the body, the private room, loads and cutscenes, the
-  clothes change, collision off and the throw guard; the cargo menu figure stays Sam; gear is stage 7's (the seam in 3.8).
+  clothes change, collision off and the throw guard; the cargo menu figure since 2026-12-28; gear is stage 7's (the seam in 3.8).
   Live (merged build): walking, running, a bike ride, a real private room entry and exit (cutscene and load: plain Sam),
   the camera against a wall (the body goes under the ground), the second game unchanged, never thrown; a clothes change
   outside a load not yet seen. The plan was: own setting, default off, own stages: hide Sam and place the body (3), the private

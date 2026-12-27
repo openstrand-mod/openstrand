@@ -416,6 +416,12 @@ int main(){
         hm.hold(true);for(unsigned i=0;i<10;++i)hm.tick(body,world,read,t,true);
         CHECK(h.creates==2&&h.live()==2);
         hm.hold(false);hm.tick(body,world,read,t,true);CHECK(h.creates==4);
+        // After no more than a terminal or the cargo menu one read is enough for a new body; a change of the gear afterwards still has to hold still.
+        {World q;Mirror qm(q.api(),[](const std::string& x){lines.push_back(x);});qm.calm(true);reads=0;qm.tick(body,world,read,t,true);qm.tick(body,world,read,t,true);
+         CHECK(reads==1&&q.creates>0);for(unsigned i=0;i<4;++i)qm.tick(body,world,read,t,true);CHECK(q.creates==4);
+         four.pop_back();for(unsigned i=0;i<Mirror::CheckEvery+2;++i)qm.tick(body,world,read,t,true);CHECK(q.live()==4);
+         for(unsigned i=0;i<Mirror::CheckEvery*Mirror::StableChecks;++i)qm.tick(body,world,read,t,true);CHECK(q.live()==3);
+         World w;Mirror wm(w.api(),[](const std::string& x){lines.push_back(x);});wm.tick(body,world,read,t,true);wm.tick(body,world,read,t,true);CHECK(w.creates==0);}
         World g;Mirror gm(g.api(),[](const std::string& x){lines.push_back(x);});gm.hold(true);reads=0;
         for(unsigned i=0;i<settle+Mirror::CheckEvery;++i)gm.tick(body,world,read,t,true);
         CHECK(g.creates==0&&reads==0);

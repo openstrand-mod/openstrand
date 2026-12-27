@@ -306,7 +306,7 @@ namespace mod_runtime {
         // made again once play has settled (others.cpp).
         static const std::vector<mod::others::Shown> nobody;
 #ifndef MOD_MUTANT_OTHERS_EVENT_BODIES
-        othersAway=event&&!photoGuard.paused();
+        othersAway=event&&!photoGuard.paused();charMenu(othersAway);
         const auto& shown=othersAway?nobody:othersShown;
 #else
         const auto& shown=othersShown;
@@ -326,6 +326,7 @@ namespace mod_runtime {
         // A player who left while the body wears gear copies: the copies' removal is queued now, the body's next tick.
 #ifndef MOD_MUTANT_OTHERS_UNDRESSED
         if(gears){auto dressed=gears->keys();dressed.erase(std::remove(dressed.begin(),dressed.end(),mod::chargear::SelfGearKey),dressed.end());   // the self body's copies are not a shown player's
+            dressed.erase(std::remove_if(dressed.begin(),dressed.end(),[this](uint64_t key){return charGearStays(key);}),dressed.end());   // hidden with the character for the length of a menu
             auto gone=mod::others::undress(shown,dressed,othersState->othersPlan);
 #ifndef MOD_MUTANT_PHOTO_HIDES
             photoGuard.protectUndress(gone,now);
@@ -650,7 +651,7 @@ namespace mod_runtime {
         // The other players': the nearest few carriers, each on the copy of the backpack that player's body wears.
         if(forOthers){
             auto viewer=others->here();
-            for(auto& c:mod::others::carriers(othersShown,*otherBodies,[this](uint64_t id){return gears->copyAt(id,"HLP_Backpack");},!(inEvent&&!photoGuard.paused()),viewer?&*viewer:nullptr,config.othersCarry,othersState->othersNearest)){
+            for(auto& c:mod::others::carriers(othersShown,*otherBodies,[this](uint64_t id){return gears->copyAt(id,"HLP_Backpack");},!(inEvent&&!photoGuard.paused()),viewer?&*viewer:nullptr,config.othersCarry,othersState->othersNearest,[this](uint64_t id){return charWears(id);})){
                 // A hidden body or an unreadable backpack copy has no cases this tick (its stack stays).
                 mod::stack::Load l;l.key=c.key;
                 c.body=charGearBody(*this,c.key,c.body);   // the cases go with the body that wears the backpack copy (stage 7)

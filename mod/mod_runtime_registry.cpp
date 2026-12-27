@@ -1621,6 +1621,13 @@ namespace mod_runtime {
             if(live.count(it->first)){++it;continue;}
             if(it->second.entity)skeletonBoard().clear(it->second.entity);
             it=st.poseBody.erase(it);}
+        // At a menu or in a short scene nobody is listed: the bodies that wait, hidden, keep their latch (charpose.h), so they stand
+        // in their pose again in the tick they are shown.
+        for(const uint64_t key:st.waiting)if(const uint64_t e=st.bodies->entity(key);e&&!live.count(key)){
+            mod::charpose::Player p;p.player=key;p.shown=false;p.armSpreadDeg=characters::fitFor(st.bodies->id(key)).arm_spread_deg;
+            const auto* shape=poseShape(e);uint64_t model=0,sk=0;
+            if(shape&&charModelOf(*sampler,e,model,sk)){p.body.entity=e;p.body.model=model;p.body.skeleton=sk;p.body.joints=shape->joints;p.sameSkeleton=sk==st.samSkeleton;}
+            players.push_back(p);}
         if(!via&&!st.poser)return;
         if(!st.poser){
             mod::charpose::Settings cs;cs.poseWaitMs=config.characterPoseWaitMs;cs.params.latchFrames=config.characterLatchFrames;

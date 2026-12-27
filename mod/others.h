@@ -161,7 +161,9 @@ std::vector<nametag::Named> labels(const std::vector<Shown>&,const class Bodies&
 // Who wears gear (gear.h, Mirrors): one wearer for every player whose body exists, keyed by the player's id, with the
 // set that player sent. Without a set nothing is made for that body: this porter's gear says nothing about a player
 // with a save of their own. Whether the copies show is the body's affair (Mirrors asks whether the body is visible).
-std::vector<gear::Wearer> wearers(const std::vector<Shown>&,const class Bodies&);
+// drawnAs: the character body a player is drawn as (0: none): he wears it there while his Sam body is away (a menu or a scene took it,
+// and it is made again only seconds after).
+std::vector<gear::Wearer> wearers(const std::vector<Shown>&,const class Bodies&,const std::function<uint64_t(uint64_t id)>& drawnAs={});
 // A body that still wears copies when its player has left (or is no longer listed): the copies come off first. Given
 // the keys that wear copies now, returns those whose player is not in `shown`, and keeps each one's body for this tick,
 // hidden (a Want without a goal). The caller removes those keys' copies now; next tick they wear nothing and their
@@ -188,7 +190,7 @@ struct Carrier {uint64_t key=0,body=0,pack=0;std::vector<stack::Item> items;std:
 // none; without one there is nothing to hang the cases on) and carrying something; of those the `limit` nearest to
 // `viewer` (this porter, in the wire's axes; without it, as listed). show=false (a local game event): nobody.
 std::vector<Carrier> carriers(const std::vector<Shown>&,const class Bodies&,const std::function<uint64_t(uint64_t id)>& pack,bool show,
-                              const std::array<double,3>* viewer,size_t limit,Nearest&);
+                              const std::array<double,3>* viewer,size_t limit,Nearest&,const std::function<uint64_t(uint64_t id)>& drawnAs={});
 struct Counters {
     uint64_t sent=0,received=0,accepted=0;
     uint64_t unknown=0;        // from an id that has not entered

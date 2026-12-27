@@ -130,6 +130,7 @@ struct Timers {
     uint64_t enemySettleMs=10000;
     uint64_t roadSettleMs=8000;
     uint64_t gearSettleMs=8000;
+    uint64_t gearCalmSettleMs=1200;   // after no more than a terminal or the cargo menu (selfview.h, CalmEvent)
     uint64_t wornReadMs=1000;
     uint64_t outfitReadMs=1000;
     uint64_t progressWaitMs=20000;
@@ -268,6 +269,7 @@ inline const Timers& fastTimers(){
         /*enemySettleMs*/ 1000,
         /*roadSettleMs*/ 1000,
         /*gearSettleMs*/ 1000,
+        /*gearCalmSettleMs*/ 500,
         /*wornReadMs*/ 250,
         /*outfitReadMs*/ 250,
         /*progressWaitMs*/ 2000,

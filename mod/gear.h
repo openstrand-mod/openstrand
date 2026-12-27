@@ -196,6 +196,9 @@ public:
     // While held nothing is read from the porter and no copy is made (a game event is on or only just over: the
     // porter's gear is being replaced). Copies that exist stay and keep following the body's visibility.
     void hold(bool on){hold_=on;}
+    // The last game event was no more than a terminal or the cargo menu (selfview.h, CalmEvent): the porter wears what they wore before, so a new body
+    // gets its copies from one read instead of StableChecks. A later change of the gear still has to hold still.
+    void calm(bool on){calm_=on;}
     // Where pieces hang on this body (empty: at Sam's helper names, as on a Sam body). Taken by every copy made from now on.
     void places(Places p){places_=std::move(p);}
     uint64_t body() const {return body_;}
@@ -220,7 +223,7 @@ private:
     struct Made {uint64_t entity=0;bool shown=false;std::optional<Mat44> local,joint;bool ownHelper=false;float scale=1.f;};   // joint: the Place's matrix it hangs by
     Api api_;std::function<void(const std::string&)> log_;Places places_;std::set<std::string> unplaced_;
     std::vector<std::pair<std::string,uint64_t>> keys_;   // each planned piece's helper and resource, as planned
-    uint64_t body_=0,world_=0;std::vector<Piece> pieces_;std::vector<Made> made_;size_t next_=0;unsigned failures_=0;bool stopped_=false,hold_=false,replan_=false;
+    uint64_t body_=0,world_=0;std::vector<Piece> pieces_;std::vector<Made> made_;size_t next_=0;unsigned failures_=0;bool stopped_=false,hold_=false,calm_=false,replan_=false;
     std::vector<Piece> candidate_;unsigned stable_=0,ticks_=0;
     void removeCopies();
 };
@@ -338,6 +341,7 @@ public:
     void weaponAt(std::string at){weaponAt_=std::move(at);}
     // Every mirror holds (see Mirror::hold) from the next tick on.
     void hold(bool on){hold_=on;}
+    void calm(bool on){calm_=on;}
     const std::string& weaponAt() const {return weaponAt_;}
     Mirror* of(uint64_t key){auto it=mirrors_.find(key);return it==mirrors_.end()?nullptr:it->second.get();}
     uint64_t copyAt(uint64_t key,const std::string& helper) const {auto it=mirrors_.find(key);return it==mirrors_.end()?0:it->second->copyAt(helper);}
@@ -351,7 +355,7 @@ private:
     Api api_;Look look_;Nodes nodes_;mod::ImageBase image_;std::function<void(const std::string&)> log_;
     std::map<uint64_t,std::unique_ptr<Mirror>> mirrors_;
     std::vector<Node> shared_;uint64_t tick_=0,sharedAt_=0,sharedWorld_=0,reads_=0;bool haveShared_=false;
-    std::string weaponAt_;bool unarmedNoted_=false,hold_=false;
+    std::string weaponAt_;bool unarmedNoted_=false,hold_=false,calm_=false;
 };
 // Signature-checked native calls (Windows); throws elsewhere or when the pinned image differs.
 Api nativeApi(discovery::Sampler&,std::function<void(const std::string&)> log={});
