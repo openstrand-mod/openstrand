@@ -78,12 +78,30 @@ void rest(){
     std::vector<mod::overlay::Menu::Row> rows(40);for(size_t i=0;i<rows.size();i+=5)rows[i].head="x";size_t first=0;
     for(size_t i:{0,1,20,39,38,3,0}){first=MenuLayout::keep(rows,i,first,680);mod::overlay::Menu q;q.rows=rows;q.first=first;const auto l=MenuLayout::of(1920,1080);CHECK(l.row(q,i).w>0);}
     CHECK(first==0&&MenuLayout::keep(rows,39,0,680)>25&&MenuLayout::keep(rows,39,39,680)<35&&MenuLayout::keep({},3,2,680)==0);}
+void why(){CHECK(codeOf(R"j({"status":"409","code":409,"message":"somebody (else) has it (found)"})j")=="found"&&codeOf(R"({"message":"no"})").empty()&&codeOf("x").empty()&&codeOf("[]").empty());}
+void key(){
+    OneKey k;auto at=[&](bool down,bool open,uint64_t t){const auto r=k.look(down,open,Now+t);return std::pair<bool,bool>(r.press,r.held);};using P=std::pair<bool,bool>;
+    CHECK(at(false,false,0)==P(false,false)&&at(true,false,10)==P(false,false)&&at(true,false,200)==P(false,false)&&at(false,false,260)==P(true,false)&&at(false,true,300)==P(false,false));
+    // Held it is the panel's, and lets no menu open as he lets go.
+    CHECK(at(true,false,1000)==P(false,false)&&at(true,false,1400)==P(false,true)&&at(false,false,1500)==P(false,false));
+    // It closes the menu as it goes down, and nothing more comes of that press.
+    CHECK(at(true,true,2000)==P(true,false)&&at(true,false,2500)==P(false,false)&&at(false,false,2600)==P(false,false)&&at(true,false,3000)==P(false,false)&&at(false,false,3100)==P(true,false));}
+void far(){
+    auto d=body("a","[]");d.insert(d.size()-1,R"(,"elsewhere":[{"id":"e1","hash":3,"amount":40,"where":"porter","who":"Bea"},{"id":"e2","hash":4,"where":"ground","x":10,"y":5,"z":40,"area":7},
+        {"id":"e3","hash":4,"where":"mule","x":0,"y":0,"z":4,"area":7},{"id":"e4","hash":5,"where":"ground","x":1,"y":2,"z":3,"area":8},{"id":"e5","hash":6,"where":"ground","x":1,"y":2,"z":3,"area":7,"order":38,"unit":0},
+        {"id":"e6","hash":6,"where":"ground","x":1,"y":2,"z":3,"area":7,"order":39,"unit":2},{"id":"e7","hash":4,"where":"ground","x":0,"y":0,"z":9,"area":7},{"hash":4},{"id":"c1","hash":1,"where":"ground","x":0,"y":0,"z":0}])");
+    const auto j=journalOf(d,S);CHECK(j&&j->elsewhere.size()==8);if(!j||j->elsewhere.size()!=8)return;
+    const auto t=thingsOf({{T::Is::With,1,0,"c1"}},j->elsewhere,{38},7,{0,0,0});CHECK(t.size()==7);if(t.size()!=7)return;
+    CHECK(t[0].id=="c1"&&t[1].id=="e1"&&t[1].is==T::Is::Other&&t[1].who=="Bea"&&t[1].amount==40&&!t[1].at&&t[1].metres<0);
+    CHECK(t[2].id=="e5"&&t[2].order==38&&t[3].id=="e7"&&t[3].metres==9&&t[4].id=="e2"&&t[4].at&&*t[4].at==mod::overlay::Vec3({10,40,5}));   // the near ones first; up is the third of the world's
+    CHECK(t[5].id=="e4"&&!t[5].at&&t[6].is==T::Is::Mule&&t[6].metres==4);                                                                    // another part of the map: no way to it
+    CHECK(!made(d).elsewhere().empty());}
 void card(){
     auto m=made(body("a",Two));CHECK(!m.tidings(Now).on);m.calm(Now);const auto t=m.tidings(Now+1);CHECK(t.on&&t.rows.size()==4&&t.key=="F4"&&!m.tidings(Now+CardMs).on);m.calm(Now+2*CardMs);CHECK(!m.tidings(Now+2*CardMs+1).on);   // once
     auto o=made(body("a",Two));o.open();o.close();o.calm(Now);CHECK(!o.tidings(Now+1).on);                                 // he has looked already
     auto off=made(body("a",Two),false);off.calm(Now);CHECK(!off.tidings(Now+1).on);auto old=made(body("a","[]","[]",31));old.calm(Now);CHECK(!old.tidings(Now+1).on);}
 }
 int main(){
-    try{reading();away();fetching();mine();rest();card();}catch(const std::exception& e){std::fprintf(stderr,TEST_LABEL " oracle: %s\n",e.what());return 1;}
+    try{reading();away();fetching();mine();rest();why();key();far();card();}catch(const std::exception& e){std::fprintf(stderr,TEST_LABEL " oracle: %s\n",e.what());return 1;}
     if(failures)return 1;
     std::puts("group menu tests: ok");return 0;}

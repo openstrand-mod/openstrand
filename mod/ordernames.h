@@ -12,10 +12,12 @@
 #include "orders.h"
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 namespace mod::ordernames {
 constexpr uint64_t LocalizedTextVtable=0x3c1e730; // LocalizedTextResource's vtable (image+0x3c1e730)
+constexpr uint64_t LocalizedTextAt=0x20,LocalizedTextLength=0x28;   // its characters, and how many bytes
 constexpr uint64_t ScanBytes=0x200;               // the resource's first bytes searched for the name member
 constexpr size_t TextMax=1024;                    // a longer text is not a name (the report's bound)
 // The member offset of the localized name once a live run establishes it (0: scan and take the first candidate).
@@ -38,6 +40,8 @@ struct Order {
     std::string name;uint64_t nameOffset=0;bool nameUtf16=false;
     std::string why;         // why there is no name, for the log; empty when named
 };
+// What one LocalizedTextResource says, in the player's language; nothing when it is none or cannot be read.
+std::optional<std::string> textOf(const discovery::Sampler&,mod::ImageBase base,uint64_t resource);
 // The cache is per (mission id, generation). The generation is the mission system pointer read at base+0x7c0aff8: a load
 // or a restart changes it, and cached numbers, categories and names are dropped. Only those stable fields are cached
 // (the report says they are stable per resource); state and result are read every call.

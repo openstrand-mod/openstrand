@@ -30,6 +30,9 @@ void aged(Camera& c,uint64_t since){
     if(since>CameraFreshMs){c.flames.clear();c.cords.clear();}
 #endif
 }
+namespace { std::atomic<float> cursorX{-1},cursorY{-1}; }
+void cursor(float x,float y){cursorX.store(x);cursorY.store(y);}
+std::pair<float,float> cursorNow(){return {cursorX.load(),cursorY.load()};}
 double clock(){return double(ms()%86400000)/1000;}
 bool drawing(){const auto at=drawnAt.load();return at&&ms()<at+1500;}
 std::pair<unsigned,unsigned> size(){const auto v=sized.load();return {unsigned(v>>32),unsigned(v&0xffffffff)};}

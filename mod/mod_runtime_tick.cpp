@@ -199,7 +199,7 @@ namespace mod_runtime {
         TICK_ROW(tickReplayWatch,Game,tickReplayWatch(now)),
         TICK_ROW(tickPlayerColours,Always,tickPlayerColours()),TICK_ROW(tickServerFailures,Always,tickServerFailures(now)),
         Stage("chat"),TICK_ROW(tickChat,Game,tickChat(now)),TICK_ROW(tickQuickChat,Game,tickQuickChat(now)),
-        Stage("spectate"),TICK_ROW(tickSpectate,Game,tickSpectate(now)),TICK_ROW(tickFlycam,Game,tickFlycam(now)),TICK_ROW(tickWild,Game,tickWild(now)),TICK_ROW(tickStageSet,Game,tickStageSet(now)),TICK_ROW(tickScenery,Game,tickScenery(now)),TICK_ROW(tickPeople,Game,tickPeople(now)),TICK_ROW(tickLabels,Game,tickLabels(now)),TICK_ROW(tickSky,Game,tickSky(now)),TICK_ROW(tickJobCargo,Game,tickJobCargo(now)),TICK_ROW(tickJobVehicles,Game,tickJobVehicles(now)),TICK_ROW(tickJobSky,Game,tickJobSky(now)),TICK_ROW(tickJobBack,Game,tickJobBack(now)),TICK_ROW(tickFinder,Game,tickFinder(now)),TICK_ROW(tickHomes,Game,tickHomes(now)),TICK_ROW(tickCards,Game,tickCards(now)),
+        Stage("spectate"),TICK_ROW(tickSpectate,Game,tickSpectate(now)),TICK_ROW(tickFlycam,Game,tickFlycam(now)),TICK_ROW(tickWild,Game,tickWild(now)),TICK_ROW(tickStageSet,Game,tickStageSet(now)),TICK_ROW(tickScenery,Game,tickScenery(now)),TICK_ROW(tickPeople,Game,tickPeople(now)),TICK_ROW(tickLabels,Game,tickLabels(now)),TICK_ROW(tickSky,Game,tickSky(now)),TICK_ROW(tickJobCargo,Game,tickJobCargo(now)),TICK_ROW(tickJobVehicles,Game,tickJobVehicles(now)),TICK_ROW(tickJobSky,Game,tickJobSky(now)),TICK_ROW(tickJobBack,Game,tickJobBack(now)),TICK_ROW(tickFinder,Game,tickFinder(now)),TICK_ROW(tickHomes,Game,tickHomes(now)),TICK_ROW(tickGroupMenu,Game,tickGroupMenu(now)),TICK_ROW(tickCards,Game,tickCards(now)),
         Stage("notices"),TICK_ROW(tickNotices,Game,tickNotices(now)),
         Stage("help"),TICK_ROW(tickHelp,Game,tickHelp(now)),
         Stage("enemies"),
@@ -551,6 +551,7 @@ namespace mod_runtime {
         relayStop();
         playerColours.reset();
         if(quickWheel){quickWheel->close();if(quickNative.setActive)quickNative.setActive(false);}
+        try{groupMenuStop();}catch(...){}   // the keys and the mouse back; its thread ends within a read's time-outs
         if(debugPanel){debugPanel->close();if(panelKeysTaken&&panelKeys.give)panelKeys.give();panelKeysTaken=false;}menuOpenNow=false;menuListening=false;
         if(chatBox)chatBox->close();chatTyping=false;chatLink.reset();   // its thread ends within a read's time-outs
         try{if(flycamCamera&&flycamCamera->held())flycamStop("shutdown");}catch(...){}   // the camera off the stack, the world around Sam again

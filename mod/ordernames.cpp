@@ -89,7 +89,7 @@ std::vector<Candidate> scanResource(const discovery::Sampler& s,mod::ImageBase b
 #endif
         Candidate c;c.offset=offset;c.target=target;
         uint64_t text=0;uint16_t length=0;
-        if(!s.read(target+0x20,&text,8)||!s.read(target+0x28,&length,2)){
+        if(!s.read(target+LocalizedTextAt,&text,8)||!s.read(target+LocalizedTextLength,&length,2)){
             c.why="text header unreadable";readFailed=true;out.push_back(std::move(c));continue;}
         c.textPointer=text;c.length=length;
 #ifdef MUTANT_ORDERNAMES_BOUND
@@ -113,6 +113,15 @@ std::vector<Candidate> scanResource(const discovery::Sampler& s,mod::ImageBase b
 uint64_t recordId(const uint8_t* r){uint64_t id=0;std::memcpy(&id,r+0x38,8);return id;}
 uint64_t recordResource(const uint8_t* r){uint64_t p=0;std::memcpy(&p,r,8);return p;}
 }
+std::optional<std::string> textOf(const discovery::Sampler& s,mod::ImageBase base,uint64_t resource){
+    uint64_t vtable=0,text=0;uint16_t length=0;std::string out,why;bool wide=false;
+    if(!resource||!canonical(resource,0x30)||!s.read(resource,&vtable,8)||!s.read(resource+LocalizedTextAt,&text,8)||!s.read(resource+LocalizedTextLength,&length,2))return {};
+#ifndef MUTANT_ITEMNAMES_ANY_TEXT
+    if(vtable!=base+LocalizedTextVtable)return {};
+#endif
+    if(!text||!length||length>TextMax||!canonical(text,length))return {};
+    std::vector<uint8_t> bytes(length);if(!s.read(text,bytes.data(),bytes.size())||!decodeText(bytes.data(),bytes.size(),out,wide,why))return {};
+    return out;}
 const char* categoryName(int category){
     switch(category){
     case Category::Main:return "main";

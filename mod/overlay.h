@@ -107,6 +107,8 @@ void speak(Scene&);                             // every line of it in that lang
 unsigned scriptsOf(const Scene&);               // the scripts its words need beyond Latin (tongue.h)
 unsigned scripts();                             // and all that were needed so far: the fonts for them are read once
 void camera(const Camera&);                     // every frame
+std::pair<float,float> cursorNow();
+void cursor(float x,float y);                   // every frame: where the mouse's pointer is, for a scene with `cursor` (cx and cy: where it was as the scene was made); below 0: as the scene says
 inline constexpr uint64_t CameraFreshMs=250;    // so long what moves with it is drawn, once no other comes (a job is over): a flame would stand still in the picture
 void aged(Camera&,uint64_t ms);                 // a camera of so long ago: without its flames and strands
 double clock();                                 // the seconds the drawing goes by (Racer)

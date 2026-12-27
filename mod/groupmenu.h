@@ -3,6 +3,7 @@
 // can be taken back, and the switches. Plain data in (the server's journal, the things the game and the ledger know, names), rows and previews out; what he
 // chooses comes back as an Act the caller carries out. Nothing moves before its preview was shown. Pure: no game, no server, no clock but the caller's.
 #include "overlay.h"
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -13,16 +14,37 @@
 #include <vector>
 namespace mod::groupmenu {
 constexpr uint64_t SayMs=6000,CardMs=20000;constexpr size_t CardRows=5;
+// ---- One key for the menu and for the panel that shows while it is held: a short press is for the menu
+constexpr uint64_t HoldMs=350;
+class OneKey {
+public:
+    struct Now { bool press=false,held=false; };                                          // press: the menu opens, or closes; held: the panel shows
+    Now look(bool down,bool open,uint64_t now){
+        Now r;
+        if(down&&!down_){since_=now;done_=open;r.press=open;}                             // it closes at once
+        else if(!down&&down_)r.press=!done_&&now-since_<HoldMs;
+        down_=down;
+#ifndef MUTANT_GROUPMENU_KEY_CLOSES_AND_SHOWS
+        r.held=down&&!done_&&now-since_>=HoldMs;
+#else
+        r.held=down&&now-since_>=HoldMs;
+#endif
+        return r;}
+private:
+    bool down_=false,done_=false;uint64_t since_=0;
+};
 // ---- What the server says (GET /coop/journal, world/journal.h)
 struct Line { uint64_t id=0;int64_t at=0;std::string kind,by,whom;bool mine=false,everybody=false,undone=false;uint32_t hash=0;int64_t count=1,order=0,kept=0,made=0,waiting=0,undo=0;std::vector<int64_t> orders; };   // at: the caller's seconds; whom: whose thing it was, when he did it
 struct Item { int64_t n=0;uint32_t hash=0;double amount=0;std::string where="porter",carrier;int slot=0; };
 struct Batch { std::string id,how;int64_t at=0;bool ready=false;std::vector<Item> items; };
-struct Journal { std::string version;bool unchanged=false;uint64_t seen=0;std::vector<Line> lines;std::vector<Batch> waiting;std::set<std::string> fetched; };   // lines: the newest first; fetched: the cases that can be put back
+struct Far { std::string id,where,who;uint32_t hash=0;double amount=0;int64_t order=0,area=0;int unit=-1;bool placed=false;std::array<double,3> at{}; };   // a thing of his that is not with him, or one of an order; at: as the mod says places (y up); unit: of the order's
+struct Journal { std::string version;bool unchanged=false;uint64_t seen=0;std::vector<Line> lines;std::vector<Batch> waiting;std::set<std::string> fetched;std::vector<Far> elsewhere; };   // lines: the newest first; fetched: the cases that can be put back
 std::optional<Journal> journalOf(const std::string& body,int64_t seconds);   // nothing when it is no such answer
 // ---- What the game and the ledger say about his cargo now
 struct Thing {
     enum class Is : uint8_t { With,Vehicle,Locker,Other,Ground,Mule } is=Is::With;
     uint32_t hash=0;double amount=0;std::string id={},who={},place={};int64_t order=0;double metres=-1;std::optional<overlay::Vec3> at={}; };   // id: the case, "" none; who: has it; place: the name of the locker's place, "" not known
+std::vector<Thing> thingsOf(std::vector<Thing> his,const std::vector<Far>&,const std::set<int64_t>& underWay,int64_t area,const std::array<double,3>& me);   // his: what is with him; underWay: the orders whose cases he asks after; me: as Far::at
 struct Setting { std::string key,name,text;bool on=false,later=false; };                 // later: from the next start on
 struct Names { std::function<std::string(uint32_t hash,double amount)> item;std::function<std::string(int64_t mission)> order;std::function<double(uint32_t hash,double amount)> weight; };   // in the player's language, "" (below 0) not known
 // ---- What he does
@@ -35,6 +57,7 @@ struct Act {
     explicit operator bool() const {return is!=Is::None;}
     bool operator==(const Act& o) const {return is==o.is&&batches==o.batches&&ids==o.ids&&line==o.line&&key==o.key&&on==o.on;}
 };
+std::string codeOf(const std::string& body);                                              // why the server refused, the word at the end of its message: "found"
 std::vector<std::string> bodies(const Act&);                                               // the requests of it: Fetch and Aside to the ledger, Undo and Seen to the journal
 class Menu {
 public:
@@ -57,7 +80,9 @@ public:
     void answered(const Act&,int status,const std::string& code,uint64_t moved,uint64_t now);   // what the server said to it; moved: how many things
     size_t news() const;                                                                  // lines since he was here last that he has not looked at
     size_t waits() const;                                                                 // things that wait for him
+    std::set<int64_t> orders() const;                                                     // those the lines speak of
     const std::string& version() const {return journal_.version;}
+    const std::vector<Far>& elsewhere() const {return journal_.elsewhere;}
     overlay::Menu picture(uint64_t now) const;
     void calm(uint64_t now){if(card_&&!cardAt_&&!cardDone_&&known_&&since_&&!recent().empty())cardAt_=now;}   // he stands in the world and nothing goes on: the card may come
     overlay::Tidings tidings(uint64_t now) const;

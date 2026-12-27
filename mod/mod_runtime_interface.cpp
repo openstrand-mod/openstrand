@@ -1158,6 +1158,7 @@ namespace mod_runtime {
         if(f=="puppet.help")return helpPage&&has(helpCommand)?"":"needs help_page";
         if(f=="puppet.chat")return chatBox&&has(chatCommand)?"":"needs chat";
         if(f=="puppet.spectate")return spectator&&has(spectateCommand)?"":"needs spectate";
+        if(f=="puppet.groupmenu")return groupMenu?"":"needs group_menu, a group's server and a loaded world";
         if(f=="puppet.map")return mapLink&&has(mapCommand)?"":"needs player_map";
         if(f=="puppet.zipline")return config.groupZiplines&&!modFolder.empty()?"":"needs group_ziplines";
         return "not a command file of this mod";

@@ -259,6 +259,11 @@ int main() {
           assert(refused(withKeys(relayed,"\"story_panel\":true,\"story_panel_key\":"+std::to_string(key))));
       assert(mod::parseConfig(withKeys(relayed,"\"story_panel\":true,\"story_panel_key\":79")).storyPanelKey==79);   // O is free without the player list
       assert(refused(withKeys(relayed,"\"story_panel\":true,\"group_roster\":true,\"story_panel_key\":79")));    // and the player list's with it
+      // The group's menu: on, with the panel's key; a key of its own is one nothing else uses.
+      {const auto on=mod::parseConfig(relayed);assert(on.groupMenu&&on.groupMenuNews&&on.groupMenuKey==0);
+       const auto own=mod::parseConfig(withKeys(relayed,"\"group_menu_key\":120,\"group_menu_news\":false"));assert(own.groupMenuKey==120&&!own.groupMenuNews);assert(!mod::parseConfig(withKeys(relayed,"\"group_menu\":false")).groupMenu);
+       for(int key:{255,112,27,66,116})assert(refused(withKeys(relayed,"\"group_menu_key\":"+std::to_string(key))));   // F1, Escape, B, F5
+       assert(refused(withKeys(relayed,"\"group_menu\":false,\"group_menu_key\":120")));assert(refused(withKeys(relayed,"\"group_menu\":1")));}
       // The two cards: on with the display, switched off one by one, never without the display.
       {auto on=mod::parseConfig(withKeys(relayed,"\"story_panel\":true"));assert(on.storyCardTerminal&&on.storyCardCutscene);
        auto off=mod::parseConfig(withKeys(relayed,"\"story_panel\":true,\"story_card_terminal\":false,\"story_card_cutscene\":false"));assert(!off.storyCardTerminal&&!off.storyCardCutscene);

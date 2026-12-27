@@ -197,6 +197,7 @@ struct Config {
     bool groupRoster=false;      // group_roster: hold O for the player list, [ and ] watch a player (roster.h)
     bool storyPanel=false;       // story_panel: the order strip and the group panel (held key) drawn with the game's HUD text (storypanel.h)
     unsigned storyPanelKey=0x73; // story_panel_key: the held key of the group panel (F4 by default)
+    bool groupMenu=true,groupMenuNews=true;unsigned groupMenuKey=0;   // group_menu, group_menu_news, group_menu_key: the group's menu (groupmenu.h), the card after a start, its key (0: a short press of story_panel_key)
     bool keepOwnLook=true;       // keep_own_look: the player's own look is remembered and put back after a start from another player's save (ownlook.h); on in every mode
     uint32_t lookPlayer=0;       // look_player: the Steam account the launcher says is playing (the look file's name); 0: not known
     bool lookFromOther=false;    // look_from_other: this start loads another player's save (the host's, as taken)

@@ -473,7 +473,7 @@ void menu(const Pen& p,const Scene& s){
     {static std::string said;static bool good=false;const float on=p.ease("menusay",given.open&&!given.say.empty()?1.f:0.f,13,0)*in;if(!given.say.empty()){said=given.say;good=given.good;}
      if(on>.01f){const float wrap=std::min(720.f,l.window.w/k-160);const auto z=p.measure(p.f.text,18,said,wrap);const float W=z.x+76*k,H=z.y+24*k,x=(p.w-W)/2,y=l.window.y+l.window.h-H-70*k+(1-on)*12*k;
         p.box(x,y,W,H,fade(rgb(0x16202A),on),18*k);p.glass(x,y,W,H,18*k,on);p.icon(good?0xE73E:icons::Warn,x+30*k,y+H/2,17,fade(good?Good:rgb(0xF2CE84),on));p.text(p.f.text,18,x+52*k,y+11*k,fade(Text,on),said,0,wrap);}}
-    if(s.cursor)mouse(p,s.cx,s.cy,in);}
+    if(s.cursor){const auto at=cursorNow();mouse(p,at.first>=0?at.first:s.cx,at.first>=0?at.second:s.cy,in);}}
 // What happened while he was away: once after a start, on the right, clear of the game's own lists.
 void tidings(const Pen& p,const Tidings& t){
     static Tidings last;const float in=p.ease("tidings",t.on?1.f:0.f,9,0);if(t.on)last=t;if(in<.01f||last.title.empty())return;

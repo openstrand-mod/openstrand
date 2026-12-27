@@ -186,7 +186,7 @@ void Runtime::tickStoryPanel(uint64_t now){
     f.loading=!f.inWorld;
     f.paused=pauseOnlyNow;f.photoMode=photoModeNow&&!pauseOnlyNow;
     f.dead=vitalsSeen.dead||vitalsSeen.caught;
-    f.held=config.storyPanel&&f.inWorld&&modKey(config.storyPanelKey);
+    f.held=config.storyPanel&&f.inWorld&&groupPanelHeld();
 #ifndef MOD_FAKE_NETWORK
     if(config.storyPanel&&f.inWorld&&!f.cutscene&&sampler)f.tracker=mod::uinative::trackerShown(*sampler,sampler->base,storyTracker);
 #endif

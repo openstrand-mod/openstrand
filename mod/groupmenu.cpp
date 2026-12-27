@@ -82,7 +82,28 @@ std::optional<Journal> journalOf(const std::string& body,int64_t seconds){
         for(auto& i:e.get("items").items()){Item x;x.n=i.get("n").integer(0);x.hash=uint32_t(i.get("hash").integer(0));x.amount=i.get("amount").real();x.where=i.get("where").string();x.carrier=i.get("carrier").string();x.slot=int(i.get("slot").integer(0));if(x.n>0)b.items.push_back(std::move(x));}
         if(!b.items.empty())j.waiting.push_back(std::move(b));}
     for(auto& i:d.get("fetched").items())j.fetched.insert(i.string());
+    for(auto& e:d.get("elsewhere").items()){Far f;f.id=e.get("id").string();f.hash=uint32_t(e.get("hash").integer(0));if(f.id.empty()||!f.hash)continue;
+        f.where=e.get("where").string();f.who=e.get("who").string();f.amount=e.get("amount").real();f.order=e.get("order").integer(0);f.unit=int(e.get("unit").integer(-1));f.area=e.get("area").integer(0);
+        if(e.has("x")){f.placed=true;f.at={e.get("x").real(),e.get("y").real(),e.get("z").real()};}
+        j.elsewhere.push_back(std::move(f));}
     return j;}
+std::vector<Thing> thingsOf(std::vector<Thing> out,const std::vector<Far>& far,const std::set<int64_t>& underWay,int64_t area,const std::array<double,3>& me){
+    std::set<std::string> with;for(auto& t:out)if(!t.id.empty())with.insert(t.id);
+    for(auto& f:far){
+        if(with.count(f.id))continue;                                                     // he has it by now; the server's list is a little older
+#ifndef MUTANT_GROUPMENU_ANY_ORDER
+        if(f.unit>=0&&!underWay.count(f.order))continue;                                  // an order that is not his now
+#endif
+        Thing t;t.id=f.id;t.hash=f.hash;t.amount=f.amount;t.order=f.order;t.who=f.who;const bool mule=f.where=="mule"||f.where=="post";
+        t.is=mule?Thing::Is::Mule:!f.who.empty()?Thing::Is::Other:Thing::Is::Ground;
+        // The way is only shown where he is: another part of the map has places of its own.
+        if(f.placed&&(!f.area||!area||f.area==area)){t.at=overlay::Vec3{f.at[0],f.at[2],f.at[1]};t.metres=std::hypot(f.at[0]-me[0],f.at[2]-me[2]);}
+        out.push_back(std::move(t));}
+    std::stable_sort(out.begin(),out.end(),[](const Thing& a,const Thing& b){const auto far=[](const Thing& t){return std::pair<int,double>(int(t.is),t.metres<0?1e18:t.metres);};return far(a)<far(b);});   // the near ones first
+    return out;}
+std::string codeOf(const std::string& body){
+    const auto t=parsed(body).get("message").string();const auto at=t.rfind(" (");
+    return at==std::string::npos||t.back()!=')'?std::string():t.substr(at+2,t.size()-at-3);}
 std::vector<std::string> bodies(const Act& a){
     std::vector<std::string> out;auto v=Value::object();using Is=Act::Is;
     if(a.is==Is::Fetch)for(auto& [batch,items]:a.batches){v=Value::object();v.set("op","restore");v.set("batch",batch);if(!items.empty()){auto l=Value::array();for(auto n:items)l.push(n);v.set("items",l);}out.push_back(v.dump());}
@@ -117,6 +138,7 @@ std::vector<const Line*> Menu::recent() const {
 #endif
                 out.push_back(&l);
     return out;}
+std::set<int64_t> Menu::orders() const {std::set<int64_t> s;for(auto& l:journal_.lines){if(l.order)s.insert(l.order);s.insert(l.orders.begin(),l.orders.end());}return s;}
 size_t Menu::news() const {size_t n=0;for(auto* l:recent())n+=l->id>told_;return n;}
 size_t Menu::waits() const {size_t n=0;for(auto& b:journal_.waiting)n+=b.items.size();return n;}
 std::vector<Menu::Page> Menu::pages() const {std::vector<Page> v{Page::Away,Page::Cargo,Page::History};if(!settings_.empty())v.push_back(Page::Settings);return v;}

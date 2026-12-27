@@ -60,7 +60,7 @@ bool Runtime::rivalPaint(mod::overlay::Scene& scene){
 }
 void Runtime::tickCards(uint64_t now){
     if(flyEditing){cardsKey="editor";arenaCamera=0;return;}                       // the editor has the picture (flyDraw)
-    if(now<cardsAt+100)return;
+    if(now<cardsAt+100&&!groupMenuFresh())return;   // what he does in the menu is seen at once
     cardsAt=now;if(!cardsDrew&&config.overlay&&mod::overlay::drawing())cardsDrew=true;rivalTick(now);if(jobGlue)jobGlue->drawn(config.overlay&&mod::overlay::drawing());
     if(!config.jobFinder&&crowd&&!config.onlineServer.empty())tickWelcome(now,inWorldNow()&&!pauseOnlyNow);   // on a server open to everyone the finder does it
     auto scene=std::make_shared<mod::overlay::Scene>();std::string key;
@@ -142,7 +142,7 @@ void Runtime::tickCards(uint64_t now){
     if(quickDrawn&&quickWheel&&quickWheel->open()&&world){   // what he can say, while he holds the key
         scene->play=true;scene->catalogue={};auto& q=scene->wheel;q.on=true;q.key=keyName(mod::quickchat::Key);q.chosen=int(quickWheel->selected())-1;for(auto l:quicklines::Lines)q.words.push_back(l);key+="+wheel|"+std::to_string(q.chosen);}
     if(!tourAt&&config.overlay&&world&&!inEvent&&!pauseOnlyNow&&songTold&&now<songTold+6500){scene->song=songNow;scene->play=true;key+=(key.empty()?"song|":"+song|")+songNow.title;}
-    talkPaint(*scene,key);filmPaint(*scene,key);returnsPaint(*scene,key);partyPaint(*scene,key);
+    talkPaint(*scene,key);filmPaint(*scene,key);returnsPaint(*scene,key);partyPaint(*scene,key);groupMenuPaint(*scene,key,now);
     scene->play|=scene->score.on;
     if(key==cardsKey)return;
     const bool had=!cardsKey.empty();cardsKey=key;
