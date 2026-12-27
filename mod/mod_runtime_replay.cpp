@@ -424,6 +424,7 @@ namespace mod_runtime {
         // The case ledger keeps the units of these orders (caseledger.h; docs/design/case-ledger.md, "Story units in the ledger"). It is
         // given what this look read: the orders under way, their delivered rows, where they are handed in.
         if(!v.loading){ordersInWork.clear();for(auto& o:v.orders)if(o.state==mod::orders::Progress&&o.result!=mod::orders::Completed)ordersInWork.insert(o.id);}
+        if(!v.loading){orderGoals.clear();for(auto& [m,at]:v.goals)if(ordersInWork.count(m)&&!v.multipleGoals.count(m))orderGoals[m]=at;}
         caseMissions.clear();
         if(config.caseLedger){
             // An order that leaves the orders under way completed: its last hand-in ends it before the row is read delivered.

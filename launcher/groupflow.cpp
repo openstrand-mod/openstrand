@@ -252,6 +252,30 @@ json::Value news(const Round& r,const std::string& playthrough,bool away){
     const auto& d=r.decision;const char* kind=r.sent==Sent::Split||(d.next==Next::Waiting)?"split":d.next==Next::CatchUp?"ahead":d.next==Next::Moved?"moved":r.sent==Sent::Current?"sent":away&&r.look==Look::Ok?"back":"";
     if(away&&r.look==Look::Ok)v.set("back",true);
     v.set("kind",kind);v.set("name",d.name);v.set("orders",numbers(d.gained));v.set("generation",r.state.save?r.state.save->generation:int64_t(0));v.set("epoch",r.state.epoch);return v;}
+Turn turn(const Round& r,const std::string& playthrough,const std::string& gear){
+    Turn t;t.of=playthrough;if(r.look!=Look::Ok||!r.state.save)return t;
+    const auto& d=r.decision;const bool split=r.sent==Sent::Split||d.next==Next::Waiting;
+    t.kind=split?"split":d.next==Next::CatchUp?"ahead":d.next==Next::Moved?"moved":d.next==Next::Own?"own":"";if(t.kind.empty())return t;
+    t.name=r.state.save->name;t.title=r.state.save->title;t.gear=gear;t.epoch=r.state.epoch;t.generation=r.state.save->generation;t.gained=d.gained;t.lost=d.lost;t.sure=d.sure;return t;}
+std::optional<Turn::Back> back(const playthroughs::Store& store,const std::string& id,const saves::Account& account,const std::function<fs::path(const std::string&)>& folder,const Book& book,const Mine& now){
+    const auto p=store.get(id);if(!p||p->hostFingerprint.empty())return {};
+    for(auto& e:store.history(id)){
+        if(!(e.account==account)||e.reason!="before-host-save")continue;   // the one Store::undo puts back
+        Turn::Back b;b.of=p->hostFingerprint;b.at=e.time;const auto by=store.field(id,TakenByField);
+#ifndef MUTANT_GROUPFLOW_TAKEN_BY
+        if(by.rfind(b.of+" ",0)==0)
+#endif
+            b.by=by.substr(std::min(by.size(),b.of.size()+1));
+        const auto at=folder(e.name);const auto was=mine(at,book);if(const auto c=saves::newest(at))b.title=c->title;if(was.known&&now.known)b.again=without(now.done,was.done);
+        return b;}
+    return {};}
+std::optional<Wish> readWish(const fs::path& mod){
+    const auto text=slurp(mod/gs::WishFile,gs::TurnBytes);if(text.empty())return {};
+    try{return gs::wish(json::parseFile(text,gs::TurnBytes));}catch(const std::exception& e){logSwallow("what was wished for in the game",e);return {};}}
+std::optional<bool> answered(const std::optional<Wish>& w,const std::string& playthrough,const Round& r){
+    if(!w||!r.state.save||!gs::about(*w,playthrough,r.state.epoch,r.state.save->generation))return {};
+    const auto n=r.decision.next;if(n!=Next::CatchUp&&n!=Next::Moved&&n!=Next::Own)return {};
+    return w->say=="yes";}
 std::optional<playthroughs::Playthrough> awayStory(const playthroughs::Store& store,const std::string& hash){
     std::optional<playthroughs::Playthrough> out;if(hash.empty())return out;
     for(auto& p:store.list()){

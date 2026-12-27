@@ -1320,7 +1320,7 @@ bool settleOnline(std::string& said){
 std::string groupAnswer;   // --group-catch-up yes|no: the answer of a start without a window
 std::string awayAnswer;    // --group-away yes|no: play on alone when the server does not answer
 constexpr const char* AwayLater=" The orders you finish go to the group when its server is back.";
-struct GroupStory {bool on=false,exiting=false,back=false;std::optional<ci_invite> away;gf::Session session;std::string refused,news,line;int64_t asked=0;DWORD next=0;int rounds=0;} groupStory;
+struct GroupStory {bool on=false,exiting=false,back=false;std::optional<ci_invite> away;gf::Session session;std::string refused,news,line,gear;std::optional<gf::Turn::Back> own;std::string turn;int64_t asked=0;DWORD next=0;int rounds=0;} groupStory;
 update::Job groupJob;gf::Round groupGot;std::string groupGotRefused;
 bool keepsGroupStory(const strand::Policy& rules){return rules.value("story_save")=="on"&&!rules.value("group_story").empty()&&rules.value("group_story")!="off";}   // an older server has no such rule
 int64_t groupNumber(const std::string& id,const char* key){try{return std::stoll(store->field(id,key));}catch(const std::exception&){return 0;}}
@@ -1369,7 +1369,7 @@ void settleAtStart(strand::Target t,const strand::Policy& rules){
 }
 // At a start, before the game: whether the group is further on than the playthrough `id` and the player wants to go on from there. A story that
 // is further on than the group's goes up here too, for a launcher that was closed while the game ran. It never stands in the way of the start.
-struct GroupPick {bool take=false;gf::State state;bool compared=false;};
+struct GroupPick {bool take=false;gf::State state;bool compared=false,undone=false;};   // undone: his own save is back, as he wished for in the game
 // ---- The player's own gear and lockers over such a start (ownthings.h) ----
 own::Places ownPlaces(const std::string& id,const std::string& server){return {finishMod(),store->setFolder(id)/gameAccount().folder(),options.data/"playthroughs"/id,id,server};}
 // Read before another save takes the place of the one in `id`. Only a server of this version gives a player their things back.
@@ -1394,14 +1394,36 @@ bool undoFirst=false;   // --group-undo: a start without a window takes the last
 void ownHandOver(const Session& s){
     if(!store||!store->ok()||!gameAccount().known())return;
     try{own::handOver(ownPlaces(store->active(),s.group==Group::None?std::string():finishContext.server));}catch(const std::exception& e){diagnostic.Line(std::string("own things: the game was not told: ")+e.what());}}
+constexpr const char* BackOnOwn=" You are back on your own save. The other one is kept in its history.";
+void dropWish(){std::error_code ec;fs::remove(finishMod()/world::groupstory::WishFile,ec);}
+// "Go back to my own save", chosen in the game's menu: before the group is looked at, so that nobody is asked the same again at once.
+bool wishedUndo(const std::optional<gf::Wish>& w,const std::string& id){
+    const auto p=store->get(id);if(!w||w->say!="undo"||w->of!=id||!p||p->hostFingerprint.empty()||w->back!=p->hostFingerprint)return false;
+    const bool done=undoTake(id);dropWish();if(done)afterSavesChanged();
+    diagnostic.Line(std::string("group story at the start: ")+(done?"back on the own save, as wished for in the game":"the own save could not be put back"));return done;}
+std::optional<gf::Turn::Back> undoable(const std::string& id){
+    try{const auto me=gameAccount();if(!me.known())return {};const auto book=gf::readBook(finishMod());
+        return gf::back(*store,id,me,[&](const std::string& entry){return options.data/"playthroughs"/id/"history"/entry/me.folder();},book,gf::mine(store->setFolder(id)/me.folder(),book));}
+    catch(const std::exception& e){launcher::logSwallow("group story: what can be taken back",e);return {};}}
+// What the game's menu shows of the next start.
+void tellTurn(gf::Turn t){
+    t.back=groupStory.own;const auto text=world::groupstory::document(t).dump();if(text==groupStory.turn)return;
+    try{atomicWrite(finishMod()/world::groupstory::TurnFile,text);groupStory.turn=text;}catch(const std::exception& e){launcher::logSwallow("group story: telling the game about the next start",e);}}
 GroupPick groupAtStart(strand::Target t,const strand::Policy& rules,const std::string& id){
     GroupPick out;if(!keepsGroupStory(rules)||!gameAccount().known())return out;
     try{
         std::string why;if(!gf::introduce(t,rules,int64_t(std::time(nullptr)),why)){diagnostic.Line("group story at the start: "+why);return out;}
+        const auto wish=gf::readWish(finishMod());const bool undone=out.undone=wishedUndo(wish,id);
         auto c=groupSession(id);std::string refused;auto r=gf::round(t,strand::transport(t),c,finishMod(),store->setFolder(id)/gameAccount().folder(),refused);
         diagnostic.Line("group story at the start: "+gf::line(r));
         keepPublish(id,r);if(r.look!=gf::Look::Ok)return out;
+        if(wish&&wish->of==id)dropWish();                 // done now, or about another save of the group than the one there is: he is asked
         out.state=r.state;out.compared=r.decision.next!=gf::Next::Unknown;if(r.adopt)keepGroupNumber(id,gf::EpochField,r.state.epoch);
+        // What he said to it in the game's menu, or that he has just gone back to his own save: that was the answer.
+        auto said=undone?std::optional<bool>(false):gf::answered(wish,id,r);
+        if(said){groupStory.asked=r.state.save->generation;out.take=*said;diagnostic.Line(std::string("group story at the start: decided in the game, ")+(out.take?"go along":"stay on the own save"));
+            if(!out.take&&r.decision.next==gf::Next::Moved)keepGroupNumber(id,gf::DeclinedField,r.state.save->generation);
+            return out;}
         if((r.decision.next!=gf::Next::CatchUp&&r.decision.next!=gf::Next::Moved)||!groupChoices.storyCatchUp)return out;
         groupStory.asked=r.state.save->generation;out.take=askGroup(gf::question(r.decision,r.state,store->progress(id),own::words(ownBefore(id,rules),groupChoices.takeGear)));
         if(!out.take&&r.decision.next==gf::Next::Moved)keepGroupNumber(id,gf::DeclinedField,r.state.save->generation);
@@ -1411,12 +1433,15 @@ GroupPick groupAtStart(strand::Target t,const strand::Policy& rules,const std::s
 // The save is in its place, signed for this account: its orders are known, and this story is the group's again.
 void groupTaken(const std::string& id,const gf::State& state){
     try{gf::noteTaken(finishMod(),store->setFolder(id)/gameAccount().folder(),id,*state.save);}catch(const std::exception& e){launcher::logSwallow("group story: noting the save taken",e);}
+    try{if(const auto p=store->get(id))store->setField(id,gf::TakenByField,p->hostFingerprint+" "+state.save->name);}catch(const std::exception& e){launcher::logSwallow("group story: keeping whose save it was",e);}
     keepGroupNumber(id,gf::BeforeField,groupNumber(id,gf::EpochField));keepGroupNumber(id,gf::EpochField,state.epoch);diagnostic.Line("group story: taken, "+std::to_string(state.save->done.size())+" main orders finished");
 }
 // The host's own start: his server just answered. A friend may have finished orders on it while the host was away.
 void catchUpHost(Session& s,const strand::Policy& rules){
     if(hostSet.story!=pf::Story::Shared||s.gameService||!store||!store->ok()||!store->error().empty()||store->busy()||rules.server.empty())return;
-    const auto id=store->active();const auto t=targetOf(s);if(owner::available(s,keys))settleAtStart(t,rules);auto pick=groupAtStart(t,rules,id);if(!pick.take)return;
+    const auto id=store->active();const auto t=targetOf(s);if(owner::available(s,keys))settleAtStart(t,rules);auto pick=groupAtStart(t,rules,id);
+    if(pick.undone){styleNote+=BackOnOwn;s.lookFromOther=loadsHostSave(gameAccount());s.hostGeneration=hostGenerationOf(gameAccount());}
+    if(!pick.take)return;
     std::string bytes,why;const auto& save=*pick.state.save;
     try{
         if(!downloadStory(t,gf::plain(save),bytes,why,&save)){styleNote+=" The group's save was not taken: "+why+" You go on from your own save.";return;}
@@ -1448,7 +1473,7 @@ bool joinStory(const Session& s,const strand::Policy& rules,std::string& said){
     bool hasOwn=mine&&store->hasProgress(mine->id);
     GroupPick group;
     if(const auto way=pf::effectiveStart(rule,mine?mine->start:pt::Start::HostFirst);keepsGroupStory(rules)&&(way==pt::Start::HostFirst||way==pt::Start::Ask)){
-        if(hasOwn)group=groupAtStart(t,rules,mine->id);
+        if(hasOwn){group=groupAtStart(t,rules,mine->id);if(group.undone){mine=store->get(mine->id);said+=BackOnOwn+1;}}
         else{std::string why;group.take=gf::describe(t,send,group.state,why)==gf::Look::Ok&&gf::firstFrom(group.state);}   // a first start: from whoever is further on, the host or a friend
     }
     auto offer=ff::Offer::None;
@@ -1504,7 +1529,7 @@ void prepareFinishContext(Session& s,const strand::Policy& rules,bool publisher)
     const auto mod=finishMod();std::error_code ec;
     // The capture the mod made and the launcher did not send yet, and what the mod already told the player, stay across launches.
     for(auto name:{"story-finish-offer.json","story-finish-reset.json"})fs::remove(mod/name,ec);
-    {const auto asked=groupStory.asked;groupStory=GroupStory{};groupStory.asked=asked;for(auto name:{gf::SessionFile,gf::NewsFile})fs::remove(mod/name,ec);}
+    {const auto asked=groupStory.asked;groupStory=GroupStory{};groupStory.asked=asked;for(auto name:{gf::SessionFile,gf::NewsFile,world::groupstory::TurnFile})fs::remove(mod/name,ec);}
     if(!p||rules.server.empty()){fs::remove(mod/"story-finish-session.json",ec);return;}
     finishContext={world::identity::newNonce(),p->id,rules.server,false,false};finishContext.name=world::storysave::title(s.name);
     if(publisher){
@@ -1530,8 +1555,9 @@ void prepareFinishContext(Session& s,const strand::Policy& rules,bool publisher)
     }
     writeFinishSession();
     if(s.sharedStory&&!s.gameService&&keepsGroupStory(rules)){   // the mod asks for a save after an order when this story is offered; the rounds send it (groupTick)
-        groupStory.on=true;groupStory.session=groupSession(p->id);
+        groupStory.on=true;groupStory.session=groupSession(p->id);groupStory.own=undoable(p->id);groupStory.gear=rules.value("cargo")=="on"?groupChoices.takeGear:std::string();
         try{fs::create_directories(mod);atomicWrite(mod/gf::SessionFile,gf::sessionDocument(groupStory.session.offer).dump());}catch(const std::exception& e){launcher::logSwallow("group story: telling the game",e);}
+        gf::Turn t;t.of=p->id;tellTurn(std::move(t));
     }
 }
 // While the game runs and after it: this player's story goes to the group when it is further on, and the game says when a friend's is.
@@ -1543,6 +1569,7 @@ void groupTick(){
         if(r.look==gf::Look::Ok){
             if(r.adopt&&groupStory.session.epoch!=r.state.epoch){groupStory.session.epoch=r.state.epoch;keepGroupNumber(id,gf::EpochField,r.state.epoch);}
             if(r.sent)diagnostic.Line("group story: "+gf::line(r));
+            if(!away)tellTurn(gf::turn(r,id,groupStory.gear));   // (playing alone, the next start is about the server first)
             // What the player was asked at this start is not said again.
             const bool back=away&&!groupStory.back;const auto told=gf::news(r,id,back);
             if(back){groupStory.back=true;if(const auto at=playStatus.find(AwayLater);at!=std::string::npos)playStatus.erase(at,std::strlen(AwayLater));}
@@ -1865,7 +1892,7 @@ bool playAway(const ci_invite& invite,std::string& said){
     requireStart();ownStoryForStart();if(store->active()!=mine->id)store->activate(mine->id);
     store->refresh(mine->id);afterSavesChanged();
     ++finishEpoch;finishContext={};finishNote.clear();groupStory=GroupStory{};const auto mod=finishMod();std::error_code ec;
-    for(auto name:{gf::SessionFile,gf::NewsFile,"story-finish-session.json","story-finish-offer.json"})fs::remove(mod/name,ec);
+    for(auto name:{gf::SessionFile,gf::NewsFile,world::groupstory::TurnFile,"story-finish-session.json","story-finish-offer.json"})fs::remove(mod/name,ec);
     Session s=chosenSession();s.secret=random32();options.game=gameFolder;
     launchGame(options,s,[&](Session& prepared){prepared.lookFromOther=loadsHostSave(gameAccount());
         if(offers)try{fs::create_directories(mod);atomicWrite(mod/gf::SessionFile,gf::sessionDocument(true).dump());}catch(const std::exception& e){launcher::logSwallow("group story: telling the game",e);}});

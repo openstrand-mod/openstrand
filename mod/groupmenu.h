@@ -3,6 +3,7 @@
 // can be taken back, and the switches. Plain data in (the server's journal, the things the game and the ledger know, names), rows and previews out; what he
 // chooses comes back as an Act the caller carries out. Nothing moves before its preview was shown. Pure: no game, no server, no clock but the caller's.
 #include "overlay.h"
+#include "../world/groupstory_format.h"
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -55,18 +56,22 @@ struct Story {
     std::vector<Order> orders;std::vector<Ask> asks;
 };
 std::optional<Story> storyOf(const std::string& document);                               // nothing when it is no such document
+// ---- The next start: another save is only put in place by the launcher, between two starts. It writes down what it would ask him, he says here what he wants (world/groupstory_format.h)
+using Turn=world::groupstory::Turn;using Wish=world::groupstory::Wish;
+std::optional<Wish> standing(const Turn&,std::optional<Wish>);                           // the wish while it is still about this very start; nothing: it is over, and he is asked again
 struct Setting { std::string key,name,text;bool on=false,later=false; };                 // later: from the next start on
 struct Names { std::function<std::string(uint32_t hash,double amount)> item;std::function<std::string(int64_t mission)> order;std::function<double(uint32_t hash,double amount)> weight; };   // in the player's language, "" (below 0) not known
 // ---- What he does
 enum class Key : uint8_t { Up,Down,Left,Right,Enter,Back,PageUp,PageDown,More };          // Left, Right, PageUp, PageDown: the page before and after; More: the second thing that can be done
 struct Act {
-    enum class Is : uint8_t { None,Fetch,Aside,Undo,Seen,Way,NoWay,Set,Answer } is=Is::None;
+    enum class Is : uint8_t { None,Fetch,Aside,Undo,Seen,Way,NoWay,Set,Answer,Wish } is=Is::None;
     std::vector<std::pair<std::string,std::vector<int64_t>>> batches;                      // Fetch: which things of which batch
     std::vector<std::string> ids;uint64_t line=0;                                          // Aside; Undo, Seen
     std::string name,key;std::optional<overlay::Vec3> at;bool on=false;                    // Way; Set
     int64_t mission=0,party=0,nonce=0;                                                    // Answer: to which question; key: "yes", "no", "back" (his own question)
+    std::optional<groupmenu::Wish> wish={};                                                // Wish: what the next start is to do, nothing: he takes back what he said
     explicit operator bool() const {return is!=Is::None;}
-    bool operator==(const Act& o) const {return is==o.is&&batches==o.batches&&ids==o.ids&&line==o.line&&key==o.key&&on==o.on&&mission==o.mission&&party==o.party&&nonce==o.nonce;}
+    bool operator==(const Act& o) const {return is==o.is&&batches==o.batches&&ids==o.ids&&line==o.line&&key==o.key&&on==o.on&&mission==o.mission&&party==o.party&&nonce==o.nonce&&wish.has_value()==o.wish.has_value()&&(!wish||(wish->of==o.wish->of&&wish->say==o.wish->say&&wish->back==o.wish->back&&wish->epoch==o.wish->epoch&&wish->generation==o.wish->generation));}
 };
 std::string codeOf(const std::string& body);                                              // why the server refused, the word at the end of its message: "found"
 std::vector<std::string> bodies(const Act&);                                               // the requests of it: Fetch and Aside to the ledger, Undo and Seen to the journal
@@ -78,6 +83,7 @@ public:
     void read(Journal,uint64_t now);
     void things(std::vector<Thing> v){things_=std::move(v);}
     void story(groupmenu::Story v,uint64_t now){story_=std::move(v);hasStory_=true;check(now);}
+    void next(Turn t,std::optional<groupmenu::Wish> w,int64_t clock,uint64_t now){turn_=std::move(t);wish_=std::move(w);clock_=clock-int64_t(now/1000);check(now);}   // clock: the seconds of the wall clock, as in Turn::Back::at
     void settings(std::vector<Setting> v){settings_=std::move(v);}
     void room(float points){room_=points;}                                                // how high the list is (overlay::MenuLayout::room)
     void hands(bool pad){pad_=pad;}
@@ -103,7 +109,7 @@ private:
     struct Entry { std::string id;overlay::Menu::Row row;overlay::Menu::Detail detail;std::vector<Offer> offers; };
     std::vector<Page> pages() const;
     std::vector<Entry> entries(uint64_t now) const;
-    std::vector<Entry> away(uint64_t now) const;std::vector<Entry> cargo(uint64_t now) const;std::vector<Entry> tale() const;std::vector<Entry> history(uint64_t now) const;std::vector<Entry> switches() const;
+    std::vector<Entry> away(uint64_t now) const;std::vector<Entry> cargo(uint64_t now) const;std::vector<Entry> tale() const;std::optional<Entry> ahead() const;std::optional<Entry> before(uint64_t now) const;std::vector<Entry> history(uint64_t now) const;std::vector<Entry> switches() const;
     Entry entry(const Line&,uint64_t now) const;
     Offer undo(const Line&) const;Offer fetch(const std::vector<std::pair<const Batch*,const Item*>>&,bool all) const;
     std::vector<const Line*> recent() const;                                              // what others did, and what became of his own things, since he was here last
@@ -111,7 +117,7 @@ private:
     size_t chosen(const std::vector<Entry>&) const;
     void choose(const std::vector<Entry>&,size_t);void turn(Page);void check(uint64_t now);void say(std::string t,uint64_t now,bool good=false){say_=std::move(t);good_=good;sayUntil_=now+SayMs;}
     Act offer(const Entry&,size_t,uint64_t now);
-    std::string key_;bool card_;Names names_;Journal journal_;std::vector<Thing> things_;groupmenu::Story story_;bool hasStory_=false;std::vector<Setting> settings_;
+    std::string key_;bool card_;Names names_;Journal journal_;std::vector<Thing> things_;groupmenu::Story story_;bool hasStory_=false;Turn turn_;std::optional<groupmenu::Wish> wish_;int64_t clock_=0;std::vector<Setting> settings_;
     bool cardDone_=false,known_=false,shown_=false,pad_=false,good_=false;std::optional<uint64_t> since_;uint64_t looked_=0,told_=0,cardAt_=0,sayUntil_=0;float room_=670;
     Page page_=Page::Away;std::map<Page,std::pair<std::string,size_t>> at_;std::map<Page,size_t> first_;std::string say_,way_;   // at_: the row he chose on a page, by its name and by its place
     struct Ask { Act act;overlay::Menu::Detail detail;std::string yes; };std::optional<Ask> ask_;

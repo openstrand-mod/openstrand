@@ -164,10 +164,12 @@ int main(int n,char** a){
          o={};o.mission=39;o.number=39;o.name="Order";o.here=true;o.total=1;o.mine=1;o.who={{"",true,false}};o.why="not_shared:single_case";o.metres=410;o.at=overlay::Vec3{1,2,3};st.orders.push_back(o);
          o={};o.mission=40;o.number=40;o.total=3;o.who={{"Porter 7",false,false}};o.with={{"Porter 7",3}};st.orders.push_back(o);
          if(what=="menustory"||what=="menustoryask")st.asks.push_back({38,2,7,3,1,3,74,"Bea","can_answer"});m.story(st,now);}
+        {groupmenu::Turn t;t.of="p";t.epoch=1;t.generation=2;if(what.rfind("menunext",0)==0){t.kind="ahead";t.name="Bea";t.title="Order No. 27";t.gear="own";t.gained={170,180,185,210,220};t.lost={270};t.sure=false;}
+         if(what=="menuback"||what=="menubackask")t.back=groupmenu::Turn::Back{"f","Bea","Order No. 20",1000000-90000,{170,180}};m.next(t,what=="menunextyes"?std::optional<groupmenu::Wish>({"p","yes",{},1,2}):std::nullopt,1000000,now);}
         m.room(overlay::MenuLayout::of(1920,1080).room());
         if(what=="tidings"){m.calm(now);card.tidings=m.tidings(now+1);}
-        else{m.open();m.step();const int turns=what=="menuaway"?0:what=="menuhistory"?3:what=="menuset"?4:what.rfind("menustory",0)==0?0:what=="menuorder"?2:1;for(int i=0;i<turns;++i)m.key(K::Right,now);
-            if(what=="menustoryask")m.key(K::Enter,now);
+        else{m.open();m.step();const int turns=what=="menuaway"?0:what=="menuhistory"?3:what=="menuset"?4:what.rfind("menustory",0)==0?0:what=="menuorder"||what.rfind("menunext",0)==0?2:what.rfind("menuback",0)==0?3:1;for(int i=0;i<turns;++i)m.key(K::Right,now);
+            if(what=="menustoryask"||what=="menunextask"||what=="menubackask")m.key(K::Enter,now);
             if(what=="menuask")m.key(K::More,now);if(what=="menuhistory")for(int i=0;i<6;++i)m.key(K::Down,now);if(what=="menuset")m.key(K::Down,now);
             if(what=="menumine"){for(int i=0;i<3;++i)m.key(K::Down,now);groupmenu::Act a;a.is=groupmenu::Act::Is::Fetch;m.answered(a,200,"",3,now);}
             card.menu=m.picture(now+1);}}

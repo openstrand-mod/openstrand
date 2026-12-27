@@ -129,12 +129,34 @@ void tale(){
     m.key(K::Down,Now);p=m.picture(Now);CHECK(p.rows[2].head=="What the others are on"&&p.rows[2].text=="An order"&&p.rows[2].sub=="With Bea"&&p.detail.text=="You have not taken this order."&&p.detail.acts.empty());
     m.key(K::Up,Now);m.key(K::More,Now);CHECK(m.picture(Now).page==1);
     auto none=made(body("a","[]","[]",31));none.story({},Now);none.open();none.key(K::Right,Now);CHECK(none.picture(Now).page==2&&none.picture(Now).nothing=="No order is under way.");}
+// The next start: what the launcher would ask, answered here, and the way back to his own save.
+void next(){
+    using world::groupstory::Orders;const auto start=[]{Turn t;t.of="p-1";t.kind="ahead";t.name="Bea";t.title="Order No. 24";t.gear="own";t.epoch=3;t.generation=9;t.gained=Orders{170,180};t.sure=true;t.back=Turn::Back{"feed","anna B","Order No. 20",S-7200,Orders{170}};return t;};
+    const Wish yes{"p-1","yes",{},3,9},undo{"p-1","undo","feed",0,0};
+    // A wish stands only for the very save it was about.
+    {auto t=start();CHECK(standing(t,yes)&&standing(t,undo)&&!standing(t,std::nullopt));t.generation=10;CHECK(!standing(t,yes)&&standing(t,undo));t.kind.clear();CHECK(standing(t,yes));t.back->of="f00d";CHECK(!standing(t,undo));t.back.reset();CHECK(!standing(t,undo));t=start();t.of="p-2";CHECK(!standing(t,yes)&&!standing(t,undo));}
+    auto m=made(body("a","[]","[]",31));m.story({},Now);m.next(start(),{},S,Now);CHECK(m.orders().count(180));
+    m.open();m.key(K::Right,Now);auto p=m.picture(Now);CHECK(p.page==2&&p.pages[2].news&&p.pages[2].count==1&&p.rows.size()==1&&p.rows[0].text=="Bea is further on in the story"&&p.rows[0].sub=="Not decided yet"&&p.detail.points.size()==2&&p.detail.acts.size()==2);if(p.rows.size()!=1)return;
+    CHECK(!m.key(K::Enter,Now));p=m.picture(Now);CHECK(p.detail.ask&&p.detail.points==(std::vector<std::string>{"You go on from the save of Bea.","Finished then: Order No. 170","Finished then: Order No. 180","Likes, porter grade and finished side orders are theirs from then on.","Your own gear and your lockers stay yours.","Your own save is kept. You can go back to it from the page History."}));
+    // The group gets further while he reads: it is another question then.
+    {auto on=start();on.generation=10;m.next(on,{},S,Now);CHECK(!m.picture(Now).detail.ask&&m.picture(Now).say=="That has changed in the meantime.");m.next(start(),{},S,Now);}
+    m.key(K::Enter,Now);auto a=m.key(K::Enter,Now);CHECK(a.is==Is::Wish&&a.wish&&a.wish->say=="yes"&&a.wish->of=="p-1"&&a.wish->epoch==3&&a.wish->generation==9);m.answered(a,200,"",0,Now);CHECK(m.picture(Now).say=="You go along at your next start.");m.answered(a,500,"",0,Now);CHECK(!m.picture(Now).good);
+    m.next(start(),yes,S,Now);p=m.picture(Now);CHECK(p.rows[0].sub=="You go along at your next start"&&!p.pages[2].news&&p.detail.acts[0].text=="Stay on my own save"&&p.detail.acts[1].text=="Decide it later");a=m.key(K::More,Now);CHECK(a.is==Is::Wish&&!a.wish);a=m.key(K::Enter,Now);CHECK(a.wish&&a.wish->say=="no");
+    // Another way than his: what is to do again; a split is the owner's.
+    {auto t=start();t.kind="moved";t.gained={};t.lost=Orders{170,180,185,210,220};t.gear="save";t.sure=false;m.next(t,{},S,Now);m.key(K::Enter,Now);p=m.picture(Now);CHECK(p.detail.points.size()==8&&p.detail.points[1]=="To do again: Order No. 170"&&p.detail.points[4]=="To do again: 2 more");m.key(K::Back,Now);
+     t.kind="own";m.next(t,{},S,Now);p=m.picture(Now);CHECK(!p.pages[2].news&&p.rows[0].sub=="You stay on your own save"&&p.detail.acts.size()==1);t.kind="split";m.next(t,{},S,Now);CHECK(m.picture(Now).detail.acts.empty());}
+    // History: back to his own.
+    m.next(start(),{},S,Now);m.key(K::Right,Now);p=m.picture(Now);CHECK(p.page==3&&p.rows[0].text=="You went on from the save of anna B"&&p.rows[0].side=="2 h ago"&&p.rows[0].head=="Your own save");m.key(K::Enter,Now);p=m.picture(Now);CHECK(p.detail.ask&&p.detail.points.size()==3&&p.detail.points[1]=="To do again: Order No. 170");
+    a=m.key(K::Enter,Now);CHECK(a.wish&&a.wish->say=="undo"&&a.wish->back=="feed");m.next(start(),undo,S,Now);p=m.picture(Now);CHECK(p.rows[0].sub=="You go back at your next start"&&p.detail.acts.size()==1);a=m.key(K::Enter,Now);CHECK(a.is==Is::Wish&&!a.wish);
+    // The main orders stand first, and one that everybody plays alone says so.
+    const auto s=storyOf(R"j({"format":1,"me":1,"orders":[{"mission":5000,"number":null,"name":"Construction: Bridge","here":true,"units":{"total":1}},{"mission":170,"number":24,"name":"x","here":true,"units":{"total":1}}],"blockers":[{"code":"not_shared","mission":170,"detail":{"reason":"single_case"}}]})j");
+    CHECK(s&&s->orders.size()==2&&s->orders[0].mission==170);auto o=made(body("a","[]","[]",31));o.story(*s,Now);o.open();o.key(K::Right,Now);CHECK(o.picture(Now).detail.text=="Everybody plays this order on their own.");}
 void card(){
     auto m=made(body("a",Two));CHECK(!m.tidings(Now).on);m.calm(Now);const auto t=m.tidings(Now+1);CHECK(t.on&&t.rows.size()==4&&t.key=="F4"&&!m.tidings(Now+CardMs).on);m.calm(Now+2*CardMs);CHECK(!m.tidings(Now+2*CardMs+1).on);   // once
     auto o=made(body("a",Two));o.open();o.close();o.calm(Now);CHECK(!o.tidings(Now+1).on);                                 // he has looked already
     auto off=made(body("a",Two),false);off.calm(Now);CHECK(!off.tidings(Now+1).on);auto old=made(body("a","[]","[]",31));old.calm(Now);CHECK(!old.tidings(Now+1).on);}
 }
 int main(){
-    try{reading();away();fetching();mine();rest();why();key();far();tale();card();}catch(const std::exception& e){std::fprintf(stderr,TEST_LABEL " oracle: %s\n",e.what());return 1;}
+    try{reading();away();fetching();mine();rest();why();key();far();tale();next();card();}catch(const std::exception& e){std::fprintf(stderr,TEST_LABEL " oracle: %s\n",e.what());return 1;}
     if(failures)return 1;
     std::puts("group menu tests: ok");return 0;}

@@ -103,12 +103,17 @@ std::optional<Story> storyOf(const std::string& document){
             else if(where=="mule"||where=="post")++o.mules;
             else{const auto who=text(c.get("holder_name"));auto w=std::find_if(o.with.begin(),o.with.end(),[&](auto& x){return x.first==who;});if(w==o.with.end())o.with.push_back({who,1});else ++w->second;}}
         s.orders.push_back(std::move(o));}
+    std::stable_sort(s.orders.begin(),s.orders.end(),[](const Story::Order& a,const Story::Order& b){return world::groupstory::number(a.mission)&&!world::groupstory::number(b.mission);});   // the main orders first
     // What keeps an order from ending for everybody: the first thing said of it that he can do something about, or that explains it.
     for(auto& b:d.get("blockers").items())for(auto& o:s.orders)if(o.mission==b.get("mission").integer(0)&&o.why.empty()){const auto c=text(b.get("code"));if(c=="multiple_destinations"||c=="not_shared"||c=="waiting_for_players")o.why=c=="not_shared"?c+":"+text(b.get("detail").get("reason")):c;}
     for(auto& e:d.get("decisions").items())if(text(e.get("type"))=="early_finish"){Story::Ask a;a.mission=e.get("mission").integer(0);a.party=e.get("asker").integer(0);a.nonce=e.get("nonce").integer(0);a.by=text(e.get("asker_name"));a.mine=text(e.get("mine"));
         a.missing=int64_t(e.get("missing_units").items().size());a.agreed=e.get("agreed").integer(0);a.of=e.get("of").integer(0);a.left=e.get("deadline_s").integer(0);if(a.mission>0&&(a.party||me==0))s.asks.push_back(std::move(a));}
     return s;}
 void put(std::optional<overlay::Vec3>& at,double& metres,const std::array<double,3>& there,const std::array<double,3>& me){at=overlay::Vec3{there[0],there[2],there[1]};metres=std::hypot(there[0]-me[0],there[2]-me[2]);}
+std::optional<Wish> standing(const Turn& t,std::optional<Wish> w){
+    if(!w||w->of!=t.of)return {};
+    if(w->say=="undo")return t.back&&t.back->of==w->back?w:std::nullopt;
+    return t.kind.empty()||world::groupstory::about(*w,t.of,t.epoch,t.generation)?w:std::nullopt;}   // no word from the server yet: it stands until there is one
 std::vector<Thing> thingsOf(std::vector<Thing> out,const std::vector<Far>& far,const std::set<int64_t>& underWay,int64_t area,const std::array<double,3>& me){
     std::set<std::string> with;for(auto& t:out)if(!t.id.empty())with.insert(t.id);
     for(auto& f:far){
@@ -147,6 +152,7 @@ void Menu::check(uint64_t now){
         if(good)for(auto n:items)good=good&&std::any_of(b->items.begin(),b->items.end(),[&](const Item& x){return x.n==n;});}
     if(a.is==Act::Is::Aside)for(auto& id:a.ids)good=good&&journal_.fetched.count(id);
     if(a.is==Act::Is::Answer)good=std::any_of(story_.asks.begin(),story_.asks.end(),[&](const Story::Ask& q){return q.mission==a.mission&&q.party==a.party&&q.nonce==a.nonce&&q.mine==(a.key=="back"?"asker":"can_answer");});
+    if(a.is==Act::Is::Wish&&a.wish)good=bool(standing(turn_,a.wish))&&(a.wish->say=="undo"||!turn_.kind.empty());
     if(a.is==Act::Is::Undo)good=std::any_of(journal_.lines.begin(),journal_.lines.end(),[&](const Line& l){return l.id==a.line&&l.undo;});
 #endif
     if(!good){ask_.reset();say("That has changed in the meantime.",now);}}
@@ -161,7 +167,7 @@ std::vector<const Line*> Menu::recent() const {
 #endif
                 out.push_back(&l);
     return out;}
-std::set<int64_t> Menu::orders() const {std::set<int64_t> s;for(auto& l:journal_.lines){if(l.order)s.insert(l.order);s.insert(l.orders.begin(),l.orders.end());}return s;}
+std::set<int64_t> Menu::orders() const {std::set<int64_t> s;for(auto& l:journal_.lines){if(l.order)s.insert(l.order);s.insert(l.orders.begin(),l.orders.end());}for(auto* v:{&turn_.gained,&turn_.lost})s.insert(v->begin(),v->end());if(turn_.back)s.insert(turn_.back->again.begin(),turn_.back->again.end());return s;}
 size_t Menu::news() const {size_t n=0;for(auto* l:recent())n+=l->id>told_;return n;}
 size_t Menu::waits() const {size_t n=0;for(auto& b:journal_.waiting)n+=b.items.size();return n;}
 std::vector<Menu::Page> Menu::pages() const {std::vector<Page> v{Page::Away,Page::Cargo};if(hasStory_)v.push_back(Page::Story);v.push_back(Page::History);if(!settings_.empty())v.push_back(Page::Settings);return v;}
@@ -208,6 +214,48 @@ std::vector<Menu::Entry> Menu::away(uint64_t now) const {
     static const char* const heads[]={"The story","Your cargo","Your own things"};std::vector<Entry> out;const auto lines=recent();
     for(int p=0;p<3;++p){bool first=true;for(auto* l:lines)if(partOf(*l)==p){out.push_back(entry(*l,now));if(std::exchange(first,false))out.back().row.head=heads[p];}}
     return out;}
+namespace {
+constexpr size_t Named=3;                                                                       // so many orders of one kind are named in a preview
+const char* const AtNext="This is what happens at your next start:";
+}
+// What the group's story asks of him at the next start.
+std::optional<Menu::Entry> Menu::ahead() const {
+    const auto& t=turn_;if(t.kind.empty())return {};
+    Entry e;e.id="next";e.row.head="Your next start";e.row.icon=icons::Route;const std::string who=t.name.empty()?"Another player":t.name;auto& d=e.detail;
+    const auto list=[&](std::vector<std::string>& to,const char* before,const world::groupstory::Orders& v){size_t n=0;for(auto m:v){if(n++==Named){to.push_back(std::string(before)+num(int64_t(v.size()-Named))+" more");break;}const auto o=order(m);to.push_back(before+(o.empty()?"Order No. "+num(world::groupstory::number(m)):o));}};
+    if(t.kind=="split"){e.row.text="Your group's story has split";e.row.sub="The owner of the server chooses";e.row.tint=Gold;d={e.row.text,"There are two versions of the group's story now. The owner of the server chooses which one goes on.",e.row.icon,Gold,{},{},false,{}};return e;}
+    const bool yes=wish_&&wish_->say=="yes",no=wish_?wish_->say=="no":t.kind=="own";
+    e.row.text=t.kind=="ahead"?who+" is further on in the story":t.kind=="moved"?"The group goes on from another save":"You play on from your own save";
+    e.row.sub=yes?"You go along at your next start":no?"You stay on your own save":"Not decided yet";e.row.tint=yes?Good:no?Grey:Gold;e.row.fresh=!yes&&!no;
+    d.title=e.row.text;d.icon=e.row.icon;d.tint=e.row.tint;d.text=yes?"At your next start you go on from the group's save. Until then nothing changes.":no?"The group's save is there whenever you want to go along.":"You can decide it here. Otherwise you are asked at your next start.";
+    d.facts={{"The group's save is from",who}};if(!t.title.empty())d.facts.push_back({"It is at",t.title});
+    list(d.points,"Finished there: ",t.gained);list(d.points,"Not finished there: ",t.lost);
+    if(!t.sure)d.points.push_back("You have played on since this was last compared, so you may have finished some of it yourself.");
+    groupmenu::Wish w{t.of,"yes",{},t.epoch,t.generation};Act act;act.is=Act::Is::Wish;
+    Offer go;go.text="Go along at my next start";go.yes="Go along";go.act=act;go.act.wish=w;overlay::Menu::Detail q;q.ask=true;q.title="Go along at your next start?";q.icon=e.row.icon;q.tint=Good;q.text=AtNext;
+    q.points.push_back("You go on from the save of "+who+".");list(q.points,"Finished then: ",t.gained);list(q.points,"To do again: ",t.lost);
+    q.points.push_back("Likes, porter grade and finished side orders are theirs from then on.");
+    q.points.push_back(t.gear=="own"?"Your own gear and your lockers stay yours.":t.gear=="both"?"You get the gear of that save and your own besides.":t.gear=="save"?"You play with the gear of that save. Yours waits for you on the page Cargo.":"You play with the gear of that save. Yours stays in your own save.");
+    q.points.push_back("Your own save is kept. You can go back to it from the page History.");go.ask=std::move(q);
+    Offer stay;stay.text="Stay on my own save";w.say="no";stay.act=act;stay.act.wish=w;Offer open;open.text="Decide it later";open.act=act;
+    if(!yes)e.offers.push_back(std::move(go));
+    if(!no)e.offers.push_back(std::move(stay));
+    if(wish_&&wish_->say!="undo")e.offers.push_back(std::move(open));
+    return e;}
+// The save he had before he went along with the group's: it can come back.
+std::optional<Menu::Entry> Menu::before(uint64_t now) const {
+    if(!turn_.back)return {};
+    const auto& b=*turn_.back;const bool on=wish_&&wish_->say=="undo";const auto s=std::max<int64_t>(0,clock_+int64_t(now/1000)-b.at);
+    Entry e;e.id="back";e.row={};e.row.head="Your own save";e.row.icon=icons::Undo;e.row.tint=on?Good:Sky;e.row.text=b.by.empty()?"You went on from the group's save":"You went on from the save of "+b.by;e.row.sub=on?"You go back at your next start":"Your own save is kept";e.row.side=ago(s);
+    auto& d=e.detail;d={e.row.text,on?"At your next start you are back on your own save. Until then nothing changes.":"Your own save from before is kept. You can go back to it.",icons::Undo,e.row.tint,{},{},false,{}};
+    if(!b.title.empty())d.facts.push_back({"Your save is at",b.title});
+    d.facts.push_back({"When",ago(s)});
+    Act act;act.is=Act::Is::Wish;
+    if(on){Offer o;o.text="Do not go back";o.act=act;e.offers.push_back(std::move(o));return e;}
+    Offer o;o.text="Go back to my own save";o.yes="Go back";o.act=act;o.act.wish=groupmenu::Wish{turn_.of,"undo",b.of,0,0};overlay::Menu::Detail q;q.ask=true;q.title="Go back to your own save?";q.icon=icons::Undo;q.tint=Sky;q.text=AtNext;q.facts=d.facts;
+    q.points={"You go on from your own save, as it was before you went along."};
+    size_t n=0;for(auto m:b.again){if(n++==Named){q.points.push_back("To do again: "+num(int64_t(b.again.size()-Named))+" more");break;}const auto t=order(m);q.points.push_back("To do again: "+(t.empty()?"Order No. "+num(world::groupstory::number(m)):t));}
+    q.points.push_back("The save you play now is kept, too.");o.ask=std::move(q);e.offers.push_back(std::move(o));return e;}
 // The orders under way with their cases and who has them, and before them the questions that wait for an answer.
 std::vector<Menu::Entry> Menu::tale() const {
     std::vector<Entry> out;const auto who=[](const std::string& n){return n.empty()?std::string("Another player"):n;};
@@ -226,6 +274,7 @@ std::vector<Menu::Entry> Menu::tale() const {
             Offer no;no.text="Do not agree";no.act=act;no.act.key="no";e.offers.push_back(std::move(no));}
         else if(own){Offer back;back.text="Take the question back";back.act=act;back.act.key="back";e.offers.push_back(std::move(back));}
         out.push_back(std::move(e));}
+    if(auto e=ahead())out.push_back(std::move(*e));
     for(int here=1;here>=0;--here){first=true;for(auto& o:story_.orders)if(o.here==(here==1)){
         Entry e;e.id="o"+num(o.mission);if(std::exchange(first,false))e.row.head=here?"Under way":"What the others are on";
         std::string on,there;size_t others=0,ready=0;for(auto& w:o.who){if(w.ready)++ready;if(!w.you){++others;if(!on.empty())on+=", ";on+=who(w.name);}if(w.ready){if(!there.empty())there+=", ";there+=w.you?"You":who(w.name);}}
@@ -234,7 +283,8 @@ std::vector<Menu::Entry> Menu::tale() const {
         if(others)part(e.row.sub,"With "+on);
         if(o.metres>=0)e.row.side=metres(o.metres);
         auto& d=e.detail;d.title=e.row.text;d.icon=e.row.icon;d.tint=e.row.tint;
-        d.text=!here?"You have not taken this order.":others?"You play it together. What one of you delivers counts for all of you.":"Nobody else has taken it yet.";
+        const bool alone=o.why.rfind("not_shared",0)==0||o.why=="multiple_destinations";                        // the game of each knows it only for himself
+        d.text=!here?"You have not taken this order.":alone?"Everybody plays this order on their own.":others?"You play it together. What one of you delivers counts for all of you.":"Nobody else has taken it yet.";
         if(o.total>0)d.facts.push_back({"Delivered",num(o.delivered)+" of "+num(o.total)});
         if(others)d.facts.push_back({"On it with you",on});
         if(!there.empty())d.facts.push_back({"At the destination",there});
@@ -254,7 +304,8 @@ std::vector<Menu::Entry> Menu::tale() const {
         out.push_back(std::move(e));}}
     return out;}
 std::vector<Menu::Entry> Menu::history(uint64_t now) const {
-    std::vector<Entry> out;std::string last;for(auto& l:journal_.lines){out.push_back(entry(l,now));const std::string h=when(std::max<int64_t>(0,int64_t(now/1000)-l.at));if(h!=last)out.back().row.head=last=h;out.back().row.fresh=false;}
+    std::vector<Entry> out;if(auto e=before(now))out.push_back(std::move(*e));
+    std::string last;for(auto& l:journal_.lines){out.push_back(entry(l,now));const std::string h=when(std::max<int64_t>(0,int64_t(now/1000)-l.at));if(h!=last)out.back().row.head=last=h;out.back().row.fresh=false;}
     return out;}
 // What fetching these would do, from what the server says about them.
 Menu::Offer Menu::fetch(const std::vector<std::pair<const Batch*,const Item*>>& v,bool all) const {
@@ -366,8 +417,10 @@ void Menu::answered(const Act& a,int status,const std::string& code,uint64_t mov
         else if(a.is==Is::Aside)say("It waits for you again.",now,true);
         else if(a.is==Is::Undo)say("It waits for you now, on the page Cargo.",now,true);
         else if(a.is==Is::Answer)say(a.key=="yes"?"You agreed.":a.key=="no"?"You did not agree.":"The question is taken back.",now,true);
+        else if(a.is==Is::Wish)say(!a.wish?"Nothing is decided now.":a.wish->say=="yes"?"You go along at your next start.":a.wish->say=="no"?"You stay on your own save.":"You are back on your own save at your next start.",now,true);
         else if(a.is==Is::Set){const auto s=std::find_if(settings_.begin(),settings_.end(),[&](const Setting& x){return x.key==a.key;});say(s!=settings_.end()&&s->later?"It counts from the next start on.":a.on?"It is on now.":"It is off now.",now,true);}
         return;}
+    if(a.is==Is::Wish){say("That could not be saved. Try again in a moment.",now);return;}
     say(status==0||(status>=500&&code!="full")?"The server does not answer. Try again in a moment.":code=="over"?"That has changed in the meantime.":code=="cargo-undo-off"?"The owner of this server does not allow that.":code=="found"?"Somebody has found it already.":code=="not-undoable"?"That cannot be taken back any more.":
         code=="not-yours"||code=="missing"?"It is not with you any more.":code=="not-fetched"?"Only what you fetched can be put back.":code=="caps"||code=="full"?"There is no more room for things that wait.":"The server does not allow that.",now);}
 overlay::Menu Menu::picture(uint64_t now) const {
@@ -376,7 +429,7 @@ overlay::Menu Menu::picture(uint64_t now) const {
     for(auto p:pages()){m.page=p==page_?m.pages.size():m.page;
         if(p==Page::Away)m.pages.push_back({"While you were away",icons::Clock,Sky,news()?news():recent().size(),news()!=0});
         else if(p==Page::Cargo)m.pages.push_back({"Cargo",icons::Crate,Gold,w,w!=0});
-        else if(p==Page::Story){size_t n=0;for(auto& a:story_.asks)n+=a.mine=="can_answer";m.pages.push_back({"Story",icons::Route,Good,n?n:story_.orders.size(),n!=0});}
+        else if(p==Page::Story){size_t n=0;for(auto& a:story_.asks)n+=a.mine=="can_answer";n+=(turn_.kind=="ahead"||turn_.kind=="moved")&&!(wish_&&wish_->say!="undo");m.pages.push_back({"Story",icons::Route,Good,n?n:story_.orders.size(),n!=0});}
         else if(p==Page::History)m.pages.push_back({"History",icons::Undo,Violet,0,false});
         else m.pages.push_back({"Settings",icons::Gear,Grey,0,false});}
     const auto v=entries(now);for(auto& e:v)m.rows.push_back(e.row);

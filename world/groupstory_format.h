@@ -4,6 +4,7 @@
 #include "storysave_format.h"
 #include <cmath>
 #include <chrono>
+#include <optional>
 #include <vector>
 namespace world::groupstory {
 constexpr size_t MaxOrders=96,StoreBytes=16,NameBytes=64;   // the game has 48 main orders
@@ -156,4 +157,41 @@ inline json::Value document(const OwnDone& d){auto v=json::Value::object();v.set
 inline OwnDone ownDone(const json::Value& v){
     if(!v.isObject()||v.get("format").integer()!=1)throw std::runtime_error("not an answer about a take");
     OwnDone d;const auto undo=v.get("undo");d.undo=batches(undo);d.batch=v.get("batch").string();if(!d.batch.empty()&&!batchName(d.batch))throw std::runtime_error("not an answer about a take");return d;}
+
+// ---- the next start (mod/groupmenu.h, launcher/groupflow.h) ----
+// Another save is only put in place between two starts, by the launcher. What it would ask the player then it tells the game while that runs, with the save
+// of his that can come back; the game's menu shows it and writes down what he wants. The next start does that, but only while it is still about the same
+// save of the group: if the group has got further, he is asked again.
+inline constexpr const char* TurnFile="story-group-turn.json";       // the launcher's
+inline constexpr const char* WishFile="story-group-wish.json";       // the game's
+constexpr size_t TurnBytes=64u<<10;
+struct Turn {
+    std::string of,kind,name,title,gear;                              // of: the playthrough; kind: "ahead", "moved", "own" (he stayed with his own), "split", "" nothing; name, title: of the group's save; gear: what becomes of his own things ("own", "both", "save"; "" this server shares no cargo)
+    int64_t epoch=0,generation=0;Orders gained,lost;bool sure=true;   // as launcher/groupflow.h Decision
+    struct Back { std::string of,by,title;int64_t at=0;Orders again; };std::optional<Back> back;   // his own save from before he took one. of: the fingerprint of the one he took; by: whose that was; at: when; again: what is to do again then
+};
+struct Wish { std::string of,say,back;int64_t epoch=0,generation=0; };   // say: "yes", "no" about the group's save; "undo" with `back`, Turn::Back::of
+inline bool turnKind(const std::string& k){return k.empty()||k=="ahead"||k=="moved"||k=="own"||k=="split";}
+inline json::Value document(const Turn& t){auto v=json::Value::object();v.set("format",1);v.set("of",t.of);v.set("kind",t.kind);
+    if(!t.kind.empty()){v.set("name",t.name);v.set("title",t.title);v.set("gear",t.gear);v.set("epoch",t.epoch);v.set("generation",t.generation);v.set("gained",document(t.gained));v.set("lost",document(t.lost));v.set("sure",t.sure);}
+    if(t.back){auto b=json::Value::object();b.set("of",t.back->of);b.set("by",t.back->by);b.set("title",t.back->title);b.set("at",t.back->at);b.set("again",document(t.back->again));v.set("back",b);}
+    return v;}
+inline Turn turn(const json::Value& v){
+    const auto bad=[]{throw std::runtime_error("not what the next start is about");};if(!v.isObject()||v.get("format").integer()!=1)bad();
+    Turn t;t.of=v.get("of").string();t.kind=v.get("kind").string();if(!turnKind(t.kind))bad();
+    if(!t.kind.empty()){t.name=cut(v.get("name").string(),NameBytes);t.title=storysave::title(v.get("title").string());t.gear=v.get("gear").string();t.epoch=v.get("epoch").integer();t.generation=v.get("generation").integer();
+        t.gained=known(v.get("gained"));t.lost=known(v.get("lost"));t.sure=v.get("sure").boolean();if(t.epoch<=0||t.generation<=0||(!t.gear.empty()&&!gearChoice(t.gear)))bad();}
+    if(v.has("back")){const auto b=v.get("back");Turn::Back x{b.get("of").string(),cut(b.get("by").string(),NameBytes),storysave::title(b.get("title").string()),b.get("at").integer(),known(b.get("again"))};if(x.of.empty()||x.of.size()>64)bad();t.back=std::move(x);}
+    return t;}
+inline json::Value document(const Wish& w){auto v=json::Value::object();v.set("format",1);v.set("of",w.of);v.set("say",w.say);if(w.say=="undo")v.set("back",w.back);else{v.set("epoch",w.epoch);v.set("generation",w.generation);}return v;}
+inline Wish wish(const json::Value& v){
+    Wish w;if(v.isObject()&&v.get("format").integer()==1){w.of=v.get("of").string();w.say=v.get("say").string();w.back=v.get("back").string();w.epoch=v.get("epoch").integer(0);w.generation=v.get("generation").integer(0);}
+    if(w.of.empty()||(w.say!="yes"&&w.say!="no"&&w.say!="undo")||(w.say=="undo"&&w.back.empty()))throw std::runtime_error("not a wish for the next start");
+    return w;}
+// Whether a wish is still about what there is: the same story, and the very save he was shown.
+inline bool about(const Wish& w,const std::string& of,int64_t epoch,int64_t generation){return w.of==of&&w.say!="undo"
+#ifndef MUTANT_GROUPBOOK_WISH_ANY
+    &&w.epoch==epoch&&w.generation==generation
+#endif
+    ;}
 }

@@ -2181,7 +2181,7 @@ itemnames-test: build/itemnames-test
 test: itemnames-test
 # The group's menu (groupmenu.h): lists, previews, what is sent.
 GROUPMENU_SRC = groupmenu_test.cpp groupmenu.cpp
-build/groupmenu-test: $(GROUPMENU_SRC) groupmenu.h overlay.h icons.h ../world/json.h ../common/json.h | build
+build/groupmenu-test: $(GROUPMENU_SRC) groupmenu.h overlay.h icons.h ../world/json.h ../common/json.h ../world/groupstory_format.h ../world/storysave_format.h | build
 	$(CXX) $(FLAGS) $(GROUPMENU_SRC) -o $@
 groupmenu-test: build/groupmenu-test
 	./build/groupmenu-test

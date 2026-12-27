@@ -82,6 +82,13 @@ int main(){
          CHECK(!r.state.split&&r.state.older.size()==1&&r.state.older[0].cases.items().empty());}
         auto has=mine(game,readBook(host.mod));CHECK(has.known&&has.newest&&has.done==Orders({10,20})&&saves::inspect(has.save.bytes).user==saves::userFor(me)&&has.save.bytes!=save(3));
         CHECK(decide(r.state,has,1,0,host.t.account).next==Next::Nothing&&decide(r.state,has,1,0,host.t.account).adopt);
+        // What can come back, as the game's menu shows it: whose save was taken, what his own is, and what is to do again then.
+        {const auto folder=[&](const std::string& e){return cfg.data/"playthroughs"/active/"history"/e/me.folder();};auto known=readBook(host.mod);
+         auto b=back(store,active,me,folder,known,has);CHECK(b&&b->by.empty()&&b->of==store.get(active)->hostFingerprint&&b->at>0&&b->again.empty()&&!b->title.empty());
+         gs::note(known,world::storysave::hash(saves::resign(save(4),saves::userFor(me))),{10});
+         store.setField(active,TakenByField,b->of+" anna B");b=back(store,active,me,folder,known,has);CHECK(b&&b->by=="anna B"&&b->again==Orders({20}));
+         store.setField(active,TakenByField,std::string(b->of.size(),'0')+" anna");b=back(store,active,me,folder,known,has);CHECK(b&&b->by.empty());
+         CHECK(!back(store,active,uint32_t(5),folder,known,has)&&!back(store,"p-none",me,folder,known,has));}
         // Undo: behind again, and asked again.
         CHECK(store.undo(active,me));auto b=readBook(host.mod);gs::note(b,world::storysave::hash(saves::resign(save(4),saves::userFor(me))),{10});testsup::write_file(host.mod/BookFile,gs::document(b).dump());
         has=mine(game,readBook(host.mod));CHECK(has.known&&has.done==Orders({10})&&decide(r.state,has,1,0,host.t.account).next==Next::CatchUp);
@@ -139,6 +146,12 @@ int main(){
         State after;std::string why;CHECK(!settle(ben.t,s.fetch(),"choose",r.state.split->generation,after,why));CHECK(settle(host.t,s.fetch(),"choose",r.state.split->generation,after,why)&&after.save->hash==hashOf(3)&&!after.split&&after.epoch==2);
         r=ben.go();CHECK(r.decision.next==Next::Nothing&&ben.c.epoch==2);
         r=anna.go();CHECK(!r.sent&&r.decision.next==Next::Moved&&r.decision.gained==Orders({144})&&r.decision.lost==Orders({142}));
+        {   // What the game's menu is told of it, and the answer given there: it counts for this very save of the group and for this story only.
+            const auto t=gs::turn(json::parseFile(gs::document(turn(r,"p-1","own")).dump(),gs::TurnBytes));CHECK(t.of=="p-1"&&t.kind=="moved"&&t.name=="b4"&&t.gear=="own"&&t.epoch==2&&t.generation==r.state.save->generation&&t.gained==Orders({144})&&t.lost==Orders({142})&&t.sure&&!t.back);
+            Wish w{"p-1","yes",{},t.epoch,t.generation};const auto said=[&](const Wish& x){testsup::write_file(anna.mod/gs::WishFile,gs::document(x).dump());return answered(readWish(anna.mod),"p-1",r);};
+            CHECK(said(w)==true);w.say="no";CHECK(said(w)==false);w.of="p-2";CHECK(!said(w));w.of="p-1";++w.generation;CHECK(!said(w));--w.generation;++w.epoch;CHECK(!said(w));
+            w={"p-1","undo","1a2b3c4d-10",0,0};CHECK(!said(w)&&readWish(anna.mod)->back=="1a2b3c4d-10");testsup::write_file(anna.mod/gs::WishFile,"{broken");CHECK(!readWish(anna.mod));fs::remove(anna.mod/gs::WishFile);CHECK(!readWish(anna.mod));
+            auto nothing=r;nothing.decision.next=Next::Nothing;w={"p-1","yes",{},t.epoch,t.generation};CHECK(!answered(w,"p-1",nothing)&&turn(nothing,"p-1","own").kind.empty());}
         anna.c.declined=r.state.save->generation;r=anna.go();CHECK(r.decision.next==Next::Own&&!r.adopt&&playLine(r).find("a story of your own")!=std::string::npos&&news(r,"p").get("kind").string().empty()&&line(r)=="goes on with a story of their own");
         ben.play(5,{10,144,150});CHECK(ben.go().sent==Sent::Current);CHECK(anna.go().decision.next==Next::Moved);anna.c.declined=0;CHECK(settle(host.t,s.fetch(),"rollback",after.save->generation,after,why)&&after.epoch==3&&after.save->hash==hashOf(3));
         r=ben.go();CHECK(!r.sent&&r.decision.next==Next::Moved&&r.decision.gained.empty());

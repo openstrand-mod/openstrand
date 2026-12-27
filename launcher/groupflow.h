@@ -75,6 +75,15 @@ std::string line(const Round&);       // for the launcher's log: no names, no or
 std::string playLine(const Round&,bool away=false,bool owner=false);   // for the Play page; away: he plays alone, and this was the first word from the server; owner: this launcher runs the server
 // What the running game tells the player, once for each save: somebody else is further on, or the story is split.
 json::Value news(const Round&,const std::string& playthrough,bool away=false);
+// ---- the next start, decided in the game's menu (world/groupstory_format.h Turn, Wish) ----
+using world::groupstory::Turn;using world::groupstory::Wish;
+inline constexpr const char* TakenByField="group_taken_by";   // on the playthrough: the fingerprint of the group's save it took last, a space, and whose that was
+Turn turn(const Round&,const std::string& playthrough,const std::string& gear);   // gear: Turn::gear
+// The save that comes back with Undo, when there is one. `account`: its folder in the history; `now`: the orders the present save has.
+std::optional<Turn::Back> back(const playthroughs::Store&,const std::string& playthrough,const saves::Account&,const std::function<std::filesystem::path(const std::string& entry)>& folder,const Book&,const Mine& now);
+std::optional<Wish> readWish(const std::filesystem::path& mod);
+// What he answered in the game to the question the launcher has now; nothing: ask.
+std::optional<bool> answered(const std::optional<Wish>&,const std::string& playthrough,const Round&);
 // ---- the group's server is not there: play on alone, the group gets it later ----
 // The story of the group with this invite, when there is a save in it: the one played last. A save set that starts from the player's own save at
 // every join is no group story.

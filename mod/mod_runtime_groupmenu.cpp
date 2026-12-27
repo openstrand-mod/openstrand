@@ -7,20 +7,22 @@
 #include "itemnames.h"
 #include "keytaps.h"
 #include <chrono>
+#include <ctime>
+#include <fstream>
 namespace mod_runtime {
 #ifndef _WIN32
 #pragma GCC visibility push(hidden)
 #endif
 namespace {
 namespace gm=mod::groupmenu;
-constexpr uint64_t ReadMs=30000,OpenReadMs=4000,AfterMs=400,LostMs=15000,ThingsMs=300,StoryMs=1000,CalmMs=6000;   // how often the journal is read, and while the menu is open; how long after something was done; again after no answer; his things; what the story is at; so long nothing goes on before the card comes
+constexpr uint64_t ReadMs=30000,OpenReadMs=4000,AfterMs=400,LostMs=15000,ThingsMs=300,StoryMs=1000,NextMs=2000,CalmMs=6000;   // how often the journal is read, and while the menu is open; how long after something was done; again after no answer; his things; what the story is at; what the launcher says of the next start; so long nothing goes on before the card comes
 constexpr unsigned JournalMs=3000;constexpr float QuickMouse=1.5f;
 constexpr double Reached=4;                                                                     // so near nobody needs to be shown the way
 int64_t seconds(uint64_t now){return int64_t(now/1000);}
 }
 struct Runtime::GroupMenu {
     std::unique_ptr<gm::Menu> menu;std::unique_ptr<mod::jobclient::Worker> worker;gm::OneKey key,sticks;gm::OneKey::Now pressed;std::optional<mod::dialog::Hold> controls;   // controls: the game's own lock on the player's controls while the menu is open, a controller's buttons among them
-    uint64_t readAt=0,thingsAt=0,storyAt=0,calmFrom=0,nextAsk=1;bool reading=false,told=false,dirty=false;int status=-1;
+    uint64_t readAt=0,thingsAt=0,storyAt=0,nextAt=0,calmFrom=0,nextAsk=1;bool reading=false,told=false,dirty=false;int status=-1;
     // What was asked of the ledger: one act may be several requests, answered one by one.
     struct Open { gm::Act act;size_t left=0;uint64_t moved=0;int status=200;std::string code; };std::vector<std::shared_ptr<Open>> open;std::map<uint64_t,std::shared_ptr<Open>> asked;
     std::map<std::string,gm::Act> posted;uint64_t nextPost=1;
@@ -86,6 +88,11 @@ void Runtime::groupMenuDo(const gm::Act& a,uint64_t now){
         {std::lock_guard<std::mutex> guard(earlyLock);took=earlyFinish.reply(uint64_t(a.mission),a.party,a.nonce,a.key=="back"?R::Back:a.key=="yes"?R::Yes:R::No,now);}
         note(("GROUPMENU answers the question about order "+std::to_string(a.mission)+": "+a.key+(took?"":", which is over")+"\n").c_str());
         g.menu->answered(a,took?200:409,took?"":"over",0,now);g.storyAt=0;return;}
+    if(a.is==Is::Wish){std::error_code ec;const auto file=storyFolder/world::groupstory::WishFile;
+        if(!a.wish)std::filesystem::remove(file,ec);
+        else{auto part=file;part+=".part";{std::ofstream f(part,std::ios::binary|std::ios::trunc);f<<world::groupstory::document(*a.wish).dump();f.close();if(!f)ec=std::make_error_code(std::errc::io_error);}if(!ec)std::filesystem::rename(part,file,ec);}
+        note(("GROUPMENU the next start: "+(a.wish?a.wish->say:std::string("nothing decided"))+(ec?", not written: "+ec.message():std::string())+"\n").c_str());
+        g.menu->answered(a,ec?500:200,{},0,now);g.nextAt=0;groupMenuNext(now);return;}
     if(a.is!=Is::Fetch&&a.is!=Is::Aside)return;
     if(!caseCore){g.menu->answered(a,0,{},0,now);return;}
     auto o=std::make_shared<GroupMenu::Open>();o->act=a;
@@ -117,10 +124,21 @@ void Runtime::groupMenuStory(uint64_t now){
     g.storyAt=now+StoryMs;
     auto s=gm::storyOf(storyStateDocument().dump());if(!s)return;
     const bool order=g.way.size()>1&&g.way[0]=='o';bool led=false;
-    for(auto& o:s->orders){if(const auto m=caseMissions.find(uint64_t(o.mission));o.here&&m!=caseMissions.end()&&m->second.hasDestination)gm::put(o.at,o.metres,m->second.destination,cache.local.position);
+    for(auto& o:s->orders){if(const auto m=orderGoals.find(uint64_t(o.mission));o.here&&m!=orderGoals.end())gm::put(o.at,o.metres,m->second,cache.local.position);
         if(order&&g.way=="o"+std::to_string(o.mission)&&o.at){g.wayAt=o.at;g.waySeen=now;led=true;}}
     if(order&&!led&&now>g.waySeen+OpenReadMs)groupMenuWayEnds();                       // handed in, or not his any more
     g.menu->story(std::move(*s),now);if(g.menu->shown())g.dirty=true;}
+// What the launcher writes about the next start, and what he said to it so far.
+void Runtime::groupMenuNext(uint64_t now){
+    auto& g=*groupMenu;if(now<g.nextAt||storyFolder.empty())return;
+    g.nextAt=now+NextMs;namespace gs=world::groupstory;
+    const auto slurp=[&](const char* name){std::ifstream f(storyFolder/name,std::ios::binary);return std::string((std::istreambuf_iterator<char>(f)),{});};
+    gm::Turn t;std::optional<gm::Wish> w;
+    try{if(const auto text=slurp(gs::TurnFile);!text.empty())t=gs::turn(json::parseFile(text,gs::TurnBytes));}catch(const std::exception& e){noteLimited("groupmenu-turn",60000,std::string("GROUPMENU what the launcher says of the next start is not readable: ")+e.what());}
+    try{if(const auto text=slurp(gs::WishFile);!text.empty())w=gs::wish(json::parseFile(text,gs::TurnBytes));}catch(const std::exception&){}
+    if(!t.of.empty()&&w&&!gm::standing(t,w)){std::error_code ec;std::filesystem::remove(storyFolder/gs::WishFile,ec);w.reset();note("GROUPMENU the group's story has gone on: what was decided about the next start is open again\n");}
+    if(t.of.empty())w.reset();
+    g.menu->next(std::move(t),std::move(w),int64_t(std::time(nullptr)),now);if(g.menu->shown())g.dirty=true;}
 void Runtime::groupMenuWayEnds(){auto& g=*groupMenu;note("GROUPMENU the way ends\n");g.way.clear();g.wayAt.reset();g.menu->way({});}
 void Runtime::groupMenuThings(uint64_t now){
     auto& g=*groupMenu;if(now<g.thingsAt)return;
@@ -146,18 +164,19 @@ void Runtime::tickGroupMenu(uint64_t now){
     if(world&&!g.reading&&now>=g.readAt){g.reading=true;g.readAt=now+(m.shown()||!g.way.empty()?OpenReadMs:ReadMs);g.worker->post({"read","GET",std::string(api::Journal)+"?where=1&version="+m.version(),""});}
     if(m.shown()||!g.way.empty()||now>=g.thingsAt+ReadMs)groupMenuThings(now);
     if(m.shown()||!g.way.empty())groupMenuStory(now);
+    if(m.shown())groupMenuNext(now);
     const bool other=(debugPanel&&debugPanel->isOpen())||(editor&&editor->shown())||flyEditing||(jobBoard&&jobBoard->shown())||(finder&&finder->shown())||(chatBox&&chatBox->typing())||(helpPage&&helpPage->shown())||(roster&&roster->shown())||statusOpen||spectating()||terminalNow||photoModeNow;
     const bool may=world&&!other&&!inEvent&&!vitalsSeen.dead&&!vitalsSeen.caught;
     if(m.shown()&&!may)m.close();
     const bool was=m.shown();const unsigned vk=config.groupMenuKey?config.groupMenuKey:config.storyPanelKey;
     g.pressed=g.key.look(modKey(vk),m.shown(),now);
-    if(g.pressed.press){if(m.shown())m.close();else if(may&&mod::overlay::trouble().empty()&&(!dialogApi||!dialogApi->free||dialogApi->free())){m.open();g.readAt=0;g.thingsAt=0;g.ordersAt=0;g.storyAt=0;groupMenuThings(now);groupMenuStory(now);note("GROUPMENU opened\n");}}
+    if(g.pressed.press){if(m.shown())m.close();else if(may&&mod::overlay::trouble().empty()&&(!dialogApi||!dialogApi->free||dialogApi->free())){m.open();g.readAt=0;g.thingsAt=0;g.ordersAt=0;g.storyAt=0;g.nextAt=0;groupMenuThings(now);groupMenuStory(now);groupMenuNext(now);note("GROUPMENU opened\n");}}
     // Both sticks of a controller: a tap is the menu, held it is Strandbox where that is on (mod_runtime_interface.cpp). The lab's debug menu keeps them for itself.
     if(!mod::debugmenu::enabled(config)){
         const auto s=g.sticks.look((flyPad().buttons&mod::debugmenu::PadOpen)==mod::debugmenu::PadOpen,m.shown(),now);
         if(s.held&&!sticksHeld&&!m.shown())sticksLong=true;else if(!s.held)sticksLong=false;
         sticksHeld=s.held;
-        if(s.press){if(m.shown())m.close();else if(may&&mod::overlay::trouble().empty()&&(!dialogApi||!dialogApi->free||dialogApi->free())){m.open();m.hands(true);g.readAt=0;g.thingsAt=0;g.ordersAt=0;g.storyAt=0;groupMenuThings(now);groupMenuStory(now);note("GROUPMENU opened with the sticks\n");}}}
+        if(s.press){if(m.shown())m.close();else if(may&&mod::overlay::trouble().empty()&&(!dialogApi||!dialogApi->free||dialogApi->free())){m.open();m.hands(true);g.readAt=0;g.thingsAt=0;g.ordersAt=0;g.storyAt=0;g.nextAt=0;groupMenuThings(now);groupMenuStory(now);groupMenuNext(now);note("GROUPMENU opened with the sticks\n");}}}
     if(m.shown()!=g.taken)groupMenuHands(m.shown());
     auto act=[&](const gm::Act& a){g.dirty=true;groupMenuDo(a,now);};
     if(g.taken){
@@ -196,7 +215,7 @@ void Runtime::groupMenuCommand(const std::string& text,uint64_t now){
     auto& g=*groupMenu;auto& m=*g.menu;using K=gm::Key;static const std::map<std::string,K> keys={{"up",K::Up},{"down",K::Down},{"left",K::Left},{"right",K::Right},{"enter",K::Enter},{"back",K::Back},{"more",K::More}};
     std::istringstream in(text);std::vector<std::string> w;for(std::string x;in>>x;)w.push_back(x);
     if(w.size()<2||w.back()!=mod::runStamp()){note("GROUPMENU ignored a command for another process\n");return;}
-    if(w[0]=="open"){m.open();g.readAt=0;g.thingsAt=0;g.ordersAt=0;g.storyAt=0;groupMenuThings(now);groupMenuStory(now);}
+    if(w[0]=="open"){m.open();g.readAt=0;g.thingsAt=0;g.ordersAt=0;g.storyAt=0;g.nextAt=0;groupMenuThings(now);groupMenuStory(now);groupMenuNext(now);}
     else if(w[0]=="close")m.close();
     else if(w[0]=="key"&&w.size()==3&&keys.count(w[1]))groupMenuDo(m.key(keys.at(w[1]),now),now);
     else if(w[0]=="row"&&w.size()>2){std::string part=w[1];for(size_t i=2;i+1<w.size();++i)part+=" "+w[i];const auto p=m.picture(now);size_t at=gm::Menu::npos;for(size_t i=p.rows.size();i--;)if((p.rows[i].text+" "+p.rows[i].sub+" "+p.rows[i].head).find(part)!=std::string::npos)at=i;
