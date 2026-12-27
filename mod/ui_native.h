@@ -104,8 +104,9 @@ constexpr uint64_t TrackerVtable=0x3e56d58,TrackerState=0x680;
 // Player 0's HUD canvas (view +0x610), and its logic whose vtable is image+vtable; why says what stopped it.
 std::optional<uint64_t> canvas(const discovery::Sampler&,mod::ImageBase base,std::string& why);
 std::optional<uint64_t> hudLogic(const discovery::Sampler&,mod::ImageBase base,uint64_t vtable,std::string& why);
-// Whether it is on the screen now; false when it cannot be read. `logic` is the caller's memory of where it is (0 at first), checked every time.
-bool trackerShown(const discovery::Sampler&,mod::ImageBase base,uint64_t& logic);
+// Whether it is on the screen now; false when it cannot be read. `at` is the caller's memory of where it is, checked against the HUD of now every time.
+struct Tracker {uint64_t logic=0;int32_t index=0;};   // where it is among the HUD's logics
+bool trackerShown(const discovery::Sampler&,mod::ImageBase base,Tracker& at);
 // The element all of the game's own HUD hangs from (hudcover.h): the canvas's root, else the first of the normal layer; 0 when neither is one.
 uint64_t gameRoot(const discovery::Sampler&,uint64_t H);
 // A top-level element's layout (0x37036d0) writes an identity transform and ignores position and anchor when it has no

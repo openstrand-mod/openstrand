@@ -115,15 +115,23 @@ std::optional<uint64_t> hudLogic(const discovery::Sampler& s,mod::ImageBase base
     if(!c||*c<0||*c>512||(*c&&!a)){why="the HUD logic array does not read";return std::nullopt;}
     for(int32_t i=0;i<*c;++i){const auto L=ptrAt(s,*a+8ull*uint64_t(i));if(!L)continue;const auto v=rd<uint64_t>(s,*L);if(v&&*v==base+vtable)return L;}
     why="no HUD logic with vtable "+hex(vtable)+" among "+std::to_string(*c);return std::nullopt;}
-bool trackerShown(const discovery::Sampler& s,mod::ImageBase base,uint64_t& logic){
+bool trackerShown(const discovery::Sampler& s,mod::ImageBase base,Tracker& at){
+    // A load or a death puts another HUD there, and the old list stays readable with its last state for a long time: the strip was drawn over the
+    // game's list from then on (live gs31). So the place in the HUD of now has to name it, not only its own memory look like one.
+    std::string why;const auto H=canvas(s,base,why);const auto a=H?ptrAt(s,*H+HudLogics):std::nullopt;const auto n=H?rd<int32_t>(s,*H+HudLogicCount):std::nullopt;
+    if(!a||!*a||!n||*n<0||*n>512){at={};return false;}
+    const auto is=[&](int32_t i){return ptrAt(s,*a+8ull*uint64_t(i)).value_or(0);};
+    const auto list=[&](uint64_t l){return l&&rd<uint64_t>(s,l).value_or(0)==base+TrackerVtable;};
 #ifndef MUTANT_UINATIVE_TRACKER_STALE
-    if(logic&&rd<uint64_t>(s,logic).value_or(0)!=base+TrackerVtable)logic=0;   // another world's HUD
-#endif
-    if(!logic){std::string why;logic=hudLogic(s,base,TrackerVtable,why).value_or(0);}
-#ifndef MUTANT_UINATIVE_TRACKER_ANY
-    return logic&&rd<int32_t>(s,logic+TrackerState).value_or(0)>0;
+    if(at.logic&&(at.index>=*n||is(at.index)!=at.logic||!list(at.logic)))at={};
 #else
-    return logic!=0;
+    if(at.logic&&!list(at.logic))at={};
+#endif
+    for(int32_t i=0;!at.logic&&i<*n;++i)if(const auto l=is(i);list(l))at={l,i};
+#ifndef MUTANT_UINATIVE_TRACKER_ANY
+    return at.logic&&rd<int32_t>(s,at.logic+TrackerState).value_or(0)>0;
+#else
+    return at.logic!=0;
 #endif
 }
 namespace {std::atomic<bool> boxedText{true};}

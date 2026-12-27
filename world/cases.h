@@ -360,6 +360,11 @@ public:
 #ifndef MUTANT_CASES_CRATE_FAR
             visible=visible||(run&&c.job==run);   // the crates of the run he is in, however far away they are
 #endif
+#ifndef MUTANT_CASES_UNIT_FAR
+            // An order's cases too: who has them is on everybody's screen, and a friend a long way off had "still to pick up" for what was on
+            // another's back (live gs31). There is one of each in the world, and a game shows only those of the orders it has under way.
+            visible=visible||(c.unit>=0&&c.mission>0);
+#endif
 #ifdef MUTANT_CASES_FEED_LEAKS_FAR
             visible=true;
 #endif

@@ -357,7 +357,8 @@ Requires `X-Coop-Token` and the rule `cargo`. JSON as the other `/coop` endpoint
 - `POST` `{"op":"hello","held":[{"id"|"tag","hash","life"}],"job":N}` -> `{"format":1,"answers":[{"i":N,"do":"keep"|"remove"|"adopt","case":CASE}]}`.
 - `GET` `.../coop/cases?since=V&area=N&x=X&z=Z&r=R&job=N` -> `{"format":1,"on","me","version","full","more","wait_ms","cases":[...],"removed":[...]}`:
   the cases changed since `V` within `R` metres (default 1500, at most 3000) of the point in that area, plus every case
-  `porter`, `vehicle`, `cart` or `shelf` of the caller wherever it is. Long-poll (`wait_ms` 500 while a lease or
+  `porter`, `vehicle`, `cart` or `shelf` of the caller, every case of an order (`u<mission>.<unit>`) and every crate of the
+  caller's run wherever it is. Long-poll (`wait_ms` 500 while a lease or
   give involves the caller, else 3000). A change outside the radius reaches a reader only as `removed`, so the mod reads
   the feed whole again (`since=0`) whenever its porter is more than 500 m from the centre of its last whole read, as it
   does in another area: a unit a friend delivered, or a case set down, while they were far is there when they arrive. What a
@@ -379,7 +380,8 @@ Requires `X-Coop-Token` and the rule `cargo`. JSON as the other `/coop` endpoint
 
 ## Scale
 
-The feed is by area and radius, so a 100-player server sends each game the cases near its porter, plus its own. A
+The feed is by area and radius, so a 100-player server sends each game the cases near its porter, plus its own, the
+crates of its run, and the cases of orders (one of each in a world, so no more for 100 players than for two). A
 case changes holder a few times in its life; `life` is the only frequent write and is batched. Caps as in [A case on
 the server](#a-case-on-the-server).
 

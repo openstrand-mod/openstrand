@@ -122,16 +122,23 @@ void standInLayer(){
 }
 // The game's list of orders: found once, its state read every time, found again after a load put another HUD there.
 void tracker(){
-    World w;auto s=w.sampler();uint64_t at=0;CHECK(!trackerShown(s,Image,at)&&!at);
+    World w;auto s=w.sampler();Tracker at;CHECK(!trackerShown(s,Image,at)&&!at.logic);
     const uint64_t M=0x38000000ULL,P=0x38001000ULL,V=0x38002000ULL,H=0x38003000ULL,A=0x38004000ULL,L=0x38005000ULL,L2=0x38007000ULL;
     w.put<uint64_t>(Image+PlayerManager,M);w.put<int32_t>(M+ManagerCount,1);w.put<uint64_t>(M+ManagerList,M+0x800);w.put<uint64_t>(M+0x800,P);
     w.put<uint32_t>(P+PlayerNumber,0);w.put<uint64_t>(P+PlayerView,V);w.put<uint64_t>(V+ViewHud,H);
     w.put<int32_t>(H+HudLogicCount,1);w.put<uint64_t>(H+HudLogics,A);w.put<uint64_t>(A,L);
     w.put<uint64_t>(L,Image+TrackerVtable);w.put<int32_t>(L+TrackerState,0);
-    CHECK(!trackerShown(s,Image,at)&&at==L);                          // MUTANT_UINATIVE_TRACKER_ANY
+    CHECK(!trackerShown(s,Image,at)&&at.logic==L);                          // MUTANT_UINATIVE_TRACKER_ANY
     w.put<int32_t>(L+TrackerState,4);CHECK(trackerShown(s,Image,at));
     w.put<uint64_t>(L,Image+0x10);w.put<uint64_t>(A,L2);w.put<uint64_t>(L2,Image+TrackerVtable);w.put<int32_t>(L2+TrackerState,0);
-    CHECK(!trackerShown(s,Image,at)&&at==L2);                         // MUTANT_UINATIVE_TRACKER_STALE
+    CHECK(!trackerShown(s,Image,at)&&at.logic==L2);
+    // Another HUD, and the old list still lies there with its state, as it does after a load: the HUD of now is what counts.
+    const uint64_t H3=0x3800a000ULL,A3=0x3800b000ULL,L3=0x3800c000ULL,O=0x3800e000ULL;w.put<int32_t>(L2+TrackerState,4);CHECK(trackerShown(s,Image,at));
+    w.put<uint64_t>(V+ViewHud,H3);w.put<int32_t>(H3+HudLogicCount,2);w.put<uint64_t>(H3+HudLogics,A3);w.put<uint64_t>(A3,O);w.put<uint64_t>(A3+8,L3);
+    w.put<uint64_t>(O,Image+0x10);w.put<uint64_t>(L3,Image+TrackerVtable);w.put<int32_t>(L3+TrackerState,0);
+    CHECK(!trackerShown(s,Image,at)&&at.logic==L3&&at.index==1);      // MUTANT_UINATIVE_TRACKER_STALE
+    w.put<int32_t>(L3+TrackerState,1);CHECK(trackerShown(s,Image,at));
+    w.put<uint64_t>(V+ViewHud,0);CHECK(!trackerShown(s,Image,at)&&!at.logic);   // no HUD at all
 }
 }
 int main(){

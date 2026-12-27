@@ -438,6 +438,17 @@ static Value unitBody(const std::string& id,int64_t mission,int unit,const std::
     v.set("id",id);v.set("mission",mission);v.set("unit",unit);v.set("where",where);v.set("x",x);return v;
 }
 // Story units: one case u<mission>.<unit> for the whole group, made idempotently by id, final once delivered.
+static void unitsFar(){
+    // Everybody hears of them however far off he is, and who has them: on somebody's back, set down, taken again. Another case he does not.
+    Lab l;l.say("ann",unitBody("u100.3",100,3));
+    const auto far=[&](const char* who,uint64_t since=0){return l.s.read(who,since,1,9000,9000,300,l.now,l.lookup());};
+    const auto holder=[&](const json::Value& v,const std::string& id){for(auto& x:v.get("cases").items())if(x.get("id").string()==id)return x.get("where").string()+" "+x.get("holder").string();return std::string("-");};
+    const auto first=far("bob");CHECK(holder(first,"u100.3")=="porter ann");
+    const auto plain=l.make("ann",40);CHECK(l.s.find(plain)&&holder(far("bob"),plain)=="-");
+    const auto at=uint64_t(far("bob").get("version").integer());auto down=l.step("u100.3","put");down.set("where","ground");down.set("x",0);down.set("y",0);down.set("z",0);down.set("area",1);
+    CHECK(l.say("ann",down).status==200);const auto next=far("bob",at);CHECK(holder(next,"u100.3")=="ground "&&next.get("removed").items().empty());
+    CHECK(l.move("ann","u100.3","take").status==200&&holder(far("bob",at),"u100.3")=="porter ann");
+}
 static void units(){
     Lab l;
     auto a=l.say("ann",unitBody("u100.3",100,3));
@@ -1015,4 +1026,4 @@ static void jobCrates(){
         auto none=makeBody(22);none.set("crate",1);CHECK(l.say("ann",none).status==400);none=body(23,7);none.set("start",-1);CHECK(l.say("ann",none).status==400);}
     {Lab l;for(int64_t run:{int64_t(0),int64_t(-1),int64_t(0x100000000ll)})CHECK(l.say("ann",body(1,run)).status==400);auto d=makeBody(1);d.set("job","7");CHECK(l.say("ann",d).status==400);}
 }
-int main(){ownThings();jobCrates();firstHello();joinerRule();joinerAside();joinerAsk();muleFix();mapCargo();muleRounds();muleGround();muleCustody();muleNoLongRange();mulePost();floodBounds();storagePlaces();giveByRelay();moves();units();refusals();leases();release();absence();feedAndSave();placedAgain();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}
+int main(){ownThings();jobCrates();firstHello();joinerRule();joinerAside();joinerAsk();muleFix();mapCargo();muleRounds();muleGround();muleCustody();muleNoLongRange();mulePost();floodBounds();storagePlaces();giveByRelay();moves();units();unitsFar();refusals();leases();release();absence();feedAndSave();placedAgain();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}
