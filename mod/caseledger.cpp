@@ -189,7 +189,7 @@ HelloReply parseHello(int status,const std::string& text){
 const char* opName(Op o){
     switch(o){case Op::Hello:return "hello";case Op::Make:return "make";case Op::Reserve:return "reserve";case Op::Release:return "release";
               case Op::Take:return "take";case Op::Put:return "put";case Op::Give:return "give";case Op::Deliver:return "deliver";
-              case Op::Lose:return "lose";case Op::Gone:return "gone";case Op::Life:return "life";case Op::Fix:return "fix";case Op::Confirm:return "confirm";case Op::Restore:return "restore";}
+              case Op::Lose:return "lose";case Op::Gone:return "gone";case Op::Life:return "life";case Op::Fix:return "fix";case Op::Confirm:return "confirm";case Op::Restore:return "restore";case Op::Aside:return "aside";}
     return "";
 }
 static std::string metres(double x){char b[32];std::snprintf(b,sizeof b,"%.1f",x);return b;}
@@ -248,7 +248,8 @@ std::string body(const Request& q){
 #endif
         return v.dump();}
     if(q.op==Op::Confirm){v.set("batch",q.id);return v.dump();}
-    if(q.op==Op::Restore)return v.dump();
+    if(q.op==Op::Restore){if(!q.id.empty())v.set("batch",q.id);if(!q.items.empty()){json::Value l=json::Value::array();for(auto n:q.items)l.push(n);v.set("items",l);}return v.dump();}
+    if(q.op==Op::Aside){json::Value l=json::Value::array();for(auto& i:q.ids)l.push(i);v.set("ids",l);return v.dump();}
     if(q.op==Op::Life){
         json::Value cs=json::Value::array();
         for(auto& l:q.lives){json::Value o=json::Value::object();o.set("id",l.id);o.set("life",lifeArray(l.life));o.set("amount",double(l.amount));cs.push(o);}
@@ -816,8 +817,19 @@ void Core::reply(uint64_t tag,int status,const std::string& text,uint64_t now){
     if(pd.op==Op::Confirm){
         if(transient){confirmSent_=false;confirmAt_=now+cfg_.retryMs;}else confirmBatch_.clear();
         return;}
+    if(pd.op==Op::Aside){
+        Told t;t.id=pd.asked.id;t.status=transient?0:status;
+        try{const auto d=json::parse(text);t.code=d.get("code").string();if(status==200)t.moved=uint64_t(std::max<int64_t>(0,d.get("aside").integer(0)));}catch(const std::exception&){}
+        // They are his no longer: this game's own record of each goes at the next look at the cargo, without waiting for the feed.
+#ifndef MUTANT_CASELEDGER_ASIDE_KEPT
+        if(status==200)for(auto& id:pd.asked.ids)if(auto e=cases_.find(id);e!=cases_.end()){e->second.c.where="gone";e->second.c.holder.clear();}
+#endif
+        answered_.push_back(std::move(t));return;}
     if(pd.op==Op::Restore){
+        const bool menu=pd.asked.id!=0;if(transient&&menu){answered_.push_back({pd.asked.id,0,{},0});return;}
         if(transient){restoreWanted_=true;return;}
+        const size_t said=out_.notices.size();Told t;t.id=pd.asked.id;t.status=status;
+        try{const auto d=json::parse(text);t.code=d.get("code").string();if(status==200)t.moved=uint64_t(std::max<int64_t>(0,d.get("restored").integer(0)));}catch(const std::exception&){}
         try{auto d=json::parse(text);if(status==200){const auto n=d.get("restored").integer(0),w=d.get("waiting").integer(0),left=d.get("remaining").integer(0),stored=d.get("stored").integer(0);
 #ifndef MUTANT_CASELEDGER_RESTORE_PLACES
             // Made at once: back in the locker it lay in, or at its place on his body.
@@ -828,6 +840,10 @@ void Core::reply(uint64_t tag,int status,const std::string& text,uint64_t now){
                 n?std::to_string(n)+(n==1?" item":" items")+" given back to you"+(left?" ("+std::to_string(left)+" more when there is room)":""):w?"The items put aside are not confirmed yet; try again in a moment":"No items are put aside for you");}
             else out_.notices.push_back("The items put aside could not be given back: the server refused");}
         catch(const std::exception&){}
+#ifndef MUTANT_CASELEDGER_ASKED_TWICE_SAID
+        if(menu)out_.notices.resize(said);
+#endif
+        if(menu)answered_.push_back(std::move(t));
         return;}
     if(pd.op==Op::Hello){
         if(transient){if(!pd.answer.empty()){answerInFlight_=false;answerAt_=now+cfg_.retryMs;}else{helloSent_=false;helloAt_=now;}return;}
@@ -1289,6 +1305,21 @@ std::vector<OwnItem> Core::things() const {
 #endif
         out.push_back(std::move(x));}
     return out;}
+std::vector<Core::Mine> Core::mine() const {
+    std::vector<Mine> out;
+    for(auto& [slot,l]:locals_){(void)slot;
+        const auto known=l.id.empty()?cases_.end():cases_.find(l.id);
+        if(l.dead||!l.hash||l.muleTruck||out.size()>=OwnMax||(l.where!=OnPorter&&!stored(l.where)))continue;
+#ifndef MUTANT_CASELEDGER_MINE_ANYONES
+        if(known!=cases_.end()&&(known->second.c.job||(!known->second.c.holder.empty()&&known->second.c.holder!=me_)||over(known->second.c)))continue;
+#endif
+        Mine x;x.hash=l.hash;x.amount=l.amount;x.id=l.id;x.carrier=l.storage;x.mission=l.mission;const std::string where=placeName(l.where);
+        if(l.where==OnPorter)x.is=Mine::With;
+        else if(where=="vehicle"||where=="cart"){if(l.id.empty())continue;x.is=Mine::Vehicle;}   // (what is on a vehicle and no case of his may be anybody's)
+        else if(personal(where,l.storage))x.is=Mine::Locker;
+        else continue;
+        out.push_back(std::move(x));}
+    return out;}
 std::vector<OwnItem> thingsOf(const std::vector<cargo::Record>& records){
     std::vector<OwnItem> out;
     for(auto& r:records){
@@ -1655,6 +1686,7 @@ Output Core::tick(const Tick& in){
         vanished(it->first,it->second);it=locals_.erase(it);}
     prevSlots_=cur;primed_=true;
     if(!confirmBatch_.empty()&&!confirmSent_&&now_>=confirmAt_){Request q;q.op=Op::Confirm;q.id=confirmBatch_;Pending p;p.op=Op::Confirm;send(q,p);confirmSent_=true;}
+    if(!helloPending_&&on_)for(auto& a:std::exchange(asked_,{})){Request q;q.op=a.aside?Op::Aside:Op::Restore;q.id=a.batch;q.items=a.items;q.ids=a.ids;Pending p;p.op=q.op;p.asked=std::move(a);send(q,p);}
     if(restoreWanted_&&!helloPending_&&on_){restoreWanted_=false;Request q;q.op=Op::Restore;Pending p;p.op=Op::Restore;send(q,p);}
     // The question's time is over without an answer: nobody could be asked; the server's fallback decides.
 #ifndef MUTANT_CASELEDGER_ASK_TIMEOUT_NONE

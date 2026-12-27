@@ -60,7 +60,7 @@ struct HelloReply { OwnReply own; bool ok=false, first=false; std::vector<HelloA
 HelloReply parseHello(int status,const std::string& body);
 
 // ---- the requests ---------------------------------------------------------------------------------------------------
-enum class Op { Hello, Make, Reserve, Release, Take, Put, Give, Deliver, Lose, Gone, Life, Fix, Confirm, Restore };   // Confirm: the game deleted the items of a put-aside batch (id); Restore: give the stashed items back
+enum class Op { Hello, Make, Reserve, Release, Take, Put, Give, Deliver, Lose, Gone, Life, Fix, Confirm, Restore, Aside };   // Confirm: the game deleted the items of a put-aside batch (id); Restore: give the stashed items back (id: one batch, items: some of it); Aside: what he fetched waits again (ids)
 struct Held { uint32_t hash=0; float life[2]{}, amount=0; std::string tag, where="porter", carrier; bool gear=false; };   // amount: the record's amount (0: the item's default); gear: worn or carried equipment (a weapon, a PCC, a ladder, an anchor)
 constexpr size_t HelloMax=200;   // the most items one hello may name (the server's PerPlayer, world/cases.h)
 constexpr size_t OwnMax=1000;    // ... and one that names the player's own things as well (its OwnMax)
@@ -90,6 +90,7 @@ struct Request {
     uint32_t job=0;                                     // make: a job's own crate, of this run; hello: the run he is in (0: none)
     uint32_t crate=0; int64_t start=0;                  // make: which of the job's crates it is; make, hello: when this player began that run (0: somebody else did)
     std::shared_ptr<const OwnThings> own;               // hello: the player's own things (null: nothing to settle)
+    std::vector<int64_t> items; std::vector<std::string> ids;   // restore, aside
     std::string origin, generation;                     // hello: "host-save" and the id of the host save this game was started from (the launcher says it), else empty
 };
 std::string body(const Request&);                       // the JSON the server takes
@@ -259,6 +260,15 @@ public:
     bool helloPending() const {return helloPending_;}
     // Asks the server to give the player's stashed items back (joiner cargo): sent at the next tick; the items come as cases on their back.
     void restore(){restoreWanted_=true;}
+    // The same from the group's menu (groupmenu.h), and putting back: one batch or some of its things, or the cases that wait again. What became of
+    // it is told once by takeTold(), not by a notice: the menu says it.
+    struct Asked { uint64_t id=0; bool aside=false; std::string batch; std::vector<int64_t> items; std::vector<std::string> ids; };
+    struct Told { uint64_t id=0; int status=0; std::string code; uint64_t moved=0; };   // status 0: no answer
+    void ask(Asked a){asked_.push_back(std::move(a));}
+    std::vector<Told> takeTold(){return std::exchange(answered_,{});}
+    // What he has with him, in his vehicle and in his private lockers, order cargo too.
+    struct Mine { enum Is : uint8_t { With, Vehicle, Locker } is=With; uint32_t hash=0; float amount=0; std::string id, carrier; uint64_t mission=0; };
+    std::vector<Mine> mine() const;
     // The question of a joiner's first hello (joiner_cargo `ask`): open from the server's question to the answer or the end of its time. The
     // copy's items are reported to the ledger by nothing while it is open. `deadline` is in the tick's clock (ms).
     struct Question { bool active=false; unsigned have=0, order=0, merge=0; uint64_t deadline=0, id=0; };
@@ -318,12 +328,12 @@ private:
         bool reserved=false;
     };
     struct Expect { std::string id; uint32_t hash=0; bool carried=false; std::array<double,3> at{}; uint64_t issued=0; float amount=0; bool post=false; };
-    struct Pending { Op op=Op::Take; std::string id; uint64_t slot=0; std::vector<uint64_t> held; std::set<uint64_t> copy; std::string answer; };   // copy: the hello's untagged items (the host's cargo copy); answer: the joiner answer this hello carries
+    struct Pending { Op op=Op::Take; std::string id; uint64_t slot=0; std::vector<uint64_t> held; std::set<uint64_t> copy; std::string answer; Asked asked={}; };   // copy: the hello's untagged items (the host's cargo copy); answer: the joiner answer this hello carries
     struct Round {uint32_t next=0;uint64_t opens=0;uint32_t item=0;float amount=0;};
     std::map<std::string,Round> muleRounds_;std::map<std::string,uint64_t> fixDone_;std::set<std::string> fixSkipped_,fixAgain_;   // fix replacement: round -> the record replaced; MULEs and rounds already noted
     bool muleFeedKnown_=false;
     Question question_;std::set<uint64_t> askSlots_;std::string answerWanted_,answerSent_;bool answerInFlight_=false;uint64_t answerAt_=0,askCount_=0;
-    std::string confirmBatch_;bool confirmSent_=false,restoreWanted_=false;uint64_t confirmAt_=0;   // joiner cargo: the put-aside batch whose deletion the server is told of (resent until it answers)
+    std::string confirmBatch_;std::vector<Asked> asked_;std::vector<Told> answered_;bool confirmSent_=false,restoreWanted_=false;uint64_t confirmAt_=0;   // joiner cargo: the put-aside batch whose deletion the server is told of (resent until it answers)
     std::string worldId(const cargo::Record&) const;
     Config cfg_;
     std::set<std::string> blocked_,worldSnapshot_,caseSnapshot_;bool worldOn_=true,worldSnapshotPending_=false,caseSnapshotPending_=false;

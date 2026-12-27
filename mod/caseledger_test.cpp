@@ -1726,6 +1726,25 @@ struct JoinerLab {
         return o;}
     void feed(){auto lookup=[&](const std::string&,const std::string&,const std::string&){return place();};g.core.feed(200,server.read(g.me,0,226,0,0,3000,int64_t(g.now/1000),lookup,0).dump(),g.now);}
 };
+// From the group's menu: one thing of what waits, and back again; what came of it is told to the menu and to nobody else.
+static void askedFor(){
+    JoinerLab L("order");const auto pumps=[&](int n){for(int i=0;i<n;++i)L.pump();};pumps(4);CHECK(L.server.stashedItems("bob")==2&&L.server.stashOf("bob"));if(!L.server.stashOf("bob"))return;
+    const std::string batch=L.server.stashOf("bob")->at(0).id;const size_t said=L.g.notices.size();
+    L.g.core.ask({7,false,batch,{1},{}});pumps(8);auto t=L.g.core.takeTold();CHECK(t.size()==1&&t[0].id==7&&t[0].status==200&&t[0].moved==1&&L.g.core.takeTold().empty()&&L.g.notices.size()==said);
+    CHECK(L.g.count(Crate)+L.g.count(Crate+1)==1&&L.server.stashedItems("bob")==1);
+    // What he has with him, and which of it is that case.
+    std::string id;size_t with=0;for(auto& m:L.g.core.mine()){CHECK(m.is==Core::Mine::With);++with;if(m.hash==Crate||m.hash==Crate+1)id=m.id;}CHECK(with==2&&!id.empty());
+    // No answer: said, and not tried again behind his back.
+    L.g.core.ask({8,true,{},{},{id}});{auto o=L.g.tick();for(auto& q:o.requests)if(q.op==Op::Aside)L.g.core.reply(q.tag,0,"",L.g.now);}t=L.g.core.takeTold();CHECK(t.size()==1&&t[0].status==0);pumps(4);CHECK(L.g.count(Crate)+L.g.count(Crate+1)==1&&L.server.stashedItems("bob")==1);
+    L.g.core.ask({9,true,{},{},{id}});pumps(4);t=L.g.core.takeTold();CHECK(t.size()==1&&t[0].id==9&&t[0].status==200&&t[0].moved==1);
+    CHECK(L.g.count(Crate)+L.g.count(Crate+1)==0&&L.g.count(Other)==1&&L.server.stashedItems("bob")==2);
+    // Refused: the record stays, the reason is told.
+    L.g.core.ask({10,true,{},{},{"c999"}});pumps(3);t=L.g.core.takeTold();CHECK(t.size()==1&&t[0].status==404&&t[0].code=="missing"&&L.g.count(Other)==1);
+    L.g.core.ask({11,false,"nobatch",{},{}});pumps(3);t=L.g.core.takeTold();CHECK(t.size()==1&&t[0].status==404&&L.g.notices.size()==said);
+    // What somebody else holds is not his, though the record is still here.
+    L.g.core.ask({12,false,{},{},{}});pumps(8);id.clear();size_t before=0;for(auto& m:L.g.core.mine()){++before;if(m.hash==Crate)id=m.id;}CHECK(before==3&&!id.empty());
+    L.g.core.feed(200,feedOf({cj(id,"porter","ann",0,0,0,Crate,"",99999999999)}),L.g.now);size_t after=0;for(auto& m:L.g.core.mine()){++after;CHECK(m.id!=id);}CHECK(after==2);
+}
 static void joinerAside(){
     {JoinerLab L("order");L.pump();CHECK(L.g.count(Crate)==1);L.pump();   // hello out and answered; the next tick deletes the crates, the weapon stays
      CHECK(L.g.count(Crate)==0&&L.g.count(Crate+1)==0&&L.g.count(Other)==1);
@@ -2015,7 +2034,7 @@ static void jobStrays(){
     {   JobLab L;Game a("ann"),b("bob"),c("cee");L.add(c);c.job=7;c.porter={12,0,3};const auto id=stolen(L,a,b);away(a);a.mules.clear();a.job=0;
         L.run(3);CHECK(L.server.find(id)->where=="ground");L.run(60);CHECK(L.server.find(id)->where=="ground"&&b.count(Crate)==1&&c.count(Crate)==1);}
 }
-int main(){ownThings();jobCrates();jobStrays();crateNumbers();joinerAsk();joinerAside();joinerMarker();muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();mulePost();postHello();muleHome();muleTruckTheft();ownTruckAfterMule();muleCustody();answerLines();storagePlaces();makeRefs();
+int main(){ownThings();jobCrates();jobStrays();crateNumbers();joinerAsk();joinerAside();askedFor();joinerMarker();muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();mulePost();postHello();muleHome();muleTruckTheft();ownTruckAfterMule();muleCustody();answerLines();storagePlaces();makeRefs();
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();menuDrop();menuEvent();loser();race();startAndLoad();loading();life();giving();givingRefused();takeRefusedBacksOff();groundCopyMovedByGame();

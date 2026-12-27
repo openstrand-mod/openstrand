@@ -104,6 +104,17 @@ static void undo(){
     Server off({"cargo_undo=off"});const auto x=off.make("ann",46);off.move("ann",x,"gone");l=line(off.read("ann"),"gone",46);CHECK(!l.isNull()&&!l.has("undo"));off.say("ann","undo",l.get("id").integer(),403);
     CHECK(presetPolicy("friends").cargoUndo=="on"&&presetPolicy("public").cargoUndo=="off");
 }
+// Where his things are that are not with him.
+static void elsewhere(){
+    Server s;const auto read=[&](const std::string& who){auto r=s.raw("GET","journal?where=1","",who);CHECK(r.status==200);return r.status==200?json::parse(r.body):Value();};
+    CHECK(!s.read("ann").has("elsewhere")&&read("ann").get("elsewhere").items().empty());
+    const auto mine=s.make("ann",61),far=s.make("ann",62),lent=s.make("ann",63);s.make("bob",64);s.drop("ann",far);s.drop("ann",lent);s.move("bob",lent,"take");s.make("bob",65,0,"u88.0",88);
+    const auto d=read("ann");const auto& l=d.get("elsewhere").items();CHECK(l.size()==3);if(l.size()!=3)return;
+    size_t good=0;for(auto& e:l){const auto h=e.get("hash").integer();good+=(h==62&&e.get("where").string()=="ground"&&e.has("x")&&!e.has("who"))||(h==63&&e.get("who").string()=="Bob"&&!e.has("x"))||(h==65&&e.get("order").integer()==88&&e.get("who").string()=="Bob");}
+    CHECK(good==3&&d.dump().find(s.whereIs(lent,"holder"))==std::string::npos);
+    auto same=json::parse(s.raw("GET","journal?where=1&version="+d.get("version").string(),"","ann").body);CHECK(same.get("unchanged").boolean());
+    s.move("bob",lent,"put","{\"where\":\"ground\",\"x\":5,\"y\":0,\"z\":0,\"area\":1}");same=json::parse(s.raw("GET","journal?where=1&version="+d.get("version").string(),"","ann").body);CHECK(!same.has("unchanged"));
+}
 // One thing of what waits, the rest later, and back again what was not meant.
 static void chosen(){
     Server s;for(uint32_t h:{51u,52u,53u}){const auto id=s.make("ann",h);s.move("ann",id,"gone");s.say("ann","undo",line(s.read("ann"),"gone",h).get("id").integer());}
@@ -148,6 +159,6 @@ static void caps(){
         bool threw=false;try{c.load(json::parse(bad));}catch(const std::exception&){threw=true;}CHECK(threw);}
 }
 int main(){
-    try{whose();one();seen();undo();chosen();gear();caps();}catch(const std::exception& e){std::fprintf(stderr,TEST_LABEL " oracle: %s\n",e.what());return 1;}
+    try{whose();elsewhere();one();seen();undo();chosen();gear();caps();}catch(const std::exception& e){std::fprintf(stderr,TEST_LABEL " oracle: %s\n",e.what());return 1;}
     if(failures)return 1;
     std::printf("journal tests: ok\n");return 0;}

@@ -814,11 +814,13 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
   `restore` with `batch` gives back that batch only, with `items` (`[1,3]`, numbers as `journal` lists them) those things of it.
   `{"op":"aside","ids":["c1a"]}` lets things the caller fetched that way wait again (`403 not-fetched` for any other thing, `403 not-yours` once
   somebody else has it).
-- `GET .../coop/journal[?version=V]` (`world/journal.h`): what happened to the caller's cargo and to the group's story: `version`, `lines` (the newest
+- `GET .../coop/journal[?version=V][&where=1]` (`world/journal.h`): what happened to the caller's cargo and to the group's story: `version`, `lines` (the newest
   first, at most 300), `seen` (the last line the caller has read), `waiting` and `fetched` (the cases `aside` takes). With the version the caller has, `unchanged:true` and nothing else.
   A line has `id`, `ago` (seconds), `kind` (`taken`, `delivered`, `given`, `stolen`, `dropped`, `lost`, `gone`, `gear`, `fetched`, `aside`, `story`,
   `split`, `moved`), `mine` (the caller did it), `everybody`, `by` (a name, empty for a MULE or the time), `whom` (whose thing it was, when the caller did
   it), `hash`, `count`, `order`, `orders`, for `gear` `kept`, `made` and `waiting`, and `undo` (how many things can be given back) or `undone`.
+  With `where=1` also `elsewhere`, at most 200: the caller's cargo that is not with them and the cases of orders under way, each with `id`, `hash`, `amount`,
+  `where`, `order` and `unit` for an order's case, and either `who` has it or `x`, `y`, `z` and `area`.
   `waiting` lists batches: `batch`, `how`, `ago`, `ready` (the game has let go of them) and `items` (`n`, `hash`, `life`, `amount`, `where`, `carrier`, `slot`).
 - `POST .../coop/journal`: `{"op":"seen","id":N}`, and `{"op":"undo","id":N}`: the things of a line `gone` or `lost` wait for whoever did it, once, within a
   week, under the rule `cargo_undo` (`403 cargo-undo-off`, `409 not-undoable`, `409 found` when somebody has picked up the lost case).

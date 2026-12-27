@@ -822,6 +822,16 @@ private:
         Answer a;a.body=json::Value::object();a.body.set("format",1);a.body.set("aside",uint64_t(over.size()));return a;}
 public:
     // What waits for him, thing by thing, as restore names them.
+    // His things that are not with him: somebody has them, they lie somewhere, or a MULE took them. And the cases of orders, whoever carries them: his game
+    // knows which of those orders are his too. The latest first.
+    std::vector<const Case*> elsewhere(const std::string& me) const {std::vector<const Case*> out;
+        for(auto& [id,c]:cases_){(void)id;if(ended(c)||c.where=="lost"||c.job||(c.holder==me&&c.where!="mule"&&c.where!="post"))continue;
+#ifndef MUTANT_CASES_ELSEWHERE_ANYONES
+            if(c.owner!=me&&c.unit<0)continue;
+#endif
+            out.push_back(&c);}
+        std::stable_sort(out.begin(),out.end(),[](auto* a,auto* b){return a->changed>b->changed;});if(out.size()>200)out.resize(200);
+        return out;}
     // What he fetched and still has: the cases that may be put aside again.
     json::Value fetched(const std::string& me) const {auto out=json::Value::array();
         for(auto& [id,c]:cases_)if(c.creator==me&&c.holder==me&&(c.where=="porter"||c.where=="shelf")

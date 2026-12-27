@@ -1803,14 +1803,14 @@ void World::journalTake(int64_t now){
 void World::journalStory(const std::string& kind,const std::string& by,const std::string& name,const std::vector<int64_t>& orders,int64_t now){
     std::lock_guard<std::mutex> g(lock_);journal::Line l;l.kind=kind;const auto who=players_.find(by);l.by=who==players_.end()?by:who->second.id;l.byName=name;l.whom=journal::Everybody;l.orders=orders;if(l.orders.size()>journal::OrdersMax)l.orders.erase(l.orders.begin(),l.orders.end()-long(journal::OrdersMax));
     journal_.note(std::move(l),now);dirty_=true;++changes_;}
-Reply World::journalRead(const std::string& token,const std::string& version,int64_t now){
+Reply World::journalRead(const std::string& token,const std::string& version,bool where,int64_t now){
     std::lock_guard<std::mutex> g(lock_);auto* me=chatPlayer(token,now);
     if(!me)return noticeTokenRefused();
     journalTake(now);
     if(journal_.meet(me->id)){dirty_=true;++changes_;}
     const auto waiting=cases_.waiting(me->id,now);
     // What waits changes without a line of its own when the game confirms it: both are in the number.
-    const auto mark=std::to_string(journal_.version())+"-"+std::to_string(cases_.stashStamp(me->id))+"-"+std::to_string(journal_.seen(me->id));
+    const auto mark=std::to_string(journal_.version())+"-"+std::to_string(cases_.stashStamp(me->id))+"-"+std::to_string(journal_.seen(me->id))+(where?"-"+std::to_string(cases_.version()):std::string());
     Value out=Value::object();out.set("format",1);out.set("version",mark);
 #ifndef MUTANT_JOURNAL_ALWAYS_WHOLE
     if(version==mark){out.set("unchanged",true);return ok(out);}
@@ -1827,7 +1827,14 @@ Reply World::journalRead(const std::string& token,const std::string& version,int
         if(l->undone)e.set("undone",true);
         if(policy_.cargoUndo=="on"&&policy_.cargo=="on"&&journal::Book::canUndo(*l,me->id,now))e.set("undo",uint64_t(l->things.size()));
         lines.push(e);}
-    out.set("lines",lines);out.set("seen",journal_.seen(me->id));out.set("waiting",waiting);out.set("fetched",cases_.fetched(me->id));return ok(out);}
+    out.set("lines",lines);out.set("seen",journal_.seen(me->id));out.set("waiting",waiting);out.set("fetched",cases_.fetched(me->id));
+    if(where){auto list=Value::array();if(policy_.cargo=="on")for(const auto* c:cases_.elsewhere(me->id)){auto e=Value::object();e.set("id",c->id);e.set("hash",c->hash);e.set("amount",c->amount);e.set("where",c->where);
+            if(!c->holder.empty()&&c->where!="mule"&&c->where!="post")e.set("who",nameOf(c->holder));
+            else{e.set("x",c->at.x);e.set("y",c->at.y);e.set("z",c->at.z);e.set("area",c->at.area);}
+            if(c->unit>=0){e.set("order",c->mission);e.set("unit",c->unit);}
+            list.push(e);}
+        out.set("elsewhere",list);}
+    return ok(out);}
 Reply World::journalSay(const std::string& token,const std::string& body,int64_t now){
     std::lock_guard<std::mutex> g(lock_);auto* me=chatPlayer(token,now);
     if(!me)return noticeTokenRefused();

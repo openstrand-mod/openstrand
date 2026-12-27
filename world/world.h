@@ -406,7 +406,7 @@ public:
     void importEvents(const std::string& link,const std::string& server,const std::map<EventKey,LinkEvent>&,int64_t lease,int64_t now,const Filter& objectImport,const Filter& objectExport);
     // What happened while a player was away (journal.h, docs/design/group-menu.md): his lines, up to which he has read, and what waits for him.
     // version: the one he has already; the same again is answered with `unchanged`. Say: {"op":"seen","id"} or {"op":"undo","id"}.
-    Reply journalRead(const std::string& token,const std::string& version,int64_t now);
+    Reply journalRead(const std::string& token,const std::string& version,bool where,int64_t now);   // where: also where his things are that are not with him
     Reply journalSay(const std::string& token,const std::string& body,int64_t now);
     // A line for everybody about the group's story (groupstory.h): story, split or moved, by that player, with the orders that are new.
     void journalStory(const std::string& kind,const std::string& by,const std::string& name,const std::vector<int64_t>& orders,int64_t now);
