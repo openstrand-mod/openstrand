@@ -3,6 +3,13 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
+## Unreleased
+
+- **An invite says how far it reaches.** The invite of **Host a game** holds the addresses of your PC, and a home address works only inside your home. The launcher now says so under the invite, opens your router's port as soon as you tick the box,
+  and shows the steps for friends in other homes (**How friends elsewhere can join**). A join that cannot work says why, where it used to blame the firewall.
+- **Your router has to be set by hand?** Friends can paste your internet address behind the invite.
+- New guide: [Playing with friends who are not in your home](docs/players/friends-elsewhere.md), with your router or Tailscale.
+
 ## v0.11.1 (2026-12-27, alpha)
 
 Plays together with v0.11.0.

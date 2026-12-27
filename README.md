@@ -59,6 +59,7 @@ OpenStrand is a fan project and is not affiliated with or endorsed by the game's
 | I want to... | Go to |
 |---|---|
 | Play it | [Quick start](#quick-start) |
+| Play with friends in other homes (router, Tailscale) | [Friends who are not in your home](docs/players/friends-elsewhere.md) |
 | Know whether it is safe | [Is OpenStrand safe?](docs/players/safety.md) |
 | Read it in my language, or correct a line | [Translating](docs/contributing/translating.md) |
 | Help test | [Help test](#help-test) |
@@ -148,6 +149,7 @@ Requirements: DEATH STRANDING DIRECTOR'S CUT on Steam, build 13300582 (betas: No
 2. Start **OpenStrand** (`openstrand.exe`) from the desktop shortcut and set your name. Use a nickname.
 3. To join a server: **Play**, **Join a friend**, paste the group invite (`DSG-...`), **Join**.
 4. To host one: **Play**, **Host a game**, choose **Shared story** or **Each our own story**, then **Start the shared story** or **Start the game**. Send the `DSG-...` invite shown there to your players.
+5. Friends in other homes? They need one more step: your router or Tailscale, two minutes either way. [Playing with friends who are not in your home](docs/players/friends-elsewhere.md).
 
 Setup, the launcher and the mod are not code-signed yet, so SmartScreen warns on first run
 ([why, and how to check the download](docs/players/safety.md)).
@@ -333,6 +335,7 @@ sources in [docs/status/](docs/status/README.md).
 | [docs/TASKS.md](docs/TASKS.md) | Open work: live tests, builds, research |
 | [Strandbox entity grid](docs/status/entities.md), [story grid](docs/status/story.md) | What works for each enemy, boss and story piece |
 | [CHANGELOG.md](CHANGELOG.md) | Changes per release; full notes in [docs/releases/](docs/releases/) |
+| [docs/players/friends-elsewhere.md](docs/players/friends-elsewhere.md) | Hosting for friends in other homes: router, Tailscale, port forwarding |
 | [docs/players/safety.md](docs/players/safety.md) | Before installing: what it changes and sends, why Windows warns, how to check it |
 | [docs/players/testers.md](docs/players/testers.md) | Testers: install, join, report, stay safe |
 | [docs/players/](docs/players/) | Players: install, launcher, test saves, voice, route challenges, collections, jobs, Strandbox, troubleshooting |

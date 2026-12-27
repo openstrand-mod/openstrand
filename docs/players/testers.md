@@ -82,7 +82,7 @@ one of you hosts.
   the `DSG-...` invite. Hosting from the launcher: **Play**, **Host a game**, **Shared story** or **Each our own story**, then
   **Start the shared story**; the host's Windows Firewall must allow the server's port, and players in other
   homes need a route to the host (the launcher's **Open my router's port while hosting** setting, a port forwarded by hand,
-  or a VPN: [players outside your home network](../hosting/group-server.md#players-outside-your-home-network)). A rented machine avoids this:
+  or a VPN: [friends who are not in your home](friends-elsewhere.md)). A rented machine avoids this:
   [group-server.md](../hosting/group-server.md#hosting-from-the-launcher),
   [rented-server.md](../hosting/rented-server.md).
 - **One PC, one copy of the game:** many tasks need one copy only (see **Needs** in the task list), and you can test

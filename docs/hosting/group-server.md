@@ -45,18 +45,21 @@ The launcher keeps the world file (`world.json`) in `world\` inside `%LOCALAPPDA
 
 ### Players outside your home network
 
+Step by step, for players: [Playing with friends who are not in your home](../players/friends-elsewhere.md).
+
 Players on your LAN or Tailscale need nothing more. Players elsewhere on the internet need the server's port (TCP and
 UDP, the same number) to reach this PC through your router. Two ways:
 
 - **Automatic (UPnP, NAT-PMP, PCP).** In **Settings**, turn on **Open my router's port while hosting (UPnP, NAT-PMP)**
-  (off by default). When you start the group server, the launcher asks your router to forward the server's port for one
+  (off by default; the same box is on **Host a game**). When you open **Host a game** or start the group server, the launcher asks your router to forward the server's port for one
   hour at a time, renews it while the launcher runs, and removes it when you close the launcher or clear the box. A
   mapping left by a crash is removed at the next start. The launcher then says which method worked and your internet
   address, and adds that address to the invite as its last route. It talks only to your router and asks no outside
   service for your address. It opens only the group server's port (`49100` by default).
 - **By hand.** If the launcher says no router answered, or you prefer it, forward TCP and UDP port `49100` (the host port + 100; shown
   in the invite's port) to this PC in your router's settings, give this PC a fixed address in the router, and send the
-  address your internet provider gives you (your router's status page shows it) along with the invite. Use Tailscale
+  address your internet provider gives you (your router's status page shows it) along with the invite. Players paste both
+  into **Join a friend**, with a space between them. Use Tailscale
   or [a rented server](rented-server.md) when neither works.
 
 Automatic mapping does not work when the router has UPnP and NAT-PMP switched off, or when your internet address is

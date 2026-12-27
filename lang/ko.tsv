@@ -3079,6 +3079,34 @@ Public	공용
 Choose a preset to read what it does	프리셋을 고르면 기능을 읽을 수 있어요
 Use preset	프리셋 사용
 No LAN or Tailscale IPv4 address is available. Connect to a network and try again.	사용할 수 있는 LAN이나 Tailscale IPv4 주소가 없어요. 네트워크에 연결하고 다시 시도해요.
+How friends elsewhere can join	다른 곳에 있는 친구가 참가하는 방법
+How friends elsewhere can join...	다른 곳에 있는 친구가 참가하는 방법...
+Open the guide	안내 열기
+This invite works from anywhere.	이 초대 코드는 어디서나 쓸 수 있어요.
+Asking your router to let your friends in. Wait a moment before you send the invite.	친구가 들어올 수 있게 공유기에 요청하고 있어요. 초대 코드를 보내기 전에 잠시 기다려요.
+Your router did not open the way by itself.	공유기가 스스로 길을 열지 않았어요.
+This invite works in your home, and for friends who are connected to the same Tailscale (or other VPN) as you.	이 초대 코드는 우리 집에서, 그리고 나와 같은 Tailscale(또는 다른 VPN)에 연결된 친구가 쓸 수 있어요.
+This invite works only inside your home.	이 초대 코드는 우리 집 안에서만 쓸 수 있어요.
+For friends elsewhere, use Tailscale: see How friends elsewhere can join.	다른 곳에 있는 친구와는 Tailscale을 써요: ‘다른 곳에 있는 친구가 참가하는 방법’을 봐요.
+Friends elsewhere? Tick the box below, or see How friends elsewhere can join.	친구가 다른 곳에 있나요? 아래 항목을 켜거나 ‘다른 곳에 있는 친구가 참가하는 방법’을 봐요.
+This invite works only inside the host's home. Your PC seems to be on another network, so it cannot get there.	이 초대 코드는 호스트의 집 안에서만 쓸 수 있어요. 내 PC는 다른 네트워크에 있는 것 같아서 연결할 수 없어요.
+Are you somewhere else? Then the host has to send you a new invite. In Host a game they tick "My friends are not at my home", or you both use Tailscale. The steps are there under "How friends elsewhere can join".	다른 곳에 있나요? 그러면 호스트가 새 초대 코드를 보내야 해요. 호스트가 ‘게임 호스트’에서 ‘친구가 우리 집에 있지 않아요’를 켜거나, 둘 다 Tailscale을 써요. 방법은 그곳의 ‘다른 곳에 있는 친구가 참가하는 방법’에 있어요.
+The host's PC can be reached from outside only through Tailscale (or another VPN), and this PC is not connected to one.	호스트의 PC는 밖에서 Tailscale(또는 다른 VPN)로만 연결할 수 있는데, 이 PC는 어디에도 연결되어 있지 않아요.
+Connect to the same one as the host, then join again.	호스트와 같은 것에 연결한 다음 다시 참가해요.
+You are both on a VPN such as Tailscale. Check that it is the same one and that the host shares their PC with you there. Then ask the host to start the game and to check their Windows Firewall.	둘 다 Tailscale 같은 VPN에 연결되어 있어요. 같은 VPN인지, 호스트가 거기서 자기 PC를 나와 공유했는지 확인해요. 그런 다음 호스트에게 게임을 시작하고 Windows 방화벽을 확인해 달라고 해요.
+An invite holds the addresses of your PC. Your home address works only inside your home, so friends elsewhere need one of these two ways.	초대 코드에는 내 PC의 주소가 들어 있어요. 집 주소는 집 안에서만 통하므로, 다른 곳에 있는 친구에게는 다음 두 방법 중 하나가 필요해요.
+1. YOUR ROUTER (nothing to install)	1. 공유기 (설치할 것 없음)
+Tick "My friends are not at my home" on the page Host a game. Your router then lets them in while you host. When the line under the invite says that it works from anywhere, copy the invite and send it.	‘게임 호스트’ 페이지에서 ‘친구가 우리 집에 있지 않아요’를 켜요. 그러면 호스트하는 동안 공유기가 친구를 들여보내요. 초대 코드 아래 줄에 어디서나 쓸 수 있다고 나오면 초대 코드를 복사해서 보내요.
+2. TAILSCALE (free; when the router does not do it)	2. TAILSCALE (무료, 공유기로 안 될 때)
+- You and your friends install Tailscale from tailscale.com and sign in.	- 나와 친구들이 tailscale.com에서 Tailscale을 설치하고 로그인해요.
+- On Tailscale's website, open Machines, choose Share beside your PC, and send your friends that link. They accept it.	- Tailscale 웹사이트에서 ‘Machines’를 열고 내 PC 옆의 ‘Share’를 선택한 다음, 그 링크를 친구에게 보내요. 친구가 수락해요.
+- While Tailscale is connected on every PC, open Host a game again, copy the invite and send it.	- 모든 PC에서 Tailscale이 연결된 상태로 ‘게임 호스트’를 다시 열고, 초대 코드를 복사해서 보내요.
+Radmin VPN, ZeroTier and others work the same way.	Radmin VPN, ZeroTier 등도 같은 방식으로 쓸 수 있어요.
+In both cases, send a NEW invite: an old one keeps the old addresses. If Windows asks whether openstrand-server may use your network, allow it.	두 경우 모두 새 초대 코드를 보내요. 예전 초대 코드에는 예전 주소가 남아 있어요. Windows에서 openstrand-server가 네트워크를 써도 되는지 물으면 허용해요.
+For friends outside your home, unless you use Tailscale.	집 밖의 친구를 위한 설정이에요. Tailscale을 쓰면 필요 없어요.
+Your router is asked to let players reach this PC until you close the launcher.	런처를 닫을 때까지 플레이어가 이 PC에 연결할 수 있게 공유기에 요청해요.
+The invite then holds your internet address, so send it after you ticked this.	그러면 초대 코드에 내 인터넷 주소가 들어가므로, 이것을 켠 다음에 보내요.
+The steps for friends who are not in your home: your router, or Tailscale.	우리 집에 없는 친구를 위한 방법이에요: 공유기 또는 Tailscale.
 
 # ==== Launcher: status line after pressing the main button
 Xbox app launch requested	Xbox 앱 실행을 요청했어요
@@ -4012,8 +4040,6 @@ Nothing you set is lost.	설정한 것은 사라지지 않아요.
 How you play together	함께 플레이하는 방식
 Opens the play styles: what is shared, how cutscenes and orders work, for everyone who joins you.	플레이 스타일을 열어요. 참가하는 모두에게 적용되는 공유 범위, 컷신과 의뢰 방식이에요.
 Open my router's port	공유기 포트 열기
-Needed when a friend outside your home cannot join you and you do not use Tailscale.	집 밖의 친구가 참가하지 못하고 Tailscale을 쓰지 않을 때 필요해요.
-Your router is asked to let players reach this PC while you host, and to close it again when you stop.	호스트하는 동안 공유기에 플레이어가 이 PC에 접속하게 열어 달라고 요청하고, 멈추면 다시 닫아 달라고 해요.
 The game folder, how many players you see, voice chat and links.	게임 폴더, 보이는 플레이어 수, 음성 채팅, 링크예요.
 Your play style, your character and what you share with the players near you.	플레이 스타일, 내 캐릭터, 근처 플레이어와 공유할 것이에요.
 Record a route in the game and race others on it.	게임에서 경로를 기록하고 다른 사람과 그 경로로 겨뤄요.
