@@ -3086,6 +3086,31 @@ How friends elsewhere can join	别处的好友如何加入
 How friends elsewhere can join...	别处的好友如何加入...
 Open the guide	打开指南
 This invite works from anywhere.	这个邀请在任何地方都能用。
+Steam did not find the host's game. Ask the host to start their group (Host a game, then Host and play) with "Friends can join through Steam" ticked, and check that you both are signed in to Steam. Then join again.	Steam没有找到主机的游戏。请让主机在勾选“好友可以通过Steam加入”后启动他们的组（“主持游戏”，然后“主持并游玩”），并确认你们都已登录Steam。然后再次加入。
+Friends can join through Steam	好友可以通过Steam加入
+For friends who have the game on Steam: nothing to install, no router.	适用于在Steam上拥有游戏的好友：无需安装任何东西，也不用设置路由器。
+The invite then names your Steam account, and while you host, Steam shows you as playing.	邀请中会包含你的Steam账号；在你主持期间，Steam会显示你正在游戏中。
+Steam carries the connection, and it goes from PC to PC where it can.	连接由Steam负责，在可行时直接从电脑到电脑。
+This invite works from anywhere for friends who have the game on Steam. Friends with the Epic or Xbox version who are not at your home need one of the ways under How friends elsewhere can join.	在Steam上拥有游戏的好友在任何地方都能用这个邀请。使用Epic或Xbox版且不在你家的好友，需要“别处的好友如何加入”中的一种方式。
+1 friend is connected through Steam.	有1位好友通过Steam连接。
+{#1} friends are connected through Steam.	有{#1}位好友通过Steam连接。
+The way through Steam is closed: {1}	通过Steam的连接已关闭：{1}
+The way through Steam did not open on your PC: {1}	你的电脑上未能打开通过Steam的连接：{1}
+Windows did not start it.	Windows没有启动它。
+Start Steam and sign in.	请启动Steam并登录。
+Steam is not running. Start Steam and sign in.	Steam没有运行。请启动Steam并登录。
+Steam did not answer. Is it signed in, with an account that has the game?	Steam没有响应。是否已用拥有该游戏的账号登录？
+The game's Steam file (steam_api64.dll) is missing. Let Steam check the game's files.	缺少游戏的Steam文件（steam_api64.dll）。请让Steam验证游戏文件。
+The game's Steam file (steam_api64.dll) is not the one this version knows.	游戏的Steam文件（steam_api64.dll）不是这个版本认识的那个。
+This Steam is too old, or too new, for the way through Steam. Let Steam update itself.	这个Steam对于通过Steam的连接来说太旧或太新。请让Steam自行更新。
+No free port on this PC.	这台电脑上没有空闲端口。
+Looking for your friend's game through Steam...	正在通过Steam寻找好友的游戏...
+Joining the group's server through Steam; {1} using separate co-op saves.	正在通过Steam加入组服务器；{1}，使用独立的合作存档。
+The host's PC did not answer at the addresses in this invite. The invite also leads through Steam, but that works only with the Steam version of the game, and yours is another one.	主机的电脑在这个邀请的地址上没有响应。邀请也可以通过Steam连接，但那只适用于Steam版游戏，而你的是其他版本。
+Ask the host to open their router's port or to use Tailscale, and to send you a new invite.	请让主机打开路由器端口或使用Tailscale，并给你发一个新邀请。
+The host's PC answered through Steam, but this invite is not the one of their group now. Ask for a new one.	主机的电脑通过Steam响应了，但这个邀请不是他们当前组的。请索取新的。
+Do you and your friends all have the game on Steam? Then you need nothing: leave "Friends can join through Steam" ticked on the page Host a game, and send the invite.	你和好友都在Steam上拥有游戏吗？那就什么都不需要：在“主持游戏”页面保持勾选“好友可以通过Steam加入”，然后发送邀请。
+For a friend with the Epic or Xbox version, or when you do not want to use Steam: an invite holds the addresses of your PC, and your home address works only inside your home. Friends elsewhere then need one of these two ways.	如果有好友使用Epic或Xbox版，或者你不想用Steam：邀请里包含你电脑的地址，而家里的网络地址只在家里有效。这时别处的好友需要以下两种方式之一。
 Asking your router to let your friends in. Wait a moment before you send the invite.	正在请求你的路由器让好友进来。请稍等片刻再发送邀请。
 Your router did not open the way by itself.	你的路由器没有自动开放通道。
 This invite works in your home, and for friends who are connected to the same Tailscale (or other VPN) as you.	这个邀请在你家里能用，与你连接到同一个Tailscale（或其他VPN）的好友也能用。
@@ -3097,7 +3122,6 @@ Are you somewhere else? Then the host has to send you a new invite. In Host a ga
 The host's PC can be reached from outside only through Tailscale (or another VPN), and this PC is not connected to one.	从外面只能通过Tailscale（或其他VPN）连到主机的电脑，而这台电脑没有连接任何VPN。
 Connect to the same one as the host, then join again.	请连接到与主机相同的VPN，然后重新加入。
 You are both on a VPN such as Tailscale. Check that it is the same one and that the host shares their PC with you there. Then ask the host to start the game and to check their Windows Firewall.	你们都连接了Tailscale之类的VPN。请确认是同一个，并且主机在那里把自己的电脑共享给了你。然后请主机启动游戏，并检查其Windows防火墙。
-An invite holds the addresses of your PC. Your home address works only inside your home, so friends elsewhere need one of these two ways.	邀请里包含你电脑的地址。你家里的网络地址只在家里有效，所以别处的好友需要以下两种方式之一。
 1. YOUR ROUTER (nothing to install)	1. 你的路由器（无需安装任何东西）
 Tick "My friends are not at my home" on the page Host a game. Your router then lets them in while you host. When the line under the invite says that it works from anywhere, copy the invite and send it.	在“主持游戏”页面勾选“我的好友不在我家”。这样在你主持时，路由器会让他们进来。当邀请下面那行显示在任何地方都能用时，复制邀请并发送。
 2. TAILSCALE (free; when the router does not do it)	2. TAILSCALE（免费；路由器做不到时使用）

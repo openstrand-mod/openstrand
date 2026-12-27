@@ -3083,6 +3083,31 @@ How friends elsewhere can join	Как присоединиться друзья�
 How friends elsewhere can join...	Как присоединиться друзьям из других мест...
 Open the guide	Открыть руководство
 This invite works from anywhere.	Это приглашение работает откуда угодно.
+Steam did not find the host's game. Ask the host to start their group (Host a game, then Host and play) with "Friends can join through Steam" ticked, and check that you both are signed in to Steam. Then join again.	Steam не нашёл игру хозяина. Попросите хозяина запустить группу («Создать игру», затем «Создать и играть») с отмеченным пунктом «Друзья могут присоединиться через Steam» и проверьте, что вы оба вошли в Steam. Затем присоединитесь снова.
+Friends can join through Steam	Друзья могут присоединиться через Steam
+For friends who have the game on Steam: nothing to install, no router.	Для друзей, у которых игра в Steam: ничего не нужно устанавливать и настраивать в роутере.
+The invite then names your Steam account, and while you host, Steam shows you as playing.	Тогда в приглашении указан ваш аккаунт Steam, и пока вы хозяин, Steam показывает, что вы в игре.
+Steam carries the connection, and it goes from PC to PC where it can.	Соединение обеспечивает Steam; где возможно, оно идёт напрямую от ПК к ПК.
+This invite works from anywhere for friends who have the game on Steam. Friends with the Epic or Xbox version who are not at your home need one of the ways under How friends elsewhere can join.	Это приглашение работает откуда угодно для друзей, у которых игра в Steam. Друзьям с версией Epic или Xbox, которые не у вас дома, нужен один из способов из раздела «Как присоединиться друзьям из других мест».
+1 friend is connected through Steam.	1 друг подключён через Steam.
+{#1} friends are connected through Steam.	Друзей подключено через Steam: {#1}.
+The way through Steam is closed: {1}	Путь через Steam закрыт: {1}
+The way through Steam did not open on your PC: {1}	Путь через Steam на вашем ПК не открылся: {1}
+Windows did not start it.	Windows его не запустила.
+Start Steam and sign in.	Запустите Steam и войдите в аккаунт.
+Steam is not running. Start Steam and sign in.	Steam не запущен. Запустите Steam и войдите в аккаунт.
+Steam did not answer. Is it signed in, with an account that has the game?	Steam не ответил. Выполнен ли вход в аккаунт, на котором есть игра?
+The game's Steam file (steam_api64.dll) is missing. Let Steam check the game's files.	Не хватает файла Steam из игры (steam_api64.dll). Проверьте файлы игры через Steam.
+The game's Steam file (steam_api64.dll) is not the one this version knows.	Файл Steam из игры (steam_api64.dll) не тот, который знает эта версия.
+This Steam is too old, or too new, for the way through Steam. Let Steam update itself.	Этот Steam слишком старый или слишком новый для пути через Steam. Дайте Steam обновиться.
+No free port on this PC.	На этом ПК нет свободного порта.
+Looking for your friend's game through Steam...	Ищем игру друга через Steam...
+Joining the group's server through Steam; {1} using separate co-op saves.	Присоединяемся к серверу группы через Steam; {1} с отдельными кооперативными сохранениями.
+The host's PC did not answer at the addresses in this invite. The invite also leads through Steam, but that works only with the Steam version of the game, and yours is another one.	ПК хозяина не ответил по адресам из этого приглашения. Приглашение ведёт и через Steam, но это работает только с версией игры из Steam, а у вас другая.
+Ask the host to open their router's port or to use Tailscale, and to send you a new invite.	Попросите хозяина открыть порт на роутере или использовать Tailscale и прислать вам новое приглашение.
+The host's PC answered through Steam, but this invite is not the one of their group now. Ask for a new one.	ПК хозяина ответил через Steam, но это приглашение не от его нынешней группы. Попросите новое.
+Do you and your friends all have the game on Steam? Then you need nothing: leave "Friends can join through Steam" ticked on the page Host a game, and send the invite.	У вас и у всех друзей игра в Steam? Тогда ничего не нужно: оставьте отмеченным пункт «Друзья могут присоединиться через Steam» на странице «Создать игру» и отправьте приглашение.
+For a friend with the Epic or Xbox version, or when you do not want to use Steam: an invite holds the addresses of your PC, and your home address works only inside your home. Friends elsewhere then need one of these two ways.	Для друга с версией Epic или Xbox, или если вы не хотите использовать Steam: в приглашении записаны адреса вашего ПК, а домашний адрес работает только у вас дома. Тогда друзьям из других мест нужен один из этих двух способов.
 Asking your router to let your friends in. Wait a moment before you send the invite.	Просим роутер впустить ваших друзей. Подождите немного, прежде чем отправлять приглашение.
 Your router did not open the way by itself.	Роутер не открыл путь сам.
 This invite works in your home, and for friends who are connected to the same Tailscale (or other VPN) as you.	Это приглашение работает у вас дома и для друзей, подключённых к тому же Tailscale (или другому VPN), что и вы.
@@ -3094,7 +3119,6 @@ Are you somewhere else? Then the host has to send you a new invite. In Host a ga
 The host's PC can be reached from outside only through Tailscale (or another VPN), and this PC is not connected to one.	К ПК хозяина снаружи можно подключиться только через Tailscale (или другой VPN), а этот ПК ни к одному не подключён.
 Connect to the same one as the host, then join again.	Подключитесь к тому же, что и хозяин, и присоединитесь снова.
 You are both on a VPN such as Tailscale. Check that it is the same one and that the host shares their PC with you there. Then ask the host to start the game and to check their Windows Firewall.	Вы оба в VPN, например Tailscale. Проверьте, что он один и тот же и что хозяин открыл вам там доступ к своему ПК. Затем попросите хозяина запустить игру и проверить брандмауэр Windows.
-An invite holds the addresses of your PC. Your home address works only inside your home, so friends elsewhere need one of these two ways.	В приглашении записаны адреса вашего ПК. Домашний адрес работает только у вас дома, поэтому друзьям из других мест нужен один из этих двух способов.
 1. YOUR ROUTER (nothing to install)	1. ВАШ РОУТЕР (ничего не нужно устанавливать)
 Tick "My friends are not at my home" on the page Host a game. Your router then lets them in while you host. When the line under the invite says that it works from anywhere, copy the invite and send it.	Отметьте «Мои друзья не у меня дома» на странице «Создать игру». Тогда роутер будет впускать их, пока вы хозяин. Когда строка под приглашением скажет, что оно работает откуда угодно, скопируйте приглашение и отправьте.
 2. TAILSCALE (free; when the router does not do it)	2. TAILSCALE (бесплатно; если роутер не справился)

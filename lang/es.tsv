@@ -3083,6 +3083,31 @@ How friends elsewhere can join	Cómo pueden unirse amigos de otros lugares
 How friends elsewhere can join...	Cómo pueden unirse amigos de otros lugares...
 Open the guide	Abrir la guía
 This invite works from anywhere.	Esta invitación funciona desde cualquier lugar.
+Steam did not find the host's game. Ask the host to start their group (Host a game, then Host and play) with "Friends can join through Steam" ticked, and check that you both are signed in to Steam. Then join again.	Steam no encontró la partida del anfitrión. Pide al anfitrión que inicie su grupo («Crear una partida» y después «Crear y jugar») con «Los amigos pueden unirse por Steam» marcado, y comprobad que los dos tenéis la sesión de Steam iniciada. Después vuelve a unirte.
+Friends can join through Steam	Los amigos pueden unirse por Steam
+For friends who have the game on Steam: nothing to install, no router.	Para amigos que tienen el juego en Steam: nada que instalar, sin tocar el router.
+The invite then names your Steam account, and while you host, Steam shows you as playing.	La invitación indica entonces tu cuenta de Steam, y mientras eres anfitrión, Steam te muestra jugando.
+Steam carries the connection, and it goes from PC to PC where it can.	Steam lleva la conexión, que va de PC a PC cuando es posible.
+This invite works from anywhere for friends who have the game on Steam. Friends with the Epic or Xbox version who are not at your home need one of the ways under How friends elsewhere can join.	Esta invitación funciona desde cualquier lugar para amigos que tienen el juego en Steam. Los amigos con la versión de Epic o Xbox que no están en tu casa necesitan una de las formas de «Cómo pueden unirse amigos de otros lugares».
+1 friend is connected through Steam.	1 amigo está conectado por Steam.
+{#1} friends are connected through Steam.	{#1} amigos están conectados por Steam.
+The way through Steam is closed: {1}	El paso por Steam está cerrado: {1}
+The way through Steam did not open on your PC: {1}	El paso por Steam no se abrió en tu PC: {1}
+Windows did not start it.	Windows no lo inició.
+Start Steam and sign in.	Inicia Steam e inicia sesión.
+Steam is not running. Start Steam and sign in.	Steam no está abierto. Inicia Steam e inicia sesión.
+Steam did not answer. Is it signed in, with an account that has the game?	Steam no respondió. ¿Tiene la sesión iniciada con una cuenta que tiene el juego?
+The game's Steam file (steam_api64.dll) is missing. Let Steam check the game's files.	Falta el archivo de Steam del juego (steam_api64.dll). Deja que Steam verifique los archivos del juego.
+The game's Steam file (steam_api64.dll) is not the one this version knows.	El archivo de Steam del juego (steam_api64.dll) no es el que conoce esta versión.
+This Steam is too old, or too new, for the way through Steam. Let Steam update itself.	Este Steam es demasiado antiguo, o demasiado nuevo, para el paso por Steam. Deja que Steam se actualice.
+No free port on this PC.	No hay ningún puerto libre en este PC.
+Looking for your friend's game through Steam...	Buscando la partida de tu amigo por Steam...
+Joining the group's server through Steam; {1} using separate co-op saves.	Uniéndote al servidor del grupo por Steam; {1} con guardados cooperativos separados.
+The host's PC did not answer at the addresses in this invite. The invite also leads through Steam, but that works only with the Steam version of the game, and yours is another one.	El PC del anfitrión no respondió en las direcciones de esta invitación. La invitación también lleva por Steam, pero eso solo funciona con la versión de Steam del juego, y la tuya es otra.
+Ask the host to open their router's port or to use Tailscale, and to send you a new invite.	Pide al anfitrión que abra el puerto de su router o que use Tailscale, y que te envíe una invitación nueva.
+The host's PC answered through Steam, but this invite is not the one of their group now. Ask for a new one.	El PC del anfitrión respondió por Steam, pero esta invitación no es la de su grupo actual. Pide una nueva.
+Do you and your friends all have the game on Steam? Then you need nothing: leave "Friends can join through Steam" ticked on the page Host a game, and send the invite.	¿Tú y tus amigos tenéis todos el juego en Steam? Entonces no necesitáis nada más: deja marcado «Los amigos pueden unirse por Steam» en la página «Crear una partida» y envía la invitación.
+For a friend with the Epic or Xbox version, or when you do not want to use Steam: an invite holds the addresses of your PC, and your home address works only inside your home. Friends elsewhere then need one of these two ways.	Para un amigo con la versión de Epic o Xbox, o si no quieres usar Steam: una invitación contiene las direcciones de tu PC, y la de tu casa solo funciona dentro de ella. Los amigos de otros lugares necesitan entonces una de estas dos formas.
 Asking your router to let your friends in. Wait a moment before you send the invite.	Se está pidiendo a tu router que deje entrar a tus amigos. Espera un momento antes de enviar la invitación.
 Your router did not open the way by itself.	Tu router no abrió el paso por sí solo.
 This invite works in your home, and for friends who are connected to the same Tailscale (or other VPN) as you.	Esta invitación funciona en tu casa y para amigos conectados al mismo Tailscale (u otra VPN) que tú.
@@ -3094,7 +3119,6 @@ Are you somewhere else? Then the host has to send you a new invite. In Host a ga
 The host's PC can be reached from outside only through Tailscale (or another VPN), and this PC is not connected to one.	Al PC del anfitrión solo se llega desde fuera a través de Tailscale (u otra VPN), y este PC no está conectado a ninguna.
 Connect to the same one as the host, then join again.	Conéctate a la misma que el anfitrión y vuelve a unirte.
 You are both on a VPN such as Tailscale. Check that it is the same one and that the host shares their PC with you there. Then ask the host to start the game and to check their Windows Firewall.	Los dos estáis en una VPN como Tailscale. Comprueba que sea la misma y que el anfitrión comparta su PC contigo allí. Luego pide al anfitrión que inicie el juego y revise su Firewall de Windows.
-An invite holds the addresses of your PC. Your home address works only inside your home, so friends elsewhere need one of these two ways.	Una invitación contiene las direcciones de tu PC. La dirección de tu casa solo funciona dentro de tu casa, así que los amigos de otros lugares necesitan una de estas dos formas.
 1. YOUR ROUTER (nothing to install)	1. TU ROUTER (nada que instalar)
 Tick "My friends are not at my home" on the page Host a game. Your router then lets them in while you host. When the line under the invite says that it works from anywhere, copy the invite and send it.	Marca «Mis amigos no están en mi casa» en la página «Crear una partida». Tu router los dejará entrar mientras seas anfitrión. Cuando la línea bajo la invitación diga que funciona desde cualquier lugar, copia la invitación y envíala.
 2. TAILSCALE (free; when the router does not do it)	2. TAILSCALE (gratis; si el router no lo hace)

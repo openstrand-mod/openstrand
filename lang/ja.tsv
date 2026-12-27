@@ -3086,6 +3086,31 @@ How friends elsewhere can join	離れた友だちが参加する方法
 How friends elsewhere can join...	離れた友だちが参加する方法...
 Open the guide	ガイドを開く
 This invite works from anywhere.	この招待はどこからでも使えます。
+Steam did not find the host's game. Ask the host to start their group (Host a game, then Host and play) with "Friends can join through Steam" ticked, and check that you both are signed in to Steam. Then join again.	Steamでホストのゲームが見つかりませんでした。ホストに「友だちがSteamを通して参加できる」をオンにしてグループを開始してもらい（「ゲームをホスト」から「ホストして遊ぶ」）、二人ともSteamにサインインしているか確かめてください。それから、もう一度参加してください。
+Friends can join through Steam	友だちがSteamを通して参加できる
+For friends who have the game on Steam: nothing to install, no router.	Steam版を持っている友だち用です。インストールもルーターの設定もいりません。
+The invite then names your Steam account, and while you host, Steam shows you as playing.	招待にはあなたのSteamアカウントが入り、ホスト中はSteamでプレイ中と表示されます。
+Steam carries the connection, and it goes from PC to PC where it can.	接続はSteamが受け持ち、可能ならPC同士を直接つなぎます。
+This invite works from anywhere for friends who have the game on Steam. Friends with the Epic or Xbox version who are not at your home need one of the ways under How friends elsewhere can join.	この招待は、Steam版を持っている友だちならどこからでも使えます。自宅にいないEpic版やXbox版の友だちには、「離れた友だちが参加する方法」にある方法のどれかが必要です。
+1 friend is connected through Steam.	1人の友だちがSteamを通して接続しています。
+{#1} friends are connected through Steam.	{#1}人の友だちがSteamを通して接続しています。
+The way through Steam is closed: {1}	Steamを通る接続は閉じています：{1}
+The way through Steam did not open on your PC: {1}	あなたのPCでSteamを通る接続が開きませんでした：{1}
+Windows did not start it.	Windowsが起動しませんでした。
+Start Steam and sign in.	Steamを起動してサインインしてください。
+Steam is not running. Start Steam and sign in.	Steamが起動していません。Steamを起動してサインインしてください。
+Steam did not answer. Is it signed in, with an account that has the game?	Steamが応答しませんでした。ゲームを持っているアカウントでサインインしていますか？
+The game's Steam file (steam_api64.dll) is missing. Let Steam check the game's files.	ゲームのSteamファイル（steam_api64.dll）がありません。Steamでゲームファイルの整合性を確認してください。
+The game's Steam file (steam_api64.dll) is not the one this version knows.	ゲームのSteamファイル（steam_api64.dll）が、このバージョンの対応しているものではありません。
+This Steam is too old, or too new, for the way through Steam. Let Steam update itself.	このSteamは、Steamを通る接続には古すぎるか新しすぎます。Steamを更新してください。
+No free port on this PC.	このPCに空いているポートがありません。
+Looking for your friend's game through Steam...	Steamを通して友だちのゲームを探しています...
+Joining the group's server through Steam; {1} using separate co-op saves.	Steamを通してグループのサーバーに参加中。{1}、別のコープ用セーブを使用。
+The host's PC did not answer at the addresses in this invite. The invite also leads through Steam, but that works only with the Steam version of the game, and yours is another one.	この招待にあるアドレスでは、ホストのPCが応答しませんでした。招待はSteamを通ることもできますが、それはSteam版のゲームでしか使えず、あなたのゲームは別の版です。
+Ask the host to open their router's port or to use Tailscale, and to send you a new invite.	ルーターのポートを開くかTailscaleを使って、新しい招待を送ってもらうようホストに頼んでください。
+The host's PC answered through Steam, but this invite is not the one of their group now. Ask for a new one.	ホストのPCはSteamを通して応答しましたが、この招待は今のグループのものではありません。新しいものをもらってください。
+Do you and your friends all have the game on Steam? Then you need nothing: leave "Friends can join through Steam" ticked on the page Host a game, and send the invite.	あなたも友だちも全員Steam版を持っていますか？それなら何もいりません。「ゲームをホスト」のページで「友だちがSteamを通して参加できる」をオンのままにして、招待を送ってください。
+For a friend with the Epic or Xbox version, or when you do not want to use Steam: an invite holds the addresses of your PC, and your home address works only inside your home. Friends elsewhere then need one of these two ways.	Epic版やXbox版の友だちがいるとき、またはSteamを使いたくないとき：招待にはあなたのPCのアドレスが入っていて、自宅のアドレスは自宅の中でしか使えません。離れた友だちには、次の二つのどちらかが必要です。
 Asking your router to let your friends in. Wait a moment before you send the invite.	友だちが入れるようにルーターに頼んでいます。招待を送るのは少し待ってください。
 Your router did not open the way by itself.	ルーターは自動では通り道を開きませんでした。
 This invite works in your home, and for friends who are connected to the same Tailscale (or other VPN) as you.	この招待は、自宅の中と、あなたと同じTailscale（または他のVPN）に接続している友だちが使えます。
@@ -3097,7 +3122,6 @@ Are you somewhere else? Then the host has to send you a new invite. In Host a ga
 The host's PC can be reached from outside only through Tailscale (or another VPN), and this PC is not connected to one.	ホストのPCに外からつなぐにはTailscale（または他のVPN）が必要ですが、このPCはどれにも接続していません。
 Connect to the same one as the host, then join again.	ホストと同じものに接続してから、もう一度参加してください。
 You are both on a VPN such as Tailscale. Check that it is the same one and that the host shares their PC with you there. Then ask the host to start the game and to check their Windows Firewall.	二人ともTailscaleなどのVPNに接続しています。同じものか、ホストがそこで自分のPCをあなたと共有しているかを確認してください。それから、ホストにゲームの起動とWindowsファイアウォールの確認を頼んでください。
-An invite holds the addresses of your PC. Your home address works only inside your home, so friends elsewhere need one of these two ways.	招待にはあなたのPCのアドレスが入っています。自宅のアドレスは自宅の中でしか使えないので、離れた友だちには次の二つのどちらかが必要です。
 1. YOUR ROUTER (nothing to install)	1. ルーター（インストール不要）
 Tick "My friends are not at my home" on the page Host a game. Your router then lets them in while you host. When the line under the invite says that it works from anywhere, copy the invite and send it.	「ゲームをホスト」のページで「友だちは自宅にいません」をオンにします。ホスト中はルーターが友だちを通します。招待の下の行に、どこからでも使えると表示されたら、招待をコピーして送ってください。
 2. TAILSCALE (free; when the router does not do it)	2. TAILSCALE（無料。ルーターでうまくいかないとき）

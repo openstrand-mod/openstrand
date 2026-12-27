@@ -71,7 +71,7 @@ public:
 };
 
 // ---- The process
-inline int run(const std::wstring& name,bool afterGame){
+inline int serve(const std::wstring& name,bool afterGame){
     auto map=OpenFileMappingW(FILE_MAP_ALL_ACCESS,FALSE,name.c_str());if(!map)return 1;
     auto* c=static_cast<Control*>(MapViewOfFile(map,FILE_MAP_ALL_ACCESS,0,0,sizeof(Control)));if(!c||c->size!=sizeof(Control))return 1;
     WSADATA ws;if(WSAStartup(MAKEWORD(2,2),&ws))return 1;
@@ -135,8 +135,13 @@ inline int run(const std::wstring& name,bool afterGame){
         for(auto& [conn,f]:friends)if(f.t)f.t->collect(polls);
         wait(polls,friends.empty()?20:1);}
     for(auto& [conn,f]:friends)steam.close(conn,true);
-    steam.run();if(c->state!=LONG(State::Refused))tell(State::Ended);
+    for(int i=0;i<10;++i){steam.run();Sleep(20);}                                          // the goodbyes go out
+    if(c->state!=LONG(State::Refused))tell(State::Ended);
     return 0;}
+// An ordinary end calls Steam's own clean-up while its threads are already gone: seen to wait for one of them for ever (2026-12-28). The process then stays, and
+// Steam counts the game as running and starts it no more. So it ends without any of that; everything of it is the system's to take back.
+inline int run(const std::wstring& name,bool afterGame){
+    const int code=serve(name,afterGame);TerminateProcess(GetCurrentProcess(),UINT(code));return code;}
 
 // ---- The launcher's side of it
 class Link {

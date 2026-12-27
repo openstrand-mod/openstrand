@@ -35,11 +35,14 @@ friend's game --> 127.0.0.1:49140 (door) ==== Steam ====> link on the host's PC 
 
 | | the host's side | the friend's side |
 |---|---|---|
-| begins | with *Start* on the page Host a game | when no address of the invite answers |
+| begins | with *Host and play* on the page Host a game | when no address of the invite answers |
 | goes on while | the game runs, a friend is connected, or the launcher is open | the game runs, or the launcher still has something to hand in |
 | ends | two minutes after that, or when the box is cleared | two minutes after that |
 
 While it runs, Steam shows the player as playing.
+
+The process ends itself without running Steam's clean-up. An ordinary end was seen to wait inside it for a thread that no longer existed (once in about a dozen ends,
+2026-12-28): the process stayed, Steam counted the game as running, and would have started it no more until the PC was restarted.
 
 ## What it does not do
 

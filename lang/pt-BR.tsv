@@ -3083,6 +3083,31 @@ How friends elsewhere can join	Como amigos em outros lugares podem entrar
 How friends elsewhere can join...	Como amigos em outros lugares podem entrar...
 Open the guide	Abrir o guia
 This invite works from anywhere.	Este convite funciona de qualquer lugar.
+Steam did not find the host's game. Ask the host to start their group (Host a game, then Host and play) with "Friends can join through Steam" ticked, and check that you both are signed in to Steam. Then join again.	A Steam não encontrou a partida do anfitrião. Peça ao anfitrião para iniciar o grupo (“Criar uma partida” e depois “Hospedar e jogar”) com “Amigos podem entrar pela Steam” marcado, e confira se vocês dois estão conectados à Steam. Depois entre de novo.
+Friends can join through Steam	Amigos podem entrar pela Steam
+For friends who have the game on Steam: nothing to install, no router.	Para amigos que têm o jogo na Steam: nada para instalar, sem mexer no roteador.
+The invite then names your Steam account, and while you host, Steam shows you as playing.	O convite então indica sua conta Steam e, enquanto você hospeda, a Steam mostra você jogando.
+Steam carries the connection, and it goes from PC to PC where it can.	A Steam cuida da conexão, que vai de PC a PC quando possível.
+This invite works from anywhere for friends who have the game on Steam. Friends with the Epic or Xbox version who are not at your home need one of the ways under How friends elsewhere can join.	Este convite funciona de qualquer lugar para amigos que têm o jogo na Steam. Amigos com a versão da Epic ou do Xbox que não estão na sua casa precisam de uma das formas em “Como amigos em outros lugares podem entrar”.
+1 friend is connected through Steam.	1 amigo está conectado pela Steam.
+{#1} friends are connected through Steam.	{#1} amigos estão conectados pela Steam.
+The way through Steam is closed: {1}	O caminho pela Steam está fechado: {1}
+The way through Steam did not open on your PC: {1}	O caminho pela Steam não abriu no seu PC: {1}
+Windows did not start it.	O Windows não o iniciou.
+Start Steam and sign in.	Abra a Steam e entre na sua conta.
+Steam is not running. Start Steam and sign in.	A Steam não está aberta. Abra a Steam e entre na sua conta.
+Steam did not answer. Is it signed in, with an account that has the game?	A Steam não respondeu. Ela está conectada com uma conta que tem o jogo?
+The game's Steam file (steam_api64.dll) is missing. Let Steam check the game's files.	O arquivo da Steam do jogo (steam_api64.dll) está faltando. Deixe a Steam verificar os arquivos do jogo.
+The game's Steam file (steam_api64.dll) is not the one this version knows.	O arquivo da Steam do jogo (steam_api64.dll) não é o que esta versão conhece.
+This Steam is too old, or too new, for the way through Steam. Let Steam update itself.	Esta Steam é antiga demais, ou nova demais, para o caminho pela Steam. Deixe a Steam se atualizar.
+No free port on this PC.	Nenhuma porta livre neste PC.
+Looking for your friend's game through Steam...	Procurando a partida do seu amigo pela Steam...
+Joining the group's server through Steam; {1} using separate co-op saves.	Entrando no servidor do grupo pela Steam; {1} com saves de co-op separados.
+The host's PC did not answer at the addresses in this invite. The invite also leads through Steam, but that works only with the Steam version of the game, and yours is another one.	O PC do anfitrião não respondeu nos endereços deste convite. O convite também passa pela Steam, mas isso só funciona com a versão Steam do jogo, e a sua é outra.
+Ask the host to open their router's port or to use Tailscale, and to send you a new invite.	Peça ao anfitrião para abrir a porta do roteador ou usar o Tailscale, e para enviar um novo convite.
+The host's PC answered through Steam, but this invite is not the one of their group now. Ask for a new one.	O PC do anfitrião respondeu pela Steam, mas este convite não é o do grupo atual. Peça um novo.
+Do you and your friends all have the game on Steam? Then you need nothing: leave "Friends can join through Steam" ticked on the page Host a game, and send the invite.	Você e seus amigos têm todos o jogo na Steam? Então não precisam de nada: deixe “Amigos podem entrar pela Steam” marcado na página “Criar uma partida” e envie o convite.
+For a friend with the Epic or Xbox version, or when you do not want to use Steam: an invite holds the addresses of your PC, and your home address works only inside your home. Friends elsewhere then need one of these two ways.	Para um amigo com a versão da Epic ou do Xbox, ou se você não quer usar a Steam: um convite contém os endereços do seu PC, e o da sua rede de casa só funciona dentro dela. Amigos em outros lugares então precisam de uma destas duas formas.
 Asking your router to let your friends in. Wait a moment before you send the invite.	Pedindo ao seu roteador para deixar seus amigos entrarem. Espere um momento antes de enviar o convite.
 Your router did not open the way by itself.	Seu roteador não abriu o caminho sozinho.
 This invite works in your home, and for friends who are connected to the same Tailscale (or other VPN) as you.	Este convite funciona na sua casa e para amigos conectados ao mesmo Tailscale (ou outra VPN) que você.
@@ -3094,7 +3119,6 @@ Are you somewhere else? Then the host has to send you a new invite. In Host a ga
 The host's PC can be reached from outside only through Tailscale (or another VPN), and this PC is not connected to one.	O PC do anfitrião só pode ser acessado de fora pelo Tailscale (ou outra VPN), e este PC não está conectado a nenhuma.
 Connect to the same one as the host, then join again.	Conecte-se à mesma que o anfitrião e entre de novo.
 You are both on a VPN such as Tailscale. Check that it is the same one and that the host shares their PC with you there. Then ask the host to start the game and to check their Windows Firewall.	Vocês dois estão em uma VPN como o Tailscale. Verifique se é a mesma e se o anfitrião compartilha o PC dele com você lá. Depois, peça ao anfitrião para iniciar o jogo e conferir o Firewall do Windows.
-An invite holds the addresses of your PC. Your home address works only inside your home, so friends elsewhere need one of these two ways.	Um convite contém os endereços do seu PC. O endereço da sua rede de casa só funciona dentro dela, então amigos em outros lugares precisam de uma destas duas formas.
 1. YOUR ROUTER (nothing to install)	1. SEU ROTEADOR (nada para instalar)
 Tick "My friends are not at my home" on the page Host a game. Your router then lets them in while you host. When the line under the invite says that it works from anywhere, copy the invite and send it.	Marque “Meus amigos não estão na minha casa” na página “Criar uma partida”. Seu roteador então os deixa entrar enquanto você hospeda. Quando a linha abaixo do convite disser que ele funciona de qualquer lugar, copie o convite e envie.
 2. TAILSCALE (free; when the router does not do it)	2. TAILSCALE (grátis; quando o roteador não faz isso)
