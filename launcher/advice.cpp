@@ -91,6 +91,10 @@ const std::vector<Setting>& settings() {
                 {"host","Keep the host's cargo","Your game keeps its copy of the host's loose cargo."},
                 {"order","Keep story cargo and gear","Story cargo and gear stay. The rest of the host's loose cargo is put aside, kept safe on the server, and F9 gives it back."},
                 {"merge","Put aside what the host carries","What the host already carries is put aside, kept safe on the server, and F9 gives it back. The rest stays in your game."}}},
+            {"story_take_gear","My gear when I go on from another save","own",{
+                {"own","Keep my own","Your gear and your lockers stay yours when you go on from another player's save. What that save has instead is put aside, and F9 in the game gives it to you."},
+                {"both","Both","You get the gear of that save and your own besides."},
+                {"save","Use the gear of that save","You play with what that save has. Your own is kept for you, and F9 in the game gives it to you."}}},
             {"story_lead","Leading story orders","each",{
                 {"each","Each player on their own","Nobody is refused: you start and finish your own orders, whoever else has them. The group is still told who is on which."},
                 {"one","One player leads each order","The first player on a main or sub order leads it. The others' games leave its start and finish to that player and take the outcome from the group; if that player leaves, their finish is repeated."}}},
@@ -223,7 +227,7 @@ bool styleNamed(const std::string& name,Style& out) {
 }
 }
 bool shared(const std::string& key) {
-    for(auto own:{"quick_chat","spectate","gestures","group_roster","rider_pose","vehicle_push","story_dialogs","status_screen","overlay","people_on_way","keep_own_look","story_catch_up","story_offer","skip_bt_camera","hide_tips","skip_results","skip_loading_wait","skip_known_scenes","skip_all_scenes","few_cargo_labels","no_cargo_labels","my_character","show_characters","self_character","joiner_cargo"})if(key==own)return false;   // personal: never the host's style
+    for(auto own:{"quick_chat","spectate","gestures","group_roster","rider_pose","vehicle_push","story_dialogs","status_screen","overlay","people_on_way","keep_own_look","story_catch_up","story_offer","skip_bt_camera","hide_tips","skip_results","skip_loading_wait","skip_known_scenes","skip_all_scenes","few_cargo_labels","no_cargo_labels","my_character","show_characters","self_character","joiner_cargo","story_take_gear"})if(key==own)return false;   // personal: never the host's style
     return setting(key)!=nullptr;
 }
 std::string rule(const Set& s) {

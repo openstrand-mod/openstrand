@@ -46,7 +46,10 @@
 //        the facilities whose carrier is a terminal (type 7), one `WCARGO row=terminal ...` line each: construction id, place, the kinds
 //        of its slots (shelfmove.h: 19 the private locker, 20 the shared one) and how many records lie on it; then `row=stored ...` for each
 //        of those records: index, handle, hash, item kind (+20), construction, slot kind, amount.
+//   wcargo body STAMP
+//        what Sam carries, one `WCARGO row=worn ...` line each with the kind of the slot it lies in, and the kinds of slots he has.
 //   wcargo into INDEX CONSTRUCTION SLOT STAMP
+//        CONSTRUCTION `sam`: into that slot on Sam's own body.
 //        Game thread only. Moves the record INDEX (on the porter, in the world or on another carrier) into that facility's slot of
 //        that kind with the game's own remove and add (worldpost::place): what giving a player their own locker back rests on.
 //   wcargo crystals [near R] STAMP
@@ -105,7 +108,7 @@ constexpr uint64_t GeneratorManagerRva=0x7c0e468,GeneratorArrayRva=0x7c0dd58;
 const char* refusal(bool puppetProbe,bool release);
 
 struct Command {
-    enum class Verb { Census, Gen, Mule, Posts, Counter, Tag, Untag, MuleFix, Gather, Take, Crystals, PostCheck, Lockers, Into } verb=Verb::Census;
+    enum class Verb { Census, Gen, Mule, Posts, Counter, Tag, Untag, MuleFix, Gather, Take, Crystals, PostCheck, Lockers, Body, Into } verb=Verb::Census;
     enum class Mode { Guid, Used, Find } mode=Mode::Guid;
     std::array<uint8_t,16> guid{};                    // Find, Tag; Gather: the MULE's locator UUID
     std::optional<double> radius;                     // Census, Posts, Crystals: metres
@@ -123,6 +126,8 @@ using Log=std::function<void(const std::string&)>;   // one complete line, with 
 void census(const discovery::Sampler&,uint64_t manager,uint64_t vtable,const Command&,const std::optional<std::array<double,3>>& porter,const Log&);
 void generators(const discovery::Sampler&,uint64_t cargoManager,uint64_t cargoVtable,const Command&,const Log&);
 void mules(const discovery::Sampler&,uint64_t manager,uint64_t vtable,const Command&,const std::optional<std::array<double,3>>& porter,const std::vector<mulecargo::Mule>&,const Log&);
+// `entity`: Sam's actor.
+void body(const discovery::Sampler&,uint64_t manager,uint64_t vtable,uint64_t entity,const Log&);
 void lockers(const discovery::Sampler&,uint64_t manager,uint64_t vtable,const Command&,const std::optional<std::array<double,3>>& porter,const Log&);
 void posts(const discovery::Sampler&,uint64_t manager,uint64_t vtable,const Command&,const std::optional<std::array<double,3>>& porter,const Log&);
 void counter(const discovery::Sampler&,const Log&);

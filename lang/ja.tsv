@@ -4944,6 +4944,35 @@ Your own save ({1}) is kept.	自分のセーブ（{1}）は残ります。
 You can put it back: Playthroughs, Undo last host save.	元に戻せます：プレイスルーの「ホストのセーブを元に戻す」。
 Catch up	追いつく
 Not this time	今回はしない
+My gear when I go on from another save	別のセーブから続けるときの自分の装備
+My gear when I go on from another save:	別のセーブから続けるときの自分の装備：
+Keep my own	自分のものを使う
+Both	両方
+Use the gear of that save	そのセーブの装備を使う
+What you do not play with is kept safe; F9 in the game gives it to you.	使わないものは安全に保管されます。ゲーム内でF9を押すと受け取れます。
+When another player's save takes the place of yours: keep your own gear and lockers, get both, or play with what that save has.	ほかのプレイヤーのセーブが自分のセーブに置き換わるとき：自分の装備とボックスを保つか、両方もらうか、そのセーブのもので遊ぶかを選べます。
+Nothing is lost: what you do not play with is kept, and F9 in the game gives it to you.	何も失われません。使わないものは保管され、ゲーム内でF9を押すと受け取れます。
+Your gear and your lockers stay yours when you go on from another player's save.	ほかのプレイヤーのセーブから続けても、装備とボックスは自分のもののままです。
+What that save has instead is put aside, and F9 in the game gives it to you.	代わりにそのセーブにあるものは脇に置かれ、ゲーム内でF9を押すと受け取れます。
+You get the gear of that save and your own besides.	そのセーブの装備に加えて、自分の装備ももらえます。
+You play with what that save has.	そのセーブにあるもので遊びます。
+Your own is kept for you, and F9 in the game gives it to you.	自分のものは保管され、ゲーム内でF9を押すと受け取れます。
+This server does not share cargo, so you play with the gear of that save.	このサーバーは荷物を共有しないので、そのセーブの装備で遊びます。
+Yours stays in your own save.	自分のものは自分のセーブに残ります。
+What you carry and what is in your lockers was not noted for your save, so you play with the gear of that save.	持ち物とボックスの中身が自分のセーブについて記録されていないので、そのセーブの装備で遊びます。
+Your own gear and your lockers stay yours.	自分の装備とボックスは自分のもののままです。
+You play with the gear of that save.	そのセーブの装備で遊びます。
+Things of yours that come along: {#1}.	一緒に持っていく自分のもの：{#1}。
+What that save has instead is put aside.	代わりにそのセーブにあるものは脇に置かれます。
+Things of yours that are kept for you: {#1}.	保管されている自分のもの：{#1}。
+F9 in the game gives them to you.	ゲーム内でF9を押すと受け取れます。
+You keep your own gear.	自分の装備はそのままです。
+With you: {#1}.	手持ち：{#1}。
+In your lockers: {#1}.	ボックスの中：{#1}。
+Things of yours without a place in this save: {#1}.	このセーブに置き場所のない自分のもの：{#1}。
+{1} gives them to you.	{1}で受け取れます。
+The server has no room to give you your own gear back now.	サーバーに空きがなく、いまは自分の装備を返せません。
+It is asked again at your next start.	次に始めるときにもう一度要求します。
 Go along with the group	グループに合わせる
 Stay on my own save	自分のセーブのまま続ける
 Getting the group's save	グループのセーブを取得中

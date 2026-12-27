@@ -212,7 +212,8 @@ Headless test flags (all imply `--dev-direct` or go with it; exit `0` on success
   them only if its server is already running. `--group-host --prepare-only --dev-host-server` starts the group's server
   as for a game (a test then starts the games itself) and, with shared story, sends the host's save to it first. A
   headless `--group-join` makes the same story join as the window's (the host's save into a new shared playthrough the
-  first time, then the player's own) before it writes `mod.json`. `--group-catch-up yes|no` answers the question whether
+  first time, then the player's own) before it writes `mod.json`. `--group-undo` first takes back the last save that
+  another player's save replaced, as **Undo last host save** does. `--group-catch-up yes|no` answers the question whether
   to go on from the group's story save; a headless start without it stays on its own save.
 
 ### Group play limits

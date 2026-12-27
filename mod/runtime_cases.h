@@ -42,6 +42,8 @@ struct Runtime::CaseState {
     std::function<std::string(uint32_t,uint64_t,const std::string&)> caseIntoPost;   // record index, slot handle, post-C-S: "" when it is in that post, else why not
     std::vector<mod::caseledger::Tick::MuleAt> mulesRun;std::vector<mod::caseledger::Tick::PostAt> mulePosts;uint64_t mulePostsAt=0;
     std::vector<mod::worldpost::Point> mulePostPoints;
+    // The facilities with a private locker here, read only while something of his is to go back into one (Core::needsLockers).
+    std::vector<mod::worldpost::Point> lockerPoints;std::vector<mod::caseledger::Tick::PostAt> lockers;uint64_t lockersAt=0;
     mod::worldgen::Watch worldWatch;bool worldGenNoted=false;
     std::map<uint64_t,std::string> caseGiveTo;                         // give request tag -> the receiver's name, for the line when it is done
     mod::voidoutlost::Watch voidLost;uint64_t voidLostAt=0;uint64_t voidLostLoads=0;std::array<double,3> caseCarriedAt{};   // new local craters (voidoutlost_rules.h); the porter's place (game axes) when the cases were last read on his back

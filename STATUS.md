@@ -64,7 +64,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 
 | Feature | Part | Status | Verified live | Record |
 |---|---|---|---|---|
-| <a id="group-story-save"></a>Catching up with the group: the server keeps the story save of whoever finished the most orders, and whoever was away is asked at the start (`story_catch_up`, `story_offer`; rule `group_story`) | <a id="story-mode"></a><a id="story-story"></a>Story (shared) | In development | — | — |
+| <a id="group-story-save"></a>Catching up with the group: the server keeps the story save of whoever finished the most orders, and whoever was away is asked at the start (`story_catch_up`, `story_offer`, `story_take_gear`; rule `group_story`) | <a id="story-mode"></a><a id="story-story"></a>Story (shared) | In development | — | — |
 | <a id="story-panel"></a>Story orders on screen: the order strip and the group panel, hold F4 (`story_panel`) | <a id="story-together"></a>Story (shared) | Experimental | Partly, 2026-12-05 | [record](docs/VERIFICATION.md#the-group-story-display-story_panel) |
 | <a id="online-save"></a>Play online with a ready-made save where everything is unlocked, or with your own, and say what you came for (`play_as`) | <a id="post-story-mode"></a><a id="post-story-jobs"></a><a id="orders-races-and-jobs"></a>Post-story | Experimental | 2026-12-26 | [record](docs/VERIFICATION.md#online-save) |
 | <a id="world-events"></a>World events: at a time everybody knows a job begins for all who signed up, with more enemies and tougher bosses the more of you come (rules `job_events`, `open_play`) | Post-story | Experimental | 2026-12-26 | [record](docs/VERIFICATION.md#world-events) |

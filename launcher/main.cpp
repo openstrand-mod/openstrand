@@ -28,6 +28,7 @@
 #include "playflow.h"
 #include "onlinesave.h"
 #include "finishflow.h"
+#include "ownthings.h"
 #include "groupflow.h"
 #include "whatsnew.h"
 #include "settings.h"
@@ -85,7 +86,7 @@ bool &showAll=saved.showAll;   // Show every setting: every setting of the Group
 // Playthroughs (playthroughs.h, playflow.h, ../docs/reference/launcher.md "Playthroughs on the Play page"): one save set per
 // story, exactly one active. The store is opened before anything reads or changes a save, and it recovers what a crash left half done.
 namespace pf=launcher::playflow;namespace on=launcher::onlinesave;namespace pt=launcher::playthroughs;
-namespace ff=launcher::finishflow;namespace gf=launcher::groupflow;namespace cc=launcher::crashcard;
+namespace ff=launcher::finishflow;namespace gf=launcher::groupflow;namespace own=launcher::ownthings;namespace cc=launcher::crashcard;
 ff::Session finishContext;std::string finishHostPlaythrough,finishNote;ff::Taken finishTaken;int finishEpoch=0;
 void prepareFinishContext(Session&,const strand::Policy&,bool publisher);void catchUpHost(Session&,const strand::Policy&);
 fs::path finishMod();int64_t localOffset(int64_t);
@@ -154,7 +155,7 @@ void error(const std::exception& e){diagnostic.Line(std::string("error: ")+e.wha
 // control(page,id,...) and shown by render().
 // The Group settings page's built features and key choices (group_features.h extras(), the three key pickers), beside the first set.
 enum {GroupPullFree=400,GroupCarry,GroupLoad,GestureBox,GroupRoster,GroupScan,GroupMarkers,GroupSignals,GroupShout,GroupRescue,LostCargoNotices,GroupMaterials,GroupSigns,StoryPanel,CaseMarkers,StatusScreen,KeepOwnLook,StoryCatchUp,StoryOffer,RiderPose,VehiclePush,ParkedVehicles,GroupVoidouts,GroupFootpaths,GroupWear,GroupZiplines,GroupBoard,GroupReplays,
-      RouteKey,BoardKey,HostileKey,CutsceneWindow,CutsceneWatch,HandoverKey,StrandboxKey,MyCharacter,ShowCharacters,SelfCharacter,JoinerCargo,OverlayBox,StyleStory,StyleTogether,StyleOwn,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,PortFx,SkipBtCamera,SkipResults,SkipLoadingWait,SkipKnownScenes,SkipAllScenes,FewCargoLabels,NoCargoLabels,Normal,NormalWhat,NormalNote,NormalBtCamera,NormalResults,NormalLoading,NormalKnown,NormalAll,NormalFew,NormalNone,PeopleOnWay,HideTips,NormalTips,HNewTest=869,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,HVeteran,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
+      RouteKey,BoardKey,HostileKey,CutsceneWindow,CutsceneWatch,HandoverKey,StrandboxKey,MyCharacter,ShowCharacters,SelfCharacter,JoinerCargo,TakeGear,OverlayBox,StyleStory,StyleTogether,StyleOwn,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,PortFx,SkipBtCamera,SkipResults,SkipLoadingWait,SkipKnownScenes,SkipAllScenes,FewCargoLabels,NoCargoLabels,Normal,NormalWhat,NormalNote,NormalBtCamera,NormalResults,NormalLoading,NormalKnown,NormalAll,NormalFew,NormalNone,PeopleOnWay,HideTips,NormalTips,HNewTest=869,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,HVeteran,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
 const std::pair<int,const char*> ExtraControls[]={{GroupPullFree,"group_pull_free"},{GroupCarry,"group_carry"},{GroupLoad,"group_load"},{GestureBox,"gestures"},{GroupRoster,"group_roster"},{GroupScan,"group_scan"},{GroupMarkers,"group_markers"},
       {GroupSignals,"group_signals"},{GroupShout,"group_shout"},{GroupRescue,"group_rescue"},{LostCargoNotices,"lost_cargo_notices"},{GroupMaterials,"group_materials"},{GroupSigns,"group_signs"},{StoryPanel,"story_panel"},{CaseMarkers,"case_markers"},{StatusScreen,"status_screen"},{OverlayBox,"overlay"},{PeopleOnWay,"people_on_way"},{KeepOwnLook,"keep_own_look"},{StoryCatchUp,"story_catch_up"},{StoryOffer,"story_offer"},{RiderPose,"rider_pose"},{VehiclePush,"vehicle_push"},{ParkedVehicles,"parked_vehicles"},{GroupVoidouts,"group_voidouts"},{GroupFootpaths,"group_footpaths"},{GroupWear,"group_wear"},
       {GroupZiplines,"group_ziplines"},{GroupBoard,"group_board"},{GroupReplays,"group_replays"},
@@ -268,6 +269,9 @@ void showCharacter(){
     {auto c=child(JoinerCargo);if(SendMessageW(c,CB_GETCOUNT,0,0)!=4){SendMessageW(c,CB_RESETCONTENT,0,0);
         for(auto name:{L"Ask me in the game",L"Keep the host's cargo",L"Story cargo and gear only",L"Put aside what the host carries"})SendMessageW(c,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));}
      SendMessageW(c,CB_SETCURSEL,groupChoices.joinerCargo=="merge"?3:groupChoices.joinerCargo=="order"?2:groupChoices.joinerCargo=="host"?1:0,0);}
+    {auto c=child(TakeGear);if(SendMessageW(c,CB_GETCOUNT,0,0)!=3){SendMessageW(c,CB_RESETCONTENT,0,0);
+        for(auto name:{L"Keep my own",L"Both",L"Use the gear of that save"})SendMessageW(c,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));}
+     SendMessageW(c,CB_SETCURSEL,groupChoices.takeGear=="save"?2:groupChoices.takeGear=="both"?1:0,0);}
     SendMessageW(child(ShowCharacters),BM_SETCHECK,groupChoices.showCharacters?BST_CHECKED:BST_UNCHECKED,0);
     SendMessageW(child(SelfCharacter),BM_SETCHECK,groupChoices.selfCharacter?BST_CHECKED:BST_UNCHECKED,0);
     std::string note=groupChoices.selfCharacter?"Others see you as this character, and so do you.":"Others see you as this character. You still see yourself as Sam.";
@@ -1308,6 +1312,28 @@ bool askGroup(const gf::Question& q){
 // At a start, before the game: whether the group is further on than the playthrough `id` and the player wants to go on from there. A story that
 // is further on than the group's goes up here too, for a launcher that was closed while the game ran. It never stands in the way of the start.
 struct GroupPick {bool take=false;gf::State state;};
+// ---- The player's own gear and lockers over such a start (ownthings.h) ----
+own::Places ownPlaces(const std::string& id,const std::string& server){return {finishMod(),store->setFolder(id)/gameAccount().folder(),options.data/"playthroughs"/id,id,server};}
+// Read before another save takes the place of the one in `id`. Only a server of this version gives a player their things back.
+own::Before ownBefore(const std::string& id,const strand::Policy& rules){
+    if(id.empty()||!gameAccount().known()||rules.value("group_story").empty())return {};
+    try{const auto at=ownPlaces(id,rules.server);own::settle(at);auto b=own::before(at);b.shared=rules.value("cargo")=="on";return b;}
+    catch(const std::exception& e){launcher::logSwallow("own things: looking at the save",e);return {};}}
+void ownTaken(const std::string& id,const strand::Policy& rules,const own::Before& before){
+    try{const auto p=store->get(id);if(before.any()&&p&&own::taken(ownPlaces(id,rules.server),before,p->hostFingerprint,groupChoices.takeGear,int64_t(std::time(nullptr))))
+            diagnostic.Line("own things: "+std::to_string(before.gear->items.items().size())+" to give back ("+groupChoices.takeGear+")"+(before.settled?", the rest is with the group":""));
+        else if(before.any()&&!before.gear)diagnostic.Line("own things: nobody noted what was in the save");
+    }catch(const std::exception& e){diagnostic.Line(std::string("own things: not kept: ")+e.what());}}
+// "Undo last host save" of a playthrough: the save that was replaced is back, and what was made for the player in the other one is owed no more.
+bool undoTake(const std::string& id){
+    const auto p=store->get(id);if(!p)return false;
+    const auto host=p->hostFingerprint;const bool done=store->undo(id,gameAccount());
+    if(done)try{own::undone(ownPlaces(id,{}),host,int64_t(std::time(nullptr)));}catch(const std::exception& e){diagnostic.Line(std::string("own things: the undo was not noted: ")+e.what());}
+    return done;}
+bool undoFirst=false;   // --group-undo: a start without a window takes the last one back before it asks the server
+void ownHandOver(const Session& s){
+    if(!store||!store->ok()||!gameAccount().known())return;
+    try{own::handOver(ownPlaces(store->active(),s.group==Group::None?std::string():finishContext.server));}catch(const std::exception& e){diagnostic.Line(std::string("own things: the game was not told: ")+e.what());}}
 GroupPick groupAtStart(strand::Target t,const strand::Policy& rules,const std::string& id){
     GroupPick out;if(!keepsGroupStory(rules)||!gameAccount().known())return out;
     try{
@@ -1317,7 +1343,7 @@ GroupPick groupAtStart(strand::Target t,const strand::Policy& rules,const std::s
         if(r.look!=gf::Look::Ok)return out;
         out.state=r.state;if(r.adopt)keepGroupNumber(id,gf::EpochField,r.state.epoch);
         if((r.decision.next!=gf::Next::CatchUp&&r.decision.next!=gf::Next::Moved)||!groupChoices.storyCatchUp)return out;
-        groupStory.asked=r.state.save->generation;out.take=askGroup(gf::question(r.decision,r.state,store->progress(id)));
+        groupStory.asked=r.state.save->generation;out.take=askGroup(gf::question(r.decision,r.state,store->progress(id),own::words(ownBefore(id,rules),groupChoices.takeGear)));
         if(!out.take&&r.decision.next==gf::Next::Moved)keepGroupNumber(id,gf::DeclinedField,r.state.epoch);
     }catch(const std::exception& e){diagnostic.Line(std::string("group story at the start: ")+e.what());out.take=false;}
     return out;
@@ -1334,7 +1360,7 @@ void catchUpHost(Session& s,const strand::Policy& rules){
     std::string bytes,why;const auto& save=*pick.state.save;
     try{
         if(!downloadStory(t,gf::plain(save),bytes,why,&save)){styleNote+=" The group's save was not taken: "+why+" You go on from your own save.";return;}
-        store->takeHostSave(id,gameAccount(),bytes);store->refresh(id);groupTaken(id,pick.state);refreshPlayLine();
+        const auto had=ownBefore(id,rules);store->takeHostSave(id,gameAccount(),bytes);store->refresh(id);groupTaken(id,pick.state);ownTaken(id,rules,had);refreshPlayLine();
         styleNote+=" You go on from the save of "+(save.name.empty()?std::string("another player"):save.name)+". Your earlier save is kept in its history.";
     }catch(const std::exception& e){styleNote+=std::string(" The group's save was not taken: ")+e.what()+" You go on from your own save.";diagnostic.Line(std::string("group story: not taken: ")+e.what());}
     s.lookFromOther=loadsHostSave(gameAccount());s.hostGeneration=hostGenerationOf(gameAccount());   // read before the server answered
@@ -1381,9 +1407,11 @@ bool joinStory(const Session& s,const strand::Policy& rules,std::string& said){
         plan.decision.mine=store->progress(store->active());if(auto a=store->get(store->active()))mineName=a->name;}
     auto answer=pf::Answer::Take;
     if(plan.act==pf::Plan::Ask||plan.act==pf::Plan::Warn){answer=askJoin(plan,mineName);}
+    const auto had=hasOwn?ownBefore(mine->id,rules):own::Before{};
     auto joined=pf::enactJoin(*store,plan,answer,pf::JoinTarget{rules.server,rules.name,hash,gameAccount(),!group.take?std::string():group.state.save->name.empty()?std::string("another player"):group.state.save->name},spoof,
         [&](std::string& bytes,std::string& why){return downloadStory(t,look.meta,bytes,why,group.take?&*group.state.save:nullptr);});
     if(joined.start&&group.take)groupTaken(joined.playthrough,group.state);
+    if(joined.start&&mine&&joined.playthrough==mine->id)ownTaken(mine->id,rules,had);
     if(joined.start&&!group.take&&look.meta.generation>0){
         // Every take is remembered (covered or not), and so is "use my own" to the offered finished save: it is not offered again.
         for(auto& field:ff::recordFields(ff::recordAfter(plan,answer,finishedOffer),look.meta))try{store->setField(joined.playthrough,field.first,field.second);}catch(const std::exception& e){launcher::logSwallow("finished story: recording a field on the playthrough",e);}
@@ -1703,7 +1731,7 @@ void playthroughsView(){
             store->remove(p->id);refresh("");note("\""+p->name+"\" is in the trash: "+utf8((options.data/"playthroughs"/"trash").wstring())+". Its saves are not deleted.");return;}
         if(id==PtUndo){
             if(say(pop.h,wtext("Put back the save that the host's save replaced in \""+p->name+"\"?\n\nThe save that is there now goes to the history, so you can undo this too.").c_str(),L"Undo last host save",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
-            bool done=store->undo(p->id,gameAccount());afterSavesChanged();refresh(p->id);
+            const bool done=undoTake(p->id);afterSavesChanged();refresh(p->id);
             note(done?"Put back the save that the host's save replaced. The save that was there is in the history.":"There is nothing to undo here.");return;}
     };
     pop.notify=[&](int id,int code){
@@ -2370,7 +2398,7 @@ void layoutGroup(int W){
     line(StyleForAllFx,fw::on()?55:30,10);
     head(HMine);showCharacter();
     row(297,MyCharacter,W-col);y-=2;line(298,col,10);
-    row(299,JoinerCargo,W-col);y-=2;line(281,col,10);
+    row(299,JoinerCargo,W-col);y-=2;line(281,col,10);row(300,TakeGear,W-col);y-=2;line(301,col,10);
     show(ShowCharacters,true);{int sh=optionH(ShowCharacters,W);place(ShowCharacters,X0,y,W,sh);y+=sh+8;}
     show(SelfCharacter,true);{int sh=optionH(SelfCharacter,W);place(SelfCharacter,X0,y,W,sh);y+=sh+8;}
     head(HVeteran);box(SkipBtCamera,"skip_bt_camera");box(HideTips,"hide_tips");box(SkipResults,"skip_results");box(SkipLoadingWait,"skip_loading_wait");box(SkipKnownScenes,"skip_known_scenes");box(SkipAllScenes,"skip_all_scenes");box(FewCargoLabels,"few_cargo_labels");box(NoCargoLabels,"no_cargo_labels");
@@ -2397,7 +2425,7 @@ void layoutGroup(int W){
     for(auto& t:StyleTiles)EnableWindow(child(t.first),edit);
     EnableWindow(child(StyleReset),edit);EnableWindow(child(StyleForAll),edit);
     for(auto& l:StyleLists)EnableWindow(child(l.first),edit);
-    for(int id:{MyCharacter,ShowCharacters,SelfCharacter,JoinerCargo})EnableWindow(child(id),edit);
+    for(int id:{MyCharacter,ShowCharacters,SelfCharacter,JoinerCargo,TakeGear})EnableWindow(child(id),edit);
     for(auto& b:StyleSwitches)EnableWindow(child(b.first),edit);
     for(auto& e:ExtraControls)EnableWindow(child(e.first),edit);
     for(int id:std::initializer_list<int>{BodyDetail,BodyHide,CutsceneVote,CutsceneWindow,RouteKey,HandoverKey,StrandboxKey,BoardKey,HostileKey})EnableWindow(child(id),edit);
@@ -2828,7 +2856,7 @@ void preview(const std::string& name){
     if(name=="catch-up"||name=="catch-up-moved"){   // the question of the group's story save (no server)
         gf::State st;st.epoch=2;gf::Meta m;m.name="Anna";m.title="Order In Progress: No. 25 \"Delivery\" - 31:20:11";st.save=m;gf::Decision d;d.name="Anna";
         if(name=="catch-up"){d.next=gf::Next::CatchUp;d.gained={160,170};}else{d.next=gf::Next::Moved;d.gained={170};d.lost={160};d.sure=false;}
-        pt::Summary mine;mine.known=true;mine.title="Order In Progress: No. 23 \"Delivery\" - 28:51:39";askGroup(gf::question(d,st,mine));return;}
+        pt::Summary mine;mine.known=true;mine.title="Order In Progress: No. 23 \"Delivery\" - 28:51:39";own::Before b;b.save="x";b.gear=own::Gear{};auto things=json::Value::array();for(int i=0;i<34;++i)things.push(json::Value::object());b.gear->items=things;askGroup(gf::question(d,st,mine,own::words(b,groupChoices.takeGear)));return;}
     if(name=="spoof"){askSpoof("Anna's server","Anna's server");return;}
     if(name=="blocked"){store.reset();pt::Config c;c.data=options.data;c.store=[]{return saveStore();};c.gameRunning=[]{return false;};store=std::make_unique<pt::Store>(std::move(c));
         atomicWrite(options.data/"playthroughs"/"index.json","{not json");store->open();refreshPlayLine();playthroughsView();return;}
@@ -2929,6 +2957,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(i>=0&&size_t(i)<characterRows.size()&&!characterRows[size_t(i)].heading&&characterRows[size_t(i)].usable){groupChoices.myCharacter=characterRows[size_t(i)].key;characterWhy.clear();saveSettings();}
                 else characterWhy=i>=0&&size_t(i)<characterRows.size()&&!characterRows[size_t(i)].heading?"That character cannot be chosen: "+characterRows[size_t(i)].why+".":std::string();
                 render();}
+            if(id==TakeGear&&event==CBN_SELCHANGE){auto n=SendMessageW(child(id),CB_GETCURSEL,0,0);groupChoices.takeGear=n==2?"save":n==1?"both":"own";saveSettings();render();}
             if(id==JoinerCargo&&event==CBN_SELCHANGE){auto n=SendMessageW(child(id),CB_GETCURSEL,0,0);groupChoices.joinerCargo=n==3?"merge":n==2?"order":n==1?"host":"ask";saveSettings();render();}
             if(id==StoryLead&&event==CBN_SELCHANGE){auto n=SendMessageW(child(id),CB_GETCURSEL,0,0);groupChoices.storyLead=n==1?"one":"each";saveSettings();render();}
             if(id==StoryEarly&&event==CBN_SELCHANGE){auto n=SendMessageW(child(id),CB_GETCURSEL,0,0);groupChoices.storyEarly=n==2?"all":n==1?"ask":"allow";saveSettings();render();}
@@ -3169,6 +3198,7 @@ void buildControls(){
     control(PageGroup,StyleForAll,L"BUTTON",L"When I host, everyone who joins uses my choices",BS_AUTOCHECKBOX|WS_GROUP);SendMessageW(child(StyleForAll),BM_SETCHECK,styleForAll?BST_CHECKED:BST_UNCHECKED,0);label(PageGroup,StyleForAllFx,L"");
     control(PageGroup,ShowAllBox,L"BUTTON",L"Show every setting",BS_AUTOCHECKBOX|WS_GROUP);SendMessageW(child(ShowAllBox),BM_SETCHECK,showAll?BST_CHECKED:BST_UNCHECKED,0);
     label(PageGroup,299,L"Host's cargo in my game:");control(PageGroup,JoinerCargo,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);label(PageGroup,281,L"If the server asks, a question appears in the game on the first join. A choice here answers it for you. Items put aside are kept safe; F9 in the game gives them back.");
+    label(PageGroup,300,L"My gear when I go on from another save:");control(PageGroup,TakeGear,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);label(PageGroup,301,L"What you do not play with is kept safe; F9 in the game gives it to you.");
     label(PageGroup,297,L"My character:");control(PageGroup,MyCharacter,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);label(PageGroup,298,L"");
     control(PageGroup,ShowCharacters,L"BUTTON",L"Show other players as their characters",BS_AUTOCHECKBOX);
     control(PageGroup,SelfCharacter,L"BUTTON",L"See myself as my character",BS_AUTOCHECKBOX);
@@ -3476,6 +3506,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
             else if(a==L"--dev-session"){auto v=utf8(value());if(v.empty()||v.size()>10||v.find_first_not_of("0123456789")!=std::string::npos||std::stoull(v)>UINT32_MAX)throw std::runtime_error("Invalid development session.");devSession=uint32_t(std::stoull(v));devSessionGiven=true;}
             else if(a==L"--publish-jobs")publishJobs=true;
             else if(a==L"--group-host")groupMode=1;
+            else if(a==L"--group-undo")undoFirst=true;
             else if(a==L"--group-catch-up"){groupAnswer=utf8(value());if(groupAnswer!="yes"&&groupAnswer!="no")throw std::runtime_error("--group-catch-up takes yes or no");}
             else if(a==L"--play-online")groupMode=3;           // the main server, as the window's Play online
             else if(a==L"--main-server")mainGiven=utf8(value());
@@ -3522,6 +3553,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         // Playthroughs: opened before anything reads or changes a save. It finishes or rolls back a change that a crash of the
         // launcher interrupted, and never throws: when it cannot read its file, every change refuses and the game is not started.
         {pt::Config c;c.data=options.data;c.store=[]{return saveStore();};c.gameRunning=[]{return gameRunning(gameFolder,!options.direct);};store=std::make_unique<pt::Store>(std::move(c));store->open();
+        options.handOver=ownHandOver;
          if(!store->note().empty()){diagnostic.Line("playthroughs: "+store->note());}
          if(!store->error().empty()){diagnostic.Line("playthroughs: "+store->error());}
          ownStoryAgain();   // the launcher was closed while the game ran on the ready-made save
@@ -3552,6 +3584,8 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
             writeReport(ownerReport,report.dump()+"\n");
             return report.get("ok").boolean()?0:3;   // refused: no dialog
         }
+        if(undoFirst&&!(devStart&&groupMode))throw std::runtime_error("--group-undo goes with --dev-direct --dev-start and a group.");
+        if(undoFirst&&store&&store->ok())diagnostic.Line(std::string("group story: the last save taken ")+(undoTake(store->active())?"was taken back":"could not be taken back"));
         if(devStart&&groupMode) {   // group play without the window: host the server, or join one by invite or by address
             requireStart();
             Session s=chosenSession();

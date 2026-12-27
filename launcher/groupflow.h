@@ -55,7 +55,7 @@ storysave::Meta plain(const Meta&);
 // ---- words ----
 std::string numbers(const Orders&);                     // "19, 20 and 22"; the numbers the game shows
 struct Question { std::string title,text,yes,no; };
-Question question(const Decision&,const State&,const playthroughs::Summary& mine);
+Question question(const Decision&,const State&,const playthroughs::Summary& mine,const std::string& gear={});   // gear: what becomes of the player's own (ownthings.h words)
 // ---- one round while the game runs, after it and at a start ----
 struct Session { bool offer=true;int64_t epoch=0,declined=0;std::string playthrough;saves::Store store=saves::Store::Steam; };
 json::Value sessionDocument(bool offer);

@@ -133,7 +133,7 @@ At each start of a shared story, for joiner and host alike, before the game's co
 5. The first `hello` reconciles story cargo; the ledger wins over what the save brings, as after any reload.
 
 Each player has two switches of their own in the launcher, both on: **Tell me when the group is further on** (off: never asked, their own save
-goes on) and **Offer my story to the group** (off: their saves stay on their PC). The server's rule `group_story` is the owner's switch for everyone.
+goes on) and **Offer my story to the group** (off: their saves stay on their PC), and the choice **My gear when I go on from another save**. The server's rule `group_story` is the owner's switch for everyone.
 
 `story_start=mine` never asks. `host_always` keeps its meaning (the host's save every time) and does not use the group save.
 `players`, `host_first` and `ask` use the question above.
@@ -152,22 +152,47 @@ backpack, private locker, materials, weapons, likes and porter grade, and loses 
 |---|---|
 | Look | `keep_own_look` |
 | Uploader's loose cargo | Put aside by `joiner_cargo`: untagged items only, gear is kept by default, at most 200 items, by rule or question |
-| The player's own carried gear and private locker | New: record it on the player's own save, give it back after the catch-up |
-| Uploader's gear and locker | Put aside, or both players end up with copies |
+| The player's own carried gear and private lockers | Recorded with each of the player's own saves, given back after the catch-up where they were |
+| Uploader's gear and lockers | Put aside, or both players end up with copies |
 | Story unlocks (gear, recipes, regions) | Come with the save; correct, they belong to the story point |
 | Likes, porter grade, side-order record | The uploader's in version 1; the question says so |
 | Structures | A host-save take does nothing about them today. The uploader's own arrive as the player's own. The player's own exist only on the server, which does not hand them back to their builder under `world=save`. After a catch-up the server has to hand a player their own builds too. **Check** in the game what happens to an uploader's build that is in the save and also comes from the server |
 
-The gear record: the mod keeps a list of the player's own carried and stored gear (type, amount, condition), updated while they
-play, bound to the playthrough. The items on the porter and in the private locker can be read (the cargo snapshot, `sendHello`). Items can only be created
-**on the back** (`AddToPorter`, which F9 uses too); nothing that puts an item into the locker is known. So what was carried comes back on the back, and what
-was in the locker waits in the server's stash and is handed out with F9 in loads the porter can carry, unless phase 0 finds a way into the locker. Cases the
-ledger itself knows are left out: it makes those again after the load.
-It must happen **once** per catch-up, survive a crash at any point and never run after an Undo, or it becomes an item duplicator.
-Items whose type the ledger cannot create stay in the record and are named in the log.
+**What is noted.** The mod notes, with each save the game writes, which things on the player, in their private lockers, on their vehicles and in
+their private room are their own: type, condition, amount, place, and for what they wear the place on the body. The game takes these things when it
+starts to write, and the file shows seconds later, so what the player had just before the writing counts. The last four saves of every playthrough
+have a record (`story-group-gear.json`, by the save's SHA-256). The record is also written when a save begins (`story-group-gear-now.json`), for a
+game that is closed at once. Story cargo and what the world placed are left out: they are not the player's own. A thing that is a case of the
+ledger already (after an earlier catch-up it all is) is noted with the case's id: the ledger says who has it now and makes it again, the record only
+says where on the body it belongs. Without a server the shared cases cannot be told apart; the record says so (`apart` false), and the server counts the ones it has.
 
-This is the least certain part. Probe it first (phase 0). If the locker cannot be read or filled safely, version 1 ships with
-a question that says exactly what is replaced, and the old save stays in history.
+**What is owed.** When another player's save takes the place of the player's, the launcher writes down in the playthrough's folder
+(`own-things.json`) what that save held: a *take*, with an id of its own. At every start it tells the game which take it plays from and which takes
+were undone (`story-group-own.json`), and the game's first `hello` hands that to the server. The server carries a take out **once** per account:
+
+- What both saves have in the same place stays, as worn as the player's own.
+- What only the player had is made for them as cases of theirs, on the same place of the body or in the locker of the same facility. A facility that
+  the other save does not have: the nearest locker.
+- What only the other player had is put aside. **F9** gives it to the player, as with the host's cargo.
+- What was on a vehicle or in the private room has no place in the other save and waits for **F9** too.
+
+Things for the body are made at the player's feet and then put into their place with the game's own calls, because the game's own way to give Sam an
+item only knows cargo (live: boots ended nowhere). With no room at that place they go on his back, with no room there either they lie at his feet.
+
+The game deletes and makes things only after the server has stored its answer, so a lost answer or a crash repeats the same result. While the save is
+still the one that was put in place (compared by SHA-256), every load repeats it, because the other player's things are in that save each time. Once
+the game has saved, nothing is put aside any more. The launcher strikes a take out when the game reports that the server has settled it.
+
+**Undo** puts the player's save back with their things in it, so the server ends what it made for that take and what waits from it; what the player
+gave to a friend meanwhile stays the friend's. A second catch-up before anybody played the first takes the things over from the first.
+
+**The choice.** `story_take_gear` in the launcher: `own` (as above), `both` (nothing is put aside), `save` (the player plays with what the other save
+has, their own waits for **F9**). The question before a catch-up says what becomes of the gear and how many things it is. Without a record, on a server
+that does not share cargo, or on an older server nothing can be given back; the question then says that the gear stays in the player's own save.
+
+**Found by probing the game (2026-12-27).** A record can be put into any slot of a facility's private locker and onto the clip, the pouches and the
+back with the game's own calls, also at a facility 1.5 km away. It shows in the game's own Private Locker page and is there after a save and a
+restart. A slot refuses what does not fit, and the thing goes back to where it was.
 
 ## Splits
 

@@ -121,9 +121,10 @@ std::optional<Command> parse(const std::string& text,const std::string& stamp){
         if(w.size()==3)return c;
         double r=0;if(w.size()==5&&w[2]=="near"&&number(w[3],0,1e7,r)){c.radius=r;return c;}
         return std::nullopt;}
+    if(w[1]=="body"&&w.size()==3){c.verb=Command::Verb::Body;return c;}
     if(w[1]=="into"&&w.size()==6){
         unsigned id=0;c.verb=Command::Verb::Into;
-        if(!whole(w[2],Max,c.index)||!whole(w[3],0xffffffffu,id)||!id||!whole(w[4],256,c.slot))return std::nullopt;
+        if(!whole(w[2],Max,c.index)||(w[3]!="sam"&&(!whole(w[3],0xffffffffu,id)||!id))||!whole(w[4],256,c.slot))return std::nullopt;
         c.construction=id;return c;}
     if(w[1]=="crystals"){
         c.verb=Command::Verb::Crystals;
@@ -257,6 +258,16 @@ void lockers(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,const 
             auto l=stream();l<<"WCARGO row=stored i="<<r.index<<std::hex<<" handle=0x"<<r.slot<<" hash=0x"<<r.hash<<" cid=0x"<<r.carrierId<<std::dec<<" kind="<<unsigned(cargo::kind(r))
                 <<" cat="<<unsigned(r.type)<<" construction="<<p.construction<<" slot="<<unsigned(kind)<<" amount="<<r.amount<<"\n";log(l.str());++stored;}}
     log("WCARGO row=end lockers="+std::to_string(all.size())+" shown="+std::to_string(shown)+" stored="+std::to_string(stored)+" elsewhere="+std::to_string(lost)+(why.empty()?"":" ("+why+")")+"\n");
+}
+void body(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,uint64_t entity,const Log& log){
+    if(!managerOk(s,manager,vtable)){log("WCARGO row=end body unavailable: cargo manager unreadable or different\n");return;}
+    const auto sam=mod::worldpost::onSam(s,entity);if(!sam){log("WCARGO row=end body unavailable: Sam's carrier is not readable\n");return;}
+    auto o=stream();o<<"WCARGO row=sam slots=";const auto kinds=mod::worldpost::slotKinds(s,sam->carrier);for(size_t i=0;i<kinds.size();++i)o<<(i?",":"")<<unsigned(kinds[i]);o<<"\n";log(o.str());
+    size_t n=0;
+    for(auto& r:cargo::readRecords(s,manager,vtable,cargo::MaxRecords))if(r.carrier==mod::worldpost::CarrierSam){
+        auto l=stream();l<<"WCARGO row=worn i="<<r.index<<std::hex<<" handle=0x"<<r.slot<<" hash=0x"<<r.hash<<" mission=0x"<<r.mission<<std::dec<<" kind="<<unsigned(cargo::kind(r))
+            <<" slot="<<unsigned(mod::worldpost::slotOf(s,r))<<" amount="<<r.amount<<" life="<<r.life[0]<<","<<r.life[1]<<"\n";log(l.str());++n;}
+    log("WCARGO row=end body carried="+std::to_string(n)+"\n");
 }
 // ---- census ----
 namespace {

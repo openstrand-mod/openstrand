@@ -4941,6 +4941,35 @@ Your own save ({1}) is kept.	Votre propre sauvegarde ({1}) est conservée.
 You can put it back: Playthroughs, Undo last host save.	Vous pouvez la remettre : Parcours, « Annuler la dernière sauvegarde de l’hôte ».
 Catch up	Rattraper
 Not this time	Pas cette fois
+My gear when I go on from another save	Mon équipement quand je reprends depuis une autre sauvegarde
+My gear when I go on from another save:	Mon équipement quand je reprends depuis une autre sauvegarde :
+Keep my own	Garder le mien
+Both	Les deux
+Use the gear of that save	Prendre l’équipement de cette sauvegarde
+What you do not play with is kept safe; F9 in the game gives it to you.	Ce que tu n’utilises pas est gardé en sûreté ; F9 en jeu te le donne.
+When another player's save takes the place of yours: keep your own gear and lockers, get both, or play with what that save has.	Quand la sauvegarde d’un autre joueur prend la place de la tienne : garde ton équipement et tes casiers, reçois les deux, ou joue avec ce que contient cette sauvegarde.
+Nothing is lost: what you do not play with is kept, and F9 in the game gives it to you.	Rien n’est perdu : ce que tu n’utilises pas est gardé, et F9 en jeu te le donne.
+Your gear and your lockers stay yours when you go on from another player's save.	Ton équipement et tes casiers restent à toi quand tu reprends depuis la sauvegarde d’un autre joueur.
+What that save has instead is put aside, and F9 in the game gives it to you.	Ce que cette sauvegarde contient à la place est mis de côté, et F9 en jeu te le donne.
+You get the gear of that save and your own besides.	Tu reçois l’équipement de cette sauvegarde et le tien en plus.
+You play with what that save has.	Tu joues avec ce que contient cette sauvegarde.
+Your own is kept for you, and F9 in the game gives it to you.	Le tien est gardé pour toi, et F9 en jeu te le donne.
+This server does not share cargo, so you play with the gear of that save.	Ce serveur ne partage pas la marchandise, tu joues donc avec l’équipement de cette sauvegarde.
+Yours stays in your own save.	Le tien reste dans ta propre sauvegarde.
+What you carry and what is in your lockers was not noted for your save, so you play with the gear of that save.	Ce que tu portes et ce que contiennent tes casiers n’a pas été noté pour ta sauvegarde, tu joues donc avec l’équipement de cette sauvegarde.
+Your own gear and your lockers stay yours.	Ton équipement et tes casiers restent à toi.
+You play with the gear of that save.	Tu joues avec l’équipement de cette sauvegarde.
+Things of yours that come along: {#1}.	Objets à toi qui viennent avec toi : {#1}.
+What that save has instead is put aside.	Ce que cette sauvegarde contient à la place est mis de côté.
+Things of yours that are kept for you: {#1}.	Objets à toi gardés pour toi : {#1}.
+F9 in the game gives them to you.	F9 en jeu te les donne.
+You keep your own gear.	Tu gardes ton propre équipement.
+With you: {#1}.	Sur toi : {#1}.
+In your lockers: {#1}.	Dans tes casiers : {#1}.
+Things of yours without a place in this save: {#1}.	Objets à toi sans place dans cette sauvegarde : {#1}.
+{1} gives them to you.	{1} te les donne.
+The server has no room to give you your own gear back now.	Le serveur n’a pas la place de te rendre ton équipement maintenant.
+It is asked again at your next start.	Il est redemandé à ton prochain démarrage.
 Go along with the group	Continuer avec le groupe
 Stay on my own save	Rester sur ma sauvegarde
 Getting the group's save	Téléchargement de la sauvegarde du groupe

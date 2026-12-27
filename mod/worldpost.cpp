@@ -13,7 +13,7 @@ bool slotKind(uint8_t kind){
 }
 }
 std::string carrier(const cargo::Record& r){
-    if(!r.postConstruction)return {};
+    if(!r.postConstruction||r.carrier!=CarrierMulePost)return {};
 #ifdef MUTANT_WORLDPOST_LOCAL_ID
     return std::to_string(r.carrierId);
 #else
@@ -24,13 +24,22 @@ std::string carrier(const cargo::Record& r){
 #endif
 #endif
 }
+std::string locker(const cargo::Record& r){
+    return r.carrier==CarrierTerminal&&r.postConstruction&&r.postSlot?"term-"+std::to_string(r.postConstruction)+"-"+std::to_string(unsigned(r.postSlot)):std::string();
+}
+bool lockerName(const std::string& name){const auto h=holder(name);return h&&h->type==CarrierTerminal;}
+namespace {
+// A facility has more kinds of slots than a MULE post (its shelves for orders, supplies and what others left): each is named by its own.
+bool held(const cargo::Record& r){return r.carrier==CarrierMulePost||r.carrier==CarrierTerminal;}
+}
 size_t annotate(const discovery::Sampler& s,std::vector<cargo::Record>& records,std::string* why){
     bool any=false;
+    for(auto& r:records)if(r.carrier==CarrierSam)r.postSlot=slotOf(s,r);
     for(const auto& r:records){
 #ifndef MUTANT_WORLDPOST_SENTINEL
-        if(r.carrier==CarrierMulePost&&r.carrierId!=CarrierIdNone&&!r.postConstruction){any=true;break;}
+        if(held(r)&&r.carrierId!=CarrierIdNone&&!r.postConstruction){any=true;break;}
 #else
-        if(r.carrier==CarrierMulePost&&!r.postConstruction){any=true;break;}
+        if(held(r)&&!r.postConstruction){any=true;break;}
 #endif
     }
     if(!any)return 0;
@@ -40,7 +49,7 @@ size_t annotate(const discovery::Sampler& s,std::vector<cargo::Record>& records,
         return 0;}
     size_t named=0;
     for(auto& r:records){
-        if(r.carrier!=CarrierMulePost||r.postConstruction)continue;
+        if(!held(r)||r.postConstruction)continue;
 #ifndef MUTANT_WORLDPOST_SENTINEL
         if(r.carrierId==CarrierIdNone)continue;
 #endif
@@ -57,7 +66,7 @@ size_t annotate(const discovery::Sampler& s,std::vector<cargo::Record>& records,
         r.postConstruction=id;r.postSlot=0;++named;
         if(r.carrierSlot&&r.carrierSlot<UserLimit-1){
             uint8_t kind=0;
-            if(s.read(r.carrierSlot+1,&kind,1)&&slotKind(kind))r.postSlot=kind;}
+            if(s.read(r.carrierSlot+1,&kind,1)&&(r.carrier==CarrierTerminal||slotKind(kind)))r.postSlot=kind;}
     }
     return named;
 }
@@ -81,12 +90,30 @@ std::vector<Point> points(const discovery::Sampler& s,std::string* why,uint8_t w
         if(finite)out.push_back(p);}
     return out;
 }
+std::optional<Point> onSam(const discovery::Sampler& s,uint64_t entity){
+    Point p;p.type=CarrierSam;uint64_t component=0,vtable=0;uint8_t type=0;
+    if(!entity||entity>=UserLimit||!s.read(entity+game::DSPlayerEntity::CarrierComponent,&component,8)||!component||component>=UserLimit||!s.read(component,&vtable,8)||vtable!=s.base+game::DSBaggage2CarrierComponent::Vtable
+       ||!s.read(component+game::DSBaggage2CarrierComponent::Carrier,&p.carrier,8)||!p.carrier||p.carrier>=UserLimit||!s.read(p.carrier,&type,1)||type!=CarrierSam)return std::nullopt;
+    p.object=entity;return p;
+}
+uint8_t slotOf(const discovery::Sampler& s,const cargo::Record& r){
+    uint8_t kind=0;return r.carrierSlot&&r.carrierSlot<UserLimit&&s.read(r.carrierSlot+game::DSBaggage2CarrierSlot::SlotType,&kind,1)?kind:uint8_t(0);
+}
 std::vector<uint8_t> slotKinds(const discovery::Sampler& s,uint64_t carrier){
     std::vector<uint8_t> out;int32_t count=0;uint64_t slots=0;
     if(!carrier||carrier>=UserLimit||!s.read(carrier+game::DSBaggage2Carrier::SlotCount,&count,4)||count<=0||count>64||!s.read(carrier+game::DSBaggage2Carrier::Slots,&slots,8)||!slots||slots>=UserLimit)return out;
     for(int32_t i=0;i<count;++i){uint64_t slot=0;uint8_t kind=0;
         if(s.read(slots+8ull*uint32_t(i),&slot,8)&&slot&&slot<UserLimit&&s.read(slot+game::DSBaggage2CarrierSlot::SlotType,&kind,1))out.push_back(kind);}
     return out;
+}
+std::optional<Holder> holder(const std::string& c){
+    uint32_t construction=0;uint8_t slot=0;
+    if(c.compare(0,5,"post-")==0||c.compare(0,5,"term-")==0){
+        if(!parse("post-"+c.substr(5),construction,slot))return std::nullopt;
+        return Holder{c[0]=='p'?CarrierMulePost:CarrierTerminal,slot,construction};}
+    if(c.compare(0,4,"sam-")==0&&c.size()>4&&c.size()<8){unsigned n=0;for(size_t i=4;i<c.size();++i){if(c[i]<'0'||c[i]>'9')return std::nullopt;n=n*10+unsigned(c[i]-'0');}
+        if(n&&n<256)return Holder{CarrierSam,uint8_t(n),0};}
+    return std::nullopt;
 }
 bool parse(const std::string& c,uint32_t& construction,uint8_t& slotKind){
     if(c.size()<8||c.size()>32||c.compare(0,5,"post-")!=0)return false;

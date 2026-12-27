@@ -164,6 +164,7 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
     {auto k=strand::iniGet(ini,"launcher","my_character");   // kept as saved: an unknown or unavailable key is told when it is used
      if(!k.empty()&&k.size()<=64&&k.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_")==std::string::npos)c.myCharacter=k;}
     {auto j=strand::iniGet(ini,"launcher","joiner_cargo");if(j=="host"||j=="order"||j=="merge")c.joinerCargo=j;}   // anything else asks
+    {auto g=strand::iniGet(ini,"launcher","story_take_gear");if(g=="both"||g=="save")c.takeGear=g;}
     c.showCharacters=strand::iniGet(ini,"launcher","show_characters")!="0";   // on by default: absent is on
     c.selfCharacter=strand::iniGet(ini,"launcher","self_character")!="0";     // on by default: absent is on
     auto window=strand::iniGet(ini,"launcher","cutscene_window_seconds");
@@ -185,7 +186,7 @@ std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupCho
     for(auto& e:extras())pairs.push_back({e.key,b(c.*e.field)});
     pairs.push_back({"story_early_finish",c.storyEarly});pairs.push_back({"story_lead",c.storyLead});
     pairs.push_back({"cutscene_window_seconds",std::to_string(c.cutsceneWindow)});
-    pairs.push_back({"joiner_cargo",c.joinerCargo});pairs.push_back({"my_character",c.myCharacter});pairs.push_back({"show_characters",b(c.showCharacters)});pairs.push_back({"self_character",b(c.selfCharacter)});
+    pairs.push_back({"joiner_cargo",c.joinerCargo});pairs.push_back({"story_take_gear",c.takeGear});pairs.push_back({"my_character",c.myCharacter});pairs.push_back({"show_characters",b(c.showCharacters)});pairs.push_back({"self_character",b(c.selfCharacter)});
     pairs.push_back({"route_record_key",keyName(c.routeKey)});pairs.push_back({"job_board_key",keyName(c.jobBoardKey)});pairs.push_back({"hostile_key",keyName(c.hostileKey)});
     pairs.push_back({"handover_key",keyName(c.handoverKey)});pairs.push_back({"strandbox_key",keyName(c.strandboxKey)});
     return pairs;
@@ -257,7 +258,7 @@ std::string ownLookConfig(const Session& s) {
 #endif
     return out;
 }
-bool launcherOnly(const std::string& key) {return key=="story_catch_up"||key=="story_offer";}
+bool launcherOnly(const std::string& key) {return key=="story_catch_up"||key=="story_offer"||key=="story_take_gear";}
 bool veteran(const std::string& key) {return key=="skip_bt_camera"||key=="hide_tips"||key=="skip_results"||key=="skip_loading_wait"||key=="skip_known_scenes"||key=="skip_all_scenes"||key=="few_cargo_labels"||key=="no_cargo_labels";}
 mod::comfort::Settings comfortOf(const GroupChoices& c) {
     mod::comfort::Settings s;s.btCamera=c.skipBtCamera;s.tips=c.hideTips;s.results=c.skipResults;s.loadingWait=c.skipLoadingWait;

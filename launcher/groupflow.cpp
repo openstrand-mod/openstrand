@@ -141,7 +141,7 @@ std::string numbers(const Orders& all){
     std::sort(n.begin(),n.end());std::string out;
     for(size_t i=0;i<n.size();++i)out+=(i?i+1==n.size()?" and ":", ":"")+std::to_string(n[i]);
     return out;}
-Question question(const Decision& d,const State& s,const playthroughs::Summary& mine){
+Question question(const Decision& d,const State& s,const playthroughs::Summary& mine,const std::string& gear){
     Question q;const auto who=d.name.empty()?std::string("Your group"):d.name;
     if(d.next==Next::Moved){
         q.title="The group went on from another save";
@@ -156,6 +156,7 @@ Question question(const Decision& d,const State& s,const playthroughs::Summary& 
     if(!d.sure)q.text+="\n\nYou have played on since this was last compared, so you may have finished some of it yourself.";
     q.text+="\n\nYou then go on from the save of "+(s.save&&!s.save->name.empty()?s.save->name:std::string("another player"))+(s.save&&!s.save->title.empty()?": "+s.save->title+".":".")+
         " Likes, porter grade and finished side orders are theirs from then on.";
+    if(!gear.empty())q.text+="\n\n"+gear;
     if(mine.known)q.text+="\n\nYour own save ("+mine.title+") is kept. You can put it back: Playthroughs, Undo last host save.";
     return q;}
 

@@ -86,4 +86,31 @@ Step Recorder::tick(const View& v){
 #endif
     askedAt_=v.now;out.save=true;return out;
 }
+GearKeeper::Out GearKeeper::tick(const In& v,const std::function<world::groupstory::Gear()>& look){
+    Out out;
+    const bool fresh=seen_&&v.newest&&(!last_||(!(*v.newest==*last_)&&storyfinish::newer(*v.newest,*last_)));   // not the file of the first look, nor an older one put back
+    if(v.newest)last_=v.newest;
+    seen_=true;
+    // Another save is being loaded: what he has now is that one's.
+    if(!v.known){held_.reset();candidate_.reset();busyAt_.reset();busy_=v.saveBusy;begun_=false;return out;}
+    const bool starts=v.saveBusy&&!busy_;busy_=v.saveBusy;
+    bool writing=busyAt_&&v.now<*busyAt_+Linger;
+#ifdef MUTANT_GEARKEEPER_LINGER
+    writing=false;
+#endif
+    if(v.saveBusy)busyAt_=v.now;
+    // What he had before the writing began. A save that starts while an earlier one still settles is another save, with what he has then.
+    if(!v.saveBusy&&!writing&&!candidate_&&!fresh){held_=look();begun_=false;}
+#ifndef MUTANT_GEARKEEPER_SECOND
+    else if(starts&&begun_){held_=look();candidate_.reset();begun_=false;}
+#endif
+    if(!held_)return out;
+    if((starts||fresh)&&!begun_){begun_=true;out.begun=true;}
+    if(fresh){candidate_=v.newest;stable_=v.now;}
+    if(!candidate_||v.saveBusy)return out;
+#ifndef MUTANT_GEARKEEPER_SETTLE
+    if(v.now<stable_+Settle)return out;
+#endif
+    out.settled=candidate_;candidate_.reset();busyAt_.reset();return out;
+}
 }

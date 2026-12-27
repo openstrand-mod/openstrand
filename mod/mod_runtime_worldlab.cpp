@@ -94,10 +94,12 @@ namespace mod_runtime {
                 wl::posts(*sampler,manager,cargoManagerVtable,c,porter,log);break;}
             case wl::Command::Verb::Lockers:{const auto a=anchorNow();std::optional<std::array<double,3>> porter;if(a.pose.available)porter=a.pose.position;
                 wl::lockers(*sampler,manager,cargoManagerVtable,c,porter,log);break;}
+            case wl::Command::Verb::Body:wl::body(*sampler,manager,cargoManagerVtable,anchorNow().entity,log);break;
             case wl::Command::Verb::Into:{
                 if(!gameContext){note("WCARGO row=into refused: not on the game thread\n");break;}
                 uint64_t handle=0;std::string why;if(!mod::cargo::readRecordField(*sampler,manager,c.index,mod::game::DSBaggage2::Handle,&handle,8)||!handle){note("WCARGO row=into refused: no such record\n");break;}
-                why=intoHolder(c.index,handle,c.construction,uint8_t(c.slot),mod::worldpost::points(*sampler,nullptr,mod::worldpost::CarrierTerminal));
+                const auto sam=c.construction?std::nullopt:mod::worldpost::onSam(*sampler,anchorNow().entity);
+                why=c.construction?intoHolder(c.index,handle,c.construction,uint8_t(c.slot),mod::worldpost::points(*sampler,nullptr,mod::worldpost::CarrierTerminal)):sam?intoHolder(c.index,handle,0,uint8_t(c.slot),{*sam}):std::string("Sam's carrier is not readable");
                 note(("WCARGO row=into i="+std::to_string(c.index)+" construction="+std::to_string(c.construction)+" slot="+std::to_string(c.slot)+": "+(why.empty()?std::string("in it"):why)+"\n").c_str());break;}
             case wl::Command::Verb::Crystals:{const auto a=anchorNow();std::optional<std::array<double,3>> porter;if(a.pose.available)porter=a.pose.position;
                 mod::crystals::report(mod::crystals::read(*sampler,sampler->base),c.radius,porter,sampler->base,log);break;}

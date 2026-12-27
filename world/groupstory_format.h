@@ -65,4 +65,59 @@ inline const Line* find(const Book& b,const std::string& hash){for(auto it=b.rbe
 inline void note(Book& b,const std::string& hash,const Orders& done){
     b.erase(std::remove_if(b.begin(),b.end(),[&](const Line& l){return l.hash==hash;}),b.end());b.push_back({hash,done});
     if(b.size()>BookLines)b.erase(b.begin(),b.begin()+std::ptrdiff_t(b.size()-BookLines));}
+
+// ---- the player's own things (docs/design/group-story-save.md, "Keeping your own things") ----
+// Which things of his own the player had, carried and stored, in each of his newest saves: the mod notes them beside the save's SHA-256, the
+// launcher hands them over when a friend's save takes that save's place. An item is what the server's `own` takes (cases.h) and is not looked
+// into here. of: the playthrough it was made in, so that a long evening in one story does not push out the others' records. apart: the ledger's shared cases were told apart and are not among them; false for a save written without a server.
+constexpr size_t GearSaves=32,GearPerStory=4,GearItems=1000,GearBytes=6u<<20;
+inline constexpr const char* GearFile="story-group-gear.json";       // the mod's: the newest saves with their things
+inline constexpr const char* GearNowFile="story-group-gear-now.json"; // the mod's: what went into the save the game is just writing, for a game that ends before it could look at the file
+inline constexpr const char* OwnFile="story-group-own.json";         // the launcher's: what this start has to settle
+inline constexpr const char* OwnDoneFile="story-group-own-done.json"; // the mod's: what the server has settled
+struct Gear {std::string hash;json::Value items=json::Value::array();bool apart=true;std::string of;};
+using Gears=std::vector<Gear>;            // newest last
+inline json::Value things(const json::Value& v){
+    if(!v.isArray()||v.items().size()>GearItems)throw std::runtime_error("not a list of things");
+    for(auto& x:v.items())if(!x.isObject()||!x.get("hash").isInt()||x.get("hash").integer()<1||x.get("hash").integer()>0xffffffffll)throw std::runtime_error("not a thing");
+    return v;}
+inline json::Value document(const Gear& g){auto x=json::Value::object();x.set("sha256",g.hash);x.set("of",g.of);x.set("apart",g.apart);x.set("items",g.items);return x;}
+inline json::Value document(const Gears& all){auto v=json::Value::object(),a=json::Value::array();v.set("format",1);for(auto& g:all)a.push(document(g));v.set("saves",a);return v;}
+// Throws when it is no such file: whoever reads it then has no record.
+inline Gears gears(const json::Value& v){
+    if(!v.isObject()||v.get("format").integer()!=1||!v.get("saves").isArray()||v.get("saves").items().size()>GearSaves)throw std::runtime_error("not the list of the saves' things");
+    Gears out;const auto saves=v.get("saves");
+    for(auto& x:saves.items()){Gear g{x.get("sha256").string(),things(x.get("items")),x.get("apart").boolean(),x.get("of").string()};if(!storysave::hashText(g.hash))throw std::runtime_error("not a save's fingerprint");out.push_back(std::move(g));}
+    return out;}
+inline const Gear* find(const Gears& all,const std::string& hash){for(auto it=all.rbegin();it!=all.rend();++it)if(it->hash==hash)return &*it;return nullptr;}
+inline void note(Gears& all,Gear g){
+    all.erase(std::remove_if(all.begin(),all.end(),[&](const Gear& x){return x.hash==g.hash;}),all.end());all.push_back(std::move(g));
+#ifndef MUTANT_GROUPBOOK_GEAR_PUSHED_OUT
+    const std::string of=all.back().of;size_t here=0;for(auto& x:all)here+=x.of==of;
+    for(auto it=all.begin();here>GearPerStory&&it!=all.end();)if(it->of==of){it=all.erase(it);--here;}else ++it;
+#endif
+    if(all.size()>GearSaves)all.erase(all.begin(),all.begin()+std::ptrdiff_t(all.size()-GearSaves));}
+inline json::Value gearNow(const Gear& g){auto x=json::Value::object();x.set("format",1);x.set("of",g.of);x.set("apart",g.apart);x.set("items",g.items);return x;}
+inline Gear gearNow(const json::Value& v){if(!v.isObject()||v.get("format").integer()!=1)throw std::runtime_error("not a record of things");return {{},things(v.get("items")),v.get("apart").boolean(),v.get("of").string()};}
+// What the launcher tells the game at every start: which playthrough it plays (of), and what there is to settle with the server: the takes the player went back on, and the take he plays from. `taken`: the SHA-256 of the save as
+// it was put in place; while the newest save is still that one, it holds nothing of his own.
+struct Own {std::string of;std::vector<std::string> undo;std::string batch,choice,taken;json::Value items=json::Value::array();bool apart=true;bool any() const {return !undo.empty()||!batch.empty();}};
+inline bool batchName(const std::string& b){return !b.empty()&&b.size()<=48&&b.find_first_not_of("0123456789abcdefghijklmnopqrstuvwxyz-")==std::string::npos;}
+inline bool gearChoice(const std::string& c){return c=="own"||c=="both"||c=="save";}
+inline json::Value texts(const std::vector<std::string>& all){auto v=json::Value::array();for(auto& x:all)v.push(x);return v;}
+inline std::vector<std::string> batches(const json::Value& v){std::vector<std::string> out;for(auto& x:v.items()){if(!x.isString()||!batchName(x.string())||out.size()>=16)throw std::runtime_error("not a take");out.push_back(x.string());}return out;}
+inline json::Value document(const Own& o){auto v=json::Value::object();v.set("format",1);v.set("of",o.of);v.set("undo",texts(o.undo));
+    if(!o.batch.empty()){auto t=json::Value::object();t.set("batch",o.batch);t.set("choice",o.choice);t.set("taken",o.taken);t.set("apart",o.apart);t.set("items",o.items);v.set("take",t);}
+    return v;}
+inline Own own(const json::Value& v){
+    if(!v.isObject()||v.get("format").integer()!=1)throw std::runtime_error("not a take's things");
+    Own o;o.of=v.get("of").string();const auto undo=v.get("undo");o.undo=batches(undo);const auto t=v.get("take");if(t.isNull())return o;
+    o.batch=t.get("batch").string();o.choice=t.get("choice").string();o.taken=t.get("taken").string();o.items=things(t.get("items"));o.apart=t.get("apart").boolean();
+    if(!batchName(o.batch)||!gearChoice(o.choice)||!storysave::hashText(o.taken))throw std::runtime_error("not a take's things");
+    return o;}
+struct OwnDone {std::vector<std::string> undo;std::string batch;};   // batch: "" while the server could not carry the take out
+inline json::Value document(const OwnDone& d){auto v=json::Value::object();v.set("format",1);v.set("undo",texts(d.undo));v.set("batch",d.batch);return v;}
+inline OwnDone ownDone(const json::Value& v){
+    if(!v.isObject()||v.get("format").integer()!=1)throw std::runtime_error("not an answer about a take");
+    OwnDone d;const auto undo=v.get("undo");d.undo=batches(undo);d.batch=v.get("batch").string();if(!d.batch.empty()&&!batchName(d.batch))throw std::runtime_error("not an answer about a take");return d;}
 }

@@ -794,6 +794,12 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
   matches the same place and carrier. A kept stored case retains its place and carrier.
   Adoption leaves the case private; it does not create a ledger entry. Hello refreshes the caller's presence.
   Optional `job` is the run of a job the caller is in (0: none), with `start` as in a read; a crate of any other run is never matched.
+  Own things ([design](../design/group-story-save.md#keeping-your-own-things)): the request may add `own`, `{"undo":[BATCH,...],"take":{"batch","choice","fresh","apart","items":
+  [{"hash","life","amount","where","carrier","slot","id"},...]}}`: what the player had in the save that another player's save replaced (up to 1000 items, and then `held` too).
+  `choice` is `own`, `both` or `save`; `fresh` says that the save is still as it was taken; `id` names the case of this ledger the thing was (nothing is made for it: the ledger has it); `apart` false says that the group's cases are among the items. Each batch
+  is carried out once per account. The answer carries `own` with `state` (`done`, `known`, `undone`, or `full` when there is no room), `kept`, `stored` (what stays in the lockers), `given`, `waiting`,
+  `cases` (`{"case":CASE,"slot":N}`, to be made where they were) and `places` (`{"id":CASE_ID,"slot":N}`: where on the body cases the player has already belong) and, after an `undo`, `ended` (the ids of the cases those batches had made and that are over); an adopted item that becomes as worn as the player's own has `life` and `amount`. `undo` ends what the
+  named batches made for the caller. A malformed `own` is `400`.
   Joiner cargo ([feature](features/joiner-cargo.md)): the request may add `origin` (`host-save`), `generation` (1 to 64
   characters of `A-Za-z0-9._:-`), `prefer` (`host`, `order`, `merge`: the player's standing answer, used under the rule
   `ask`), `answer` (`host`, `order`, `merge` or `timeout`, answering an open question) and, per held item, `amount` and

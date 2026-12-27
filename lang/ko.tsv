@@ -4941,6 +4941,35 @@ Your own save ({1}) is kept.	내 저장 파일({1})은 그대로 보관돼요.
 You can put it back: Playthroughs, Undo last host save.	되돌릴 수 있어요: 플레이 데이터, ‘마지막 호스트 저장 취소’.
 Catch up	따라잡기
 Not this time	이번에는 안 할래요
+My gear when I go on from another save	다른 저장으로 이어 할 때 내 장비
+My gear when I go on from another save:	다른 저장으로 이어 할 때 내 장비:
+Keep my own	내 것을 유지
+Both	둘 다
+Use the gear of that save	그 저장의 장비를 사용
+What you do not play with is kept safe; F9 in the game gives it to you.	쓰지 않는 것은 안전하게 보관돼요. 게임에서 F9로 받을 수 있어요.
+When another player's save takes the place of yours: keep your own gear and lockers, get both, or play with what that save has.	다른 플레이어의 저장이 내 저장을 대신할 때: 내 장비와 사물함을 유지하거나, 둘 다 받거나, 그 저장에 있는 것으로 플레이해요.
+Nothing is lost: what you do not play with is kept, and F9 in the game gives it to you.	잃는 것은 없어요. 쓰지 않는 것은 보관되고, 게임에서 F9로 받을 수 있어요.
+Your gear and your lockers stay yours when you go on from another player's save.	다른 플레이어의 저장으로 이어 해도 장비와 사물함은 그대로 내 것이에요.
+What that save has instead is put aside, and F9 in the game gives it to you.	대신 그 저장에 있는 것은 따로 보관되고, 게임에서 F9로 받을 수 있어요.
+You get the gear of that save and your own besides.	그 저장의 장비에 더해 내 장비도 받아요.
+You play with what that save has.	그 저장에 있는 것으로 플레이해요.
+Your own is kept for you, and F9 in the game gives it to you.	내 것은 보관되고, 게임에서 F9로 받을 수 있어요.
+This server does not share cargo, so you play with the gear of that save.	이 서버는 화물을 공유하지 않아서, 그 저장의 장비로 플레이해요.
+Yours stays in your own save.	내 것은 내 저장에 남아 있어요.
+What you carry and what is in your lockers was not noted for your save, so you play with the gear of that save.	내 저장에 대해 들고 있는 것과 사물함의 내용이 기록되지 않아서, 그 저장의 장비로 플레이해요.
+Your own gear and your lockers stay yours.	내 장비와 사물함은 그대로 내 것이에요.
+You play with the gear of that save.	그 저장의 장비로 플레이해요.
+Things of yours that come along: {#1}.	함께 가져오는 내 물건: {#1}.
+What that save has instead is put aside.	대신 그 저장에 있는 것은 따로 보관돼요.
+Things of yours that are kept for you: {#1}.	보관 중인 내 물건: {#1}.
+F9 in the game gives them to you.	게임에서 F9로 받을 수 있어요.
+You keep your own gear.	내 장비를 그대로 유지해요.
+With you: {#1}.	들고 있는 것: {#1}.
+In your lockers: {#1}.	사물함에 있는 것: {#1}.
+Things of yours without a place in this save: {#1}.	이 저장에 둘 곳이 없는 내 물건: {#1}.
+{1} gives them to you.	{1}로 받을 수 있어요.
+The server has no room to give you your own gear back now.	지금은 서버에 자리가 없어 내 장비를 돌려줄 수 없어요.
+It is asked again at your next start.	다음에 시작할 때 다시 요청해요.
 Go along with the group	그룹과 함께하기
 Stay on my own save	내 저장 파일 유지
 Getting the group's save	그룹의 저장 파일 가져오는 중

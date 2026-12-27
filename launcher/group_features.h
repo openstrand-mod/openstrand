@@ -55,6 +55,9 @@ struct GroupChoices {
     // when the server's rule is `ask`: ask (the question is shown in the game), host (keep the copy), order (story cargo and gear only) or
     // merge (put aside what the host already carries). Personal; written to the mod only when it is not ask.
     std::string joinerCargo="ask";
+    // story_take_gear: what becomes of the player's own gear and lockers when another player's save takes the place of theirs (ownthings.h):
+    // own (theirs stays, the other player's is put aside), both, or save (they play with what that save has; their own waits). The launcher's own.
+    std::string takeGear="own";
 };
 // One of the features above: its launcher.ini key (also its key in the mod's configuration), its field and whether it is on
 // until the player turns it off.

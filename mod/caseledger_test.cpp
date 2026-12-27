@@ -39,10 +39,11 @@ static std::string noAnswers(){return R"({"format":1,"answers":[]})";}
 struct Game {
     Core core; std::string me; std::vector<Record> rs; uint64_t now=10000, nextSlot=0x1000; uint32_t nextIndex=1; Menu menu=Menu::Closed;
     std::array<double,3> porter{0,0,0}; int64_t area=226; uint64_t world=0x5000, loads=0; bool refuseAdd=false, applyActions=true, intoPost=false;
+    std::set<uint8_t> fullPlaces;   // places on Sam with no room
     std::map<uint32_t,bool> vetoed; std::vector<std::string> notices, logs; std::vector<Action> actions;
     std::map<uint64_t,Mission> missions;   // the orders with a row under way in this game
     std::set<uint64_t> completed;
-    std::vector<Tick::MuleAt> mules; std::vector<Tick::PostAt> posts; std::vector<std::array<double,3>> others;
+    std::vector<Tick::MuleAt> mules; std::vector<Tick::PostAt> posts, lockers; std::vector<std::array<double,3>> others;
     uint32_t job=0; int64_t start=0; uint64_t turn=1; std::map<uint64_t,uint32_t> crates; std::set<uint32_t> coming;   // the run of a job he is in (when he began it himself); the crates this game made for it, by their number, and those it has asked for
     explicit Game(std::string who,Config c=Config{}):core(c),me(std::move(who)){}
     uint64_t add(uint32_t hash,uint8_t kind,uint8_t loc,double x,double y,double z){
@@ -55,7 +56,7 @@ struct Game {
     size_t count(uint32_t hash){size_t n=0;for(auto& r:rs)if(r.hash==hash)++n;return n;}
     void set(uint64_t slot,uint8_t loc,double x,double y,double z){Record* r=rec(slot);r->state=(r->state&0xff)|uint32_t(loc)<<8;r->position={x,y,z};r->carrier=loc==2?mod::cargo::CarrierPlayer:0;r->carrierId=loc==2?0:0x1fffff;}
     Output tick(uint64_t dt=100){
-        now+=dt;Tick t;t.records=rs;t.missions=missions;t.completed=completed;t.porter=porter;t.area=area;t.menu=menu;t.account=me;t.now=now;t.world=world;t.loads=loads;t.mules=mules;t.posts=posts;t.others=others;t.run=job;t.start=start;t.turn=turn;t.crates=crates;t.coming=coming;
+        now+=dt;Tick t;t.records=rs;t.missions=missions;t.completed=completed;t.porter=porter;t.area=area;t.menu=menu;t.account=me;t.now=now;t.world=world;t.loads=loads;t.mules=mules;t.posts=posts;t.lockers=lockers;t.others=others;t.run=job;t.start=start;t.turn=turn;t.crates=crates;t.coming=coming;
         Output o=core.tick(t);
         for(auto& n:o.notices)notices.push_back(n);
         for(auto& n:o.log)logs.push_back(n);
@@ -74,7 +75,11 @@ struct Game {
             case Action::Move:for(auto& r:rs)if(r.index==a.index)r.position=a.at;break;
             case Action::Tag:for(auto& r:rs)if(r.index==a.index&&r.slot==a.slot)mod::worldcargo::guid(a.id,r.origin);break;
             case Action::Veto:vetoed[a.index]=a.on;break;
-            case Action::IntoPost:{uint32_t c=0;uint8_t k=0;if(!intoPost||!mod::worldpost::parse(a.post,c,k))break;
+            case Action::IntoPost:{if(const auto h=mod::worldpost::holder(a.post);intoPost&&h&&h->type!=mod::worldpost::CarrierMulePost){
+                    if(h->type==mod::worldpost::CarrierSam&&fullPlaces.count(h->slot))break;
+                    for(auto& r:rs)if(r.index==a.index&&r.slot==a.slot){r.state=(r.state&0xff)|2u<<8;r.carrier=h->type;r.postConstruction=h->construction;r.postSlot=h->slot;}
+                    break;}
+                uint32_t c=0;uint8_t k=0;if(!intoPost||!mod::worldpost::parse(a.post,c,k))break;
                 for(auto& r:rs)if(r.index==a.index&&r.slot==a.slot){r.state=(r.state&0xff)|2u<<8;r.carrier=9;r.carrierId=0x123;r.postConstruction=c;r.postSlot=k;}break;}
             case Action::SetLife:for(auto& r:rs)if(r.index==a.index&&r.slot==a.slot){r.life[0]=a.life[0];r.life[1]=a.life[1];}break;
             case Action::SetAmount:for(auto& r:rs)if(r.index==a.index&&r.slot==a.slot)r.amount=a.amount;break;
@@ -1738,6 +1743,95 @@ static void joinerAside(){
     // The same host save again (a reload): nothing more goes.
     {JoinerLab L("order");L.pump();L.pump();L.g.add(Crate,0,2,100,100,20);L.g.loads++;L.pump();L.pump();CHECK(L.g.count(Crate)==1&&L.server.stashedItems("bob")==2);}
 }
+// The player's own things after a start from a friend's save (docs/design/group-story-save.md), through the real server store.
+struct OwnLab {
+    world::cases::Store server;std::optional<Game> g;uint64_t clock=10000;std::set<uint32_t> known;
+    static Record* put(Game& g,uint32_t hash,uint8_t carrier,uint32_t construction,uint8_t slot,float life=1,float amount=0){
+        const auto h=g.add(hash,0,2,100,100,20);auto* r=g.rec(h);r->carrier=carrier;r->postConstruction=construction;r->postSlot=slot;r->life[0]=life;r->amount=amount;if(carrier==3)r->carrierId=77;return r;}
+    // His game before: boots at the clip, a grenade on the back, a crate in the dealer's locker, one on the truck; a crate on the facility's own shelf.
+    static void before(Game& g){put(g,11,1,0,15,0.4f);put(g,12,1,0,1,1,5);put(g,13,7,205,19,1,7);put(g,14,3,0,0);put(g,15,7,205,22);}
+    // The friend's save: boots at the clip, less worn; a gun; a crate in another locker; the facility's shelf.
+    static void copy(Game& g){put(g,11,1,0,15,0.9f);put(g,21,1,0,3);put(g,22,7,201,19);put(g,15,7,205,22);}
+    void start(void(*things)(Game&),OwnThings own={}){
+        g.emplace("bob",[]{Config c;c.restoreKey="F9";return c;}());g->now=clock;g->intoPost=true;g->nextSlot=clock*16;g->lockers={{"term-205-19",{500,0,0}},{"term-201-19",{900,0,0}}};things(*g);if(own.any())g->core.own(std::move(own));}
+    void pump(int n=1,bool deliver=true){for(int i=0;i<n;++i){auto lookup=[&](const std::string&,const std::string&,const std::string&){return world::cases::Place{0,0,0,0,226,int64_t(g->now/1000),true};};
+        auto o=g->tick();for(auto& q:o.requests){auto ans=server.say("bob",json::parse(body(q)),int64_t(g->now/1000),lookup);if(deliver)g->core.reply(q.tag,ans.status,ans.body.dump(),g->now);}
+        clock=g->now;}}
+    void feed(){auto lookup=[&](const std::string&,const std::string&,const std::string&){return world::cases::Place{0,0,0,0,226,int64_t(g->now/1000),true};};g->core.feed(200,server.read("bob",0,226,0,0,3000,int64_t(g->now/1000),lookup,0).dump(),g->now);}
+    Record* in(uint32_t hash,uint8_t carrier,uint32_t construction,uint8_t slot){for(auto& r:g->rs)if(r.hash==hash&&r.carrier==carrier&&r.postConstruction==construction&&r.postSlot==slot)return &r;return nullptr;}
+};
+static OwnThings ownOf(const std::vector<OwnItem>& items,const std::string& batch="b1",bool fresh=true,const std::string& choice="own"){OwnThings o;o.batch=batch;o.items=items;o.fresh=fresh;o.choice=choice;return o;}
+static void ownThings(){
+    OwnLab L;L.start(OwnLab::before);L.pump(3);
+    // What the record of a save holds: everything that is his and no case of the ledger, with its place; not the facility's own shelf.
+    auto mine=L.g->core.things();CHECK(mine.size()==4);
+    const auto of=[&](uint32_t hash)->const OwnItem*{for(auto& x:mine)if(x.hash==hash)return &x;return nullptr;};
+    CHECK(of(11)&&of(11)->where=="porter"&&of(11)->slot==15&&of(11)->life[0]==0.4f&&of(12)&&of(12)->amount==5&&of(13)&&of(13)->where=="shelf"&&of(13)->carrier=="term-205-19"&&of(13)->slot==0&&of(14)&&of(14)->where=="vehicle"&&of(14)->carrier=="77"&&!of(15));
+    {const auto back=itemsFrom(json::parse(itemsDocument(mine).dump()));CHECK(back.size()==4);for(size_t i=0;i<back.size();++i)CHECK(back[i].hash==mine[i].hash&&back[i].life[0]==mine[i].life[0]&&back[i].amount==mine[i].amount&&back[i].where==mine[i].where&&back[i].carrier==mine[i].carrier&&back[i].slot==mine[i].slot);
+     CHECK(itemsFrom(json::parse(R"([{"hash":0,"life":[1,1]},{"hash":5,"life":[1]},{"hash":5,"life":[1,1],"where":"shelf"},{"hash":5,"life":[1,1],"carrier":"x"},{"hash":5,"life":[1,1],"amount":-1},{"hash":5,"life":[1,1],"where":"ground"}])")).empty());}
+    // A game without a server: the same things, read from the records alone; story cargo and what the world placed are not his.
+    {OwnLab S;S.start(OwnLab::before);auto rs=S.g->rs;auto story=rs[0];story.hash=16;story.mission=230;auto map=rs[0];map.hash=17;map.origin[3]=9;auto made=rs[0];made.hash=18;made.generator=5;rs.insert(rs.end(),{story,map,made});
+     const auto solo=thingsOf(rs);CHECK(itemsDocument(solo).dump()==itemsDocument(mine).dump());}
+    const auto settled=[&]{
+        CHECK(!L.g->hashed(21)&&!L.g->hashed(22));                                               // the friend's gun and stored crate are gone
+        CHECK(L.g->count(11)==1&&L.in(11,1,0,15)&&L.in(11,1,0,15)->life[0]==0.4f);               // the boots stay on the clip, as worn as his
+        CHECK(L.g->count(12)==1&&L.g->hashed(12)&&L.g->hashed(12)->amount==5&&L.g->hashed(12)->carrier==1);
+        CHECK(L.g->count(13)==1&&L.in(13,7,205,19)&&L.in(13,7,205,19)->amount==7);               // back in the same locker
+        CHECK(L.g->count(15)==1&&!L.g->hashed(14)&&L.server.stashedItems("bob")==3);};
+    L.start(OwnLab::copy,ownOf(mine));L.pump(12);settled();CHECK(L.g->core.ownState()=="done"&&L.server.stashOf("bob")->at(0).confirmed);
+    bool said=false,waits=false;for(auto& n:L.g->notices){said=said||n=="You keep your own gear. With you: 2. In your lockers: 1.";waits=waits||n=="Things of yours without a place in this save: 1. F9 gives them to you.";}CHECK(said&&waits);
+    // The game went down before it saved: the friend's save as it was taken once more. The same again, nothing twice.
+    L.start(OwnLab::copy,ownOf(mine));L.pump(4);L.feed();L.pump(250);settled();CHECK(L.g->core.ownState()=="known");
+    // Loaded again in the same session, and later as his own save with everything in it: nothing is made a second time.
+    {auto& g=*L.g;g.rs.clear();OwnLab::copy(g);g.loads++;L.pump(4);L.feed();L.pump(250);settled();}
+    {auto things=L.g->rs;L.start([](Game&){});for(auto r:things){r.slot=L.g->nextSlot++;L.g->rs.push_back(r);}L.pump(4);L.feed();L.pump(250);settled();}
+    // Recycled at the terminal: out of the locker for good.
+    {auto& rs=L.g->rs;for(size_t i=0;i<rs.size();++i)if(rs[i].hash==13){rs.erase(rs.begin()+long(i));break;}
+     L.pump(250);L.feed();L.pump(250);CHECK(!L.g->hashed(13));
+     auto things=L.g->rs;L.start([](Game&){});for(auto r:things){r.slot=L.g->nextSlot++;L.g->rs.push_back(r);}L.pump(4);L.feed();L.pump(250);CHECK(!L.g->hashed(13));}
+    // The server did not take that: still not made a second time while he plays.
+    {OwnLab R;R.start(OwnLab::copy,ownOf(mine));R.pump(12);auto& rs=R.g->rs;for(size_t i=0;i<rs.size();++i)if(rs[i].hash==13){rs.erase(rs.begin()+long(i));break;}
+     size_t said=0;for(int i=0;i<4;++i){auto o=R.g->tick();for(auto& q:o.requests){said+=q.op==Op::Gone;R.g->core.reply(q.tag,403,"{}",R.g->now);}}
+     CHECK(said==1);R.pump(250);R.feed();R.pump(250);CHECK(!R.g->hashed(13));}
+    // On a facility's own shelf nothing is made for him, nor in a locker instead.
+    {OwnLab S;S.start(OwnLab::copy);S.pump(4);auto c=cj("c900","shelf","bob",500,0,0,33);c.insert(1,R"("carrier":"term-205-22",)");S.g->core.feed(200,feedOf({c}),S.g->now);S.pump(250);CHECK(!S.g->hashed(33)&&!act(S.g->actions,Action::Create));
+     c=cj("c901","shelf","bob",500,0,0,34);c.insert(1,R"("carrier":"term-205-19",)");S.g->core.feed(200,feedOf({c}),S.g->now);S.pump(250);CHECK(S.in(34,7,205,19));}
+    // What waits comes when he asks for it.
+    L.g->core.restore();L.pump(2);L.feed();L.pump(6);CHECK(L.g->hashed(14)&&L.g->hashed(21)&&L.g->hashed(22)&&L.server.stashedItems("bob")==0);
+    // Undo: his save of before, with his things in it, and nothing on top.
+    {OwnLab U;U.start(OwnLab::copy,ownOf(mine));U.pump(12);OwnThings undo;undo.undo={"b1"};U.start(OwnLab::before,undo);U.pump(4);U.feed();U.pump(250);
+     for(uint32_t h:{11u,12u,13u,14u,15u})CHECK(U.g->count(h)==1);
+     CHECK(!U.g->hashed(21)&&U.g->core.ownState()=="undone"&&U.server.stashedItems("bob")==0);}
+    // The same with a read of the ledger from the moment before the server heard of the undo: his things are not taken for the cases that are over.
+    for(int late:{0,1,2}){OwnLab U;U.start(OwnLab::copy,ownOf(mine));U.pump(12);OwnThings undo;undo.undo={"b1"};U.start(OwnLab::before,undo);
+     auto lookup=[&](const std::string&,const std::string&,const std::string&){return world::cases::Place{0,0,0,0,226,int64_t(U.g->now/1000),true};};
+     const auto before=U.server.read("bob",0,226,0,0,3000,int64_t(U.g->now/1000),lookup,0).dump();
+     if(!late)U.g->core.feed(200,before,U.g->now);
+     U.pump(late);if(late)U.g->core.feed(200,before,U.g->now);
+     U.pump(6);U.feed();U.pump(250);for(uint32_t h:{11u,12u,13u,14u,15u})CHECK(U.g->count(h)==1);}
+    // A facility the friend's save does not have: the nearest locker takes it, and the ledger learns where it is.
+    {OwnLab N;N.start(OwnLab::copy,ownOf({[]{OwnItem x;x.hash=31;x.life[0]=1;x.where="shelf";x.carrier="term-999-19";return x;}()}));N.pump(4);N.feed();N.pump(12);CHECK(N.in(31,7,205,19));
+     bool named=false;const auto saved=N.server.save();for(auto& c:saved.get("records").items())named=named||c.get("carrier").string()=="term-205-19";CHECK(named);}
+    // Worn and carried things the friend's save does not have go back to their places; the game's give, which knows cargo only, is not asked.
+    const auto worn=[](uint32_t hash,uint8_t slot){OwnItem x;x.hash=hash;x.life[0]=0.7f;x.where="porter";x.slot=slot;return x;};
+    const auto holds=[](OwnLab& L,uint32_t hash,const char* where){size_t n=0;const auto saved=L.server.save();for(auto& c:saved.get("records").items())n+=c.get("hash").integer()==hash&&c.get("where").string()==where;return n==1;};
+    {OwnLab B;B.start(OwnLab::copy,ownOf({worn(41,15),worn(42,1),worn(43,12)}));B.g->porter={4,5,6};B.g->refuseAdd=true;B.pump(60);
+     CHECK(B.in(41,1,0,15)&&B.in(42,1,0,1)&&B.in(43,1,0,12)&&B.in(41,1,0,15)->life[0]==0.7f&&B.g->count(41)==1&&!act(B.g->actions,Action::AddToPorter));
+     for(uint32_t h:{41u,42u,43u})CHECK(holds(B,h,"porter"));
+     // The game ended before it saved: the save as it was taken once more, and the places on his body are known still.
+     B.start(OwnLab::copy,ownOf({worn(41,15),worn(42,1),worn(43,12)}));B.g->refuseAdd=true;B.pump(4);B.feed();B.pump(60);
+     CHECK(B.g->core.ownState()=="known"&&B.in(41,1,0,15)&&B.in(42,1,0,1)&&B.in(43,1,0,12)&&B.g->count(41)==1&&!act(B.g->actions,Action::AddToPorter));
+     // He plays on, saves, and takes another player's save once more: by now his things are cases of the ledger, and still go back to their places, once.
+     B.pump(20);auto later=B.g->core.things();size_t named=0;for(auto& x:later)named+=!x.id.empty();
+     CHECK(later.size()==3&&named==3);B.start(OwnLab::copy,ownOf(later,"b2"));B.g->refuseAdd=true;B.pump(4);B.feed();B.pump(60);
+     CHECK(B.g->core.ownState()=="done"&&B.in(41,1,0,15)&&B.in(42,1,0,1)&&B.in(43,1,0,12)&&!act(B.g->actions,Action::AddToPorter));for(uint32_t h:{41u,42u,43u})CHECK(B.g->count(h)==1&&holds(B,h,"porter"));}
+    // No room at that place: on his back. No room there either: at his feet, and the ledger says so.
+    {OwnLab B;B.start(OwnLab::copy,ownOf({worn(41,15)}));B.g->fullPlaces={15};B.pump(60);CHECK(B.in(41,1,0,1)&&B.g->count(41)==1&&holds(B,41,"porter"));}
+    {OwnLab B;B.start(OwnLab::copy,ownOf({worn(41,15)}));B.g->fullPlaces={15,1};B.pump(120);const auto* r=B.g->hashed(41);CHECK(r&&mod::cargo::location(*r)==1&&B.g->count(41)==1&&holds(B,41,"ground"));}
+    // The game does not take it into the locker: it lies at that facility and the ledger says so.
+    {OwnLab F;F.start(OwnLab::copy,ownOf({*of(13)}));F.g->intoPost=false;F.pump(120);const auto* r=F.g->hashed(13);CHECK(r&&mod::cargo::location(*r)==1&&r->position[0]==500);
+     bool ground=false;const auto saved=F.server.save();for(auto& c:saved.get("records").items())ground=ground||(c.get("hash").integer()==13&&c.get("where").string()=="ground");CHECK(ground);}
+}
 static void joinerAsk(){
     auto asked=[](JoinerLab& L){return L.g.core.question().active;};
     // The question: the copy stays and nothing is reported for it while it stands, even a crate set down meanwhile.
@@ -1906,7 +2000,7 @@ static void jobStrays(){
     {   JobLab L;Game a("ann"),b("bob"),c("cee");L.add(c);c.job=7;c.porter={12,0,3};const auto id=stolen(L,a,b);away(a);a.mules.clear();a.job=0;
         L.run(3);CHECK(L.server.find(id)->where=="ground");L.run(60);CHECK(L.server.find(id)->where=="ground"&&b.count(Crate)==1&&c.count(Crate)==1);}
 }
-int main(){jobCrates();jobStrays();crateNumbers();joinerAsk();joinerAside();joinerMarker();muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();mulePost();postHello();muleHome();muleTruckTheft();ownTruckAfterMule();muleCustody();answerLines();storagePlaces();makeRefs();
+int main(){ownThings();jobCrates();jobStrays();crateNumbers();joinerAsk();joinerAside();joinerMarker();muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();mulePost();postHello();muleHome();muleTruckTheft();ownTruckAfterMule();muleCustody();answerLines();storagePlaces();makeRefs();
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();menuDrop();menuEvent();loser();race();startAndLoad();loading();life();giving();givingRefused();takeRefusedBacksOff();groundCopyMovedByGame();

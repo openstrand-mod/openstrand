@@ -4941,6 +4941,35 @@ Your own save ({1}) is kept.	Ваше собственное сохранени�
 You can put it back: Playthroughs, Undo last host save.	Его можно вернуть: «Прохождения», «Отменить последнее сохранение хозяина».
 Catch up	Догнать
 Not this time	Не в этот раз
+My gear when I go on from another save	Моё снаряжение, когда я продолжаю с чужого сохранения
+My gear when I go on from another save:	Моё снаряжение, когда я продолжаю с чужого сохранения:
+Keep my own	Оставить своё
+Both	И то и другое
+Use the gear of that save	Взять снаряжение из того сохранения
+What you do not play with is kept safe; F9 in the game gives it to you.	То, чем вы не играете, хранится в безопасности; F9 в игре отдаст это вам.
+When another player's save takes the place of yours: keep your own gear and lockers, get both, or play with what that save has.	Когда сохранение другого игрока занимает место вашего: оставьте своё снаряжение и хранилища, получите и то и другое или играйте с тем, что есть в том сохранении.
+Nothing is lost: what you do not play with is kept, and F9 in the game gives it to you.	Ничего не пропадает: то, чем вы не играете, хранится, а F9 в игре отдаст это вам.
+Your gear and your lockers stay yours when you go on from another player's save.	Ваше снаряжение и хранилища остаются вашими, когда вы продолжаете с сохранения другого игрока.
+What that save has instead is put aside, and F9 in the game gives it to you.	То, что есть в том сохранении вместо этого, откладывается, а F9 в игре отдаст это вам.
+You get the gear of that save and your own besides.	Вы получаете снаряжение из того сохранения и своё в придачу.
+You play with what that save has.	Вы играете с тем, что есть в том сохранении.
+Your own is kept for you, and F9 in the game gives it to you.	Своё хранится для вас, а F9 в игре отдаст его вам.
+This server does not share cargo, so you play with the gear of that save.	Этот сервер не делит груз, поэтому вы играете со снаряжением из того сохранения.
+Yours stays in your own save.	Ваше остаётся в вашем собственном сохранении.
+What you carry and what is in your lockers was not noted for your save, so you play with the gear of that save.	То, что вы несёте и что лежит в ваших хранилищах, не было записано для вашего сохранения, поэтому вы играете со снаряжением из того сохранения.
+Your own gear and your lockers stay yours.	Ваше снаряжение и хранилища остаются вашими.
+You play with the gear of that save.	Вы играете со снаряжением из того сохранения.
+Things of yours that come along: {#1}.	Ваших вещей с вами: {#1}.
+What that save has instead is put aside.	То, что есть в том сохранении вместо этого, откладывается.
+Things of yours that are kept for you: {#1}.	Ваших вещей хранится для вас: {#1}.
+F9 in the game gives them to you.	F9 в игре отдаст их вам.
+You keep your own gear.	Ваше снаряжение остаётся у вас.
+With you: {#1}.	При вас: {#1}.
+In your lockers: {#1}.	В ваших хранилищах: {#1}.
+Things of yours without a place in this save: {#1}.	Ваших вещей, которым нет места в этом сохранении: {#1}.
+{1} gives them to you.	{1} отдаст их вам.
+The server has no room to give you your own gear back now.	Сейчас на сервере нет места, чтобы вернуть вам ваше снаряжение.
+It is asked again at your next start.	Запрос повторится при следующем запуске.
 Go along with the group	Продолжить с группой
 Stay on my own save	Остаться на своём сохранении
 Getting the group's save	Получаем сохранение группы

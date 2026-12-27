@@ -5,6 +5,8 @@ verification status is in [STATUS.md](STATUS.md).
 
 ## Unreleased
 
+- **Catch up with your group.** You were away and your friends finished orders? At your next start the launcher tells you who finished which, and you can go on from there. This works for the host too. Your own save is kept, and **Playthroughs**, **Undo last host save** brings it back. With **Not this time** nothing changes.
+- **Your gear stays yours.** When you go on from a friend's save, or from the host's, you keep what you carried and what lies in your private lockers. What the friend had instead is put aside. **Group settings**, **My gear when I go on from another save** has two other ways: both, or the gear of that save.
 - **No tip cards.** The big cards with tips on the right of the picture can stay away: **Settings**, **Group settings**, **I have played this before**, or under **The normal game**. You find every tip in the cuff links.
 - **No waiting at the terminal.** When a friend hands in a shared order, you can hand it in right away. Until now you had to wait until all of their scenes were over, the private room too.
 - **The lines about your shared order are easier to read.** They stand below the game's own order text instead of on top of it, and say what is still to be picked up. A case on a friend's back is no longer called missing.

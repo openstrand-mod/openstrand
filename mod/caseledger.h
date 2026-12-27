@@ -13,9 +13,11 @@
 #include "cargo.h"
 #include "orders.h"
 #include "worldcargo.h"
+#include "../common/json.h"
 #include <array>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -46,17 +48,31 @@ Feed parseFeed(const std::string& body);
 struct Reply { int status=0; bool ok=false; std::string code; bool hasCase=false; Case c; bool existing=false; };   // existing: a make that found its case already there
 Reply parseReply(int status,const std::string& body);
 // The answer to hello: per held item (its index in the request) keep, remove or adopt.
-struct HelloAnswer { int index=-1; std::string action; bool hasCase=false; Case c; };
+struct HelloAnswer { int index=-1; std::string action; bool hasCase=false; Case c; bool become=false; float life[2]{}, amount=0; };   // become: the copy's thing is his own with this wear and amount
 // The question a first hello of a joiner is answered with (joiner_cargo `ask`): how many items are the host's copy, how many each choice would
 // put aside, and how many seconds the question stays open. `decided`: another game of the account answered already (what was chosen).
 struct JoinerQuestion { bool asked=false; unsigned have=0, order=0, merge=0; int64_t seconds=0; };
-struct HelloReply { bool ok=false, first=false; std::vector<HelloAnswer> answers; std::string batch, decided; unsigned aside=0; JoinerQuestion question; };
+// What the server did with the player's own things after a start from somebody else's save (world/cases.h ownTake): state done, known (done
+// before), undone or full (not possible there); the cases it made again for him, with the place on his body each had.
+// `places`: where on his body the cases he has already belong; kept: what stays with him, stored: what stays in his lockers.
+struct OwnReply { std::string state; unsigned kept=0, stored=0, waiting=0; std::vector<std::pair<Case,uint8_t>> given; std::map<std::string,uint8_t> places; std::vector<std::string> ended; };   // ended: what an undone take had made
+struct HelloReply { OwnReply own; bool ok=false, first=false; std::vector<HelloAnswer> answers; std::string batch, decided; unsigned aside=0; JoinerQuestion question; };
 HelloReply parseHello(int status,const std::string& body);
 
 // ---- the requests ---------------------------------------------------------------------------------------------------
 enum class Op { Hello, Make, Reserve, Release, Take, Put, Give, Deliver, Lose, Gone, Life, Fix, Confirm, Restore };   // Confirm: the game deleted the items of a put-aside batch (id); Restore: give the stashed items back
 struct Held { uint32_t hash=0; float life[2]{}, amount=0; std::string tag, where="porter", carrier; bool gear=false; };   // amount: the record's amount (0: the item's default); gear: worn or carried equipment (a weapon, a PCC, a ladder, an anchor)
 constexpr size_t HelloMax=200;   // the most items one hello may name (the server's PerPlayer, world/cases.h)
+constexpr size_t OwnMax=1000;    // ... and one that names the player's own things as well (its OwnMax)
+// A thing of the player's own, carried or stored: what the gear record of a save holds (docs/design/group-story-save.md). where and carrier as in
+// Held; slot: the place on his body (EDSBaggage2SlotType), 0 for a stored one.
+struct OwnItem { uint32_t hash=0; float life[2]{}, amount=0; std::string where="porter", carrier, id; uint8_t slot=0; };   // id: the case of the ledger it is, "" when it is none
+// What this start has to settle with the server: the takes undone, and the take it plays from. `fresh`: the save is still as it was taken.
+// `apart`: the ledger's cases were told apart and are not among the items (false: a record of a game without a server).
+struct OwnThings { std::vector<std::string> undo; std::string batch, choice="own"; bool fresh=false, apart=true; std::vector<OwnItem> items; bool any() const {return !undo.empty()||!batch.empty();} };
+json::Value itemsDocument(const std::vector<OwnItem>&);
+std::vector<OwnItem> itemsFrom(const json::Value&);   // what cannot be read is left out
+std::vector<OwnItem> thingsOf(const std::vector<cargo::Record>&);   // what is his in a game without a ledger: no story cargo, nothing the world placed; a shared case he had is not told apart
 struct LifeOf { std::string id; float life[2]{}, amount=0; };
 // One message to the server. `tag` is the core's number for it: the answer comes back with it (Core::reply).
 struct Request {
@@ -73,6 +89,7 @@ struct Request {
     std::string prefer, answer;                         // hello: the player's standing joiner_cargo answer; the player's answer to the question (host, order, merge, timeout)
     uint32_t job=0;                                     // make: a job's own crate, of this run; hello: the run he is in (0: none)
     uint32_t crate=0; int64_t start=0;                  // make: which of the job's crates it is; make, hello: when this player began that run (0: somebody else did)
+    std::shared_ptr<const OwnThings> own;               // hello: the player's own things (null: nothing to settle)
     std::string origin, generation;                     // hello: "host-save" and the id of the host save this game was started from (the launcher says it), else empty
 };
 std::string body(const Request&);                       // the JSON the server takes
@@ -98,7 +115,7 @@ struct Action {
                 Tag,          // write a map case origin GUID; retry until readback agrees
                 ReplaceMule,  // replace an untouched carried MULE roll through the game-thread interface (native stub)
                 Arrive,        // story unit: make this game's arrived copy at the destination `at` (never reported to the ledger)
-                IntoPost } kind=Create;   // put the record `index` (slot) into the MULE post `post` with the game's own calls   // story unit: make this game's arrived copy at the destination `at` (never reported to the ledger)
+                IntoPost } kind=Create;   // put the record `index` (slot) into the holder `post` (worldpost::holder: a MULE post, a locker, a place on Sam) with the game's own calls   // story unit: make this game's arrived copy at the destination `at` (never reported to the ledger)
     std::string id; uint32_t hash=0, item=0; std::array<double,3> at{}; double yaw=0; int64_t area=0;
     std::string post;   // Create of a case in a MULE post: its carrier text (post-CONSTRUCTION-SLOT), empty otherwise
     uint32_t index=0,carrierId=0; uint64_t slot=0; float life[2]{}, amount=0; bool on=false, atFeet=false;
@@ -148,7 +165,9 @@ struct Config {
     uint64_t strayAfterMs=5000;
     uint64_t homeRetryMs=60000;     // a refused home (another game took it there, or the server found this game too far) is asked again this late
     uint64_t intoPostWaitMs=5000;   // a record taken home that is not in the post this long after IntoPost goes (the copy at the post follows)
+    uint64_t intoBodyWaitMs=1000;   // a thing of his not in its place on his body this long after IntoPost: the game has no room there
     double postSettle=5;            // a copy made where a MULE post stands may fall off its shelf: recognised this far from where it was made
+    uint64_t lockerWaitMs=20000;    // a thing of his locker that no record shows this long after the ledger was matched is not in this save: made again
     unsigned makesPerTick=8, lifeWritesMax=3;   // lifeWritesMax: writes of a ground copy's condition that did not stick before it is left alone
     // Shared map-placed and generated lost cargo (docs/design/world-cargo.md): a nonzero Record.origin names w<GUID>; a record that a lost-cargo generator made
     // (Record.generator, Record.round) is the case `g<generator>.<round>`. Untouched it is never sent; the first game whose
@@ -162,6 +181,7 @@ struct Config {
     // Joiner cargo (docs/design/joiner-cargo.md): the launcher says when this start loads the host's save as taken (`origin`
     // "host-save") and which host save that was (`generation`); the hello carries both. Empty: this game's save is its own.
     std::string origin, generation;
+    std::string restoreKey;     // the name of the key that gives back what waits for him ("" when there is none)
     std::string prefer="ask";   // the player's standing answer to the joiner question (joiner_cargo): ask, host, order or merge
 };
 
@@ -186,6 +206,7 @@ struct Tick {
     struct PostAt { std::string carrier; std::array<double,3> at{}; };   // carrier: post-CONSTRUCTION-SLOT, the slot a MULE delivers into
     std::vector<MuleAt> mules;          // the MULEs this game runs (world MULE authority), where they are
     std::vector<PostAt> posts;          // the MULE posts standing in this game
+    std::vector<PostAt> lockers;        // the facilities' private lockers (term-CONSTRUCTION-19), asked for by needsLockers()
     std::vector<std::array<double,3>> others;   // the other players' porters in this game, where known
     uint32_t run=0;                     // the run of a job he is in now (0: none): its crates are shown here, no other run's
     int64_t start=0; uint64_t turn=0;   // when he began it (unix ms; 0: somebody else did); which run of this game's it is
@@ -236,6 +257,13 @@ public:
     // copy's items are reported to the ledger by nothing while it is open. `deadline` is in the tick's clock (ms).
     struct Question { bool active=false; unsigned have=0, order=0, merge=0; uint64_t deadline=0, id=0; };
     const Question& question() const {return question_;}
+    // The player's own things: what this start has to settle (before the first hello), what the server has settled of it (empty until then), and
+    // what is his now, for the record of a save. Things the ledger has as cases are not among them: it keeps those itself.
+    void own(OwnThings);
+    void ownPlayedOn();                                        // this game saved: the save is no longer as it was taken
+    const std::string& ownState() const {return ownState_;}
+    std::vector<OwnItem> things() const;
+    bool needsLockers() const;
     // The player's answer: host (keep the copy), order, merge, or timeout (nobody could be asked). Sent at the next tick; the hello it rides
     // on is answered by the server's action. A repeated answer is ignored once one is on its way.
     void answer(const std::string& choice){if(question_.active&&answerWanted_.empty())answerWanted_=choice;}
@@ -251,7 +279,7 @@ public:
 private:
     struct Local {
         uint32_t index=0, hash=0, item=0; uint8_t where=0, kind=0; std::array<double,3> position{}, carriedAt{}, stagedPorter{};
-        uint64_t mission=0; float life[2]{}, amount=0; uint8_t carrier=0; std::string storage;
+        uint64_t mission=0; float life[2]{}, amount=0; uint8_t carrier=0, body=0; std::string storage;   // body: the place on Sam (EDSBaggage2SlotType)
         int unit=-1; bool story=false, arrived=false; uint8_t type=0, flags=0;   // story: a unit of an order under way in this game
         std::string mule;bool muleAuthority=false,fixPending=false;uint32_t carrierId=0;uint64_t fixRetryAt=0,fixReplaceAt=0;
         std::string genId;                               // w<GUID>, g<generator>.<round> or m<MULE>.<round>: the record is world cargo (named at first sight, kept when the game unlinks it on pick-up)
@@ -266,12 +294,17 @@ private:
         uint32_t vetoIndex=0;
         bool homed=false;                                // its case was taken home to a post: this record on the MULE goes in the post (or goes) once the server says so
         uint64_t intoPostAt=0;                           // when IntoPost was asked for this record (0: not yet)
+        bool forLocker=false;                            // made to lie in his locker: goes in with IntoPost
+        uint8_t forBody=0;                               // made at his feet for this place on his body (EDSBaggage2SlotType): goes there with IntoPost
         bool posted=false;                               // this game has had it in a MULE post (a MULE that takes it out again is reported)
         bool muleTruck=false;                            // on a vehicle it went onto straight from a MULE (the MULEs' truck, rob_truck_baggage): still the MULE's
         uint64_t muleAt=0;                               // when it went onto a MULE (0 while it is on neither a MULE nor its truck)
     };
     struct Entry {
         Case c; uint64_t slot=0, leaseSeen=0, opTag=0, reserveTag=0, createdAt=0, movedAt=0, retryAt=0, lifeAt=0, reservedAt=0, vanishedAt=0, arriveAt=0;
+        bool seen=false;                                 // this world has had a record of it since the last load
+        bool again=false;                                // the server has just made it again for him: no wait to see whether this save has it
+        uint8_t body=0;                                  // the place on his body it goes to when its record is made (0: given to him as cargo, or left where it is made)
         unsigned takeRefused=0;                          // takes of this case the server refused in a row (spaced out the more there are; see reply)
         uint64_t muleSince=0;                            // when this game first read it `mule` (0 when it is not)
         uint64_t homeAt=0;                               // home not asked again before this
@@ -291,6 +324,11 @@ private:
     std::map<uint64_t,Local> locals_; std::map<std::string,Entry> cases_; std::vector<Expect> expects_;
     std::map<uint64_t,Pending> pending_; uint64_t nextTag_=1, nextRef_=1;
     Output out_; uint64_t now_=0; std::string me_; std::array<double,3> porter_{}; bool porterKnown_=false; int64_t area_=0;
+    std::shared_ptr<const OwnThings> own_; std::string ownState_; std::map<std::string,uint8_t> places_; std::set<std::string> undone_; uint64_t helloDoneAt_=0;   // undone_: cases of undone takes, never looked at again
+    std::vector<Tick::PostAt> lockers_;
+    bool intoLocker(uint64_t slot,Local&,const Case&);
+    bool intoBody(uint64_t slot,Local&,const Case&);
+    const Tick::PostAt* lockerFor(const Case&) const;
     std::vector<Tick::MuleAt> mulesRun_; std::vector<Tick::PostAt> posts_; std::vector<std::array<double,3>> others_;
     uint32_t run_=0,madeRun_=0; int64_t start_=0; uint64_t turn_=0,madeTurn_=0; std::map<uint64_t,uint32_t> crates_; std::set<uint32_t> coming_,made_;
     uint32_t crateOf(uint64_t slot) const {const auto i=crates_.find(slot);return i==crates_.end()?0:i->second;}

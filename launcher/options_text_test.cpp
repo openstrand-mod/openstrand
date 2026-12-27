@@ -129,7 +129,7 @@ int main(int argc,char** argv){
     for(auto key:{"story_finish","story_lead","story_early_finish"}){auto o=op::forIni(key);check_msg(o&&std::string(o->what).find("Split story cargo")==std::string::npos,std::string("a story choice does not ask for a switch that is gone: ")+key);}
     for(auto key:{"cutscene_vote_seconds","cutscene_window_seconds"}){auto o=op::forIni(key);check_msg(o&&std::string(o->what).find("Does nothing while everyone skips alone.")!=std::string::npos,std::string("a vote setting says when it does nothing: ")+key);}
     {std::vector<std::string> order;for(auto& o:op::all())if(std::string(o.ini).rfind("story_",0)==0)order.push_back(o.ini);
-     check_msg(order==std::vector<std::string>({"story_finish","story_lead","story_early_finish","story_dialogs","story_panel"}),"the story choices are listed in the order the page shows them");}
+     check_msg(order==std::vector<std::string>({"story_finish","story_lead","story_early_finish","story_dialogs","story_panel","story_catch_up","story_offer","story_take_gear"}),"the story choices are listed in the order the page shows them");}
     for(auto key:{"spectate","group_fights","group_bosses","group_enemy_authority"}){
         auto o=op::forIni(key);check_msg(o&&o->status!=op::Status::Unfinished,std::string("a built group option has no label: ")+key);}
     check_msg(op::forIni("group_fights")&&!op::forIni("host_fights")&&!op::forIni("join_fights")&&!op::forControl("FightsHost")&&!op::forControl("FightsJoin")&&std::string(op::forIni("group_fights")->control)=="FightsBox","one box for the fights: the mod's host_fights and join_fights have no launcher option of their own");
@@ -178,7 +178,7 @@ int main(int argc,char** argv){
             // a feature that needs another choice, the server or other players shown says so in its own text
             if(o)check_msg(std::string(o->what).find("Needs")!=std::string::npos||std::string(o->what).find("must allow")!=std::string::npos||std::string(o->what).find("Group play only")!=std::string::npos,std::string("it says what it needs: ")+e.key);
         }
-        check_msg(listed.size()==35,"thirty-five group features have a box");
+        check_msg(listed.size()==38,"thirty-eight group features have a box, not "+std::to_string(listed.size()));
         auto load=op::forIni("group_load");check_msg(load&&std::string(load->what).find("keeps the cases")!=std::string::npos,"load needs the server that keeps the cases, and says so");
         auto br=op::forIni("group_replays");check_msg(br&&std::string(br->what).find("Story bosses together")!=std::string::npos&&!op::forIni("group_boss_replays")&&!op::forControl("BossReplays"),"one box for Boss Battle replays together: it says what the story bosses add, and the boss on demand has no box of its own");
         auto zip=op::forIni("group_ziplines");check_msg(zip&&std::string(zip->what).find("Build other players")!=std::string::npos,"ziplines need the received structures, and say so");

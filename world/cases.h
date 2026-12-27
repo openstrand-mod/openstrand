@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 namespace world::cases {
+constexpr size_t OwnMax=1000;   // the things of a player's own a start from somebody else's save may name, and how many cases made of them may live
 constexpr size_t PerPlayer=200,MaxCases=20000,PageMax=256,GoneMax=40000;
 constexpr int64_t LeaseSeconds=10,LifeSeconds=5,EndedSeconds=600;
 // A game that is in a run of a job names it with each read of the feed, seconds apart, up to a minute when reads fail. Not heard of for
@@ -80,11 +81,13 @@ public:
     // World cargo (docs/design/world-cargo.md): `w<GUID>` or `g<generator>.<round>`, one case for the whole group made by the first game
     // whose porter took the item. It is not a porter's own bringing-in, so it does not count toward the caps.
     static bool world(const Case& c){return !c.id.empty()&&(c.id[0]=='g'||c.id[0]=='w'||c.id[0]=='m');}
+    // Made again for a player who went on from somebody else's save: theirs already, so not a bringing-in either; OwnMax bounds them.
+    static bool ownThing(const Case& c){return c.ref.compare(0,5,"\"own:")==0;}
     static bool counted(const Case& c){   // the cases that count toward a porter's 200 and the 20000
 #ifdef MUTANT_CASES_WORLD_COUNTED
         return !ended(c);
 #else
-        return !ended(c)&&!world(c);
+        return !ended(c)&&!world(c)&&!ownThing(c);
 #endif
     }
     static json::Value entry(const Case& c){
@@ -197,7 +200,7 @@ public:
         const auto op=d.get("op").string();
         if(op=="make")return make(me,d,now,muleRestockMinutes);
         if(op=="fix")return fixMule(me,d,now);
-        if(op=="hello")return hello(me,d,now);
+        if(op=="hello")return hello(me,d,now,lookup);
         if(op=="life")return life(me,d,now);
         if(op=="restore")return restore(me,now,lookup);
         if(op=="confirm")return confirm(me,d);
@@ -248,6 +251,7 @@ public:
         if(op=="gone"&&c.where=="ground"){
             if(!near(here,c.at,10))return error(403,"far",&c);
             c.destroyed.insert(me);if(me!=c.owner&&c.destroyed.size()<2){touch(c,now);return done(c);}
+        }else if(op=="gone"&&c.where=="shelf"&&c.holder==me){   // out of his locker for good: recycled at the terminal
         }else if(!held&&!(op=="put"&&((storage(c.where)&&c.holder==me)
             // Set down through the cargo menu it is said at the porter's place; the game writes the true one when the menu lets go of it.
             ||placedAgain(c,me,d)
@@ -543,18 +547,181 @@ private:
         if(st.state=="pending"){
             auto q=json::Value::object();q.set("have",uint64_t(copy));q.set("order",uint64_t(cand.size()));q.set("merge",uint64_t(mergeSet.size()));
             q.set("seconds",std::max<int64_t>(1,joiner_.timeout-(now-st.at)));extra.set("question",q);}
-        // A put-aside the game has not confirmed: offered again, never stashed again.
-        if(!first&&!before.empty()&&st.batch==before){
-            if(Stash* b=batchOf(me,before)){
-                if(!b->confirmed){
-                    size_t matched=0;std::set<size_t> taken;
-                    for(auto& x:b->items){if(x.restored)continue;
-                        for(size_t i=0;i<held.size();++i)if(!taken.count(i)&&action[i]=="adopt"&&untagged(i)&&uint32_t(held[i].get("hash").integer())==x.hash&&lifeEq(x.life,lifeOf(i))&&
-                            (held[i].has("where")?held[i].get("where").string():"porter")==x.where&&held[i].get("carrier").string()==x.carrier){taken.insert(i);action[i]="aside";++matched;break;}}
-                    if(!matched)b->confirmed=true;   // none of them is in the game any more: it deleted them
-                    else{extra.set("batch",b->id);extra.set("aside",uint64_t(matched));
-                        if(now-b->made>ReplayWindow){for(auto i:taken)action[i]="adopt";dropBatch(me,b->id);st.batch.clear();extra=json::Value::object();}}}}}
+        if(!first&&!before.empty()&&st.batch==before)asideAgain(me,now,held,st,action,extra);
     }
+    // A put-aside the game has not confirmed: offered again, never stashed again.
+    void asideAgain(const std::string& me,int64_t now,const std::vector<json::Value>& held,First& st,std::vector<std::string>& action,json::Value& extra){
+        Stash* b=batchOf(me,st.batch);if(!b||b->confirmed)return;
+        size_t matched=0;std::set<size_t> taken;
+        for(auto& x:b->items){if(x.restored)continue;
+            for(size_t i=0;i<held.size();++i)if(!taken.count(i)&&action[i]=="adopt"&&!held[i].has("id")&&!held[i].has("tag")&&uint32_t(held[i].get("hash").integer())==x.hash&&lifeEq(x.life,lifeOf(held[i]))&&
+                whereOf(held[i])==x.where&&held[i].get("carrier").string()==x.carrier){taken.insert(i);action[i]="aside";++matched;break;}}
+        if(!matched){b->confirmed=true;return;}   // none of them is in the game any more: it deleted them
+        extra.set("batch",b->id);extra.set("aside",uint64_t(matched));
+        if(now-b->made>ReplayWindow){for(auto i:taken)action[i]="adopt";dropBatch(me,b->id);st.batch.clear();extra=json::Value::object();}
+    }
+    // ---- The player's own things after they went on from somebody else's save (docs/design/group-story-save.md, "Keeping your own things") ----
+    // `own` of a hello: {undo:[batch..], take:{batch,choice,fresh,apart,items:[{hash,life,amount,where,carrier,slot}]}}. The items are what the player had,
+    // carried and stored, in the save that was replaced; `held` is what the save he goes on from has instead. Each batch is carried out once per
+    // account, whole, before the answer is sent; a hello that names it again makes and stashes nothing more. While the save is still as it was
+    // taken (fresh: the answer was lost, or the game ended before it saved), what is the other player's in it is the same as before, and goes again. choice: own (the copy's things are put aside),
+    // both (nothing is put aside), save (his own are put away, to be fetched). fresh: this game loaded that save as it was taken; a save that
+    // was played on holds things of his own as well, so nothing of it is ever put aside.
+    struct OwnItem {uint32_t hash=0;std::array<double,2> life{};double amount=0;std::string where,carrier,id;int slot=0;};   // id: the case of this ledger it was, when it was one
+    static std::array<double,2> lifeOf(const json::Value& e){std::array<double,2> l{};condition(e.get("life"),l);return l;}
+    static std::string whereOf(const json::Value& e){return e.has("where")?e.get("where").string():"porter";}
+    static std::string ownKey(const std::string& batch){return "own-"+batch;}
+    static bool ownBatchOk(const std::string& b){return b.size()<=48&&generationOk(b);}
+    static constexpr size_t OwnUndoMax=16;
+    // A locker every game of the group has by the same name: the facility's construction id and the kind of its slot.
+    static bool lockerCarrier(const std::string& c){
+        if(c.size()<8||c.size()>32||c.compare(0,5,"term-")!=0)return false;
+        const auto dash=c.find('-',5);if(dash==std::string::npos||dash==5||dash+1>=c.size())return false;
+        for(size_t i=5;i<c.size();++i)if(i!=dash&&(c[i]<'0'||c[i]>'9'))return false;
+        return true;}
+    // A place whose things are one player's: on him, his vehicles, his private locker and room. The other shelves of a facility are its own.
+    static bool personal(const std::string& where,const std::string& carrier){
+#ifndef MUTANT_CASES_OWN_SHELVES
+        return where!="shelf"||carrier=="private-room"||(lockerCarrier(carrier)&&carrier.compare(carrier.size()-3,3,"-19")==0);
+#else
+        (void)where;(void)carrier;return true;
+#endif
+    }
+    static const char* ownRead(const json::Value& own,std::vector<std::string>& undo,std::vector<OwnItem>& items){
+        if(!own.isObject())return "own";
+        for(auto& u:own.get("undo").items()){if(!u.isString()||!ownBatchOk(u.string())||undo.size()>=OwnUndoMax)return "own";undo.push_back(u.string());}
+        const auto& t=own.get("take");if(t.isNull())return nullptr;
+        const auto choice=t.get("choice").string();
+        if(!t.isObject()||!ownBatchOk(t.get("batch").string())||(choice!="own"&&choice!="both"&&choice!="save")||!t.get("items").isArray()||t.get("items").items().size()>OwnMax)return "own";
+        for(auto& e:t.get("items").items()){
+            OwnItem x;if(!e.isObject()||!e.get("hash").isInt()||e.get("hash").integer()<1||e.get("hash").integer()>0xffffffffll||!condition(e.get("life"),x.life)||(e.has("amount")&&!quantity(e.get("amount"))))return "own";
+            x.hash=uint32_t(e.get("hash").integer());x.amount=e.has("amount")?e.get("amount").real():0;x.where=whereOf(e);x.carrier=e.get("carrier").string();
+            if((x.where!="porter"&&!storage(x.where))||storage(x.where)!=!x.carrier.empty()||(storage(x.where)&&!carrierOk(x.carrier)))return "own";
+            if(e.has("slot")){if(!e.get("slot").isInt()||e.get("slot").integer()<0||e.get("slot").integer()>255)return "own";x.slot=int(e.get("slot").integer());}
+            if(e.has("id")){if(!e.get("id").isString()||!generationOk(e.get("id").string()))return "own";x.id=e.get("id").string();}
+            items.push_back(x);}
+        return nullptr;}
+    // Whether this ledger ever gave a case that name (the names of world cargo and of order units are the same on every server: never his own to make).
+    bool issued(const std::string& id) const {
+        if(id.size()<2||id[0]!='c'||cases_.count(id)||retired_.count(id))return true;
+        uint64_t n=0;for(size_t i=1;i<id.size();++i){const char c=id[i];const int d=c>='0'&&c<='9'?c-'0':c>='a'&&c<='z'?c-'a'+10:-1;if(d<0||n>(UINT64_MAX-35)/36)return false;n=n*36+uint64_t(d);}
+        return n<=counter_;}
+    static std::string ownRef(const std::string& batch,size_t n){return json::Value("own:"+batch+"."+std::to_string(n)).dump();}
+    // The save he had before is back, with those things in it: what this batch made for him and still is his ends, and nothing of it waits any more.
+    void ownUndo(const std::string& me,const std::string& batch,int64_t now){
+        const std::string prefix=json::Value("own:"+batch+".").dump();
+        for(auto& kv:cases_){Case& c=kv.second;
+#ifndef MUTANT_CASES_OWN_UNDO_ANYONES
+            if(c.creator!=me||c.ref.compare(0,prefix.size()-1,prefix,0,prefix.size()-1)!=0||ended(c))continue;
+            if(c.holder!=me&&!(c.where=="ground"&&c.owner==me))continue;   // given to a friend: theirs
+#else
+            if(c.creator!=me||c.ref.compare(0,prefix.size()-1,prefix,0,prefix.size()-1)!=0||ended(c))continue;
+#endif
+            end(c,now);}
+#ifndef MUTANT_CASES_OWN_UNDO_STASH
+        if(auto i=stash_.find(me);i!=stash_.end()){std::vector<std::string> ids;for(auto& b:i->second)if(b.generation==ownKey(batch))ids.push_back(b.id);for(auto& id:ids)dropBatch(me,id);}
+#endif
+        const auto key=std::make_pair(me,ownKey(batch));auto f=firsts_.find(key);
+        if(f!=firsts_.end()){f->second.state="undone";f->second.batch.clear();}
+        else if(firsts_.size()<FirstsMax)firsts_.emplace(key,First{now,"undone","",""});   // never carried out: and it never will be
+    }
+    // What the undone batches made and is over: the game may have read those cases a moment before, and the things in the save that is back are not them.
+    json::Value ownEnded(const std::string& me,const std::vector<std::string>& undo) const {
+        auto out=json::Value::array();
+#ifndef MUTANT_CASES_OWN_ENDED_UNSAID
+        for(auto& batch:undo){const std::string prefix=json::Value("own:"+batch+".").dump();
+            for(auto& kv:cases_)if(kv.second.creator==me&&ended(kv.second)&&kv.second.ref.compare(0,prefix.size()-1,prefix,0,prefix.size()-1)==0&&out.items().size()<OwnMax)out.push(kv.first);}
+#else
+        (void)me;(void)undo;
+#endif
+        return out;}
+    // false: this batch cannot be carried out here (the server keeps no more markers): the hello is answered as one without it.
+    bool ownTake(const std::string& me,const json::Value& take,const std::vector<OwnItem>& items,int64_t now,const Place& here,const std::vector<json::Value>& held,
+                 std::vector<std::string>& action,std::map<size_t,OwnItem>& become,json::Value& extra){
+        const std::string batch=take.get("batch").string(),choice=take.get("choice").string();const auto key=std::make_pair(me,ownKey(batch));
+        auto report=json::Value::object();report.set("batch",batch);
+        auto seen=firsts_.find(key);
+#ifndef MUTANT_CASES_OWN_TWICE
+        const bool known=seen!=firsts_.end();
+#else
+        const bool known=false;
+#endif
+        if(known&&(seen->second.state!="own"||!(seen->second.how=="own"&&take.get("fresh").boolean()))){
+            if(seen->second.state=="own"&&!seen->second.batch.empty())asideAgain(me,now,held,seen->second,action,extra);
+            report.set("state","known");extra.set("own",report);return true;}
+        if(!known&&seen==firsts_.end()){if(firsts_.size()>=FirstsMax)return false;seen=firsts_.emplace(key,First{now,"own",choice,""}).first;}
+        const auto asked=[&](size_t i){return action[i]=="adopt"&&!held[i].has("id")&&!held[i].has("tag");};
+        const auto same=[&](const OwnItem& x,size_t i){return x.hash==uint32_t(held[i].get("hash").integer())&&x.where==whereOf(held[i])&&x.carrier==held[i].get("carrier").string();};
+        const auto amountOf=[&](size_t i){return held[i].has("amount")?held[i].get("amount").real():0.0;};
+#ifndef MUTANT_CASES_OWN_FRESH
+        const bool aside=choice=="own"&&take.get("fresh").boolean();
+#else
+        const bool aside=choice=="own";
+#endif
+        // The same thing in the same place in both saves stays: exactly the same first, then one that only differs in wear or amount, which becomes his.
+        std::set<size_t> used;std::vector<char> there(items.size(),0);
+        // What was a case of this ledger already is one still: the ledger says who has it now and the game makes it again from there. Said here is
+        // only where on his body it was, which the ledger does not keep.
+        auto places=json::Value::array();size_t onHim=0,shelved=0;
+        const auto place=[&](const std::string& id,int slot){if(slot){auto p=json::Value::object();p.set("id",id);p.set("slot",slot);places.push(p);}};
+#ifndef MUTANT_CASES_OWN_LEDGER_TWICE
+        for(size_t n=0;n<items.size();++n){if(items[n].id.empty()||!issued(items[n].id))continue;
+            there[n]=1;const auto c=cases_.find(items[n].id);if(c==cases_.end()||ended(c->second)||c->second.holder!=me)continue;
+            if(c->second.where=="porter"){++onHim;place(c->first,items[n].slot);}else if(c->second.where=="shelf")++shelved;}
+#endif
+        for(int pass=0;pass<2;++pass)for(size_t n=0;n<items.size();++n){if(there[n])continue;
+            for(size_t i=0;i<held.size();++i){if(used.count(i)||!asked(i)||!same(items[n],i))continue;
+                const bool exact=lifeEq(items[n].life,lifeOf(held[i]))&&std::fabs(items[n].amount-amountOf(i))<=1e-3;
+                if(!pass&&!exact)continue;
+                used.insert(i);there[n]=1;
+#ifndef MUTANT_CASES_OWN_WEAR
+                if(!exact&&aside)become[i]=items[n];
+#endif
+                break;}}
+        // A record of a save written without a server cannot tell his own things from the group's cases he had: those are here already, and stay one.
+#ifndef MUTANT_CASES_OWN_SOLO
+        if(take.has("apart")&&!take.get("apart").boolean())
+            for(auto& kv:cases_){const Case& c=kv.second;if(ended(c)||c.holder!=me)continue;
+                for(size_t n=0;n<items.size();++n)if(!there[n]&&items[n].hash==c.hash&&items[n].where==c.where&&items[n].carrier==c.carrier){there[n]=1;break;}}
+#endif
+        std::vector<size_t> foreign;if(aside)for(size_t i=0;i<held.size();++i)if(asked(i)&&!used.count(i)&&personal(whereOf(held[i]),held[i].get("carrier").string()))foreign.push_back(i);
+        if(known){   // the same save once more: the stash and his cases are made, only the game's copy goes again
+            for(size_t i:foreign)action[i]="aside";
+            if(!foreign.empty()){if(!seen->second.batch.empty())extra.set("batch",seen->second.batch);extra.set("aside",uint64_t(foreign.size()));}
+#ifndef MUTANT_CASES_OWN_PLACE_FORGOTTEN
+            // What he wore or carried goes back to its place on his body this time too: the ledger keeps no such place, his record does.
+            for(size_t n=0;n<items.size();++n){if(!items[n].slot)continue;const auto r=refs_.find({me,ownRef(batch,n)});if(r==refs_.end())continue;
+                const auto c=cases_.find(r->second);if(c==cases_.end()||ended(c->second)||c->second.where!="porter"||c->second.holder!=me)continue;
+                place(c->first,items[n].slot);}
+#endif
+            report.set("places",places);
+            report.set("state","known");extra.set("own",report);return true;}
+        size_t stashed=0;for(auto& kv:stash_)for(auto& b:kv.second)stashed+=b.items.size();
+        const auto room=[&](size_t n){return n&&stashed+n<=StashMax&&stash_[me].size()<StashBatchesMax;};
+        const auto put=[&](const char* how,bool confirmed,std::vector<StashItem> list){
+            Stash b;b.id="s"+std::to_string(++stashCounter_);b.generation=ownKey(batch);b.how=how;b.made=now;b.confirmed=confirmed;stashed+=list.size();b.items=std::move(list);
+            const auto id=b.id;stash_[me].push_back(std::move(b));return id;};
+        // What the other save had instead of his: put aside, kept for him to fetch. The game deletes it only when it reads this answer.
+        if(room(foreign.size())){std::vector<StashItem> list;
+            for(size_t i:foreign){StashItem x;x.hash=uint32_t(held[i].get("hash").integer());x.life=lifeOf(held[i]);x.amount=amountOf(i);x.where=whereOf(held[i]);x.carrier=held[i].get("carrier").string();list.push_back(x);action[i]="aside";}
+            const auto id=put("own",false,std::move(list));seen->second.batch=id;extra.set("batch",id);extra.set("aside",uint64_t(foreign.size()));
+        }else if(!foreign.empty()){seen->second.how="own-kept";warnings_.push_back("own things: the stash is full, nothing is put aside for "+me);}
+        // His own that the save does not have: made again where they were, on him or in the same locker. What was on a vehicle or in a room of
+        // the other save has no place in this one and waits for him, as does everything when he plays with what the save has.
+        size_t mine=0,made=0;for(auto& kv:cases_)if(!ended(kv.second)&&ownThing(kv.second))mine+=kv.second.creator==me;
+        std::vector<StashItem> waits;auto given=json::Value::array();
+        for(size_t n=0;n<items.size();++n){if(there[n])continue;const OwnItem& x=items[n];
+            const bool placed=x.where=="porter"||(x.where=="shelf"&&lockerCarrier(x.carrier));
+            if(choice=="save"||!placed||mine>=OwnMax||counter_==uint64_t(INT64_MAX)){StashItem w;w.hash=x.hash;w.life=x.life;w.amount=x.amount;w.where=x.where;w.carrier=x.carrier;waits.push_back(w);continue;}
+            Case c;c.creator=c.owner=c.holder=me;c.where=x.where;c.carrier=x.carrier;c.hash=x.hash;c.item=0;c.life=x.life;c.amount=x.amount;c.at=here;c.ref=ownRef(batch,n);
+            c.id=nextId();c.made=now;touch(c,now);cases_.emplace(c.id,c);refs_[{me,c.ref}]=c.id;++mine;++made;
+            auto g=json::Value::object();g.set("case",entry(c));if(x.slot)g.set("slot",x.slot);given.push(g);}
+        const size_t waiting=waits.size();if(room(waiting))put("own-waits",true,std::move(waits));
+        else if(waiting)warnings_.push_back("own things: the stash is full, "+std::to_string(waiting)+" things of "+me+" could not be kept");
+        report.set("state","done");for(size_t i:used)++(whereOf(held[i])=="shelf"?shelved:onHim);
+        report.set("kept",uint64_t(onHim));report.set("stored",uint64_t(shelved));report.set("places",places);report.set("given",uint64_t(made));report.set("waiting",uint64_t(waiting));report.set("cases",given);extra.set("own",report);
+        return true;}
+    std::string nextId(){uint64_t n=++counter_;std::string id;do{id="0123456789abcdefghijklmnopqrstuvwxyz"[n%36]+id;n/=36;}while(n);return "c"+id;}
     void dropBatch(const std::string& me,const std::string& id){auto i=stash_.find(me);if(i==stash_.end())return;auto& v=i->second;v.erase(std::remove_if(v.begin(),v.end(),[&](const Stash& b){return b.id==id;}),v.end());if(v.empty())stash_.erase(i);}
     // The game says it deleted the items of a batch: they may now be given back.
     Answer confirm(const std::string& me,const json::Value& d){
@@ -577,8 +744,7 @@ private:
                     if(mine>=PerPlayer||live>=MaxCases||counter_==uint64_t(INT64_MAX)){++left;continue;}
                     Case c;c.creator=c.owner=me;c.where="porter";c.holder=me;c.hash=x.hash;c.item=0;c.life=x.life;c.amount=x.amount;c.at=here;
                     c.ref=json::Value("restore:"+b->id+"."+std::to_string(idx)).dump();
-                    uint64_t n=++counter_;std::string id;do{id="0123456789abcdefghijklmnopqrstuvwxyz"[n%36]+id;n/=36;}while(n);c.id="c"+id;
-                    c.made=now;seen_[me]=now;touch(c,now);cases_.emplace(c.id,c);refs_[{me,c.ref}]=c.id;
+                    c.id=nextId();c.made=now;seen_[me]=now;touch(c,now);cases_.emplace(c.id,c);refs_[{me,c.ref}]=c.id;
 #ifndef MUTANT_CASES_RESTORE_TWICE
                     x.restored=true;
 #endif
@@ -834,17 +1000,20 @@ private:
             if((c.lastLife<0||now-c.lastLife>=LifeSeconds)&&(a!=c.life||amount!=c.amount)){c.life=a;c.amount=amount;c.lastLife=now;touch(c,now);}list.push(entry(c));}
         Answer a;a.body=json::Value::object();a.body.set("format",1);a.body.set("cases",list);return a;
     }
-    Answer hello(const std::string& me,const json::Value& d,int64_t now){
-        if(!d.get("held").isArray()||d.get("held").items().size()>PerPlayer)return error(400,"held");
+    Answer hello(const std::string& me,const json::Value& d,int64_t now,const Lookup& lookup){
+        if(!d.get("held").isArray()||d.get("held").items().size()>(d.has("own")?OwnMax:PerPlayer))return error(400,"held");
         const auto& held=d.get("held").items();
         for(auto& e:held){std::array<double,2> values{};if(!e.isObject()||!e.get("hash").isInt()||e.get("hash").integer()<=0||e.get("hash").integer()>0xffffffffll||!condition(e.get("life"),values))return error(400,"held");
             if(e.has("where")&&(e.get("where").string()!="porter"&&!storage(e.get("where").string())))return error(400,"held");
             if(storage(e.get("where").string())&&!carrierOk(e.get("carrier").string()))return error(400,"carrier");
             if(e.has("amount")&&!quantity(e.get("amount")))return error(400,"amount");}
+        std::vector<std::string> undo;std::vector<OwnItem> own;
+        if(d.has("own"))if(const char* why=ownRead(d.get("own"),undo,own))return error(400,why);
         // The run he is in, named here too: a hello after a load comes before his next read, and a game that starts again is in none.
         if(d.has("job")){const auto& n=d.get("job");if(!n.isInt()||n.integer()<0||n.integer()>0xffffffffll)return error(400,"job");
             if(d.has("start")&&(!d.get("start").isInt()||d.get("start").integer()<0))return error(400,"job");
             playing(me,uint32_t(n.integer()),d.get("start").integer(0),now);}
+        for(auto& batch:undo)ownUndo(me,batch,now);   // before the items are looked at: they are the old save's again
         // The first-hello marker (docs/design/joiner-cargo.md): only an explicit `host-save` origin with a generation id, not seen
         // before for this account and generation, is a first hello. A hello without origin, or a repeat, is never one.
         bool first=false,marked=false;std::string gen;First* st=nullptr;
@@ -887,17 +1056,34 @@ private:
 #ifndef MUTANT_CASES_HELLO_NO_ITEM_MATCH
         for(size_t i=0;i<held.size();++i){auto& e=held[i];if(e.has("id")||e.has("tag"))continue;
             const uint32_t hash=uint32_t(e.get("hash").integer());
-            const Case* best=nullptr;for(auto& kv:cases_)if(!claimed.count(kv.first)&&mine(kv.second,hash)&&(!storage(e.get("where").string())? !storage(kv.second.where) : (kv.second.where==e.get("where").string()&&kv.second.carrier==e.get("carrier").string()))&&(!best||(kv.second.where=="porter")>(best->where=="porter")))best=&kv.second;
+            const Case* best=nullptr;for(auto& kv:cases_)if(!claimed.count(kv.first)&&mine(kv.second,hash)&&(!storage(e.get("where").string())? !storage(kv.second.where) : (kv.second.where==e.get("where").string()&&(kv.second.carrier==e.get("carrier").string()||(kv.second.carrier=="locker"&&lockerCarrier(e.get("carrier").string())))))&&(!best||(kv.second.where=="porter")>(best->where=="porter")))best=&kv.second;
             if(best){which[i]=best->id;action[i]="keep";claimed.insert(best->id);}}
 #endif
-        json::Value extra=json::Value::object();
-        if(st)joinerHello(me,d,now,held,first,gen,*st,action,extra);
+#ifndef MUTANT_CASES_OWN_UNDO_MOVED
+        // His save of before is back: a case he has since moved lies where that save has it, and is not made a second time where it was taken to.
+        if(!undo.empty())for(size_t i=0;i<held.size();++i){auto& e=held[i];if(e.has("id")||e.has("tag")||!which[i].empty())continue;
+            for(auto& kv:cases_){Case& c=kv.second;if(claimed.count(kv.first)||c.unit>=0||!mine(c,uint32_t(e.get("hash").integer())))continue;
+                which[i]=kv.first;action[i]="keep";claimed.insert(kv.first);c.where=whereOf(e);c.holder=me;c.carrier=e.get("carrier").string();c.dropped=false;clearLease(c);touch(c,now);break;}}
+#endif
+        json::Value extra=json::Value::object();std::map<size_t,OwnItem> become;
+        const bool ownThings=d.get("own").get("take").isObject()&&ownTake(me,d.get("own").get("take"),own,now,lookup?lookup(me,"porter",""):Place{},held,action,become,extra);
+        if(d.has("own")&&!extra.has("own")){auto r=json::Value::object();r.set("state",d.get("own").get("take").isObject()?"full":"undone");extra.set("own",r);}
+        if(!undo.empty()){auto r=extra.get("own");r.set("ended",ownEnded(me,undo));extra.set("own",r);}
+        if(ownThings&&st&&st->state!="done"){st->state="done";st->how="own";}   // answered for this save: never asked
+        else if(st&&!ownThings)joinerHello(me,d,now,held,first,gen,*st,action,extra);
+#ifndef MUTANT_CASES_OWN_KEPT_WORN
+        // The other player's save has the same item where a case of his belongs: it stands for his, and becomes as worn as his was.
+        if(ownThings&&d.get("own").get("take").get("fresh").boolean())for(size_t i=0;i<held.size();++i)
+            if(action[i]=="keep"&&!held[i].has("id")&&!held[i].has("tag"))if(const Case* c=find(which[i]);c&&(!lifeEq(c->life,lifeOf(held[i]))||std::fabs(c->amount-held[i].get("amount").real())>1e-3)){
+                OwnItem x;x.life=c->life;x.amount=c->amount;become[i]=x;}
+#endif
         auto answers=json::Value::array();
         for(size_t i=0;i<held.size();++i){
             if(action[i]=="keep"){Case& c=cases_.at(which[i]);   // storage stays put; only an absence drop goes back onto his porter
                 if(c.where=="ground"){c.where="porter";c.holder=me;c.carrier.clear();c.dropped=false;clearLease(c);touch(c,now);}}
             auto answer=json::Value::object();answer.set("i",uint64_t(i));answer.set("do",action[i]);
             if(!which[i].empty())if(const Case* c=find(which[i]))answer.set("case",entry(*c));
+            if(const auto b=become.find(i);b!=become.end()){auto life=json::Value::array();for(auto n:b->second.life)life.push(n);answer.set("life",life);if(b->second.amount>0)answer.set("amount",b->second.amount);}
             answers.push(answer);}
         seen_[me]=now;++version_;Answer a;a.body=json::Value::object();a.body.set("format",1);a.body.set("answers",answers);a.body.set("first",first);for(auto& kv:extra.members())a.body.set(kv.first,kv.second);return a;
     }

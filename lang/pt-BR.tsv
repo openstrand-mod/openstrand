@@ -4941,6 +4941,35 @@ Your own save ({1}) is kept.	Seu próprio save ({1}) é mantido.
 You can put it back: Playthroughs, Undo last host save.	Você pode restaurá-lo: Campanhas, “Desfazer último save do anfitrião”.
 Catch up	Alcançar
 Not this time	Desta vez não
+My gear when I go on from another save	Meu equipamento quando continuo de outro save
+My gear when I go on from another save:	Meu equipamento quando continuo de outro save:
+Keep my own	Manter o meu
+Both	Ambos
+Use the gear of that save	Usar o equipamento desse save
+What you do not play with is kept safe; F9 in the game gives it to you.	O que você não usa fica guardado em segurança; F9 no jogo entrega a você.
+When another player's save takes the place of yours: keep your own gear and lockers, get both, or play with what that save has.	Quando o save de outro jogador toma o lugar do seu: mantenha seu equipamento e seus armários, fique com ambos ou jogue com o que esse save tem.
+Nothing is lost: what you do not play with is kept, and F9 in the game gives it to you.	Nada se perde: o que você não usa fica guardado, e F9 no jogo entrega a você.
+Your gear and your lockers stay yours when you go on from another player's save.	Seu equipamento e seus armários continuam seus quando você continua do save de outro jogador.
+What that save has instead is put aside, and F9 in the game gives it to you.	O que esse save tem no lugar é guardado, e F9 no jogo entrega a você.
+You get the gear of that save and your own besides.	Você recebe o equipamento desse save e também o seu.
+You play with what that save has.	Você joga com o que esse save tem.
+Your own is kept for you, and F9 in the game gives it to you.	O seu fica guardado para você, e F9 no jogo entrega a você.
+This server does not share cargo, so you play with the gear of that save.	Este servidor não compartilha a carga, então você joga com o equipamento desse save.
+Yours stays in your own save.	O seu continua no seu próprio save.
+What you carry and what is in your lockers was not noted for your save, so you play with the gear of that save.	O que você carrega e o que está nos seus armários não foi anotado para o seu save, então você joga com o equipamento desse save.
+Your own gear and your lockers stay yours.	Seu equipamento e seus armários continuam seus.
+You play with the gear of that save.	Você joga com o equipamento desse save.
+Things of yours that come along: {#1}.	Coisas suas que vêm junto: {#1}.
+What that save has instead is put aside.	O que esse save tem no lugar é guardado.
+Things of yours that are kept for you: {#1}.	Coisas suas guardadas para você: {#1}.
+F9 in the game gives them to you.	F9 no jogo entrega a você.
+You keep your own gear.	Você mantém o seu equipamento.
+With you: {#1}.	Com você: {#1}.
+In your lockers: {#1}.	Nos seus armários: {#1}.
+Things of yours without a place in this save: {#1}.	Coisas suas sem lugar neste save: {#1}.
+{1} gives them to you.	{1} entrega a você.
+The server has no room to give you your own gear back now.	O servidor não tem espaço agora para devolver o seu equipamento.
+It is asked again at your next start.	É pedido de novo no próximo início.
 Go along with the group	Seguir com o grupo
 Stay on my own save	Ficar no meu save
 Getting the group's save	Obtendo o save do grupo

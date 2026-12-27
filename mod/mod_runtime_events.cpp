@@ -14,6 +14,8 @@
 #include "../core/api.h"
 #include "../common/fileio.h"
 #include "../common/hash.h"
+#include "worldgen.h"
+#include "worldpost.h"
 
 namespace mod_runtime {
 #ifndef _WIN32
@@ -927,6 +929,53 @@ namespace mod_runtime {
                 storyLines.emplace_back(u"Your group can continue from your save.");finishAwait.reset();}
         }catch(const std::exception&){}
     }
+    // ---- The player's own things (docs/design/group-story-save.md, "Keeping your own things") ----
+    void Runtime::ownRead(){
+        if(own)return;
+        own.emplace();std::ifstream f(storyFolder/world::groupstory::OwnFile,std::ios::binary);if(!f)return;
+        const std::string text((std::istreambuf_iterator<char>(f)),{});
+        try{*own=world::groupstory::own(json::parseFile(text,world::groupstory::GearBytes));}
+        catch(const std::exception& e){*own={};note((std::string("OWNTHINGS the launcher's file is not readable, nothing is settled at this start: ")+e.what()+"\n").c_str());}
+    }
+    void Runtime::ownStart(){
+        ownRead();if(!own->any()||!caseCore)return;
+        mod::caseledger::OwnThings t;t.undo=own->undo;t.batch=own->batch;t.choice=own->choice;t.apart=own->apart;t.items=mod::caseledger::itemsFrom(own->items);
+        if(t.items.size()!=own->items.items().size())note(("OWNTHINGS "+std::to_string(own->items.items().size()-t.items.size())+" things in the record cannot be read and are left out\n").c_str());
+        // Fresh: this game starts from the save as it was put in place, so nothing in it is his own yet.
+        if(!own->batch.empty())try{
+            const auto account=mod::story::account(storyFolder,mod::story::storeOf(sampler->base));ownSave=mod::story::newest(account.folder);
+            const auto c=ownSave?launcher::saves::named(account.folder,ownSave->folder):std::nullopt;t.fresh=c&&world::storysave::hash(c->bytes)==own->taken;
+        }catch(const std::exception& e){note((std::string("OWNTHINGS the save cannot be looked at: ")+e.what()+"\n").c_str());}
+        note(("OWNTHINGS to settle: "+std::to_string(t.undo.size())+" undone, "+(t.batch.empty()?std::string("no take"):"a take with "+std::to_string(t.items.size())+" things ("+t.choice+(t.fresh?", not played on yet":", played on since")+")")+"\n").c_str());
+        caseCore->own(std::move(t));
+    }
+    void Runtime::ownSettled(){
+        if(!caseCore||!own||!own->any())return;
+        const std::string state=caseCore->ownState();if(state.empty()||state==ownTold)return;
+        ownTold=state;world::groupstory::OwnDone done;done.undo=own->undo;if(state!="full")done.batch=own->batch;
+        std::string why;if(!common::replaceFile(storyFolder/world::groupstory::OwnDoneFile,world::groupstory::document(done).dump(),why))note(("OWNTHINGS the launcher could not be told: "+why+"\n").c_str());
+        note(("OWNTHINGS settled: "+state+"\n").c_str());
+        if(state=="full")storyLines.emplace_back(u"The server has no room to give you your own gear back now. It is asked again at your next start.");
+    }
+    // Whether the things he has now can be told from everybody else's: with a server once it has said which are shared, else always.
+    bool Runtime::gearKnown(bool loaded,uint64_t now){
+        if(!loaded)return gearWaitSince=0,false;
+        if(!config.caseLedger||config.onlineServer.empty()||config.strandToken.empty())return cargoManagerSlot!=0;
+        if(caseCore&&!caseCore->helloPending()&&!caseCore->question().active)return gearWaitSince=0,true;
+        // No answer for a minute: he plays without the server. What he has is noted as it is, with the shared cases among it (Gear::apart).
+        if(!gearWaitSince)gearWaitSince=now;
+        return now>=gearWaitSince+60000&&!(caseCore&&caseCore->question().active)&&cargoManagerSlot;
+    }
+    world::groupstory::Gear Runtime::gearLook(){
+        world::groupstory::Gear g;g.of=own?own->of:std::string();g.apart=caseCore&&!caseCore->helloPending();
+        if(g.apart){g.items=mod::caseledger::itemsDocument(caseCore->things());return g;}
+        uint64_t manager=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager)return g;
+        auto records=cargoSnap.take(*sampler,manager,cargoManagerVtable,mod::nowMs(),mod::activeTimers().cargoFullScanMs);
+        records.erase(std::remove_if(records.begin(),records.end(),[this](const mod::cargo::Record& x){return (!jobGearSet.idle()&&jobGearSet.has(x.index,x.hash,x.position))||(!jobCargoSet.idle()&&jobCargoSet.has(x.index,x.hash,x.position));}),records.end());
+        mod::worldpost::annotate(*sampler,records);
+        std::string why;mod::worldgen::annotate(records,mod::worldgen::read(*sampler,&why));   // what the world made is not his
+        g.items=mod::caseledger::itemsDocument(mod::caseledger::thingsOf(records));return g;
+    }
     void Runtime::tickGroupBook(uint64_t now){
         if(!sampler||now<bookAt+500)return;
         bookAt=now;
@@ -953,14 +1002,33 @@ namespace mod_runtime {
         if(v.loaded)v.orders=orderSnap.orders(*sampler,sampler->base,now);
         v.newest=mod::story::newest(finishAccount->folder);
         const auto step=bookRecorder.tick(v);
+        // One look at a save's bytes for both notes.
+        std::string hashed;const auto hashOf=[&](const mod::story::Stamp& s)->const std::string&{
+            if(!hashed.empty())return hashed;
+            auto c=launcher::saves::named(finishAccount->folder,s.folder);auto after=mod::story::newest(finishAccount->folder);
+            if(c&&after&&*after==s&&c->bytes.size()==s.size)hashed=world::storysave::hash(c->bytes);   // else written again meanwhile: the next look sees that one
+            return hashed;};
+        ownRead();
+        if(caseCore&&ownSave&&v.newest&&!(*v.newest==*ownSave)){ownSave.reset();caseCore->ownPlayedOn();}   // he has a save of his own now
+        try{
+            mod::groupbook::GearKeeper::In g;g.now=now;g.known=gearKnown(v.loaded,now);g.saveBusy=v.saveBusy;g.newest=v.newest;
+            const auto kept=gearKeeper.tick(g,[&]{return gearLook();});std::string why;
+            // Written before the save is there: a game that is closed at once still leaves the record (the launcher compares the files' times).
+            if(kept.begun&&!common::replaceFile(storyFolder/world::groupstory::GearNowFile,world::groupstory::gearNow(gearKeeper.held()).dump(),why))once("gearnow","the things in this save could not be noted: "+why);
+            if(kept.settled&&!hashOf(*kept.settled).empty()){
+                if(!saveGear){saveGear.emplace();const auto text=slurp(world::groupstory::GearFile);
+                    if(!text.empty())try{*saveGear=world::groupstory::gears(json::parseFile(text,world::groupstory::GearBytes));}catch(const std::exception& e){saveGear->clear();once("gears",std::string("the record of the saves' things was damaged and starts again: ")+e.what());}}
+                auto entry=gearKeeper.held();entry.hash=hashed;const auto count=entry.items.items().size();const bool apart=entry.apart;world::groupstory::note(*saveGear,std::move(entry));
+                if(common::replaceFile(storyFolder/world::groupstory::GearFile,world::groupstory::document(*saveGear).dump(),why))note(("OWNTHINGS noted "+kept.settled->folder+": "+std::to_string(count)+" things"+(apart?"":" (without the server)")+"\n").c_str());
+                else once("gearwrite","the record of the saves' things could not be written: "+why);}
+        }catch(const std::exception& e){once(std::string("gear:")+e.what(),std::string("the things in a save could not be noted: ")+e.what());}
         if(step.save)try{if(!finishSave)finishSave=mod::story::nativeSave(*sampler);finishSave();note("GROUPSTORY an order is finished: asked the game for a save\n");}
             catch(const std::exception& e){once(std::string("save:")+e.what(),std::string("no save could be asked for: ")+e.what());}
         if(step.noted)try{
-            auto c=launcher::saves::named(finishAccount->folder,step.noted->file.folder);auto after=mod::story::newest(finishAccount->folder);
-            if(!c||!after||!(*after==step.noted->file)||c->bytes.size()!=step.noted->file.size)return;   // written again meanwhile: the next look sees that one
+            if(hashOf(step.noted->file).empty())return;
             if(!book){book.emplace();const auto text=slurp("story-group-saves.json");
                 if(!text.empty())try{*book=world::groupstory::book(json::parseFile(text,world::groupstory::BookBytes));}catch(const std::exception& e){book->clear();once("book",std::string("the list of the saves' orders was damaged and starts again: ")+e.what());}}
-            world::groupstory::note(*book,world::storysave::hash(c->bytes),step.noted->done);std::string why;
+            world::groupstory::note(*book,hashed,step.noted->done);std::string why;
             if(common::replaceFile(storyFolder/"story-group-saves.json",world::groupstory::document(*book).dump(),why))note(("GROUPSTORY noted "+step.noted->file.folder+": "+std::to_string(step.noted->done.size())+" main orders finished\n").c_str());
             else once("write","the list of the saves' orders could not be written: "+why);
         }catch(const std::exception& e){once(std::string("note:")+e.what(),std::string("a save could not be noted: ")+e.what());}

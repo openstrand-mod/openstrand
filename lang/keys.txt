@@ -4915,6 +4915,35 @@ Your own save ({1}) is kept.
 You can put it back: Playthroughs, Undo last host save.
 Catch up
 Not this time
+My gear when I go on from another save
+My gear when I go on from another save:
+Keep my own
+Both
+Use the gear of that save
+What you do not play with is kept safe; F9 in the game gives it to you.
+When another player's save takes the place of yours: keep your own gear and lockers, get both, or play with what that save has.
+Nothing is lost: what you do not play with is kept, and F9 in the game gives it to you.
+Your gear and your lockers stay yours when you go on from another player's save.
+What that save has instead is put aside, and F9 in the game gives it to you.
+You get the gear of that save and your own besides.
+You play with what that save has.
+Your own is kept for you, and F9 in the game gives it to you.
+This server does not share cargo, so you play with the gear of that save.
+Yours stays in your own save.
+What you carry and what is in your lockers was not noted for your save, so you play with the gear of that save.
+Your own gear and your lockers stay yours.
+You play with the gear of that save.
+Things of yours that come along: {#1}.
+What that save has instead is put aside.
+Things of yours that are kept for you: {#1}.
+F9 in the game gives them to you.
+You keep your own gear.
+With you: {#1}.
+In your lockers: {#1}.
+Things of yours without a place in this save: {#1}.
+{1} gives them to you.
+The server has no room to give you your own gear back now.
+It is asked again at your next start.
 Go along with the group
 Stay on my own save
 Getting the group's save

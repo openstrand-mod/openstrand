@@ -13,7 +13,7 @@ FLAGS = -std=c++17 -O2 -Wall -Wextra -D_WIN32_WINNT=0x0602 -static-libgcc -stati
 # Players' keys: ../world/identity.* on the vendored Monocypher (../vendor/monocypher).
 SRC = update.cpp publiclist.cpp jobs.cpp ../mod/jobs.cpp ../mod/raid.cpp ../mod/picks.cpp ../mod/route.cpp core.cpp group_features.cpp install.cpp strand.cpp owner.cpp saves.cpp testsaves.cpp ../mod/config.cpp ../redirect/path_map.cpp ../world/identity.cpp ../world/collection.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
 SRC += storysave.cpp advice.cpp ../common/characters.cpp
-SRC += playthroughs.cpp playflow.cpp groupflow.cpp onlinesave.cpp
+SRC += playthroughs.cpp playflow.cpp groupflow.cpp ownthings.cpp onlinesave.cpp
 SRC += whatsnew.cpp finishflow.cpp settings.cpp diagnose.cpp crashcard.cpp backups.cpp ../mod/comfort.cpp ../mod/flow.cpp ../mod/cargolabels.cpp
 # The release version (tools/release.sh passes the tag): the About page and the VERSIONINFO resource.
 VERSION ?= 0.1.0-dev
@@ -128,6 +128,15 @@ build/groupflow-test: $(GROUPFLOW_SRC) groupflow.h storysave.h ../world/groupsto
 groupflow-test: build/groupflow-test
 	./build/groupflow-test
 	python3 -B ../mod/mutants.py --sources "$(GROUPFLOW_SRC)" --prefix build/mutant-groupflow- $(GROUPFLOW_MUTANTS)
+OWNTHINGS_SRC = $(STORYSAVE_SRC:storysave_test.cpp=ownthings_test.cpp)
+OWNTHINGS_MUTANTS = OWNTHINGS_ANY_RECORD OWNTHINGS_OTHER_SERVER OWNTHINGS_REPLACED_TWICE OWNTHINGS_UNDO_KEPT OWNTHINGS_UNPLAYED
+build/ownthings-test: $(OWNTHINGS_SRC) ownthings.h playthroughs.h ../world/groupstory_format.h saves_vectors.h | build
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror -pthread $(OWNTHINGS_SRC) -o $@
+ownthings-test: build/ownthings-test
+	./build/ownthings-test
+	python3 -B ../mod/mutants.py --sources "$(OWNTHINGS_SRC)" --prefix build/mutant-ownthings- $(OWNTHINGS_MUTANTS)
+.PHONY: ownthings-test
+test: ownthings-test
 .PHONY: groupflow-test
 test: groupflow-test
 storysave-socket-test: build/storysave-test ../world/build/openstrand-server

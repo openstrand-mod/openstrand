@@ -241,11 +241,12 @@ namespace mod_runtime {
 #endif
             };
             cases->caseMove=[this](uint32_t index,uint64_t slot,const std::array<double,3>& at){return moveCargo(index,slot,at);};
-            // Into a MULE post with the game's own calls (worldpost::place): the remove and add of `wcargo take`, bound only when their
+            // Into a MULE post, a locker or a place on Sam with the game's own calls (worldpost::place): the remove and add of `wcargo take`, bound only when their
             // first bytes are the pinned image's.
             cases->caseIntoPost=[this](uint32_t index,uint64_t handle,const std::string& carrier)->std::string{
-                uint32_t construction=0;uint8_t kind=0;if(!mod::worldpost::parse(carrier,construction,kind))return "not a post";
-                return intoHolder(index,handle,construction,kind,cases->mulePostPoints);
+                const auto to=mod::worldpost::holder(carrier);if(!to)return "not a place for cargo";
+                if(to->type==mod::worldpost::CarrierSam){const auto sam=mod::worldpost::onSam(*sampler,anchorNow().entity);return sam?intoHolder(index,handle,0,to->slot,{*sam}):std::string("Sam's carrier is not readable");}
+                return intoHolder(index,handle,to->construction,to->slot,to->type==mod::worldpost::CarrierTerminal?cases->lockerPoints:cases->mulePostPoints);
             };
             cases->caseMakeUnit=[this](const mod::caseledger::Action& a,const std::array<double,3>& at){
                 needOrderCaseCreate();if(!orderCaseCreate)return false;
@@ -291,9 +292,9 @@ namespace mod_runtime {
             auto at=serverAt();if(!at)return;
             const std::string target=at->base+api::Cases,token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
             // Make refs of this run: milliseconds since 1970 times 1000 (a run makes far fewer than 1000 cases a millisecond).
-            Config cc;cc.worldCargo=config.shareWorldCargo;cc.origin=config.joinerOrigin;cc.generation=config.joinerGeneration;cc.prefer=config.joinerCargo;cc.refBase=uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count())*1000;
+            Config cc;cc.worldCargo=config.shareWorldCargo;cc.origin=config.joinerOrigin;cc.generation=config.joinerGeneration;cc.prefer=config.joinerCargo;if(config.joinerRestoreKey)cc.restoreKey=keyName(config.joinerRestoreKey);cc.refBase=uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count())*1000;
             cc.homeAfterMs=mod::activeTimers().caseHomeAfterMs;
-            caseCore=std::make_unique<Core>(cc);
+            caseCore=std::make_unique<Core>(cc);ownStart();
             caseCourier=std::make_unique<Courier>(
                 [=](const std::string& query){auto r=mod::strand::get(address,port,target+query,token,mod::strand::ConnectMs);return Result{r.status,r.body};},
                 [=](const std::string& body){auto r=mod::strand::post(address,port,target,token,body,mod::strand::ConnectMs);return Result{r.status,r.body};},
@@ -334,6 +335,7 @@ namespace mod_runtime {
             if(what.op==Op::Give){auto g=cases->caseGiveTo.find(a.tag);
                 if(g!=cases->caseGiveTo.end()){if(a.status==200){const std::string t="You handed your cargo to "+g->second+".";storyLines.push_back(unicode::units(t));}cases->caseGiveTo.erase(g);}}
             caseCore->reply(a.tag,a.status,a.body,now);
+            if(what.op==Op::Hello)ownSettled();
             auto reply=parseReply(a.status,a.body);if(reply.hasCase&&!reply.c.id.empty()&&(reply.c.id[0]=='w'||reply.c.id[0]=='g')&&cases->worldCargoSet.insert(reply.c.id).second){mod::worldcargo::set(config.shareWorldCargo&&cases->worldCargoOn,cases->worldCargoSet);worldCargoSave();}}
         for(auto& f:caseCourier->feeds()){
             if(f.status==403){if(!cases->worldCargoSet.empty()){cases->worldCargoSet.clear();worldCargoSave();}cases->worldCargoOn=false;mod::worldcargo::set(false,{});Feed off;off.read=true;off.on=false;off.worldOn=false;caseCore->feed(off,now);}
@@ -433,6 +435,13 @@ namespace mod_runtime {
         in.posts=cases->mulePosts;for(auto& p:in.posts)p.at=swapAxes(p.at);
         for(const auto& o:othersShown){const auto& q=o.render.state.position;if(o.connected&&std::isfinite(q[0])&&std::isfinite(q[1])&&std::isfinite(q[2]))in.others.push_back(q);}
 #ifndef MOD_FAKE_NETWORK
+        // Where his locker is, while something of his is to go back into one: the facility's private slot, as the ledger names it.
+        if(caseCore->needsLockers()){
+            if(!cases->lockersAt||now-cases->lockersAt>=10000){cases->lockersAt=now;cases->lockers.clear();std::string why;
+                cases->lockerPoints=mod::worldpost::points(*sampler,&why,mod::worldpost::CarrierTerminal);
+                for(auto& p:cases->lockerPoints)cases->lockers.push_back({"term-"+std::to_string(p.construction)+"-"+std::to_string(unsigned(mod::worldpost::SlotPrivate)),swapAxes(p.at)});
+                noteLimited("lockers",60000,"CASES lockers here: "+std::to_string(cases->lockers.size())+(why.empty()?std::string():" ("+why+")"));}
+            in.lockers=cases->lockers;}
 #endif
 #ifdef MOD_FAKE_NETWORK
         in.menu=Menu::Closed;   // the fake porter has no cargo menu: a pick-up is reported at once
@@ -444,7 +453,11 @@ namespace mod_runtime {
         for(auto it=cases->caseGives.begin();it!=cases->caseGives.end();){
             bool seen=false;for(auto& r:in.records)if(caseCore->caseOf(r.slot)==it->id)seen=true;
             if(seen){it=cases->caseGives.erase(it);continue;}
-            if(now-it->at>=AddWaitMs){++caseCount.failed;health.fail("case_ledger","a case given to you did not appear in the game",mod::nowMs());note(("CASES no record of "+it->id+" appeared after 8 s: set down at their feet\n").c_str());caseCore->addFailed(it->id,now);it=cases->caseGives.erase(it);continue;}
+            if(now-it->at>=AddWaitMs){++caseCount.failed;health.fail("case_ledger","a case given to you did not appear in the game",mod::nowMs());note(("CASES no record of "+it->id+" appeared after 8 s: set down at their feet\n").c_str());
+                // For a kind it does not take (boots) the game's give leaves a record nowhere: at the world's very origin, no case of anybody.
+                for(auto& r:in.records)if(r.hash==it->hash&&mod::cargo::location(r)==mod::cargo::InWorld&&r.position==std::array<double,3>{}&&caseCore->caseOf(r.slot).empty()){
+                    note(("CASES the give left record "+std::to_string(r.index)+" at the world's origin: removed\n").c_str());cases->caseRemove(r.index);}
+                caseCore->addFailed(it->id,now);it=cases->caseGives.erase(it);continue;}
             ++it;}
         caseLoseWatch(in.records,now);
         auto out=caseCore->tick(in);
@@ -466,7 +479,7 @@ namespace mod_runtime {
                 if(a.unit>=0){if(!cases->caseMakeUnit||!cases->caseMakeUnit(a,at)){++caseCount.failed;health.fail("order_cargo","the game refused to make a friend's case",mod::nowMs());{const auto n=++cases->caseRefusals[a.id];if(!(n&(n-1)))note(("CASES create "+a.id+" refused by the game's order cargo creator"+(n>1?" ("+std::to_string(n)+" times)":"")+"\n").c_str());}break;}}
                 else cases->caseMake(a.hash,at);
                 ++caseCount.created;
-                o<<"CASES create "<<a.id<<" item "<<a.hash<<" at "<<at[0]<<","<<at[1]<<","<<at[2]<<(a.atFeet?" (their feet)":"")<<(a.unit>=0?" (unit of its order)":"")<<(a.post.empty()?"":" (lies at the MULE post "+a.post+", where a MULE delivered it)")<<"\n";note(o.str().c_str());break;}
+                o<<"CASES create "<<a.id<<" item "<<a.hash<<" at "<<at[0]<<","<<at[1]<<","<<at[2]<<(a.atFeet?" (their feet)":"")<<(a.unit>=0?" (unit of its order)":"")<<(a.post.empty()?"":a.post.compare(0,5,"post-")==0?" (lies at the MULE post "+a.post+", where a MULE delivered it)":" (for their locker "+a.post+")")<<"\n";note(o.str().c_str());break;}
             case Action::Arrive:{
 #ifndef MOD_FAKE_NETWORK
                 // The story view can be one tick behind a hand-in. Re-read before a case is made.
@@ -484,7 +497,7 @@ namespace mod_runtime {
                 o<<"CASES arrive "<<a.id<<" at "<<at[0]<<","<<at[1]<<","<<at[2]<<": the group delivered it, this game's copy waits at the destination\n";note(o.str().c_str());break;}
             case Action::IntoPost:{
                 const std::string why=cases->caseIntoPost?cases->caseIntoPost(a.index,a.slot,a.post):std::string("no post calls here");
-                o<<"CASES into post "<<a.id<<" record "<<a.index<<" "<<a.post<<": "<<(why.empty()?std::string("in the post"):"left where it is ("+why+")")<<"\n";note(o.str().c_str());break;}
+                o<<"CASES into "<<a.post<<" "<<a.id<<" record "<<a.index<<": "<<(why.empty()?std::string("in it"):"left where it is ("+why+")")<<"\n";note(o.str().c_str());break;}
             case Action::AddToPorter:
                 cases->caseAdd(a.hash);++caseCount.added;cases->caseGives.push_back({a.id,a.hash,now});
                 o<<"CASES add "<<a.id<<" item "<<a.hash<<" to their load\n";note(o.str().c_str());break;

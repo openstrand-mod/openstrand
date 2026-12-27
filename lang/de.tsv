@@ -4941,6 +4941,35 @@ Your own save ({1}) is kept.	Dein eigener Spielstand ({1}) bleibt erhalten.
 You can put it back: Playthroughs, Undo last host save.	Du kannst ihn zurückholen: Durchgänge, „Letzten Host-Spielstand rückgängig“.
 Catch up	Aufholen
 Not this time	Diesmal nicht
+My gear when I go on from another save	Meine Ausrüstung, wenn ich mit einem anderen Spielstand weitermache
+My gear when I go on from another save:	Meine Ausrüstung, wenn ich mit einem anderen Spielstand weitermache:
+Keep my own	Meine behalten
+Both	Beides
+Use the gear of that save	Die Ausrüstung dieses Spielstands nehmen
+What you do not play with is kept safe; F9 in the game gives it to you.	Womit du nicht spielst, wird sicher aufbewahrt; F9 im Spiel gibt es dir.
+When another player's save takes the place of yours: keep your own gear and lockers, get both, or play with what that save has.	Wenn der Spielstand eines anderen Spielers deinen ersetzt: Behalte deine Ausrüstung und deine Spinde, bekomme beides oder spiele mit dem, was dieser Spielstand hat.
+Nothing is lost: what you do not play with is kept, and F9 in the game gives it to you.	Nichts geht verloren: Womit du nicht spielst, wird aufbewahrt, und F9 im Spiel gibt es dir.
+Your gear and your lockers stay yours when you go on from another player's save.	Deine Ausrüstung und deine Spinde bleiben deine, wenn du mit dem Spielstand eines anderen Spielers weitermachst.
+What that save has instead is put aside, and F9 in the game gives it to you.	Was dieser Spielstand stattdessen hat, wird beiseitegelegt, und F9 im Spiel gibt es dir.
+You get the gear of that save and your own besides.	Du bekommst die Ausrüstung dieses Spielstands und deine eigene dazu.
+You play with what that save has.	Du spielst mit dem, was dieser Spielstand hat.
+Your own is kept for you, and F9 in the game gives it to you.	Deine eigene wird für dich aufbewahrt, und F9 im Spiel gibt sie dir.
+This server does not share cargo, so you play with the gear of that save.	Dieser Server teilt keine Fracht, darum spielst du mit der Ausrüstung dieses Spielstands.
+Yours stays in your own save.	Deine bleibt in deinem eigenen Spielstand.
+What you carry and what is in your lockers was not noted for your save, so you play with the gear of that save.	Was du trägst und was in deinen Spinden liegt, wurde für deinen Spielstand nicht vermerkt, darum spielst du mit der Ausrüstung dieses Spielstands.
+Your own gear and your lockers stay yours.	Deine eigene Ausrüstung und deine Spinde bleiben deine.
+You play with the gear of that save.	Du spielst mit der Ausrüstung dieses Spielstands.
+Things of yours that come along: {#1}.	Dinge von dir, die mitkommen: {#1}.
+What that save has instead is put aside.	Was dieser Spielstand stattdessen hat, wird beiseitegelegt.
+Things of yours that are kept for you: {#1}.	Dinge von dir, die für dich aufbewahrt werden: {#1}.
+F9 in the game gives them to you.	F9 im Spiel gibt sie dir.
+You keep your own gear.	Du behältst deine eigene Ausrüstung.
+With you: {#1}.	Bei dir: {#1}.
+In your lockers: {#1}.	In deinen Spinden: {#1}.
+Things of yours without a place in this save: {#1}.	Dinge von dir ohne Platz in diesem Spielstand: {#1}.
+{1} gives them to you.	{1} gibt sie dir.
+The server has no room to give you your own gear back now.	Der Server hat gerade keinen Platz, um dir deine eigene Ausrüstung zurückzugeben.
+It is asked again at your next start.	Beim nächsten Start wird noch einmal gefragt.
 Go along with the group	Mit der Gruppe weiterspielen
 Stay on my own save	Bei meinem Spielstand bleiben
 Getting the group's save	Spielstand der Gruppe wird geholt

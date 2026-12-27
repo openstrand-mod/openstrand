@@ -1981,6 +1981,13 @@ struct Runtime final {
     // Which finished main orders each save of this player has, for catching up with the group (groupbook.h): noted at each save the game writes.
     void tickGroupBook(uint64_t now);
     mod::groupbook::Recorder bookRecorder;std::optional<world::groupstory::Book> book;uint64_t bookAt=0,bookSessionAt=0;bool bookOffer=false;std::string bookNews;std::set<std::string> bookLogged;
+    // The player's own things (groupstory_format.h Gear, Own): which of them each save has, and what this start has to settle about them.
+    mod::groupbook::GearKeeper gearKeeper;std::optional<world::groupstory::Gears> saveGear;std::optional<world::groupstory::Own> own;std::optional<mod::story::Stamp> ownSave;uint64_t gearWaitSince=0;std::string ownTold;
+    void ownRead();                      // once: the launcher's hand-over file
+    void ownStart();                     // the ledger's core is new: what it has to settle with the server
+    void ownSettled();                   // the server has settled it: the launcher is told
+    bool gearKnown(bool loaded,uint64_t now);
+    world::groupstory::Gear gearLook();
     std::optional<mod::storyfinish::Session> finishSession;std::unique_ptr<mod::storyfinish::Host> finishHost;
     uint64_t finishAt=0;std::function<void()> finishSave;std::optional<mod::story::Account> finishAccount;
     int64_t finishOfferSeen=0;std::optional<int64_t> finishAnnounced;uint64_t finishSessionAt=0;std::set<std::string> finishLogged;std::optional<mod::storyfinish::Manifest> finishAwait;

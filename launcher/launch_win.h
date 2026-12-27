@@ -128,7 +128,7 @@ inline std::string fileHash(const fs::path& path) {
 }
 // world: openstrand-server.exe (beside the launcher). hostServer (a test's --dev-host-server): with prepareOnly, a host's group
 // server is still started as for a game.
-struct LaunchOptions {fs::path game,data,world;bool direct=false,prepareOnly=false,hostServer=false;};
+struct LaunchOptions {fs::path game,data,world;bool direct=false,prepareOnly=false,hostServer=false;std::function<void(const Session&)> handOver;};   // handOver: before every start, once the session and its server are known
 inline release_startup::Values launchValues(const LaunchOptions& o,const Session& s) {
     release_startup::Values v;
     auto put=[&](const char* key,const fs::path& fallback) {auto p=o.direct?environment(release_startup::wide(key).c_str()):fs::path();v[key]=pathText(p.empty()?fallback:p);};
@@ -241,6 +241,7 @@ inline void launchGame(const LaunchOptions& o,Session s,const std::function<void
     values=launchValues(o,s);   // again: a host's own token came just now, and with it whether the game's own online service is on (serviceOn)
     auto bytes=ticket(values,pathText(exe),uint64_t(std::time(nullptr)));   // the proxy's start ticket: good for 120 s from here
     writeConfig(o.data,s);
+    if(o.handOver)o.handOver(s);
     for(auto name:{"local","locallow","roaming","documents","savedgames","profile"})fs::create_directories(o.data/"redirect-data"/name);
     const auto ticketFile=ticketPlace(o,found);
     if(o.direct&&!xbox) {

@@ -4944,6 +4944,35 @@ Your own save ({1}) is kept.	你自己的存档（{1}）会保留。
 You can put it back: Playthroughs, Undo last host save.	你可以恢复它：游戏进度，“撤销上次主机存档”。
 Catch up	赶上进度
 Not this time	这次不用
+My gear when I go on from another save	从其他存档继续时我的装备
+My gear when I go on from another save:	从其他存档继续时我的装备：
+Keep my own	保留我自己的
+Both	两者都要
+Use the gear of that save	使用那个存档的装备
+What you do not play with is kept safe; F9 in the game gives it to you.	你不使用的东西会被妥善保管；在游戏中按F9即可取得。
+When another player's save takes the place of yours: keep your own gear and lockers, get both, or play with what that save has.	当其他玩家的存档取代你的存档时：保留自己的装备和储物柜、两者都要，或者使用那个存档里的东西。
+Nothing is lost: what you do not play with is kept, and F9 in the game gives it to you.	什么都不会丢失：你不使用的东西会被保管，在游戏中按F9即可取得。
+Your gear and your lockers stay yours when you go on from another player's save.	从其他玩家的存档继续时，你的装备和储物柜仍然是你的。
+What that save has instead is put aside, and F9 in the game gives it to you.	那个存档里的东西会被搁置，在游戏中按F9即可取得。
+You get the gear of that save and your own besides.	你会得到那个存档的装备，另外还有自己的装备。
+You play with what that save has.	你使用那个存档里的东西。
+Your own is kept for you, and F9 in the game gives it to you.	你自己的东西会为你保管，在游戏中按F9即可取得。
+This server does not share cargo, so you play with the gear of that save.	这个服务器不共享货物，所以你使用那个存档的装备。
+Yours stays in your own save.	你自己的东西仍在你自己的存档里。
+What you carry and what is in your lockers was not noted for your save, so you play with the gear of that save.	你携带的东西和储物柜里的东西没有为你的存档记录下来，所以你使用那个存档的装备。
+Your own gear and your lockers stay yours.	你自己的装备和储物柜仍然是你的。
+You play with the gear of that save.	你使用那个存档的装备。
+Things of yours that come along: {#1}.	随你带来的自己的东西：{#1}。
+What that save has instead is put aside.	那个存档里的东西会被搁置。
+Things of yours that are kept for you: {#1}.	为你保管的自己的东西：{#1}。
+F9 in the game gives them to you.	在游戏中按F9即可取得。
+You keep your own gear.	你保留了自己的装备。
+With you: {#1}.	随身：{#1}。
+In your lockers: {#1}.	储物柜中：{#1}。
+Things of yours without a place in this save: {#1}.	在这个存档里没有位置的自己的东西：{#1}。
+{1} gives them to you.	按{1}即可取得。
+The server has no room to give you your own gear back now.	服务器现在没有空间归还你自己的装备。
+It is asked again at your next start.	下次启动时会再次请求。
 Go along with the group	跟组一起继续
 Stay on my own save	留在我自己的存档
 Getting the group's save	正在获取组的存档
