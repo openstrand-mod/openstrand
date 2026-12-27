@@ -602,7 +602,7 @@ The mod carries no private key; the launcher fetches a notice token (`POST .../c
   - Special rules: One entry per `(key, player)` tagged with server `party`, handed out with its `age` and the sender's `name`,
     never back to its sender. Cap: 8 entries/player (`429` `cutplan-limit`); 20 says per 10 s/player (`429` `cutplan-flood`).
 - `fact`
-  - Payload: `key` (52-bit FNV-1a hash of the fact's 16 GUID bytes, from `world/storyfacts_list.inc`; a fact not on the list is `400`), `value` (`0`/`1`; the one integer fact `0..1000000`), no data
+  - Payload: `key` (52-bit FNV-1a hash of the fact's 16 GUID bytes, from `world/storyfacts_list.inc`; a fact not on the list is `400`), `value` (`0`/`1`; the one integer fact `0..100000000`), no data
   - Rule: `cargo` (orders), the same as the story state
   - Expiry / persistence: 90 days, saved in the world file
   - Special rules: One entry per fact, party 0. Merge: a rising fact (orders, earlier-demo flags, the integer) only rises; a scene condition is taken from the last writer, except within 3 s of the leader's write, which only the leader may change. Read gives `age`, `stamp`, `name`, `own` and `leader`; the sender's own entry comes back too. Flood: 400 says per 10 s/player (`429`).

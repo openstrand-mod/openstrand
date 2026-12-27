@@ -28,7 +28,7 @@ namespace world::storyfacts {
 enum Kind:uint8_t {Bool=0,Int=1};
 enum Cls:uint8_t {C=0,P=1,F=2,G=3};
 struct Row {int64_t id;Kind kind;Cls cls;bool rising;const char* name;};
-constexpr int64_t ValueMax=1000000;       // an integer fact's largest value said
+constexpr int64_t ValueMax=100000000;     // an integer fact's largest value said (a finished story's progression integer is 1459095)
 constexpr int64_t LeaderSeconds=3;        // C: the leader's change stands against another player's opposite one this long
 constexpr int64_t KeepSeconds=90*24*3600; // a fact the server holds is kept this long after it was last said
 constexpr int64_t SayWindowSeconds=10;constexpr size_t SayBurst=400;   // a player says at most this many facts in the window

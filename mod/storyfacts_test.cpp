@@ -689,7 +689,7 @@ static void labSet(){
     CHECK(intFact>=0);
     const std::string intName=info(intFact).name;
     CHECK(parseLabSet((intName+" 1000000").c_str(),s,why)&&s.idx==intFact&&s.value==1000000);
-    CHECK(!parseLabSet((intName+" 1000001").c_str(),s,why)&&why.find("outside 0..1000000")!=std::string::npos);
+    CHECK(!parseLabSet((intName+" 100000001").c_str(),s,why)&&why.find("outside 0..100000000")!=std::string::npos);
     CHECK(!parseLabSet((intName+" -1").c_str(),s,why)&&!why.empty());
 }
 int main(){

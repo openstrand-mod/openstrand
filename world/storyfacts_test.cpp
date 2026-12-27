@@ -69,6 +69,7 @@ static void rules(){
     CHECK(sf::merge(nullptr,none,1,false,0).bad);                    // not a story fact
     CHECK(sf::merge(p,none,2,false,0).bad&&sf::merge(p,none,-1,false,0).bad&&sf::merge(g,none,sf::ValueMax+1,false,0).bad&&sf::merge(g,none,-1,false,0).bad);
     CHECK(!sf::merge(g,none,sf::ValueMax,false,0).bad);
+    CHECK(sf::merge(g,none,1459095,false,0).take);   // a finished story's progression integer, read live
     CHECK(sf::merge(p,none,1,false,0).take&&sf::merge(c,none,0,false,0).take);   // the first say is taken
     CHECK(!sf::merge(p,held(1),1,false,0).take);                     // the same value changes nothing
     CHECK(sf::merge(p,held(0),1,false,0).take&&!sf::merge(p,held(1),0,false,0).take);   // P rises only
