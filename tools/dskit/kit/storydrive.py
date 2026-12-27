@@ -83,6 +83,8 @@ def classify(line, rules=()):
     # Delivery page): ESC leaves it and the reward stays on the shelf (it goes to the private locker).
     if 'TerminalOperation' in line and 'BaggageSelect' in line and 'Subspace' in line and 'menu=Delivery' not in line:
         return 'reward', None
+    # Back in the terminal's own first menu, nothing over it (order 24's hand-in ends there): ESC leaves it.
+    if 'focus=itm_delivery_first_menu' in line and 'dialog=none' in line: return 'terminal', None
     if 'TerminalOperation' in line and 'ui_device_menu_view' in line: return 'unrecognised', None
     if 'Cutscene' in line or line.startswith('UI state: cutscene'): return 'cutscene', None
     if any(w in line for w in ('TerminalOperation', 'PauseMenu', 'SystemPause')) or line.startswith(('UI state: menu', 'UI state: paused', 'UI state: frontend')):
@@ -103,6 +105,7 @@ def action_for(kind, info, attempt):
     if kind == 'tutorial': return ['point 0.866 0.74 1200 LMB', 'wait 3000']
     if kind == 'qpid': return ['point 0.852 0.843 1200 LMB', 'wait 3000']
     if kind == 'handover': return ['point 0.32 0.765 1500 LMB', 'wait 4000']
+    if kind == 'terminal': return ['tap ESC 150', 'wait 2500']
     if kind == 'reward': return ['tap ESC 150', 'wait 3000']
     return []
 

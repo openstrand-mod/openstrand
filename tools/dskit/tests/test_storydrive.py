@@ -123,6 +123,10 @@ class ClassifyTest(unittest.TestCase):
                            ('UI state: unknown flags=unknown page=8:ui_title_menu_view phase=2 layers=5/0 world=0 item=unknown', 'unrecognised'),
                            ('UI state: busy', 'unrecognised'), ('UI state: something new', 'unrecognised')]:
             self.assertEqual(sd.classify(line)[0], kind, line)
+        # The terminal's own first menu after a hand-in (order 24) is left with ESC; with a dialog over it nothing is pressed.
+        first = 'UI state: menu flags=TerminalOperation+Cutscene page=0:ui_device_menu_view phase=2 layers=14/0 world=1 item=unknown menu=Delivery focus=itm_delivery_first_menu#0 text="Take on Orders" dialog=none'
+        self.assertEqual(sd.classify(first)[0], 'terminal'); self.assertEqual(sd.action_for('terminal', None, 0)[0], 'tap ESC 150')
+        self.assertEqual(sd.classify(first.replace('dialog=none', 'dialog=pnl_delivery_confirm_dialog'))[0], 'unrecognised')
 
     def test_a_user_rule_wins_and_only_it(self):
         rules = [{'match': 'ui_result_menu_view', 'pad': ['tap ENTER']}]
