@@ -346,7 +346,7 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `people_on_way` | on (mod and launcher); written only when off | Group settings: its own box under New — please test | In development 2026-12-27 | me |
 | `keep_own_look` | on (mod and launcher); written only when off | Group settings: its own box under New — please test | Experimental 2026-12-13 | me |
 | `skip_bt_camera` | false; written only when on | Group settings: its own box under I have played this before | Experimental 2026-12-23 | me |
-| `hide_tips` | false; written only when on | Group settings: its own box under I have played this before | In development 2026-12-27 | me |
+| `hide_tips` | false; written only when on | Group settings: its own box under I have played this before | Experimental 2026-12-27 | me |
 | `skip_results` | false; written only when on | Group settings: its own box under I have played this before | Experimental 2026-12-23 | me |
 | `skip_loading_wait` | false; written only when on | Group settings: its own box under I have played this before | Experimental 2026-12-23 | me |
 | `skip_known_scenes` | false; written only when on, as `skip_scenes: repeated` | Group settings: its own box under I have played this before | Experimental 2026-12-23 | me |

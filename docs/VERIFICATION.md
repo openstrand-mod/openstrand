@@ -410,7 +410,7 @@ Design: [jobs.md](reference/features/jobs.md#hostile-mode).
 - **Not checked:** anybody who speaks these languages reading them; Spanish, Portuguese, Japanese and Korean in the game; other keyboards than an American one.
 
 <a id="veteran"></a>
-### I have played this before (`skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`, `cargo_labels`)
+### I have played this before (`skip_bt_camera`, `hide_tips`, `skip_results`, `skip_loading_wait`, `skip_scenes`, `cargo_labels`)
 
 - **Live 2026-12-23, one copy** (`dskit probe veteran`; design: [veteran.md](reference/features/veteran.md)). The camera: the same BT area walked up to in the rain four times with the
   game's own option at "every time", off, on, off, on: the scanner's scene of 12 s came both times without the setting and never with it. The delivery: order 1 of the story handed in from
@@ -424,6 +424,10 @@ Design: [jobs.md](reference/features/jobs.md#hostile-mode).
 - **Not checked:** the labels on a floating carrier and a motorbike, with several orders on one truck. A group with other players near, a facility that levels up at the hand-in, races and timed orders, the Epic and Xbox copies.
 
 <a id="player-060"></a>
+
+> **2026-12-27, live, two copies on one PC, no tip cards.** Both start with `hide_tips`; the second gives it back (`flow tips off`, its option as it was).
+> Both are put at the same river under a timefall storm: the second shows the card "Timefall Storms" for as long as it was watched (12 s), the first none. Result: passed.
+
 ### The player's build of v0.6.0 (2026-12-23)
 
 Installed with Setup on the Steam copy and started through the installed launcher and Steam, as a player does (no test keys, no scripted input in the game). **Play solo:** the title card names F6 and F5, Continue goes
