@@ -33,6 +33,9 @@ struct Player {
     void play(size_t which,const Orders& done,bool noted=true){auto folder="autosave"+std::to_string(saves%10);auto file=account/folder/"checkpoint.dat";testsup::write_file(file,save(which));
         fs::last_write_time(file,fs::file_time_type::clock::now()+std::chrono::seconds(++saves));
         if(noted){auto b=readBook(mod);gs::note(b,world::storysave::hash(save(which)),done);testsup::write_file(mod/BookFile,gs::document(b).dump());}}
+    // ... and with that many of the ledger's cases in it, as the mod does it.
+    void holds(size_t which,size_t n){auto list=json::Value::array();for(size_t i=0;i<n;++i){auto o=json::Value::object();o.set("book","77");o.set("id","c"+std::to_string(i));o.set("slot",std::to_string(0xfffffe0000000000ull+i));o.set("hash",int64_t(100+i));o.set("x",1.5);o.set("y",2.0);o.set("z",3.0);o.set("area",226);o.set("more","x");list.push(o);}
+        gs::Gears all;gs::note(all,{world::storysave::hash(save(which)),list,true,c.playthrough});testsup::write_file(mod/gs::CasesFile,gs::document(all).dump());}
     Round go(){auto r=round(t,s.fetch(),c,mod,account,refused);if(r.adopt)c.epoch=r.state.epoch;return r;}
 };
 static std::string hashOf(size_t n){return world::storysave::hash(save(n));}
@@ -63,7 +66,7 @@ int main(){
         CHECK(host.go().decision.next==Next::Nothing);                       // no save anywhere
         host.play(1,{10});auto r=host.go();CHECK(r.sent==Sent::Current&&!firstFrom(r.state)&&r.state.save&&r.state.save->hash==hashOf(1)&&host.c.epoch==1);
         anna.play(2,{10});r=anna.go();CHECK(!r.sent&&r.decision.next==Next::Nothing&&anna.c.epoch==1);
-        anna.play(3,{10,20});r=anna.go();CHECK(r.sent==Sent::Current&&r.state.save->by==anna.t.account&&r.state.save->name=="anna");
+        anna.play(3,{10,20});anna.holds(3,gs::CasesMost+5);r=anna.go();CHECK(r.sent==Sent::Current&&r.state.save->by==anna.t.account&&r.state.save->name=="anna");
         CHECK(news(r,"p").get("kind").string()=="sent");
         // The host's older save goes on being the newest on their PC: it never takes the place of the group's.
         host.play(4,{10});r=host.go();CHECK(!r.sent&&r.decision.next==Next::CatchUp&&r.decision.name=="anna"&&r.decision.gained==Orders({20}));CHECK(news(r,"p").get("kind").string()=="ahead"&&news(r,"p").get("orders").string()=="2");
@@ -72,7 +75,11 @@ int main(){
         const saves::Account me=uint32_t(76561);auto game=saves::gameFolder(saves::coopRoot(me,cfg.data))/me.folder();testsup::write_file(game/"autosave0"/"checkpoint.dat",saves::resign(save(4),saves::userFor(me)));
         pt::Store store(cfg);store.open();CHECK(store.ok());const auto active=store.active();
         auto got=download(host.t,s.fetch(),*r.state.save,dir/"take.part");CHECK(got.ok&&got.bytes==save(3));
-        auto taken=store.takeHostSave(active,me,got.bytes);CHECK(taken.outcome==pt::TakeResult::Installed&&taken.moved==1);noteTaken(host.mod,game,r.state.save->done);
+        auto taken=store.takeHostSave(active,me,got.bytes);CHECK(taken.outcome==pt::TakeResult::Installed&&taken.moved==1);noteTaken(host.mod,game,"p-host",*r.state.save);
+        // The shared cases in it came along, under the new bytes; what anna's game did not know of is not made up.
+        {const auto all=gs::gears(json::parseFile(testsup::read_file(host.mod/gs::CasesFile),gs::GearBytes));const auto* g=gs::find(all,world::storysave::hash(saves::newest(game)->bytes));
+         CHECK(g&&g->of=="p-host"&&g->items.items().size()==gs::CasesMost&&g->items.items()[0].get("id").string()=="c5"&&g->items.items()[0].get("slot").string()=="18446741874686296069"&&!g->items.items()[0].has("more"));
+         CHECK(!r.state.split&&r.state.older.size()==1&&r.state.older[0].cases.items().empty());}
         auto has=mine(game,readBook(host.mod));CHECK(has.known&&has.newest&&has.done==Orders({10,20})&&saves::inspect(has.save.bytes).user==saves::userFor(me)&&has.save.bytes!=save(3));
         CHECK(decide(r.state,has,1,0,host.t.account).next==Next::Nothing&&decide(r.state,has,1,0,host.t.account).adopt);
         // Undo: behind again, and asked again.

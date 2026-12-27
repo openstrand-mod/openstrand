@@ -155,9 +155,9 @@ void error(const std::exception& e){diagnostic.Line(std::string("error: ")+e.wha
 // control(page,id,...) and shown by render().
 // The Group settings page's built features and key choices (group_features.h extras(), the three key pickers), beside the first set.
 enum {GroupPullFree=400,GroupCarry,GroupLoad,GestureBox,GroupRoster,GroupScan,GroupMarkers,GroupSignals,GroupShout,GroupRescue,LostCargoNotices,GroupMaterials,GroupSigns,StoryPanel,CaseMarkers,StatusScreen,KeepOwnLook,StoryCatchUp,StoryOffer,RiderPose,VehiclePush,ParkedVehicles,GroupVoidouts,GroupFootpaths,GroupWear,GroupZiplines,GroupBoard,GroupReplays,
-      RouteKey,BoardKey,HostileKey,CutsceneWindow,CutsceneWatch,HandoverKey,StrandboxKey,MyCharacter,ShowCharacters,SelfCharacter,JoinerCargo,TakeGear,OverlayBox,StyleStory,StyleTogether,StyleOwn,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,PortFx,SkipBtCamera,SkipResults,SkipLoadingWait,SkipKnownScenes,SkipAllScenes,FewCargoLabels,NoCargoLabels,Normal,NormalWhat,NormalNote,NormalBtCamera,NormalResults,NormalLoading,NormalKnown,NormalAll,NormalFew,NormalNone,PeopleOnWay,HideTips,NormalTips,HNewTest=869,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,HVeteran,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
+      RouteKey,BoardKey,HostileKey,CutsceneWindow,CutsceneWatch,HandoverKey,StrandboxKey,MyCharacter,ShowCharacters,SelfCharacter,JoinerCargo,TakeGear,OverlayBox,StyleStory,StyleTogether,StyleOwn,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,PortFx,SkipBtCamera,SkipResults,SkipLoadingWait,SkipKnownScenes,SkipAllScenes,FewCargoLabels,NoCargoLabels,Normal,NormalWhat,NormalNote,NormalBtCamera,NormalResults,NormalLoading,NormalKnown,NormalAll,NormalFew,NormalNone,PeopleOnWay,HideTips,NormalTips,GroupMenuBox,GroupMenuNews,HNewTest=869,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,HVeteran,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
 const std::pair<int,const char*> ExtraControls[]={{GroupPullFree,"group_pull_free"},{GroupCarry,"group_carry"},{GroupLoad,"group_load"},{GestureBox,"gestures"},{GroupRoster,"group_roster"},{GroupScan,"group_scan"},{GroupMarkers,"group_markers"},
-      {GroupSignals,"group_signals"},{GroupShout,"group_shout"},{GroupRescue,"group_rescue"},{LostCargoNotices,"lost_cargo_notices"},{GroupMaterials,"group_materials"},{GroupSigns,"group_signs"},{StoryPanel,"story_panel"},{CaseMarkers,"case_markers"},{StatusScreen,"status_screen"},{OverlayBox,"overlay"},{PeopleOnWay,"people_on_way"},{KeepOwnLook,"keep_own_look"},{StoryCatchUp,"story_catch_up"},{StoryOffer,"story_offer"},{RiderPose,"rider_pose"},{VehiclePush,"vehicle_push"},{ParkedVehicles,"parked_vehicles"},{GroupVoidouts,"group_voidouts"},{GroupFootpaths,"group_footpaths"},{GroupWear,"group_wear"},
+      {GroupSignals,"group_signals"},{GroupShout,"group_shout"},{GroupRescue,"group_rescue"},{LostCargoNotices,"lost_cargo_notices"},{GroupMaterials,"group_materials"},{GroupSigns,"group_signs"},{StoryPanel,"story_panel"},{CaseMarkers,"case_markers"},{StatusScreen,"status_screen"},{OverlayBox,"overlay"},{GroupMenuBox,"group_menu"},{GroupMenuNews,"group_menu_news"},{PeopleOnWay,"people_on_way"},{KeepOwnLook,"keep_own_look"},{StoryCatchUp,"story_catch_up"},{StoryOffer,"story_offer"},{RiderPose,"rider_pose"},{VehiclePush,"vehicle_push"},{ParkedVehicles,"parked_vehicles"},{GroupVoidouts,"group_voidouts"},{GroupFootpaths,"group_footpaths"},{GroupWear,"group_wear"},
       {GroupZiplines,"group_ziplines"},{GroupBoard,"group_board"},{GroupReplays,"group_replays"},
       {SkipBtCamera,"skip_bt_camera"},{HideTips,"hide_tips"},{SkipResults,"skip_results"},{SkipLoadingWait,"skip_loading_wait"},{SkipKnownScenes,"skip_known_scenes"},{SkipAllScenes,"skip_all_scenes"},{FewCargoLabels,"few_cargo_labels"},{NoCargoLabels,"no_cargo_labels"}};
 // The comfort switches on the normal game's step: the same choices as under Group settings, I have played this before.
@@ -1410,7 +1410,7 @@ GroupPick groupAtStart(strand::Target t,const strand::Policy& rules,const std::s
 }
 // The save is in its place, signed for this account: its orders are known, and this story is the group's again.
 void groupTaken(const std::string& id,const gf::State& state){
-    try{gf::noteTaken(finishMod(),store->setFolder(id)/gameAccount().folder(),state.save->done);}catch(const std::exception& e){launcher::logSwallow("group story: noting the save taken",e);}
+    try{gf::noteTaken(finishMod(),store->setFolder(id)/gameAccount().folder(),id,*state.save);}catch(const std::exception& e){launcher::logSwallow("group story: noting the save taken",e);}
     keepGroupNumber(id,gf::BeforeField,groupNumber(id,gf::EpochField));keepGroupNumber(id,gf::EpochField,state.epoch);diagnostic.Line("group story: taken, "+std::to_string(state.save->done.size())+" main orders finished");
 }
 // The host's own start: his server just answered. A friend may have finished orders on it while the host was away.
@@ -2501,7 +2501,7 @@ void layoutGroup(int W){
         head(HSeeing);box(GroupMarkers,"group_markers");box(GroupBoard,"group_board");box(GroupScan,"group_scan");box(RiderPose,"rider_pose");
         head(HWorld);box(ParkedVehicles,"parked_vehicles");box(VehiclePush,"vehicle_push");box(GroupZiplines,"group_ziplines");box(GroupFootpaths,"group_footpaths");box(GroupWear,"group_wear");box(GroupVoidouts,"group_voidouts");
         head(HFights);box(EnemyAuth,"group_enemy_authority");box(StoryBosses,"group_bosses");box(FightsBox,"group_fights");box(GroupReplays,"group_replays");
-        head(HNewTest);box(GroupSignals,"group_signals");box(GroupShout,"group_shout");box(GroupRescue,"group_rescue");box(LostCargoNotices,"lost_cargo_notices");box(GroupMaterials,"group_materials");box(GroupSigns,"group_signs");box(StoryPanel,"story_panel");box(CaseMarkers,"case_markers");box(StatusScreen,"status_screen");box(OverlayBox,"overlay");box(PeopleOnWay,"people_on_way");box(KeepOwnLook,"keep_own_look");box(StoryCatchUp,"story_catch_up");box(StoryOffer,"story_offer");
+        head(HNewTest);box(GroupSignals,"group_signals");box(GroupShout,"group_shout");box(GroupRescue,"group_rescue");box(LostCargoNotices,"lost_cargo_notices");box(GroupMaterials,"group_materials");box(GroupSigns,"group_signs");box(StoryPanel,"story_panel");box(CaseMarkers,"case_markers");box(StatusScreen,"status_screen");box(OverlayBox,"overlay");box(GroupMenuBox,"group_menu");box(GroupMenuNews,"group_menu_news");box(PeopleOnWay,"people_on_way");box(KeepOwnLook,"keep_own_look");box(StoryCatchUp,"story_catch_up");box(StoryOffer,"story_offer");
         head(HOthers);line(264,0,8);row(265,BodyDetail,100);row(266,BodyHide,100);
         head(HKeys);
         row(273,RouteKey,160);row(294,HandoverKey,160);row(295,StrandboxKey,160);row(274,BoardKey,160);row(275,HostileKey,160);
@@ -3328,6 +3328,8 @@ void buildControls(){
     control(PageGroup,CaseMarkers,L"BUTTON",L"Story cases on the map",BS_AUTOCHECKBOX);
     control(PageGroup,StatusScreen,L"BUTTON",L"Mod status screen (F5)",BS_AUTOCHECKBOX);
     control(PageGroup,OverlayBox,L"BUTTON",L"Drawing over the game",BS_AUTOCHECKBOX);
+    control(PageGroup,GroupMenuBox,L"BUTTON",L"Group menu",BS_AUTOCHECKBOX);
+    control(PageGroup,GroupMenuNews,L"BUTTON",L"What happened while I was away",BS_AUTOCHECKBOX);
     control(PageGroup,PeopleOnWay,L"BUTTON",L"People on the way",BS_AUTOCHECKBOX);
     control(PageGroup,KeepOwnLook,L"BUTTON",L"Keep my own look in the host's save",BS_AUTOCHECKBOX);
     control(PageGroup,StoryCatchUp,L"BUTTON",L"Tell me when the group is further on",BS_AUTOCHECKBOX);

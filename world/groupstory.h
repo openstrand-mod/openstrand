@@ -13,7 +13,7 @@
 #include <map>
 #include <optional>
 namespace world::groupstory {
-constexpr size_t Kept=3,MostStaged=4,HeaderBytes=16*1024;
+constexpr size_t Kept=3,MostStaged=4,HeaderBytes=512*1024;
 constexpr int64_t StageIdle=600,Hour=3600,UploadsAnHour=30;
 class Store {
     struct Save { Meta meta;std::string bytes; };
@@ -32,9 +32,9 @@ class Store {
         auto v=json::Value::object();v.set("epoch",s_.epoch);v.set("rule",w.policy().groupStory);v.set("may_publish",!who.empty()&&may(w,who,person));
         if(!s_.kept.empty())v.set("save",document(s_.kept.front().meta,now));
         v.set("from_owner",!s_.kept.empty()&&!w.owner().empty()&&s_.kept.front().meta.by==w.owner());
-        auto older=json::Value::array();for(size_t i=1;i<s_.kept.size();++i)older.push(document(s_.kept[i].meta,now));
+        auto older=json::Value::array();for(size_t i=1;i<s_.kept.size();++i)older.push(document(s_.kept[i].meta,now,false));
         v.set("older",older);
-        if(s_.split)v.set("split",document(s_.split->meta,now));
+        if(s_.split)v.set("split",document(s_.split->meta,now,false));
         if(verdict)v.set("verdict",verdict);
         v.set("offset",offset);return {200,v.dump()};}
     bool persist(const State& next){
@@ -79,7 +79,7 @@ class Store {
 #ifndef MUTANT_GROUPSTORY_SIZE
         if(m.size>int64_t(storysave::MaxBytes))return reply(413,"story save exceeds 16 MiB");
 #endif
-        m.done=orders(in.get("orders"));m.name=cut(w.apiMe(person).get("name").string(),NameBytes);up.epoch=in.get("epoch").integer();up.touched=now;
+        m.done=orders(in.get("orders"));m.cases=cases(in.get("cases"));m.name=cut(w.apiMe(person).get("name").string(),NameBytes);up.epoch=in.get("epoch").integer();up.touched=now;
         const auto r=stands(m.done);if(auto no=refusedAs(who,up.epoch,r))return *no;
         forget(now);
         if(auto had=staged_.find(who);had!=staged_.end()&&had->second.save.meta.hash==m.hash&&had->second.save.meta.size==m.size&&had->second.save.meta.done==m.done&&had->second.epoch==up.epoch){

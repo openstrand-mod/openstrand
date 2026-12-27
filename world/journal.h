@@ -65,6 +65,15 @@ public:
             &&now-l.at<=UndoSeconds
 #endif
             ;}
+    // He plays on from a save of before he ended this case (used it up, broke or lost it): it is in that save, so his line gives it back no more.
+    // False when he has had it back already.
+    bool again(const std::string& me,const std::string& id){
+        for(auto& l:lines_)if(l.by==me)for(size_t n=0;n<l.cases.size();++n)if(l.cases[n]==id){
+#ifndef MUTANT_JOURNAL_AGAIN_TWICE
+            if(l.undone)return false;
+#endif
+            l.things.erase(l.things.begin()+std::ptrdiff_t(n));l.cases.erase(l.cases.begin()+std::ptrdiff_t(n));++version_;return true;}
+        return true;}
     Line* find(uint64_t id){for(auto& l:lines_)if(l.id==id)return &l;return nullptr;}
     void changed(Line& l){l.undone=true;++version_;}
     uint64_t version() const {return counter_+version_;}

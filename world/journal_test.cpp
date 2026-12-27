@@ -134,6 +134,20 @@ static void chosen(){
     s.say("ann","undo",line(s.read("ann"),"gone",55).get("id").integer());const auto two=s.read("ann").get("waiting");CHECK(two.items().size()==1);if(two.items().empty())return;
     CHECK(s.fetch("ann",two.items()[0].get("batch").string(),{2}).get("restored").integer()==1);const auto rest=s.read("ann").get("waiting");CHECK(waits(s.read("ann"))==1&&rest.items()[0].get("items").items()[0].get("n").integer()==1);
 }
+// He used something up and then plays on from a save of before: it is in that save. He has it once, whichever came first, the save or the taking back.
+static void reloaded(){
+    Server s;const auto first=s.make("ann",71),second=s.make("ann",71),third=s.make("ann",72);
+    const auto book=s.ask("ann",json::parse("{\"op\":\"hello\",\"held\":[]}")).get("book").string();CHECK(!book.empty());
+    for(auto& id:{first,second,third})s.move("ann",id,"gone");
+    auto load=[&](const std::string& id,int hash){auto d=json::parse("{\"op\":\"hello\",\"held\":[{\"life\":[1,2],\"ended\":true}]}");auto e=d.get("held").items()[0];e.set("hash",hash);e.set("was",id);e.set("book",book);auto h=Value::array();h.push(e);d.set("held",h);
+        const auto a=s.ask("ann",d).get("answers");return a.items()[0].get("do").string();};
+    CHECK(line(s.read("ann"),"gone",71).get("undo").integer()==2);const auto version=s.read("ann").get("version").string();
+    CHECK(load(first,71)=="adopt");CHECK(line(s.read("ann"),"gone",71).get("undo").integer()==1);CHECK(!version.empty()&&s.read("ann",version).get("version").string()!=version);
+    CHECK(load(first,71)=="adopt"&&line(s.read("ann"),"gone",71).get("undo").integer()==1);    // the same save once more
+    CHECK(load(second,71)=="adopt"&&!line(s.read("ann"),"gone",71).has("undo"));
+    s.say("ann","undo",line(s.read("ann"),"gone",71).get("id").integer(),409);
+    s.say("ann","undo",line(s.read("ann"),"gone",72).get("id").integer());CHECK(waits(s.read("ann"))==1);CHECK(load(third,72)=="remove"&&waits(s.read("ann"))==1);   // it waits for him already
+}
 // After a catch-up: what was done with his gear, and a fetched thing put back still ends when the catch-up is undone.
 static void gear(){
     Server s;s.read("ann");const auto hello=[&](const char* text){auto d=json::parse(text);return s.ask("ann",d);};
@@ -159,6 +173,6 @@ static void caps(){
         bool threw=false;try{c.load(json::parse(bad));}catch(const std::exception&){threw=true;}CHECK(threw);}
 }
 int main(){
-    try{whose();elsewhere();one();seen();undo();chosen();gear();caps();}catch(const std::exception& e){std::fprintf(stderr,TEST_LABEL " oracle: %s\n",e.what());return 1;}
+    try{whose();elsewhere();one();seen();undo();reloaded();chosen();gear();caps();}catch(const std::exception& e){std::fprintf(stderr,TEST_LABEL " oracle: %s\n",e.what());return 1;}
     if(failures)return 1;
     std::printf("journal tests: ok\n");return 0;}

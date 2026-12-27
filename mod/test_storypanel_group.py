@@ -140,7 +140,7 @@ def cards_property(library,world):
             g.lib.mod_test_set_ui_flags(TERMINAL)
             oracle(run([g],4,lambda:hand(g)!=[]),('the terminal menu did not show the hand-in card',panel(g),g.log()[-500:]))
             h=hand(g)
-            oracle(h[0].startswith('HAND-IN: Main order') and 'On your back: 2 (cases 1, 2)' in h[1] and 'Friends delivered: 1 (case 5 by Cy)' in h[2],('the card',h))
+            oracle(h[0].startswith('HAND-IN: Main order') and 'On your back: 3 (cases 1, 2, 5)' in h[1] and 'Friends delivered: 1 (case 5 by Cy)' in h[2],('the card',h))
             oracle('Missing: 2</color> (case 3 Bob, case 4 ground)' in h[3] and len(h)==6,('the card',h))
             oracle('asks Bob and Cy (60 s).' in h[4] and 'Then confirm again.' in h[5] and 'actc_Decide' in h[4],('what confirm does',h))
             oracle(panel(g)['facts']['terminal'],('the fact',panel(g)['facts']))

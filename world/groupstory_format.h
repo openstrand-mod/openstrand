@@ -2,6 +2,8 @@
 // The group's story save (docs/design/group-story-save.md): what a save is described with, and which of two is further on.
 // Shared by the server, the launcher and the mod. The save itself stays opaque bytes, as in storysave_format.h.
 #include "storysave_format.h"
+#include <cmath>
+#include <chrono>
 #include <vector>
 namespace world::groupstory {
 constexpr size_t MaxOrders=96,StoreBytes=16,NameBytes=64;   // the game has 48 main orders
@@ -34,14 +36,27 @@ inline Orders orders(const json::Value& v){
 #endif
         out.push_back(x.integer());}
     return out;}
-struct Meta { int64_t generation=0,size=0,created=0,age=0;std::string hash,title,by,name,store;Orders done; };   // by: the uploader's account; store: steam, epic or xbox
+struct Meta { int64_t generation=0,size=0,created=0,age=0;std::string hash,title,by,name,store;Orders done;json::Value cases=json::Value::array(); };   // by: the uploader's account; store: steam, epic or xbox
 inline std::string cut(const std::string& s,size_t most){auto t=storysave::title(s);while(t.size()>most){t.pop_back();while(!t.empty()&&(static_cast<unsigned char>(t.back())&192)==128)t.pop_back();if(!t.empty()&&static_cast<unsigned char>(t.back())>=192)t.pop_back();}return t;}
-inline json::Value document(const Meta& m,int64_t now){auto v=json::Value::object();v.set("generation",m.generation);v.set("size",m.size);v.set("sha256",m.hash);v.set("title",m.title);
-    v.set("created",m.created);v.set("age",std::max<int64_t>(0,now-m.created));v.set("by",m.by);v.set("name",m.name);v.set("store",m.store);v.set("orders",document(m.done));return v;}
+// The ledger's cases a save holds (mod/caseledger.h Saved): whoever goes on from the group's save has them in his world, and his game has to know what
+// they were, or a thing that somebody has long taken lies there a second time. Only what is known of them is passed on. Throws when it is no such list.
+constexpr size_t CasesMost=400;
+inline json::Value cases(const json::Value& v){
+    auto out=json::Value::array();if(v.isNull())return out;
+    const auto bad=[]{throw std::runtime_error("invalid list of cases");};if(!v.isArray()||v.items().size()>CasesMost)bad();
+    for(auto& x:v.items()){
+        const auto text=[&](const char* k,size_t most){const auto& s=x.get(k);if(!s.isString()||s.string().empty()||s.string().size()>most||s.string()!=storysave::title(s.string()))bad();return s.string();};
+        if(!x.isObject()||!x.get("hash").isInt()||x.get("hash").integer()<1||x.get("hash").integer()>0xffffffffll||!x.get("area").isInt())bad();
+        auto o=json::Value::object();o.set("book",text("book",24));o.set("id",text("id",24));o.set("slot",text("slot",20));o.set("hash",x.get("hash").integer());o.set("area",x.get("area").integer());
+        for(const char* k:{"x","y","z"}){const auto n=x.get(k).real();if(!(std::fabs(n)<=1e7))bad();o.set(k,n);}
+        out.push(o);}
+    return out;}
+inline json::Value document(const Meta& m,int64_t now,bool whole=true){auto v=json::Value::object();v.set("generation",m.generation);v.set("size",m.size);v.set("sha256",m.hash);v.set("title",m.title);
+    v.set("created",m.created);v.set("age",std::max<int64_t>(0,now-m.created));v.set("by",m.by);v.set("name",m.name);v.set("store",m.store);v.set("orders",document(m.done));if(whole&&!m.cases.items().empty())v.set("cases",m.cases);return v;}   // whole: with the cases, which only whoever may take it needs
 inline Meta metadata(const json::Value& v){
     Meta m;if(!v.isObject()||!v.get("generation").isInt()||!v.get("size").isInt())throw std::runtime_error("invalid group story save");
     m.generation=v.get("generation").integer();m.size=v.get("size").integer();m.hash=v.get("sha256").string();m.title=v.get("title").string();m.created=v.get("created").integer();m.age=v.get("age").integer();
-    m.by=v.get("by").string();m.name=v.get("name").string();m.store=v.get("store").string();m.done=orders(v.get("orders"));
+    m.by=v.get("by").string();m.name=v.get("name").string();m.store=v.get("store").string();m.done=orders(v.get("orders"));m.cases=cases(v.get("cases"));
     if(m.generation<=0||m.size<=0||m.size>int64_t(storysave::MaxBytes)||!storysave::hashText(m.hash)||m.title!=storysave::title(m.title)||m.name!=cut(m.name,NameBytes)||m.store.size()>StoreBytes||m.age<0)throw std::runtime_error("invalid group story save");
     return m;}
 
@@ -73,9 +88,15 @@ inline void note(Book& b,const std::string& hash,const Orders& done){
 constexpr size_t GearSaves=32,GearPerStory=4,GearItems=1000,GearBytes=6u<<20;
 inline constexpr const char* GearFile="story-group-gear.json";       // the mod's: the newest saves with their things
 inline constexpr const char* GearNowFile="story-group-gear-now.json"; // the mod's: what went into the save the game is just writing, for a game that ends before it could look at the file
+inline constexpr const char* CasesFile="story-group-cases.json";     // the same list for the ledger's cases each of the newest saves holds (mod/caseledger.h Saved): written by the mod, and by the launcher for a save it put in place
+inline constexpr const char* CasesNowFile="story-group-cases-now.json";
 inline constexpr const char* OwnFile="story-group-own.json";         // the launcher's: what this start has to settle
 inline constexpr const char* OwnDoneFile="story-group-own-done.json"; // the mod's: what the server has settled
-struct Gear {std::string hash;json::Value items=json::Value::array();bool apart=true;std::string of;};
+// Whether what was noted at `began` is what went into the save written at `wrote` (for a game that ended before it could look at its save again).
+constexpr int64_t NowSeconds=60;
+template<class Time> bool noteOf(Time began,Time wrote){return wrote+std::chrono::seconds(1)>=began&&wrote<=began+std::chrono::seconds(NowSeconds);}
+struct Gear {std::string hash;json::Value items=json::Value::array();bool apart=true;std::string of;json::Value cases=json::Value::array();};   // cases: kept in a list of their own (CasesFile), noted at the same moment
+inline Gear casesOf(const Gear& g){return {g.hash,g.cases,g.apart,g.of};}
 using Gears=std::vector<Gear>;            // newest last
 inline json::Value things(const json::Value& v){
     if(!v.isArray()||v.items().size()>GearItems)throw std::runtime_error("not a list of things");

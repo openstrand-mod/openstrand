@@ -35,6 +35,7 @@ struct Runtime::CaseState {
     std::string caseMissionsNoted;   // the log line for the last set of orders given to the core
     // Generated lost cargo (share_world_cargo; runtime.h worldCargoMark).
     std::set<std::string> worldCargoSet,worldCargoSnapshot;bool worldCargoSnapshotPending=false;std::filesystem::path worldCargoCache;std::string worldCargoScope;bool worldCargoOn=true;uint64_t worldCargoDenied=0;
+    std::filesystem::path endedFile;uint64_t endedKept=0,endedAt=0;   // the cases he ended himself (caseledger.h Core::ended), and which version of them is in the file
     std::function<bool(uint32_t,uint64_t,const mod::worldcargo::Guid&)> caseTag;
     mod::mulecargo::Tracker muleCargoTracker;
     // Where a MULE that kept a stolen case too long takes it (caseledger.h Tick::mules, Tick::posts; game axes): the MULEs this game

@@ -197,10 +197,33 @@ Both runtime writes check the manager vtable, the record's full handle and its n
 
 Mapping a record to its case:
 - **In a run:** the record's 64-bit slot handle (`+18`, unique among records in use, given by the game's allocator).
-- **Across a save and a load:** a tag in the record if research finds a field that is saved and that the game does not
-  use for cases it made itself (H1: `+84`/`+f8` read `0x1fffff` on created cases). Without one, the mod matches by item,
-  holder and place (the same `ground` case within 0.5 m; the same item on the porter's back), and `hello` settles what
-  it cannot match.
+- **Across a save and a load:** the game keeps a record's handle, so what each save holds is noted beside it (below). A case
+  in a save nothing was noted of is matched by item, holder and place (the same `ground` case within 0.5 m; the same item on
+  the porter's back), and `hello` settles the rest.
+
+## What a save holds
+
+A save stays as it was while the group plays on. A case that somebody took, used up or delivered in the meantime is in it
+still, on the player's back or on the ground, and playing on from it would double the case (live 2026-12-28: a crate a friend
+had taken and one that was used up lay there again after a restart).
+
+- **Noted with the save.** Each time the game begins to write a save, the mod notes which records are cases of the ledger:
+  handle, item, place, the case's id and the ledger's name (`book`, from the server's id). It is kept under the save's
+  SHA-256 in `story-group-cases.json`, as the player's own things are ([group story save](group-story-save.md)). A game that
+  ended before the mod could look at the finished file goes by the note made as the save began, when the times of the two
+  files fit.
+- **Asked at `hello`.** Something carried that the save's note names is sent with `was` and `book`; what lies on the ground is
+  sent in `lying`. The server answers `keep` when the case is still his (or still lies there), and `remove` when it is with
+  somebody else, was set down elsewhere, or is over. A number that was given and is forgotten counts as over. An entry of
+  another ledger, or whose item is another one, is not a case: it stays.
+- **What he ended himself comes back**, as after any load of an older save: he used a grenade and reloads, so he has it. The mod
+  keeps the numbers of the cases its player used up, handed in or lost (`cases-ended.json`, the newest 1,000) and says so
+  (`ended`). The journal then no longer offers to give that thing back; when it was given back already, the copy in the old
+  save goes.
+- **The group's save** brings its note along: the launcher sends it with the upload (at most 400 cases, the newest) and writes
+  it for the save it puts in another player's place, whose bytes are signed for that player and so have another SHA-256.
+- **Fetched things.** A case the server gives a player (fetched, made again) is never taken for a thing of the same kind he had
+  already.
 
 ## Absence, death, voidout and reload
 
@@ -212,7 +235,7 @@ Mapping a record to its case:
   that each one becomes `ground` at their last known place (the relay's record of their game, `World::noteTravel`), owned by
   them and marked `dropped`, and anyone may take it. When they come back, `hello` keeps (and gives back) every one nobody
   took, and removes the others from their game. `hello` items need no id: the server matches an item to a case of the
-  same item that they carry.
+  same item that they carry, unless the save's own note names it ("What a save holds").
 - **Stored cases during absence.** Vehicle, cart and shelf cases stay with their holder and carrier. They do not
   become ground cases at their last place. Hello keeps their storage place after a load.
 - **Death and voidout.** The game drops or loses the porter's cases. The mod reports each case it saw leave their back as

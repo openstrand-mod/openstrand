@@ -133,6 +133,61 @@ static Value joinHello(const std::vector<Item>& items,const std::string& origin=
         if(i.gear)e.set("gear",true);
         held.push(e);}
     d.set("held",held);if(!origin.empty())d.set("origin",origin);if(!gen.empty())d.set("generation",gen);if(!prefer.empty())d.set("prefer",prefer);if(!answer.empty())d.set("answer",answer);return d;}
+// The copies that lie in a save, each named as the case it was: still true, taken by somebody, over, forgotten, and none of this ledger's.
+static void lyingCopies(){
+    Lab l;l.s.book="b1";
+    auto named=[&](const std::string& id,const char* book="b1",int hash=100,double x=5){auto e=Value::object();e.set("id",id);e.set("book",book);e.set("hash",hash);e.set("x",x);e.set("y",0);e.set("z",0);e.set("area",1);return e;};
+    auto ask=[&](const char* who,const std::vector<Value>& list,const std::vector<Item>& held={}){auto d=joinHello(held,"","");auto a=Value::array();for(auto& e:list)a.push(e);d.set("lying",a);return l.say(who,d);};
+    auto made=[&](int ref,const char* where="ground"){return l.make("ann",ref,where);};
+    const auto lies=made(1),taken=made(2),used=made(3),his=made(4),back=made(5);const int hash=int(l.s.find(lies)->hash);
+    CHECK(l.move("bob",taken,"take").status==200&&l.move("ann",used,"gone").status==200&&l.move("ann",his,"take").status==200&&l.move("ann",back,"take").status==200);
+    const auto a=ask("ann",{named(lies,"b1",hash),named(taken,"b1",hash),named(used,"b1",hash),named(his,"b1",hash,7),named("c9","b1",hash),named(taken,"other",hash),named(taken,"b1",hash+1),named("u5.1","b1",hash)},{Item(hash)});
+    CHECK(a.status==200&&a.body.get("book").string()=="b1");const auto& r=a.body.get("lying");CHECK(r.items().size()==8);if(r.items().size()!=8)return;
+    auto what=[&](size_t i){return r.items()[i].get("do").string();};
+    CHECK(what(0)=="keep"&&r.items()[0].get("case").get("id").string()==lies&&what(1)=="remove"&&what(2)=="remove");
+    CHECK(what(3)=="keep"&&l.s.find(his)->where=="ground"&&l.s.find(his)->at.x==7&&l.s.find(his)->holder.empty());      // picked up since that save: it lies there again
+    CHECK(a.body.get("answers").items().size()==1&&a.body.get("answers").items()[0].get("case").get("id").string()==back);   // ... and the one on his back is the other one
+    CHECK(what(4)=="keep"&&what(5)=="keep"&&what(6)=="keep"&&what(7)=="keep"&&!r.items()[5].has("case"));              // never given; of another world; another thing; an order's
+    for(int i=0;i<100;++i){l.now+=1000;l.feed();}CHECK(!l.s.find(used));CHECK(ask("ann",{named(used,"b1",hash)}).body.get("lying").items()[0].get("do").string()=="remove");
+    l.s.book.clear();CHECK(!ask("ann",{named(taken,"b1",hash)}).body.has("book"));CHECK(ask("ann",{named(taken,"",hash)}).body.get("lying").items()[0].get("do").string()=="keep");
+    auto bad=named(lies);bad.erase("area");CHECK(ask("ann",{bad}).status==400&&ask("ann",std::vector<Value>(201,named(lies))).status==400);
+}
+// What he carries in a save older than what has happened since: each item named as the case it was when that save was written.
+static void carriedInSave(){
+    Lab l;l.s.book="b1";std::vector<std::string> asked;std::set<std::string> had;l.s.returned=[&](const std::string& me,const std::string& id){CHECK(me=="ann");asked.push_back(id);return !had.count(id);};
+    const int hash=int(l.s.find(l.make("ann",90,"ground"))->hash);   // one that lies there all the time, of the same kind
+    auto item=[&](const std::string& was,bool ended=false,const char* book="b1",int h=0){auto e=Value::object();e.set("hash",h?h:hash);auto life=Value::array();life.push(1);life.push(2);e.set("life",life);e.set("was",was);e.set("book",book);if(ended)e.set("ended",true);return e;};
+    auto ask=[&](const std::vector<Value>& items){auto d=joinHello({},"","");auto h=Value::array();for(auto& e:items)h.push(e);
+        d.set("held",h);const auto a=l.say("ann",d);std::string out;CHECK(a.status==200);
+        for(auto& e:a.body.get("answers").items())out+=(out.empty()?"":" ")+e.get("do").string()+(e.has("case")?":"+e.get("case").get("id").string():"");
+        return out;};
+    auto carried=[&](int ref){return l.make("ann",ref,"porter");};
+    const auto his=carried(1),given=carried(2),used=carried(3),usedByBob=carried(4),down=carried(5),other=carried(6);
+    auto putDown=[&](const std::string& id){auto p=l.step(id,"put");p.set("where","ground");p.set("x",0);p.set("y",0);p.set("z",0);p.set("area",1);return l.say("ann",p);};
+    auto toBob=[&](const std::string& id){CHECK(putDown(id).status==200&&l.move("bob",id,"take").status==200);};
+    toBob(given);toBob(usedByBob);CHECK(l.move("bob",usedByBob,"gone").status==200&&l.move("ann",used,"gone").status==200&&putDown(down).status==200);
+    // His still; another's; what he used up himself is his again as after any load; what the other used up is not; what he set down lies there.
+    CHECK(ask({item(his),item(given),item(used,true),item(usedByBob),item(down)})=="keep:"+his+" remove:"+given+" adopt remove:"+usedByBob+" remove:"+down);
+    CHECK(asked==std::vector<std::string>{used});CHECK(l.s.find(down)->where=="ground");
+    // Named first: the item that says which one it is gets that one, whatever stands before it.
+    CHECK(ask({item("",false,""),item(other),item(his)})=="adopt keep:"+other+" keep:"+his);
+    // One case is one thing, however often the save has it.
+    CHECK(ask({item(his),item(his)})=="keep:"+his+" remove:"+his);
+    // Given back to him since: what his old save has goes, or he would have it twice.
+    had.insert(used);CHECK(ask({item(used,true)})=="remove");had.clear();
+    // He says it ended, and it did not: what the ledger has counts.
+    CHECK(ask({item(given,true)})=="remove:"+given);
+    // Of another world, of no world, another thing, never given, an order's: matched by its kind as ever, or his own.
+    CHECK(ask({item(given,false,"b2",hash+1)})=="adopt"&&ask({item(given,false,"")})=="keep:"+his&&ask({item(given,false,"b1",hash+1)})=="adopt"&&ask({item("c9zz",false,"b1",hash+1)})=="adopt"&&ask({item("u5.1",false,"b1",hash+1)})=="adopt");
+    // Forgotten by the ledger, some minutes after its end.
+    for(int i=0;i<100;++i){l.now+=1000;l.places["ann"].seen=l.places["bob"].seen=l.now;l.feed();}
+    CHECK(!l.s.find(usedByBob)&&!l.s.find(used));asked.clear();
+    CHECK(ask({item(usedByBob),item(used,true)})=="remove adopt"&&asked==std::vector<std::string>{used});
+    // A case with him that he used up and one that lies in the save he plays on from: the same rule.
+    auto lying=[&](const std::string& id,bool ended){auto d=joinHello({},"","");auto e=item(id,ended);e.set("id",id);e.set("x",5);e.set("y",0);e.set("z",0);e.set("area",1);auto a=Value::array();a.push(e);d.set("lying",a);return l.say("ann",d).body.get("lying").items()[0].get("do").string();};
+    CHECK(lying(used,true)=="keep"&&lying(used,false)=="remove");had.insert(used);CHECK(lying(used,true)=="remove");
+    auto bad=item(his);bad.set("was",5);auto d=joinHello({},"","");auto h=Value::array();h.push(bad);d.set("held",h);CHECK(l.say("ann",d).status==400);
+}
 static std::vector<Item> hostCopy(){return {Item(100),Item(101),Item(102)};}
 static void firstHello(){
     Lab l;
@@ -1026,4 +1081,4 @@ static void jobCrates(){
         auto none=makeBody(22);none.set("crate",1);CHECK(l.say("ann",none).status==400);none=body(23,7);none.set("start",-1);CHECK(l.say("ann",none).status==400);}
     {Lab l;for(int64_t run:{int64_t(0),int64_t(-1),int64_t(0x100000000ll)})CHECK(l.say("ann",body(1,run)).status==400);auto d=makeBody(1);d.set("job","7");CHECK(l.say("ann",d).status==400);}
 }
-int main(){ownThings();jobCrates();firstHello();joinerRule();joinerAside();joinerAsk();muleFix();mapCargo();muleRounds();muleGround();muleCustody();muleNoLongRange();mulePost();floodBounds();storagePlaces();giveByRelay();moves();units();unitsFar();refusals();leases();release();absence();feedAndSave();placedAgain();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}
+int main(){ownThings();lyingCopies();carriedInSave();jobCrates();firstHello();joinerRule();joinerAside();joinerAsk();muleFix();mapCargo();muleRounds();muleGround();muleCustody();muleNoLongRange();mulePost();floodBounds();storagePlaces();giveByRelay();moves();units();unitsFar();refusals();leases();release();absence();feedAndSave();placedAgain();amounts();groundLife();caps();generated();http();if(failures){std::fprintf(stderr,"%u cases oracle failures\n",failures);return 1;}std::puts("cases tests passed");return 0;}

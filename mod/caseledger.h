@@ -56,12 +56,22 @@ struct JoinerQuestion { bool asked=false; unsigned have=0, order=0, merge=0; int
 // before), undone or full (not possible there); the cases it made again for him, with the place on his body each had.
 // `places`: where on his body the cases he has already belong; kept: what stays with him, stored: what stays in his lockers.
 struct OwnReply { std::string state; unsigned kept=0, stored=0, waiting=0; std::vector<std::pair<Case,uint8_t>> given; std::map<std::string,uint8_t> places; std::vector<std::string> ended; };   // ended: what an undone take had made
-struct HelloReply { OwnReply own; bool ok=false, first=false; std::vector<HelloAnswer> answers; std::string batch, decided; unsigned aside=0; JoinerQuestion question; };
+// A case of the ledger that a save holds, with the player or lying in his world: which record it is (the handle survives a save and a load), where it
+// was, and the case, in the ledger with the name `book` (docs/design/case-ledger.md, "What a save holds").
+struct Saved { std::string book, id; uint64_t slot=0; uint32_t hash=0; std::array<double,3> at{}; int64_t area=0; };
+constexpr size_t SavedMax=1000;                         // the most one save's list has (world/groupstory_format.h GearItems)
+constexpr size_t EndedMax=1000;                         // cases he ended himself that are remembered: the oldest go beyond this
+constexpr double LyingNear=30;                          // a thing on the ground may have rolled since it was seen last; the same record farther off is another thing
+struct LyingAnswer { int index=-1; bool remove=false, hasCase=false; Case c; };
+json::Value savedDocument(const std::vector<Saved>&);   // the list as it is kept beside the save, and back: what cannot be read is left out
+std::vector<Saved> savedFrom(const json::Value& list);
+std::string endedDocument(const std::vector<std::string>&);std::vector<std::string> endedFrom(const std::string& text);
+struct HelloReply { std::string book; std::vector<LyingAnswer> lying; OwnReply own; bool ok=false, first=false; std::vector<HelloAnswer> answers; std::string batch, decided; unsigned aside=0; JoinerQuestion question; };
 HelloReply parseHello(int status,const std::string& body);
 
 // ---- the requests ---------------------------------------------------------------------------------------------------
 enum class Op { Hello, Make, Reserve, Release, Take, Put, Give, Deliver, Lose, Gone, Life, Fix, Confirm, Restore, Aside };   // Confirm: the game deleted the items of a put-aside batch (id); Restore: give the stashed items back (id: one batch, items: some of it); Aside: what he fetched waits again (ids)
-struct Held { uint32_t hash=0; float life[2]{}, amount=0; std::string tag, where="porter", carrier; bool gear=false; };   // amount: the record's amount (0: the item's default); gear: worn or carried equipment (a weapon, a PCC, a ladder, an anchor)
+struct Held { uint32_t hash=0; float life[2]{}, amount=0; std::string tag, where="porter", carrier; bool gear=false; std::string was, book; bool ended=false; };   // amount: the record's amount (0: the item's default); gear: worn or carried equipment (a weapon, a PCC, a ladder, an anchor); was: the case it was, in the ledger `book`, when this save was written, ended: he ended that one himself since
 constexpr size_t HelloMax=200;   // the most items one hello may name (the server's PerPlayer, world/cases.h)
 constexpr size_t OwnMax=1000;    // ... and one that names the player's own things as well (its OwnMax)
 // A thing of the player's own, carried or stored: what the gear record of a save holds (docs/design/group-story-save.md). where and carrier as in
@@ -89,6 +99,8 @@ struct Request {
     std::string prefer, answer;                         // hello: the player's standing joiner_cargo answer; the player's answer to the question (host, order, merge, timeout)
     uint32_t job=0;                                     // make: a job's own crate, of this run; hello: the run he is in (0: none)
     uint32_t crate=0; int64_t start=0;                  // make: which of the job's crates it is; make, hello: when this player began that run (0: somebody else did)
+    struct Lies { Saved is; bool ended=false; };
+    std::vector<Lies> lying;                            // hello: the copies that lie in this save; ended: he ended that case himself
     std::shared_ptr<const OwnThings> own;               // hello: the player's own things (null: nothing to settle)
     std::vector<int64_t> items; std::vector<std::string> ids;   // restore, aside
     std::string origin, generation;                     // hello: "host-save" and the id of the host save this game was started from (the launcher says it), else empty
@@ -266,10 +278,18 @@ public:
     struct Told { uint64_t id=0; int status=0; std::string code; uint64_t moved=0; };   // status 0: no answer
     void ask(Asked a){asked_.push_back(std::move(a));}
     std::vector<Told> takeTold(){return std::exchange(answered_,{});}
-    // What he has with him, in his vehicle and in his private lockers, order cargo too. Ground: a case of an order under way here that lies in this
-    // world and that the ledger does not know (nobody has carried it): only this game can say where it is; `id` is the one it will get.
+    // What he has with him, in his vehicle and in his private lockers, order cargo too. Ground: a case of one of `orders` (those under way in
+    // this game) that lies in this world and that the ledger does not know: an order with a single case, or a case nobody has carried. Only this game
+    // can say where it is; `id` is the one the ledger has or would have for it.
     struct Mine { enum Is : uint8_t { With, Vehicle, Locker, Ground } is=With; uint32_t hash=0; float amount=0; std::string id, carrier; uint64_t mission=0; std::array<double,3> at{}; };
-    std::vector<Mine> mine() const;
+    std::vector<Mine> mine(const std::set<uint64_t>& orders={}) const;
+    // The cases this world holds now, to be kept beside a save as the game writes it, and the ones the save held that is loaded next.
+    std::vector<Saved> holds() const;
+    void saved(std::vector<Saved> list){saved_=std::move(list);}
+    // The cases he ended himself (used up, handed in, lost), as `book:id`: a save of before has them again, and they are his in it as after any load.
+    void ended(std::vector<std::string> before){ended_=std::move(before);}
+    const std::vector<std::string>& ended() const {return ended_;}
+    uint64_t endedVersion() const {return endedVersion_;}
     // The question of a joiner's first hello (joiner_cargo `ask`): open from the server's question to the answer or the end of its time. The
     // copy's items are reported to the ledger by nothing while it is open. `deadline` is in the tick's clock (ms).
     struct Question { bool active=false; unsigned have=0, order=0, merge=0; uint64_t deadline=0, id=0; };
@@ -307,6 +327,7 @@ private:
         bool lifeSynced=false;                           // this copy's condition was the ledger's once (or it was carried): a lower value is wear, not a stale default
         uint64_t menuDownAt=0;                           // when the cargo menu took it off the porter (or his storage) onto its Ground carrier: set down, though the menu is open (0: not)
         bool menuPut=false;                              // said set down at the porter's place while the menu had it: the true place follows once it lies
+        uint64_t since=0;                                // when this game first saw the record
         double stagedPath=0; uint64_t stillSince=0, heldAt=0, downAt=0, deadAt=0, retryAt=0, makeRef=0;
         uint32_t vetoIndex=0;
         bool homed=false;                                // its case was taken home to a post: this record on the MULE goes in the post (or goes) once the server says so
@@ -321,6 +342,7 @@ private:
         Case c; uint64_t slot=0, leaseSeen=0, opTag=0, reserveTag=0, createdAt=0, movedAt=0, retryAt=0, lifeAt=0, reservedAt=0, vanishedAt=0, arriveAt=0;
         bool seen=false;                                 // this world has had a record of it since the last load
         bool again=false;                                // the server has just made it again for him: no wait to see whether this save has it
+        uint64_t givenAt=0;                              // when the server gave it to him (fetched, made again): nothing he had before is it
         uint8_t body=0;                                  // the place on his body it goes to when its record is made (0: given to him as cargo, or left where it is made)
         unsigned takeRefused=0;                          // takes of this case the server refused in a row (spaced out the more there are; see reply)
         uint64_t muleSince=0;                            // when this game first read it `mule` (0 when it is not)
@@ -329,12 +351,16 @@ private:
         bool reserved=false;
     };
     struct Expect { std::string id; uint32_t hash=0; bool carried=false; std::array<double,3> at{}; uint64_t issued=0; float amount=0; bool post=false; };
-    struct Pending { Op op=Op::Take; std::string id; uint64_t slot=0; std::vector<uint64_t> held; std::set<uint64_t> copy; std::string answer; Asked asked={}; };   // copy: the hello's untagged items (the host's cargo copy); answer: the joiner answer this hello carries
+    struct Pending { Op op=Op::Take; std::string id; uint64_t slot=0; std::vector<uint64_t> held, lying; std::set<uint64_t> copy; std::string answer; Asked asked={}; };   // copy: the hello's untagged items (the host's cargo copy); answer: the joiner answer this hello carries
     struct Round {uint32_t next=0;uint64_t opens=0;uint32_t item=0;float amount=0;};
     std::map<std::string,Round> muleRounds_;std::map<std::string,uint64_t> fixDone_;std::set<std::string> fixSkipped_,fixAgain_;   // fix replacement: round -> the record replaced; MULEs and rounds already noted
     bool muleFeedKnown_=false;
     Question question_;std::set<uint64_t> askSlots_;std::string answerWanted_,answerSent_;bool answerInFlight_=false;uint64_t answerAt_=0,askCount_=0;
     std::string confirmBatch_;std::vector<Asked> asked_;std::vector<Told> answered_;bool confirmSent_=false,restoreWanted_=false;uint64_t confirmAt_=0;   // joiner cargo: the put-aside batch whose deletion the server is told of (resent until it answers)
+    std::vector<Saved> saved_;std::string book_;std::vector<std::string> ended_;uint64_t endedVersion_=0;
+    const Saved* savedAs(const cargo::Record&) const;   // the case this record was when the save was written (nullptr: none, or not known)
+    bool endedHere(const Saved&) const;
+    void end(const std::string& id);
     std::string worldId(const cargo::Record&) const;
     Config cfg_;
     std::set<std::string> blocked_,worldSnapshot_,caseSnapshot_;bool worldOn_=true,worldSnapshotPending_=false,caseSnapshotPending_=false;

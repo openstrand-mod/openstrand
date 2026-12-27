@@ -52,7 +52,7 @@ No action happens at once if it moves cargo or changes the story. The right side
 | What | How | Until |
 |---|---|---|
 | Things fetched by mistake | They wait again (`aside`) | they are no longer the player's |
-| A case of the player's that was recycled, used up, broken or lost | It waits for the player with the condition it had | seven days; once; rule `cargo_undo` |
+| A case the player recycled, used up, broke or lost, his own or another's | It waits for him with the condition it had | seven days; once; rule `cargo_undo`; no longer when he has it again from an older save |
 | Going along with the group | The own save at the next start, as the launcher does it | a save has been kept in the history |
 | A delivery | Not possible: the order is finished in somebody's game | |
 

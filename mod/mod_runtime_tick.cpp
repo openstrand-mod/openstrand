@@ -551,6 +551,7 @@ namespace mod_runtime {
         relayStop();
         playerColours.reset();
         if(quickWheel){quickWheel->close();if(quickNative.setActive)quickNative.setActive(false);}
+        try{endedSave();}catch(...){}
         try{groupMenuStop();}catch(...){}   // the keys and the mouse back; its thread ends within a read's time-outs
         if(debugPanel){debugPanel->close();if(panelKeysTaken&&panelKeys.give)panelKeys.give();panelKeysTaken=false;}menuOpenNow=false;menuListening=false;
         if(chatBox)chatBox->close();chatTyping=false;chatLink.reset();   // its thread ends within a read's time-outs

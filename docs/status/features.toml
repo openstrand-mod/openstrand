@@ -1814,6 +1814,19 @@ test = "Setup: both games with `group_roster` on in a hand-written `mod.json` (n
 needs = "two-pcs"
 
 [[feature]]
+id = "group-menu"
+name = "Group menu: what happened while you were away, your cargo and who has it, fetch it, put it back or take it back"
+pillar = "both"
+area = "together"
+keys = ["group_menu", "group_menu_news", "group_menu_key"]
+rules = ["cargo_undo"]
+status = "In development"
+record = "docs/reference/features/group-menu.md"
+next = "build"
+task = "Add the pages Story and Settings and the saves in History, open the menu with a controller, and play it with three players: one away while the others take, deliver and lose their cargo."
+needs = "two-pcs"
+
+[[feature]]
 id = "story-panel"
 name = "Story orders on screen: the order strip and the group panel, hold F4"
 pillar = "story"

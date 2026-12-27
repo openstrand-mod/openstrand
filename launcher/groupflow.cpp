@@ -9,7 +9,7 @@ namespace launcher::groupflow {
 namespace {
 namespace gs=world::groupstory;namespace fs=std::filesystem;
 using json::Value;
-constexpr size_t ReplyBytes=64*1024;
+constexpr size_t ReplyBytes=512*1024;
 std::string call(const char* path){return api::callOf(path);}
 std::string slurp(const fs::path& p,size_t most){std::ifstream f(p,std::ios::binary);if(!f)return {};std::string b((std::istreambuf_iterator<char>(f)),{});return b.size()>most?std::string():b;}
 State stateOf(const std::string& body,std::string* verdict=nullptr,int64_t* offset=nullptr){
@@ -43,11 +43,11 @@ Look describe(const strand::Target& t,const Fetch& fetch,State& out,std::string&
     try{out=stateOf(h.body);return Look::Ok;}catch(const std::exception&){why="The group's story save could not be read.";return Look::Failed;}}
 storysave::Download download(const strand::Target& t,const Fetch& fetch,const Meta& m,const fs::path& temp,const std::function<bool(int64_t,int64_t)>& progress){
     return storysave::ranged(t,fetch,{call(api::GroupStory)+"-range",m.generation,m.size,m.hash,[&]{State s;std::string why;return describe(t,fetch,s,why)==Look::Ok&&s.save&&s.save->generation==m.generation&&s.save->hash==m.hash;}},temp,progress);}
-Sent put(const strand::Target& t,const Fetch& fetch,const std::string& bytes,const std::string& title,const Orders& done,int64_t epoch,saves::Store store,State& after,std::string& why){
+Sent put(const strand::Target& t,const Fetch& fetch,const std::string& bytes,const std::string& title,const Orders& done,int64_t epoch,saves::Store store,State& after,std::string& why,const json::Value& cases){
     try{if(bytes.empty()||bytes.size()>world::storysave::MaxBytes||!saves::inspect(bytes).checkpoint){why="The story save is not a checkpoint.";return Sent::Failed;}}
     catch(const std::exception&){why="The story save is not a checkpoint.";return Sent::Failed;}
     const auto hash=world::storysave::hash(bytes);Value begin=Value::object();begin.set("op","begin");begin.set("epoch",epoch);begin.set("size",int64_t(bytes.size()));begin.set("sha256",hash);
-    begin.set("title",world::storysave::title(title));begin.set("store",store==saves::Store::Epic?"epic":store==saves::Store::Xbox?"xbox":"steam");begin.set("orders",gs::document(done));
+    begin.set("title",world::storysave::title(title));begin.set("store",store==saves::Store::Epic?"epic":store==saves::Store::Xbox?"xbox":"steam");begin.set("orders",gs::document(done));if(!cases.items().empty())begin.set("cases",cases);
     for(int whole=0;whole<2;++whole){   // the server may have dropped the upload meanwhile (a restart): once from the beginning
         strand::Http h;if(!storysave::exchange(t,fetch,"POST",call(api::GroupStory)+"?player="+t.account,begin.dump(),h,why))return refusal(h);
         bool again=false;int64_t last=-1;
@@ -82,12 +82,26 @@ bool settle(const strand::Target& t,const Fetch& fetch,const std::string& op,int
 Book readBook(const fs::path& mod){
     const auto text=slurp(mod/BookFile,gs::BookBytes);if(text.empty())return {};
     try{return gs::book(json::parseFile(text,gs::BookBytes));}catch(const std::exception& e){logSwallow("the orders of the saves",e);return {};}}
-void noteTaken(const fs::path& mod,const fs::path& account,const Orders& done){
+namespace {
+gs::Gears readCases(const fs::path& mod){
+    const auto text=slurp(mod/gs::CasesFile,gs::GearBytes);if(text.empty())return {};
+    try{return gs::gears(json::parseFile(text,gs::GearBytes));}catch(const std::exception& e){logSwallow("the shared cargo of the saves",e);return {};}}
+// The newest of them, when the save holds more than the server keeps: records are numbered as they are made.
+Value casesIn(const fs::path& mod,const std::string& hash){
+    const auto all=readCases(mod);const auto* g=gs::find(all,hash);auto out=Value::array();if(!g)return out;
+    const auto& have=g->items.items();for(size_t i=have.size()>gs::CasesMost?have.size()-gs::CasesMost:0;i<have.size();++i)out.push(have[i]);
+    try{return gs::cases(out);}catch(const std::exception& e){logSwallow("the shared cargo of the save",e);return Value::array();}}
+}
+void noteTaken(const fs::path& mod,const fs::path& account,const std::string& playthrough,const Meta& m){
 #ifdef MUTANT_GROUPFLOW_NOTED
     return;
 #endif
     const auto c=saves::newest(account);if(!c)return;
-    auto b=readBook(mod);gs::note(b,world::storysave::hash(c->bytes),done);atomicWrite(mod/BookFile,gs::document(b).dump());}
+    auto b=readBook(mod);const auto hash=world::storysave::hash(c->bytes);gs::note(b,hash,m.done);atomicWrite(mod/BookFile,gs::document(b).dump());
+#ifndef MUTANT_GROUPFLOW_CASES_DROPPED
+    auto all=readCases(mod);gs::note(all,{hash,m.cases,true,playthrough});atomicWrite(mod/gs::CasesFile,gs::document(all).dump());
+#endif
+}
 Mine mine(const fs::path& account,const Book& book){
     Mine out;std::error_code ec;std::vector<std::pair<fs::file_time_type,std::string>> all;
     for(fs::directory_iterator it(account,ec),end;!ec&&it!=end;it.increment(ec)){
@@ -211,7 +225,7 @@ Round round(const strand::Target& t,const Fetch& fetch,const Session& c,const fs
 #ifndef MUTANT_GROUPFLOW_EMPTIED
     if(!r.state.save)epoch=r.state.epoch;
 #endif
-    State after;r.sent=put(t,fetch,m.save.bytes,m.save.title,m.done,epoch,c.store,after,r.message);
+    State after;r.sent=put(t,fetch,m.save.bytes,m.save.title,m.done,epoch,c.store,after,r.message,casesIn(mod,world::storysave::hash(m.save.bytes)));
     if(*r.sent==Sent::Current||*r.sent==Sent::Split){r.state=after;r.adopt=true;r.message.clear();}
 #ifndef MUTANT_GROUPFLOW_REFUSED
     else if(*r.sent!=Sent::Failed)refused=print;

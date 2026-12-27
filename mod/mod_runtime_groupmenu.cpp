@@ -109,8 +109,8 @@ void Runtime::groupMenuAnswers(uint64_t now){
 void Runtime::groupMenuThings(uint64_t now){
     auto& g=*groupMenu;if(now<g.thingsAt)return;
     g.thingsAt=now+ThingsMs;
-    std::vector<gm::Thing> his;std::set<int64_t> under;for(auto& [m,x]:caseMissions)under.insert(int64_t(m));
-    if(caseCore)for(auto& m:caseCore->mine()){using M=mod::caseledger::Core::Mine;gm::Thing t;t.is=m.is==M::With?gm::Thing::Is::With:m.is==M::Vehicle?gm::Thing::Is::Vehicle:m.is==M::Ground?gm::Thing::Is::Ground:gm::Thing::Is::Locker;t.hash=m.hash;t.amount=double(m.amount);t.id=m.id;t.order=int64_t(m.mission);
+    std::vector<gm::Thing> his;std::set<int64_t> under(ordersInWork.begin(),ordersInWork.end());
+    if(caseCore)for(auto& m:caseCore->mine(ordersInWork)){using M=mod::caseledger::Core::Mine;gm::Thing t;t.is=m.is==M::With?gm::Thing::Is::With:m.is==M::Vehicle?gm::Thing::Is::Vehicle:m.is==M::Ground?gm::Thing::Is::Ground:gm::Thing::Is::Locker;t.hash=m.hash;t.amount=double(m.amount);t.id=m.id;t.order=int64_t(m.mission);
         if(m.is==M::Ground)gm::put(t,m.at,cache.local.position);his.push_back(std::move(t));}
     auto all=gm::thingsOf(std::move(his),g.menu->elsewhere(),under,int64_t(gameArea),cache.local.position);
     // The way goes with the thing; it ends when he has it, or nobody knows where it is any more.

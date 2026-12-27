@@ -25,13 +25,13 @@ storysave::Download download(const strand::Target&,const Fetch&,const Meta&,cons
 // Current: the group goes on from this save. Split: kept beside the group's until the owner chooses. Behind, Same, Moved, SplitOpen: refused, nothing
 // changed. Failed: not sent this time.
 enum class Sent {Current,Split,Same,Behind,Moved,SplitOpen,Refused,Failed};
-Sent put(const strand::Target&,const Fetch&,const std::string& bytes,const std::string& title,const Orders&,int64_t epoch,saves::Store,State& after,std::string& why);
+Sent put(const strand::Target&,const Fetch&,const std::string& bytes,const std::string& title,const Orders&,int64_t epoch,saves::Store,State& after,std::string& why,const json::Value& cases=json::Value::array());
 // The owner's three answers: choose (the split's save or the group's), rollback (an older one kept there), remove. Signed with the owner's key.
 bool settle(const strand::Target&,const Fetch&,const std::string& op,int64_t generation,State& after,std::string& why);
 // ---- this player ----
 Book readBook(const std::filesystem::path& mod);      // empty when there is none or it is damaged
 // A save taken from the group is signed for this account, so its bytes are new: noted here, the mod has not seen it. Only while the game is closed.
-void noteTaken(const std::filesystem::path& mod,const std::filesystem::path& account,const Orders&);
+void noteTaken(const std::filesystem::path& mod,const std::filesystem::path& account,const std::string& playthrough,const Meta&);   // what the save put in place holds: its orders, and the shared cases
 struct Mine {
     bool any=false;          // there is a save at all
     bool known=false;        // the orders of `save` are known

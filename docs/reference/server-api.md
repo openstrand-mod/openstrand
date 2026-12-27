@@ -794,6 +794,11 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
   matches the same place and carrier. A kept stored case retains its place and carrier.
   Adoption leaves the case private; it does not create a ledger entry. Hello refreshes the caller's presence.
   Optional `job` is the run of a job the caller is in (0: none), with `start` as in a read; a crate of any other run is never matched.
+  What a save holds ([design](../design/case-ledger.md#what-a-save-holds)): an item without `id` and `tag` may name the case it was when the save was
+  written, `was` with `book`, the ledger's name. `keep` when the caller still has that case, else `remove`. `lying` lists what lies on the ground in the
+  save, at most 200 of `{"id","book","hash","x","y","z","area"}`; the answer's `lying` has `{"i","do":"keep|remove","case"}`. `ended` in either means
+  that the caller ended the case himself: what his save has of it is his, unless the journal has given it back. Entries of another `book` are left
+  alone. Every answer names the ledger in `book`.
   Own things ([design](../design/group-story-save.md#keeping-your-own-things)): the request may add `own`, `{"undo":[BATCH,...],"take":{"batch","choice","fresh","apart","items":
   [{"hash","life","amount","where","carrier","slot","id"},...]}}`: what the player had in the save that another player's save replaced (up to 1000 items, and then `held` too).
   `choice` is `own`, `both` or `save`; `fresh` says that the save is still as it was taken; `id` names the case of this ledger the thing was (nothing is made for it: the ledger has it); `apart` false says that the group's cases are among the items. Each batch
@@ -1154,9 +1159,10 @@ in `<world-file>.group-story`, apart from the host's story save. Each is describ
 | `POST /coop/group-story?player=ACCOUNT` | A signed player the rule `group_story` allows | The same state with `offset` and `verdict` |
 | `POST /coop/owner/group-story` | The owner's key | The same state |
 
-A saved game is described by `generation`, `size`, `sha256`, `title`, `created`, `age`, `by` (account), `name`, `store` (`steam`, `epic` or `xbox`) and `orders`.
+A saved game is described by `generation`, `size`, `sha256`, `title`, `created`, `age`, `by` (account), `name`, `store` (`steam`, `epic` or `xbox`) and `orders`;
+`save` has `cases` too, the shared cases in it ([design](../design/case-ledger.md#what-a-save-holds)).
 
-- `{"op":"begin","epoch":E,"size":N,"sha256":H,"title":T,"store":S,"orders":[…]}` compares and opens an upload; `offset` says where to go on. Each
+- `{"op":"begin","epoch":E,"size":N,"sha256":H,"title":T,"store":S,"orders":[…],"cases":[…]}` compares and opens an upload; `offset` says where to go on. Each
   player has one upload at a time, 4 are open at once on a server, one that stands still for 10 minutes is dropped, and 30 may begin in an hour.
 - `{"op":"chunk","sha256":H,"offset":N,"bytes":HEX}`, up to 256 KiB. With the last one the save is compared again and stored.
 - On a server without keys the call is signed too: the key is the launcher's own and tells the uploads apart, `player` names the account the game signs in with,

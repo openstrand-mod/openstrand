@@ -1,4 +1,5 @@
 #include <functional>
+#include "../common/hash.h"
 #include "api.h"
 #include "voidouts.h"
 #include "clearedareas.h"
@@ -1757,6 +1758,8 @@ Reply World::casesSay(const std::string& token,const std::string& body,int64_t n
 #endif
     const auto liveWorldBefore=cases_.liveWorld();
     const auto* lying=d.isObject()?cases_.find(d.get("id").string()):nullptr;const bool again=lying&&lying->where=="ground";   // its place said again: not another set-down
+    cases_.book=std::to_string(common::fnv1a64("cases:"+serverId_));   // the same as long as the world is
+    cases_.returned=[this](const std::string& who,const std::string& id){return journal_.again(who,id);};
     auto before=cases_.version();auto a=cases_.say(me->id,d,now,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,now);},policy_.caseAbsentSeconds,policy_.muleRestockMinutes);
     if(cases_.version()!=before){dirty_=true;++changes_;}
     journalTake(now);

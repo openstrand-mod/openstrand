@@ -11,7 +11,6 @@ namespace launcher::ownthings {
 using world::groupstory::Gear;
 inline constexpr const char* OwedFile="own-things.json";   // in the playthrough's folder
 constexpr size_t EntriesMax=8;                             // takes remembered, so that each can be undone
-constexpr int64_t NowSeconds=60;                           // a save this long after the record made when it began has those things
 // The save that is about to be replaced: its fingerprint, and what of it is the player's own. gear empty: nobody noted it, so nothing can be given.
 // settled: they are with the group already. shared: this server shares cargo; without that nothing can be given.
 struct Before {std::string save;std::optional<Gear> gear;bool settled=false,shared=true;bool any() const {return !save.empty();}};

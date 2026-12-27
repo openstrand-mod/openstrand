@@ -949,6 +949,30 @@ namespace mod_runtime {
         note(("OWNTHINGS to settle: "+std::to_string(t.undo.size())+" undone, "+(t.batch.empty()?std::string("no take"):"a take with "+std::to_string(t.items.size())+" things ("+t.choice+(t.fresh?", not played on yet":", played on since")+")")+"\n").c_str());
         caseCore->own(std::move(t));
     }
+    void Runtime::casesRead(){
+        if(saveCases)return;
+        saveCases.emplace();std::ifstream f(storyFolder/world::groupstory::CasesFile,std::ios::binary);if(!f)return;
+        const std::string text((std::istreambuf_iterator<char>(f)),{});
+        try{*saveCases=world::groupstory::gears(json::parseFile(text,world::groupstory::GearBytes));}
+        catch(const std::exception& e){saveCases->clear();note((std::string("CASES the record of the saves' shared cargo was damaged and starts again: ")+e.what()+"\n").c_str());}
+    }
+    void Runtime::savedStart(){
+        if(!caseCore)return;
+        try{
+            const auto account=mod::story::account(storyFolder,mod::story::storeOf(sampler->base));const auto save=mod::story::newest(account.folder);if(!save)return;
+            const auto bytes=launcher::saves::named(account.folder,save->folder);if(!bytes)return;
+            casesRead();const char* from="noted with it";std::vector<mod::caseledger::Saved> list;
+            if(const auto* g=world::groupstory::find(*saveCases,world::storysave::hash(bytes->bytes)))list=mod::caseledger::savedFrom(g->items);
+            else{
+                // The game ended before the mod could look at the file it had just written: what was noted as that save began, by the times of the two files.
+                std::error_code a,b;const auto now=storyFolder/world::groupstory::CasesNowFile;
+                const auto began=std::filesystem::last_write_time(now,a),wrote=std::filesystem::last_write_time(account.folder/save->folder/"checkpoint.dat",b);
+                if(a||b||!world::groupstory::noteOf(began,wrote)){note(("CASES nothing was noted of the shared cargo in "+save->folder+"\n").c_str());return;}
+                std::ifstream f(now,std::ios::binary);const std::string text((std::istreambuf_iterator<char>(f)),{});
+                list=mod::caseledger::savedFrom(world::groupstory::gearNow(json::parseFile(text,world::groupstory::GearBytes)).items);from="noted as it began";}
+            note(("CASES "+save->folder+" holds "+std::to_string(list.size())+" shared cases ("+from+")\n").c_str());caseCore->saved(std::move(list));
+        }catch(const std::exception& e){note((std::string("CASES what the save holds cannot be read: ")+e.what()+"\n").c_str());}
+    }
     void Runtime::ownSettled(){
         if(!caseCore||!own||!own->any())return;
         const std::string state=caseCore->ownState();if(state.empty()||state==ownTold)return;
@@ -968,7 +992,7 @@ namespace mod_runtime {
     }
     world::groupstory::Gear Runtime::gearLook(){
         world::groupstory::Gear g;g.of=own?own->of:std::string();g.apart=caseCore&&!caseCore->helloPending();
-        if(g.apart){g.items=mod::caseledger::itemsDocument(caseCore->things());return g;}
+        if(g.apart){g.items=mod::caseledger::itemsDocument(caseCore->things());g.cases=mod::caseledger::savedDocument(caseCore->holds());return g;}
         uint64_t manager=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager)return g;
         auto records=cargoSnap.take(*sampler,manager,cargoManagerVtable,mod::nowMs(),mod::activeTimers().cargoFullScanMs);
         records.erase(std::remove_if(records.begin(),records.end(),[this](const mod::cargo::Record& x){return (!jobGearSet.idle()&&jobGearSet.has(x.index,x.hash,x.position))||(!jobCargoSet.idle()&&jobCargoSet.has(x.index,x.hash,x.position));}),records.end());
@@ -1015,10 +1039,15 @@ namespace mod_runtime {
             const auto kept=gearKeeper.tick(g,[&]{return gearLook();});std::string why;
             // Written before the save is there: a game that is closed at once still leaves the record (the launcher compares the files' times).
             if(kept.begun&&!common::replaceFile(storyFolder/world::groupstory::GearNowFile,world::groupstory::gearNow(gearKeeper.held()).dump(),why))once("gearnow","the things in this save could not be noted: "+why);
+            if(kept.begun&&!common::replaceFile(storyFolder/world::groupstory::CasesNowFile,world::groupstory::gearNow(world::groupstory::casesOf(gearKeeper.held())).dump(),why))once("casesnow","the shared cargo in this save could not be noted: "+why);
             if(kept.settled&&!hashOf(*kept.settled).empty()){
                 if(!saveGear){saveGear.emplace();const auto text=slurp(world::groupstory::GearFile);
                     if(!text.empty())try{*saveGear=world::groupstory::gears(json::parseFile(text,world::groupstory::GearBytes));}catch(const std::exception& e){saveGear->clear();once("gears",std::string("the record of the saves' things was damaged and starts again: ")+e.what());}}
-                auto entry=gearKeeper.held();entry.hash=hashed;const auto count=entry.items.items().size();const bool apart=entry.apart;world::groupstory::note(*saveGear,std::move(entry));
+                auto entry=gearKeeper.held();entry.hash=hashed;
+                casesRead();world::groupstory::note(*saveCases,world::groupstory::casesOf(entry));
+                if(!common::replaceFile(storyFolder/world::groupstory::CasesFile,world::groupstory::document(*saveCases).dump(),why))once("caseswrite","the record of the saves' shared cargo could not be written: "+why);
+                if(caseCore&&entry.apart)caseCore->saved(mod::caseledger::savedFrom(entry.cases));   // what a load from now on brings back
+                const auto count=entry.items.items().size();const bool apart=entry.apart;world::groupstory::note(*saveGear,std::move(entry));
                 if(common::replaceFile(storyFolder/world::groupstory::GearFile,world::groupstory::document(*saveGear).dump(),why))note(("OWNTHINGS noted "+kept.settled->folder+": "+std::to_string(count)+" things"+(apart?"":" (without the server)")+"\n").c_str());
                 else once("gearwrite","the record of the saves' things could not be written: "+why);}
         }catch(const std::exception& e){once(std::string("gear:")+e.what(),std::string("the things in a save could not be noted: ")+e.what());}

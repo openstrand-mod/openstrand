@@ -52,7 +52,7 @@ Set apply(Style style,Set s) {
         c.cutsceneWatch="off";   // each at their own pace: a friend's cutscene moves nobody
         // company only: the features that were not on before the new ones stay off, loading too
         c.spectate=c.storyBosses=false;s.quickChat=false;
-        for(auto& e:extras()){const std::string k=e.key;if(veteran(k)||launcherOnly(k))continue;c.*e.field=k=="group_materials"||k=="group_signs"||k=="story_panel"||k=="status_screen"||k=="overlay"||k=="people_on_way"||k=="keep_own_look";}
+        for(auto& e:extras()){const std::string k=e.key;if(veteran(k)||launcherOnly(k))continue;c.*e.field=k=="group_materials"||k=="group_signs"||k=="story_panel"||onUnlessOff(k);}
         return s;
     }
     // every new feature on, the shared catcher fights too; the in-development modes and the unfinished stay off (extras() has them off)
@@ -131,6 +131,8 @@ const std::vector<Setting>& settings() {
             {"story_panel","Story orders on screen","A short strip under the order tracker says what a shared story order waits for, and holding F4 shows the whole group panel with the game's own text.","You see story orders only in the game's own tracker and in short messages."},
             {"status_screen","Mod status screen","F5 shows what OpenStrand is doing in this game: the server, which features run and which do not work and why. A short message also says when a feature stops working.","You see nothing of this in the game; the log still has it."},
             {"overlay","Drawing over the game","The title screen says what to do, matches have a scoreboard, and the Strandbox builds from the air. Turn it off if the picture flickers or the game stops at the start.","None of these are drawn; the game's own captions say the rest."},
+            {"group_menu","Group menu","One menu in the game for what the group shares: what waits for you, what you have and who has your things, what happened, and what can be taken back. Tap the key of the group panel (F4); held, it shows the panel.","There is no menu: F4 only shows the group panel, and F9 fetches everything that waits for you at once."},
+            {"group_menu_news","What happened while I was away","When you come back, a card says once what your friends did with your cargo and how far the story got.","No card comes up. The menu still has the list."},
             {"people_on_way","People on the way","On a server with people on its roads you meet porters and preppers, on paths that players walked. The way you go on foot becomes one too: its points are sent, without your name.","You meet none of them, and nothing of where you walk is sent."},
             {"keep_own_look","Keep my own look in the host's save","Your own glasses, cap, suit colour and worn hats are put back once the host's save has loaded, and a change at a locker is remembered.","The host's save brings the host's look."},
             {"story_catch_up","Tell me when the group is further on","When others finished orders while you were away, the launcher asks at the start whether you go on from there. Your own save is kept and can be put back.","You are never asked. You go on from your own save."},
@@ -227,7 +229,7 @@ bool styleNamed(const std::string& name,Style& out) {
 }
 }
 bool shared(const std::string& key) {
-    for(auto own:{"quick_chat","spectate","gestures","group_roster","rider_pose","vehicle_push","story_dialogs","status_screen","overlay","people_on_way","keep_own_look","story_catch_up","story_offer","skip_bt_camera","hide_tips","skip_results","skip_loading_wait","skip_known_scenes","skip_all_scenes","few_cargo_labels","no_cargo_labels","my_character","show_characters","self_character","joiner_cargo","story_take_gear"})if(key==own)return false;   // personal: never the host's style
+    for(auto own:{"quick_chat","spectate","gestures","group_roster","rider_pose","vehicle_push","story_dialogs","status_screen","overlay","group_menu","group_menu_news","people_on_way","keep_own_look","story_catch_up","story_offer","skip_bt_camera","hide_tips","skip_results","skip_loading_wait","skip_known_scenes","skip_all_scenes","few_cargo_labels","no_cargo_labels","my_character","show_characters","self_character","joiner_cargo","story_take_gear"})if(key==own)return false;   // personal: never the host's style
     return setting(key)!=nullptr;
 }
 std::string rule(const Set& s) {

@@ -38,6 +38,8 @@ struct GroupChoices {
          keepOwnLook=true,    // keep_own_look: the player's own look is put back after a start from another player's save; on in every mode, written only when turned off
          storyCatchUp=true,storyOffer=true,   // the group's story save (groupflow.h): asked when the group is further on; own saves offered to it. The launcher's own, never in the mod's config
          statusScreen=true,   // status_screen: the mod status screen (F5), on in every mode; written only when turned off (the mod defaults to on)
+         groupMenu=true,      // group_menu: the menu for the cargo and what happened while the player was away (the group panel's key); written only when turned off
+         groupMenuNews=true,  // group_menu_news: the card with it after a start; written only when turned off
          peopleOnWay=true,    // people_on_way: people walk the roads of a server, on the ways players went on foot, the own among them; written only when turned off
          overlay=true,        // overlay: what the mod draws over the game (title card, scoreboard, finder, building from the air); written only when turned off
          caseMarkers=true;   // case_markers: the shared story orders' cases on the HUD and the map (needs the case ledger)
@@ -95,6 +97,7 @@ std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupCho
 // The config keys of the choices for a group session ("" outside group play).
 std::string groupChoicesConfig(const Session&);
 // "status_screen":false when the player turned the mod status screen off, "overlay":false for the drawing over the game and "people_on_way":false for the people on the roads, in any session (the mod's default is on); else nothing.
+bool onUnlessOff(const std::string& key);   // a switch the mod has on in every mode unless it is written false
 std::string statusScreenConfig(const Session&);
 // The player's own look (the mod's keep_own_look): "keep_own_look":false when the player turned it off; else "look_player" (the Steam account,
 // when known) and "look_from_other":true when this start loads another player's save (the mod puts the player's look back); else nothing.

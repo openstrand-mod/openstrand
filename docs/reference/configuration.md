@@ -316,6 +316,9 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `joiner_restore_key` | int | 120 (F9) with `case_ledger`, else 0| Virtual-key code that gives back the items put aside at the join; 0 turns it off; needs `case_ledger` | [doc](features/joiner-cargo.md) |
 | `status_key` | int | 116 (F5) | Virtual-key code that opens the status screen and turns its pages; 0: no key; needs `status_screen` | [doc](features/status-screen.md) |
 | `story_panel_key` | int | 115 (F4) | Virtual-key code of the held group panel; needs `story_panel` | [doc](features/story-panel.md) |
+| `group_menu` | bool | true | One menu for what the group shares: what waits for the player, their things and who has them, what happened, what can be taken back; needs `overlay` and a server | [doc](features/group-menu.md) |
+| `group_menu_news` | bool | true | A card after a start with what happened while the player was away | [doc](features/group-menu.md#the-card-after-a-start) |
+| `group_menu_key` | int | 0 | Virtual-key code that opens the menu; 0: a tap on `story_panel_key`, which held shows the group panel; needs `group_menu` | [doc](features/group-menu.md) |
 | `story_card_terminal` | bool | true | The hand-in card at the terminal's menu; needs `story_panel` | [doc](features/story-panel.md#the-two-cards) |
 | `story_card_cutscene` | bool | true | The vote card during a group cutscene vote; needs `story_panel` | [doc](features/story-panel.md#the-two-cards) |
 | `group_carry` | bool | false | H carries a player near who is down or caught | [doc](features/carrying-players.md) |
@@ -483,6 +486,9 @@ Values and combinations:
 - `story_panel_key requires story_panel`
 - `story_panel_key must be a virtual-key code 1..254`
 - `story_panel_key is a key co-op or the game already uses`
+- `group_menu_key requires group_menu`
+- `group_menu_key must be a virtual-key code 0..254 (0: the key of the group panel)`
+- `group_menu_key is a key co-op or the game already uses`
 - `story_card_terminal and story_card_cutscene require story_panel`
 - `group_carry requires others, game_thread and puppet_probe`
 - `host_fights and join_fights require the game provider and game_thread`

@@ -1745,13 +1745,88 @@ static void askedFor(){
     L.g.core.ask({12,false,{},{},{}});pumps(8);id.clear();size_t before=0;for(auto& m:L.g.core.mine()){++before;if(m.hash==Crate)id=m.id;}CHECK(before==3&&!id.empty());
     L.g.core.feed(200,feedOf({cj(id,"porter","ann",0,0,0,Crate,"",99999999999)}),L.g.now);size_t after=0;for(auto& m:L.g.core.mine()){++after;CHECK(m.id!=id);}CHECK(after==2);
 }
+// What he had on him when the save was written, and has given away, put down or used up since. He starts again from that save: nothing is there twice,
+// and what he used up himself is his again, as after any load.
+static void carriedInSave(){
+    world::cases::Store server;server.book="77";
+    auto lookup=[&](const std::string&,const std::string&,const std::string&){return world::cases::Place{0,0,0,0,226,20,true};};
+    auto pump=[&](Game& g,int n){for(int i=0;i<n;++i){auto o=g.tick();for(auto& q:o.requests){auto ans=server.say(g.me,json::parse(body(q)),int64_t(g.now/1000),lookup);g.core.reply(q.tag,ans.status,ans.body.dump(),g.now);}
+        g.core.feed(200,server.read(g.me,0,226,0,0,3000,int64_t(g.now/1000),lookup,0).dump(),g.now);}};
+    // Five of one kind and one of another, all of them cases of the ledger by now: set down once and picked up again.
+    Game ann("ann");std::vector<uint64_t> all;for(int i=0;i<6;++i)all.push_back(ann.add(i<5?Crate:Other,0,2,0,0,0));
+    pump(ann,4);for(size_t i=0;i<all.size();++i)ann.set(all[i],1,2+double(i),0,0);
+    pump(ann,40);for(auto s:all)ann.set(s,2,0,0,0);
+    pump(ann,40);CHECK(server.size()==6);if(server.size()!=6)return;
+    std::vector<std::string> id;for(auto s:all)id.push_back(ann.core.caseOf(s));
+    for(auto& i:id){CHECK(!i.empty()&&server.find(i)&&server.find(i)->where=="porter");if(i.empty())return;}
+    const auto save=ann.rs;const auto known=ann.core.holds();CHECK(known.size()==6&&ann.core.ended().empty());
+    // Since then: the first used up, the second set down and taken by Bob, the third set down.
+    ann.rs.erase(std::remove_if(ann.rs.begin(),ann.rs.end(),[&](const Record& r){return r.slot==all[0];}),ann.rs.end());pump(ann,6);CHECK(server.find(id[0])->where=="gone"&&ann.core.ended()==std::vector<std::string>{"77:"+id[0]}&&ann.core.endedVersion()==1);
+    ann.set(all[1],1,3,0,0);ann.set(all[2],1,4,0,0);pump(ann,40);CHECK(server.find(id[1])->where=="ground"&&server.find(id[2])->where=="ground");
+    auto say=[&](const char* who,const std::string& i,const char* op){auto d=json::Value::object();d.set("op",op);d.set("id",i);const auto* c=server.find(i);auto f=json::Value::object();f.set("where",c->where);f.set("holder",c->holder);d.set("from",f);return server.say(who,d,int64_t(ann.now/1000),lookup).status;};
+    CHECK(say("bob",id[1],"take")==200);
+    auto again=[&](std::vector<Saved> before,std::vector<std::string> ended){Game g("ann");g.rs=save;g.nextSlot=0x9000;g.nextIndex=100;g.now=ann.now+5000;g.core.saved(std::move(before));g.core.ended(std::move(ended));pump(g,30);return g;};
+    auto carried=[](Game& g,uint32_t hash){int n=0;for(auto& r:g.rs)n+=r.hash==hash&&mod::cargo::location(r)==2;return n;};
+    {auto g=again(known,ann.core.ended());
+     CHECK(carried(g,Crate)==3&&carried(g,Other)==1);                                                       // the used one, the fourth, the fifth
+     CHECK(g.core.caseOf(all[0]).empty()&&g.core.caseOf(all[3])==id[3]&&g.core.caseOf(all[4])==id[4]&&g.core.caseOf(all[5])==id[5]);
+     CHECK(server.find(id[1])->holder=="bob"&&server.find(id[2])->where=="ground"&&g.count(Crate)==4);}     // ... and the third where he set it down
+    // The server's owner put an older world back: a number he had ended is a case of his again.
+    {auto g=again(known,{"77:"+id[3],"77:"+id[0]});CHECK(g.core.caseOf(all[3])==id[3]&&g.core.ended()==std::vector<std::string>{"77:"+id[0]});}
+    // Used up by somebody else: gone from his save too.
+    CHECK(say("bob",id[1],"gone")==200);{auto g=again(known,{"77:"+id[0],"76:"+id[1]});CHECK(carried(g,Crate)==3&&g.core.caseOf(all[0]).empty());}
+}
+// He fetches a thing and has another of the same kind on him: he gets the second one (live gs48: the server had given it, and nothing came).
+static void fetchedSecond(){
+    JoinerLab L("order");const auto pumps=[&](int n){for(int i=0;i<n;++i)L.pump();};pumps(4);CHECK(L.server.stashedItems("bob")==2&&L.server.stashOf("bob"));if(!L.server.stashOf("bob"))return;
+    L.g.add(Crate,0,2,100,100,20);L.g.add(Crate+1,0,2,100,100,20);pumps(4);CHECK(L.g.count(Crate)==1&&L.g.count(Crate+1)==1);
+    L.g.core.ask({7,false,L.server.stashOf("bob")->at(0).id,{},{}});pumps(12);const auto t=L.g.core.takeTold();CHECK(t.size()==1&&t[0].moved==2);
+    CHECK(L.g.count(Crate)==2&&L.g.count(Crate+1)==2);pumps(20);CHECK(L.g.count(Crate)==2&&L.g.count(Crate+1)==2&&L.server.stashedItems("bob")==0);
+}
+// What lies in his save and was a case: he starts again from that save after the others went on (live gs47: the thing a friend had taken lay there
+// a second time, and so did the one that was used up).
+static void lyingInSave(){
+    world::cases::Store server;server.book="77";
+    auto lookup=[&](const std::string&,const std::string&,const std::string&){return world::cases::Place{0,0,0,0,226,20,true};};
+    auto pump=[&](Game& g,int n){for(int i=0;i<n;++i){auto o=g.tick();for(auto& q:o.requests){auto ans=server.say(g.me,json::parse(body(q)),int64_t(g.now/1000),lookup);g.core.reply(q.tag,ans.status,ans.body.dump(),g.now);}
+        g.core.feed(200,server.read(g.me,0,226,0,0,3000,int64_t(g.now/1000),lookup,0).dump(),g.now);}};
+    auto down=[&](Game& g,uint64_t slot,double x){g.set(slot,1,x,0,0);};
+    Game ann("ann");const auto one=ann.add(Crate,0,2,0,0,0),two=ann.add(Crate+1,0,2,0,0,0),three=ann.add(Other,0,2,0,0,0),four=ann.add(Crate+2,0,2,0,0,0);
+    pump(ann,4);down(ann,one,2);down(ann,two,3);down(ann,three,4);down(ann,four,5);pump(ann,40);
+    CHECK(server.size()==4&&ann.core.holds().size()==4);if(server.size()!=4)return;
+    const auto save=ann.rs;const auto known=ann.core.holds();const std::string first=ann.core.caseOf(one),fourth=ann.core.caseOf(four);
+    // The file it is kept in holds all of it, and nothing that is not whole.
+    {const auto back=savedFrom(json::parse(savedDocument(known).dump()));CHECK(back.size()==4&&back[0].id==known[0].id&&back[0].slot==known[0].slot&&back[0].hash==known[0].hash&&back[0].book=="77"&&back[0].area==226&&back[0].at==known[0].at);
+     CHECK(savedFrom(json::Value()).empty()&&savedFrom(json::parse(R"([5,{"book":"1","id":"c1","hash":5,"slot":"x"},{"book":"","id":"c1","hash":5,"slot":"1"}])")).empty());
+     CHECK(endedFrom(endedDocument({"77:c1","77:c2"}))==std::vector<std::string>({"77:c1","77:c2"})&&endedFrom("{").empty()&&endedFrom(R"({"format":2,"ended":["a"]})").empty());}
+    // Bob takes the first; Ann uses up the second, and picks up the fourth.
+    auto say=[&](const char* who,const std::string& id,const char* op){auto d=json::Value::object();d.set("op",op);d.set("id",id);const auto* c=server.find(id);auto f=json::Value::object();f.set("where",c->where);f.set("holder",c->holder);d.set("from",f);return server.say(who,d,int64_t(ann.now/1000),lookup).status;};
+    CHECK(say("bob",first,"take")==200&&say("ann",ann.core.caseOf(two),"gone")==200&&say("ann",fourth,"take")==200);
+    auto again=[&](std::vector<Record> rs,std::vector<Saved> before){Game g("ann");g.rs=std::move(rs);g.nextSlot=0x9000;g.nextIndex=100;g.now=ann.now+5000;g.core.saved(std::move(before));pump(g,30);return g;};
+    const size_t cases=server.size();
+    auto g=again(save,known);
+    CHECK(g.count(Crate)==0&&g.count(Crate+1)==0);                                                    // taken, used up: no second one
+    CHECK(g.count(Other)==1&&!g.core.caseOf(three).empty()&&g.count(Crate+2)==1&&g.core.caseOf(four)==fourth);   // still lying; lying again
+    CHECK(server.find(fourth)->where=="ground"&&server.find(first)->holder=="bob"&&server.size()==cases);
+    // Another thing under the same number, or far from there, is not the case: it stays.
+    auto rs=save;for(auto& r:rs){if(r.slot==one)r.hash=Crate+9;if(r.slot==two)r.position={400,0,0};}
+    auto h=again(rs,known);CHECK(h.count(Crate+9)==1&&h.count(Crate+1)==1);
+    // Another world has cases of the same names.
+    auto other=known;for(auto& x:other)x.book="78";auto o=again(save,other);CHECK(o.count(Crate)==1&&o.count(Crate+1)==1);
+    // Hours later the ledger has forgotten what was used up; its number still says that it was one of its own.
+    const std::string second=ann.core.caseOf(two);ann.now+=3*3600*1000;for(int i=0;i<3;++i)server.read("bob",0,226,0,0,3000,int64_t(ann.now/1000)+i*60,lookup,0);
+    CHECK(!second.empty()&&!server.find(second));auto late=again(save,known);CHECK(late.count(Crate+1)==0&&late.count(Other)==1);
+}
 // A case of his order that lies in his world and that nobody has carried: only his own game can say where.
 static void ownGround(){
     Game a("ann");a.missions[M];boot(a);constexpr uint8_t Down=mod::cargo::InWorld;
     unitRec(a,0,2,100,100,20);unitRec(a,1,Down,40,5,60);unitRec(a,2,Down,41,5,60);const auto other=unitRec(a,4,Down,42,5,60);a.rec(other)->mission=M+1;a.add(Crate,5,Down,43,5,60);   // on his back; two on the ground; one of an order he does not have; one of no order
     a.core.feed(200,feedOf({uj(2,"ground","",500,5,500)}),a.now);a.applyActions=false;a.tick();                                                                                      // the ledger has the third, elsewhere
-    size_t ground=0;for(auto& m:a.core.mine())if(m.is==Core::Mine::Ground){++ground;CHECK(m.id==uid(1)&&m.mission==M&&m.hash==Crate&&m.at==(std::array<double,3>{40,5,60}));}
+    size_t ground=0;for(auto& m:a.core.mine({M}))if(m.is==Core::Mine::Ground){++ground;CHECK(m.id==uid(1)&&m.mission==M&&m.hash==Crate&&m.at==(std::array<double,3>{40,5,60}));}
     CHECK(ground==1);
+    // An order with a single case is none of the ledger's, and still one of his.
+    ground=0;for(auto& m:a.core.mine({M+1}))if(m.is==Core::Mine::Ground){++ground;CHECK(m.id=="u"+std::to_string(M+1)+".4"&&m.mission==M+1);}CHECK(ground==1);
+    for(auto& m:a.core.mine())CHECK(m.is!=Core::Mine::Ground);
 }
 static void joinerAside(){
     {JoinerLab L("order");L.pump();CHECK(L.g.count(Crate)==1);L.pump();   // hello out and answered; the next tick deletes the crates, the weapon stays
@@ -2042,7 +2117,7 @@ static void jobStrays(){
     {   JobLab L;Game a("ann"),b("bob"),c("cee");L.add(c);c.job=7;c.porter={12,0,3};const auto id=stolen(L,a,b);away(a);a.mules.clear();a.job=0;
         L.run(3);CHECK(L.server.find(id)->where=="ground");L.run(60);CHECK(L.server.find(id)->where=="ground"&&b.count(Crate)==1&&c.count(Crate)==1);}
 }
-int main(){ownThings();jobCrates();jobStrays();crateNumbers();joinerAsk();joinerAside();askedFor();ownGround();joinerMarker();muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();mulePost();postHello();muleHome();muleTruckTheft();ownTruckAfterMule();muleCustody();answerLines();storagePlaces();makeRefs();
+int main(){ownThings();jobCrates();jobStrays();crateNumbers();joinerAsk();joinerAside();askedFor();ownGround();lyingInSave();carriedInSave();fetchedSecond();joinerMarker();muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();mulePost();postHello();muleHome();muleTruckTheft();ownTruckAfterMule();muleCustody();answerLines();storagePlaces();makeRefs();
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();menuDrop();menuEvent();loser();race();startAndLoad();loading();life();giving();givingRefused();takeRefusedBacksOff();groundCopyMovedByGame();

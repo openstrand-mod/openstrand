@@ -27,6 +27,7 @@ namespace mod_runtime {
             switch(k){case K::Create:return "create";case K::AddToPorter:return "add";case K::Delete:return "delete";case K::Move:return "move";case K::SetLife:return "setlife";case K::SetAmount:return "setamount";case K::Veto:return "veto";case K::Arrive:return "arrive";case K::Tag:return "tag";case K::ReplaceMule:return "replace-mule";case K::IntoPost:return "into-post";}
             return "?";}
         constexpr uint64_t AddWaitMs=8000;
+        constexpr uint64_t EndedEveryMs=2000;
         // What a request asked and where this porter stood when it went (the ledger's axes, as the request's own place): said with a refusal.
         std::string caseAsked(const mod::caseledger::Request& q,const std::array<double,3>& porter){
             char b[96];std::snprintf(b,sizeof b,"; porter at %.1f,%.1f,%.1f",porter[0],porter[1],porter[2]);
@@ -49,6 +50,17 @@ namespace mod_runtime {
             common::replaceFileOrThrow(cases->worldCargoCache,mod::worldcargo::encode(cases->worldCargoScope,cases->worldCargoSet));
         }catch(const std::exception& e){noteLimited("wcache",60000,std::string("WCARGO cache unavailable: ")+e.what());}
     }
+    // The cases he ended himself, kept beside the mod: a save of before has them again (caseledger.h Core::ended).
+    void Runtime::endedStart(){
+        cases->endedFile=modFolder/"cases-ended.json";
+        try{safePath(cases->endedFile);std::ifstream f(cases->endedFile,std::ios::binary);if(!f)return;
+            const std::string text((std::istreambuf_iterator<char>(f)),{});caseCore->ended(mod::caseledger::endedFrom(text));}
+        catch(const std::exception& e){note((std::string("CASES the cases ended before cannot be read: ")+e.what()+"\n").c_str());}}
+    void Runtime::endedSave(){
+        if(!caseCore||cases->endedFile.empty()||caseCore->endedVersion()==cases->endedKept)return;
+        try{safePath(cases->endedFile);auto temp=cases->endedFile;temp.concat(".tmp");safePath(temp);
+            common::replaceFileOrThrow(cases->endedFile,mod::caseledger::endedDocument(caseCore->ended()));cases->endedKept=caseCore->endedVersion();}
+        catch(const std::exception& e){noteLimited("ended",60000,std::string("CASES the cases ended here cannot be kept: ")+e.what());}}
     bool Runtime::caseLog(const std::string& kind,uint64_t now,uint64_t everyMs){
         auto& at=cases->caseLogAt[kind];if(at&&now-at<everyMs)return false;at=now;return true;}
     // An action on the same case that keeps coming back (live 2026-12-02: a case's condition was rewritten every 5 s) is the sign of two sides
@@ -294,7 +306,7 @@ namespace mod_runtime {
             // Make refs of this run: milliseconds since 1970 times 1000 (a run makes far fewer than 1000 cases a millisecond).
             Config cc;cc.worldCargo=config.shareWorldCargo;cc.origin=config.joinerOrigin;cc.generation=config.joinerGeneration;cc.prefer=config.joinerCargo;if(config.joinerRestoreKey)cc.restoreKey=keyName(config.joinerRestoreKey);cc.refBase=uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count())*1000;
             cc.homeAfterMs=mod::activeTimers().caseHomeAfterMs;
-            caseCore=std::make_unique<Core>(cc);ownStart();
+            caseCore=std::make_unique<Core>(cc);ownStart();endedStart();savedStart();
             caseCourier=std::make_unique<Courier>(
                 [=](const std::string& query){auto r=mod::strand::get(address,port,target+query,token,mod::strand::ConnectMs);return Result{r.status,r.body};},
                 [=](const std::string& body){auto r=mod::strand::post(address,port,target,token,body,mod::strand::ConnectMs);return Result{r.status,r.body};},
@@ -461,6 +473,7 @@ namespace mod_runtime {
             ++it;}
         caseLoseWatch(in.records,now);
         auto out=caseCore->tick(in);
+        if(now>=cases->endedAt+EndedEveryMs){cases->endedAt=now;endedSave();}
         for(auto& q:out.requests){
             cases->caseSent[q.tag]={q.op,q.op==Op::Life&&!q.lives.empty()?q.lives[0].id:q.id,q.op==Op::Life?q.lives.size():0,caseAsked(q,in.porter)};
             if(q.op==Op::Hello)note(("CASES hello sent: "+std::to_string(q.held.size())+" carried items\n").c_str());}

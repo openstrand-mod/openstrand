@@ -44,9 +44,9 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 |---|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 0 | 81 | 48 | 0 | 129 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 38 | 29 | 17 | 84 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 38 | 30 | 17 | 85 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 127 | 77 | 17 | 264 |
+| All | 43 | 127 | 78 | 17 | 265 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -299,6 +299,7 @@ Built or planned, outside this release's testing focus (story co-op). Kept; do n
 | <a id="sound-sync"></a>Sound and voice from other players' bodies (`others_sound`, `others_sound_apply`, `others_voice`, `others_voice_apply`) | Both | Experimental | 2026-12-13 | [record](docs/VERIFICATION.md#other-players-sound-and-voice) |
 | <a id="quick-chat"></a>Quick chat wheel, hold X (`quick_chat`) | Both | In development | — | [record](docs/VERIFICATION.md#quick-chat-in-group-play) |
 | <a id="voice"></a>Proximity voice chat (rule `voice`) | Both | In development | — | [record](docs/VERIFICATION.md#proximity-voice-chat) |
+| <a id="group-menu"></a>Group menu: what happened while you were away, your cargo and who has it, fetch it, put it back or take it back (`group_menu`, `group_menu_news`, `group_menu_key`; rule `cargo_undo`) | Both | In development | — | [reference](docs/reference/features/group-menu.md) |
 | <a id="free-build"></a>Free build (rule `free_build`) | Both | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#free-build) |
 | <a id="collections"></a>Collections: structures shared as a `DSK1-` string | Both | Experimental | 2026-11-18 | [record](docs/VERIFICATION.md#collections-structures-shared-as-a-text-string) |
 | <a id="contracts"></a>Strand contracts (rule `contracts`) | Both | In development | — | [record](docs/VERIFICATION.md#strand-contracts-on-the-server) |

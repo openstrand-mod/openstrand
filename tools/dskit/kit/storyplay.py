@@ -185,15 +185,17 @@ WAKE = ['mouse 300 0 200', 'wait 300', 'mouse -300 0 200', 'wait 800']
 
 
 def record_of(tag, slot, hashhex):
-    """The `wcargo census used` row of the first record with item hash HASHHEX (e.g. 0x7aa35677) as a dict, or None."""
+    """The `wcargo census used` row of a record with item hash HASHHEX (e.g. 0x7aa35677) as a dict, or None: one on the ground before one
+    somebody carries. HASHHEX:HANDLE means that one record (the row's `handle`), where several have the item."""
+    hashhex, _, handle = hashhex.partition(':')
     r = subprocess.run([sys.executable, '-B', str(KIT / 'worldcargo_live1.py'), tag, '--run-tag', tag, 'send', str(slot), 'wcargo', 'census', 'used'],
                        capture_output=True, text=True, timeout=300)
     if r.returncode:   # a census that failed is no 'not found'
         raise RuntimeError(f's{slot} cargo census: rc {r.returncode}: {(r.stdout + r.stderr)[-400:]}')
-    for line in r.stdout.splitlines():
-        if 'row=rec ' in line and f'hash={hashhex} ' in line:
-            return dict(kv.split('=', 1) for kv in line.split() if '=' in kv)
-    return None
+    rows = [dict(kv.split('=', 1) for kv in line.split() if '=' in kv)
+            for line in r.stdout.splitlines() if 'row=rec ' in line and f'hash={hashhex} ' in line]
+    rows = [row for row in rows if not handle or row.get('handle') == handle]
+    return next((row for row in rows if row.get('loc') == '1'), rows[0] if rows else None)
 
 
 def pickup(tag, slot, hashhex, aside=(), log=print):

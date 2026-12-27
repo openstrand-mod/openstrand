@@ -58,6 +58,11 @@ struct Case {
 struct Answer {int status=200;json::Value body;};
 class Store {
 public:
+    // Which world's ledger this is, told with every hello: a game keeps, for the copies that lie in its save, the case each one is, and a case number
+    // means nothing in another world. Set by the server from its own id.
+    // Asked when a player plays on from a save of before he ended a case himself: false when he has had it back since (World: from his journal).
+    std::function<bool(const std::string& me,const std::string& id)> returned;
+    std::string book;
     const Case* find(const std::string& id) const {auto i=cases_.find(id);return i==cases_.end()?nullptr:&i->second;}
     size_t size() const {return cases_.size();}
     size_t retiredSize() const {return retired_.size();}
@@ -78,6 +83,7 @@ public:
 #endif
             each(kv.second);}
     static bool ended(const Case& c){return c.where=="gone"||c.where=="delivered";}
+    static bool over(const Case& c){return ended(c)||c.where=="lost";}
     // World cargo (docs/design/world-cargo.md): `w<GUID>` or `g<generator>.<round>`, one case for the whole group made by the first game
     // whose porter took the item. It is not a porter's own bringing-in, so it does not count toward the caps.
     static bool world(const Case& c){return !c.id.empty()&&(c.id[0]=='g'||c.id[0]=='w'||c.id[0]=='m');}
@@ -625,6 +631,7 @@ private:
             if(e.has("id")){if(!e.get("id").isString()||!generationOk(e.get("id").string()))return "own";x.id=e.get("id").string();}
             items.push_back(x);}
         return nullptr;}
+    bool backAgain(const std::string& me,const std::string& id) const {return !returned||returned(me,id);}
     // Whether this ledger ever gave a case that name (the names of world cargo and of order units are the same on every server: never his own to make).
     bool issued(const std::string& id) const {
         if(id.size()<2||id[0]!='c'||cases_.count(id)||retired_.count(id))return true;
@@ -1101,13 +1108,46 @@ private:
             if((c.lastLife<0||now-c.lastLife>=LifeSeconds)&&(a!=c.life||amount!=c.amount)){c.life=a;c.amount=amount;c.lastLife=now;touch(c,now);}list.push(entry(c));}
         Answer a;a.body=json::Value::object();a.body.set("format",1);a.body.set("cases",list);return a;
     }
+    // The copies that lie in the caller's world as his save has it, each named as the case it was when he played last (docs/design/case-ledger.md,
+    // "Copies in a save"). `keep`: it lies there still (its case comes with the answer: it may lie elsewhere now), or it is none of this ledger's.
+    // `remove`: somebody has it, or it is over; the copy would be a second one.
+    json::Value lying(const std::string& me,const json::Value& list,int64_t now){
+        auto out=json::Value::array();
+        for(size_t i=0;i<list.items().size();++i){const auto& e=list.items()[i];const auto id=e.get("id").string();const uint32_t hash=uint32_t(e.get("hash").integer());
+            auto a=json::Value::object();a.set("i",uint64_t(i));const char* what="keep";
+#ifndef MUTANT_CASES_LYING_ANY_BOOK
+            const bool ours=!book.empty()&&e.get("book").string()==book;
+#else
+            const bool ours=true;
+#endif
+            const auto found=ours?cases_.find(id):cases_.end();
+            if(ours&&(found==cases_.end()||over(found->second))&&e.get("ended").boolean()){if(!backAgain(me,id))what="remove";}
+            else if(ours&&found==cases_.end()){
+                // Forgotten: a case is kept some minutes after its end, its number is never given again.
+#ifndef MUTANT_CASES_LYING_FORGOTTEN_KEPT
+                if(id.size()>1&&id[0]=='c'&&issued(id))what="remove";
+#endif
+            }else if(found!=cases_.end()&&found->second.hash==hash){Case& c=found->second;
+#ifndef MUTANT_CASES_LYING_CARRIED_REMOVED
+                // He had picked it up since that save: in the world he plays on from it lies where the save has it.
+                if(c.where=="porter"&&c.holder==me&&c.unit<0){Place p;if(place(e,p)){c.where="ground";c.holder.clear();c.carrier.clear();c.dropped=false;c.at=p;clearLease(c);touch(c,now);}}
+#endif
+#ifndef MUTANT_CASES_LYING_TAKEN_KEPT
+                if(c.where!="ground")what="remove";
+#endif
+                a.set("case",entry(c));}
+            a.set("do",what);out.push(a);}
+        return out;}
     Answer hello(const std::string& me,const json::Value& d,int64_t now,const Lookup& lookup){
         if(!d.get("held").isArray()||d.get("held").items().size()>(d.has("own")?OwnMax:PerPlayer))return error(400,"held");
         const auto& held=d.get("held").items();
         for(auto& e:held){std::array<double,2> values{};if(!e.isObject()||!e.get("hash").isInt()||e.get("hash").integer()<=0||e.get("hash").integer()>0xffffffffll||!condition(e.get("life"),values))return error(400,"held");
             if(e.has("where")&&(e.get("where").string()!="porter"&&!storage(e.get("where").string())))return error(400,"held");
             if(storage(e.get("where").string())&&!carrierOk(e.get("carrier").string()))return error(400,"carrier");
-            if(e.has("amount")&&!quantity(e.get("amount")))return error(400,"amount");}
+            if(e.has("amount")&&!quantity(e.get("amount")))return error(400,"amount");
+            if(e.has("was")&&(!e.get("was").isString()||!e.get("book").isString()))return error(400,"held");}
+        if(d.has("lying")){if(!d.get("lying").isArray()||d.get("lying").items().size()>PerPlayer)return error(400,"lying");
+            for(auto& e:d.get("lying").items()){Place p;if(!e.isObject()||!e.get("id").isString()||!e.get("book").isString()||!e.get("hash").isInt()||e.get("hash").integer()<=0||e.get("hash").integer()>0xffffffffll||!place(e,p))return error(400,"lying");}}
         std::vector<std::string> undo;std::vector<OwnItem> own;
         if(d.has("own"))if(const char* why=ownRead(d.get("own"),undo,own))return error(400,why);
         // The run he is in, named here too: a hello after a load comes before his next read, and a game that starts again is in none.
@@ -1115,6 +1155,7 @@ private:
             if(d.has("start")&&(!d.get("start").isInt()||d.get("start").integer()<0))return error(400,"job");
             playing(me,uint32_t(n.integer()),d.get("start").integer(0),now);}
         for(auto& batch:undo)ownUndo(me,batch,now);   // before the items are looked at: they are the old save's again
+        const auto lies=lying(me,d.get("lying"),now);   // and before them, too: a case of his that lies in this save is not the one on his back
         // The first-hello marker (docs/design/joiner-cargo.md): only an explicit `host-save` origin with a generation id, not seen
         // before for this account and generation, is a first hello. A hello without origin, or a repeat, is never one.
         bool first=false,marked=false;std::string gen;First* st=nullptr;
@@ -1154,8 +1195,29 @@ private:
                 if(action[i]=="keep")claimed.insert(id);}
             else if(retired_.count(id)){which[i]=id;action[i]="remove";}
             else for(const auto& ref:refs_)if(ref.second==id){action[i]="remove";break;}}   // a pruned tag stays retired
+        std::set<size_t> named;
+#ifndef MUTANT_CASES_WAS_UNREAD
+        // The case an item was when this save was written, as its game noted it then. The save may be older than what has happened since: what
+        // somebody else has by now, or has used up, is no longer his; what he used up himself is in his save again, as after any load.
+        for(size_t i=0;i<held.size();++i){auto& e=held[i];const auto& id=e.get("was").string();if(e.has("id")||e.has("tag")||id.empty()
+#ifndef MUTANT_CASES_WAS_ANY_BOOK
+                ||book.empty()||e.get("book").string()!=book
+#endif
+                )continue;
+            const auto found=cases_.find(id);const uint32_t hash=uint32_t(e.get("hash").integer());if(found!=cases_.end()&&found->second.hash!=hash)continue;   // another thing by now
+            if(found!=cases_.end()&&mine(found->second,hash)&&!claimed.count(id)){which[i]=id;action[i]="keep";claimed.insert(id);continue;}
+            if((found==cases_.end()||over(found->second))
+#ifndef MUTANT_CASES_WAS_ENDED_REMOVED
+                &&e.get("ended").boolean()
+#else
+                &&false
+#endif
+                ){named.insert(i);if(!backAgain(me,id))action[i]="remove";continue;}
+            if(found!=cases_.end()){which[i]=id;action[i]="remove";}
+            else if(id.size()>1&&id[0]=='c'&&issued(id))action[i]="remove";}
+#endif
 #ifndef MUTANT_CASES_HELLO_NO_ITEM_MATCH
-        for(size_t i=0;i<held.size();++i){auto& e=held[i];if(e.has("id")||e.has("tag"))continue;
+        for(size_t i=0;i<held.size();++i){auto& e=held[i];if(e.has("id")||e.has("tag")||action[i]!="adopt"||named.count(i))continue;
             const uint32_t hash=uint32_t(e.get("hash").integer());
             const Case* best=nullptr;for(auto& kv:cases_)if(!claimed.count(kv.first)&&mine(kv.second,hash)&&(!storage(e.get("where").string())? !storage(kv.second.where) : (kv.second.where==e.get("where").string()&&(kv.second.carrier==e.get("carrier").string()||(kv.second.carrier=="locker"&&lockerCarrier(e.get("carrier").string())))))&&(!best||(kv.second.where=="porter")>(best->where=="porter")))best=&kv.second;
             if(best){which[i]=best->id;action[i]="keep";claimed.insert(best->id);}}
@@ -1186,7 +1248,7 @@ private:
             if(!which[i].empty())if(const Case* c=find(which[i]))answer.set("case",entry(*c));
             if(const auto b=become.find(i);b!=become.end()){auto life=json::Value::array();for(auto n:b->second.life)life.push(n);answer.set("life",life);if(b->second.amount>0)answer.set("amount",b->second.amount);}
             answers.push(answer);}
-        seen_[me]=now;++version_;Answer a;a.body=json::Value::object();a.body.set("format",1);a.body.set("answers",answers);a.body.set("first",first);for(auto& kv:extra.members())a.body.set(kv.first,kv.second);return a;
+        seen_[me]=now;++version_;Answer a;a.body=json::Value::object();a.body.set("format",1);a.body.set("answers",answers);a.body.set("first",first);if(!book.empty())a.body.set("book",book);if(d.has("lying"))a.body.set("lying",lies);for(auto& kv:extra.members())a.body.set(kv.first,kv.second);return a;
     }
 };
 }

@@ -1034,7 +1034,7 @@ int main(int argc,char** argv) {
              require_exit_msg(c.spectate&&c.storyBosses&&c.groupSignals&&!c.groupScan&&!c.groupReplays&&c.storyFinish=="together"&&c.cutsceneSkip=="all","the file now has them on; the choices between ways stay as they were");
              require_exit_msg(launcher::strand::iniGet(up.ini,"launcher",launcher::advice::DefaultsKey)==launcher::advice::DefaultsVersion&&launcher::strand::iniGet(up.ini,"launcher","quick_chat")=="1","the upgrade is recorded and quick chat is on");
              {auto ownIni=std::string("[launcher]\nplayer_id=12\nstory_finish=each\nspectate=0\ngroup_bosses=0\nquick_chat=0\ngroup_signals=0\ngroup_load=0\ngroup_enemy_positions=0\ngroup_fights=0\n");
-              for(auto& e:launcher::extras()){std::string k=e.key;if(k!="group_materials"&&k!="group_signs"&&k!="story_panel"&&k!="status_screen"&&k!="overlay"&&k!="people_on_way"&&k!="keep_own_look"&&!launcher::launcherOnly(k))ownIni=launcher::strand::iniSet(ownIni,"launcher",k,"0");}
+              for(auto& e:launcher::extras()){std::string k=e.key;if(k!="group_materials"&&k!="group_signs"&&k!="story_panel"&&!launcher::onUnlessOff(k)&&!launcher::launcherOnly(k))ownIni=launcher::strand::iniSet(ownIni,"launcher",k,"0");}
               auto kept=launcher::advice::upgradeDefaults(ownIni);
               require_exit_msg(kept.turnedOn.empty()&&!launcher::groupChoicesFromIni(kept.ini).groupSignals&&launcher::strand::iniGet(kept.ini,"launcher",launcher::advice::DefaultsKey)==launcher::advice::DefaultsVersion,"a player on Own pace keeps the features off, and the upgrade is recorded");}
              auto again=launcher::advice::upgradeDefaults(up.ini);require_exit_msg(again.turnedOn.empty()&&again.ini==up.ini,"a second start changes nothing");
@@ -1075,7 +1075,7 @@ int main(int argc,char** argv) {
         // written only where the mod's own parser accepts it, so a session never fails to start because of a choice.
         using launcher::Group;using launcher::GroupChoices;
         auto cfgOk=[&](const launcher::Session& x){try{return launcher::config(x);}catch(const std::exception& e){require_exit_msg(false,std::string("a key choice never makes a config the mod refuses: ")+e.what());}return std::string();};
-        require_exit_msg(launcher::extras().size()==38,"thirty-eight features have a box");
+        require_exit_msg(launcher::extras().size()==40,"forty features have a box");
         {std::set<std::string> seen;for(auto& e:launcher::extras())require_exit_msg(seen.insert(e.key).second&&(GroupChoices{}.*e.field)==e.on,std::string("one entry each, at its default: ")+e.key);}
         // what each feature needs, written out here independently of the code under test
         auto expected=[&](const std::string& key,bool token,bool handover,bool buildReceived,const GroupChoices& c){
@@ -1092,7 +1092,7 @@ int main(int argc,char** argv) {
                 {"group_roster",m.groupRoster},{"group_carry",m.groupCarry},{"case_markers",m.caseMarkers}};
             auto it=fields.find(key);require_exit_msg(it!=fields.end(),"known feature: "+key);return it!=fields.end()&&it->second;};
         for(auto group:{Group::Host,Group::Join})for(bool token:{false,true})for(bool build:{true,false})for(int fights=0;fights<2;++fights)for(auto& e:launcher::extras()){
-            if(std::string(e.key)=="status_screen"||std::string(e.key)=="overlay"||std::string(e.key)=="people_on_way"||std::string(e.key)=="keep_own_look"||launcher::launcherOnly(e.key)||launcher::veteran(e.key))continue;   // on in the mod unless written false, or the player's own in every mode: their own checks below
+            if(launcher::onUnlessOff(e.key)||launcher::launcherOnly(e.key)||launcher::veteran(e.key))continue;   // on in the mod unless written false, or the player's own in every mode: their own checks below
             launcher::Session s;s.group=group;s.server="100.70.1.2";s.playerId=77;s.noticeToken=token?"Ab12cd34":"";s.buildReceived=build;
             {for(auto& x:launcher::extras())s.choices.*x.field=false;s.choices.spectate=false;}   // one feature at a time
             s.choices.*e.field=true;s.choices.fights=fights==1;s.choices.storyBosses=false;
@@ -1120,7 +1120,7 @@ int main(int argc,char** argv) {
             for(auto& e:launcher::extras())all.choices.*e.field=true;
             all.choices.storyBosses=all.choices.fights=true;
             auto parsed=mod::parseConfig(launcher::config(all));
-            bool every=true;for(auto& e:launcher::extras())every=every&&(launcher::veteran(e.key)||std::string(e.key)=="status_screen"||std::string(e.key)=="overlay"||std::string(e.key)=="people_on_way"||std::string(e.key)=="keep_own_look"||launcher::launcherOnly(e.key)||mod_has(parsed,e.key));require_exit_msg(every,"every feature at once reaches the mod");}
+            bool every=true;for(auto& e:launcher::extras())every=every&&(launcher::veteran(e.key)||launcher::onUnlessOff(e.key)||launcher::launcherOnly(e.key)||mod_has(parsed,e.key));require_exit_msg(every,"every feature at once reaches the mod");}
         {   // The switches of the group's story save are the launcher's own: on at first, kept in its settings, in no config, and no style changes them.
             launcher::GroupChoices c;require_exit_msg(c.storyCatchUp&&c.storyOffer,"both are on at first");c.storyCatchUp=c.storyOffer=false;std::string ini;
             for(auto& kv:launcher::groupChoicesPairs(c))ini=launcher::strand::iniSet(ini,"launcher",kv.first,kv.second);
@@ -1136,6 +1136,9 @@ int main(int argc,char** argv) {
                 require_exit_msg(mod::parseConfig(launcher::config(s)).overlay&&launcher::config(s).find("\"overlay\"")==std::string::npos,"the overlay is on by default and not written");
                 require_exit_msg(mod::parseConfig(launcher::config(s)).peopleOnWay&&launcher::config(s).find("people_on_way")==std::string::npos,"people on the way are there by default and not written");
                 {auto o=s;o.choices.peopleOnWay=false;const auto t=launcher::config(o);require_exit_msg(!mod::parseConfig(t).peopleOnWay&&mod::parseConfig(t).overlay,"no people on the way reaches the mod in every kind of session");}
+                {const auto t=launcher::config(s);const auto m=mod::parseConfig(t);require_exit_msg(m.groupMenu&&m.groupMenuNews&&t.find("group_menu")==std::string::npos,"the group menu and its card are on by default and not written");}
+                {auto o=s;o.choices.groupMenu=false;const auto m=mod::parseConfig(launcher::config(o));require_exit_msg(!m.groupMenu&&m.groupMenuNews&&m.overlay,"no group menu reaches the mod in every kind of session");}
+                {auto o=s;o.choices.groupMenuNews=false;const auto m=mod::parseConfig(launcher::config(o));require_exit_msg(m.groupMenu&&!m.groupMenuNews,"no card after a start reaches the mod in every kind of session");}
                 {auto o=s;o.choices.overlay=false;const auto t=launcher::config(o);require_exit_msg(t.find("\"overlay\":false")!=std::string::npos&&!mod::parseConfig(t).overlay&&mod::parseConfig(t).statusScreen,"the overlay turned off reaches the mod in every kind of session");}
                 s.choices.statusScreen=false;
                 const std::string text=launcher::config(s);

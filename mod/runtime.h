@@ -1288,11 +1288,12 @@ struct Runtime final {
     // The orders of this game's story under way that the ledger keeps (tickStoryCases, from the rows it reads): their delivered units and
     // destination, game axes. Empty unless Shared story is on with the ledger.
     std::map<uint64_t,mod::caseledger::Mission> caseMissions;
+    std::set<uint64_t> ordersInWork;   // every order under way in this game at the last look, also those the ledger does not follow (a single case)
     std::set<uint64_t> caseCompleted;   // orders seen to complete in this game while the ledger had them (caseledger.h, Tick::completed)
     void tickCaseLedger(uint64_t now);
     std::string intoHolder(uint32_t index,uint64_t handle,uint32_t construction,uint8_t kind,const std::vector<mod::worldpost::Point>& points);   // a record into a MULE post's or a facility's slot with the game's own calls
     void worldCargoMark(std::vector<mod::cargo::Record>&,bool full);   // generated lost cargo: the generator of each record (share_world_cargo)
-    void worldCargoStart();void worldCargoSave();
+    void worldCargoStart();void worldCargoSave();void endedStart();void endedSave();
     // Hand-over, loss and use through the ledger (docs/design/case-ledger.md "What becomes of today's features"): H on a ledger case
     // is the ledger's `give` to the nearest player (caseHandOver, called by tickGroupHandover; other cases keep the Desk); a
     // carried ledger case whose record is freed within 30 s of the porter going down was made lost cargo by the game (`lose`),
@@ -1994,6 +1995,8 @@ struct Runtime final {
     void ownSettled();                   // the server has settled it: the launcher is told
     bool gearKnown(bool loaded,uint64_t now);
     world::groupstory::Gear gearLook();
+    std::optional<world::groupstory::Gears> saveCases;   // which of the ledger's cases each of the newest saves holds
+    void casesRead();void savedStart();                   // the cases of the save this game starts from, for the ledger's first question
     std::optional<mod::storyfinish::Session> finishSession;std::unique_ptr<mod::storyfinish::Host> finishHost;
     uint64_t finishAt=0;std::function<void()> finishSave;std::optional<mod::story::Account> finishAccount;
     int64_t finishOfferSeen=0;std::optional<int64_t> finishAnnounced;uint64_t finishSessionAt=0;std::set<std::string> finishLogged;std::optional<mod::storyfinish::Manifest> finishAwait;

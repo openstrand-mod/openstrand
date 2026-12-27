@@ -64,7 +64,7 @@ Before before(const Places& p){
     std::error_code a,c;const auto now=p.mod/gs::GearNowFile,file=p.account/save->folder/"checkpoint.dat";
     const auto began=fs::last_write_time(now,a),wrote=fs::last_write_time(file,c);
 #ifndef MUTANT_OWNTHINGS_ANY_RECORD
-    if(a||c||wrote+std::chrono::seconds(1)<began||wrote>began+std::chrono::seconds(NowSeconds))return b;
+    if(a||c||!gs::noteOf(began,wrote))return b;
 #else
     if(a||c)return b;
 #endif
