@@ -153,6 +153,12 @@ Reply Front::handle(const Request& r,int64_t now){
         if(r.method=="POST")return world_.casesSay(t,r.body,now);
         if(r.method=="GET")return world_.casesRead(t,query(q,"since"),query(q,"area"),query(q,"x"),query(q,"z"),query(q,"r"),query(q,"job"),query(q,"start"),now);
         return notFound();}
+    // What happened to his cargo and to the group's story, and what waits for him (world.h journalRead, journalSay): the same token.
+    if(path==api::Journal){
+        auto token=r.headers.find("x-coop-token");const std::string t=token==r.headers.end()?std::string():token->second;
+        if(r.method=="GET")return world_.journalRead(t,query(q,"version"),now);
+        if(r.method=="POST")return world_.journalSay(t,r.body,now);
+        return notFound();}
     // Cargo handed from one player to another (world.h handoverSay, handoverRead): the same token.
     if(path==api::Handover){
         auto token=r.headers.find("x-coop-token");const std::string t=token==r.headers.end()?std::string():token->second;

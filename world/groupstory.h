@@ -110,9 +110,15 @@ class Store {
         if(auto no=refusedAs(who,up.epoch,r)){staged_.erase(it);return *no;}
 #endif
         auto next=s_;auto save=up.save;save.meta.generation=++next.high;save.meta.created=now;
+        // What the group did not have yet, for whoever reads the journal later. The first save of all tells nothing: it is where the group begins.
+        const auto name=save.meta.name;std::vector<int64_t> fresh;if(!s_.kept.empty())for(auto o:save.meta.done)if(const auto& had=s_.kept.front().meta.done;std::find(had.begin(),had.end(),o)==had.end())fresh.push_back(o);
         if(r==Relation::Split)next.split=std::move(save);else next.kept.insert(next.kept.begin(),std::move(save));
         if(!become(std::move(next))){have.resize(have.size()-bytes.size());return reply(507,"story save storage unavailable");}   // the last piece may be sent again
-        staged_.erase(who);return state(w,who,person,now,r==Relation::Split?"split":"current");}
+        staged_.erase(who);
+#ifndef MUTANT_GROUPSTORY_JOURNAL
+        if(!fresh.empty())w.journalStory(r==Relation::Split?"split":"story",person,name,fresh,now);
+#endif
+        return state(w,who,person,now,r==Relation::Split?"split":"current");}
     Reply decide(World& w,const json::Value& in,const std::string& who,int64_t now){
         const auto op=in.get("op").string();const auto gen=in.get("generation").integer(-1);auto next=s_;
         if(op=="remove"){next.kept.clear();next.split.reset();}
@@ -138,7 +144,11 @@ class Store {
 #ifndef MUTANT_GROUPSTORY_EPOCH_RAISED
         ++next.epoch;
 #endif
+        const bool moved=op=="remove"?!s_.kept.empty():next.kept.front().meta.generation!=s_.kept.front().meta.generation;
         if(!become(std::move(next)))return reply(507,"story save storage unavailable");
+#ifndef MUTANT_GROUPSTORY_JOURNAL
+        if(moved)w.journalStory("moved",who,w.apiMe(who).get("name").string(),{},now);
+#endif
         staged_.clear();return state(w,who,who,now);}
 public:
     // An empty path is the in-memory test store. A damaged file fails closed and is never replaced silently.

@@ -10,7 +10,7 @@ constexpr const char* Coop="/coop/";
 // The game's own world (the mod and the dashboard read these with a notice or dashboard token)
 constexpr const char* Notices="/coop/notices",*Colours="/coop/colours",*Chat="/coop/chat",*Report="/coop/report",*Stats="/coop/stats",
     *Rankings="/coop/rankings",*Travel="/coop/travel",*Map="/coop/map",*Pins="/coop/pins",*WorldIds="/coop/world-ids",
-    *Board="/coop/board",*Events="/coop/events",*Footpaths="/coop/footpaths",*Cases="/coop/cases",*Handover="/coop/handover",
+    *Board="/coop/board",*Events="/coop/events",*Footpaths="/coop/footpaths",*Cases="/coop/cases",*Journal="/coop/journal",*Handover="/coop/handover",
     *Lost="/coop/lost",*Vehicles="/coop/vehicles",*Together="/coop/together",*Built="/coop/built",*Signs="/coop/signs";
 // The launcher's API (world/api.h)
 constexpr const char* Policy="/coop/policy",*Me="/coop/me",*Mine="/coop/mine",*Friends="/coop/friends",

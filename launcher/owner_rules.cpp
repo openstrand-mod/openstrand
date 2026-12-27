@@ -79,6 +79,8 @@ std::vector<Rule> build() {
         {{"host","they keep the copy"},{"order","keep story cargo and gear, put the rest aside"}}));
     r.push_back(choice("joiner_cargo_gear","Gear of a joining player",G::Story,"Whether worn weapons and equipment can be put aside from a joining player's copy.",
         {{"keep","never put aside"},{"aside","may be put aside"}}));
+    r.push_back(choice("cargo_undo","Taking used cargo back",G::Building,"Whether a player who used up, recycled, broke or lost a thing of theirs can have it back.",
+        {{"on","within a week, once: it waits for them"},{"off","no: what is gone is gone"}}));
     r.push_back(number("joiner_cargo_timeout_seconds","Time to answer the cargo question",G::Story,"How long a joining player has to answer before the fallback is used.",10,600,"seconds"));
     r.push_back(choice("story_lead","Leading story orders",G::Story,"Whether one player leads each main or sub story order. With each nobody is refused: every player plays their own orders and the group is told who is on which.",
         {{"players","each player's own setting applies"},{"each","nobody is refused: every player starts and finishes their own orders"},{"one","one player leads each order; the others' games leave its start and finish to that player and take the outcome from the group"}}));

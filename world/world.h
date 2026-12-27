@@ -10,6 +10,7 @@
 #include "reports.h"
 #include "../common/quicklines.h"
 #include "cases.h"
+#include "journal.h"
 #include "footpaths.h"
 #include "identity.h"
 #include "../common/porterlevel.h"
@@ -199,6 +200,7 @@ struct Policy {
     // joiner_cargo ask|host|order|merge (joiner_cargo_fallback host|order, joiner_cargo_gear keep|aside, joiner_cargo_timeout_seconds 10..600):
     // what a player's first hello does with the host's cargo copy in their game (docs/design/joiner-cargo.md); the case ledger carries it out
     std::string joinerCargo="ask",joinerCargoFallback="host",joinerCargoGear="keep";int64_t joinerCargoTimeout=120;
+    std::string cargoUndo="on";   // cargo_undo on|off: whoever used up, broke or lost a thing can have it back (journal.h); friends only
     std::string storySave="on",groupStory="everyone",storyStart="players"; // Friends trusts its invitees; public and solo keep story saves off
     // play_style players|STYLE[+key=value...]: the host's group choices, used by everyone who joins with the launcher (launcher/advice.h);
     // the server keeps and hands out the text and does nothing else with it
@@ -402,6 +404,12 @@ public:
     // Authenticated by Front's configured link key, with separate event-kind and object filters.
     Reply linkEvents(const EventFilter&,const Filter&,const std::string& body,int64_t now) const;
     void importEvents(const std::string& link,const std::string& server,const std::map<EventKey,LinkEvent>&,int64_t lease,int64_t now,const Filter& objectImport,const Filter& objectExport);
+    // What happened while a player was away (journal.h, docs/design/group-menu.md): his lines, up to which he has read, and what waits for him.
+    // version: the one he has already; the same again is answered with `unchanged`. Say: {"op":"seen","id"} or {"op":"undo","id"}.
+    Reply journalRead(const std::string& token,const std::string& version,int64_t now);
+    Reply journalSay(const std::string& token,const std::string& body,int64_t now);
+    // A line for everybody about the group's story (groupstory.h): story, split or moved, by that player, with the orders that are new.
+    void journalStory(const std::string& kind,const std::string& by,const std::string& name,const std::vector<int64_t>& orders,int64_t now);
     // Deliveries made together (policy `together`; together.h): a porter's game says an order it completed with the
     // players near ({"order","number","cases","premium","x","y","z","helpers":[relay ids],"me"}); each helper the relay's
     // own places put near is credited once, with likes in his like history. A game reads its own credits since a version.
@@ -603,7 +611,9 @@ private:
     board::Store board_;
     reports::Store reports_;   // what players told the host (reportSay); saved with the world
     handover::Store handovers_;   // cargo handed over (handoverSay); saved with the world
-    cases::Store cases_;
+    cases::Store cases_;journal::Book journal_;
+    void journalTake(int64_t now);   // what the ledger says has happened since, into the journal
+    std::string nameOf(const std::string& account) const {const auto* p=playerById(account);return p?p->name:std::string();}
     std::map<std::string,cases::Place> casePlaces_;
     cases::Place casePlace(const std::string& holder,const std::string& where,const std::string& carrier,int64_t now) const;
     handover::Who handoverWho(const std::string& token,const Player& p,const std::string& relay) const;

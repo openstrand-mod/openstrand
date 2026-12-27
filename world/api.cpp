@@ -41,6 +41,7 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
         "A player who joins from the host's save is asked in the game what to do with the copy of the host's cargo; nothing is put aside without their answer.";
     if(key=="joiner_cargo_fallback")return value=="order"?"When nobody can be asked or the question times out, the story's cargo and gear are kept and the rest is put aside.":"When nobody can be asked or the question times out, the player keeps the copy.";
     if(key=="joiner_cargo_gear")return value=="aside"?"Worn weapons and equipment can be put aside too.":"Worn weapons and equipment are never put aside.";
+    if(key=="cargo_undo")return value=="on"?"Whoever used up, broke or lost a thing can have it back within a week, once.":"What was used up, broken or lost stays gone.";
     if(key=="joiner_cargo_timeout_seconds")return "The question about the host's cargo stays open for "+value+" seconds.";
     if(key=="player_rate")return value=="0"?"No HTTP request rate cap per player account.":"Each player account may make "+value+" HTTP requests per second across all addresses.";
     if(key=="player_burst")return "Each player account may save up to "+value+" HTTP requests for a burst.";
@@ -1758,6 +1759,7 @@ Reply World::casesSay(const std::string& token,const std::string& body,int64_t n
     const auto* lying=d.isObject()?cases_.find(d.get("id").string()):nullptr;const bool again=lying&&lying->where=="ground";   // its place said again: not another set-down
     auto before=cases_.version();auto a=cases_.say(me->id,d,now,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,now);},policy_.caseAbsentSeconds,policy_.muleRestockMinutes);
     if(cases_.version()!=before){dirty_=true;++changes_;}
+    journalTake(now);
     if(liveWorldBefore<=20000&&cases_.liveWorld()>20000)note("world cargo: more than 20000 live cases");
     for(const auto& w:cases_.takeWarnings())note(w);
     // The cargo statistics count what a porter set down in the world and what he took from it.
@@ -1787,12 +1789,68 @@ Reply World::casesRead(const std::string& token,const std::string& since,const s
 #endif
     auto out=cases_.read(me->id,version,a,px,pz,r,now,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,now);},policy_.caseAbsentSeconds);
     if(in){out.set("job",in);out.set("made",cases_.madeOf(uint32_t(in)));}
+    journalTake(now);
     if(cases_.version()!=before){dirty_=true;++changes_;}
     out.set("world_on",policy_.worldCargo=="on");out.set("server",serverId_);
     if(policy_.worldCargo!="on"){auto list=Value::array();for(auto& c:out.get("cases").items()){const auto id=c.get("id").string();if(!worldCaseId(id))list.push(c);}out.set("cases",list);out.set("retired",Value::array());out.set("world_set",Value::array());out.set("mules",Value::array());}
     nameHolders(out,[&](const std::string& id){for(const auto& kv:players_)if(kv.second.id==id)return kv.second.name;return std::string();});
     return ok(out);
 }
+void World::journalTake(int64_t now){
+    for(auto& h:cases_.takeHappened()){journal::Line l;l.kind=h.kind;l.by=h.by;l.byName=h.by.empty()?std::string():nameOf(h.by);l.whom=h.whom;l.hash=h.thing.hash;l.mission=h.mission;l.kept=h.kept;l.made=h.made;l.waiting=h.waiting;
+        if(h.kind=="gone"||h.kind=="lost"){l.things.push_back(h.thing);l.cases.push_back(h.id);}
+        journal_.note(std::move(l),now);dirty_=true;}}
+void World::journalStory(const std::string& kind,const std::string& by,const std::string& name,const std::vector<int64_t>& orders,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);journal::Line l;l.kind=kind;const auto who=players_.find(by);l.by=who==players_.end()?by:who->second.id;l.byName=name;l.whom=journal::Everybody;l.orders=orders;if(l.orders.size()>journal::OrdersMax)l.orders.erase(l.orders.begin(),l.orders.end()-long(journal::OrdersMax));
+    journal_.note(std::move(l),now);dirty_=true;++changes_;}
+Reply World::journalRead(const std::string& token,const std::string& version,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);auto* me=chatPlayer(token,now);
+    if(!me)return noticeTokenRefused();
+    journalTake(now);
+    if(journal_.meet(me->id)){dirty_=true;++changes_;}
+    const auto waiting=cases_.waiting(me->id,now);
+    // What waits changes without a line of its own when the game confirms it: both are in the number.
+    const auto mark=std::to_string(journal_.version())+"-"+std::to_string(cases_.stashStamp(me->id))+"-"+std::to_string(journal_.seen(me->id));
+    Value out=Value::object();out.set("format",1);out.set("version",mark);
+#ifndef MUTANT_JOURNAL_ALWAYS_WHOLE
+    if(version==mark){out.set("unchanged",true);return ok(out);}
+#endif
+    auto lines=Value::array();
+    for(const auto* l:journal_.of(me->id)){auto e=Value::object();e.set("id",l->id);e.set("ago",std::max<int64_t>(0,now-l->at));e.set("kind",l->kind);e.set("mine",l->by==me->id);e.set("everybody",l->whom==journal::Everybody);
+        // Whose thing it was, when he did something to another's.
+        auto by=nameOf(l->by);if(by.empty())by=l->byName;
+        e.set("by",by);if(l->whom!=me->id&&l->whom!=journal::Everybody)e.set("whom",nameOf(l->whom));
+        if(l->hash)e.set("hash",l->hash);
+        e.set("count",l->count);if(l->mission)e.set("order",l->mission);
+        if(l->kind=="gear"){e.set("kept",l->kept);e.set("made",l->made);e.set("waiting",l->waiting);}
+        if(!l->orders.empty()){auto o=Value::array();for(auto n:l->orders)o.push(n);e.set("orders",o);}
+        if(l->undone)e.set("undone",true);
+        if(policy_.cargoUndo=="on"&&policy_.cargo=="on"&&journal::Book::canUndo(*l,me->id,now))e.set("undo",uint64_t(l->things.size()));
+        lines.push(e);}
+    out.set("lines",lines);out.set("seen",journal_.seen(me->id));out.set("waiting",waiting);out.set("fetched",cases_.fetched(me->id));return ok(out);}
+Reply World::journalSay(const std::string& token,const std::string& body,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);auto* me=chatPlayer(token,now);
+    if(!me)return noticeTokenRefused();
+    Value d;try{d=json::parseBody(body);}catch(const std::exception&){return refuse(400,"journal","not JSON");}
+    const auto op=d.get("op").string();const auto id=d.get("id").integer(-1);
+    if((op!="seen"&&op!="undo")||id<0)return refuse(400,"journal","op is seen or undo, with a line's id");
+    Value out=Value::object();out.set("format",1);
+    if(op=="seen"){if(journal_.read(me->id,uint64_t(id))){dirty_=true;++changes_;}out.set("seen",journal_.seen(me->id));return ok(out);}
+#ifndef MUTANT_JOURNAL_UNDO_RULE
+    if(policy_.cargoUndo!="on"||policy_.cargo!="on")return refuse(403,"cargo-undo-off","used and lost cargo is not given back on this server");
+#endif
+    auto* l=journal_.find(uint64_t(id));
+    if(!l||!journal::Book::canUndo(*l,me->id,now))return refuse(409,"not-undoable","that cannot be taken back");
+    std::vector<journal::Thing> back;
+    for(size_t i=0;i<l->things.size();++i){
+#ifndef MUTANT_JOURNAL_UNDO_FOUND
+        // A lost case lies somewhere until somebody finds it: found, it is not given back as well.
+        if(l->kind=="lost"&&!cases_.foundAgain(l->cases[i],now))continue;
+#endif
+        back.push_back(l->things[i]);}
+    if(back.empty()){journal_.changed(*l);dirty_=true;return refuse(409,"found","somebody has found it already");}
+    const auto n=back.size();if(cases_.wait(me->id,std::move(back),"undo-"+std::to_string(l->id),"undo",now).empty())return refuse(507,"full","the server has no room to keep it for you");
+    journal_.changed(*l);dirty_=true;++changes_;out.set("waiting",uint64_t(n));return ok(out);}
 void World::noteTravel(uint64_t relayId,uint32_t area,const std::array<double,3>& position,uint16_t flags,uint64_t ms,int64_t seconds){
     std::lock_guard<std::mutex> g(lock_);
     if(seconds>0){
@@ -1800,7 +1858,8 @@ void World::noteTravel(uint64_t relayId,uint32_t area,const std::array<double,3>
         // The cases' upkeep counts in seconds: once a second is enough, however many samples the relay hands on.
         if(seconds!=maintainedAt_){maintainedAt_=seconds;
          const auto before=cases_.version();cases_.maintain(seconds,policy_.caseAbsentSeconds,[&](const auto& holder,const auto& where,const auto& carrier){return casePlace(holder,where,carrier,seconds);});
-         if(cases_.version()!=before)dirty_=true;}
+         if(cases_.version()!=before)dirty_=true;
+         journalTake(seconds);}
     }
     auto* p=statsPlayer(relayId);if(!p)return;
     const auto before=p->stats.values;stats::travel(p->stats,p->travel,stats::Place{position,ms,area,flags,true});

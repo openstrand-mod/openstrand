@@ -124,5 +124,14 @@ static void onDisk(){
         CHECK(full.status==507&&s.current()==Orders({1,3})&&verdict(s.chunk(&s.anna,"no room",0,"no room"))=="current");}   // the last piece again, once there is room
     {std::string all;{std::ifstream f(file,std::ios::binary);all.assign(std::istreambuf_iterator<char>(f),{});}all[all.size()-1]^=1;std::ofstream(file,std::ios::binary|std::ios::trunc)<<all;}
     {Server s;bool failed=false;try{s.f.groupStory.open(path);}catch(const std::exception&){failed=true;}CHECK(failed&&s.get(s.anna).status==503&&s.call(nullptr,"GET","policy").status==200);}}
-int main(){try{comparing();rules();goingOn();atOnce();splits();goingBack();onDisk();if(!failures)std::puts("group story oracles passed");return failures?1:0;}
+// Who was away reads in the journal who finished what, and that the owner chose another save (journal.h).
+static void journalLines(){
+    Server s;const auto lines=[&](const id::Keys& k){auto r=s.call(nullptr,"GET","journal");CHECK(r.status==403);Request q;q.method="GET";q.target="/secret/coop/journal";q.headers["x-coop-token"]=s.w.apiNoticeToken(id::account(k.pub),s.now,"",id::relayId(k.pub)).get("token").string();
+        std::string out;const auto d=body(s.f.handle(q,s.now));const auto list=d.get("lines");for(auto& l:list.items()){out+=l.get("kind").string()+(l.get("mine").boolean()?"!":"")+":";const auto o=l.get("orders");for(auto& n:o.items())out+=std::to_string(n.integer())+",";out+=" ";}return out;};
+    s.upload(s.owner,{1,2},"start");CHECK(lines(s.anna).empty());
+    s.upload(s.anna,{1,2,3,4},"anna");CHECK(lines(s.ben)=="story:3,4, "&&lines(s.anna)=="story!:3,4, ");
+    s.upload(s.ben,{1,2,3,5},"ben");CHECK(lines(s.anna)=="split:5, story!:3,4, ");
+    s.decide(&s.owner,"choose",2);CHECK(lines(s.anna)=="split:5, story!:3,4, ");          // the group stays where it was: no news
+    s.decide(&s.owner,"rollback",1);CHECK(lines(s.anna)=="moved: split:5, story!:3,4, ");}
+int main(){journalLines();try{comparing();rules();goingOn();atOnce();splits();goingBack();onDisk();if(!failures)std::puts("group story oracles passed");return failures?1:0;}
     catch(const std::exception& e){std::fprintf(stderr,"group story oracle: unexpected exception: %s\n",e.what());return 1;}}

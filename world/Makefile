@@ -60,7 +60,7 @@ MONO := ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed2551
 KEYS := identity.cpp identity.h signatures.cpp signatures.h $(MONO) ../vendor/monocypher/monocypher.h ../vendor/monocypher/monocypher-ed25519.h
 build/identity-test: identity_test.cpp $(KEYS) | build
 	$(CXX) $(FLAGS) identity_test.cpp identity.cpp signatures.cpp $(MONO) -o $@
-API := cases.h travel.cpp link_events.cpp link_events.h dashboard.cpp dashboard.h dashboard_editor.h api.cpp api.h voidouts.h pins.h handover.h relay.h presence.h ../core/relay.h ../core/broadcast.h $(KEYS)
+API := cases.h journal.h travel.cpp link_events.cpp link_events.h dashboard.cpp dashboard.h dashboard_editor.h api.cpp api.h voidouts.h pins.h handover.h relay.h presence.h ../core/relay.h ../core/broadcast.h $(KEYS)
 build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test: cases.h
 STORYSAVE_SRC = storysave_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp ../common/characters.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
 build/storysave-test: $(STORYSAVE_SRC) storysave.h storysave_format.h front.h world.h | build
@@ -71,6 +71,15 @@ storysave-mutants:
 	python3 -B test_mutants.py storysave_test.cpp
 .PHONY: storysave-test storysave-mutants
 test: storysave-test
+JOURNAL_SRC = journal_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp ../common/characters.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
+build/journal-test: $(JOURNAL_SRC) journal.h cases.h front.h world.h | build
+	$(CXX) $(FLAGS) $(JOURNAL_SRC) -o $@
+journal-test: build/journal-test
+	./build/journal-test
+journal-mutants:
+	python3 -B test_mutants.py journal_test.cpp
+.PHONY: journal-test journal-mutants
+test: journal-test
 GROUPSTORY_SRC = groupstory_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp ../common/characters.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
 build/groupstory-test: $(GROUPSTORY_SRC) groupstory.h groupstory_format.h storysave.h storysave_format.h front.h world.h | build
 	$(CXX) $(FLAGS) $(GROUPSTORY_SRC) -o $@

@@ -157,7 +157,7 @@ public:
 #else
                 if(c.where=="porter"&&absent>0&&now-last>=absent)
 #endif
-                {c.where="ground";c.holder.clear();c.carrier.clear();c.dropped=true;clearLease(c);touch(c,now);}
+                {tell("dropped","",c.holder,c);c.where="ground";c.holder.clear();c.carrier.clear();c.dropped=true;clearLease(c);touch(c,now);}
 #else
                 (void)last;(void)absent;
 #endif
@@ -202,7 +202,8 @@ public:
         if(op=="fix")return fixMule(me,d,now);
         if(op=="hello")return hello(me,d,now,lookup);
         if(op=="life")return life(me,d,now);
-        if(op=="restore")return restore(me,now,lookup);
+        if(op=="restore")return restore(me,now,lookup,d);
+        if(op=="aside")return aside(me,d,now);
         if(op=="confirm")return confirm(me,d);
         if(op=="release"){   // drops the caller's own lease; never another's, never an error when he holds none
             auto r=cases_.find(d.get("id").string());if(r==cases_.end())return error(404,"missing");
@@ -246,6 +247,7 @@ public:
 #ifndef MUTANT_CASES_TAKE_IGNORES_LEASE
             if(!c.lease.empty()&&c.lease!=me)return error(403,"leased",&c);
 #endif
+            if(c.owner!=me&&c.unit<0)tell("taken",me,c.owner,c);
             c.where="porter";c.holder=me;c.carrier.clear();c.custodian.clear();c.placedBy.clear();c.at=here;seen_[me]=now;clearLease(c);touch(c,now);return done(c);
         }
         if(op=="gone"&&c.where=="ground"){
@@ -322,6 +324,7 @@ public:
                 if(!near(here,target,dest=="vehicle"?15:10))return error(403,"far",&c);
 #endif
                 p=target;}
+            if(op=="lose"||(dest=="mule"&&c.where!="mule"&&c.where!="post"))tell(op=="lose"?"lost":"stolen",op=="lose"?me:std::string(),c.owner,c);
             c.custodian=dest=="mule"||dest=="post"?me:std::string();
             c.where=dest;c.holder=dest=="mule"?carrier:storage(dest)?me:std::string();c.carrier=storage(dest)||dest=="post"?carrier:std::string();c.at=p;
             if(op=="lose"&&d.has("mission")&&c.unit<0)c.mission=d.get("mission").integer();
@@ -332,10 +335,13 @@ public:
 #ifndef MUTANT_CASES_GIVE_ANY_DISTANCE
             if(!near(here,target,dest=="vehicle"?15:10))return error(403,"far",&c);
 #endif
+            tell("given",me,to,c);
             c.custodian.clear();
             c.where=dest;c.holder=to;c.owner=to;c.carrier=dest=="porter"?std::string():carrier;c.at=target;seen_[to]=now;
             giving_[me]=giving_[to]=now+LeaseSeconds;
         }else{
+            // An order's case is the group's: everybody hears who handed it in. Any other is its owner's.
+            if(op=="gone"||c.unit>=0||c.owner!=me)tell(op=="deliver"?"delivered":"gone",me,op=="deliver"&&c.unit>=0?"*":c.owner,c);
             c.where=op=="deliver"?"delivered":"gone";c.holder.clear();c.carrier.clear();c.custodian.clear();
             if(op=="deliver"){c.by=me;c.delivered=now;}}
         c.placedBy=op=="put"&&c.where=="ground"?me:std::string();
@@ -485,6 +491,19 @@ public:
     void joiner(const Joiner& j){joiner_=j;}
     struct StashItem {uint32_t hash=0;std::array<double,2> life{};double amount=0;std::string where,carrier;bool restored=false;int slot=0;};   // slot: the place on his body it was worn or carried at, 0 when not known
     struct Stash {std::string id,generation,how;int64_t made=0;bool confirmed=false;std::vector<StashItem> items;};
+    // What happened to somebody's cargo, for the journal (journal.h): World takes it after each call. whom: the account it is about, "*" everybody.
+    struct Happened {std::string kind,by,whom,id;StashItem thing;int64_t mission=0,kept=0,made=0,waiting=0;};
+    std::vector<Happened> takeHappened(){auto h=std::move(happened_);happened_.clear();return h;}
+    // Changes whenever what waits for him does.
+    uint64_t stashStamp(const std::string& me) const {uint64_t n=0;if(auto* v=stashOf(me))for(auto& b:*v){n=n*31+std::hash<std::string>{}(b.id)+b.confirmed;for(auto& x:b.items)n=n*3+x.restored;}return n%1000000007;}
+    // Things that wait for him from now on, as if they had been put aside: "" when there is no room. from: what they come from, for the batch's name.
+    std::string wait(const std::string& me,std::vector<StashItem> items,const std::string& from,const char* how,int64_t now){
+        size_t total=0;for(auto& kv:stash_)for(auto& b:kv.second)total+=b.items.size();
+        if(items.empty()||total+items.size()>StashMax||stash_[me].size()>=StashBatchesMax){if(stash_[me].empty())stash_.erase(me);return {};}
+        for(auto& x:items){x.restored=false;if(x.where!="porter"&&!(x.where=="shelf"&&lockerCarrier(x.carrier))){x.where="porter";x.carrier.clear();x.slot=0;}}
+        Stash b;b.id="s"+std::to_string(++stashCounter_);b.generation=from;b.how=how;b.made=now;b.confirmed=true;b.items=std::move(items);const auto id=b.id;stash_[me].push_back(std::move(b));++version_;return id;}
+    // A lost case that is given back to its owner is over. false: it is not lost (any more).
+    bool foundAgain(const std::string& id,int64_t now){auto i=cases_.find(id);if(i==cases_.end()||i->second.where!="lost")return false;end(i->second,now);return true;}
     const std::vector<Stash>* stashOf(const std::string& account) const {auto i=stash_.find(account);return i==stash_.end()?nullptr:&i->second;}
     size_t stashedItems(const std::string& account) const {size_t n=0;if(auto* v=stashOf(account))for(auto& b:*v)for(auto& x:b.items)n+=!x.restored;return n;}
     // Joiner cargo: markers of first hellos. Saved with the ledger.
@@ -725,6 +744,7 @@ private:
         else if(waiting)warnings_.push_back("own things: the stash is full, "+std::to_string(waiting)+" things of "+me+" could not be kept");
         report.set("state","done");for(size_t i:used)++(whereOf(held[i])=="shelf"?shelved:onHim);
         report.set("kept",uint64_t(onHim));report.set("stored",uint64_t(shelved));report.set("places",places);report.set("given",uint64_t(made));report.set("waiting",uint64_t(waiting));report.set("cases",given);extra.set("own",report);
+        {Happened h;h.kind="gear";h.whom=me;h.kept=int64_t(onHim+shelved);h.made=int64_t(made);h.waiting=int64_t(waiting+foreign.size());happened_.push_back(std::move(h));}
         return true;}
     std::string nextId(){uint64_t n=++counter_;std::string id;do{id="0123456789abcdefghijklmnopqrstuvwxyz"[n%36]+id;n/=36;}while(n);return "c"+id;}
     void dropBatch(const std::string& me,const std::string& id){auto i=stash_.find(me);if(i==stash_.end())return;auto& v=i->second;v.erase(std::remove_if(v.begin(),v.end(),[&](const Stash& b){return b.id==id;}),v.end());if(v.empty())stash_.erase(i);}
@@ -736,17 +756,26 @@ private:
     // Gives the account's stashed items back: each becomes a case on their porter (the game makes the item the way it makes any case
     // the ledger gives it), with the condition and amount it had; what lay in a locker goes back into that locker, and what he wore or carried is
     // named with its place on his body. Only batches the game confirmed deleting; never more than were stashed.
-    Answer restore(const std::string& me,int64_t now,const Lookup& lookup){
+    // d may name one batch and which of its things (from 1): only those.
+    Answer restore(const std::string& me,int64_t now,const Lookup& lookup,const json::Value& d={}){
+        const auto only=d.get("batch").string();std::set<int64_t> chosen;
+        if(d.has("items")){if(only.empty()||!d.get("items").isArray()||d.get("items").items().empty()||d.get("items").items().size()>OwnMax)return error(400,"items");
+            for(auto& n:d.get("items").items()){if(!n.isInt()||n.integer()<1)return error(400,"items");chosen.insert(n.integer());}}
+        if(!only.empty()&&!batchOf(me,only))return error(404,"batch");
         size_t made=0,stored=0,left=0,waiting=0,mine=0,live=0,owned=0;for(auto& kv:cases_){const Case& c=kv.second;if(counted(c)){++live;mine+=c.creator==me;}else if(!ended(c)&&ownThing(c))owned+=c.creator==me;}
         const Place here=lookup?lookup(me,"porter",""):Place{};
         auto list=json::Value::array(),places=json::Value::array();auto it=stash_.find(me);
         if(it!=stash_.end()){
             for(auto b=it->second.begin();b!=it->second.end();){
+                if(!only.empty()&&b->id!=only){++b;continue;}
 #ifndef MUTANT_CASES_RESTORE_UNCONFIRMED
                 if(!b->confirmed){for(auto& x:b->items)waiting+=!x.restored;++b;continue;}
 #endif
                 size_t idx=0;
                 for(auto& x:b->items){++idx;if(x.restored)continue;
+#ifndef MUTANT_CASES_RESTORE_CHOSEN
+                    if(!chosen.empty()&&!chosen.count(int64_t(idx)))continue;
+#endif
                     // What a catch-up put aside or kept waiting stays a thing of that catch-up: undone, it ends with it (live gs21: nine things twice).
 #ifndef MUTANT_CASES_RESTORE_OUTLIVES_UNDO
                     const bool own=(b->how=="own"||b->how=="own-waits")&&b->generation.compare(0,4,"own-")==0;
@@ -763,12 +792,53 @@ private:
 #ifndef MUTANT_CASES_RESTORE_TWICE
                     x.restored=true;
 #endif
+                    tell("fetched",me,me,c);
                     ++made;if(own)++owned;else{++mine;++live;}list.push(entry(c));if(x.slot&&c.where=="porter"){auto p=json::Value::object();p.set("id",c.id);p.set("slot",x.slot);places.push(p);}}
                 bool all=std::all_of(b->items.begin(),b->items.end(),[](const StashItem& x){return x.restored;});
                 if(all)b=it->second.erase(b);else ++b;}
             if(it->second.empty())stash_.erase(it);}
         if(made){for(auto& kv:firsts_)if(kv.first.first==me&&!kv.second.batch.empty()&&!batchOf(me,kv.second.batch))kv.second.batch.clear();++version_;}
         Answer a;a.body=json::Value::object();a.body.set("format",1);a.body.set("restored",uint64_t(made));a.body.set("stored",uint64_t(stored));a.body.set("remaining",uint64_t(left));a.body.set("waiting",uint64_t(waiting));a.body.set("cases",list);a.body.set("places",places);return a;}
+    static bool cameBack(const std::string& ref){return ref.compare(0,8,"restore:")==0||(ref.compare(0,4,"own:")==0&&std::count(ref.begin(),ref.end(),'.')>=2);}
+    // Things he fetched by mistake wait again. Only what came from there, and only while it is his and with him or in his locker.
+    Answer aside(const std::string& me,const json::Value& d,int64_t now){
+        const auto& ids=d.get("ids");if(!ids.isArray()||ids.items().empty()||ids.items().size()>PerPlayer)return error(400,"ids");
+        std::map<std::string,std::vector<StashItem>> back;std::vector<Case*> over;std::set<std::string> named;
+        for(auto& v:ids.items()){auto i=cases_.find(v.string());if(i==cases_.end())return error(404,"missing");
+            Case& c=i->second;if(!named.insert(c.id).second)return error(400,"ids");
+            const auto ref=json::parse(c.ref).string();const bool restored=cameBack(ref)&&ref[0]=='r',own=cameBack(ref)&&!restored;
+#ifndef MUTANT_CASES_ASIDE_ANYONES
+            if(c.creator!=me||c.holder!=me||!(c.where=="porter"||c.where=="shelf"))return error(403,"not-yours",&c);
+#endif
+#ifndef MUTANT_CASES_ASIDE_ANYTHING
+            if(!restored&&!own)return error(403,"not-fetched",&c);
+#endif
+            // What belongs to a catch-up goes back to it: undone, it ends with it.
+            back[own?ownKey(ref.substr(4,ref.find('.')-4)):"back"].push_back(thingOf(c));over.push_back(&c);}
+        size_t total=0;for(auto& kv:stash_)for(auto& b:kv.second)total+=b.items.size();
+        if(total+over.size()>StashMax||stash_[me].size()+back.size()>StashBatchesMax)return error(429,"caps");
+        for(auto* c:over){tell("aside",me,me,*c);end(*c,now);}
+        for(auto& [from,items]:back)wait(me,std::move(items),from,from=="back"?"back":"own-waits",now);
+        Answer a;a.body=json::Value::object();a.body.set("format",1);a.body.set("aside",uint64_t(over.size()));return a;}
+public:
+    // What waits for him, thing by thing, as restore names them.
+    // What he fetched and still has: the cases that may be put aside again.
+    json::Value fetched(const std::string& me) const {auto out=json::Value::array();
+        for(auto& [id,c]:cases_)if(c.creator==me&&c.holder==me&&(c.where=="porter"||c.where=="shelf")
+#ifndef MUTANT_CASES_FETCHED_ANYTHING
+            &&!c.ref.empty()&&cameBack(json::parse(c.ref).string())
+#endif
+            )out.push(id);
+        return out;}
+    json::Value waiting(const std::string& me,int64_t now) const {
+        auto out=json::Value::array();const auto* v=stashOf(me);if(!v)return out;
+        for(auto& b:*v){auto e=json::Value::object(),items=json::Value::array();size_t n=0;
+            for(auto& x:b.items){++n;if(x.restored)continue;
+                auto i=json::Value::object();i.set("n",uint64_t(n));i.set("hash",x.hash);auto life=json::Value::array();for(auto l:x.life)life.push(l);i.set("life",life);i.set("amount",x.amount);i.set("where",x.where);if(!x.carrier.empty())i.set("carrier",x.carrier);if(x.slot)i.set("slot",x.slot);items.push(i);}
+            if(items.items().empty())continue;
+            e.set("batch",b.id);e.set("how",b.how);e.set("ago",std::max<int64_t>(0,now-b.made));e.set("ready",b.confirmed);e.set("items",items);out.push(e);}
+        return out;}
+private:
     static bool generationOk(const std::string& g){return !g.empty()&&g.size()<=64&&std::all_of(g.begin(),g.end(),[](char c){return (c>='0'&&c<='9')||(c>='a'&&c<='z')||(c>='A'&&c<='Z')||c=='.'||c=='_'||c==':'||c=='-';});}
     struct MuleRound {uint32_t next=0;int64_t restock=0;uint64_t stamp=0;uint32_t item=0;double amount=0;};   // stamp: the version of its last change, for the feed
     static json::Value muleEntry(const std::string& uuid,const MuleRound& r,int64_t now){
@@ -789,6 +859,12 @@ private:
     std::deque<std::pair<std::string,uint64_t>> removed_;
     uint64_t counter_=0,version_=0,floor_=0;
     std::vector<std::string> warnings_;uint8_t warned_=0;
+    std::vector<Happened> happened_;
+    static StashItem thingOf(const Case& c){StashItem x;x.hash=c.hash;x.life=c.life;x.amount=c.amount;x.where=storage(c.where)?c.where:"porter";x.carrier=storage(c.where)?c.carrier:std::string();return x;}
+    // A job's own crates are the run's business, not somebody's cargo. Called while the case still is what it was.
+    void tell(const char* kind,const std::string& by,const std::string& whom,const Case& c){
+        if(c.job||whom.empty())return;
+        Happened h;h.kind=kind;h.by=by;h.whom=whom;h.id=c.id;h.mission=c.mission;h.thing=thingOf(c);happened_.push_back(std::move(h));}
     void warn(uint8_t bit,const char* text){if(!(warned_&bit)){warned_|=bit;warnings_.push_back(text);}}
     template<class F> void pruneDone(size_t count,size_t most,F pred){
         if(count<=most)return;

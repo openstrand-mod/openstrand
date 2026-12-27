@@ -87,6 +87,7 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 | `joiner_cargo` | `ask`, `host`, `order`, `merge` | `ask` | `ask` | `ask` |
 | `joiner_cargo_fallback` | `host`, `order` | `host` | `host` | `host` |
 | `joiner_cargo_gear` | `keep`, `aside` | `keep` | `keep` | `keep` |
+| `cargo_undo` | `on`, `off` | `on` | `off` | `off` |
 | `joiner_cargo_timeout_seconds` | `10..600` s | `120` | `120` | `120` |
 | `enemies` | `on`, `off` | `on` | `off` | `on` |
 | `lockers` | `on`, `off` | `on` | `off` | `on` |
@@ -178,6 +179,8 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
   acts as the `order` rule.
 - **`joiner_cargo_gear`** (default `keep`): `keep` never puts worn weapons and equipment aside; `aside` allows it for
   `order`, `merge` and an answer of the player.
+- **`cargo_undo`** (default `on` between friends, `off` on a public server): whoever used up, recycled, broke or lost a thing can have it back within a
+  week, once. Among strangers this would be a way to copy cargo.
 - **`joiner_cargo_timeout_seconds`** (default `120`, `10..600`): how long the question stays open.
 - **`enemies`**: shares MULE downs, camp alarms, BT gazers, rain, boss replays, voidout craters and MULE positions.
 - **`lockers`**: shares facility and postbox shared-locker deposits through the game's mission calls.
