@@ -227,7 +227,7 @@ namespace mod_runtime {
                     if(sent>=4||!world::orderflags::text(s.text,world::orderflags::SubtitleTextMost)||s.text.empty())continue;
                     sr::Line l;l.key=key;l.word5=s.p5;l.word6=s.p6;l.mode=s.mode>2?0:s.mode;l.text=s.text;
                     if(world::orderflags::text(s.speaker,world::orderflags::SubtitleSpeakerMost))l.speaker=s.speaker;
-                    if(srBook.localShown(key,now)&&config.subtitleRelayApply)sr::applyRemove(*sampler,key);   // this game shows it itself now
+                    for(auto k:srBook.localShown(key,now))if(config.subtitleRelayApply)sr::applyRemove(*sampler,k);   // this game has its own talk now
                     say.push_back(sr::show(l));++sent;}}}
         if(!say.empty())if(auto* courier=groupCourier())courier->send(say);
     }

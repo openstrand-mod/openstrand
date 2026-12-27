@@ -9,7 +9,7 @@ verification status is in [STATUS.md](STATUS.md).
 - **No waiting at the terminal.** When a friend hands in a shared order, you can hand it in right away. Until now you had to wait until all of their scenes were over, the private room too.
 - **The lines about your shared order are easier to read.** They stand below the game's own order text instead of on top of it, and say what is still to be picked up. A case on a friend's back is no longer called missing.
 - After a cutscene no more old lines about who was watching it, and the vote to skip is shown once, not twice.
-- A friend's subtitle no longer stays on your screen for good when you open the map or the pause menu while it is up. You see it once, not once per friend, and only when the friend is near you.
+- A friend's subtitle no longer stays on your screen for good when you open the map or the pause menu while it is up. You see it once, not once per friend, only when the friend is near you, and never on top of a talk of your own.
 - When players stand in one spot, their names are above each other instead of on top of each other.
 - A server no longer refuses the story number of a finished save, over and over.
 

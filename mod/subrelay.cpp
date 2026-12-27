@@ -27,6 +27,10 @@ bool Book::hear(const groupevents::Event& e,Line& out,uint64_t now,bool faraway)
 #ifndef MUTANT_SUBRELAY_FAR
     if(faraway)return false;                // said to somebody elsewhere
 #endif
+#ifndef MUTANT_SUBRELAY_OWN_TALK
+    if(ownAt_&&now<ownAt_+OwnTalkMs)return false;
+    for(auto& r:recent_)if(!r.second)return false;   // a line of this game's own is up
+#endif
     for(auto i=recent_.begin();i!=recent_.end();)i=(i->second&&now>=i->second+RecentMs)?recent_.erase(i):std::next(i);
 #ifndef MUTANT_SUBRELAY_LOCAL
     if(recent_.count(k))return false;    // this game plays the scene (or did, or a friend's copy was up): seen already
@@ -38,15 +42,16 @@ bool Book::hear(const groupevents::Event& e,Line& out,uint64_t now,bool faraway)
     out.key=k;out.text=e.text;out.speaker=e.speaker;out.kind=uint8_t(e.data[0]);out.word5=uint32_t(e.data[1]);out.word6=uint32_t(e.data[2]);out.mode=uint8_t(e.data[3]);
     return true;
 }
-bool Book::localShown(uint64_t key,uint64_t){
-    recent_[key]=0;
-#ifdef MUTANT_SUBRELAY_LOCAL_LATE
-    return false;
-#else
-    return shown_.erase(key)>0;
+std::vector<uint64_t> Book::localShown(uint64_t key,uint64_t now){
+    recent_[key]=0;ownAt_=now?now:1;
+    std::vector<uint64_t> out;
+#ifndef MUTANT_SUBRELAY_LOCAL_LATE
+    for(auto& r:shown_){out.push_back(r.first);if(r.first!=key)recent_[r.first]=now?now:1;}
+    shown_.clear();
 #endif
+    return out;
 }
-void Book::localRemoved(uint64_t key,uint64_t now){recent_[key]=now?now:1;}
+void Book::localRemoved(uint64_t key,uint64_t now){recent_[key]=now?now:1;ownAt_=now?now:1;}
 bool Book::removeOf(const groupevents::Event& e,uint64_t& key,uint64_t now){
     if(e.kind!="subtitle"||e.own||e.value!=0||e.key<1)return false;
     key=uint64_t(e.key);if(!shown_.erase(key))return false;

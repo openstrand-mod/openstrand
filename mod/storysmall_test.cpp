@@ -431,11 +431,15 @@ static void subs(){
     CHECK(!b.hear(e,got,t));                                     // a repeat is not shown twice
     Event r=remove(l.key);r.party=2;uint64_t rk=0;CHECK(b.removeOf(r,rk,t+5)&&rk==l.key&&b.shown()==0&&!b.removeOf(r,rk,t+5));
     CHECK(!b.hear(e,got,t+60000)&&b.hear(e,got,t+5+RecentMs));   // a second friend's copy of the same line is not shown again; much later it is
-    Book c;CHECK(!c.localShown(l.key,t));CHECK(!c.hear(e,got,t));   // this game plays the scene itself
+    Book c;CHECK(c.localShown(l.key,t).empty());CHECK(!c.hear(e,got,t));   // this game plays the scene itself
     c.localRemoved(l.key,t+1000);CHECK(!c.hear(e,got,t+2000));   // and just played it: a friend's later copy is not shown again
     CHECK(c.hear(e,got,t+1000+RecentMs));                   // long after its own remove a friend's line shows
     // A relayed copy is up when this game plays the line itself: forgotten here, the caller takes it down.
-    {Book f;CHECK(f.hear(e,got,t)&&f.localShown(l.key,t+500)&&f.shown()==0&&!f.hear(e,got,t+600));}
+    {Book f;CHECK(f.hear(e,got,t));auto down=f.localShown(l.key,t+500);CHECK(down.size()==1&&down[0]==l.key&&f.shown()==0&&!f.hear(e,got,t+600));}
+    // Any line of this game's own: the friend's lines go, and none comes while it is up or shortly after it.
+    {Event o=e;o.key=int64_t(hashKey(k2));Book f;CHECK(f.hear(e,got,t));auto down=f.localShown(77,t+500);CHECK(down.size()==1&&down[0]==l.key&&f.shown()==0);
+     CHECK(!f.hear(o,got,t+600)&&!f.hear(o,got,t+500+2*OwnTalkMs));f.localRemoved(77,t+60000);
+     CHECK(!f.hear(o,got,t+60000+OwnTalkMs-1)&&!f.hear(e,got,t+60000+OwnTalkMs)&&f.hear(o,got,t+60000+OwnTalkMs));}
     // A line heard StaleAgeS late is over in the sender's game.
     {Event late=e;late.age=StaleAgeS;Book g;CHECK(!g.hear(late,got,t));late.age=StaleAgeS-1;CHECK(g.hear(late,got,t));}
     // A relayed line whose remove never comes is taken down after ShownMostMs, once; its late remove changes nothing.

@@ -299,7 +299,7 @@ def deliver(tag, slot, name, aside=(), log=print):
         ds(tag, slot, 'shot', f'deliver-nomenu-s{slot}'); return out
     pad_done(tag, slot, ['point 0.234 0.293 1200 LMB', 'wait 2500'], timeout=30)
     out['handover'] = to_handover(tag, slot)
-    rc, txt = storydrive(tag, slot, 'skip', '300', timeout=500)   # storydrive kind 'handover' clicks Next
+    rc, txt = storydrive(tag, slot, 'skip', '420', timeout=620)   # storydrive kind 'handover' clicks Next
     out['skip'] = txt.strip().splitlines()[-1][:200] if txt.strip() else rc
     return out
 
@@ -373,7 +373,7 @@ def recycle_crystals(tag, slot, name, aside=()):
         return {'ok': False, 'why': 'no crystals row on Recycle', 'ui': line}
     pad_done(tag, slot, ['tap ENTER', 'wait 3000', 'key D 2500', 'wait 1000', 'tap ENTER', 'wait 3000',
                          'point 0.234 0.803 1500 LMB', 'wait 6000'], timeout=60)
-    rc, txt = storydrive(tag, slot, 'skip', '300', timeout=500)
+    rc, txt = storydrive(tag, slot, 'skip', '420', timeout=620)
     return {'ok': rc == 0, 'skip': txt.strip().splitlines()[-1][:200] if txt.strip() else rc}
 
 

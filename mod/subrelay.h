@@ -29,14 +29,17 @@ groupevents::Event remove(uint64_t key);
 // A friend's line is for those around him: from a player known to be further than NearM away it is not shown.
 // The 15 s take-down follows Stranded Together's subtitle relay (native/mod/sub_relay.cpp).
 constexpr uint64_t ShownMostMs=15000,RecentMs=600000;constexpr int64_t StaleAgeS=8;constexpr double NearM=60;
+// While this game has lines of its own up, and until OwnTalkMs after the last (the pause between two lines of a talk), no friend's line comes on
+// top of them (live st56: two players at one hologram, each with both texts over each other).
+constexpr uint64_t OwnTalkMs=8000;
 class Book {
 public:
     // Heard from another player at NOW (ms): the line to show now, or nothing (a repeat, an echo, a stale line, a line
     // this game plays, or that was up here lately). faraway: the player who said it is known to be further than NearM away.
     bool hear(const groupevents::Event&,Line& out,uint64_t now,bool faraway=false);
-    // This game's own request: remembered, so the relayed copy of the same line is not shown twice. True when a relayed
-    // copy of it is up: that copy is forgotten and the caller takes it down (the game shows the line itself now).
-    bool localShown(uint64_t key,uint64_t now);
+    // This game's own request: remembered, so the relayed copy of the same line is not shown twice. The relayed
+    // lines that were up are forgotten and returned for the caller to take down (this game has its own talk now).
+    std::vector<uint64_t> localShown(uint64_t key,uint64_t now);
     void localRemoved(uint64_t key,uint64_t now);
     bool removeOf(const groupevents::Event&,uint64_t& key,uint64_t now);
     // The relayed lines up for ShownMostMs or more: forgotten, returned for the caller to take down.
@@ -47,7 +50,7 @@ public:
     void leave(uint64_t now);
     size_t shown() const {return shown_.size();}
 private:
-    std::map<uint64_t,uint64_t> recent_,shown_;   // key -> 0 while this game plays it, else when it went (its own or a friend's copy); key -> when a friend's copy came up
+    std::map<uint64_t,uint64_t> recent_,shown_;uint64_t ownAt_=0;   // key -> 0 while this game plays it, else when it went (its own or a friend's copy); key -> when a friend's copy came up
 };
 // ---- The game (Windows; elsewhere install fails and the rest is empty)
 constexpr uint64_t LocVtableRva=0x3c1e730,UiVtableRva=0x3f15208,PlayerMgrRva=game::PlayerManager::Slot,PlayerFindRva=game::PlayerManager::NumberLookup;
