@@ -1369,7 +1369,7 @@ void settleAtStart(strand::Target t,const strand::Policy& rules){
 }
 // At a start, before the game: whether the group is further on than the playthrough `id` and the player wants to go on from there. A story that
 // is further on than the group's goes up here too, for a launcher that was closed while the game ran. It never stands in the way of the start.
-struct GroupPick {bool take=false;gf::State state;};
+struct GroupPick {bool take=false;gf::State state;bool compared=false;};
 // ---- The player's own gear and lockers over such a start (ownthings.h) ----
 own::Places ownPlaces(const std::string& id,const std::string& server){return {finishMod(),store->setFolder(id)/gameAccount().folder(),options.data/"playthroughs"/id,id,server};}
 // Read before another save takes the place of the one in `id`. Only a server of this version gives a player their things back.
@@ -1401,7 +1401,7 @@ GroupPick groupAtStart(strand::Target t,const strand::Policy& rules,const std::s
         auto c=groupSession(id);std::string refused;auto r=gf::round(t,strand::transport(t),c,finishMod(),store->setFolder(id)/gameAccount().folder(),refused);
         diagnostic.Line("group story at the start: "+gf::line(r));
         keepPublish(id,r);if(r.look!=gf::Look::Ok)return out;
-        out.state=r.state;if(r.adopt)keepGroupNumber(id,gf::EpochField,r.state.epoch);
+        out.state=r.state;out.compared=r.decision.next!=gf::Next::Unknown;if(r.adopt)keepGroupNumber(id,gf::EpochField,r.state.epoch);
         if((r.decision.next!=gf::Next::CatchUp&&r.decision.next!=gf::Next::Moved)||!groupChoices.storyCatchUp)return out;
         groupStory.asked=r.state.save->generation;out.take=askGroup(gf::question(r.decision,r.state,store->progress(id),own::words(ownBefore(id,rules),groupChoices.takeGear)));
         if(!out.take&&r.decision.next==gf::Next::Moved)keepGroupNumber(id,gf::DeclinedField,r.state.save->generation);
@@ -1462,6 +1462,7 @@ bool joinStory(const Session& s,const strand::Policy& rules,std::string& said){
     bool finishedOffer=ff::offerInstead(plan,offer);
     if(finishedOffer)look.meta=*finished;
     if(group.take){look.meta=gf::plain(*group.state.save);plan.act=pf::Plan::Take;plan.serverStory=true;plan.newTogether=false;plan.note.clear();}
+    else if(group.compared&&plan.act==pf::Plan::Mine&&!plan.newTogether)plan.note.clear();   // the group's story was compared, and he was asked: no advice about the host's save beside it
     std::string mineName=hasOwn?mine->name:std::string();
     if(!hasOwn&&(plan.act==pf::Plan::Ask||plan.act==pf::Plan::Warn)){   // nothing of the server's own yet: show the save the player would play now
         plan.decision.mine=store->progress(store->active());if(auto a=store->get(store->active()))mineName=a->name;}

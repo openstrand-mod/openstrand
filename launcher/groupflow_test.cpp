@@ -135,7 +135,9 @@ int main(){
         anna.c.declined=r.state.save->generation;r=anna.go();CHECK(r.decision.next==Next::Own&&!r.adopt&&playLine(r).find("a story of your own")!=std::string::npos&&news(r,"p").get("kind").string().empty()&&line(r)=="goes on with a story of their own");
         ben.play(5,{10,144,150});CHECK(ben.go().sent==Sent::Current);CHECK(anna.go().decision.next==Next::Moved);anna.c.declined=0;CHECK(settle(host.t,s.fetch(),"rollback",after.save->generation,after,why)&&after.epoch==3&&after.save->hash==hashOf(3));
         r=ben.go();CHECK(!r.sent&&r.decision.next==Next::Moved&&r.decision.gained.empty());
-        CHECK(settle(host.t,s.fetch(),"remove",0,after,why)&&!after.save);}
+        CHECK(settle(host.t,s.fetch(),"remove",0,after,why)&&!after.save);
+        // Emptied: the next player brings a new one, from whatever state of the group he comes, and the others are asked as ever.
+        r=ben.go();CHECK(r.sent==Sent::Current&&r.state.save&&ben.c.epoch==r.state.epoch);r=anna.go();CHECK(!r.sent&&r.decision.next==Next::Moved);}
     {   // What is no save never goes up, and a banned player's does not.
         Server s;Player anna(s,dir,"a5");State after;std::string why;CHECK(put(anna.t,s.fetch(),"nonsense","",{10},1,saves::Store::Steam,after,why)==Sent::Failed&&s.posts==0);
         anna.play(1,{10});auto away=[](const std::string&,const std::string&,const strand::Headers&,const std::string&,strand::Http&){return false;};

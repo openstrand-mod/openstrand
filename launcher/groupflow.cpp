@@ -206,7 +206,12 @@ Round round(const strand::Target& t,const Fetch& fetch,const Session& c,const fs
 #endif
     if(!offer)return r;
     const auto print=world::storysave::hash(m.save.bytes)+"/"+std::to_string(r.state.epoch);if(print==refused)return r;
-    State after;r.sent=put(t,fetch,m.save.bytes,m.save.title,m.done,c.epoch?c.epoch:r.state.epoch,c.store,after,r.message);
+    // Which state of the group this story comes from. Where the owner emptied the store there is nothing it could displace: the first one starts anew.
+    auto epoch=c.epoch?c.epoch:r.state.epoch;
+#ifndef MUTANT_GROUPFLOW_EMPTIED
+    if(!r.state.save)epoch=r.state.epoch;
+#endif
+    State after;r.sent=put(t,fetch,m.save.bytes,m.save.title,m.done,epoch,c.store,after,r.message);
     if(*r.sent==Sent::Current||*r.sent==Sent::Split){r.state=after;r.adopt=true;r.message.clear();}
 #ifndef MUTANT_GROUPFLOW_REFUSED
     else if(*r.sent!=Sent::Failed)refused=print;
