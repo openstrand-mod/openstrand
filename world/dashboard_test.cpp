@@ -74,7 +74,7 @@ int main(){
     s.set("dashboard=players");auto replacement=s.mint(s.ann);CHECK(s.read(ann).status==403&&s.read(replacement).status==200);
     s.w.kick(playerId(account));CHECK(s.read(replacement).status==403);
     auto expired=s.mint(s.bob);s.now+=NoticeTokenUnusedSeconds+1;CHECK(s.read(expired).status==403);
-    auto idle=s.mint(s.bob);CHECK(s.read(idle).status==200);s.now+=NoticeTokenIdleSeconds+1;CHECK(s.read(idle).status==403);
+    auto idle=s.mint(s.bob);CHECK(s.read(idle).status==200);s.now+=DashboardTokenIdleSeconds+1;CHECK(s.read(idle).status==403);
     s.now+=EventKeepSeconds;
     CHECK(s.doc(idle=s.mint(s.bob)).get("events").items().size()==1); // MULE expired, level retained
     s.w.ban(playerId(id::account(s.bob.pub)),true);CHECK(s.read(idle).status==403&&s.signedCall(s.bob,"POST","dashboard-token").status==403);

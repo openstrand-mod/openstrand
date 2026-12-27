@@ -14,6 +14,16 @@
 namespace mod_runtime {
 namespace {
 CharGearState& state(Runtime& r){return r.charState->gear;}
+// The game's own collision switch, looked up once (chargear.h SelfUnsolid).
+void solidSwitch(Runtime& r){
+    auto& g=state(r);
+    if(g.solidTried)return;
+    g.solidTried=true;
+#ifndef MOD_FAKE_NETWORK
+    try{auto n=mod::passenger::nativeSolid(*r.sampler);g.solid.solid=n.solid;g.solid.set=n.set;}catch(const std::exception&){}
+#endif
+    if(!g.solid.set)r.note("CHARGEAR the collision switch differs in this build: what a character or another player wears stays solid\n");
+}
 // A new world (another porter entity): every cached model and anchor belonged to the old one's entities.
 void worldIs(Runtime& r,uint64_t porter){
     auto& g=state(r);
@@ -186,11 +196,7 @@ void charGearSelfHide(Runtime& r,bool between){
     // The own gear is never solid (chargear::SelfUnsolid): every piece worn on the self body, every 250 ms while it stands in.
     if(on&&!between&&mod::nowMs()-g.unsolidAt>=250){
         g.unsolidAt=mod::nowMs();
-        if(!g.solidTried){g.solidTried=true;
-#ifndef MOD_FAKE_NETWORK
-            try{auto n=mod::passenger::nativeSolid(*r.sampler);g.solid.solid=n.solid;g.solid.set=n.set;}catch(const std::exception&){}
-#endif
-            if(!g.solid.set)r.note("CHARGEAR own gear: the collision switch differs in this build: the copies on the self body stay solid\n");}
+        solidSwitch(r);
         std::vector<uint64_t> pieces;
         if(const uint64_t body=charGearSelfBody(r))for(const auto& n:mod::gear::snapshot(*r.sampler,body))pieces.push_back(n.entity);
         if(g.unsolid.tick(pieces,g.solid)&&g.unsolidTold<20){++g.unsolidTold;
@@ -202,6 +208,17 @@ void charGearSelfHide(Runtime& r,bool between){
     // The game shows his pieces again in every frame: that alone is worth a line a minute.
     if((((g.hider.hidden()!=before||g.hider.restores()!=restores)&&now-g.selfNotedAt>=500)||(g.hider.rehides()!=rehides&&now-g.selfNotedAt>=60000))){g.selfNotedAt=now;
         r.note(("CHARGEAR own gear: "+std::to_string(g.hider.hidden())+" of the porter's own pieces hidden ("+std::to_string(sources.size())+" copies on the self body; hid "+std::to_string(g.hider.hides())+", again "+std::to_string(g.hider.rehides())+", shown again "+std::to_string(g.hider.restores())+"; hide step "+std::to_string(g.hideTicks?g.hideUs/g.hideTicks:0)+" us a tick, worst "+std::to_string(g.hideMaxUs)+" us over "+std::to_string(g.hideTicks)+" ticks)\n").c_str());}
+}
+void othersGearUnsolid(Runtime& r,const std::vector<uint64_t>& bodies,uint64_t now){
+    auto& g=state(r);
+    if(!r.sampler||now-g.othersUnsolidAt<250)return;
+    g.othersUnsolidAt=now;solidSwitch(r);
+    if(!g.solid.set)return;
+    std::vector<uint64_t> pieces;
+    for(const uint64_t body:bodies)if(body)for(const auto& n:mod::gear::snapshot(*r.sampler,body))pieces.push_back(n.entity);
+    if(!g.othersUnsolid.tick(pieces,g.solid)||g.othersUnsolid.off()<=g.othersUnsolidTold)return;
+    g.othersUnsolidTold=g.othersUnsolid.off();
+    r.note(("CHARGEAR other players: "+std::to_string(g.othersUnsolid.off())+" worn pieces made not solid: only their bodies stop this porter\n").c_str());
 }
 void charGearOwnCarry(Runtime& r,const std::optional<mod::carry::Summary>& read,const std::optional<std::vector<mod::carryplace::Placed>>& placed){
     auto& g=state(r);

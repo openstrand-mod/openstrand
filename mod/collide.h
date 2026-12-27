@@ -76,7 +76,11 @@ struct Inline {
 // The game's own memory and AddRemoveWorld of the image at `base` (the running game: no checks, verify first).
 Inline gameInline(ImageBase base);
 void disableInline(uint64_t comp,const Inline&);
-void enableInline(uint64_t comp,const Inline&);
+// anyOwner: the capsule of a character's body (charbody.h). That body's collision is switched off for good (its own model pushed the
+// porter), which clears the very flag Enable asks for, so the game's Enable only counts there: the call is made without asking.
+void enableInline(uint64_t comp,const Inline&,bool anyOwner=false);
+// What Configure leaves out for such an owner (it makes the mover and adds it only for an owner with the flag): put it in now.
+void addInline(uint64_t comp,const Inline&);
 // The checked calls and sites of the collision for a build ("xbox"; any other name the pinned build's). verify: "" when every pin and
 // every call Humanoid::Init makes leads where nativeApi takes it, else why not.
 const codepins::Table& pins(const std::string& build);
@@ -116,7 +120,7 @@ private:
 };
 
 // ---- Capsules: the verdicts carried out ------------------------------------------------------------------------------
-// The game's side. valid: the body is a live Sam body of ours and the capsule is still its own component. attach: the
+// The game's side. valid: the body is a live body of ours (Sam's or a character's) and the capsule is still its own component. attach: the
 // whole of Humanoid::Init's capsule sequence on the body, left in the world at the body's place (comp 0: nothing was made;
 // ok false with a comp: made but not usable, the caller takes it out of the world). place: SetTransform and a zero
 // velocity. Each returns false when the game refused.

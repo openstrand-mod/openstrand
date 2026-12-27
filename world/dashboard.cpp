@@ -8,7 +8,7 @@ namespace world {
 namespace {
 using json::Value;
 Reply denied(){return {403,"{\"message\":\"dashboard access refused\"}"};}
-bool expired(int64_t issued,int64_t used,int64_t now){return now>(used?used+NoticeTokenIdleSeconds:issued+NoticeTokenUnusedSeconds);}
+bool expired(int64_t issued,int64_t used,int64_t now){return now>(used?used+DashboardTokenIdleSeconds:issued+NoticeTokenUnusedSeconds);}
 }
 Reply World::dashboardToken(const std::string& signer,int64_t now){
     std::lock_guard<std::mutex> g(lock_);
@@ -22,7 +22,7 @@ Reply World::dashboardToken(const std::string& signer,int64_t now){
     if(dashboardTokens_.size()>=MaxAccounts)return denied();
     std::string token=random_().substr(0,PassBytes);
     if(token.empty()||dashboardTokens_.count(token))return denied();
-    dashboardTokens_[token]={signer,0,now,0};Value out=Value::object();out.set("token",token);out.set("idle_seconds",NoticeTokenIdleSeconds);
+    dashboardTokens_[token]={signer,0,now,0};Value out=Value::object();out.set("token",token);out.set("idle_seconds",DashboardTokenIdleSeconds);
     return {200,out.dump()};
 }
 Reply World::dashboardRead(const std::string& token,const std::string& signer,int64_t now,const Value& health){

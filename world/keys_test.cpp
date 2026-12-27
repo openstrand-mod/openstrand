@@ -169,6 +169,11 @@ static void relay(){
     s.now=Now;auto t=s.token(a);CHECK(s.w.relayAdmit(ida,t,"group",Now+100)&&!s.w.relayAdmit(ida,ta,"group",Now+100));   // the new one ended the old one
     CHECK(s.w.relayAdmit(ida,t,"group",Now+100+RelayTokenIdleSeconds)&&s.w.relayAdmit(ida,t,"group",Now+100+2*RelayTokenIdleSeconds));
     CHECK(!s.w.relayAdmit(ida,t,"group",Now+100+3*RelayTokenIdleSeconds+1));
+    // A game that slept for eight hours: its relay pass, its page pass and its sign-in go on, until the owner's kick.
+    {Server n;auto x=id::makeKeys();auto tx=n.ticket(x),rx=n.token(x);const auto me=id::relayId(x.pub);
+     CHECK(n.signIn(tx).status==200&&n.w.relayAdmit(me,rx,"",Now));
+     n.now=Now+8*3600;CHECK(n.signIn(tx).status==200&&n.w.relayAdmit(me,rx,"",n.now));
+     n.w.kick(playerId(id::account(x.pub)));CHECK(!n.w.relayAdmit(me,rx,"",n.now)&&n.signIn(tx).status==403);}
     // Identity none: the group's key, as before.
     Server f("friends");CHECK(f.w.relayAdmit(5,"group","group",Now)&&!f.w.relayAdmit(5,"grou","group",Now)&&!f.w.relayAdmit(5,"",  "group",Now));
     {Net n(f.w,f.now);auto& c=n.add(5,"group");n.run(10);CHECK(c.online());}

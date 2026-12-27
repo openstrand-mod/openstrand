@@ -1,5 +1,6 @@
 #include "collide.h"
 #include "image.h"
+#include "actor_layout.h"
 #include "codepins.h"
 #include "codepatch.h"
 #include "gamelayout.h"
@@ -185,13 +186,19 @@ void disableInline(uint64_t comp,const Inline& m){
     m.add(comp,false);
 #endif
 }
-void enableInline(uint64_t comp,const Inline& m){
+void enableInline(uint64_t comp,const Inline& m,bool anyOwner){
     m.set(comp+CapDisable,m.get(comp+CapDisable)-1);
     const uint64_t owner=m.q(comp+CapOwner);
 #ifndef MUTANT_COLLIDE_XBOX_ENABLE_ANY_OWNER
-    if(!owner||!(m.q(owner+game::Entity::Flags)&FlagInWorld))return;
+    if(!owner||(!anyOwner&&!(m.q(owner+game::Entity::Flags)&FlagInWorld)))return;
 #endif
     m.add(comp,m.get(comp+CapDisable)<=0);
+}
+void addInline(uint64_t comp,const Inline& m){
+#ifndef MUTANT_COLLIDE_ADD_DISABLED
+    if(m.get(comp+CapDisable)>0)return;
+#endif
+    m.add(comp,true);
 }
 Inline gameInline(ImageBase base){
     Inline m;
@@ -313,10 +320,18 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
     using ConfigureFn=void(*)(uint64_t,const Cfg*);using PlaceFn=void(*)(uint64_t,const void*);using CompFn=void(*)(uint64_t);
     const mod::ImageBase base=s.base;auto* sp=&s;
     auto q=[sp](uint64_t a,uint64_t& v){v=0;return a&&a<0x800000000000ULL&&sp->read(a,&v,8);};
-    // The body: one of our Sam bodies (a DSPlayerAKukanEntity), the capsule one of its own components.
-    auto valid=[sp,base,q](uint64_t body,uint64_t comp)->bool{
+    // A character's body (charbody.h): a DSControlledEntity, told by its class name (the same in every build). Asked once per class.
+    struct Known {uint64_t vt=0;bool yes=false;};
+    auto known=std::make_shared<Known>();
+    auto character=[sp,base,q,known](uint64_t body)->bool{
+        uint64_t vt=0;
+        if(!body||!q(body,vt)||!vt||vt==base+game::DSPlayerAKukanEntity::Vtable)return false;
+        if(known->vt!=vt){const auto n=actorlayout::className(*sp,base,vt);*known={vt,n&&*n=="DSControlledEntity"};}
+        return known->yes;};
+    // The body: one of our Sam bodies (a DSPlayerAKukanEntity) or a character's, the capsule one of its own components.
+    auto valid=[sp,base,q,character](uint64_t body,uint64_t comp)->bool{
         uint64_t vt=0,owner=0,array=0;int32_t n=0;
-        if(!body||!comp||!q(body,vt)||vt!=base+game::DSPlayerAKukanEntity::Vtable||!q(comp,vt)||vt!=base+CapsuleVtable||!q(comp+CapOwner,owner)||owner!=body)return false;
+        if(!body||!comp||!q(body,vt)||(vt!=base+game::DSPlayerAKukanEntity::Vtable&&!character(body))||!q(comp,vt)||vt!=base+CapsuleVtable||!q(comp+CapOwner,owner)||owner!=body)return false;
         if(!sp->read(body+game::Entity::ComponentCount,&n,4)||n<=0||n>512||!q(body+game::Entity::Components,array)||!array)return false;
         for(int32_t i=0;i<n;++i){uint64_t c=0;if(q(array+8ull*uint64_t(i),c)&&c==comp)return true;}
         return false;};
@@ -361,10 +376,12 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
     auto loggedSelf=std::make_shared<bool>(false);
     Api a;
     a.valid=valid;
-    a.attach=[sp,base,q,porter,tall,placeAt,valid,log,loggedSelf,onXbox](uint64_t body,const puppet::Transform& at)->Made{
+    const Inline inl=gameInline(base);
+    a.attach=[sp,base,q,porter,tall,placeAt,valid,character,inl,log,loggedSelf,onXbox](uint64_t body,const puppet::Transform& at)->Made{
         const uint64_t sam=porter?porter():0;uint64_t ref=0,res=0,vt=0,flags=0;
         if(!sam||!q(sam+SamCapsuleRef,ref)||!ref||!q(ref-WeakBias+CapResource,res)||!res)return {};
-        if(!q(body+game::Entity::Flags,flags)||!(flags&FlagInWorld)||!(flags&FlagInitialized))return {};
+        const bool own=character(body);
+        if(!q(body+game::Entity::Flags,flags)||!(own||(flags&FlagInWorld))||!(flags&FlagInitialized))return {};
         if(!*loggedSelf){*loggedSelf=true;int32_t type=-1,layer=-1,group=-1;float radius=0;const uint64_t c=ref-WeakBias;
             sp->read(c+CapType,&type,4);sp->read(c+CapLayer,&layer,4);sp->read(c+CapGroup,&group,4);sp->read(res+ResRadius,&radius,4);
             if(log)log("COLLIDE the porter's own capsule: type "+std::to_string(type)+" layer "+std::to_string(layer)+" group "+std::to_string(group)+" radius "+std::to_string(radius)+" m\n");}
@@ -387,18 +404,20 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
         reinterpret_cast<ConfigureFn>(base+Configure)(comp,&cfg);
         uint64_t mover=0;uint8_t in=0;
         if(!q(comp+CapMover,mover)||!mover||!q(mover,vt)||vt!=base+MoverRigidVtable)return Made{comp,false};
+        if(own)addInline(comp,inl);
         placeAt(comp,at);
         if(!sp->read(comp+CapInWorld,&in,1)||in!=1)return Made{comp,false,usedStanding,usedRadius};
         return Made{comp,true,usedStanding,usedRadius};};
     a.place=[base,placeAt](uint64_t comp,const puppet::Transform& t){placeAt(comp,t);return true;};
     if(onXbox){
         // the Xbox app's Disable and Enable, inlined there (collide.h): the same counter, owner flag and AddRemoveWorld
-        const Inline m=gameInline(base);
-        a.enable=[m](uint64_t comp){enableInline(comp,m);return true;};
-        a.disable=[m](uint64_t comp){disableInline(comp,m);return true;};
+        a.enable=[inl,q,character](uint64_t comp){uint64_t o=0;q(comp+CapOwner,o);enableInline(comp,inl,character(o));return true;};
+        a.disable=[inl](uint64_t comp){disableInline(comp,inl);return true;};
         return a;
     }
-    a.enable=[base](uint64_t comp){reinterpret_cast<CompFn>(base+Enable)(comp);return true;};
+    a.enable=[base,inl,q,character](uint64_t comp){uint64_t o=0;q(comp+CapOwner,o);
+        if(character(o))enableInline(comp,inl,true);else reinterpret_cast<CompFn>(base+Enable)(comp);
+        return true;};
     a.disable=[base](uint64_t comp){reinterpret_cast<CompFn>(base+Disable)(comp);return true;};
     return a;
 #endif

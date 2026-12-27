@@ -1762,8 +1762,14 @@ held the copies from deploy to shutdown, with the deployed build's hash checked 
 > host's copy (Cliff, Heartman, Die-Hardman, Lockne, Amelie, Fragile's suit, the porter, the medic, Sam as a MULE, Higgs), with Deadman and Mama played: each was
 > itself, with one pair of shoes (Amelie barefoot, as in the game), backpack, cases, pod and cuff in place. The terminal's Private Locker page showed Fragile with
 > her load. After a terminal the friend stood there with backpack and cases in the second picture (about 1.3 s; before about 8 s). Seen and left: a small yellow
-> piece of the pack shows through Deadman's coat. Not seen yet: a delivery, the private room, the terminal's other cargo pages, and the Xbox app's build.
-> Result: partly passed.
+> piece of the pack shows through Deadman's coat.
+>
+> **The same day, a third round at Lake Knot City.** Found: a friend drawn as a character had no solid body (`COLLIDE ... attaching the capsule failed` on every
+> character body: the game puts a capsule into the world only for an owner whose own collision is on, and a character's is off for good), while the pack and the
+> cases worn on it were solid. With the fix the log says `on: the body blocks the porter` on a character's body, Fragile walking straight at Higgs was stopped 0.85 m
+> from him and slid past, either of them walked out freely from standing inside the other, and the terminal opened with the friend at 8 m, beside her and inside
+> her (four of four). The Recycle page showed Fragile with her load. The way into the private room and the room itself showed plain Sam, nothing doubled.
+> Not seen yet: a delivery, the pages Claim Materials, Share Locker and Fabricate, and the Xbox app's build. Result: partly passed.
 
 > **2026-12-16, live, two copies on one PC, Episode 3 save (Lake Knot terminal), group play.** Both games had `my_character`
 > fragile; the first had the self view on (the default), the second off. The first game's log: `SELFVIEW mesh controller

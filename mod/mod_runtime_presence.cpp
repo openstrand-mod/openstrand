@@ -355,6 +355,11 @@ namespace mod_runtime {
                 const auto riding=std::count_if(riders.begin(),riders.end(),[](const auto& b){return b.entity&&b.inVehicle;});
                 note(("OTHERS "+std::to_string(riding)+" players in a vehicle: their bodies are not solid here ("+std::to_string(riderBodies.off())+" with the pieces they wear)\n").c_str());}
         }
+        {   // the pack and the cases they wear are no obstacle: their body's capsule is what stops this porter (collide.h)
+            std::vector<uint64_t> bodies;
+            for(const auto& s:shown){const uint64_t c=charBodyOf(s.id);bodies.push_back(c?c:otherBodies->entity(s.id));}
+            othersGearUnsolid(*this,bodies,now);
+        }
         tickCollision(anchor,event||cache.gated,shown,now);   // before the bodies move: each capsule goes where its body is
         otherBodies->loaded(storyWorld());   // a reload under the same porter pointer shows as the world going to zero and back: failed bodies try at once
         tickCharacters(anchor,event,now);   // character bodies: made, checked and placed; a player drawn as one has their Sam body hidden (Want::goal cleared)

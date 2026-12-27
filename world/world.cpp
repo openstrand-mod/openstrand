@@ -204,7 +204,7 @@ std::string World::requestAccount(const std::string& token,const std::string& ki
     const auto& passes=kind=="ticket"?tickets_:kind=="job"?jobTokens_:kind=="dashboard"?dashboardTokens_:noticeTokens_;
     auto t=passes.find(token);if(t==passes.end())return {};
     const auto& p=t->second;
-    const auto until=p.used?p.used+NoticeTokenIdleSeconds:p.issued+NoticeTokenUnusedSeconds;
+    const auto until=p.used?p.used+(kind=="dashboard"?DashboardTokenIdleSeconds:NoticeTokenIdleSeconds):p.issued+NoticeTokenUnusedSeconds;
 #ifndef MUTANT_PLAYER_EXPIRED
     if(now<p.issued||(kind=="ticket"?!ticketGood(p,now):now>until))return {};
 #else

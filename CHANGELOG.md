@@ -21,6 +21,9 @@ verification status is in [STATUS.md](STATUS.md).
 - **Friends stay themselves when you close a menu.** After the pause menu or the cargo menu a friend's character stood there as Sam, or without a backpack, for some seconds.
 - **Cargo sits in the backpack.** On a character the load was one wide block with the empty pack's frame around it. It now lies under its cover and straps, as on Sam, for you and on your friends.
 - **One pair of boots.** Sam's boots were drawn over your character's own.
+- **Friends who play as a character are solid, too.** You could walk right through Higgs or Fragile and only their backpack held you up. Now their body stops you, as a friend's Sam does.
+- **Standby does not cut you off any more.** After a quarter of an hour of sleep (the PC, a Steam Deck) or without internet the map, the chat and the orders of the group stayed away until you started the game again. They go on
+  by themselves now, for up to twelve hours. This needs the new version on the server.
 - **First time here?** The launcher shows step by step how to play with friends: on its first page until you have a co-op save, and with **F1**. The same with more detail: [Your first time](docs/players/first-time.md).
 - **Where does your story start?** You have played before and host or play solo for the first time: the launcher asks whether to bring your own progress along. Until now it began a new story without a word.
 - **Joining is one short window.** It says whose story you play and that your own saves are not touched. The server's rules and what you share are one click behind it.

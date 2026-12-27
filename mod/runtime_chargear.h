@@ -40,6 +40,7 @@ struct CharGearState {
     mod::chargear::SelfWait wait;unsigned waitsTold=0;      // a new self body's first stand-in waits for its copies
     mod::chargear::SelfUnsolid unsolid;mod::chargear::SelfUnsolid::Api solid;bool solidTried=false;   // the own gear is never solid (every 250 ms)
     uint64_t unsolidAt=0;unsigned unsolidTold=0;
+    mod::chargear::SelfUnsolid othersUnsolid;uint64_t othersUnsolidAt=0;size_t othersUnsolidTold=0;   // nor is what the other players wear
 };
 #ifndef _WIN32
 #pragma GCC visibility pop
@@ -54,6 +55,8 @@ void charGearWearers(Runtime&,std::vector<mod::gear::Wearer>&);
 // (could: it would; a new body's first stand-in waits for its copies, chargear::SelfWait). charGearSelfMasked: our bit hides Sam (his
 // pod follows the mask and still counts as worn).
 bool charGearSelfOn(Runtime&);
+// What the other players wear on these bodies is no obstacle here (every 250 ms): the body's capsule is (collide.h).
+void othersGearUnsolid(Runtime&,const std::vector<uint64_t>& bodies,uint64_t now);
 uint64_t charGearSelfBody(Runtime&);
 bool charGearSelfReady(Runtime&,bool could,uint64_t now);
 bool charGearSelfMasked(Runtime&);

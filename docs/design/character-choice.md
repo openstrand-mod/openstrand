@@ -499,6 +499,10 @@ it. Code: [`mod/selfview.h`](../../mod/selfview.h) (the pure rules and the pinne
   entity worn on the self body (`gear::snapshot`) that reads solid is switched off with the game's own switch (`chargear::SelfUnsolid`,
   `passenger::nativeSolid`: Entity::SetCollisionEnabled, as for a rider's body); logged once as `CHARGEAR own gear: N pieces on the self body made
   not solid`. Live with the fix: 13 pieces switched, 0 unread, 0 m in 20 s.
+- **Other players' characters are solid, their gear is not** (found 2026-12-28). The capsule of `others_collision` ([`collide.h`](../../mod/collide.h)) was refused on every
+  character body: `Enable` and `Configure` add a capsule to the world only while the owner's collision flag (`+0x88` bit 14) is set, and charbody clears that for good. The
+  mod now makes the last call itself (`AddRemoveWorld`) for a `DSControlledEntity`. What other players wear is switched off like the own gear (`othersGearUnsolid`): their
+  bodies stop the porter, not their packs.
 ### 3.9 Settings
 
 Player settings go in `mod.json` through the launcher; the server rule is the owner's. Defaults are recommendations; none of

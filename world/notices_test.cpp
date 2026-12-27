@@ -125,6 +125,7 @@ static void lifetime(){
     t=s.token("ann");s.now+=NoticeTokenUnusedSeconds-1;CHECK(s.read(t).status==200);
     // Then while the reads keep coming (an hour of reads 10 minutes apart), and not after NoticeTokenIdleSeconds without one.
     for(int i=0;i<6;++i){s.now+=600;CHECK(s.read(t).status==200);}
+    s.now+=8*3600;CHECK(s.read(t).status==200);   // a PC that stood by for the night goes on where it was
     s.now+=NoticeTokenIdleSeconds+1;CHECK(s.read(t).status==403);
     // The world file keeps a token, and the time of its last read now and then: a server started again within the idle
     // time still takes it (a first read there: every object).

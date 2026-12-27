@@ -190,6 +190,13 @@ int main(){
         enableInline(comp,m);CHECK(mem[comp+CapDisable]==0&&adds.size()==4&&adds[3].second);    // back in the world
         mem[owner+mod::game::Entity::Flags]=0;mem[comp+CapDisable]=1;
         enableInline(comp,m);CHECK(mem[comp+CapDisable]==0&&adds.size()==4);                   // the owner is out of the world: counted only
+        // A character's body has its collision off for good: its capsule goes in all the same, but not while something holds it out.
+        mem[comp+CapDisable]=2;
+        enableInline(comp,m,true);CHECK(mem[comp+CapDisable]==1&&adds.size()==5&&!adds[4].second);
+        addInline(comp,m);CHECK(adds.size()==5);
+        enableInline(comp,m,true);CHECK(mem[comp+CapDisable]==0&&adds.size()==6&&adds[5].second);
+        addInline(comp,m);CHECK(mem[comp+CapDisable]==0&&adds.size()==7&&adds[6].first==comp&&adds[6].second);
+        mem[comp+CapOwner]=0;mem[comp+CapDisable]=1;enableInline(comp,m,true);CHECK(adds.size()==7);   // nobody owns it
     }
     return failures?1:0;
 }

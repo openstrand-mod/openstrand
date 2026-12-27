@@ -499,7 +499,7 @@ owner configured):
 The mod carries no private key; the launcher fetches a notice token (`POST .../coop/notice-token`) and writes it to
 `mod.json` (`strand_token`). Every mod route passes it in the `X-Coop-Token` header (never in the URL).
 
-- **Token lifecycle:** valid 30 minutes unused, then 15 minutes after the last read; minting a new notice token revokes
+- **Token lifecycle:** valid 30 minutes unused, then 12 hours after the last read (a game that slept goes on where it was); minting a new notice token revokes
   the player's previous one; kick/ban revokes immediately. Last-read time flushes to `world.json` at most every 5
   minutes so tokens survive short restarts. Bad/expired token returns `403`.
 - **Incremental `since=VERSION`:** `version` encodes process epoch and monotonic change stamp. An unrecognized or

@@ -67,13 +67,18 @@ constexpr size_t FullWorldFileBytes=MaxWorldFileBytes/4*3;
 // signs in again when it was back at its title screen or lost the connection.
 // A relay token: until its first HELLO, at most RelayTokenUnusedSeconds; then while HELLOs keep coming, until
 // RelayTokenIdleSeconds after the last one. A new one of either kind ends the player's older one.
-constexpr int64_t TicketUnusedSeconds=1800,TicketGraceSeconds=120,TicketTouchSeconds=300,RelayTokenUnusedSeconds=1800,RelayTokenIdleSeconds=300;
+// PassSleepSeconds: how long a game may say nothing and still go on with its passes. A PC or a handheld in standby, a home whose
+// connection is out, a host who comes back in the evening: the game itself cannot ask for new passes (only the launcher signs),
+// so what ends sooner leaves its player without map, orders and friends until the game is started again.
+constexpr int64_t PassSleepSeconds=12*3600;
+constexpr int64_t TicketUnusedSeconds=1800,TicketGraceSeconds=120,TicketTouchSeconds=PassSleepSeconds,RelayTokenUnusedSeconds=1800,RelayTokenIdleSeconds=PassSleepSeconds;
 // A notice token (README, "What the game is told"): the mod's read of its player's own objects' states, under every
 // identity. Good until its first read, at most NoticeTokenUnusedSeconds; then while reads keep coming, until
 // NoticeTokenIdleSeconds after the last. The time of the last read is saved at most every NoticeTokenSaveSeconds, so a
 // token outlives a short restart of the server. A new one ends the player's older one.
 constexpr size_t ChatKept=200,ChatBatch=50,ChatMaxChars=160,ChatMaxBytes=640,ChatPerWindow=5;constexpr int64_t ChatWindowSeconds=10;
-constexpr int64_t NoticeTokenUnusedSeconds=1800,NoticeTokenIdleSeconds=900,NoticeTokenSaveSeconds=300;
+constexpr int64_t NoticeTokenUnusedSeconds=1800,NoticeTokenIdleSeconds=PassSleepSeconds,NoticeTokenSaveSeconds=300;
+constexpr int64_t DashboardTokenIdleSeconds=900;   // the owner's page in a browser: it asks for a new one itself
 constexpr size_t PassBytes=32;                      // a ticket or relay token: at most this many letters and digits
 // Who a player sees (README, "How many players one player sees"): at most MaxFriends on his friend list, and a cap of
 // at most MaxNearCap players near him shown at once (the relay's own limit of players).
