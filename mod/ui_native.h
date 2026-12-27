@@ -97,7 +97,7 @@ std::optional<uint64_t> controller(const discovery::Sampler&,mod::ImageBase base
 // Is el in H's draw-root list of layer?
 bool rootListed(const discovery::Sampler&,uint64_t H,int layer,uint64_t el);
 // The game's own list of the orders under way with their to-dos, top left: it comes up by itself when an order is taken, handed in or changes, and
-// goes again. Its state machine: 0 while it is not on the screen.
+// goes again. Its state machine is one byte, 0 while it is not on the screen (0x30ad561); the bytes after it are left over from other things.
 constexpr uint64_t PlayerManager=game::PlayerManager::Slot,ManagerCount=game::PlayerManager::Count,ManagerList=game::PlayerManager::Players,
     PlayerNumber=game::Player::Number,PlayerView=game::PlayerGame::View,ViewHud=0x610,HudLogicCount=0x1a8,HudLogics=0x1b0;
 constexpr uint64_t TrackerVtable=0x3e56d58,TrackerState=0x680;

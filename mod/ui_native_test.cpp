@@ -129,7 +129,8 @@ void tracker(){
     w.put<int32_t>(H+HudLogicCount,1);w.put<uint64_t>(H+HudLogics,A);w.put<uint64_t>(A,L);
     w.put<uint64_t>(L,Image+TrackerVtable);w.put<int32_t>(L+TrackerState,0);
     CHECK(!trackerShown(s,Image,at)&&at.logic==L);                          // MUTANT_UINATIVE_TRACKER_ANY
-    w.put<int32_t>(L+TrackerState,4);CHECK(trackerShown(s,Image,at));
+    w.put<uint32_t>(L+TrackerState,0x1f7f0100u);CHECK(!trackerShown(s,Image,at));   // MUTANT_UINATIVE_TRACKER_WIDE: one byte is the state, the rest whatever lay there (live gs32)
+    w.put<uint32_t>(L+TrackerState,0xff7f0104u);CHECK(trackerShown(s,Image,at));
     w.put<uint64_t>(L,Image+0x10);w.put<uint64_t>(A,L2);w.put<uint64_t>(L2,Image+TrackerVtable);w.put<int32_t>(L2+TrackerState,0);
     CHECK(!trackerShown(s,Image,at)&&at.logic==L2);
     // Another HUD, and the old list still lies there with its state, as it does after a load: the HUD of now is what counts.

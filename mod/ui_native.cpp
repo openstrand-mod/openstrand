@@ -128,8 +128,10 @@ bool trackerShown(const discovery::Sampler& s,mod::ImageBase base,Tracker& at){
     if(at.logic&&!list(at.logic))at={};
 #endif
     for(int32_t i=0;!at.logic&&i<*n;++i)if(const auto l=is(i);list(l))at={l,i};
-#ifndef MUTANT_UINATIVE_TRACKER_ANY
+#ifdef MUTANT_UINATIVE_TRACKER_WIDE
     return at.logic&&rd<int32_t>(s,at.logic+TrackerState).value_or(0)>0;
+#elif !defined(MUTANT_UINATIVE_TRACKER_ANY)
+    return at.logic&&rd<uint8_t>(s,at.logic+TrackerState).value_or(0)>0;
 #else
     return at.logic!=0;
 #endif

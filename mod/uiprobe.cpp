@@ -281,7 +281,7 @@ std::optional<std::u16string> uiString(const discovery::Sampler& s,uint64_t hold
 
 uint64_t todoElement(uint64_t L,uint32_t i,uint32_t j,bool bg){return L+TrackerTodo+MissionStride*i+TodoStride*j+(bg?TodoBg:TodoText);}
 std::vector<TrackerLine> trackerLines(const discovery::Sampler& s,mod::ImageBase base,uint64_t L,int32_t& state){
-    state=rd<int32_t>(s,L+TrackerState).value_or(-1);
+    state=rd<uint8_t>(s,L+TrackerState).value_or(255);
     std::vector<TrackerLine> out;
     auto one=[&](const std::string& where,uint64_t slot){
         TrackerLine t;t.where=where;const auto el=ptrAt(s,slot);
