@@ -267,6 +267,16 @@ In the game, with separate copies and accounts:
 
 Baselines from the story playthrough at two neighbouring orders give 1, 2 and 5 their starting points without replaying.
 
+### Seen in the game
+
+Three copies with an account each, the real launcher and server, 2026-12-27 and 2026-12-28:
+
+- Test 4: order 38 (nine cases) from the bomb in the tar lake to South Knot City. The first hands in, the other two pick up their copies at the
+  terminal and hand in after that. All three record 24 main orders; the server keeps one save of that point, and the next starts ask nothing.
+- Test 6: catching up and Undo at the next start, before that game was ever started: the earlier save is back, and the offer comes again.
+- Found on the way: a copy could lie under the hatch of the terminal's cargo lift ([case-ledger.md](case-ledger.md)); a far friend's cases were
+  called missing; the display lay over the game's own order list after a load.
+
 ## What the code says
 
 Read on 2026-12-27; nothing here was run.
