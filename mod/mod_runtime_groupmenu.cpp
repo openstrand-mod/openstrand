@@ -29,6 +29,7 @@ struct Runtime::GroupMenu {
     mod::itemnames::Reader items;std::map<int64_t,std::string> orders;uint64_t ordersAt=0;
     mod::chat::Keyboard keyboard;mod::spectate::InputGate mouse;mod::keytaps::Reader taps;bool taken=false,click=false,cursor=false;uint16_t pad=0;std::atomic<bool> holds{false};std::atomic<int> wheel{0};std::atomic<float> cx{0},cy{0};std::atomic<bool> moved{false};
     std::string way,wayName;std::optional<mod::overlay::Vec3> wayAt;uint64_t waySeen=0;std::filesystem::path command;
+    world::menusettings::Wishes set,atStart;                                                       // the settings: what he changed while this game runs, and what it began with
 };
 bool Runtime::groupMenuShown() const {return groupMenu&&groupMenu->menu->shown();}
 bool Runtime::groupMenuFresh(){return groupMenu&&std::exchange(groupMenu->dirty,false);}
@@ -93,6 +94,11 @@ void Runtime::groupMenuDo(const gm::Act& a,uint64_t now){
         else{auto part=file;part+=".part";{std::ofstream f(part,std::ios::binary|std::ios::trunc);f<<world::groupstory::document(*a.wish).dump();f.close();if(!f)ec=std::make_error_code(std::errc::io_error);}if(!ec)std::filesystem::rename(part,file,ec);}
         note(("GROUPMENU the next start: "+(a.wish?a.wish->say:std::string("nothing decided"))+(ec?", not written: "+ec.message():std::string())+"\n").c_str());
         g.menu->answered(a,ec?500:200,{},0,now);g.nextAt=0;groupMenuNext(now);return;}
+    if(a.is==Is::Set){namespace ms=world::menusettings;std::error_code ec;auto w=groupMenuWishes();w[a.key]=a.value;
+        const auto file=storyFolder/ms::WishesFile;auto part=file;part+=".part";{std::ofstream f(part,std::ios::binary|std::ios::trunc);f<<ms::document(w).dump();f.close();if(!f)ec=std::make_error_code(std::errc::io_error);}if(!ec)std::filesystem::rename(part,file,ec);
+        if(!ec){g.set[a.key]=a.value;settingNow(a.key,a.value);}
+        note(("GROUPMENU setting "+a.key+" is to be "+a.value+(ec?", not written: "+ec.message():std::string())+"\n").c_str());
+        g.menu->answered(a,ec?500:200,{},0,now);g.nextAt=0;groupMenuNext(now);return;}
     if(a.is!=Is::Fetch&&a.is!=Is::Aside)return;
     if(!caseCore){g.menu->answered(a,0,{},0,now);return;}
     auto o=std::make_shared<GroupMenu::Open>();o->act=a;
@@ -138,7 +144,33 @@ void Runtime::groupMenuNext(uint64_t now){
     try{if(const auto text=slurp(gs::WishFile);!text.empty())w=gs::wish(json::parseFile(text,gs::TurnBytes));}catch(const std::exception&){}
     if(!t.of.empty()&&w&&!gm::standing(t,w)){std::error_code ec;std::filesystem::remove(storyFolder/gs::WishFile,ec);w.reset();note("GROUPMENU the group's story has gone on: what was decided about the next start is open again\n");}
     if(t.of.empty())w.reset();
+    groupMenuSettings();
     g.menu->next(std::move(t),std::move(w),int64_t(std::time(nullptr)),now);if(g.menu->shown())g.dirty=true;}
+// What he has changed and the launcher has not taken over yet.
+world::menusettings::Wishes Runtime::groupMenuWishes(){
+    namespace ms=world::menusettings;std::ifstream f(storyFolder/ms::WishesFile,std::ios::binary);const std::string text((std::istreambuf_iterator<char>(f)),{});if(text.empty())return {};
+    try{return ms::wishes(json::parseFile(text,ms::FileBytes));}catch(const std::exception& e){noteLimited("groupmenu-wishes",60000,std::string("GROUPMENU what was changed on the page Settings is not readable: ")+e.what());return {};}}
+void Runtime::groupMenuSettings(){
+    namespace ms=world::menusettings;auto& g=*groupMenu;std::ifstream f(storyFolder/ms::SettingsFile,std::ios::binary);const std::string text((std::istreambuf_iterator<char>(f)),{});if(text.empty())return;
+    try{auto all=ms::choices(json::parseFile(text,ms::FileBytes));if(g.atStart.empty())for(auto& c:all)g.atStart[c.key]=c.value;
+        auto w=groupMenuWishes();for(auto& [k,v]:g.set)w[k]=v;                                 // (the launcher may have taken a change over already: the list is of the start)
+        g.menu->settings(gm::settingsOf(std::move(all),w,g.atStart));}
+    catch(const std::exception& e){noteLimited("groupmenu-settings",60000,std::string("GROUPMENU the settings are not readable: ")+e.what());}}
+// A change the running game takes at once (gm::countsNow).
+void Runtime::settingNow(const std::string& key,const std::string& value){
+    if(!gm::countsNow(key))return;
+    const bool on=value=="1";
+    const auto other=[&](const char* k){for(auto* m:{&groupMenu->set,&groupMenu->atStart})if(const auto i=m->find(k);i!=m->end())return i->second=="1";return false;};   // two switches, one setting of the game
+    if(key=="skip_bt_camera"){config.skipBtCamera=on;if(!on&&comfortStep_)comfortStep_->cameraOff();}
+    else if(key=="hide_tips"){config.hideTips=on;if(!on&&comfortStep_)comfortStep_->tipsOff();}
+    else if(key=="skip_results")config.skipResults=on;
+    else if(key=="skip_loading_wait")config.skipLoadingWait=on;
+    else if(key=="skip_all_scenes")config.skipScenes=on?"all":other("skip_known_scenes")?"repeated":"off";
+    else if(key=="skip_known_scenes")config.skipScenes=other("skip_all_scenes")?"all":on?"repeated":"off";
+    else if(key=="no_cargo_labels")config.cargoLabels=on?"none":other("few_cargo_labels")?"few":"all";
+    else if(key=="few_cargo_labels")config.cargoLabels=other("no_cargo_labels")?"none":on?"few":"all";
+    else if(key=="case_markers")config.caseMarkers=on;
+    else if(key=="people_on_way")config.peopleOnWay=on;}
 void Runtime::groupMenuWayEnds(){auto& g=*groupMenu;note("GROUPMENU the way ends\n");g.way.clear();g.wayAt.reset();g.menu->way({});}
 void Runtime::groupMenuThings(uint64_t now){
     auto& g=*groupMenu;if(now<g.thingsAt)return;

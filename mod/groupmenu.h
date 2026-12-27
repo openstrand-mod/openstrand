@@ -4,6 +4,7 @@
 // chooses comes back as an Act the caller carries out. Nothing moves before its preview was shown. Pure: no game, no server, no clock but the caller's.
 #include "overlay.h"
 #include "../world/groupstory_format.h"
+#include "../world/menusettings_format.h"
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -59,7 +60,10 @@ std::optional<Story> storyOf(const std::string& document);                      
 // ---- The next start: another save is only put in place by the launcher, between two starts. It writes down what it would ask him, he says here what he wants (world/groupstory_format.h)
 using Turn=world::groupstory::Turn;using Wish=world::groupstory::Wish;
 std::optional<Wish> standing(const Turn&,std::optional<Wish>);                           // the wish while it is still about this very start; nothing: it is over, and he is asked again
-struct Setting { std::string key,name,text;bool on=false,later=false; };                 // later: from the next start on
+// ---- The launcher's settings (world/menusettings_format.h). later: a change counts from the next start on; waits: he has changed it, and it does not count yet
+struct Setting : world::menusettings::Choice { bool later=true,waits=false; };
+bool countsNow(const std::string& key);                                                   // the running game takes a change of it at once
+std::vector<Setting> settingsOf(std::vector<world::menusettings::Choice>,const world::menusettings::Wishes&,const world::menusettings::Wishes& atStart);   // atStart: what this running game began with
 struct Names { std::function<std::string(uint32_t hash,double amount)> item;std::function<std::string(int64_t mission)> order;std::function<double(uint32_t hash,double amount)> weight; };   // in the player's language, "" (below 0) not known
 // ---- What he does
 enum class Key : uint8_t { Up,Down,Left,Right,Enter,Back,PageUp,PageDown,More };          // Left, Right, PageUp, PageDown: the page before and after; More: the second thing that can be done
@@ -67,11 +71,11 @@ struct Act {
     enum class Is : uint8_t { None,Fetch,Aside,Undo,Seen,Way,NoWay,Set,Answer,Wish } is=Is::None;
     std::vector<std::pair<std::string,std::vector<int64_t>>> batches;                      // Fetch: which things of which batch
     std::vector<std::string> ids;uint64_t line=0;                                          // Aside; Undo, Seen
-    std::string name,key;std::optional<overlay::Vec3> at;bool on=false;                    // Way; Set
+    std::string name,key,value;std::optional<overlay::Vec3> at;                             // Way; Set: which setting, to which of its values
     int64_t mission=0,party=0,nonce=0;                                                    // Answer: to which question; key: "yes", "no", "back" (his own question)
     std::optional<groupmenu::Wish> wish={};                                                // Wish: what the next start is to do, nothing: he takes back what he said
     explicit operator bool() const {return is!=Is::None;}
-    bool operator==(const Act& o) const {return is==o.is&&batches==o.batches&&ids==o.ids&&line==o.line&&key==o.key&&on==o.on&&mission==o.mission&&party==o.party&&nonce==o.nonce&&wish.has_value()==o.wish.has_value()&&(!wish||(wish->of==o.wish->of&&wish->say==o.wish->say&&wish->back==o.wish->back&&wish->epoch==o.wish->epoch&&wish->generation==o.wish->generation));}
+    bool operator==(const Act& o) const {return is==o.is&&batches==o.batches&&ids==o.ids&&line==o.line&&key==o.key&&value==o.value&&mission==o.mission&&party==o.party&&nonce==o.nonce&&wish.has_value()==o.wish.has_value()&&(!wish||(wish->of==o.wish->of&&wish->say==o.wish->say&&wish->back==o.wish->back&&wish->epoch==o.wish->epoch&&wish->generation==o.wish->generation));}
 };
 std::string codeOf(const std::string& body);                                              // why the server refused, the word at the end of its message: "found"
 std::vector<std::string> bodies(const Act&);                                               // the requests of it: Fetch and Aside to the ledger, Undo and Seen to the journal

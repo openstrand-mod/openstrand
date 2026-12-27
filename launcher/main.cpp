@@ -93,6 +93,7 @@ ff::Session finishContext;std::string finishHostPlaythrough,finishNote;ff::Taken
 void prepareFinishContext(Session&,const strand::Policy&,bool publisher);void catchUpHost(Session&,const strand::Policy&);
 fs::path finishMod();int64_t localOffset(int64_t);std::string crlf(const std::string&);
 bool finishMode(const strand::Policy&,const Session&);
+std::string menuRule;   // the play_style of the server that was joined last: what its host decides for everybody
 std::unique_ptr<pt::Store> store;
 pf::HostSettings hostSet;   // what Host a game starts (Settings, Play)
 std::string uiPreview;     // --ui-preview NAME (see preview())
@@ -1457,7 +1458,21 @@ bool undoTake(const std::string& id){
     if(done)try{own::undone(ownPlaces(id,{}),host,int64_t(std::time(nullptr)));}catch(const std::exception& e){diagnostic.Line(std::string("own things: the undo was not noted: ")+e.what());}
     return done;}
 bool undoFirst=false;   // --group-undo: a start without a window takes the last one back before it asks the server
+// The game's menu shows the settings, and what the player changes there comes back here (../world/menusettings_format.h).
+void tellMenu(const Session& s){
+    const bool hosted=s.group==Group::Join&&!ad::ruleWords(menuRule).empty();const ad::Set hosts{s.choices,s.quickChat};
+    try{atomicWrite(finishMod()/world::menusettings::SettingsFile,world::menusettings::document(ad::forMenu(adviceSet(),hosted?&hosts:nullptr)).dump());}
+    catch(const std::exception& e){launcher::logSwallow("the settings for the game's menu",e);}}
+bool takeMenuWishes(){
+    const auto file=finishMod()/world::menusettings::WishesFile;std::error_code ec;const auto size=fs::file_size(file,ec);if(ec)return false;
+    std::string text;if(size<=world::menusettings::FileBytes){std::ifstream f(file,std::ios::binary);text.assign(std::istreambuf_iterator<char>(f),{});}
+    fs::remove(file,ec);if(ec)return false;                                  // (the game is writing it: the next look)
+    try{const auto w=world::menusettings::wishes(json::parseFile(text,world::menusettings::FileBytes));const auto now=ad::wished(adviceSet(),w,false);groupChoices=now.choices;quickChat=now.quickChat;
+        writeSettings();for(auto& [k,v]:w)diagnostic.Line("settings: "+k+" is "+v+" now, changed in the game");return !w.empty();}
+    catch(const std::exception& e){diagnostic.Line(std::string("settings changed in the game: not readable: ")+e.what());return false;}}
+void menuWishTick(){static ULONGLONG at=0;const auto now=GetTickCount64();if(now<at)return;at=now+2000;if(takeMenuWishes()){showChoices();render();}}
 void ownHandOver(const Session& s){
+    tellMenu(s);
     if(!store||!store->ok()||!gameAccount().known())return;
     try{own::handOver(ownPlaces(store->active(),s.group==Group::None?std::string():finishContext.server));}catch(const std::exception& e){diagnostic.Line(std::string("own things: the game was not told: ")+e.what());}}
 constexpr const char* BackOnOwn=" You are back on your own save. The other one is kept in its history.";
@@ -1586,6 +1601,7 @@ void writeFinishSession(){if(finishContext.instance.empty())return;try{atomicWri
 // Own pace play style, where every player keeps their own story and their own order list (mod/storymode.h).
 bool oneSharedStory(bool contextShared){return contextShared&&ad::styleOf(adviceSet())!=ad::Style::Own;}
 void prepareFinishContext(Session& s,const strand::Policy& rules,bool publisher){
+    menuRule=publisher?std::string():rules.value("play_style");
     s.sharedStory=false;
     s.ownStory=publisher?hostSet.story==pf::Story::Own:false;   // the host's choice; a joiner's below, once the save set is known
     // No waiting on the window's thread: a job of the earlier context that is still running drops its result (the epoch).
@@ -3004,7 +3020,7 @@ void timer(){
     updateTick();
     linkTick();
     publicTick();mainTick();
-    portTick();steamLinkTick();
+    portTick();steamLinkTick();menuWishTick();
     watchGame();shareTick();
     if(voiceWorker.running()&&!gameFolder.empty()){
         bool up=false;try{up=gameRunning(gameFolder);}catch(const std::exception& e){launcher::logSwallow("looking for the game",e);}
@@ -3799,6 +3815,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
             writeReport(ownerReport,report.dump()+"\n");
             return report.get("ok").boolean()?0:3;   // refused: no dialog
         }
+        takeMenuWishes();   // changed in the game while no launcher ran
         if(undoFirst&&!(devStart&&groupMode))throw std::runtime_error("--group-undo goes with --dev-direct --dev-start and a group.");
         if(undoFirst&&store&&store->ok())diagnostic.Line(std::string("group story: the last save taken ")+(undoTake(store->active())?"was taken back":"could not be taken back"));
         if(devStart&&groupMode) {   // group play without the window: host the server, or join one by invite or by address

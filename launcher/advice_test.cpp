@@ -7,6 +7,8 @@
 #include "../mod/config.h"
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
+#include <fstream>
 #include <set>
 #include <string>
 #include "../common/test_support.h"
@@ -126,6 +128,20 @@ int main(){
         auto g=ad::follow("together+story_finish=host",none);check_msg(g.choices.storyFinish=="together","a rule that names the hidden host hand-in is not followed: the style's own value stays");}
     for(auto bad:{"","players","Story","nonsense+group_bosses=1","+group_bosses=1"}){ad::Set me;me.choices.storyBosses=false;auto g=ad::follow(bad,me);check_msg(ad::styleOf(g)==ad::styleOf(me)&&!g.choices.storyBosses&&ad::ruleWords(bad).empty(),std::string("not a rule: nothing changes: ")+bad);}
     {auto g=ad::follow("story+test_mode=1+quick_chat=1+group_bosses=yes+future_thing=1+group_bosses",none);check_msg(!g.quickChat&&g.choices.storyBosses&&g.choices.storyEarly=="ask","only known shared settings with known values");}
+    {   // the settings in the game's menu: everything but what holds the menu itself, in three parts, the host's where he decides
+        ad::Set me=none;me.choices.storyEarly="all";me.choices.hideTips=true;ad::Set host=none;host.choices.storyEarly="allow";
+        auto at=[](const std::vector<world::menusettings::Choice>& v,const std::string& k)->const world::menusettings::Choice*{for(auto& c:v)if(c.key==k)return &c;return nullptr;};
+        const auto own=ad::forMenu(me,nullptr),hosted=ad::forMenu(me,&host);
+        check_msg(own.size()==ad::settings().size()-2&&!at(own,"group_menu")&&!at(own,"overlay"),"all but the menu itself: "+std::to_string(own.size()));
+        check_msg(at(own,"story_early_finish")->value=="all"&&!at(own,"story_early_finish")->host&&at(hosted,"story_early_finish")->value=="allow"&&at(hosted,"story_early_finish")->host,"the host's choice where he decides");
+        check_msg(at(hosted,"hide_tips")->value=="1"&&!at(hosted,"hide_tips")->host&&own[0].part=="Comfort"&&at(own,"gestures")->part=="Only for you"&&own.back().part=="For the whole group","what is his own stays his");
+        const auto text=world::menusettings::document(own).dump();if(const char* f=std::getenv("SETTINGS")){std::ofstream out(f,std::ios::binary);out<<text;}   // for the pictures of the menu (mod/overlay_shot.cpp)
+        check_msg(text.size()<world::menusettings::FileBytes/2&&world::menusettings::choices(json::parseFile(text,world::menusettings::FileBytes)).size()==own.size(),"the game reads the list: "+std::to_string(text.size())+" bytes");
+        const world::menusettings::Wishes w={{"story_early_finish","ask"},{"hide_tips","0"},{"quick_chat","1"},{"overlay","0"},{"my_character","x"},{"story_lead","nobody"}};
+        const auto a=ad::wished(me,w,false),b=ad::wished(me,w,true);
+        check_msg(a.choices.storyEarly=="ask"&&!a.choices.hideTips&&a.quickChat&&a.choices.overlay==me.choices.overlay&&a.choices.storyLead==me.choices.storyLead,"what was changed in the game");
+        check_msg(b.choices.storyEarly=="all"&&!b.choices.hideTips&&b.quickChat,"nothing the host decides");
+        for(auto& c:own)for(auto& o:c.options){auto s=ad::wished(me,{{c.key,o.value}},false);if(ad::valueOf(s,c.key)!=o.value)check_msg(false,"every value can be chosen: "+c.key+" "+o.value);}}
     {   // the longest rule: every mix of shared settings fits what the server takes
         size_t longest=0;unsigned seed=7;
         for(int i=0;i<4000;++i){

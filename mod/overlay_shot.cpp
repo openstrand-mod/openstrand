@@ -13,6 +13,7 @@
 #include "overlay_ui.h"
 #include "../common/tongue.h"
 #include <cstring>
+#include <fstream>
 using namespace mod;
 namespace {
 struct Stage {
@@ -159,7 +160,10 @@ int main(int n,char** a){
          "waiting":[{"batch":"s1","how":"own-waits","ago":90000,"ready":true,"items":[{"n":1,"hash":5,"where":"porter","slot":15},{"n":2,"hash":1,"where":"porter"},{"n":3,"hash":1,"where":"porter"}]},{"batch":"s2","how":"back","ago":600,"ready":true,"items":[{"n":1,"hash":6,"where":"shelf","carrier":"term-201-19"}]}],"fetched":["c4","c5"]})";
         m.read(*groupmenu::journalOf(body,int64_t(now/1000)),now);using T=groupmenu::Thing;
         m.things({{T::Is::With,1,0,"c1"},{T::Is::With,1,0,"c4"},{T::Is::With,7,0,"c2","","",38},{T::Is::Locker,4,0,"c5","","Lake Knot City"},{T::Is::Other,3,0,"c6","Bea","",0,1840,overlay::Vec3{1,2,3}},{T::Is::Ground,2,0,"c7","","",0,310,overlay::Vec3{1,2,3}}});
-        m.settings({{"cargo_labels","Names over cargo","Shows whose cargo it is, and its condition, over what lies about.",true,false},{"group_menu_news","While you were away","A card after a start with what happened since you played last.",true,false},{"voice","Talk to the others","Push to talk, heard by whoever is near you.",false,true}});
+        {const world::menusettings::Wishes began={{"story_early_finish","ask"},{"quick_chat","1"}};std::vector<world::menusettings::Choice> all;
+          if(const char* f=std::getenv("SETTINGS")){std::ifstream in(f,std::ios::binary);all=world::menusettings::choices(json::parse(std::string(std::istreambuf_iterator<char>(in),{})));}   // the launcher's own list (launcher/advice_test.cpp SETTINGS=FILE writes it)
+          else all={{"hide_tips","No tip cards","Comfort","0",false,{{"0","Off","Cards with tips come up on the right of the picture."},{"1","On","The big cards with tips on the right of the picture stay away."}}},{"story_early_finish","Finishing early","For the whole group","ask",false,{{"allow","As the game allows","Anyone can finish with cases missing."},{"ask","Only when everyone with the order agrees","Each friend with the order agrees."}}}};
+          auto w=began;w["story_early_finish"]="all";w["hide_tips"]="1";w["quick_chat"]="0";m.settings(groupmenu::settingsOf(std::move(all),w,began));}
         {using S=groupmenu::Story;S st;S::Order o;o.mission=38;o.number=38;o.name="Recovery: Thermonuclear Bomb";o.here=true;o.total=9;o.delivered=4;o.mine=2;o.lying=1;o.mules=1;o.with={{"Bea",1}};o.who={{"",true,false},{"Bea",false,true},{"Visiting Sam",false,false}};o.why="waiting_for_players";o.at=overlay::Vec3{1,2,3};o.metres=2340;st.orders.push_back(o);
          o={};o.mission=39;o.number=39;o.name="Order";o.here=true;o.total=1;o.mine=1;o.who={{"",true,false}};o.why="not_shared:single_case";o.metres=410;o.at=overlay::Vec3{1,2,3};st.orders.push_back(o);
          o={};o.mission=40;o.number=40;o.total=3;o.who={{"Porter 7",false,false}};o.with={{"Porter 7",3}};st.orders.push_back(o);
@@ -168,9 +172,9 @@ int main(int n,char** a){
          if(what=="menuback"||what=="menubackask")t.back=groupmenu::Turn::Back{"f","Bea","Order No. 20",1000000-90000,{170,180}};m.next(t,what=="menunextyes"?std::optional<groupmenu::Wish>({"p","yes",{},1,2}):std::nullopt,1000000,now);}
         m.room(overlay::MenuLayout::of(1920,1080).room());
         if(what=="tidings"){m.calm(now);card.tidings=m.tidings(now+1);}
-        else{m.open();m.step();const int turns=what=="menuaway"?0:what=="menuhistory"?3:what=="menuset"?4:what.rfind("menustory",0)==0?0:what=="menuorder"||what.rfind("menunext",0)==0?2:what.rfind("menuback",0)==0?3:1;for(int i=0;i<turns;++i)m.key(K::Right,now);
+        else{m.open();m.step();const int turns=what=="menuaway"?0:what=="menuhistory"?3:what.rfind("menuset",0)==0?4:what.rfind("menustory",0)==0?0:what=="menuorder"||what.rfind("menunext",0)==0?2:what.rfind("menuback",0)==0?3:1;for(int i=0;i<turns;++i)m.key(K::Right,now);
             if(what=="menustoryask"||what=="menunextask"||what=="menubackask")m.key(K::Enter,now);
-            if(what=="menuask")m.key(K::More,now);if(what=="menuhistory")for(int i=0;i<6;++i)m.key(K::Down,now);if(what=="menuset")m.key(K::Down,now);
+            if(what=="menuask")m.key(K::More,now);if(what=="menuhistory")for(int i=0;i<6;++i)m.key(K::Down,now);if(what=="menuset")m.key(K::Down,now);if(what=="menuset2")for(int i=0;i<36;++i)m.key(K::Down,now);
             if(what=="menumine"){for(int i=0;i<3;++i)m.key(K::Down,now);groupmenu::Act a;a.is=groupmenu::Act::Is::Fetch;m.answered(a,200,"",3,now);}
             card.menu=m.picture(now+1);}}
     else carded=false;

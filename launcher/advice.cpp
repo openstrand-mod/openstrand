@@ -267,6 +267,26 @@ Set follow(const std::string& text,Set s) {
     }
     return s;
 }
+namespace {
+// Without these there is no menu to turn them on again in.
+bool holdsTheMenu(const std::string& key){return key=="group_menu"||key=="overlay";}
+}
+std::vector<world::menusettings::Choice> forMenu(const Set& mine,const Set* hosts) {
+    std::vector<world::menusettings::Choice> out;
+    for(const char* part:{"Comfort","Only for you","For the whole group"})for(auto& x:settings()){
+        const bool whole=shared(x.key);
+        if(holdsTheMenu(x.key)||part!=std::string(veteran(x.key)?"Comfort":whole?"For the whole group":"Only for you"))continue;
+        world::menusettings::Choice c;c.key=x.key;c.name=x.label;c.part=part;c.host=whole&&hosts;c.value=valueOf(c.host?*hosts:mine,x.key);
+        for(auto& v:x.values)c.options.push_back({v.value,v.label,v.effect});
+        if(world::menusettings::option(c,c.value))out.push_back(std::move(c));}   // (a value of an older file that is not offered any more)
+    return out;
+}
+Set wished(Set s,const world::menusettings::Wishes& w,bool hosted) {
+    for(auto& [key,value]:w){
+        const auto x=setting(key);if(!x||holdsTheMenu(key)||(hosted&&shared(key)))continue;
+        for(auto& v:x->values)if(v.value==value)s=with(s,key,value);}
+    return s;
+}
 std::string ruleWords(const std::string& text) {
     auto at=text.find('+');Style style;
     if(!styleNamed(text.substr(0,at),style))return {};

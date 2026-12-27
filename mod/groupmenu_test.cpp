@@ -72,7 +72,26 @@ void mine(){
 void rest(){
     auto m=made(body("a","[]"));m.open();CHECK(m.picture(Now).pages.size()==3);m.key(K::PageDown,Now);m.key(K::PageDown,Now);auto p=m.picture(Now);
     CHECK(p.page==2&&p.rows.size()==7&&p.rows[0].head=="In the last hour"&&p.rows[2].head=="In the last day"&&p.rows[4].head=="In the last week"&&p.rows[6].head=="Before that"&&p.rows[6].quiet&&p.rows[3].text=="You delivered Bea's cargo");
-    m.settings({{"voice","Voice","Talk.",false,true}});m.key(K::Right,Now);p=m.picture(Now);CHECK(p.page==3&&p.rows[0].on==0&&p.rows[0].sub=="From the next start on");const auto a=m.key(K::Enter,Now);CHECK(a.is==Is::Set&&a.key=="voice"&&a.on);m.answered(a,200,"",0,Now);CHECK(m.picture(Now).say=="It counts from the next start on.");
+    {   // the launcher's settings: a switch, a choice of three, and one the host decides
+        namespace ms=world::menusettings;const ms::Option off{"0","Off","Quiet."},on{"1","On","Loud."};
+        const std::vector<ms::Choice> all={{"voice","Voice","Only for you","0",false,{off,on}},{"hide_tips","No tip cards","Only for you","0",false,{off,on}},{"early","Finishing early","For the whole group","ask",false,{{"allow","As the game allows","A."},{"ask","Only when everyone agrees","B."},{"all","Only with every case","C."}}},{"bosses","Bosses","For the whole group","1",true,{off,on}}};
+        const auto same=ms::choices(json::parse(ms::document(all).dump()));CHECK(same.size()==4&&same[2].options[1].text=="B."&&same[3].host&&!same[0].host&&ms::isSwitch(same[0])&&!ms::isSwitch(same[2]));
+        CHECK(ms::wishes(json::parse(ms::document(ms::Wishes{{"early","all"}}).dump()))==(ms::Wishes{{"early","all"}}));
+        for(auto bad:{R"({"format":2,"settings":[]})",R"({"format":1,"settings":[{"key":"a","name":"","part":"","value":"2","options":[{"value":"1","label":"","text":""}]}]})",R"({"format":1,"settings":[{"key":"A b","name":"","part":"","value":"1","options":[{"value":"1","label":"","text":""}]}]})"}){bool no=false;try{ms::choices(json::parse(bad));}catch(const std::exception&){no=true;}CHECK(no);}
+        for(auto bad:{R"({"format":1,"wishes":{"a":1}})",R"({"format":1,"wishes":{"a\nb":"1"}})",R"({"format":1,"wishes":[]})"}){bool no=false;try{ms::wishes(json::parse(bad));}catch(const std::exception&){no=true;}CHECK(no);}
+        const ms::Wishes began={{"voice","0"},{"hide_tips","0"},{"early","ask"},{"bosses","1"}};const auto with=[&](const ms::Wishes& w){m.settings(settingsOf(all,w,began));return m.picture(Now);};
+        with({});m.key(K::Right,Now);p=m.picture(Now);
+        CHECK(p.page==3&&p.rows.size()==4&&p.rows[0].on==0&&p.rows[0].head=="Only for you"&&p.rows[1].head.empty()&&p.rows[2].head=="For the whole group"&&p.rows[2].on==-1&&p.rows[2].sub=="Only when everyone agrees"&&p.rows[0].sub.empty()&&p.detail.points==std::vector<std::string>{"On: Loud."});
+        auto a=m.key(K::Enter,Now);CHECK(a.is==Is::Set&&a.key=="voice"&&a.value=="1");
+        // It is shown as he wants it, and that it does not count yet; the ones the game takes at once count.
+        p=with({{"voice","1"},{"hide_tips","1"},{"bosses","0"},{"early","none"},{"other","1"}});CHECK(p.rows[0].on==1&&p.rows[0].sub=="From the next start on"&&p.rows[1].on==1&&p.rows[1].sub.empty()&&p.rows[3].on==1&&p.rows[2].sub=="Only when everyone agrees");
+        m.answered(a,200,"",0,Now);CHECK(m.picture(Now).say=="It counts from the next start on.");a=m.key(K::Enter,Now);CHECK(a.value=="0");
+        p=with({{"voice","0"}});CHECK(p.rows[0].on==0&&p.rows[0].sub.empty());                     // changed back: nothing waits
+        m.key(K::Down,Now);a=m.key(K::Enter,Now);CHECK(a.key=="hide_tips"&&a.value=="1");m.answered(a,200,"",0,Now);CHECK(m.picture(Now).say=="It is on now.");
+        m.key(K::Down,Now);a=m.key(K::Enter,Now);CHECK(a.key=="early"&&a.value=="all");a=m.key(K::More,Now);CHECK(a.value=="allow"&&m.picture(Now).detail.points.size()==2);
+        p=with({{"early","all"}});CHECK(p.rows[2].sub=="Only with every case|From the next start on");m.answered(a,500,"",0,Now);CHECK(m.picture(Now).say=="That could not be saved. Try again in a moment.");
+        // What the host decides is only shown.
+        m.key(K::Down,Now);CHECK(!m.key(K::Enter,Now)&&m.picture(Now).detail.points.back()=="The host of this group decides this."&&m.picture(Now).detail.acts.empty());}
     m.key(K::Right,Now);CHECK(m.picture(Now).page==0);m.hands(true);CHECK(m.picture(Now).keys[1].first=="B");CHECK(!m.key(K::Back,Now)&&!m.shown()&&!m.picture(Now).open);
     // The list goes along with the choice, and the row is always in view.
     std::vector<mod::overlay::Menu::Row> rows(40);for(size_t i=0;i<rows.size();i+=5)rows[i].head="x";size_t first=0;

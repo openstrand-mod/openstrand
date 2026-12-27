@@ -5,6 +5,7 @@
 // Recommended means shown working in real games with two or three players (docs/VERIFICATION.md) and the least likely to
 // hold anybody up. Nothing here says how far an option was tried (owner, 2026-12-01): an option is recommended or it is not.
 #include "group_features.h"
+#include "../world/menusettings_format.h"
 #include <string>
 #include <utility>
 #include <vector>
@@ -49,6 +50,10 @@ constexpr size_t MaxRule=380;              // what the server takes
 std::string rule(const Set&);              // the nearest style, then +key=value for each shared setting that differs
 // `s` with a rule's shared settings. Unknown parts are skipped (a newer launcher's); anything that is not a rule changes nothing.
 Set follow(const std::string& rule,Set s);
+// The settings as the game's menu shows them (../world/menusettings_format.h). hosts: what the host decides for everybody, null where each has his own.
+std::vector<world::menusettings::Choice> forMenu(const Set& mine,const Set* hosts);
+// `s` with what was changed in the game. Only settings the menu offers, with values they have, and none that `hosted` leaves to the host.
+Set wished(Set s,const world::menusettings::Wishes&,bool hosted);
 std::string ruleWords(const std::string& rule);   // "Stay together", "Stay together, with the host's own changes", "" for none
 // The one-time upgrade to the defaults of this version (owner, 2026-12-04): every new feature a launcher.ini has turned off is
 // turned on, once, and recorded (defaults_version). Later starts keep the player's choices. A launcher.ini that was never saved

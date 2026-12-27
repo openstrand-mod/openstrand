@@ -367,8 +367,35 @@ std::vector<Menu::Entry> Menu::cargo(uint64_t now) const {
     bool first=true;for(auto& l:journal_.lines)if(l.undo>0){Entry e=entry(l,now);e.id="u"+e.id;e.row.fresh=false;if(std::exchange(first,false))e.row.head="Used up or lost";out.push_back(std::move(e));}
     return out;}
 std::vector<Menu::Entry> Menu::switches() const {
-    std::vector<Entry> out;for(auto& s:settings_){Entry e;e.id=s.key;e.row.text=s.name;e.row.icon=icons::Gear;e.row.tint=s.on?Good:Grey;e.row.on=s.on;if(s.later)e.row.sub="From the next start on";
-        e.detail={s.name,s.text,icons::Gear,s.on?Good:Grey,{{"Now",s.on?"On":"Off"}},{},false,{}};Offer o;o.text=s.on?"Switch it off":"Switch it on";o.act.is=Act::Is::Set;o.act.key=s.key;o.act.on=!s.on;e.offers.push_back(std::move(o));out.push_back(std::move(e));}
+    namespace ms=world::menusettings;std::vector<Entry> out;std::string part;
+    for(auto& s:settings_){
+        Entry e;e.id=s.key;e.row.text=s.name;e.row.icon=icons::Gear;const bool onOff=ms::isSwitch(s),on=onOff&&s.value=="1";const auto now=ms::option(s,s.value);if(!now)continue;
+        if(std::exchange(part,s.part)!=s.part)e.row.head=s.part;
+        e.row.tint=s.host?Grey:onOff&&!on?Grey:Good;e.row.quiet=s.host;if(onOff)e.row.on=on;else e.row.sub=now->label;
+        if(s.waits)e.row.sub=e.row.sub.empty()?"From the next start on":e.row.sub+"|From the next start on";
+        e.detail={s.name,now->text,icons::Gear,e.row.tint,{{s.waits?"From the next start on":"Now",onOff?std::string(on?"On":"Off"):now->label}},{},false,{}};
+        // What the others of its values would do.
+        for(auto& o:s.options)if(o.value!=s.value)e.detail.points.push_back((onOff?on?"Off: ":"On: ":o.label+": ")+o.text);
+        if(s.host)e.detail.points.push_back("The host of this group decides this.");
+        else{
+            const auto at=size_t(now-s.options.data());const auto& next=s.options[(at+1)%s.options.size()];
+            const auto to=[&](const ms::Option& v,std::string text){Offer o;o.text=std::move(text);o.act.is=Act::Is::Set;o.act.key=s.key;o.act.value=v.value;e.offers.push_back(std::move(o));};
+            if(onOff)to(next,on?"Switch it off":"Switch it on");
+            else{to(next,"Change to: "+next.label);if(s.options.size()>2){const auto& last=s.options[(at+s.options.size()-1)%s.options.size()];to(last,"Change to: "+last.label);}}}
+        out.push_back(std::move(e));}
+    return out;}
+// Those the running game looks at all the time, or takes over by itself (Runtime::settingNow).
+bool countsNow(const std::string& key){
+    static const std::set<std::string> now={"skip_bt_camera","hide_tips","skip_results","skip_loading_wait","skip_known_scenes","skip_all_scenes","few_cargo_labels","no_cargo_labels","case_markers","people_on_way"};
+    return now.count(key)!=0;}
+std::vector<Setting> settingsOf(std::vector<world::menusettings::Choice> all,const world::menusettings::Wishes& w,const world::menusettings::Wishes& atStart){
+    std::vector<Setting> out;
+    for(auto& c:all){
+        Setting s;static_cast<world::menusettings::Choice&>(s)=std::move(c);s.later=!countsNow(s.key);
+        // What the host decides, and what this launcher does not know, is no wish.
+        if(const auto i=w.find(s.key);i!=w.end()&&!s.host&&world::menusettings::option(s,i->second))s.value=i->second;
+        if(const auto i=atStart.find(s.key);s.later&&!s.host&&i!=atStart.end())s.waits=i->second!=s.value;
+        out.push_back(std::move(s));}
     return out;}
 std::vector<Menu::Entry> Menu::entries(uint64_t now) const {return page_==Page::Away?away(now):page_==Page::Cargo?cargo(now):page_==Page::Story?tale():page_==Page::History?history(now):switches();}
 // The row he chose, also when others came before it or it went.
@@ -418,9 +445,9 @@ void Menu::answered(const Act& a,int status,const std::string& code,uint64_t mov
         else if(a.is==Is::Undo)say("It waits for you now, on the page Cargo.",now,true);
         else if(a.is==Is::Answer)say(a.key=="yes"?"You agreed.":a.key=="no"?"You did not agree.":"The question is taken back.",now,true);
         else if(a.is==Is::Wish)say(!a.wish?"Nothing is decided now.":a.wish->say=="yes"?"You go along at your next start.":a.wish->say=="no"?"You stay on your own save.":"You are back on your own save at your next start.",now,true);
-        else if(a.is==Is::Set){const auto s=std::find_if(settings_.begin(),settings_.end(),[&](const Setting& x){return x.key==a.key;});say(s!=settings_.end()&&s->later?"It counts from the next start on.":a.on?"It is on now.":"It is off now.",now,true);}
+        else if(a.is==Is::Set){const auto s=std::find_if(settings_.begin(),settings_.end(),[&](const Setting& x){return x.key==a.key;});say(s==settings_.end()||s->later?"It counts from the next start on.":!world::menusettings::isSwitch(*s)?"It counts from now on.":a.value=="1"?"It is on now.":"It is off now.",now,true);}
         return;}
-    if(a.is==Is::Wish){say("That could not be saved. Try again in a moment.",now);return;}
+    if(a.is==Is::Wish||a.is==Is::Set){say("That could not be saved. Try again in a moment.",now);return;}
     say(status==0||(status>=500&&code!="full")?"The server does not answer. Try again in a moment.":code=="over"?"That has changed in the meantime.":code=="cargo-undo-off"?"The owner of this server does not allow that.":code=="found"?"Somebody has found it already.":code=="not-undoable"?"That cannot be taken back any more.":
         code=="not-yours"||code=="missing"?"It is not with you any more.":code=="not-fetched"?"Only what you fetched can be put back.":code=="caps"||code=="full"?"There is no more room for things that wait.":"The server does not allow that.",now);}
 overlay::Menu Menu::picture(uint64_t now) const {
