@@ -443,6 +443,7 @@ void VoiceWorker::run() {
 
     reopenDevices(GetTickCount64(), true);
 
+    bool capsHeld = false;
     while (WaitForSingleObject(stopEvent_, 0) == WAIT_TIMEOUT) {
         bool wantReopen = false;
         {
@@ -513,6 +514,14 @@ void VoiceWorker::run() {
                 cap.capture->ReleaseBuffer(frames);
 
                 const bool pttPressed = (cur.mode == Mode::PushToTalk) && ((GetAsyncKeyState(int(cur.pttKey)) & 0x8000) != 0);
+                // Caps Lock as the talk key: its light goes back to what it was, or the next chat line would be all capitals.
+                if (cur.pttKey == VK_CAPITAL && cur.mode == Mode::PushToTalk) {
+                    if (capsHeld && !pttPressed) {
+                        keybd_event(VK_CAPITAL, 0x3a, 0, 0);
+                        keybd_event(VK_CAPITAL, 0x3a, KEYEVENTF_KEYUP, 0);
+                    }
+                    capsHeld = pttPressed;
+                }
                 uint64_t frameNow = GetTickCount64();
                 // Discard capture backlog if disconnected; never transmit stale audio after reconnection.
                 if (!client.attached()) {

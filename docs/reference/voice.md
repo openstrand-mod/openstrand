@@ -132,7 +132,7 @@ router derives the speaker from the authenticated attachment and verifies `AUDIO
     event-driven mode (`IAudioCaptureClient`, `IAudioRenderClient`), handling `AUDCLNT_BUFFERFLAGS_SILENT`,
     `AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY` and `AUDCLNT_E_DEVICE_INVALIDATED` with RAII COM cleanup on all exit
     paths.
-  - Polls the chosen non-colliding PTT key (`T` default, `F4`, `Caps Lock`, `Right Alt`, `Mouse 4`, `Mouse 5`) via
+  - Polls the chosen non-colliding PTT key (`Caps Lock` default, `Right Alt`, `T`, `F4`, `Mouse 4`, `Mouse 5`) via
     read-only `GetAsyncKeyState` without injecting input or changing window focus.
   - Opens no audio endpoint until the player opts in and hosts or joins a group server with `voice=on`. Switching mode
     to `Off`, clicking **Stop voice**, closing the game or closing the launcher stops and joins the worker thread,

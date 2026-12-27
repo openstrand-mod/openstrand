@@ -84,12 +84,12 @@ size_t bytesPerSample(SampleFormat fmt) {
 
 const std::vector<PttOption>& pttOptions() {
     static const std::vector<PttOption> opts = {
-        {0x54, "T", "T"},
-        {0x73, "F4", "F4"},
         {0x14, "CAPS", "Caps Lock"},
         {0xA5, "RALT", "Right Alt"},
-        {0x05, "MOUSE4", "Mouse 4 (Side)"},
-        {0x06, "MOUSE5", "Mouse 5 (Side)"},
+        {0x54, "T", "T (also the game's camera)"},
+        {0x73, "F4", "F4 (also the group panel)"},
+        {0x05, "MOUSE4", "Mouse 4 (also the game's blow)"},
+        {0x06, "MOUSE5", "Mouse 5 (also the game's kind of ammunition)"},
     };
     return opts;
 }
@@ -119,12 +119,12 @@ unsigned parsePttKey(const std::string& text) {
 
 const char* pttKeyName(unsigned vk) {
     for (const auto& o : pttOptions()) if (o.vk == vk) return o.key;
-    return "T";
+    return "CAPS";
 }
 
 const char* pttKeyLabel(unsigned vk) {
     for (const auto& o : pttOptions()) if (o.vk == vk) return o.label;
-    return "T";
+    return "Caps Lock";
 }
 
 unsigned clampVolume(int percent) {

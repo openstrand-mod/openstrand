@@ -17,6 +17,8 @@
 #include <vector>
 namespace mod::chat {
 constexpr unsigned Key=0x59;            // Y: free in the supported build's recorded default bindings
+constexpr unsigned EnterKey=0x0d;       // Enter starts a line too, as in most online games: only when no list or dialogue took an Enter just before
+constexpr uint64_t EnterQuietMs=600;
 constexpr size_t MaxChars=160;          // the server's limit on a line
 constexpr uint64_t PollMs=2000,BackoffMs=15000,MaxWaitMs=10000;
 inline const char16_t* const Title=u"Say (Enter sends, Esc cancels)";

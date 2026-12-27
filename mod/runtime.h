@@ -1287,6 +1287,7 @@ struct Runtime final {
     std::map<uint64_t,mod::caseledger::Mission> caseMissions;
     std::set<uint64_t> caseCompleted;   // orders seen to complete in this game while the ledger had them (caseledger.h, Tick::completed)
     void tickCaseLedger(uint64_t now);
+    std::string intoHolder(uint32_t index,uint64_t handle,uint32_t construction,uint8_t kind,const std::vector<mod::worldpost::Point>& points);   // a record into a MULE post's or a facility's slot with the game's own calls
     void worldCargoMark(std::vector<mod::cargo::Record>&,bool full);   // generated lost cargo: the generator of each record (share_world_cargo)
     void worldCargoStart();void worldCargoSave();
     // Hand-over, loss and use through the ledger (docs/design/case-ledger.md "What becomes of today's features"): H on a ledger case
@@ -1687,7 +1688,7 @@ struct Runtime final {
     struct Solids;std::shared_ptr<Solids> solidsState;void solidsLook(const std::array<double,3>& eye);std::vector<mod::overlay::Part> solids();std::string solidsText() const;std::shared_ptr<mod::sight::Board> sightBoard;uint64_t sightUs=0;bool solidsOutline=false;void solidsTell();void sightLook(mod::overlay::Scene&,const std::array<double,3>& eye,uint64_t now);
     bool flycamReady();void placesLook();void placesFrame();bool placesPaint(mod::overlay::Scene&);
     void tickFlycam(uint64_t now);void flycamFrame();void flycamStop(const char* why);void flycamObserver(bool on);void flycamStatus(const char* what);
-    mod::marker::KeyEdge chatEdge;std::vector<mod::colours::Text> chatLines;std::filesystem::path chatCommand;std::vector<mod::chat::Press> chatScripted;bool chatOpenCommand=false;
+    mod::marker::KeyEdge chatEdge,chatEnterEdge;uint64_t chatBusyAt=0;std::vector<mod::colours::Text> chatLines;std::filesystem::path chatCommand;std::vector<mod::chat::Press> chatScripted;bool chatOpenCommand=false;
     // P: the server page (serverinfo.h, tickServerInfo).
     struct MapWhere {std::atomic<float> x{0},y{0};std::atomic<uint32_t> area{0};std::atomic<bool> known{false};};std::shared_ptr<MapWhere> mapWhere=std::make_shared<MapWhere>();
     std::unique_ptr<mod::mapicons::Link> mapLink;const mod::mapicons::Board* mapBoard=nullptr;bool mapHooked=false,areaTried=false,areaZeroNoted=false;uint32_t gameArea=0;uint64_t mapNotedUpdates=0,mapNotedAt=0;std::function<uint32_t()> areaOf;std::filesystem::path mapCommand;

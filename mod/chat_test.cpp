@@ -29,7 +29,7 @@ int main(){
     {   // Y opens it and takes the keyboard; the Y itself is not typed; letters draw; Backspace; Enter sends and gives the keys back.
         Game g;auto b=g.box();b.tick(false,false,true);CHECK(!b.typing()&&!g.takes);b.tick(true,true,false);CHECK(!b.typing());
         b.tick(true,true,true);CHECK(b.typing()&&g.takes==1&&g.drawn.back()==u"_");
-        g.queue={ch(u'y')};b.tick(false,true,true);CHECK(g.drawn.size()==1);b.tick(false,false,true);
+        g.queue={ch(u'y'),{Press::Enter,0}};b.tick(false,true,true);CHECK(b.typing()&&g.drawn.size()==1);b.tick(false,false,true);   // the key that opened it, still down: Y or Enter
         g.queue={ch(u'h'),ch(u'y'),ch(u'x'),{Press::Back,0}};b.tick(false,false,true);CHECK(g.drawn.back()==u"hy_"&&g.drawn.size()==2&&g.order=="SHS");   // the old line goes at once, or the game fades it out first
         unsigned n=g.drawn.size();b.tick(false,false,true);CHECK(g.drawn.size()==n);      // nothing new, nothing drawn
         g.queue={{Press::Enter,0}};b.tick(false,false,true);CHECK(!b.typing()&&g.sent==(std::vector<std::string>{"hy"})&&g.gives==1&&g.order=="SHSH");}

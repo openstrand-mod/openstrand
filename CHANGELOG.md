@@ -8,6 +8,7 @@ verification status is in [STATUS.md](STATUS.md).
 - **No tip cards.** The big cards with tips on the right of the picture can stay away: **Settings**, **Group settings**, **I have played this before**, or under **The normal game**. You find every tip in the cuff links.
 - **No waiting at the terminal.** When a friend hands in a shared order, you can hand it in right away. Until now you had to wait until all of their scenes were over, the private room too.
 - **The lines about your shared order are easier to read.** They stand below the game's own order text instead of on top of it, and say what is still to be picked up. A case on a friend's back is no longer called missing.
+- **Keys you expect.** The middle mouse button pings, as **B** does, and **Enter** opens the chat, as **Y** does. The key to hold for voice is **Caps Lock** unless you chose one: **T**, the one before, also turned the game's camera.
 - After a cutscene no more old lines about who was watching it, and the vote to skip is shown once, not twice.
 - A friend's subtitle no longer stays on your screen for good when you open the map or the pause menu while it is up. You see it once, not once per friend, only when the friend is near you, and never on top of a talk of your own.
 - The line for handing cargo to a friend is in your language now, and says "1 case" instead of "1 cases".

@@ -8,7 +8,7 @@ a file name without a folder is in `mod/`. The server side: [Text chat](../serve
 
 Configuration: `chat` (off by default; the launcher turns it on for group play).
 
-**Y** in the world starts a line. What is typed shows on the game's common telop, **Enter** sends it, **Esc** drops it, and a
+**Y** or **Enter** in the world starts a line (Enter not just after a list or a dialogue took one, `chat::EnterQuietMs`). What is typed shows on the game's common telop, **Enter** sends it, **Esc** drops it, and a
 game event, a menu or a dialogue ends typing. Lines go to everyone on the server and arrive in the game's info log as
 "Name: text", the sender's own included (so seeing it means the server has it). A game sees only what is said after it joined.
 

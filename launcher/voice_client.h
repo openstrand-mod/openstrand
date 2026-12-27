@@ -18,7 +18,7 @@ struct PttOption {
 // Keys chosen to avoid Death Stranding PC gameplay controls and mod bindings
 // (mod uses F1/F2/F3/B/J/K/L/P/U/Y).
 const std::vector<PttOption>& pttOptions();
-constexpr unsigned DefaultPttVk = 0x54; // 'T'
+constexpr unsigned DefaultPttVk = 0x14; // Caps Lock: the game uses T for its camera and none of its keys is Caps Lock
 
 struct Settings {
     Mode mode = Mode::Off;         // opt-in: always Off by default

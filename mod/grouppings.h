@@ -25,6 +25,7 @@
 #include <vector>
 namespace mod::grouppings {
 constexpr unsigned PingKey=0x42,LikeKey=0x4c;   // B and L: the partner path's ping and like keys (marker.h, likes.h)
+constexpr unsigned PingMouse=0x04;              // the middle mouse button pings too, as in most co-op games; the game does not use it
 constexpr uint64_t ShowMs=30000;                // a ping stays on the HUD this long
 constexpr size_t MaxPings=16;                   // pings shown at once (the oldest goes)
 constexpr size_t Remembered=256;                // (sender, serial) pairs remembered against repeats

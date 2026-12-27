@@ -128,12 +128,15 @@ namespace mod_runtime {
             else if(words[0]=="esc")scripted.push_back({mod::chat::Press::Escape,0});
             else if(words[0]=="type"&&words.size()==3)for(char16_t c:unicode::units(words[1]))scripted.push_back({mod::chat::Press::Char,c==u'_'?u' ':c});
         }
-        bool pressed=chatEdge.pressed(keyFree(mod::chat::Key)&&modKey(mod::chat::Key),now)||chatOpenCommand;chatOpenCommand=false;
+        // Enter starts a line too, but the Enter that answers a dialogue, a list or somebody who speaks does not: only once none of them has been up for a moment.
+        if(chatBox->typing()||menuOpenNow.load(std::memory_order_relaxed)||listKey.load(std::memory_order_relaxed)||flyingKey.load(std::memory_order_relaxed)||talkView()||spectating()||!inWorldNow()||(dialogApi&&!dialogApi->free()))chatBusyAt=now;
+        const bool enter=chatEnterEdge.pressed(modKey(mod::chat::EnterKey),now)&&now>=chatBusyAt+mod::chat::EnterQuietMs;
+        bool pressed=chatEdge.pressed(keyFree(mod::chat::Key)&&modKey(mod::chat::Key),now)||enter||chatOpenCommand;chatOpenCommand=false;
         const auto seen=chatLink->counters();
         if(pressed&&seen.reads&&!seen.on){chatLines.emplace_back(u"Text chat is off on this server.");pressed=false;}
         const bool active=pressed||chatBox->typing();
         const bool allowed=active&&inWorldNow()&&!spectating()&&(!quickWheel||!quickWheel->open())&&(chatBox->typing()||!dialogApi||!config.testMode.on&&!config.serverInfo||dialogApi->free());
-        chatBox->tick(pressed,mod::marker::keyDown(mod::chat::Key),allowed,scripted);
+        chatBox->tick(pressed,mod::marker::keyDown(mod::chat::Key)||mod::marker::keyDown(mod::chat::EnterKey),allowed,scripted);
         chatTyping.store(chatBox->typing(),std::memory_order_relaxed);
     }
     void Runtime::tickQuickChat(uint64_t now){

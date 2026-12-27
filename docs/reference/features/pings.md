@@ -8,7 +8,7 @@ Configuration: `group_pings` (off by default).
 
 Pings (map pins) and likes for many players. With `"group_pings": true` in a group config over the broadcast relay (`grouppings.h`):
 
-- **B** pings where this porter stands. The ping goes to the server as a SIGNAL ([Pings and
+- **B** or the **middle mouse button** pings where this porter stands. The ping goes to the server as a SIGNAL ([Pings and
   likes](../wire-protocol.md#pings-and-likes)), which passes it to the players near who are shown them ([Pings and likes](../server-api.md#signals-pings-likes-quick-chat-rescue-carry-scans-races-struggle-assist). In each of
   their games it is a HUD marker at that place for 30 s, with the kind the far players' markers use (0x98: drawn at any
   distance and pinned to the screen's edge; `hudmarkers.h`, a second set on the same hook with ids of its own), and a

@@ -132,8 +132,12 @@ void Box::tick(bool pressed,bool held,bool allowed,const std::vector<Press>& ext
 #endif
     auto presses=keys_.presses();presses.insert(presses.end(),extra.begin(),extra.end());
     if(waitRelease_){
-        if(held){   // the Y that opened this is not part of the line
-            presses.erase(std::remove_if(presses.begin(),presses.end(),[](const Press& p){return p.kind==Press::Char&&(p.ch==u'y'||p.ch==u'Y');}),presses.end());
+        if(held){   // the Y that opened this is not part of the line, and the Enter that did does not send it
+            presses.erase(std::remove_if(presses.begin(),presses.end(),[](const Press& p){
+#ifndef MUTANT_CHAT_ENTER_ENDS
+                if(p.kind==Press::Enter)return true;
+#endif
+                return (p.kind==Press::Char&&(p.ch==u'y'||p.ch==u'Y'));}),presses.end());
         }else waitRelease_=false;
     }
     bool changed=false;

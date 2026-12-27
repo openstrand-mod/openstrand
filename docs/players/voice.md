@@ -25,8 +25,8 @@ and audio internals, see [docs/reference/voice.md](../reference/voice.md).
    - **Off** (default): microphone and playback stay closed.
    - **Push to talk**: transmits only while you hold your chosen PTT key.
    - **Voice activation**: transmits while speaking and releases after 200 ms of silence.
-3. If using Push to talk, choose **PTT key**: **T** (default), **F4**, **Caps Lock**, **Right Alt**, **Mouse 4** or
-   **Mouse 5**.
+3. If using Push to talk, choose **PTT key**: **Caps Lock** (default; it does not leave your capitals switched), **Right Alt**, or **T**,
+   **F4**, **Mouse 4** and **Mouse 5**, which do something else too (the list says what). A key you chose earlier stays.
 4. Set **Playback volume** (`0`–`200` %) and pick your microphone and output device from the dropdowns.
 
 Settings save immediately.

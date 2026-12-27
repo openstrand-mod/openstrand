@@ -168,6 +168,9 @@ int main(int argc, char** argv) {
         CHECK(parseMode("ptt") == Mode::PushToTalk && parseMode("vad") == Mode::Activity);
         CHECK(std::string(modeName(Mode::Off)) == "off" && std::string(modeName(Mode::PushToTalk)) == "ptt" && std::string(modeName(Mode::Activity)) == "vad");
         CHECK(parsePttKey("F4") == 0x73 && std::string(pttKeyName(0x73)) == "F4" && parsePttKey("BAD") == DefaultPttVk);
+        // The default is a key the game does not use (T: its camera, V and Mouse 4: a blow, Z and Mouse 5: ammunition) and heads the list.
+        for (unsigned used : {0x54u, 0x56u, 0x5Au, 0x05u, 0x06u, 0x73u}) CHECK(DefaultPttVk != used);
+        CHECK(pttOptions()[0].vk == DefaultPttVk && parsePttKey("T") == 0x54);
         CHECK(clampVolume(-5) == 0 && clampVolume(100) == 100 && clampVolume(250) == 200);
         // Ensure no PTT option collides with existing mod keys (F1/F2/F3/B/J/K/L/P/U/Y).
         for (const auto& o : pttOptions()) {
