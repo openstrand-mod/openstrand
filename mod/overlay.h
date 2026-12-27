@@ -33,6 +33,15 @@ struct Chip { std::string text;uint16_t icon=0;uint32_t tint=0xffffffff; };
 struct Row { std::string label,value;float part=-1;bool toggle=false,on=false,changed=false; };   // part: 0..1 along its range, below 0 none
 struct Panel { bool open=false;std::string title,sub,help;uint16_t icon=0;uint32_t tint=0xffffffff;std::vector<Row> rows;size_t row=0; };
 struct Catalogue { bool open=false;std::string title="Catalogue";std::vector<Shelf> shelves;size_t shelf=0;std::vector<Card> cards;size_t card=0;std::string search,nothing,say;bool good=false,through=false; };   // through: what he chooses is seen in the world behind it (a light), so the glass is clear   // good: `say` tells that something went well; nothing: said where no card is; say: an answer to a press, for a while
+// The group's menu (groupmenu.h): its pages on the left, what a page lists in the middle, on the right the row that is chosen: what is known of it, or what
+// an action would do before it is done (ask). acts: the first is the one Enter does. first: the first row in view, kept by whoever moves the choice (MenuLayout).
+struct Menu {
+    struct Page { std::string name;uint16_t icon=0;uint32_t tint=0xffffffff;size_t count=0;bool news=false; };
+    struct Row { std::string head,text,sub,side;uint16_t icon=0;uint32_t tint=0xffffffff;bool fresh=false,quiet=false;int on=-1; };   // head: a line over it, where a part of the list begins; on: a switch, 0 off, 1 on
+    struct Act { std::string key,text;bool able=true; };
+    struct Detail { std::string title,text;uint16_t icon=0;uint32_t tint=0xffffffff;std::vector<std::pair<std::string,std::string>> facts;std::vector<std::string> points;bool ask=false;std::vector<Act> acts; };
+    bool open=false,good=false;std::string title,under,nothing,say;std::vector<Page> pages;size_t page=0;std::vector<Row> rows;size_t row=0,first=0;Detail detail;std::vector<std::pair<std::string,std::string>> keys; };
+struct Tidings { struct Row { std::string text,sub;uint16_t icon=0;uint32_t tint=0xffffffff; };bool on=false;std::string title,key,more;std::vector<Row> rows; };   // what happened while he was away, once after a start; key: opens the menu
 struct Hint { bool on=false,ask=false;std::string key,text,sub;uint32_t color=0xffffffff; };   // one line at the top: what a key does now (finder.h)
 struct Greeting { struct Row { std::string name,text;bool now=false; };bool on=false,waits=false;std::string title,tip;std::vector<Row> rows;std::vector<std::string> here; };   // the title screen's card (cards.h); now: the menu row chosen; waits: for someone
 struct Score { struct Side { std::string name;unsigned points=0;uint32_t color=0xffffffff;bool mine=false;int crate=0; };   // crate: its own (raid.h): 0 the match has none, 1 at home, 2 somebody has it, 3 it lies out there
@@ -78,7 +87,7 @@ struct Scene {
     std::string action;bool able=false;                     // what the main button does now, and whether it does
     std::string say;bool good=false;uint64_t saidAt=0;      // a message: done, or why not
     std::vector<Card> bar;size_t slot=0;bool barOn=true;    // the things at hand
-    Panel panel;Catalogue catalogue;
+    Panel panel;Catalogue catalogue;Menu menu;Tidings tidings;
     std::string asks,typed;                                 // while something is written: what is asked, and the text so far
     std::vector<std::pair<std::string,std::string>> keys;   // a button and what it does
     std::vector<Sheet> sheets;                              // every key there is, on one card; empty: not asked for
@@ -148,6 +157,39 @@ inline Layout Layout::of(float w,float h,size_t shelves){
     l.grid={l.shelves.x+l.shelves.w+26*k,l.window.y+top,l.detail.x-26*k-(l.shelves.x+l.shelves.w+26*k),H-top-p};
     l.search={l.detail.x,l.window.y+28*k,detail,44*k};
     l.gap=14*k;l.columns=4;l.cardW=(l.grid.w-l.gap*float(l.columns-1))/float(l.columns);l.cardH=168*k;l.rows=unsigned(std::max(1.f,std::floor((l.grid.h+l.gap)/(l.cardH+l.gap))));return l;}
+// The same for the group's menu. Heights of the list are in points of a 1080-line picture, so whoever chooses knows what fits (room).
+struct MenuLayout {
+    static constexpr float High=62,Head=42,Main=52,More=38;            // a row, the line over a part of the list, the button of Enter, the others over it
+    float k=1;Box window,pages,list,detail;float pageH=0;
+    static MenuLayout of(float w,float h);
+    float room() const {return list.h/k;}
+    static float high(const Menu::Row& r){return High+(r.head.empty()?0:Head);}
+    static size_t keep(const std::vector<Menu::Row>&,size_t row,size_t first,float room);   // the first row in view, moved no further than it takes to have `row` in it
+    Box page(size_t i) const {return {pages.x,pages.y+float(i)*pageH,pages.w,pageH};}
+    Box row(const Menu&,size_t i) const;                               // without the line over it; empty when it is out of view
+    Box act(const Menu::Detail&,size_t i) const;
+};
+inline MenuLayout MenuLayout::of(float w,float h){
+    MenuLayout l;const float k=l.k=scale(h);const float W=std::min(w-120*k,1500*k),H=std::min(h-150*k,840*k);l.window={(w-W)/2,(h-H)/2-10*k,W,H};
+    const float p=30*k,top=100*k,foot=62*k,side=248*k,right=std::min(400*k,W*.3f);l.pageH=58*k;l.pages={l.window.x+p,l.window.y+top,side,H-top-foot};
+    l.detail={l.window.x+W-p-right,l.window.y+top,right,H-top-foot};l.list={l.pages.x+side+24*k,l.window.y+top,l.detail.x-24*k-(l.pages.x+side+24*k),H-top-foot};return l;}
+inline size_t MenuLayout::keep(const std::vector<Menu::Row>& rows,size_t row,size_t first,float room){
+    if(rows.empty())return 0;
+    row=std::min(row,rows.size()-1);first=std::min(first,row);float used=0;for(size_t i=first;i<=row;++i)used+=high(rows[i]);
+    while(first<row&&used>room)used-=high(rows[first++]);
+    // Nothing is left free below while there is more above.
+    for(size_t i=row+1;i<rows.size()&&used<=room;++i)used+=high(rows[i]);
+    while(first&&used+high(rows[first-1])<=room)used+=high(rows[--first]);
+    return first;}
+inline Box MenuLayout::row(const Menu& m,size_t i) const {
+    if(i<m.first||i>=m.rows.size())return {};
+    float y=0;for(size_t n=m.first;n<i;++n)y+=high(m.rows[n]);
+    if(y+high(m.rows[i])>room()+.5f)return {};
+    return {list.x,list.y+(y+high(m.rows[i])-High)*k,list.w,(High-6)*k};}
+inline Box MenuLayout::act(const Menu::Detail& d,size_t i) const {
+    if(i>=d.acts.size())return {};
+    const float x=detail.x+22*k,w=detail.w-44*k,low=detail.y+detail.h-20*k;if(!i)return {x,low-Main*k,w,Main*k};
+    return {x,low-(Main+More*float(i)+6)*k,w,More*k};}
 inline size_t Layout::firstRow(size_t card,size_t cards) const {
     const size_t all=cards?(cards-1)/columns+1:0,at=card/columns;if(all<=rows)return 0;
     return std::min(at>=rows-1?at-(rows-1)+(at+1<all?1:0):size_t(0),all-rows);}

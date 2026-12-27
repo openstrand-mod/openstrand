@@ -2165,9 +2165,18 @@ stageset-test: build/stageset-test
 	./build/stageset-test
 .PHONY: stageset-test
 # The editor's screens as pictures, without the game: build/overlay-shot SCREEN BACKGROUND.ppm OUT.ppm FONTS/
-build/overlay-shot: overlay_words.cpp ../common/tongue.cpp ../common/build/tongue_tables.inc arena.cpp arena.h cards.cpp cards.h finder.cpp finder.h overlay_shot.cpp overlay_shot.h overlay_ui.cpp overlay_ui.h overlay.cpp overlay.h creator.cpp places.cpp creator.h icons.h flyedit.cpp kits.cpp jobeditor.cpp buildmerge.cpp scenejob.cpp scene.cpp commands.cpp jobaction.cpp jobs.cpp raid.cpp picks.cpp ../common/characters.cpp route.cpp | build
-	$(CXX) $(FLAGS) -DOVERLAY_SHOT -w overlay_shot.cpp overlay_words.cpp ../common/tongue.cpp arena.cpp cards.cpp finder.cpp jobclient.cpp passers.cpp jobrunner.cpp hostile.cpp hostiledmg.cpp overlay_ui.cpp overlay.cpp creator.cpp places.cpp flyedit.cpp kits.cpp jobeditor.cpp buildmerge.cpp scenejob.cpp scene.cpp commands.cpp jobaction.cpp jobs.cpp raid.cpp picks.cpp ../common/characters.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c ../vendor/imgui/imgui.cpp ../vendor/imgui/imgui_draw.cpp ../vendor/imgui/imgui_tables.cpp ../vendor/imgui/imgui_widgets.cpp -o $@
+build/overlay-shot: groupmenu.cpp groupmenu.h overlay_words.cpp ../common/tongue.cpp ../common/build/tongue_tables.inc arena.cpp arena.h cards.cpp cards.h finder.cpp finder.h overlay_shot.cpp overlay_shot.h overlay_ui.cpp overlay_ui.h overlay.cpp overlay.h creator.cpp places.cpp creator.h icons.h flyedit.cpp kits.cpp jobeditor.cpp buildmerge.cpp scenejob.cpp scene.cpp commands.cpp jobaction.cpp jobs.cpp raid.cpp picks.cpp ../common/characters.cpp route.cpp | build
+	$(CXX) $(FLAGS) -DOVERLAY_SHOT -w overlay_shot.cpp groupmenu.cpp overlay_words.cpp ../common/tongue.cpp arena.cpp cards.cpp finder.cpp jobclient.cpp passers.cpp jobrunner.cpp hostile.cpp hostiledmg.cpp overlay_ui.cpp overlay.cpp creator.cpp places.cpp flyedit.cpp kits.cpp jobeditor.cpp buildmerge.cpp scenejob.cpp scene.cpp commands.cpp jobaction.cpp jobs.cpp raid.cpp picks.cpp ../common/characters.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c ../vendor/imgui/imgui.cpp ../vendor/imgui/imgui_draw.cpp ../vendor/imgui/imgui_tables.cpp ../vendor/imgui/imgui_widgets.cpp -o $@
 test: stageset-test
+# The group's menu (groupmenu.h): lists, previews, what is sent.
+GROUPMENU_SRC = groupmenu_test.cpp groupmenu.cpp
+build/groupmenu-test: $(GROUPMENU_SRC) groupmenu.h overlay.h icons.h ../world/json.h ../common/json.h | build
+	$(CXX) $(FLAGS) $(GROUPMENU_SRC) -o $@
+groupmenu-test: build/groupmenu-test
+	./build/groupmenu-test
+	python3 -B mutants.py --sources "$(GROUPMENU_SRC)" --prefix build/mutant-groupmenu- GROUPMENU_STALE GROUPMENU_OLD GROUPMENU_OWN_DOING GROUPMENU_ASIDE_ALL GROUPMENU_NO_PREVIEW
+.PHONY: groupmenu-test
+test: groupmenu-test
 build/finder-test: finder_test.cpp finder.cpp finder.h overlay.h jobclient.cpp passers.cpp jobs.cpp raid.cpp picks.cpp ../common/characters.cpp route.cpp | build
 	$(CXX) $(FLAGS) finder_test.cpp finder.cpp jobclient.cpp passers.cpp jobs.cpp raid.cpp picks.cpp ../common/characters.cpp route.cpp jobrunner.cpp jobaction.cpp hostile.cpp hostiledmg.cpp commands.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c -o $@
 finder-test: build/finder-test

@@ -22,6 +22,10 @@ template<class S,class F> void each(S& s,F f){      // f(text,0), for what is pa
     for(auto& c:s.bar)card(c);
     f(s.panel.title,'n');f(s.panel.sub,0);f(s.panel.help,0);for(auto& r:s.panel.rows){f(r.label,0);f(r.value,0);}
     f(s.catalogue.title,0);for(auto& x:s.catalogue.shelves)f(x.name,0);for(auto& c:s.catalogue.cards)card(c);f(s.catalogue.nothing,0);f(s.catalogue.say,0);
+    {auto& m=s.menu;f(m.title,0);f(m.under,'n');f(m.nothing,0);f(m.say,0);for(auto& x:m.pages)f(x.name,0);keys(m.keys);
+     for(auto& r:m.rows){f(r.head,'n');f(r.text,'n');f(r.sub,'|');f(r.side,0);}
+     auto& d=m.detail;f(d.title,'n');f(d.text,0);for(auto& x:d.facts){f(x.first,0);f(x.second,'n');}for(auto& x:d.points)f(x,0);for(auto& a:d.acts){cap(a.key);f(a.text,0);}}
+    f(s.tidings.title,0);cap(s.tidings.key);f(s.tidings.more,0);for(auto& r:s.tidings.rows){f(r.text,'n');f(r.sub,'|');}
     f(s.asks,0);keys(s.keys);for(auto& g:s.sheets){f(g.title,0);keys(g.rows);}
     for(auto& w:s.wheel.words)f(w,0);
     f(s.waiting,0);

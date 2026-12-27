@@ -383,6 +383,7 @@ const std::string& twoLines(const Pen& p,const std::string& text,float wrap){
     if(!fits(t)){size_t least=0,most=unicode::characters(text);while(least+1<most){const size_t m=(least+most)/2;(fits(unicode::first(text,m))?least:most)=m;}   // the longest beginning that fits
         t=unicode::first(text,least);if(const auto space=t.find_last_of(' ');space!=std::string::npos&&space+24>t.size())t.resize(space);t+="...";}
     return kept.emplace(key,t).first->second;}
+void mouse(const Pen& p,float x,float y,float a){const float k=p.k;const ImVec2 q[]={{x,y},{x,y+24*k},{x+6*k,y+18.5f*k},{x+10.5f*k,y+27*k},{x+14*k,y+25*k},{x+9.8f*k,y+17*k},{x+17*k,y+16.5f*k}};p.d->AddConcavePolyFilled(q,7,fade(Text,a));p.d->AddPolyline(q,7,fade(Ink,a),ImDrawFlags_Closed,1.6f*k);}
 void catalogue(const Pen& p,const Scene& s){
     static Catalogue last;const auto& given=s.catalogue;const float in=p.ease("catalogue",given.open?1.f:0.f,18,0);if(given.open)last=given;if(in<.01f)return;
     const auto& c=last;const auto l=Layout::of(p.w,p.h,c.shelves.size());const float k=p.k;const float dy=(1-in)*18*k;auto& d=*p.d;
@@ -423,7 +424,66 @@ void catalogue(const Pen& p,const Scene& s){
     {static std::string said;static bool good=false;const float on=p.ease("cataloguesay",given.open&&!given.say.empty()&&!c.cards.empty()?1.f:0.f,13,0);if(!given.say.empty()){said=given.say;good=given.good;}
      if(on>.01f){const float wrap=std::min(760.f,(l.window.w/k)-120);const auto m=p.measure(p.f.text,18,said,wrap);const float W=m.x+76*k,H=m.y+24*k,x=(p.w-W)/2,y=l.window.y+l.window.h-H-18*k+(1-on)*12*k;
         p.glass(x,y,W,H,18*k,on);p.icon(good?0xE73E:icons::Warn,x+30*k,y+H/2,17,fade(good?Good:rgb(0xF2CE84),on));p.text(p.f.text,18,x+52*k,y+11*k,fade(Text,on),said,0,wrap);}}
-    if(s.cursor){const float x=s.cx,y=s.cy;const ImVec2 q[]={{x,y},{x,y+24*k},{x+6*k,y+18.5f*k},{x+10.5f*k,y+27*k},{x+14*k,y+25*k},{x+9.8f*k,y+17*k},{x+17*k,y+16.5f*k}};d.AddConcavePolyFilled(q,7,fade(Text,in));d.AddPolyline(q,7,fade(Ink,in),ImDrawFlags_Closed,1.6f*k);}}
+    if(s.cursor)mouse(p,s.cx,s.cy,in);}
+std::string dotted(std::string t){for(size_t i;(i=t.find('|'))!=std::string::npos;)t.replace(i,1,"  \xC2\xB7  ");return t;}
+// The group's menu: pages, list, and what is known of the chosen row or what an action would do.
+void menu(const Pen& p,const Scene& s){
+    static Menu last;const auto& given=s.menu;const float in=p.ease("menu",given.open?1.f:0.f,18,0);if(given.open)last=given;if(in<.01f)return;
+    const auto& m=last;const auto l=MenuLayout::of(p.w,p.h);const float k=p.k,dy=(1-in)*18*k;auto& d=*p.d;auto at=[&](Box b){b.y+=dy;return b;};
+    d.AddRectFilled({0,0},{p.w,p.h},rgb(0x04070A,.66f*in));p.glass(l.window.x,l.window.y+dy,l.window.w,l.window.h,22*k,in);
+    p.text(p.f.bold,30,l.pages.x+2*k,l.window.y+26*k+dy,fade(Text,in),m.title);
+    p.text(p.f.text,17,l.detail.x+l.detail.w,l.window.y+36*k+dy,fade(Soft,in),p.fit(p.f.text,17,m.under,l.window.w*.5f),1);
+    // The pages.
+    if(m.page<m.pages.size()){const float y=p.ease("menupage",float(m.page),22);p.box(l.pages.x,l.pages.y+y*l.pageH+dy,l.pages.w,l.pageH-6*k,fade((m.pages[m.page].tint&0xffffff)|0x2a000000,in),12*k);}
+    for(size_t i=0;i<m.pages.size();++i){const auto& x=m.pages[i];const auto b=at(l.page(i));const bool on=i==m.page;const float my=b.y+(l.pageH-6*k)/2;p.icon(x.icon,b.x+26*k,my,21,fade(on?x.tint:mix(x.tint,Soft,.55f),in));
+        const std::string n=x.count?std::to_string(x.count):std::string();const float nw=n.empty()?0:p.wide(p.f.bold,15,n)+16*k;
+        p.text(on?p.f.bold:p.f.text,18,b.x+52*k,my-12.5f*k,fade(on?Text:rgb(0xBCCBD5),in),p.fit(on?p.f.bold:p.f.text,18,x.name,b.w-62*k-nw));
+        if(!n.empty()){if(x.news)p.box(b.x+b.w-nw-6*k,my-11*k,nw,22*k,fade(x.tint|0xff000000,in),11*k);p.text(p.f.bold,15,b.x+b.w-nw/2-6*k,my-10*k,fade(x.news?Ink:on?x.tint:Faint,in),n,.5f);}}
+    // The list.
+    for(size_t i=0;i<m.rows.size();++i){const auto b=at(l.row(m,i));if(b.w<=0)continue;const auto& x=m.rows[i];const bool on=i==m.row;const float a=in*(x.quiet&&!on?.62f:1);
+        if(!x.head.empty()){const float hy=b.y-27*k;p.text(p.f.bold,15,b.x+4*k,hy,fade(Accent,in*.9f),x.head);const float w=p.wide(p.f.bold,15,x.head);d.AddLine({b.x+w+16*k,hy+10.5f*k},{b.x+b.w,hy+10.5f*k},fade(Hair,in),1);}
+        p.box(b.x,b.y,b.w,b.h,fade(on?mix(rgb(0x1B2530),x.tint|0xff000000,.16f):rgb(0x151D26,.82f),in),12*k);if(on)p.edge(b.x,b.y,b.w,b.h,fade(x.tint,in),12*k,2*k);
+        p.tile(x.icon,b.x+10*k,b.y+9*k,38*k,x.tint,a,10);
+        const std::string side=x.on<0?x.side:std::string();const float sw=x.on<0?(side.empty()?0:p.wide(p.f.text,15,side)+14*k):58*k,tx=b.x+60*k,most=b.w-60*k-16*k-sw;const auto under=dotted(x.sub);
+        if(under.empty())p.text(p.f.bold,18,tx,b.y+b.h/2-12.5f*k,fade(Text,a),p.fit(p.f.bold,18,x.text,most));
+        else{p.text(p.f.bold,18,tx,b.y+7*k,fade(Text,a),p.fit(p.f.bold,18,x.text,most));p.text(p.f.text,15,tx,b.y+31*k,fade(Soft,a),p.fit(p.f.text,15,under,most));}
+        if(x.fresh)d.AddCircleFilled({b.x+48*k,b.y+10*k},4.5f*k,fade(Accent,in));
+        if(x.on<0)p.text(p.f.text,15,b.x+b.w-14*k,b.y+b.h/2-10.5f*k,fade(on?Text:Faint,a),side,1);
+        else{const float t=p.ease("menuon"+x.text,x.on?1.f:0.f,18),W=44*k,H=24*k,X=b.x+b.w-W-14*k,Y=b.y+(b.h-H)/2;p.box(X,Y,W,H,fade(mix(rgb(0x2A3641),Good,t),in),H/2);d.AddCircleFilled({X+H/2+t*(W-H),Y+H/2},H/2-3.5f*k,fade(mix(Soft,Ink,t),in));}}
+    if(m.rows.empty()){const float cx=l.list.x+l.list.w/2,cy=l.list.y+l.list.h/2+dy;p.icon(m.page<m.pages.size()?m.pages[m.page].icon:uint16_t(icons::Tick),cx,cy-56*k,48,fade(Faint,in));const float wrap=std::min(420.f,l.list.w/k-40);const auto z=p.measure(p.f.text,19,m.nothing,wrap);p.text(p.f.text,19,cx-z.x/2,cy-10*k,fade(Soft,in),m.nothing,0,wrap);}
+    // How much there is over and under what is in view.
+    {float all=0,over=0,seen=0;for(size_t i=0;i<m.rows.size();++i){const float h=MenuLayout::high(m.rows[i]);all+=h;if(i<m.first)over+=h;else if(l.row(m,i).w>0)seen+=h;}
+     if(seen<all){const float X=l.list.x+l.list.w+9*k,H=l.list.h;p.box(X,l.list.y+dy,4*k,H,fade(rgb(0x8FA3B0,.14f),in),2*k);p.box(X,l.list.y+dy+H*over/all,4*k,H*seen/all,fade(rgb(0x8FA3B0,.7f),in),2*k);}}
+    // The chosen one.
+    {const auto b=at(l.detail);const auto& x=m.detail;const float ask=p.ease("menuask",x.ask?1.f:0.f,16,0);p.box(b.x,b.y,b.w,b.h,fade(mix(rgb(0x070B10,.62f),rgb(0x101C25,.95f),ask),in),16*k);p.edge(b.x,b.y,b.w,b.h,fade(mix(Hair,x.tint,ask),in),16*k,1+ask*k);
+     if(!x.title.empty()){const float left=b.x+24*k,wide=(b.w-48*k)/k,low=x.acts.empty()?b.y+b.h-20*k:at(l.act(x,x.acts.size()-1)).y-14*k;float y=b.y+24*k;
+        const float side=54*k,tw=(b.w-48*k-side-16*k)/k;const auto tz=p.measure(p.f.bold,22,x.title,tw);p.tile(x.icon,left,y,side,x.tint,in,14);p.text(p.f.bold,22,left+side+16*k,y+std::max(0.f,(side-tz.y)/2),fade(Text,in),x.title,0,tw);y+=std::max(side,tz.y)+20*k;
+        d.PushClipRect({b.x,b.y},{b.x+b.w,low},true);
+        if(!x.text.empty()){p.text(p.f.text,18,left,y,fade(rgb(0xC4D3DD),in),x.text,0,wide);y+=p.measure(p.f.text,18,x.text,wide).y+16*k;}
+        if(!x.facts.empty()){d.AddLine({left,y},{b.x+b.w-24*k,y},fade(Hair,in),1);y+=12*k;
+            for(auto& [what,is]:x.facts){const float ww=p.wide(p.f.text,16,what),room=(b.w-48*k-ww-18*k)/k;const auto z=p.measure(p.f.bold,16,is,std::max(80.f,room));p.text(p.f.text,16,left,y,fade(Faint,in),what);p.text(p.f.bold,16,b.x+b.w-24*k-z.x,y,fade(rgb(0xD5E2EA),in),is,0,std::max(80.f,room));y+=std::max(22*k,z.y)+7*k;}
+            y+=6*k;}
+        for(auto& q:x.points){d.AddCircleFilled({left+6*k,y+11*k},3.5f*k,fade(x.tint,in));p.text(p.f.text,17,left+20*k,y,fade(rgb(0xD5E2EA),in),q,0,wide-20);y+=p.measure(p.f.text,17,q,wide-20).y+9*k;}
+        d.PopClipRect();
+        for(size_t i=0;i<x.acts.size();++i){const auto& a=x.acts[i];const auto q=at(l.act(x,i));
+            if(!i){p.box(q.x,q.y,q.w,q.h,fade(a.able?x.tint|0xff000000:rgb(0x27323C),in),12*k);const std::string t=p.fit(p.f.bold,19,a.text,q.w-24*k);p.text(p.f.bold,19,q.x+q.w/2,q.y+(q.h-27*k)/2,fade(a.able?Ink:Faint,in),t,.5f);}
+            else{const float cw=std::max(26*k,p.wide(p.f.bold,15,a.key)+14*k);p.cap(a.key,q.x+2*k,q.y+4*k,in*(a.able?1:.5f));p.text(p.f.text,16,q.x+cw+12*k,q.y+6*k,fade(a.able?rgb(0xC4D3DD):Faint,in),p.fit(p.f.text,16,a.text,q.w-cw-14*k));}}}}
+    // The keys, and what became of the last thing he did.
+    {float x=l.pages.x+4*k;const float y=l.window.y+l.window.h-46*k+dy;for(auto& q:m.keys){x+=p.cap(q.first,x,y,in)+8*k;p.text(p.f.text,16,x,y+2*k,fade(Soft,in),q.second);x+=p.wide(p.f.text,16,q.second)+24*k;}}
+    {static std::string said;static bool good=false;const float on=p.ease("menusay",given.open&&!given.say.empty()?1.f:0.f,13,0)*in;if(!given.say.empty()){said=given.say;good=given.good;}
+     if(on>.01f){const float wrap=std::min(720.f,l.window.w/k-160);const auto z=p.measure(p.f.text,18,said,wrap);const float W=z.x+76*k,H=z.y+24*k,x=(p.w-W)/2,y=l.window.y+l.window.h-H-70*k+(1-on)*12*k;
+        p.box(x,y,W,H,fade(rgb(0x16202A),on),18*k);p.glass(x,y,W,H,18*k,on);p.icon(good?0xE73E:icons::Warn,x+30*k,y+H/2,17,fade(good?Good:rgb(0xF2CE84),on));p.text(p.f.text,18,x+52*k,y+11*k,fade(Text,on),said,0,wrap);}}
+    if(s.cursor)mouse(p,s.cx,s.cy,in);}
+// What happened while he was away: once after a start, on the right, clear of the game's own lists.
+void tidings(const Pen& p,const Tidings& t){
+    static Tidings last;const float in=p.ease("tidings",t.on?1.f:0.f,9,0);if(t.on)last=t;if(in<.01f||last.title.empty())return;
+    const float k=p.k,row=50*k,most=440*k;float wide=std::max(p.wide(p.f.bold,20,last.title)+48*k,300*k);for(auto& r:last.rows)wide=std::max(wide,std::min(most,std::max(p.wide(p.f.bold,17,r.text),p.wide(p.f.text,15,dotted(r.sub)))+88*k));
+    const float cap=last.key.empty()?0:std::max(26*k,p.wide(p.f.bold,15,last.key)+14*k);if(cap>0)wide=std::max(wide,cap+p.wide(p.f.text,16,last.more)+62*k);
+    const float H=float(last.rows.size())*row+(cap>0?104:64)*k,x=p.w-wide-40*k+(1-in)*30*k,y=p.h*.24f;p.glass(x,y,wide,H,16*k,in);p.text(p.f.bold,20,x+22*k,y+14*k,fade(Accent,in),last.title);
+    float ry=y+52*k;for(auto& r:last.rows){p.tile(r.icon,x+20*k,ry+3*k,36*k,r.tint,in,10);const float room=wide-88*k;const auto sub=dotted(r.sub);
+        if(sub.empty())p.text(p.f.bold,17,x+68*k,ry+9*k,fade(Text,in),p.fit(p.f.bold,17,r.text,room));else{p.text(p.f.bold,17,x+68*k,ry,fade(Text,in),p.fit(p.f.bold,17,r.text,room));p.text(p.f.text,15,x+68*k,ry+21*k,fade(Soft,in),p.fit(p.f.text,15,sub,room));}
+        ry+=row;}
+    if(cap>0){p.cap(last.key,x+22*k,ry+7*k,in);p.text(p.f.text,16,x+22*k+cap+10*k,ry+9*k,fade(rgb(0xC4D3DD),in),last.more);}}
 void writing(const Pen& p,const Scene& s){
     static std::string asks,typed;static std::vector<std::pair<std::string,std::string>> keys;if(!s.asks.empty()){asks=s.asks;typed=s.typed;keys=s.keys;}
     const float a=p.ease("writing",s.asks.empty()?0.f:1.f,18,0);if(a<.01f)return;
@@ -634,14 +694,14 @@ void drawn(Pen& p,const Scene& s,const Camera& c,float w,float h,const Fonts& f,
     if(c.outline)for(auto& o:world.cover.outlines())for(size_t i=0;i<o.size();++i){const auto &a=o[i],&b=o[(i+1)%o.size()];p.d->AddLine({float(a[0]),float(a[1])},{float(b[0]),float(b[1])},0xffff40ff,1);}
     if(s.greeting.on){greeting(p,s.greeting);return;}
     speech(p,s.speech);if(s.speech.on||s.speech.alone)return;   // nothing else while somebody speaks to him
-    if(!s.catalogue.open)song(p,s.song);
+    if(!s.catalogue.open&&!s.menu.open)song(p,s.song);
     if(s.play)for(auto& f:c.flames)world.flame(f);
     if(s.play)for(auto& q:c.cords)world.cord(q);
-    if(s.play&&!s.catalogue.open){for(auto& l:s.lines)world.path(l);for(auto& r:s.rings)world.ring(r);auto names=s.labels;for(auto& q:s.signs)world.sign(q);for(auto& g:s.gems)world.gem(g);for(auto& r:s.racers)world.racer(r,names);world.labels(names);for(auto& q:s.pops)world.pop(q);goal(p,c,s.goal);}   // the places of the job he plays (arena.h)
+    if(s.play&&!s.catalogue.open&&!s.menu.open){for(auto& l:s.lines)world.path(l);for(auto& r:s.rings)world.ring(r);auto names=s.labels;for(auto& q:s.signs)world.sign(q);for(auto& g:s.gems)world.gem(g);for(auto& r:s.racers)world.racer(r,names);world.labels(names);for(auto& q:s.pops)world.pop(q);goal(p,c,s.goal);}   // the places of the job he plays (arena.h)
     if(s.play)fire(p,s.fire);   // under the cards: they keep their colours
     if(s.score.on)score(p,s.score);
     if(s.play){run(p,s.run,s.hint.on);countdown(p,s.go);}
-    if(s.play){if(s.catalogue.open)catalogue(p,s);else{hint(p,s.hint,s.score.on||s.run.on);steps(p,s);deeds(p,s);boons(p,s.boons,s.gauge.on);wheel(p,s.wheel);}return;}   // not the editor
+    if(s.play){if(s.catalogue.open)catalogue(p,s);else if(s.menu.open)menu(p,s);else{menu(p,s);tidings(p,s.tidings);hint(p,s.hint,s.score.on||s.run.on);steps(p,s);deeds(p,s);boons(p,s.boons,s.gauge.on);wheel(p,s.wheel);}return;}   // not the editor
     for(auto& l:s.lines)world.path(l);
     for(auto& r:s.rings)world.ring(r);
     for(auto& q:s.signs)world.sign(q);for(auto& g:s.gems)world.gem(g);

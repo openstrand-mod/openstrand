@@ -4,6 +4,7 @@
 #include "cards.h"
 #include "arena.h"
 #include "finder.h"
+#include "groupmenu.h"
 #include "welcome.h"
 #include "../common/quicklines.h"
 #include "overlay_shot.h"
@@ -141,6 +142,30 @@ int main(int n,char** a){
             Stage t;t.begin(what=="find"?"start:heist":"start:teams",0,10);for(const char* id:{"a1","a2","a3","a4","a5","a6"})f.plan(id,t.e.document());if(what=="porters"){jobclient::Week w;w.left=3*86400;w.players=14;const char* n[]={"Visiting Sam","Host Sam","Porter 7","Bea","Mountain goat","Lou","Heartman's nap"};int64_t pts[]={186,151,97,64,60,35,20};for(int i=0;i<7;++i){jobclient::Porter p;p.place=unsigned(i+1);p.name=n[i];p.points=pts[i];p.jobs=9-i;p.wins=i<4?4-i:0;p.best=i<2?2-i:0;p.made=i==1?12:0;p.mine=i==2;w.rows.push_back(p);}f.week(w);while(f.catalogue(r,2,100000).shelf!=5)f.key(finder::Key::PageDown,r,100000);}
             if(what=="people"||what=="busy"||what=="report"||what=="reportjob"){f.here({{9,"Visiting Sam",40,"",1204318,2410000,9120},{11,"Bea",2400,"",40217,119600,237},{12,"Porter 7",-1,"region"},{13,"Host Sam",310,"busy"}});f.open(100000);f.key(finder::Key::PageDown,r,100000);if(what=="report")f.key(finder::Key::More,r,100000);if(what=="reportjob"){for(int i=0;i<4;++i)f.key(finder::Key::PageDown,r,100000);}if(what=="busy"){f.key(finder::Key::Right,r,100000);f.key(finder::Key::Enter,r,100000);}}
             card.catalogue=f.catalogue(r,2,100000);}else card.hint=f.hint(r,100000);}
+    else if(what.rfind("menu",0)==0||what=="tidings"){   // the group's menu (groupmenu.h): menuaway, menucargo, menuask, menumine, menuhistory, menuset, and the card after a start
+        card.play=true;groupmenu::Menu m("F4",true);const uint64_t now=500000000;using K=groupmenu::Key;
+        static const std::map<uint32_t,std::pair<const char*,double>> things={{1,{"Ceramics",12}},{2,{"Chiral crystals",3.2}},{3,{"Lost cargo: medical supplies",20.5}},{4,{"PCC Level 2",10}},{5,{"Bridge boots Lv. 2",2}},{6,{"Hematic grenades",1.4}},{7,{"Order cargo: thermal pads",30}}};
+        m.names({[](uint32_t h,double){const auto i=things.find(h);return i==things.end()?std::string():std::string(i->second.first);},[](int64_t n){return "Order No. "+std::to_string(n);},[](uint32_t h,double){const auto i=things.find(h);return i==things.end()?-1.:i->second.second;}});
+        const char* body=R"({"format":1,"version":"a","seen":10,"lines":[
+         {"id":31,"ago":420,"kind":"story","by":"Bea","everybody":true,"count":1,"orders":[20,21,22,24]},
+         {"id":30,"ago":900,"kind":"stolen","by":"","hash":1,"count":2},
+         {"id":29,"ago":4000,"kind":"delivered","by":"Visiting Sam","hash":7,"count":3,"order":38},
+         {"id":27,"ago":9000,"kind":"taken","by":"Bea","hash":3,"count":1},
+         {"id":25,"ago":90000,"kind":"gear","by":"Host Sam","mine":true,"count":1,"kept":5,"made":11,"waiting":2},
+         {"id":24,"ago":91000,"kind":"split","by":"Porter 7","everybody":true,"count":1,"orders":[20]},
+         {"id":9,"ago":200000,"kind":"gone","by":"Host Sam","mine":true,"hash":6,"count":2,"undo":2},
+         {"id":8,"ago":210000,"kind":"lost","by":"Host Sam","mine":true,"hash":2,"count":1,"undone":true},
+         {"id":7,"ago":900000,"kind":"delivered","by":"Host Sam","mine":true,"whom":"Bea","hash":1,"count":4}],
+         "waiting":[{"batch":"s1","how":"own-waits","ago":90000,"ready":true,"items":[{"n":1,"hash":5,"where":"porter","slot":15},{"n":2,"hash":1,"where":"porter"},{"n":3,"hash":1,"where":"porter"}]},{"batch":"s2","how":"back","ago":600,"ready":true,"items":[{"n":1,"hash":6,"where":"shelf","carrier":"term-201-19"}]}],"fetched":["c4","c5"]})";
+        m.read(*groupmenu::journalOf(body,int64_t(now/1000)),now);using T=groupmenu::Thing;
+        m.things({{T::Is::With,1,0,"c1"},{T::Is::With,1,0,"c4"},{T::Is::With,7,0,"c2","","",38},{T::Is::Locker,4,0,"c5","","Lake Knot City"},{T::Is::Other,3,0,"c6","Bea","",0,1840,overlay::Vec3{1,2,3}},{T::Is::Ground,2,0,"c7","","",0,310,overlay::Vec3{1,2,3}}});
+        m.settings({{"cargo_labels","Names over cargo","Shows whose cargo it is, and its condition, over what lies about.",true,false},{"group_menu_news","While you were away","A card after a start with what happened since you played last.",true,false},{"voice","Talk to the others","Push to talk, heard by whoever is near you.",false,true}});
+        m.room(overlay::MenuLayout::of(1920,1080).room());
+        if(what=="tidings"){m.calm(now);card.tidings=m.tidings(now+1);}
+        else{m.open();m.step();const int turns=what=="menuaway"?0:what=="menuhistory"?2:what=="menuset"?3:1;for(int i=0;i<turns;++i)m.key(K::Right,now);
+            if(what=="menuask")m.key(K::More,now);if(what=="menuhistory")for(int i=0;i<6;++i)m.key(K::Down,now);if(what=="menuset")m.key(K::Down,now);
+            if(what=="menumine"){for(int i=0;i<3;++i)m.key(K::Down,now);groupmenu::Act a;a.is=groupmenu::Act::Is::Fetch;m.answered(a,200,"",3,now);}
+            card.menu=m.picture(now+1);}}
     else carded=false;
     shot::Picture back;if(!back.readPpm(a[2])){std::puts("no background");return 1;}
     const int W=n>6?std::atoi(a[5]):1920,H=n>6?std::atoi(a[6]):1080;auto out=back.scaled(W,H);
