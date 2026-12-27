@@ -3079,6 +3079,34 @@ Public	Öffentlich
 Choose a preset to read what it does	Wähle eine Vorgabe, um zu lesen, was sie tut
 Use preset	Vorgabe nutzen
 No LAN or Tailscale IPv4 address is available. Connect to a network and try again.	Keine LAN- oder Tailscale-IPv4-Adresse verfügbar. Verbinde dich mit einem Netzwerk und versuch es noch mal.
+How friends elsewhere can join	So können Freunde von woanders beitreten
+How friends elsewhere can join...	So können Freunde von woanders beitreten...
+Open the guide	Anleitung öffnen
+This invite works from anywhere.	Diese Einladung funktioniert von überall.
+Asking your router to let your friends in. Wait a moment before you send the invite.	Dein Router wird gebeten, deine Freunde hereinzulassen. Warte kurz, bevor du die Einladung schickst.
+Your router did not open the way by itself.	Dein Router hat den Weg nicht von selbst geöffnet.
+This invite works in your home, and for friends who are connected to the same Tailscale (or other VPN) as you.	Diese Einladung funktioniert bei dir zu Hause und für Freunde, die mit demselben Tailscale (oder anderen VPN) verbunden sind wie du.
+This invite works only inside your home.	Diese Einladung funktioniert nur bei dir zu Hause.
+For friends elsewhere, use Tailscale: see How friends elsewhere can join.	Nutzt für Freunde von woanders Tailscale: siehe „So können Freunde von woanders beitreten“.
+Friends elsewhere? Tick the box below, or see How friends elsewhere can join.	Freunde von woanders? Setz unten das Häkchen oder sieh unter „So können Freunde von woanders beitreten“ nach.
+This invite works only inside the host's home. Your PC seems to be on another network, so it cannot get there.	Diese Einladung funktioniert nur beim Host zu Hause. Dein PC ist anscheinend in einem anderen Netzwerk und kommt deshalb nicht dorthin.
+Are you somewhere else? Then the host has to send you a new invite. In Host a game they tick "My friends are not at my home", or you both use Tailscale. The steps are there under "How friends elsewhere can join".	Bist du woanders? Dann muss der Host dir eine neue Einladung schicken. Er setzt unter „Spiel hosten“ das Häkchen bei „Meine Freunde sind nicht bei mir zu Hause“, oder ihr nutzt beide Tailscale. Die Schritte stehen dort unter „So können Freunde von woanders beitreten“.
+The host's PC can be reached from outside only through Tailscale (or another VPN), and this PC is not connected to one.	Der PC des Hosts ist von außen nur über Tailscale (oder ein anderes VPN) erreichbar, und dieser PC ist mit keinem verbunden.
+Connect to the same one as the host, then join again.	Verbinde dich mit demselben wie der Host und tritt dann noch mal bei.
+You are both on a VPN such as Tailscale. Check that it is the same one and that the host shares their PC with you there. Then ask the host to start the game and to check their Windows Firewall.	Ihr seid beide in einem VPN wie Tailscale. Prüf, ob es dasselbe ist und ob der Host seinen PC dort mit dir teilt. Bitte dann den Host, das Spiel zu starten und seine Windows-Firewall zu prüfen.
+An invite holds the addresses of your PC. Your home address works only inside your home, so friends elsewhere need one of these two ways.	Eine Einladung enthält die Adressen deines PCs. Deine Heimadresse funktioniert nur bei dir zu Hause, deshalb brauchen Freunde von woanders einen dieser zwei Wege.
+1. YOUR ROUTER (nothing to install)	1. DEIN ROUTER (nichts zu installieren)
+Tick "My friends are not at my home" on the page Host a game. Your router then lets them in while you host. When the line under the invite says that it works from anywhere, copy the invite and send it.	Setz auf der Seite „Spiel hosten“ das Häkchen bei „Meine Freunde sind nicht bei mir zu Hause“. Dein Router lässt sie dann herein, solange du hostest. Wenn in der Zeile unter der Einladung steht, dass sie von überall funktioniert, kopier die Einladung und schick sie ab.
+2. TAILSCALE (free; when the router does not do it)	2. TAILSCALE (kostenlos; wenn der Router es nicht macht)
+- You and your friends install Tailscale from tailscale.com and sign in.	- Du und deine Freunde installiert Tailscale von tailscale.com und meldet euch an.
+- On Tailscale's website, open Machines, choose Share beside your PC, and send your friends that link. They accept it.	- Öffne auf der Website von Tailscale „Machines“, wähle neben deinem PC „Share“ und schick deinen Freunden diesen Link. Sie nehmen ihn an.
+- While Tailscale is connected on every PC, open Host a game again, copy the invite and send it.	- Öffne „Spiel hosten“ noch mal, während Tailscale auf jedem PC verbunden ist, kopier die Einladung und schick sie ab.
+Radmin VPN, ZeroTier and others work the same way.	Radmin VPN, ZeroTier und andere funktionieren genauso.
+In both cases, send a NEW invite: an old one keeps the old addresses. If Windows asks whether openstrand-server may use your network, allow it.	Schick in beiden Fällen eine NEUE Einladung: Eine alte behält die alten Adressen. Wenn Windows fragt, ob openstrand-server dein Netzwerk nutzen darf, erlaube es.
+For friends outside your home, unless you use Tailscale.	Für Freunde außerhalb deines Zuhauses, außer ihr nutzt Tailscale.
+Your router is asked to let players reach this PC until you close the launcher.	Dein Router wird gebeten, Spieler zu diesem PC durchzulassen, bis du den Launcher schließt.
+The invite then holds your internet address, so send it after you ticked this.	Die Einladung enthält dann deine Internetadresse, schick sie also erst, nachdem du das Häkchen gesetzt hast.
+The steps for friends who are not in your home: your router, or Tailscale.	Die Schritte für Freunde, die nicht bei dir zu Hause sind: dein Router oder Tailscale.
 
 # ==== Launcher: status line after pressing the main button
 Xbox app launch requested	Start über die Xbox-App angefordert
@@ -4023,8 +4051,6 @@ Nothing you set is lost.	Nichts, was du eingestellt hast, geht verloren.
 How you play together	Wie ihr zusammen spielt
 Opens the play styles: what is shared, how cutscenes and orders work, for everyone who joins you.	Öffnet die Spielstile: was geteilt wird, wie Filmsequenzen und Aufträge funktionieren, für alle, die dir beitreten.
 Open my router's port	Meinen Router-Port öffnen
-Needed when a friend outside your home cannot join you and you do not use Tailscale.	Nötig, wenn Freunde außerhalb deines Zuhauses nicht beitreten können und du Tailscale nicht nutzt.
-Your router is asked to let players reach this PC while you host, and to close it again when you stop.	Dein Router wird gebeten, Spielende diesen PC erreichen zu lassen, solange du hostest, und ihn wieder zu schließen, wenn du aufhörst.
 The game folder, how many players you see, voice chat and links.	Der Spieleordner, wie viele Spielende du siehst, Sprachchat und Links.
 Your play style, your character and what you share with the players near you.	Dein Spielstil, deine Figur und was du mit den Spielenden in deiner Nähe teilst.
 Record a route in the game and race others on it.	Zeichne im Spiel eine Route auf und tritt darauf gegen andere an.

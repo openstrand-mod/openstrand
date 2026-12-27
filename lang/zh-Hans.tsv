@@ -3082,6 +3082,34 @@ Public	公开
 Choose a preset to read what it does	选一个预设来阅读它的作用
 Use preset	使用预设
 No LAN or Tailscale IPv4 address is available. Connect to a network and try again.	没有可用的局域网或Tailscale IPv4地址。请连接网络后重试。
+How friends elsewhere can join	别处的好友如何加入
+How friends elsewhere can join...	别处的好友如何加入...
+Open the guide	打开指南
+This invite works from anywhere.	这个邀请在任何地方都能用。
+Asking your router to let your friends in. Wait a moment before you send the invite.	正在请求你的路由器让好友进来。请稍等片刻再发送邀请。
+Your router did not open the way by itself.	你的路由器没有自动开放通道。
+This invite works in your home, and for friends who are connected to the same Tailscale (or other VPN) as you.	这个邀请在你家里能用，与你连接到同一个Tailscale（或其他VPN）的好友也能用。
+This invite works only inside your home.	这个邀请只能在你家里用。
+For friends elsewhere, use Tailscale: see How friends elsewhere can join.	别处的好友请用Tailscale：见“别处的好友如何加入”。
+Friends elsewhere? Tick the box below, or see How friends elsewhere can join.	好友在别处？勾选下面的选项，或查看“别处的好友如何加入”。
+This invite works only inside the host's home. Your PC seems to be on another network, so it cannot get there.	这个邀请只能在主机家里用。你的电脑似乎在另一个网络中，所以连不上。
+Are you somewhere else? Then the host has to send you a new invite. In Host a game they tick "My friends are not at my home", or you both use Tailscale. The steps are there under "How friends elsewhere can join".	你在别处吗？那么主机需要给你发一个新邀请。主机在“主持游戏”中勾选“我的好友不在我家”，或者你们都用Tailscale。步骤就在那里的“别处的好友如何加入”。
+The host's PC can be reached from outside only through Tailscale (or another VPN), and this PC is not connected to one.	从外面只能通过Tailscale（或其他VPN）连到主机的电脑，而这台电脑没有连接任何VPN。
+Connect to the same one as the host, then join again.	请连接到与主机相同的VPN，然后重新加入。
+You are both on a VPN such as Tailscale. Check that it is the same one and that the host shares their PC with you there. Then ask the host to start the game and to check their Windows Firewall.	你们都连接了Tailscale之类的VPN。请确认是同一个，并且主机在那里把自己的电脑共享给了你。然后请主机启动游戏，并检查其Windows防火墙。
+An invite holds the addresses of your PC. Your home address works only inside your home, so friends elsewhere need one of these two ways.	邀请里包含你电脑的地址。你家里的网络地址只在家里有效，所以别处的好友需要以下两种方式之一。
+1. YOUR ROUTER (nothing to install)	1. 你的路由器（无需安装任何东西）
+Tick "My friends are not at my home" on the page Host a game. Your router then lets them in while you host. When the line under the invite says that it works from anywhere, copy the invite and send it.	在“主持游戏”页面勾选“我的好友不在我家”。这样在你主持时，路由器会让他们进来。当邀请下面那行显示在任何地方都能用时，复制邀请并发送。
+2. TAILSCALE (free; when the router does not do it)	2. TAILSCALE（免费；路由器做不到时使用）
+- You and your friends install Tailscale from tailscale.com and sign in.	- 你和好友从tailscale.com安装Tailscale并登录。
+- On Tailscale's website, open Machines, choose Share beside your PC, and send your friends that link. They accept it.	- 在Tailscale网站上打开“Machines”，在你的电脑旁选择“Share”，把链接发给好友。好友接受即可。
+- While Tailscale is connected on every PC, open Host a game again, copy the invite and send it.	- 在每台电脑都连接Tailscale时，再次打开“主持游戏”，复制邀请并发送。
+Radmin VPN, ZeroTier and others work the same way.	Radmin VPN、ZeroTier等也是同样的用法。
+In both cases, send a NEW invite: an old one keeps the old addresses. If Windows asks whether openstrand-server may use your network, allow it.	两种情况都要发送新的邀请：旧邀请里仍是旧地址。如果Windows询问是否允许openstrand-server使用你的网络，请允许。
+For friends outside your home, unless you use Tailscale.	用于你家外的好友，除非你用Tailscale。
+Your router is asked to let players reach this PC until you close the launcher.	会请求你的路由器让玩家连到这台电脑，直到你关闭启动器。
+The invite then holds your internet address, so send it after you ticked this.	这样邀请里会包含你的互联网地址，所以请勾选后再发送。
+The steps for friends who are not in your home: your router, or Tailscale.	给不在你家的好友的步骤：用你的路由器，或用Tailscale。
 
 # ==== Launcher: status line after pressing the main button
 Xbox app launch requested	已请求启动Xbox应用
@@ -4026,8 +4054,6 @@ Nothing you set is lost.	你设置的内容不会丢失。
 How you play together	你们怎样一起玩
 Opens the play styles: what is shared, how cutscenes and orders work, for everyone who joins you.	打开各种玩法：共享什么、过场动画和订单如何运作，对所有加入你的人生效。
 Open my router's port	打开我路由器的端口
-Needed when a friend outside your home cannot join you and you do not use Tailscale.	当你家外的好友无法加入你，且你没用Tailscale时需要。
-Your router is asked to let players reach this PC while you host, and to close it again when you stop.	会请你的路由器在你主持期间让玩家连到这台电脑，你停止时再关闭。
 The game folder, how many players you see, voice chat and links.	游戏文件夹、你能看到多少玩家、语音聊天和链接。
 Your play style, your character and what you share with the players near you.	你的玩法、你的角色，以及你与附近玩家共享什么。
 Record a route in the game and race others on it.	在游戏中录制一条路线，并与别人在上面竞速。

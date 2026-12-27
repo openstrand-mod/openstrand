@@ -40,6 +40,7 @@
 #include <map>
 #include <algorithm>
 #include "portmap_win.h"
+#include "reach.h"
 #include "../common/json.h"
 #include "../common/crash_handler.h"
 #include <sstream>
@@ -122,7 +123,7 @@ void updateShow();
 // next start from the state file.
 enum class PortTask {None,Open,Renew,Close,Cleanup};
 bool &portMapping=saved.portMapping,portMapped=false,portPending=false;portmap::WinNet portNet;update::Job portJob;portmap::Outcome portOutcome;PortTask portTask=PortTask::None;
-int64_t portRenewAt=0;std::vector<unsigned> portPorts;std::string portNote,portRenewFailed;portmap::Outcome portRenewed;bool portClosed=false;
+int64_t portRenewAt=0;std::vector<unsigned> portPorts,portAsked;std::string portNote,portRenewFailed;portmap::Outcome portRenewed;bool portClosed=false,portRefused=false;
 Session strandSession;bool haveStrand=false;            // the group server this launcher last hosted or joined: "My strand on this server"
 world::identity::Keys keys;                             // this install's key pair (player.key beside launcher.ini; core.h playerKeys)
 // The tabs (STANDARD.md A1: Play, Saves, the game's own tab, Settings, About).
@@ -162,7 +163,7 @@ const std::pair<int,const char*> ExtraControls[]={{GroupPullFree,"group_pull_fre
       {SkipBtCamera,"skip_bt_camera"},{HideTips,"hide_tips"},{SkipResults,"skip_results"},{SkipLoadingWait,"skip_loading_wait"},{SkipKnownScenes,"skip_known_scenes"},{SkipAllScenes,"skip_all_scenes"},{FewCargoLabels,"few_cargo_labels"},{NoCargoLabels,"no_cargo_labels"}};
 // The comfort switches on the normal game's step: the same choices as under Group settings, I have played this before.
 const std::pair<int,int> NormalControls[]={{NormalBtCamera,SkipBtCamera},{NormalTips,HideTips},{NormalResults,SkipResults},{NormalLoading,SkipLoadingWait},{NormalKnown,SkipKnownScenes},{NormalAll,SkipAllScenes},{NormalFew,FewCargoLabels},{NormalNone,NoCargoLabels}};
-enum {Band=800,HelpLine,ScrollBar,HelpBack,HSaves=810,HTests,HMake,HRun,HRuns,HJobs,HJobImport,HGame,HGroup,HVoice,HLinks,HAbout,HUpdates,HHelp,HStory,HTogether,HOthers,HCutscenes,HMine,HInvite,StepBack=2000,StepTitle,NameFx,HostStyle,HostStyleChange,HostPort,HostWorld,HostShareLine,MainWhat,MainNowLine,PubOther,HOnlineSave,OnlineReady,OnlineOwn,OnlineSaveNote,HOnlineWay,WayMatches,WayDeliver,WayPeople,WayBuild,GameServiceBox,SubGame,SubGroup,SubChallenges,SubJobs,SubAbout};
+enum {Band=800,HelpLine,ScrollBar,HelpBack,HSaves=810,HTests,HMake,HRun,HRuns,HJobs,HJobImport,HGame,HGroup,HVoice,HLinks,HAbout,HUpdates,HHelp,HStory,HTogether,HOthers,HCutscenes,HMine,HInvite,StepBack=2000,StepTitle,NameFx,HostStyle,HostStyleChange,HostPort,HostWorld,HostShareLine,MainWhat,MainNowLine,PubOther,HOnlineSave,OnlineReady,OnlineOwn,OnlineSaveNote,HOnlineWay,WayMatches,WayDeliver,WayPeople,WayBuild,GameServiceBox,SubGame,SubGroup,SubChallenges,SubJobs,SubAbout,HostReach,HostElsewhere};
 const std::pair<int,int> SubPages[]={{SubGame,PageSettings},{SubGroup,PageGroup},{SubAbout,PageAbout},{SubChallenges,PageChallenges},{SubJobs,PageJobs}};
 constexpr int SubRow=58;   // the height of the row of tiles above the pages of one tab
 int scrollY[Pages]={},contentBottom=0,viewportH=0,contentTop=0,logicalW=0,logicalH=0,maxScroll=0;
@@ -1054,8 +1055,9 @@ void ownerView(){
 }
 // Group play (README "A group on one server"). The host's invite: the group's key, the server's port and this PC's
 // addresses. It is the same every session while the key and the addresses stay the same.
+std::vector<ci_route> inviteRoutes();std::string crlf(const std::string&);
 std::string groupCode(){
-    Session s=chosenSession();s.secret=groupKey();auto code=groupInvite(s.secret,worldPort(s),portmap::withInternet(localRoutes(),portMapped?portOutcome:portmap::Outcome()));
+    Session s=chosenSession();s.secret=groupKey();auto code=groupInvite(s.secret,worldPort(s),inviteRoutes());
     if(code.empty())throw std::runtime_error("No LAN or Tailscale IPv4 address is available. Connect to a network and try again.");
     return code;
 }
@@ -1109,18 +1111,33 @@ void populateVoiceDevices(){
 }
 fs::path portStateFile(){return options.data/"portmap.state";}
 void beginPortOpen(){
-    auto file=portStateFile();auto ports=portPorts;
+    auto file=portStateFile();auto ports=portAsked=portPorts;
     portTask=PortTask::Open;portNote="Opening the server's port on your router...";
     portJob.start([file,ports]{portOutcome=portmap::open(portNet,ports,portmap::Lease,[&](const portmap::State& st){atomicWrite(file,portmap::stateText(st));});});
 }
+void stopPortMapping();
 // After the group's server started: map its port (a job: the router may take seconds to answer or not at all).
 void startPortMapping(const Session& s){
     if(!portmap::wanted(portMapping,true,options.prepareOnly)||options.direct)return;
     portPorts={worldPort(s)};portClosed=false;
     if(portJob.busy()){portPending=true;return;}
-    if(portMapped){return;}
+    if(portMapped&&portAsked==portPorts)return;
+    if(portMapped)stopPortMapping();   // opened on the Host page for another port than the one the server got
     beginPortOpen();
 }
+// On the page Host a game already: the invite that is shown and copied there then has the internet address in it, and a refusal is known before anyone waits for a friend.
+void openPortEarly(){
+    if(!uiPreview.empty()||portMapped||portRefused||(portJob.busy()&&portTask==PortTask::Open))return;   // (busy with what an earlier launcher left: then after that)
+    try{startPortMapping(chosenSession());}catch(const std::exception& e){launcher::logSwallow("router: asking before the start",e);}}
+launcher::reach::Router routerNow(){using R=launcher::reach::Router;return !portMapping?R::Off:portJob.busy()&&portTask==PortTask::Open?R::Asking:portRefused?R::Refused:portMapped?R::Open:R::Asking;}
+std::vector<ci_route> inviteRoutes(){return portmap::withInternet(localRoutes(),portMapped?portOutcome:portmap::Outcome());}
+void showElsewhere(){
+    enum {Text=881,Open,Shut};Popup pop;
+    pop.command=[&](int id){if(id==Open)ShellExecuteW(pop.h,L"open",wtext(launcher::reach::Guide).c_str(),nullptr,nullptr,SW_SHOWNORMAL);else if(id==Shut)pop.done=true;};
+    runPopup(pop,L"How friends elsewhere can join",780,600,[&](HWND h){
+        popupControl(h,Text,L"EDIT",wtext(crlf(launcher::reach::steps())).c_str(),ES_READONLY|ES_MULTILINE|WS_VSCROLL,20,20,724,456);
+        popupControl(h,Open,L"BUTTON",L"Open the guide",0,20,496,352,44);
+        popupControl(h,Shut,L"BUTTON",L"Close",BS_DEFPUSHBUTTON,392,496,352,44);focusOn(GetDlgItem(h,Shut));});}
 void startPortCleanup(){
     // A mapping a crashed launcher left behind: remove what its state file names, then the file.
     std::ifstream f(portStateFile(),std::ios::binary);if(!f)return;
@@ -1139,7 +1156,8 @@ void portCollect(){
         portMapped=portOutcome.ok;
         if(portOutcome.ok){portRenewAt=portOutcome.lease?now+std::max<int64_t>(60,portOutcome.lease/2):0;}
         else fs::remove(portStateFile(),ec);   // nothing was left mapped
-        portAnnounce(portmap::describe(portOutcome,portPorts.empty()?0:portPorts[0]),portOutcome.ok?"opened with "+portOutcome.state.method:"not opened: "+portOutcome.why);
+        portRefused=!portOutcome.ok||!portmap::publicAddress(portOutcome.external);
+        portAnnounce(portmap::describe(portOutcome,portAsked.empty()?0:portAsked[0]),portOutcome.ok?"opened with "+portOutcome.state.method:"not opened: "+portOutcome.why);
     } else if(task==PortTask::Renew) {
         if(portRenewFailed.empty()){portOutcome=portRenewed;portRenewAt=portOutcome.lease?now+std::max<int64_t>(60,portOutcome.lease/2):0;}
         else{portRenewAt=now+300;portAnnounce("Could not renew the router's port mapping: "+portRenewFailed,"renew failed: "+portRenewFailed);}
@@ -1151,7 +1169,7 @@ void portCollect(){
 void portTick(){
     if(portJob.finished())portCollect();
     if(portJob.busy())return;
-    if(portPending){portPending=false;if(portmap::wanted(portMapping,true,options.prepareOnly)&&!portMapped)beginPortOpen();return;}
+    if(portPending){portPending=false;if(portmap::wanted(portMapping,true,options.prepareOnly)&&!(portMapped&&portAsked==portPorts)){if(portMapped)stopPortMapping();beginPortOpen();}return;}
     if(portMapped&&portRenewAt&&int64_t(std::time(nullptr))>=portRenewAt) {
         auto state=portOutcome.state;portTask=PortTask::Renew;
         portJob.start([state]{auto o=portmap::renew(portNet,state,portmap::Lease);portRenewFailed=o.ok?std::string():o.why.empty()?std::string("no answer"):o.why;if(o.ok)portRenewed=o;});
@@ -1159,7 +1177,7 @@ void portTick(){
 }
 // Hosting stops (the launcher closes, or the box is cleared): take the mapping off the router now, waiting for a job in progress.
 void stopPortMapping(){
-    portPending=false;
+    portPending=portRefused=false;
     if(portJob.busy()||portJob.finished())portCollect();
     if(!portMapped)return;
     auto state=portOutcome.state;std::error_code ec;
@@ -1882,6 +1900,10 @@ void joinSession(Session s,bool mainServer=false){
     {auto words=launcher::advice::ruleWords(rules.value("play_style"));if(!words.empty())saveNote+=(saveNote.empty()?"":" ")+std::string("The host's play style applies: ")+words+".";}
     playStatus=(options.prepareOnly?std::string("Configuration prepared; no game started."):std::string("Joining the group's server at ")+s.server+"; "+startedWords()+" using separate co-op saves.")+(saveNote.empty()?"":" "+saveNote)+(finishNote.empty()?"":" "+finishNote);
 }
+// Nobody answers at any address of the invite: why that is.
+[[noreturn]] void nobodyThere(const ci_invite& invite){
+    std::vector<uint32_t> mine;for(auto& a:adapters())if(a.name.rfind("vEthernet",0)!=0)mine.push_back(a.ip);
+    throw std::runtime_error(launcher::reach::noAnswer(std::vector<ci_route>(invite.route,invite.route+std::clamp<int>(invite.n,0,CI_MAX_ROUTES)),mine));}
 // The group's server does not answer: play on alone in the group's story. What is finished goes there as soon as the server is back (groupTick), or at
 // the next join. false: there is no such story here yet, so there is nothing to play on. `said`: what the launcher tells about it.
 bool playAway(const ci_invite& invite,std::string& said){
@@ -1901,7 +1923,7 @@ bool playAway(const ci_invite& invite,std::string& said){
     return true;}
 void joinGroup(const ci_invite& invite){
     const int route=groupRoute(invite,probeServers(invite));
-    if(route<0){std::string said;if(playAway(invite,said)){playStatus=said;render();return;}}
+    if(route<0){std::string said;if(playAway(invite,said)){playStatus=said;render();return;}nobodyThere(invite);}
     joinSession(groupJoin(invite,route,chosenSession()));}
 // ---- Public servers (publiclist.h): the list is read and every server pinged by one background job; the player joins one
 // that answered. The same rules screen and choices as any group server come before the game starts (agreeToServer).
@@ -2267,7 +2289,7 @@ const wchar_t* ModeTitles[]={L"Host a game",L"Join a friend",L"Play solo",L"Play
 const std::array<int,5> ModeCards{Host,Join,Solo,PubChoice,Normal};   // by choice
 void goHome(){atHome=true;if(!openJobName.empty()){openJobId.clear();openJobName.clear();}   // the job of the day was chosen here, and left again
     scrollY[PagePlay]=0;if(!gameWasUp)playStatus.clear();}
-void goStep(int mode){if(!gameWasUp&&(atHome||mode!=choice))playStatus.clear();choice=mode;atHome=false;scrollY[PagePlay]=0;}   // what was said about the last start is not said about this one
+void goStep(int mode){if(!gameWasUp&&(atHome||mode!=choice))playStatus.clear();choice=mode;atHome=false;scrollY[PagePlay]=0;if(mode==0)openPortEarly();}   // what was said about the last start is not said about this one
 const std::array<int,4> WayCards{WayMatches,WayDeliver,WayPeople,WayBuild};   // as on::Ways
 // The player's own save as the card names it: his co-op story, else a copy of his ordinary save, else a new story.
 std::string ownLine(){
@@ -2328,7 +2350,10 @@ void layoutPlay(int W){
         at(HInvite,X0,y,W,26);y+=32;set(203,L"Send this to your friends. They choose Join a friend and paste it.");line(203,8);
         std::string code;try{code=groupCode();}catch(const std::exception& e){code=e.what();}set(Invite,wtext(code));
         at(Invite,X0,y,W-150,46);at(Copy,X0+W-130,y,130,46);y+=46+10;
-        SendMessageW(child(HostPort),BM_SETCHECK,portMapping?BST_CHECKED:BST_UNCHECKED,0);int oh=optionH(HostPort,W);at(HostPort,X0,y,W,oh);y+=oh+10;
+        {const auto routes=inviteRoutes();const auto far=launcher::reach::of(routes);set(HostReach,wtext(routes.empty()?std::string():launcher::reach::inviteLine(far,routerNow())));
+         ui::tone(child(HostReach),far.internet?th::Tone::Good:launcher::reach::homeOnly(far)&&routerNow()==launcher::reach::Router::Refused?th::Tone::Warn:th::Tone::Normal);if(!routes.empty())line(HostReach,10);}
+        SendMessageW(child(HostPort),BM_SETCHECK,portMapping?BST_CHECKED:BST_UNCHECKED,0);int oh=optionH(HostPort,W);at(HostPort,X0,y,W,oh);y+=oh+8;
+        at(HostElsewhere,X0,y,330,th::sizes.button);y+=th::sizes.button+12;
         serviceBox();
         if(hostSet.story==pf::Story::Shared&&!share.line.empty()){set(HostShareLine,wtext(share.line));line(HostShareLine,8);}}
     if(join){
@@ -2711,7 +2736,7 @@ void primary(){
         if(paste.empty())throw std::runtime_error("Paste the group invite your friend sent you first (it starts with DSG-), or their openstrand:// link.");
         cr_result r{};bool group=false;int kind=recognise(paste,r,group);
         if(kind==CR_ERROR){char b[256];throw std::runtime_error(ci_error_text(r.error,r.other,b,sizeof(b)));}
-        if(group&&(kind==CR_INVITE||kind==CR_LINK)){joinGroup(r.invite);render();return;}   // the server is the meeting place
+        if(group&&(kind==CR_INVITE||kind==CR_LINK)){launcher::reach::addTyped(r.invite,paste);joinGroup(r.invite);render();return;}   // the server is the meeting place
         throw std::runtime_error(kind==CR_INVITE||kind==CR_LINK?"This is an invite to the two-player connection, which is retired. Ask your friend to choose Host a game and send you the group invite (it starts with DSG-).":"Paste a group invite (it starts with DSG-) or an openstrand:// link. Addresses and the earlier two-player invites no longer join a game.");
     }
     render();
@@ -2934,6 +2959,8 @@ void preview(const std::string& name){
         for(auto& kv:controlNames)if(kv.second==name.substr(5))for(int page=0;page<Pages;++page)for(auto c:controls[page])if(GetDlgCtrlID(c)==kv.first){
             switchTab(page);helpTexts[page]=wtext(launcher::optiontext::helpLine(kv.second));render();return;}
         return;}
+    if(name=="elsewhere"){goStep(0);render();showElsewhere();return;}
+    if(name=="joinfail"){goStep(1);render();ci_route home{};home.kind=CI_LAN;home.ip[0]=192;home.ip[1]=168;home.ip[3]=20;say(window,wtext(launcher::reach::noAnswer({home},{0x0a000005})).c_str(),L"OpenStrand - try again",MB_OK|MB_ICONERROR);return;}
     if(name=="join"||name=="public"){
         goStep(name=="join"?1:3);otherServers=name=="public";
         if(name=="join")set(Paste,L"DSG-");
@@ -3118,6 +3145,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                     SendMessageW(child(same),BM_SETCHECK,SendMessageW(child(mine),BM_GETCHECK,0,0),0);SendMessageW(h,WM_COMMAND,MAKEWPARAM(same,BN_CLICKED),reinterpret_cast<LPARAM>(child(same)));}
                 if(id==StepBack){goHome();render();focusOn(child(ModeCards[size_t(std::clamp(choice,0,4))]));}
                 if(id==HostStyleChange)switchTab(PageGroup);
+                if(id==HostElsewhere)showElsewhere();
                 if(id==GameServiceBox){   // explained once, before it is on for the first time
                     const bool on=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;
                     if(on&&!saved.serviceTold&&say(h,L"Your game stays signed in to its own online service with your account, as without the mod: strangers' structures, likes and your lost cargo are there. What you build goes to the service once, "
@@ -3164,7 +3192,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id==UpdateSkip&&updateOffer){updateSettings.skipped=updateOffer->tag;updateOffer.reset();updateNote="Skipped. You will be told about a newer version.";writeSettings();updateShow();}
                 if(id==UpdateAuto||id==UpdatePre){auto on=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;(id==UpdateAuto?updateSettings.check:updateSettings.prereleases)=on;if(id==UpdatePre)updateSettings.skipped.clear();saveSettings();}
                 if(id==HostWorld){hostSet.world=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();}
-                if(id==BuildReceived||id==PublishJobs||id==PortMapBox||id==HostPort){auto checked=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;if(id==BuildReceived)buildReceived=checked;if(id==PublishJobs)publishJobs=checked;if(id==PortMapBox||id==HostPort){portMapping=checked;for(int box:{int(PortMapBox),int(HostPort)})SendMessageW(child(box),BM_SETCHECK,checked?BST_CHECKED:BST_UNCHECKED,0);if(!checked)stopPortMapping();}saveSettings();}
+                if(id==BuildReceived||id==PublishJobs||id==PortMapBox||id==HostPort){auto checked=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;if(id==BuildReceived)buildReceived=checked;if(id==PublishJobs)publishJobs=checked;if(id==PortMapBox||id==HostPort){portMapping=checked;for(int box:{int(PortMapBox),int(HostPort)})SendMessageW(child(box),BM_SETCHECK,checked?BST_CHECKED:BST_UNCHECKED,0);if(!checked)stopPortMapping();else if(id==HostPort)openPortEarly();}saveSettings();if(id==HostPort)render();}
                 if(id==QuickChatBox||id==Spectate||id==StoryBosses||id==EnemyAuth||id==FightsBox){
                     auto checked=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;auto& g=groupChoices;
                     bool* flag=id==QuickChatBox?&quickChat:id==Spectate?&g.spectate:id==StoryBosses?&g.storyBosses:id==EnemyAuth?&g.enemyAuthority:&g.fights;
@@ -3221,7 +3249,7 @@ void buildControls(){
     heading(0,HOnlineWay,L"What are you here for?");auto way=[&](size_t i){return wtext(on::Ways[i].title);};
     control(0,WayMatches,L"BUTTON",way(0).c_str(),BS_AUTORADIOBUTTON|WS_GROUP);control(0,WayDeliver,L"BUTTON",way(1).c_str(),BS_AUTORADIOBUTTON);control(0,WayPeople,L"BUTTON",way(2).c_str(),BS_AUTORADIOBUTTON);control(0,WayBuild,L"BUTTON",way(3).c_str(),BS_AUTORADIOBUTTON);
     control(0,PubOther,L"BUTTON",L"Choose another server from a list",BS_AUTOCHECKBOX);
-    control(0,StepBack,L"BUTTON",L"\u2039  Back");label(0,StepTitle,L"");label(0,NameFx,L"");label(0,HostStyle,L"");control(0,HostStyleChange,L"BUTTON",L"Change...");label(0,HostShareLine,L"");heading(0,HInvite,L"Invite your friends");
+    control(0,StepBack,L"BUTTON",L"\u2039  Back");label(0,StepTitle,L"");label(0,NameFx,L"");label(0,HostStyle,L"");control(0,HostStyleChange,L"BUTTON",L"Change...");label(0,HostShareLine,L"");label(0,HostReach,L"");control(0,HostElsewhere,L"BUTTON",L"How friends elsewhere can join...");heading(0,HInvite,L"Invite your friends");
     control(0,HostWorld,L"BUTTON",L"More to play: quests, world events, homes and a place to meet, for everyone who joins",BS_AUTOCHECKBOX);
     control(0,HostPort,L"BUTTON",L"My friends are not at my home: open my router's port while I host",BS_AUTOCHECKBOX);
     control(0,GameServiceBox,L"BUTTON",L"Stay on the game's own online service while we play",BS_AUTOCHECKBOX);
@@ -3473,6 +3501,7 @@ face::Scene faceScene(){
         p.title="You are playing";p.text=hosts?"Leave this window open while you play. Your friends join with your invite.":"Leave this window open while you play.";
         if(choice==4)p.text=normalSaid.empty()?"The normal game, with your own saves. You can close this window.":normalSaid;
         if(choice==3){p.text="Leave this window open while you play. In the game, F11 finds something to play.";p.players=std::max(0,mainNow.online);}
+        if(choice==0&&hosts){const auto routes=inviteRoutes();if(!routes.empty())p.text+=" "+launcher::reach::inviteLine(launcher::reach::of(routes),routerNow());}
         p.link=!linkLine.empty()?linkLine:startWatch.says();p.does={{FaceGame,"Back to the game"}};if(choice==0)p.does.push_back({Copy,"Copy invite"});p.does.push_back({FaceDetails,"Details"});}
     if(selectedTab>=PageSettings)for(auto& [id,page]:SubPages)if(tabOf(page)==tabOf(selectedTab))s.parts.push_back({id,narrowText(child(id)),page==selectedTab});
     static const char* names[]={"Play","Saves","Settings","Settings","More","More","More"};s.page.title=names[std::clamp(selectedTab,0,int(Pages)-1)];
@@ -3714,8 +3743,9 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
                 cr_result r{};bool group=false;int kind=groupMode==3?int(CR_EMPTY):recognise(groupTarget,r,group);
                 if(groupMode==3){const auto now=pl::lookAtMain([]{return int64_t(GetTickCount64());});diagnostic.Line("main server: "+pl::mainLine(now));if(!now.why.empty())return 3;
                     s.openJob=openJobId;s=pl::join(now.server,s,{true});s.mainServer=true;}
-                else if(group&&(kind==CR_INVITE||kind==CR_LINK)){const int route=groupRoute(r.invite,probeServers(r.invite));std::string said;
+                else if(group&&(kind==CR_INVITE||kind==CR_LINK)){launcher::reach::addTyped(r.invite,groupTarget);const int route=groupRoute(r.invite,probeServers(r.invite));std::string said;
                     if(route<0&&!awayAnswer.empty()&&playAway(r.invite,said)){diagnostic.Line("group join: "+said);return awayAnswer=="yes"?0:3;}
+                    if(route<0)nobodyThere(r.invite);
                     s=groupJoin(r.invite,route,s);}
                 else if(!group&&kind==CR_ADDRESS&&!r.code[0]) {   // ADDRESS[:SERVER-PORT] with --dev-session as the group's key; not probed
                     ci_invite v{};v.secret=devSession;v.port=uint16_t(r.port?r.port:worldPort(s));v.n=1;v.route[0].kind=CI_LAN;memcpy(v.route[0].ip,r.ip,4);

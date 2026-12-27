@@ -22,7 +22,7 @@ build:
 	mkdir -p build
 build/version.rc: FORCE | build
 	python3 -B ../tools/versioninfo.py "$(VERSION)" openstrand.exe "OpenStrand launcher" $@
-PORTMAP_SRC = portmap.cpp
+PORTMAP_SRC = portmap.cpp reach.cpp
 OPTIONS_SRC = options_text.cpp owner_rules.cpp
 VOICE_SRC = voice.cpp voice_client.cpp
 # The drawn face: Dear ImGui as one unit, its window, and what it draws (face.h). face-shot: its screens as pictures, without Windows.
@@ -42,7 +42,7 @@ build/face.o: face.cpp face.h ../mod/widefonts.h ../mod/widelines.h ../common/to
 FACE_OBJ = build/face.o build/face_win.o build/face_imgui.o build/face_words.o build/tongue.o
 build/face-shot: face_shot.cpp face.cpp face_words.cpp face.h startwatch.h ../mod/overlay_shot.h ../common/tongue.cpp ../common/build/tongue_tables.inc | build
 	$(HOSTCXX) -std=c++17 -O2 -w face_shot.cpp face.cpp face_words.cpp ../common/tongue.cpp ../vendor/imgui/imgui.cpp ../vendor/imgui/imgui_draw.cpp ../vendor/imgui/imgui_tables.cpp ../vendor/imgui/imgui_widgets.cpp -o $@
-build/openstrand.exe: $(FACE_OBJ) face_win.h face.h main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) options_text.h portmap.h portmap_win.h voice_wasapi_win.cpp challenges.h ../mod/route.h launcher.rc launcher.manifest assets/openstrand.ico ../docs/assets/openstrand-logo-white.png ../docs/assets/openstrand-logo-dark.png build/version.rc ../dist/diag.ps1 ../dist/diag-rules.json ../mod/build/identity.h | build
+build/openstrand.exe: $(FACE_OBJ) face_win.h face.h main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) options_text.h portmap.h reach.h portmap_win.h voice_wasapi_win.cpp challenges.h ../mod/route.h launcher.rc launcher.manifest assets/openstrand.ico ../docs/assets/openstrand-logo-white.png ../docs/assets/openstrand-logo-dark.png build/version.rc ../dist/diag.ps1 ../dist/diag-rules.json ../mod/build/identity.h | build
 	$(WINDRES) launcher.rc -o build/launcher-res.o
 	$(CXX) $(FLAGS) -DCOOP_VERSION='"$(VERSION)"' -municode -mwindows main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) voice_wasapi_win.cpp $(FACE_OBJ) build/launcher-res.o -o $@ -ld3d11 -ldxgi -ld3dcompiler_47 -ldwmapi -limm32 -lcomctl32 -lgdiplus -lcomdlg32 -lshell32 -lole32 -loleaut32 -luuid -lws2_32 -liphlpapi -lbcrypt -lwinhttp
 build/core-test: core_test.cpp $(SRC) ../world/signatures.cpp ../world/signatures.h | build
@@ -245,6 +245,14 @@ portmap-test: build/portmap-test
 	./build/portmap-test
 	python3 -B ../mod/mutants.py --sources "$(PORTMAP_TEST_SRC)" --prefix build/mutant-portmap- PORTMAP_SOAP_ESCAPE PORTMAP_CGNAT_PUBLIC PORTMAP_SSDP_SPOOF PORTMAP_CONTROL_HOST PORTMAP_PORTS PORTMAP_LEASE_PERMANENT PORTMAP_NO_UDP PORTMAP_PMP_RESULT PORTMAP_EXT_PORT PORTMAP_PCP_NONCE PORTMAP_CLIENT_ADDR PORTMAP_725_FALLBACK PORTMAP_PCP_FALLBACK PORTMAP_RENEW_NOOP PORTMAP_NO_CLOSE PORTMAP_NO_PERSIST PORTMAP_OPTIN PORTMAP_ROUTE_ORDER && echo KILLED 18 launcher port-mapping mutants
 test: portmap-test
+REACH_SRC = reach_test.cpp reach.cpp
+build/reach-test: $(REACH_SRC) reach.h vendor/coop_invite.h ../common/test_support.h | build
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(REACH_SRC) -o $@
+reach-test: build/reach-test
+	./build/reach-test
+	python3 -B ../mod/mutants.py --sources "$(REACH_SRC)" --prefix build/mutant-reach- REACH_VPN REACH_ALWAYS_FIREWALL
+test: reach-test
+.PHONY: reach-test
 .PHONY: portmap-test
 
 # Public servers list: the directory address, the list and its validation (checked against the directory's own check),

@@ -3082,6 +3082,34 @@ Public	公開
 Choose a preset to read what it does	プリセットを選ぶと、その働きを読めます
 Use preset	プリセットを使う
 No LAN or Tailscale IPv4 address is available. Connect to a network and try again.	LANやTailscaleのIPv4アドレスがありません。ネットワークに接続して、もう一度試してください。
+How friends elsewhere can join	離れた友だちが参加する方法
+How friends elsewhere can join...	離れた友だちが参加する方法...
+Open the guide	ガイドを開く
+This invite works from anywhere.	この招待はどこからでも使えます。
+Asking your router to let your friends in. Wait a moment before you send the invite.	友だちが入れるようにルーターに頼んでいます。招待を送るのは少し待ってください。
+Your router did not open the way by itself.	ルーターは自動では通り道を開きませんでした。
+This invite works in your home, and for friends who are connected to the same Tailscale (or other VPN) as you.	この招待は、自宅の中と、あなたと同じTailscale（または他のVPN）に接続している友だちが使えます。
+This invite works only inside your home.	この招待は自宅の中でしか使えません。
+For friends elsewhere, use Tailscale: see How friends elsewhere can join.	離れた友だちにはTailscaleを使ってください。「離れた友だちが参加する方法」を見てください。
+Friends elsewhere? Tick the box below, or see How friends elsewhere can join.	友だちが離れた場所にいますか？下の項目をオンにするか、「離れた友だちが参加する方法」を見てください。
+This invite works only inside the host's home. Your PC seems to be on another network, so it cannot get there.	この招待はホストの自宅の中でしか使えません。あなたのPCは別のネットワークにあるようなので、つながりません。
+Are you somewhere else? Then the host has to send you a new invite. In Host a game they tick "My friends are not at my home", or you both use Tailscale. The steps are there under "How friends elsewhere can join".	別の場所にいますか？その場合、ホストに新しい招待を送ってもらう必要があります。ホストが「ゲームをホスト」で「友だちは自宅にいません」をオンにするか、二人ともTailscaleを使います。手順はそこの「離れた友だちが参加する方法」にあります。
+The host's PC can be reached from outside only through Tailscale (or another VPN), and this PC is not connected to one.	ホストのPCに外からつなぐにはTailscale（または他のVPN）が必要ですが、このPCはどれにも接続していません。
+Connect to the same one as the host, then join again.	ホストと同じものに接続してから、もう一度参加してください。
+You are both on a VPN such as Tailscale. Check that it is the same one and that the host shares their PC with you there. Then ask the host to start the game and to check their Windows Firewall.	二人ともTailscaleなどのVPNに接続しています。同じものか、ホストがそこで自分のPCをあなたと共有しているかを確認してください。それから、ホストにゲームの起動とWindowsファイアウォールの確認を頼んでください。
+An invite holds the addresses of your PC. Your home address works only inside your home, so friends elsewhere need one of these two ways.	招待にはあなたのPCのアドレスが入っています。自宅のアドレスは自宅の中でしか使えないので、離れた友だちには次の二つのどちらかが必要です。
+1. YOUR ROUTER (nothing to install)	1. ルーター（インストール不要）
+Tick "My friends are not at my home" on the page Host a game. Your router then lets them in while you host. When the line under the invite says that it works from anywhere, copy the invite and send it.	「ゲームをホスト」のページで「友だちは自宅にいません」をオンにします。ホスト中はルーターが友だちを通します。招待の下の行に、どこからでも使えると表示されたら、招待をコピーして送ってください。
+2. TAILSCALE (free; when the router does not do it)	2. TAILSCALE（無料。ルーターでうまくいかないとき）
+- You and your friends install Tailscale from tailscale.com and sign in.	- あなたと友だちがtailscale.comからTailscaleをインストールしてサインインします。
+- On Tailscale's website, open Machines, choose Share beside your PC, and send your friends that link. They accept it.	- TailscaleのWebサイトで「Machines」を開き、自分のPCの横の「Share」を選んで、そのリンクを友だちに送ります。友だちが承認します。
+- While Tailscale is connected on every PC, open Host a game again, copy the invite and send it.	- すべてのPCでTailscaleが接続された状態で、もう一度「ゲームをホスト」を開き、招待をコピーして送ります。
+Radmin VPN, ZeroTier and others work the same way.	Radmin VPNやZeroTierなども同じように使えます。
+In both cases, send a NEW invite: an old one keeps the old addresses. If Windows asks whether openstrand-server may use your network, allow it.	どちらの場合も、新しい招待を送ってください。古い招待には古いアドレスが残っています。openstrand-serverがネットワークを使ってよいかWindowsに聞かれたら、許可してください。
+For friends outside your home, unless you use Tailscale.	自宅外の友だちのための設定です。Tailscaleを使う場合は不要です。
+Your router is asked to let players reach this PC until you close the launcher.	ランチャーを閉じるまで、プレイヤーがこのPCにつながるようにルーターに頼みます。
+The invite then holds your internet address, so send it after you ticked this.	招待にはインターネットのアドレスが入るので、これをオンにしてから送ってください。
+The steps for friends who are not in your home: your router, or Tailscale.	自宅にいない友だちのための手順です。ルーターを使うか、Tailscaleを使います。
 
 # ==== Launcher: status line after pressing the main button
 Xbox app launch requested	Xboxアプリの起動を要求しました
@@ -4026,8 +4054,6 @@ Nothing you set is lost.	設定した内容は失われません。
 How you play together	一緒に遊ぶスタイル
 Opens the play styles: what is shared, how cutscenes and orders work, for everyone who joins you.	プレイスタイルを開きます：何を共有するか、カットシーンや依頼がどう動くか。参加する全員に適用されます。
 Open my router's port	ルーターのポートを開放
-Needed when a friend outside your home cannot join you and you do not use Tailscale.	自宅外の友だちが参加できず、Tailscaleを使っていないときに必要です。
-Your router is asked to let players reach this PC while you host, and to close it again when you stop.	ホスト中は、ルーターがプレイヤーのこのPCへのアクセスを許可し、やめると再び閉じます。
 The game folder, how many players you see, voice chat and links.	ゲームフォルダ、見えるプレイヤーの数、ボイスチャット、リンク。
 Your play style, your character and what you share with the players near you.	プレイスタイル、キャラクター、近くのプレイヤーと共有するもの。
 Record a route in the game and race others on it.	ゲーム内でルートを記録して、ほかの人とそのルートで競います。

@@ -5,6 +5,10 @@ verification status is in [STATUS.md](STATUS.md).
 
 ## Unreleased
 
+- **An invite says how far it reaches.** The invite of **Host a game** holds the addresses of your PC, and a home address works only inside your home. The launcher now says so under the invite, opens your router's port as soon as you tick the box,
+  and shows the steps for friends in other homes (**How friends elsewhere can join**). A join that cannot work says why, where it used to blame the firewall.
+- **Your router has to be set by hand?** Friends can paste your internet address behind the invite.
+- New guide: [Playing with friends who are not in your home](docs/players/friends-elsewhere.md), with your router or Tailscale.
 - **Catch up with your group.** You were away and your friends finished orders? At your next start the launcher tells you who finished which, and you can go on from there. This works for the host too. Your own save is kept, and **Playthroughs**, **Undo last host save** brings it back. With **Not this time** nothing changes.
 - **The host's PC is off? Play on.** When the server of your group does not answer, the launcher offers to go on alone in the group's story. The orders you finish go to the group as soon as the server is back, and everyone can catch up with you.
 - **When a story splits.** Two of you finished different orders apart from each other? Whoever runs the server chooses at the start which save the group goes on from. **Server owner**, **Group's story** shows the saves the server keeps, and goes back to an earlier one when something went wrong.

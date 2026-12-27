@@ -65,6 +65,11 @@ The launcher watches what becomes of a start and says so on **Play**:
 - **The game took more than two minutes to start.** A start is good for two minutes; after that the game is the ordinary one, with your own saves and without OpenStrand. Close it and press **Play** again: now it starts at once.
 - **The game runs, but without OpenStrand.** Close it and press **Play** again. If it stays so, a virus scanner may have taken OpenStrand's file out of the game's folder; Setup puts it back.
 
+## "The group's server did not answer" when you join
+
+Most often the invite holds only the address of the host's home network, and you are somewhere else. The launcher says so when it can tell. The host needs to
+send a new invite after one of the steps in [Playing with friends who are not in your home](friends-elsewhere.md).
+
 ## The game cannot reach the server
 
 While the game runs, **Play** shows why the server refused you (full, your player number already signed in from another game, or a

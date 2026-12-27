@@ -3079,6 +3079,34 @@ Public	Открытый
 Choose a preset to read what it does	Выберите набор, чтобы прочитать, что он делает
 Use preset	Использовать набор
 No LAN or Tailscale IPv4 address is available. Connect to a network and try again.	Нет адреса IPv4 локальной сети или Tailscale. Подключитесь к сети и попробуйте ещё раз.
+How friends elsewhere can join	Как присоединиться друзьям из других мест
+How friends elsewhere can join...	Как присоединиться друзьям из других мест...
+Open the guide	Открыть руководство
+This invite works from anywhere.	Это приглашение работает откуда угодно.
+Asking your router to let your friends in. Wait a moment before you send the invite.	Просим роутер впустить ваших друзей. Подождите немного, прежде чем отправлять приглашение.
+Your router did not open the way by itself.	Роутер не открыл путь сам.
+This invite works in your home, and for friends who are connected to the same Tailscale (or other VPN) as you.	Это приглашение работает у вас дома и для друзей, подключённых к тому же Tailscale (или другому VPN), что и вы.
+This invite works only inside your home.	Это приглашение работает только у вас дома.
+For friends elsewhere, use Tailscale: see How friends elsewhere can join.	Для друзей из других мест используйте Tailscale: см. «Как присоединиться друзьям из других мест».
+Friends elsewhere? Tick the box below, or see How friends elsewhere can join.	Друзья в других местах? Отметьте пункт ниже или смотрите «Как присоединиться друзьям из других мест».
+This invite works only inside the host's home. Your PC seems to be on another network, so it cannot get there.	Это приглашение работает только дома у хозяина. Похоже, ваш ПК в другой сети и не может туда подключиться.
+Are you somewhere else? Then the host has to send you a new invite. In Host a game they tick "My friends are not at my home", or you both use Tailscale. The steps are there under "How friends elsewhere can join".	Вы в другом месте? Тогда хозяину нужно отправить вам новое приглашение. В разделе «Создать игру» он отмечает «Мои друзья не у меня дома», или вы оба используете Tailscale. Шаги там же, в «Как присоединиться друзьям из других мест».
+The host's PC can be reached from outside only through Tailscale (or another VPN), and this PC is not connected to one.	К ПК хозяина снаружи можно подключиться только через Tailscale (или другой VPN), а этот ПК ни к одному не подключён.
+Connect to the same one as the host, then join again.	Подключитесь к тому же, что и хозяин, и присоединитесь снова.
+You are both on a VPN such as Tailscale. Check that it is the same one and that the host shares their PC with you there. Then ask the host to start the game and to check their Windows Firewall.	Вы оба в VPN, например Tailscale. Проверьте, что он один и тот же и что хозяин открыл вам там доступ к своему ПК. Затем попросите хозяина запустить игру и проверить брандмауэр Windows.
+An invite holds the addresses of your PC. Your home address works only inside your home, so friends elsewhere need one of these two ways.	В приглашении записаны адреса вашего ПК. Домашний адрес работает только у вас дома, поэтому друзьям из других мест нужен один из этих двух способов.
+1. YOUR ROUTER (nothing to install)	1. ВАШ РОУТЕР (ничего не нужно устанавливать)
+Tick "My friends are not at my home" on the page Host a game. Your router then lets them in while you host. When the line under the invite says that it works from anywhere, copy the invite and send it.	Отметьте «Мои друзья не у меня дома» на странице «Создать игру». Тогда роутер будет впускать их, пока вы хозяин. Когда строка под приглашением скажет, что оно работает откуда угодно, скопируйте приглашение и отправьте.
+2. TAILSCALE (free; when the router does not do it)	2. TAILSCALE (бесплатно; если роутер не справился)
+- You and your friends install Tailscale from tailscale.com and sign in.	- Вы и друзья устанавливаете Tailscale с tailscale.com и входите в аккаунт.
+- On Tailscale's website, open Machines, choose Share beside your PC, and send your friends that link. They accept it.	- На сайте Tailscale откройте «Machines», выберите «Share» рядом со своим ПК и отправьте эту ссылку друзьям. Они её принимают.
+- While Tailscale is connected on every PC, open Host a game again, copy the invite and send it.	- Когда Tailscale подключён на всех ПК, снова откройте «Создать игру», скопируйте приглашение и отправьте.
+Radmin VPN, ZeroTier and others work the same way.	Radmin VPN, ZeroTier и другие работают так же.
+In both cases, send a NEW invite: an old one keeps the old addresses. If Windows asks whether openstrand-server may use your network, allow it.	В обоих случаях отправьте НОВОЕ приглашение: в старом остаются старые адреса. Если Windows спросит, можно ли openstrand-server использовать сеть, разрешите.
+For friends outside your home, unless you use Tailscale.	Для друзей вне вашего дома, если вы не пользуетесь Tailscale.
+Your router is asked to let players reach this PC until you close the launcher.	Роутер попросят пропускать игроков к этому ПК, пока вы не закроете лаунчер.
+The invite then holds your internet address, so send it after you ticked this.	Тогда в приглашении будет ваш интернет-адрес, поэтому отправляйте его после того, как отметите этот пункт.
+The steps for friends who are not in your home: your router, or Tailscale.	Шаги для друзей, которые не у вас дома: роутер или Tailscale.
 
 # ==== Launcher: status line after pressing the main button
 Xbox app launch requested	Запрошен запуск через приложение Xbox
@@ -4023,8 +4051,6 @@ Nothing you set is lost.	Ничего из заданного не теряет�
 How you play together	Как вы играете вместе
 Opens the play styles: what is shared, how cutscenes and orders work, for everyone who joins you.	Открывает стили игры: что общее, как работают ролики и заказы, для всех, кто к вам присоединяется.
 Open my router's port	Открыть порт роутера
-Needed when a friend outside your home cannot join you and you do not use Tailscale.	Нужно, если друг вне вашего дома не может присоединиться, а вы не пользуетесь Tailscale.
-Your router is asked to let players reach this PC while you host, and to close it again when you stop.	Роутер просят пропускать игроков к этому ПК, пока вы хозяин, и закрыть порт, когда вы закончите.
 The game folder, how many players you see, voice chat and links.	Папка игры, сколько игроков вы видите, голосовой чат и ссылки.
 Your play style, your character and what you share with the players near you.	Ваш стиль игры, ваш персонаж и чем вы делитесь с игроками рядом.
 Record a route in the game and race others on it.	Запишите маршрут в игре и соревнуйтесь на нём с другими.
