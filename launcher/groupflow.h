@@ -1,0 +1,67 @@
+#pragma once
+// Catching up with the group (docs/design/group-story-save.md) without a window: what the server keeps, which orders this player's save has, who is
+// further on, and what follows from it. The mod notes the orders of each save (mod/groupbook.h); the server compares again (world/groupstory.h).
+#include "storysave.h"
+#include "playthroughs.h"
+#include "../world/groupstory_format.h"
+namespace launcher::groupflow {
+using world::groupstory::Meta;using world::groupstory::Orders;using world::groupstory::Relation;using world::groupstory::Book;
+using Fetch=strand::Transport;
+inline constexpr const char* BookFile="story-group-saves.json";
+inline constexpr const char* SessionFile="story-group-session.json";
+inline constexpr const char* NewsFile="story-group-news.json";
+inline constexpr const char* EpochField="group_epoch";        // on the playthrough: the epoch this story was last the group's in
+inline constexpr const char* DeclinedField="group_declined";  // on the playthrough: the epoch the player answered "stay on my own" to
+// ---- the server ----
+struct State { int64_t epoch=0;std::string rule;bool mayPublish=false,fromOwner=false;std::optional<Meta> save,split;std::vector<Meta> older; };   // fromOwner: the server's owner brought `save`
+// None: this server knows no group save (an older one), or it is switched off there: everything is as it was before there was one.
+enum class Look {Ok,None,Failed};
+Look describe(const strand::Target&,const Fetch&,State&,std::string& why);
+storysave::Download download(const strand::Target&,const Fetch&,const Meta&,const std::filesystem::path& temp,const std::function<bool(int64_t,int64_t)>& progress={});
+// Current: the group goes on from this save. Split: kept beside the group's until the owner chooses. Behind, Same, Moved, SplitOpen: refused, nothing
+// changed. Failed: not sent this time.
+enum class Sent {Current,Split,Same,Behind,Moved,SplitOpen,Refused,Failed};
+Sent put(const strand::Target&,const Fetch&,const std::string& bytes,const std::string& title,const Orders&,int64_t epoch,saves::Store,State& after,std::string& why);
+// The owner's three answers: choose (the split's save or the group's), rollback (an older one kept there), remove. Signed with the owner's key.
+bool settle(const strand::Target&,const Fetch&,const std::string& op,int64_t generation,State& after,std::string& why);
+// ---- this player ----
+Book readBook(const std::filesystem::path& mod);      // empty when there is none or it is damaged
+// A save taken from the group is signed for this account, so its bytes are new: noted here, the mod has not seen it. Only while the game is closed.
+void noteTaken(const std::filesystem::path& mod,const std::filesystem::path& account,const Orders&);
+struct Mine {
+    bool any=false;          // there is a save at all
+    bool known=false;        // the orders of `save` are known
+    bool newest=false;       // and it is the newest one; else the player went on since and nobody noted those saves
+    saves::Checkpoint save;Orders done;
+};
+Mine mine(const std::filesystem::path& account,const Book&);
+// ---- what follows ----
+enum class Next {
+    Nothing,      // the same point of the story, or nothing to do
+    Unknown,      // cannot be compared: keep mine, say why, never replace
+    Publish,      // mine is further on (or a split the group does not know yet): offer it
+    CatchUp,      // the group is further on: ask
+    Moved,        // the owner went back or chose the other side of a split: ask whether to go along
+    Waiting       // split, and the owner has to choose
+};
+struct Decision { Next next=Next::Nothing;Orders gained,lost;std::string name;bool adopt=false;bool sure=true; };   // adopt: this story is the group's, remember its epoch
+Decision decide(const State&,const Mine&,int64_t epoch,int64_t declined,const std::string& me);
+// Whether a first-time joiner starts from the group's save and not from the host's newest one: only when somebody else brought it. What the host
+// has themselves is in their own newest save, which is never older.
+bool firstFrom(const State&);
+storysave::Meta plain(const Meta&);
+// ---- words ----
+std::string numbers(const Orders&);                     // "19, 20 and 22"; the numbers the game shows
+struct Question { std::string title,text,yes,no; };
+Question question(const Decision&,const State&,const playthroughs::Summary& mine);
+// ---- one round while the game runs, after it and at a start ----
+struct Session { bool offer=true;int64_t epoch=0,declined=0;std::string playthrough;saves::Store store=saves::Store::Steam; };
+json::Value sessionDocument(bool offer);
+struct Round { Look look=Look::Failed;State state;Decision decision;std::optional<Sent> sent;std::string message;bool adopt=false; };   // adopt: keep state.epoch on the playthrough
+// `refused`: the fingerprint of a save the server did not take, so it is not offered again every round.
+Round round(const strand::Target&,const Fetch&,const Session&,const std::filesystem::path& mod,const std::filesystem::path& account,std::string& refused);
+std::string line(const Round&);       // for the launcher's log: no names, no orders, no fingerprints
+std::string playLine(const Round&);   // for the Play page
+// What the running game tells the player, once for each save: somebody else is further on, or the story is split.
+json::Value news(const Round&,const std::string& playthrough);
+}

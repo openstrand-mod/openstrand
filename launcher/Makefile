@@ -13,7 +13,7 @@ FLAGS = -std=c++17 -O2 -Wall -Wextra -D_WIN32_WINNT=0x0602 -static-libgcc -stati
 # Players' keys: ../world/identity.* on the vendored Monocypher (../vendor/monocypher).
 SRC = update.cpp publiclist.cpp jobs.cpp ../mod/jobs.cpp ../mod/raid.cpp ../mod/picks.cpp ../mod/route.cpp core.cpp group_features.cpp install.cpp strand.cpp owner.cpp saves.cpp testsaves.cpp ../mod/config.cpp ../redirect/path_map.cpp ../world/identity.cpp ../world/collection.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
 SRC += storysave.cpp advice.cpp ../common/characters.cpp
-SRC += playthroughs.cpp playflow.cpp onlinesave.cpp
+SRC += playthroughs.cpp playflow.cpp groupflow.cpp onlinesave.cpp
 SRC += whatsnew.cpp finishflow.cpp settings.cpp diagnose.cpp crashcard.cpp backups.cpp ../mod/comfort.cpp ../mod/flow.cpp ../mod/cargolabels.cpp
 # The release version (tools/release.sh passes the tag): the About page and the VERSIONINFO resource.
 VERSION ?= 0.1.0-dev
@@ -121,6 +121,15 @@ HOSTFINISH_TRANSFER_MUTANTS = HOSTFINISH_COVERAGE_BOUND HOSTFINISH_COVERED_KEEP 
 hostfinish-test: storysave-test
 	python3 -B ../mod/mutants.py --sources "$(STORYSAVE_SRC)" --prefix build/mutant-hostfinish- $(HOSTFINISH_TRANSFER_MUTANTS)
 .PHONY: hostfinish-test
+GROUPFLOW_SRC = $(STORYSAVE_SRC:storysave_test.cpp=groupflow_test.cpp)
+GROUPFLOW_MUTANTS = GROUPFLOW_DECLINED GROUPFLOW_EPOCH GROUPFLOW_FIRST GROUPFLOW_LOST GROUPFLOW_NEWEST GROUPFLOW_NOTED GROUPFLOW_OFFER GROUPFLOW_REFUSED GROUPFLOW_RESTART GROUPFLOW_UNKNOWN
+build/groupflow-test: $(GROUPFLOW_SRC) groupflow.h storysave.h ../world/groupstory.h ../world/groupstory_format.h ../world/front.h ../world/world.h saves_vectors.h | build
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror -pthread $(GROUPFLOW_SRC) -o $@
+groupflow-test: build/groupflow-test
+	./build/groupflow-test
+	python3 -B ../mod/mutants.py --sources "$(GROUPFLOW_SRC)" --prefix build/mutant-groupflow- $(GROUPFLOW_MUTANTS)
+.PHONY: groupflow-test
+test: groupflow-test
 storysave-socket-test: build/storysave-test ../world/build/openstrand-server
 	python3 -B test_storysave.py ../world/build/openstrand-server build/storysave-test
 .PHONY: storysave-test storysave-mutants storysave-socket-test

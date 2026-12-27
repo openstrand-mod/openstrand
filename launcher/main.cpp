@@ -28,6 +28,7 @@
 #include "playflow.h"
 #include "onlinesave.h"
 #include "finishflow.h"
+#include "groupflow.h"
 #include "whatsnew.h"
 #include "settings.h"
 #include "crashcard.h"
@@ -84,9 +85,9 @@ bool &showAll=saved.showAll;   // Show every setting: every setting of the Group
 // Playthroughs (playthroughs.h, playflow.h, ../docs/reference/launcher.md "Playthroughs on the Play page"): one save set per
 // story, exactly one active. The store is opened before anything reads or changes a save, and it recovers what a crash left half done.
 namespace pf=launcher::playflow;namespace on=launcher::onlinesave;namespace pt=launcher::playthroughs;
-namespace ff=launcher::finishflow;namespace cc=launcher::crashcard;
+namespace ff=launcher::finishflow;namespace gf=launcher::groupflow;namespace cc=launcher::crashcard;
 ff::Session finishContext;std::string finishHostPlaythrough,finishNote;ff::Taken finishTaken;int finishEpoch=0;
-void prepareFinishContext(Session&,const strand::Policy&,bool publisher);
+void prepareFinishContext(Session&,const strand::Policy&,bool publisher);void catchUpHost(Session&,const strand::Policy&);
 fs::path finishMod();int64_t localOffset(int64_t);
 bool finishMode(const strand::Policy&,const Session&);
 std::unique_ptr<pt::Store> store;
@@ -152,10 +153,10 @@ void error(const std::exception& e){diagnostic.Line(std::string("error: ")+e.wha
 // position and keeps each field inside the frame the window paints for it (theme_win.h). Controls are created by
 // control(page,id,...) and shown by render().
 // The Group settings page's built features and key choices (group_features.h extras(), the three key pickers), beside the first set.
-enum {GroupPullFree=400,GroupCarry,GroupLoad,GestureBox,GroupRoster,GroupScan,GroupMarkers,GroupSignals,GroupShout,GroupRescue,LostCargoNotices,GroupMaterials,GroupSigns,StoryPanel,CaseMarkers,StatusScreen,KeepOwnLook,RiderPose,VehiclePush,ParkedVehicles,GroupVoidouts,GroupFootpaths,GroupWear,GroupZiplines,GroupBoard,GroupReplays,
+enum {GroupPullFree=400,GroupCarry,GroupLoad,GestureBox,GroupRoster,GroupScan,GroupMarkers,GroupSignals,GroupShout,GroupRescue,LostCargoNotices,GroupMaterials,GroupSigns,StoryPanel,CaseMarkers,StatusScreen,KeepOwnLook,StoryCatchUp,StoryOffer,RiderPose,VehiclePush,ParkedVehicles,GroupVoidouts,GroupFootpaths,GroupWear,GroupZiplines,GroupBoard,GroupReplays,
       RouteKey,BoardKey,HostileKey,CutsceneWindow,CutsceneWatch,HandoverKey,StrandboxKey,MyCharacter,ShowCharacters,SelfCharacter,JoinerCargo,OverlayBox,StyleStory,StyleTogether,StyleOwn,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,PortFx,SkipBtCamera,SkipResults,SkipLoadingWait,SkipKnownScenes,SkipAllScenes,FewCargoLabels,NoCargoLabels,Normal,NormalWhat,NormalNote,NormalBtCamera,NormalResults,NormalLoading,NormalKnown,NormalAll,NormalFew,NormalNone,PeopleOnWay,HideTips,NormalTips,HNewTest=869,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,HVeteran,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
 const std::pair<int,const char*> ExtraControls[]={{GroupPullFree,"group_pull_free"},{GroupCarry,"group_carry"},{GroupLoad,"group_load"},{GestureBox,"gestures"},{GroupRoster,"group_roster"},{GroupScan,"group_scan"},{GroupMarkers,"group_markers"},
-      {GroupSignals,"group_signals"},{GroupShout,"group_shout"},{GroupRescue,"group_rescue"},{LostCargoNotices,"lost_cargo_notices"},{GroupMaterials,"group_materials"},{GroupSigns,"group_signs"},{StoryPanel,"story_panel"},{CaseMarkers,"case_markers"},{StatusScreen,"status_screen"},{OverlayBox,"overlay"},{PeopleOnWay,"people_on_way"},{KeepOwnLook,"keep_own_look"},{RiderPose,"rider_pose"},{VehiclePush,"vehicle_push"},{ParkedVehicles,"parked_vehicles"},{GroupVoidouts,"group_voidouts"},{GroupFootpaths,"group_footpaths"},{GroupWear,"group_wear"},
+      {GroupSignals,"group_signals"},{GroupShout,"group_shout"},{GroupRescue,"group_rescue"},{LostCargoNotices,"lost_cargo_notices"},{GroupMaterials,"group_materials"},{GroupSigns,"group_signs"},{StoryPanel,"story_panel"},{CaseMarkers,"case_markers"},{StatusScreen,"status_screen"},{OverlayBox,"overlay"},{PeopleOnWay,"people_on_way"},{KeepOwnLook,"keep_own_look"},{StoryCatchUp,"story_catch_up"},{StoryOffer,"story_offer"},{RiderPose,"rider_pose"},{VehiclePush,"vehicle_push"},{ParkedVehicles,"parked_vehicles"},{GroupVoidouts,"group_voidouts"},{GroupFootpaths,"group_footpaths"},{GroupWear,"group_wear"},
       {GroupZiplines,"group_ziplines"},{GroupBoard,"group_board"},{GroupReplays,"group_replays"},
       {SkipBtCamera,"skip_bt_camera"},{HideTips,"hide_tips"},{SkipResults,"skip_results"},{SkipLoadingWait,"skip_loading_wait"},{SkipKnownScenes,"skip_known_scenes"},{SkipAllScenes,"skip_all_scenes"},{FewCargoLabels,"few_cargo_labels"},{NoCargoLabels,"no_cargo_labels"}};
 // The comfort switches on the normal game's step: the same choices as under Group settings, I have played this before.
@@ -522,6 +523,7 @@ void hostIdentity(Session& s){
     if(keyed)strand::usePasses(s,p);
     strand::useJobToken(s,p);
     strand::useNoticeToken(s,p);   // what his game is told about his builds there, when the server gave a token
+    if(serverHere)catchUpHost(s,rules);
     prepareFinishContext(s,rules,true);
 }
 // The host's newest save on his server before his game starts (Shared story): a friend who joins at once, or whose
@@ -1193,21 +1195,22 @@ pf::Spoof askSpoof(const std::string& serverName,const std::string& oldName){
     return answer;
 }
 // The host's save from the server, with its progress and a Cancel (the part already received is kept to resume).
-bool downloadStory(const strand::Target& t,const storysave::Meta& m,std::string& bytes,std::string& why){
+// `group`: the group's save instead of the host's (groupflow.h).
+bool downloadStory(const strand::Target& t,const storysave::Meta& m,std::string& bytes,std::string& why,const gf::Meta* group=nullptr){
     enum {Info=821,Bar,Cancel};
     std::atomic<int64_t> got{0};std::atomic<bool> stop{false};storysave::Download result;update::Job job;
     auto temp=options.data/"playthroughs"/("host-save-"+m.hash.substr(0,16)+".part");
     {std::error_code ec;fs::create_directories(temp.parent_path(),ec);}
-    job.start([&]{auto send=strand::transport(t);result=storysave::download(t,send,m,temp,0,[&](int64_t g,int64_t){got=g;return !stop.load();});});
+    job.start([&]{auto send=strand::transport(t);auto on=[&](int64_t g,int64_t){got=g;return !stop.load();};result=group?gf::download(t,send,*group,temp,on):storysave::download(t,send,m,temp,0,on);});
     Popup pop;
     pop.command=[&](int id){if(id==Cancel){stop=true;EnableWindow(GetDlgItem(pop.h,Cancel),FALSE);SetWindowTextW(GetDlgItem(pop.h,Info),L"Stopping...");}};
     pop.tick=[&]{
         int pc=m.size>0?int(got.load()*100/m.size):0;
-        if(!stop)SetWindowTextW(GetDlgItem(pop.h,Info),wtext("Taking the host's save: "+std::to_string(pc)+" %").c_str());
+        if(!stop)SetWindowTextW(GetDlgItem(pop.h,Info),wtext((group?"Taking the group's save: ":"Taking the host's save: ")+std::to_string(pc)+" %").c_str());
         SendMessageW(GetDlgItem(pop.h,Bar),PBM_SETPOS,WPARAM(pc),0);
         if(job.finished())pop.done=true;};
-    runPopup(pop,L"Getting the host's save",640,230,[&](HWND h){
-        popupControl(h,Info,L"STATIC",L"Taking the host's save: 0 %",SS_LEFT,20,20,584,26);
+    runPopup(pop,group?L"Getting the group's save":L"Getting the host's save",640,230,[&](HWND h){
+        popupControl(h,Info,L"STATIC",group?L"Taking the group's save: 0 %":L"Taking the host's save: 0 %",SS_LEFT,20,20,584,26);
         popupControl(h,Bar,PROGRESS_CLASSW,L"",PBS_SMOOTH,20,60,584,18);flatBar(GetDlgItem(h,Bar));SendMessageW(GetDlgItem(h,Bar),PBM_SETRANGE,0,MAKELPARAM(0,100));
         popupControl(h,0,L"STATIC",L"Your own saves are not touched until it is complete. Cancel keeps what was received, so the next try goes on from there.",SS_LEFT,20,92,584,48);
         popupControl(h,Cancel,L"BUTTON",L"Cancel",BS_DEFPUSHBUTTON,404,152,200,38);});
@@ -1281,6 +1284,60 @@ bool settleOnline(std::string& said){
         said="Not started. Choose the ready-made save to be in the open world at once.";return false;}
     saves::importOrdinary(from,coopGame(id)/id.folder(),options.data/"backups"/("before-import-"+std::to_string(std::time(nullptr))));
     afterSavesChanged();said="You play a copy of your ordinary save. The ordinary one is not changed.";return true;}
+// ---- Catching up with the group (groupflow.h, docs/design/group-story-save.md) ----
+std::string groupAnswer;   // --group-catch-up yes|no: the answer of a start without a window
+struct GroupStory {bool on=false,exiting=false;gf::Session session;std::string refused,news,line;int64_t asked=0;DWORD next=0;int rounds=0;} groupStory;
+update::Job groupJob;gf::Round groupGot;std::string groupGotRefused;
+bool keepsGroupStory(const strand::Policy& rules){return rules.value("story_save")=="on"&&!rules.value("group_story").empty()&&rules.value("group_story")!="off";}   // an older server has no such rule
+int64_t groupNumber(const std::string& id,const char* key){try{return std::stoll(store->field(id,key));}catch(const std::exception&){return 0;}}
+void keepGroupNumber(const std::string& id,const char* key,int64_t value){if(groupNumber(id,key)!=value)try{store->setField(id,key,std::to_string(value));}catch(const std::exception& e){launcher::logSwallow("group story: keeping a number",e);}}
+gf::Session groupSession(const std::string& id){
+    gf::Session c;c.offer=groupChoices.storyOffer;c.epoch=groupNumber(id,gf::EpochField);c.declined=groupNumber(id,gf::DeclinedField);c.playthrough=id;c.store=saveStore();return c;}
+bool askGroup(const gf::Question& q){
+    if(!groupAnswer.empty()||!window)return groupAnswer=="yes";
+    enum {Text=861,Yes,No};
+    Popup pop;bool yes=false;
+    pop.command=[&](int id){yes=id==Yes;pop.done=true;};
+    runPopup(pop,wtext(q.title).c_str(),780,440,[&](HWND h){
+        popupControl(h,Text,L"EDIT",wtext(crlf(q.text)).c_str(),ES_READONLY|ES_MULTILINE|WS_VSCROLL,20,20,724,296);
+        popupControl(h,Yes,L"BUTTON",wtext(q.yes).c_str(),BS_DEFPUSHBUTTON,20,336,352,44);
+        popupControl(h,No,L"BUTTON",wtext(q.no).c_str(),0,392,336,352,44);
+        ui::role(GetDlgItem(h,Yes),ui::Role::Primary);focusOn(GetDlgItem(h,Yes));});
+    return yes;
+}
+// At a start, before the game: whether the group is further on than the playthrough `id` and the player wants to go on from there. A story that
+// is further on than the group's goes up here too, for a launcher that was closed while the game ran. It never stands in the way of the start.
+struct GroupPick {bool take=false;gf::State state;};
+GroupPick groupAtStart(const strand::Target& t,const strand::Policy& rules,const std::string& id){
+    GroupPick out;if(!keepsGroupStory(rules)||!gameAccount().known())return out;
+    try{
+        auto c=groupSession(id);std::string refused;auto r=gf::round(t,strand::transport(t),c,finishMod(),store->setFolder(id)/gameAccount().folder(),refused);
+        diagnostic.Line("group story at the start: "+gf::line(r));
+        if(r.look!=gf::Look::Ok)return out;
+        out.state=r.state;if(r.adopt)keepGroupNumber(id,gf::EpochField,r.state.epoch);
+        if((r.decision.next!=gf::Next::CatchUp&&r.decision.next!=gf::Next::Moved)||!groupChoices.storyCatchUp)return out;
+        groupStory.asked=r.state.save->generation;out.take=askGroup(gf::question(r.decision,r.state,store->progress(id)));
+        if(!out.take&&r.decision.next==gf::Next::Moved)keepGroupNumber(id,gf::DeclinedField,r.state.epoch);
+    }catch(const std::exception& e){diagnostic.Line(std::string("group story at the start: ")+e.what());out.take=false;}
+    return out;
+}
+// The save is in its place, signed for this account: its orders are known, and this story is the group's again.
+void groupTaken(const std::string& id,const gf::State& state){
+    try{gf::noteTaken(finishMod(),store->setFolder(id)/gameAccount().folder(),state.save->done);}catch(const std::exception& e){launcher::logSwallow("group story: noting the save taken",e);}
+    keepGroupNumber(id,gf::EpochField,state.epoch);diagnostic.Line("group story: taken, "+std::to_string(state.save->done.size())+" main orders finished");
+}
+// The host's own start: his server just answered. A friend may have finished orders on it while the host was away.
+void catchUpHost(Session& s,const strand::Policy& rules){
+    if(hostSet.story!=pf::Story::Shared||s.gameService||!store||!store->ok()||!store->error().empty()||store->busy()||rules.server.empty())return;
+    const auto id=store->active();const auto t=targetOf(s);auto pick=groupAtStart(t,rules,id);if(!pick.take)return;
+    std::string bytes,why;const auto& save=*pick.state.save;
+    try{
+        if(!downloadStory(t,gf::plain(save),bytes,why,&save)){styleNote+=" The group's save was not taken: "+why+" You go on from your own save.";return;}
+        store->takeHostSave(id,gameAccount(),bytes);store->refresh(id);groupTaken(id,pick.state);refreshPlayLine();
+        styleNote+=" You go on from the save of "+(save.name.empty()?std::string("another player"):save.name)+". Your earlier save is kept in its history.";
+    }catch(const std::exception& e){styleNote+=std::string(" The group's save was not taken: ")+e.what()+" You go on from your own save.";diagnostic.Line(std::string("group story: not taken: ")+e.what());}
+    s.lookFromOther=loadsHostSave(gameAccount());s.hostGeneration=hostGenerationOf(gameAccount());   // read before the server answered
+}
 bool joinStory(const Session& s,const strand::Policy& rules,std::string& said){
     requireStart();
     if(s.mainServer)return settleSave(false,said)&&settleOnline(said);   // it keeps nobody's story: everyone brings the save he chose
@@ -1302,8 +1359,13 @@ bool joinStory(const Session& s,const strand::Policy& rules,std::string& said){
         if(spoof==pf::Spoof::StartNew)mine.reset();
     }
     bool hasOwn=mine&&store->hasProgress(mine->id);
+    GroupPick group;
+    if(const auto way=pf::effectiveStart(rule,mine?mine->start:pt::Start::HostFirst);keepsGroupStory(rules)&&(way==pt::Start::HostFirst||way==pt::Start::Ask)){
+        if(hasOwn)group=groupAtStart(t,rules,mine->id);
+        else{std::string why;group.take=gf::describe(t,send,group.state,why)==gf::Look::Ok&&gf::firstFrom(group.state);}   // a first start: from whoever is further on, the host or a friend
+    }
     auto offer=ff::Offer::None;
-    if(mine&&finished&&rules.hostFinish&&finishMode(rules,s)){
+    if(!group.take&&mine&&finished&&rules.hostFinish&&finishMode(rules,s)){
         auto taken=ff::readTaken([&](const std::string& key){return store->field(mine->id,key);});
         offer=ff::offerAtStart(mine->kind,pf::effectiveStart(rule,mine->start),*finished,taken,rules.server,store->field(mine->id,"finish_host_playthrough"),look.next);
     }
@@ -1312,13 +1374,16 @@ bool joinStory(const Session& s,const strand::Policy& rules,std::string& said){
     // asks about the host's save keeps the server's newest one (it is never older than what the player took).
     bool finishedOffer=ff::offerInstead(plan,offer);
     if(finishedOffer)look.meta=*finished;
+    if(group.take){look.meta=gf::plain(*group.state.save);plan.act=pf::Plan::Take;plan.serverStory=true;plan.newTogether=false;plan.note.clear();}
     std::string mineName=hasOwn?mine->name:std::string();
     if(!hasOwn&&(plan.act==pf::Plan::Ask||plan.act==pf::Plan::Warn)){   // nothing of the server's own yet: show the save the player would play now
         plan.decision.mine=store->progress(store->active());if(auto a=store->get(store->active()))mineName=a->name;}
     auto answer=pf::Answer::Take;
     if(plan.act==pf::Plan::Ask||plan.act==pf::Plan::Warn){answer=askJoin(plan,mineName);}
-    auto joined=pf::enactJoin(*store,plan,answer,pf::JoinTarget{rules.server,rules.name,hash,gameAccount()},spoof,[&](std::string& bytes,std::string& why){return downloadStory(t,look.meta,bytes,why);});
-    if(joined.start&&look.meta.generation>0){
+    auto joined=pf::enactJoin(*store,plan,answer,pf::JoinTarget{rules.server,rules.name,hash,gameAccount(),!group.take?std::string():group.state.save->name.empty()?std::string("another player"):group.state.save->name},spoof,
+        [&](std::string& bytes,std::string& why){return downloadStory(t,look.meta,bytes,why,group.take?&*group.state.save:nullptr);});
+    if(joined.start&&group.take)groupTaken(joined.playthrough,group.state);
+    if(joined.start&&!group.take&&look.meta.generation>0){
         // Every take is remembered (covered or not), and so is "use my own" to the offered finished save: it is not offered again.
         for(auto& field:ff::recordFields(ff::recordAfter(plan,answer,finishedOffer),look.meta))try{store->setField(joined.playthrough,field.first,field.second);}catch(const std::exception& e){launcher::logSwallow("finished story: recording a field on the playthrough",e);}
     }
@@ -1349,6 +1414,7 @@ void prepareFinishContext(Session& s,const strand::Policy& rules,bool publisher)
     const auto mod=finishMod();std::error_code ec;
     // The capture the mod made and the launcher did not send yet, and what the mod already told the player, stay across launches.
     for(auto name:{"story-finish-offer.json","story-finish-reset.json"})fs::remove(mod/name,ec);
+    {const auto asked=groupStory.asked;groupStory=GroupStory{};groupStory.asked=asked;for(auto name:{gf::SessionFile,gf::NewsFile})fs::remove(mod/name,ec);}
     if(!p||rules.server.empty()){fs::remove(mod/"story-finish-session.json",ec);return;}
     finishContext={world::identity::newNonce(),p->id,rules.server,false,false};finishContext.name=world::storysave::title(s.name);
     if(publisher){
@@ -1373,6 +1439,36 @@ void prepareFinishContext(Session& s,const strand::Policy& rules,bool publisher)
             finishStaged=staged->generation;try{atomicWrite(mod/"story-finish-offer.json",ff::document(*staged,finishContext).dump());}catch(const std::exception& e){launcher::logSwallow("finished story: writing story-finish-offer.json",e);}}
     }
     writeFinishSession();
+    if(s.sharedStory&&!s.gameService&&keepsGroupStory(rules)){   // the mod asks for a save after an order when this story is offered; the rounds send it (groupTick)
+        groupStory.on=true;groupStory.session=groupSession(p->id);
+        try{fs::create_directories(mod);atomicWrite(mod/gf::SessionFile,gf::sessionDocument(groupStory.session.offer).dump());}catch(const std::exception& e){launcher::logSwallow("group story: telling the game",e);}
+    }
+}
+// While the game runs and after it: this player's story goes to the group when it is further on, and the game says when a friend's is.
+void groupTick(){
+    if(groupJob.finished()){
+        groupJob.collect();auto r=std::move(groupGot);groupStory.refused=groupGotRefused;const auto& id=groupStory.session.playthrough;
+        groupStory.next=GetTickCount()+(r.look==gf::Look::None?600000:r.look==gf::Look::Failed||r.sent==gf::Sent::Failed?30000:groupStory.exiting?3000:15000);
+        if(r.look==gf::Look::Ok){
+            if(r.adopt&&groupStory.session.epoch!=r.state.epoch){groupStory.session.epoch=r.state.epoch;keepGroupNumber(id,gf::EpochField,r.state.epoch);}
+            if(r.sent)diagnostic.Line("group story: "+gf::line(r));
+            // What the player was asked at this start is not said again.
+            const auto told=gf::news(r,id);
+            if(!told.get("kind").string().empty()&&told.dump()!=groupStory.news&&!(r.state.save&&r.state.save->generation==groupStory.asked&&!r.sent)){
+                try{atomicWrite(finishMod()/gf::NewsFile,told.dump());groupStory.news=told.dump();}catch(const std::exception& e){launcher::logSwallow("group story: telling the game",e);}
+                if(const auto now=gf::playLine(r);now!=groupStory.line){   // one line with the status, the newest only
+                    if(auto at=groupStory.line.empty()?std::string::npos:playStatus.find(groupStory.line);at!=std::string::npos)playStatus.replace(at,groupStory.line.size(),now);else playStatus+=(playStatus.empty()?"":" ")+now;
+                    groupStory.line=now;lastState.clear();}}
+        }
+        if(groupStory.exiting&&(++groupStory.rounds>=8||(r.look==gf::Look::Ok&&groupStory.rounds>=2&&r.sent!=gf::Sent::Failed)||r.look==gf::Look::None))groupStory.on=false;   // after the game: until it is sent, a few tries; the rest at the next start
+    }
+    if(!groupStory.on||!haveStrand||groupJob.busy()||GetTickCount()<groupStory.next||(!gameWasUp&&!groupStory.exiting))return;
+    auto session=strandSession;auto c=groupStory.session;groupGotRefused=groupStory.refused;fs::path account;try{account=coopAccount();}catch(const std::exception&){return;}
+    groupJob.start([session,c,account]{
+        gf::Round r;try{auto t=targetOf(session);auto fetch=strand::transport(t);strand::Policy rules;std::string why;
+            if(strand::fetchPolicy(t,fetch,rules)==strand::Fetch::Ok&&strand::identify(t,rules,int64_t(std::time(nullptr)),why))r=gf::round(t,fetch,c,finishMod(),account,groupGotRefused);
+        }catch(const std::exception& e){launcher::logSwallow("group story: a round",e);}
+        groupGot=std::move(r);});
 }
 // The host launch's second half, on a worker: is this player the server's publisher (retried with a growing pause, never given up),
 // and what the launch does with the coverage already there (ff::planStart). The window thread applies the result.
@@ -1444,7 +1540,7 @@ void beginSharing(){
     share.active=true;share.line="Shared story: your newest save goes to the server once it is ready.";
 }
 void shareTick(){
-    finishGuestTick();finishHostTick();
+    finishGuestTick();finishHostTick();groupTick();
     if(!share.active||!haveStrand||strandSession.group!=Group::Host)return;
     if(shareJob.finished()){
         shareJob.collect();auto r=std::move(shareGot);share.last=r.what;
@@ -1543,6 +1639,7 @@ void watchGame(){
     if(!up&&gameWasUp){
         normalRuns=false;gameWasUp=false;afterSavesChanged();ownStoryAgain();crashCheck();
         if(share.active){share.exiting=true;share.exitDone=false;share.rounds=0;share.next=0;}
+        if(groupStory.on){groupStory.exiting=true;groupStory.rounds=0;groupStory.next=0;}
         lastState.clear();
     }
 }
@@ -2290,7 +2387,7 @@ void layoutGroup(int W){
         head(HSeeing);box(GroupMarkers,"group_markers");box(GroupBoard,"group_board");box(GroupScan,"group_scan");box(RiderPose,"rider_pose");
         head(HWorld);box(ParkedVehicles,"parked_vehicles");box(VehiclePush,"vehicle_push");box(GroupZiplines,"group_ziplines");box(GroupFootpaths,"group_footpaths");box(GroupWear,"group_wear");box(GroupVoidouts,"group_voidouts");
         head(HFights);box(EnemyAuth,"group_enemy_authority");box(StoryBosses,"group_bosses");box(FightsBox,"group_fights");box(GroupReplays,"group_replays");
-        head(HNewTest);box(GroupSignals,"group_signals");box(GroupShout,"group_shout");box(GroupRescue,"group_rescue");box(LostCargoNotices,"lost_cargo_notices");box(GroupMaterials,"group_materials");box(GroupSigns,"group_signs");box(StoryPanel,"story_panel");box(CaseMarkers,"case_markers");box(StatusScreen,"status_screen");box(OverlayBox,"overlay");box(PeopleOnWay,"people_on_way");box(KeepOwnLook,"keep_own_look");
+        head(HNewTest);box(GroupSignals,"group_signals");box(GroupShout,"group_shout");box(GroupRescue,"group_rescue");box(LostCargoNotices,"lost_cargo_notices");box(GroupMaterials,"group_materials");box(GroupSigns,"group_signs");box(StoryPanel,"story_panel");box(CaseMarkers,"case_markers");box(StatusScreen,"status_screen");box(OverlayBox,"overlay");box(PeopleOnWay,"people_on_way");box(KeepOwnLook,"keep_own_look");box(StoryCatchUp,"story_catch_up");box(StoryOffer,"story_offer");
         head(HOthers);line(264,0,8);row(265,BodyDetail,100);row(266,BodyHide,100);
         head(HKeys);
         row(273,RouteKey,160);row(294,HandoverKey,160);row(295,StrandboxKey,160);row(274,BoardKey,160);row(275,HostileKey,160);
@@ -2727,6 +2824,10 @@ void preview(const std::string& name){
         plan.decision.host={true,"Order In Progress: No. 12 \"Delivery\" - 12:05:09","",12*3600+5*60+9,1796100000};
         plan.decision.reason=name=="warn"?"Your own save is further ahead than the host's. Taking the host's save would replace it (it would stay in the history).":"The host's save and yours cannot be compared. Which one do you start from?";
         askJoin(plan,"Server 3fa9c2");return;}
+    if(name=="catch-up"||name=="catch-up-moved"){   // the question of the group's story save (no server)
+        gf::State st;st.epoch=2;gf::Meta m;m.name="Anna";m.title="Order In Progress: No. 25 \"Delivery\" - 31:20:11";st.save=m;gf::Decision d;d.name="Anna";
+        if(name=="catch-up"){d.next=gf::Next::CatchUp;d.gained={160,170};}else{d.next=gf::Next::Moved;d.gained={170};d.lost={160};d.sure=false;}
+        pt::Summary mine;mine.known=true;mine.title="Order In Progress: No. 23 \"Delivery\" - 28:51:39";askGroup(gf::question(d,st,mine));return;}
     if(name=="spoof"){askSpoof("Anna's server","Anna's server");return;}
     if(name=="blocked"){store.reset();pt::Config c;c.data=options.data;c.store=[]{return saveStore();};c.gameRunning=[]{return false;};store=std::make_unique<pt::Store>(std::move(c));
         atomicWrite(options.data/"playthroughs"/"index.json","{not json");store->open();refreshPlayLine();playthroughsView();return;}
@@ -3111,6 +3212,8 @@ void buildControls(){
     control(PageGroup,OverlayBox,L"BUTTON",L"Drawing over the game",BS_AUTOCHECKBOX);
     control(PageGroup,PeopleOnWay,L"BUTTON",L"People on the way",BS_AUTOCHECKBOX);
     control(PageGroup,KeepOwnLook,L"BUTTON",L"Keep my own look in the host's save",BS_AUTOCHECKBOX);
+    control(PageGroup,StoryCatchUp,L"BUTTON",L"Tell me when the group is further on",BS_AUTOCHECKBOX);
+    control(PageGroup,StoryOffer,L"BUTTON",L"Offer my story to the group",BS_AUTOCHECKBOX);
     control(PageGroup,SkipBtCamera,L"BUTTON",L"No camera swing at BTs",BS_AUTOCHECKBOX);
     control(PageGroup,HideTips,L"BUTTON",L"No tip cards",BS_AUTOCHECKBOX);
     control(PageGroup,SkipResults,L"BUTTON",L"Pages after a delivery go by themselves",BS_AUTOCHECKBOX);
@@ -3372,6 +3475,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
             else if(a==L"--dev-session"){auto v=utf8(value());if(v.empty()||v.size()>10||v.find_first_not_of("0123456789")!=std::string::npos||std::stoull(v)>UINT32_MAX)throw std::runtime_error("Invalid development session.");devSession=uint32_t(std::stoull(v));devSessionGiven=true;}
             else if(a==L"--publish-jobs")publishJobs=true;
             else if(a==L"--group-host")groupMode=1;
+            else if(a==L"--group-catch-up"){groupAnswer=utf8(value());if(groupAnswer!="yes"&&groupAnswer!="no")throw std::runtime_error("--group-catch-up takes yes or no");}
             else if(a==L"--play-online")groupMode=3;           // the main server, as the window's Play online
             else if(a==L"--main-server")mainGiven=utf8(value());
             else if(a==L"--group-join"){groupMode=2;groupTarget=utf8(value());}

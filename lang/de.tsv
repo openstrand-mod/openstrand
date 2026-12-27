@@ -4918,6 +4918,57 @@ Only the host's story save is shared; a player who was away goes on from their o
 After a finished order the host's story save is kept here, so whoever was away can catch up. The server does not read it.	Nach einem abgeschlossenen Auftrag wird der Story-Spielstand des Hosts hier aufbewahrt, damit alle, die nicht da waren, aufholen können. Der Server liest ihn nicht.
 After a finished order the story save of any marked member is kept here, so whoever was away can catch up. The server does not read it.	Nach einem abgeschlossenen Auftrag wird der Story-Spielstand eines markierten Mitglieds hier aufbewahrt, damit alle, die nicht da waren, aufholen können. Der Server liest ihn nicht.
 After a finished order any player's story save is kept here, so whoever was away can catch up. The server does not read it.	Nach einem abgeschlossenen Auftrag wird der Story-Spielstand eines beliebigen Spielers hier aufbewahrt, damit alle, die nicht da waren, aufholen können. Der Server liest ihn nicht.
+Your group is further on	Deine Gruppe ist weiter
+The group went on from another save	Die Gruppe spielt von einem anderen Spielstand weiter
+{1} finished order {2}.	{1} hat Auftrag {2} abgeschlossen.
+{1} finished orders {2}.	{1} hat die Aufträge {2} abgeschlossen.
+Your group finished order {1}.	Deine Gruppe hat Auftrag {1} abgeschlossen.
+Your group finished orders {1}.	Deine Gruppe hat die Aufträge {1} abgeschlossen.
+{1} finished order {2} while you were away.	{1} hat Auftrag {2} abgeschlossen, während du weg warst.
+{1} finished orders {2} while you were away.	{1} hat die Aufträge {2} abgeschlossen, während du weg warst.
+Your group finished order {1} while you were away.	Deine Gruppe hat Auftrag {1} abgeschlossen, während du weg warst.
+Your group finished orders {1} while you were away.	Deine Gruppe hat die Aufträge {1} abgeschlossen, während du weg warst.
+The group's story goes on from another point than yours: an earlier save was put back.	Die Geschichte der Gruppe geht von einer anderen Stelle weiter als deine: Ein früherer Spielstand wurde zurückgeholt.
+The group's story goes on from another point than yours: there, order {1} is finished.	Die Geschichte der Gruppe geht von einer anderen Stelle weiter als deine: Dort ist Auftrag {1} abgeschlossen.
+You have finished order {1}, and the group has not.	Du hast Auftrag {1} abgeschlossen, die Gruppe nicht.
+You have finished orders {1}, and the group has not.	Du hast die Aufträge {1} abgeschlossen, die Gruppe nicht.
+In the group's save that is still to do.	Im Spielstand der Gruppe ist das noch zu tun.
+You have played on since this was last compared, so you may have finished some of it yourself.	Du hast seit dem letzten Vergleich weitergespielt, vielleicht hast du einen Teil davon schon selbst abgeschlossen.
+You then go on from the save of {1}.	Du spielst dann vom Spielstand von {1} weiter.
+You then go on from the save of {1}: {2}.	Du spielst dann vom Spielstand von {1} weiter: {2}.
+Likes, porter grade and finished side orders are theirs from then on.	„Gefällt mir“, Botenrang und abgeschlossene Nebenaufträge sind von da an deren.
+Your own save ({1}) is kept.	Dein eigener Spielstand ({1}) bleibt erhalten.
+You can put it back: Playthroughs, Undo last host save.	Du kannst ihn zurückholen: Durchgänge, „Letzten Host-Spielstand rückgängig“.
+Catch up	Aufholen
+Not this time	Diesmal nicht
+Go along with the group	Mit der Gruppe weiterspielen
+Stay on my own save	Bei meinem Spielstand bleiben
+Getting the group's save	Spielstand der Gruppe wird geholt
+Taking the group's save: {#1} %	Spielstand der Gruppe wird geholt: {#1} %
+You go on from the save of {1}.	Du spielst vom Spielstand von {1} weiter.
+You go on from your own save.	Du spielst von deinem eigenen Spielstand weiter.
+The group's save was not taken: {1}	Der Spielstand der Gruppe wurde nicht übernommen: {1}
+another player	jemand anderem
+Your group can go on from your save.	Deine Gruppe kann von deinem Spielstand weiterspielen.
+Your group's story has split.	Die Geschichte deiner Gruppe hat sich geteilt.
+Whoever runs the server chooses which way it goes on.	Wem der Server gehört, der entscheidet, wie es weitergeht.
+The group goes on from another save now.	Die Gruppe spielt jetzt von einem anderen Spielstand weiter.
+You are asked at your next start.	Du wirst beim nächsten Start gefragt.
+You are asked at your next start whether you go on from there.	Beim nächsten Start wirst du gefragt, ob du von dort weiterspielst.
+You can go on from there at your next start.	Du kannst beim nächsten Start von dort weiterspielen.
+{1} is further on in the story.	{1} ist in der Geschichte weiter.
+Your group is further on in the story.	Deine Gruppe ist in der Geschichte weiter.
+Tell me when the group is further on	Sagen, wenn die Gruppe weiter ist
+Offer my story to the group	Meine Geschichte der Gruppe anbieten
+When others finished orders while you were away, the launcher asks at the start whether you go on from there.	Haben andere Aufträge abgeschlossen, während du weg warst, fragt der Launcher beim Start, ob du von dort weiterspielst.
+Your own save is kept and can be put back.	Dein eigener Spielstand bleibt erhalten und kann zurückgeholt werden.
+Needs a server that keeps the group's story save.	Braucht einen Server, der den Story-Spielstand der Gruppe aufbewahrt.
+You are never asked.	Du wirst nie gefragt.
+After an order you finished, your save goes to the group's server, so whoever was away can go on from it.	Nach einem Auftrag, den du abgeschlossen hast, geht dein Spielstand an den Server der Gruppe, damit alle, die nicht da waren, von ihm weiterspielen können.
+It holds your account number.	Er enthält deine Kontonummer.
+Your saves stay on this PC.	Deine Spielstände bleiben auf diesem PC.
+Off: your saves stay on this PC.	Aus: Deine Spielstände bleiben auf diesem PC.
+The others cannot catch up with what you finished alone.	Die anderen können nicht aufholen, was du allein abgeschlossen hast.
 Starting a shared story	Eine gemeinsame Story starten
 Which save a player starts this group's story from.	Von welchem Spielstand eine Person die Story dieser Gruppe startet.
 each player's own launcher setting	die eigene Launcher-Einstellung jeder Person

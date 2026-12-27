@@ -4921,6 +4921,57 @@ Only the host's story save is shared; a player who was away goes on from their o
 After a finished order the host's story save is kept here, so whoever was away can catch up. The server does not read it.	完成订单后，主机的剧情存档会保存在这里，让当时不在的人可以赶上。服务器不会读取它。
 After a finished order the story save of any marked member is kept here, so whoever was away can catch up. The server does not read it.	完成订单后，任何已标记成员的剧情存档会保存在这里，让当时不在的人可以赶上。服务器不会读取它。
 After a finished order any player's story save is kept here, so whoever was away can catch up. The server does not read it.	完成订单后，任何玩家的剧情存档会保存在这里，让当时不在的人可以赶上。服务器不会读取它。
+Your group is further on	你的组进度更靠前
+The group went on from another save	组从另一个存档继续了
+{1} finished order {2}.	{1}完成了订单{2}。
+{1} finished orders {2}.	{1}完成了订单{2}。
+Your group finished order {1}.	你的组完成了订单{1}。
+Your group finished orders {1}.	你的组完成了订单{1}。
+{1} finished order {2} while you were away.	你不在时，{1}完成了订单{2}。
+{1} finished orders {2} while you were away.	你不在时，{1}完成了订单{2}。
+Your group finished order {1} while you were away.	你不在时，你的组完成了订单{1}。
+Your group finished orders {1} while you were away.	你不在时，你的组完成了订单{1}。
+The group's story goes on from another point than yours: an earlier save was put back.	组的剧情从与你不同的地方继续：恢复了较早的存档。
+The group's story goes on from another point than yours: there, order {1} is finished.	组的剧情从与你不同的地方继续：那里已完成订单{1}。
+You have finished order {1}, and the group has not.	你已完成订单{1}，而组还没有。
+You have finished orders {1}, and the group has not.	你已完成订单{1}，而组还没有。
+In the group's save that is still to do.	在组的存档里，这还没有完成。
+You have played on since this was last compared, so you may have finished some of it yourself.	上次比较之后你又玩过，所以其中一些你可能已经自己完成了。
+You then go on from the save of {1}.	然后你从{1}的存档继续。
+You then go on from the save of {1}: {2}.	然后你从{1}的存档继续：{2}。
+Likes, porter grade and finished side orders are theirs from then on.	从那时起，点赞、派送员等级和已完成的支线订单都是对方的。
+Your own save ({1}) is kept.	你自己的存档（{1}）会保留。
+You can put it back: Playthroughs, Undo last host save.	你可以恢复它：游戏进度，“撤销上次主机存档”。
+Catch up	赶上进度
+Not this time	这次不用
+Go along with the group	跟组一起继续
+Stay on my own save	留在我自己的存档
+Getting the group's save	正在获取组的存档
+Taking the group's save: {#1} %	正在取得组的存档：{#1} %
+You go on from the save of {1}.	你从{1}的存档继续。
+You go on from your own save.	你从自己的存档继续。
+The group's save was not taken: {1}	没有采用组的存档：{1}
+another player	另一位玩家
+Your group can go on from your save.	你的组可以从你的存档继续。
+Your group's story has split.	你们组的剧情分成了两条。
+Whoever runs the server chooses which way it goes on.	由服务器的拥有者选择从哪条继续。
+The group goes on from another save now.	组现在从另一个存档继续。
+You are asked at your next start.	下次启动时会询问你。
+You are asked at your next start whether you go on from there.	下次启动时会问你是否从那里继续。
+You can go on from there at your next start.	下次启动时可以从那里继续。
+{1} is further on in the story.	{1}的剧情进度更靠前。
+Your group is further on in the story.	你的组剧情进度更靠前。
+Tell me when the group is further on	组的进度更靠前时告诉我
+Offer my story to the group	把我的剧情提供给组
+When others finished orders while you were away, the launcher asks at the start whether you go on from there.	如果你不在时别人完成了订单，启动器会在启动时问你是否从那里继续。
+Your own save is kept and can be put back.	你自己的存档会保留，可以恢复。
+Needs a server that keeps the group's story save.	需要保存组剧情存档的服务器。
+You are never asked.	不会询问你。
+After an order you finished, your save goes to the group's server, so whoever was away can go on from it.	你完成订单后，你的存档会发送到组的服务器，让当时不在的人可以从它继续。
+It holds your account number.	其中包含你的帐号编号。
+Your saves stay on this PC.	你的存档留在这台电脑上。
+Off: your saves stay on this PC.	关闭：你的存档留在这台电脑上。
+The others cannot catch up with what you finished alone.	别人无法赶上你独自完成的部分。
 Starting a shared story	开始共享剧情
 Which save a player starts this group's story from.	玩家从哪份存档开始这个组的剧情。
 each player's own launcher setting	各玩家自己的启动器设置

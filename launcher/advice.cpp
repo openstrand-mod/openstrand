@@ -52,14 +52,14 @@ Set apply(Style style,Set s) {
         c.cutsceneWatch="off";   // each at their own pace: a friend's cutscene moves nobody
         // company only: the features that were not on before the new ones stay off, loading too
         c.spectate=c.storyBosses=false;s.quickChat=false;
-        for(auto& e:extras()){const std::string k=e.key;if(veteran(k))continue;c.*e.field=k=="group_materials"||k=="group_signs"||k=="story_panel"||k=="status_screen"||k=="overlay"||k=="people_on_way"||k=="keep_own_look";}
+        for(auto& e:extras()){const std::string k=e.key;if(veteran(k)||launcherOnly(k))continue;c.*e.field=k=="group_materials"||k=="group_signs"||k=="story_panel"||k=="status_screen"||k=="overlay"||k=="people_on_way"||k=="keep_own_look";}
         return s;
     }
     // every new feature on, the shared catcher fights too; the in-development modes and the unfinished stay off (extras() has them off)
     c.storyEarly="ask";c.cutsceneSkip="majority";
     c.spectate=c.storyBosses=true;s.quickChat=true;
     for(auto& e:extras()){
-        if(veteran(e.key))continue;   // his own, whatever the style
+        if(veteran(e.key)||launcherOnly(e.key))continue;   // his own, whatever the style
 #ifndef MUTANT_ADVICE_UNFINISHED
         c.*e.field=e.on&&!unfinished(e.key);
 #else
@@ -129,6 +129,8 @@ const std::vector<Setting>& settings() {
             {"overlay","Drawing over the game","The title screen says what to do, matches have a scoreboard, and the Strandbox builds from the air. Turn it off if the picture flickers or the game stops at the start.","None of these are drawn; the game's own captions say the rest."},
             {"people_on_way","People on the way","On a server with people on its roads you meet porters and preppers, on paths that players walked. The way you go on foot becomes one too: its points are sent, without your name.","You meet none of them, and nothing of where you walk is sent."},
             {"keep_own_look","Keep my own look in the host's save","Your own glasses, cap, suit colour and worn hats are put back once the host's save has loaded, and a change at a locker is remembered.","The host's save brings the host's look."},
+            {"story_catch_up","Tell me when the group is further on","When others finished orders while you were away, the launcher asks at the start whether you go on from there. Your own save is kept and can be put back.","You are never asked. You go on from your own save."},
+            {"story_offer","Offer my story to the group","After an order you finished, your save goes to the group's server, so whoever was away can go on from it. It holds your account number.","Your saves stay on this PC. The others cannot catch up with what you finished alone."},
             {"skip_bt_camera","No camera swing at BTs","When BTs are near, the picture stays where you look. The scanner still points at them.","When BTs come near, the camera swings round to the scanner on your shoulder."},
             {"hide_tips","No tip cards","The big cards with tips on the right of the picture stay away, all but a few the game always shows. You find every tip in the cuff links.","Cards with tips come up on the right of the picture."},
             {"skip_results","Pages after a delivery go by themselves","The score, the likes and the grade run through without a key. You still get all of it.","You confirm the pages after each delivery."},
@@ -221,7 +223,7 @@ bool styleNamed(const std::string& name,Style& out) {
 }
 }
 bool shared(const std::string& key) {
-    for(auto own:{"quick_chat","spectate","gestures","group_roster","rider_pose","vehicle_push","story_dialogs","status_screen","overlay","people_on_way","keep_own_look","skip_bt_camera","hide_tips","skip_results","skip_loading_wait","skip_known_scenes","skip_all_scenes","few_cargo_labels","no_cargo_labels","my_character","show_characters","self_character","joiner_cargo"})if(key==own)return false;   // personal: never the host's style
+    for(auto own:{"quick_chat","spectate","gestures","group_roster","rider_pose","vehicle_push","story_dialogs","status_screen","overlay","people_on_way","keep_own_look","story_catch_up","story_offer","skip_bt_camera","hide_tips","skip_results","skip_loading_wait","skip_known_scenes","skip_all_scenes","few_cargo_labels","no_cargo_labels","my_character","show_characters","self_character","joiner_cargo"})if(key==own)return false;   // personal: never the host's style
     return setting(key)!=nullptr;
 }
 std::string rule(const Set& s) {

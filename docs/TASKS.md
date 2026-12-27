@@ -26,17 +26,20 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 128 | 0 | 0 | 0 | 0 | 128 |
+| [New — please test](#new--please-test) | 129 | 0 | 0 | 0 | 0 | 129 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 56 | 3 | 12 | 6 | 1 | 78 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 195 | 3 | 12 | 6 | 2 | 218 |
+| All | 196 | 3 | 12 | 6 | 2 | 219 |
 
 ## New — please test
 
 <a id="new-live-test"></a>
 ### Live tests wanted
 
+- **Catching up with the group: the server keeps the story save of whoever finished the most orders, and whoever was away is asked at the start (`story_catch_up`, `story_offer`; rule `group_story`)** (id `group-story-save`) (shared): In development; needs the game. [status](../STATUS.md#group-story-save)
+  - Task: One player leaves, the others finish an order, and the first is offered the group's save at the next start: as a guest and as the host. Then all finish the next order together.
+  - Test: Setup: a Friends server with a shared story and three players at the same order. Do: one closes the game; the other two finish the order and save; the first starts again and chooses **Catch up**; then all three finish the next order. Later: **Not this time**, and **Undo last host save**. Expect: the question names who finished which order; the first one's game stands after that order with their own look; their own save is in the history and comes back with Undo; with **Not this time** nothing changes and the question comes again.
 - **Story orders on screen: the order strip and the group panel, hold F4 (`story_panel`)** (id `story-panel`) (shared): Experimental; needs two PCs. [status](../STATUS.md#story-panel) · [record](VERIFICATION.md#the-group-story-display-story_panel)
   - Task: Check the strip and the panel at 1440p and with three players (two games at 1080p were checked: one row per element, hidden in cutscenes, loading and the pause menu; the hand-in card at the terminal).
   - Test: Setup: two players on one shared story order with the default settings (play style **Story with friends**), one holding a case. Do: look top-left under the order tracker; hold **F4**; open the pause menu while holding **F4**; start a cutscene. Expect: a strip of up to three lines saying who has which case and what the order waits for; the whole panel while **F4** is held, also over the pause menu, with your confirm button shown at the terminal options; nothing drawn in the cutscene.

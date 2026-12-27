@@ -40,7 +40,7 @@ const std::vector<Extra>& extras() {
         {"group_replays",&GroupChoices::groupReplays,false},
         {"group_signals",&GroupChoices::groupSignals,true},{"group_shout",&GroupChoices::groupShout,true},{"group_rescue",&GroupChoices::groupRescue,true},
         {"lost_cargo_notices",&GroupChoices::lostCargoNotices,true},{"group_materials",&GroupChoices::groupMaterials,true},{"group_signs",&GroupChoices::groupSigns,true},{"story_panel",&GroupChoices::storyPanel,true},
-        {"case_markers",&GroupChoices::caseMarkers,true},{"status_screen",&GroupChoices::statusScreen,true},{"overlay",&GroupChoices::overlay,true},{"keep_own_look",&GroupChoices::keepOwnLook,true},{"people_on_way",&GroupChoices::peopleOnWay,true},
+        {"case_markers",&GroupChoices::caseMarkers,true},{"status_screen",&GroupChoices::statusScreen,true},{"overlay",&GroupChoices::overlay,true},{"keep_own_look",&GroupChoices::keepOwnLook,true},{"story_catch_up",&GroupChoices::storyCatchUp,true},{"story_offer",&GroupChoices::storyOffer,true},{"people_on_way",&GroupChoices::peopleOnWay,true},
         {"skip_bt_camera",&GroupChoices::skipBtCamera,false},{"hide_tips",&GroupChoices::hideTips,false},{"skip_results",&GroupChoices::skipResults,false},{"skip_loading_wait",&GroupChoices::skipLoadingWait,false},{"skip_known_scenes",&GroupChoices::skipKnownScenes,false},{"skip_all_scenes",&GroupChoices::skipAllScenes,false},
         {"few_cargo_labels",&GroupChoices::fewCargoLabels,false},{"no_cargo_labels",&GroupChoices::noCargoLabels,false}};
     return v;
@@ -257,6 +257,7 @@ std::string ownLookConfig(const Session& s) {
 #endif
     return out;
 }
+bool launcherOnly(const std::string& key) {return key=="story_catch_up"||key=="story_offer";}
 bool veteran(const std::string& key) {return key=="skip_bt_camera"||key=="hide_tips"||key=="skip_results"||key=="skip_loading_wait"||key=="skip_known_scenes"||key=="skip_all_scenes"||key=="few_cargo_labels"||key=="no_cargo_labels";}
 mod::comfort::Settings comfortOf(const GroupChoices& c) {
     mod::comfort::Settings s;s.btCamera=c.skipBtCamera;s.tips=c.hideTips;s.results=c.skipResults;s.loadingWait=c.skipLoadingWait;
@@ -387,7 +388,7 @@ std::string groupChoicesConfig(const Session& s) {
         const bool handover=token&&others;                                        // group_handover, as groupFeaturesConfig writes it
         for(auto& e:extras()){
             std::string k=e.key;
-            if(k=="case_markers"||k=="status_screen"||k=="overlay"||k=="people_on_way"||k=="keep_own_look"||veteran(k))continue;   // written by the group config itself, true or false, with the case ledger
+            if(k=="case_markers"||k=="status_screen"||k=="overlay"||k=="people_on_way"||k=="keep_own_look"||launcherOnly(k)||veteran(k))continue;   // written by the group config itself, true or false, with the case ledger
             if(!(c.*e.field))continue;
             bool met=true;
             if(k=="group_markers"||k=="parked_vehicles"||k=="group_voidouts"||k=="group_footpaths"||k=="group_wear"||k=="group_board"||k=="group_replays"||k=="lost_cargo_notices"||k=="group_materials"||k=="group_signs")met=token;

@@ -42,11 +42,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 81 | 47 | 0 | 128 |
+| [New — please test](#new--please-test) | 0 | 81 | 48 | 0 | 129 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 38 | 29 | 17 | 84 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 127 | 76 | 17 | 263 |
+| All | 43 | 127 | 77 | 17 | 264 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -64,7 +64,8 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 
 | Feature | Part | Status | Verified live | Record |
 |---|---|---|---|---|
-| <a id="story-panel"></a>Story orders on screen: the order strip and the group panel, hold F4 (`story_panel`) | <a id="story-mode"></a><a id="story-together"></a>Story (shared) | Experimental | Partly, 2026-12-05 | [record](docs/VERIFICATION.md#the-group-story-display-story_panel) |
+| <a id="group-story-save"></a>Catching up with the group: the server keeps the story save of whoever finished the most orders, and whoever was away is asked at the start (`story_catch_up`, `story_offer`; rule `group_story`) | <a id="story-mode"></a><a id="story-story"></a>Story (shared) | In development | — | — |
+| <a id="story-panel"></a>Story orders on screen: the order strip and the group panel, hold F4 (`story_panel`) | <a id="story-together"></a>Story (shared) | Experimental | Partly, 2026-12-05 | [record](docs/VERIFICATION.md#the-group-story-display-story_panel) |
 | <a id="online-save"></a>Play online with a ready-made save where everything is unlocked, or with your own, and say what you came for (`play_as`) | <a id="post-story-mode"></a><a id="post-story-jobs"></a><a id="orders-races-and-jobs"></a>Post-story | Experimental | 2026-12-26 | [record](docs/VERIFICATION.md#online-save) |
 | <a id="world-events"></a>World events: at a time everybody knows a job begins for all who signed up, with more enemies and tougher bosses the more of you come (rules `job_events`, `open_play`) | Post-story | Experimental | 2026-12-26 | [record](docs/VERIFICATION.md#world-events) |
 | <a id="ready-world"></a>The world that is ready: nine quests, world events and a hub come with a server that has something to play for everyone (rules `ready_world`, `open_play`, `job_events`) | Post-story | Experimental | 2026-12-27 | [record](docs/VERIFICATION.md#the-world-that-is-ready) |
@@ -114,7 +115,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="group-handover"></a>Handing cargo to another player, H (`group_handover`; rule `cargo`) | Both | Experimental | 2026-11-21 | [record](docs/VERIFICATION.md#cargo-handed-to-another-player) |
 | <a id="group-handover-prompt"></a>The next H hand-over action in the game's HUD (`handover_prompt`; rule `cargo`) | Both | In development | — | [record](docs/VERIFICATION.md#hand-over-action-hud) |
 | <a id="porter-profiles"></a>Porter profiles: the game's own page about another porter is filled for the players of your server | Both | In development | — | [reference](docs/reference/server-api.md#porter-profiles) |
-| <a id="shared-story-saves"></a>Shared story: a joining player starts from the host's save, in a playthrough of their own for that server (rules `story_save`, `story_start`) | <a id="story-story"></a>Story (shared) | Experimental | 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
+| <a id="shared-story-saves"></a>Shared story: a joining player starts from the host's save, in a playthrough of their own for that server (rules `story_save`, `story_start`) | Story (shared) | Experimental | 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
 | <a id="cutscenes-together"></a>Cutscenes together, with a vote to skip (`cutscene_skip`, `cutscene_vote_seconds`, `cutscene_together`; rule `cutscene_skip`) | Story (shared, side-by-side) | Experimental | 2026-12-01 | [record](docs/VERIFICATION.md#cutscenes-together) |
 | <a id="group-orders"></a>Orders taken together (`group_orders`) | <a id="both-orders"></a>Both | In development | — | [record](docs/VERIFICATION.md#orders-taken-together-in-group-play) |
 | <a id="group-together"></a>Deliveries made together (`group_together`) | Both | In development | — | [record](docs/VERIFICATION.md#deliveries-made-together-in-group-play) |

@@ -320,7 +320,7 @@ Joined enactJoin(pt::Store& store,const Plan& plan,Answer answer,const JoinTarge
             return out;
         }
         std::string bytes,why;
-        if(!fetch||!fetch(bytes,why)){out.status="The host's save was not taken: "+(why.empty()?std::string("it could not be downloaded."):why)+" Nothing was changed.";return out;}
+        if(!fetch||!fetch(bytes,why)){out.status=(target.from.empty()?"The host's save was not taken: ":"The group's save was not taken: ")+(why.empty()?std::string("it could not be downloaded."):why)+" Nothing was changed.";return out;}
         const std::string before=store.active();bool made=false;std::string id;
         try {
             if(mine)id=mine->id;
@@ -332,7 +332,8 @@ Joined enactJoin(pt::Store& store,const Plan& plan,Answer answer,const JoinTarge
             if(store.active()!=id)store.activate(id);
             auto r=store.takeHostSave(id,account,bytes);
             store.refresh(id);
-            out.status=r.outcome==pt::TakeResult::Unchanged?"You already have the host's save in "+nameOf(id)+".":
+            if(!target.from.empty())out.status="You go on from the save of "+target.from+"."+(r.moved?" Your earlier save is kept in its history.":"");
+            else out.status=r.outcome==pt::TakeResult::Unchanged?"You already have the host's save in "+nameOf(id)+".":
                 "You start from the host's save in "+nameOf(id)+"."+(r.moved?" Your earlier save is kept in its history.":"");
             out.start=true;out.playthrough=id;
         } catch(...) {

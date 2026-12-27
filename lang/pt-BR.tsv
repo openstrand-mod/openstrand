@@ -4918,6 +4918,57 @@ Only the host's story save is shared; a player who was away goes on from their o
 After a finished order the host's story save is kept here, so whoever was away can catch up. The server does not read it.	Depois de um pedido concluído, o save da história do anfitrião fica aqui, para que quem estava fora possa alcançar o grupo. O servidor não o lê.
 After a finished order the story save of any marked member is kept here, so whoever was away can catch up. The server does not read it.	Depois de um pedido concluído, o save da história de qualquer membro marcado fica aqui, para que quem estava fora possa alcançar o grupo. O servidor não o lê.
 After a finished order any player's story save is kept here, so whoever was away can catch up. The server does not read it.	Depois de um pedido concluído, o save da história de qualquer jogador fica aqui, para que quem estava fora possa alcançar o grupo. O servidor não o lê.
+Your group is further on	Seu grupo está mais adiantado
+The group went on from another save	O grupo continuou de outro save
+{1} finished order {2}.	{1} concluiu o pedido {2}.
+{1} finished orders {2}.	{1} concluiu os pedidos {2}.
+Your group finished order {1}.	Seu grupo concluiu o pedido {1}.
+Your group finished orders {1}.	Seu grupo concluiu os pedidos {1}.
+{1} finished order {2} while you were away.	{1} concluiu o pedido {2} enquanto você estava fora.
+{1} finished orders {2} while you were away.	{1} concluiu os pedidos {2} enquanto você estava fora.
+Your group finished order {1} while you were away.	Seu grupo concluiu o pedido {1} enquanto você estava fora.
+Your group finished orders {1} while you were away.	Seu grupo concluiu os pedidos {1} enquanto você estava fora.
+The group's story goes on from another point than yours: an earlier save was put back.	A história do grupo continua de outro ponto que a sua: um save anterior foi restaurado.
+The group's story goes on from another point than yours: there, order {1} is finished.	A história do grupo continua de outro ponto que a sua: lá, o pedido {1} está concluído.
+You have finished order {1}, and the group has not.	Você concluiu o pedido {1}, e o grupo não.
+You have finished orders {1}, and the group has not.	Você concluiu os pedidos {1}, e o grupo não.
+In the group's save that is still to do.	No save do grupo, isso ainda está por fazer.
+You have played on since this was last compared, so you may have finished some of it yourself.	Você continuou jogando desde a última comparação, então talvez já tenha concluído parte disso.
+You then go on from the save of {1}.	Você então continua do save de {1}.
+You then go on from the save of {1}: {2}.	Você então continua do save de {1}: {2}.
+Likes, porter grade and finished side orders are theirs from then on.	A partir daí, as curtidas, o grau de portador e os pedidos secundários concluídos são os dele.
+Your own save ({1}) is kept.	Seu próprio save ({1}) é mantido.
+You can put it back: Playthroughs, Undo last host save.	Você pode restaurá-lo: Campanhas, “Desfazer último save do anfitrião”.
+Catch up	Alcançar
+Not this time	Desta vez não
+Go along with the group	Seguir com o grupo
+Stay on my own save	Ficar no meu save
+Getting the group's save	Obtendo o save do grupo
+Taking the group's save: {#1} %	Pegando o save do grupo: {#1} %
+You go on from the save of {1}.	Você continua do save de {1}.
+You go on from your own save.	Você continua do seu próprio save.
+The group's save was not taken: {1}	O save do grupo não foi usado: {1}
+another player	outro jogador
+Your group can go on from your save.	Seu grupo pode continuar do seu save.
+Your group's story has split.	A história do seu grupo se dividiu.
+Whoever runs the server chooses which way it goes on.	Quem cuida do servidor escolhe por onde ela segue.
+The group goes on from another save now.	O grupo agora continua de outro save.
+You are asked at your next start.	Você será perguntado no próximo início.
+You are asked at your next start whether you go on from there.	No próximo início, você será perguntado se continua dali.
+You can go on from there at your next start.	Você pode continuar dali no próximo início.
+{1} is further on in the story.	{1} está mais adiante na história.
+Your group is further on in the story.	Seu grupo está mais adiante na história.
+Tell me when the group is further on	Avisar quando o grupo estiver mais adiantado
+Offer my story to the group	Oferecer minha história ao grupo
+When others finished orders while you were away, the launcher asks at the start whether you go on from there.	Se outros concluíram pedidos enquanto você estava fora, o launcher pergunta no início se você continua dali.
+Your own save is kept and can be put back.	Seu próprio save é mantido e pode ser restaurado.
+Needs a server that keeps the group's story save.	Precisa de um servidor que guarde o save da história do grupo.
+You are never asked.	Você nunca é perguntado.
+After an order you finished, your save goes to the group's server, so whoever was away can go on from it.	Depois de um pedido que você concluiu, seu save vai para o servidor do grupo, para que quem estava fora continue dele.
+It holds your account number.	Ele contém o número da sua conta.
+Your saves stay on this PC.	Seus saves ficam neste PC.
+Off: your saves stay on this PC.	Desligado: seus saves ficam neste PC.
+The others cannot catch up with what you finished alone.	Os outros não conseguem alcançar o que você concluiu sozinho.
 Starting a shared story	Início de uma história compartilhada
 Which save a player starts this group's story from.	De qual save um jogador inicia a história deste grupo.
 each player's own launcher setting	a configuração do launcher de cada jogador

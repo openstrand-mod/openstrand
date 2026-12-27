@@ -108,7 +108,7 @@ struct Joined {
 // A playthrough made for a New Game together has the extra field new_together (no host save was taken): later joins treat it as one that
 // took the host's save, so it continues from the player's own save and the host's first upload never replaces it. `lastTaken` for planJoin.
 std::string lastTakenOf(const playthroughs::Store&,const playthroughs::Playthrough&);
-struct JoinTarget {std::string serverId,serverName,hash;saves::Account account;};
+struct JoinTarget {std::string serverId,serverName,hash;saves::Account account;std::string from;};   // from: who brought the group's save that is taken instead of the host's ("" the host's)
 Joined enactJoin(playthroughs::Store&,const Plan&,Answer,const JoinTarget&,Spoof,
                  const std::function<bool(std::string& bytes,std::string& why)>& fetch);
 

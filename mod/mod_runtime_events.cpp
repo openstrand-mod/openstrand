@@ -924,8 +924,47 @@ namespace mod_runtime {
                 storyLines.emplace_back(u"Your group can continue from your save.");finishAwait.reset();}
         }catch(const std::exception&){}
     }
+    void Runtime::tickGroupBook(uint64_t now){
+        if(!sampler||now<bookAt+500)return;
+        bookAt=now;
+        auto once=[&](const std::string& key,const std::string& text){if(bookLogged.insert(key).second)note(("GROUPSTORY "+text+"\n").c_str());};
+        auto slurp=[&](const char* name){std::ifstream f(storyFolder/name,std::ios::binary);return std::string((std::istreambuf_iterator<char>(f)),{});};
+        if(!finishAccount)try{finishAccount=mod::story::account(storyFolder,mod::story::storeOf(sampler->base));}
+            catch(const std::exception& e){once(std::string("account:")+e.what(),std::string("cannot find the save folder, so this story is not compared with the group's: ")+e.what());return;}
+        if(!finishAccount)return;
+        // The launcher says whether this player's story is offered to the group; it may change its mind while the game runs.
+        if(!bookSessionAt||now>=bookSessionAt+5000){
+            bookSessionAt=now;
+            try{auto s=json::parseFile(slurp("story-group-session.json"),4096);bookOffer=s.get("format").integer()==1&&s.get("offer").boolean();}catch(const std::exception&){bookOffer=false;}
+            // Somebody finished orders elsewhere, or this player's own save arrived: said once for each piece of news, when the picture is the world's.
+            if(cache.available&&!inEvent)if(const auto text=slurp("story-group-news.json");!text.empty()&&text!=bookNews){bookNews=text;
+                try{const auto said=mod::groupbook::newsLine(json::parseFile(text,4096));if(!said.empty())storyLines.emplace_back(mod::debugmenu::wide(said));}catch(const std::exception&){}}}
+        mod::groupbook::View v;v.now=now;auto going=worldGoing();auto anchor=anchorNow();
+        v.loaded=cache.available&&anchor.entity&&!going.second;
+        const auto state=mod::story::readSaveState(*sampler,sampler->base);
+        v.saveBusy=!state.readable||state.requests||state.pending;
+        if(!state.readable)once("state","the game's save state cannot be read, so no save is compared with the group's");
+        const auto u=mod::ui::read(*sampler,sampler->base,v.loaded);
+        v.quiet=mod::storyfinish::quiet(state.inGame,cache.gated,inEvent,going.first||going.second,anchor.entity,u);
+        v.capture=bookOffer;
+        if(v.loaded)v.orders=orderSnap.orders(*sampler,sampler->base,now);
+        v.newest=mod::story::newest(finishAccount->folder);
+        const auto step=bookRecorder.tick(v);
+        if(step.save)try{if(!finishSave)finishSave=mod::story::nativeSave(*sampler);finishSave();note("GROUPSTORY an order is finished: asked the game for a save\n");}
+            catch(const std::exception& e){once(std::string("save:")+e.what(),std::string("no save could be asked for: ")+e.what());}
+        if(step.noted)try{
+            auto c=launcher::saves::named(finishAccount->folder,step.noted->file.folder);auto after=mod::story::newest(finishAccount->folder);
+            if(!c||!after||!(*after==step.noted->file)||c->bytes.size()!=step.noted->file.size)return;   // written again meanwhile: the next look sees that one
+            if(!book){book.emplace();const auto text=slurp("story-group-saves.json");
+                if(!text.empty())try{*book=world::groupstory::book(json::parseFile(text,world::groupstory::BookBytes));}catch(const std::exception& e){book->clear();once("book",std::string("the list of the saves' orders was damaged and starts again: ")+e.what());}}
+            world::groupstory::note(*book,world::storysave::hash(c->bytes),step.noted->done);std::string why;
+            if(common::replaceFile(storyFolder/"story-group-saves.json",world::groupstory::document(*book).dump(),why))note(("GROUPSTORY noted "+step.noted->file.folder+": "+std::to_string(step.noted->done.size())+" main orders finished\n").c_str());
+            else once("write","the list of the saves' orders could not be written: "+why);
+        }catch(const std::exception& e){once(std::string("note:")+e.what(),std::string("a save could not be noted: ")+e.what());}
+    }
     void Runtime::tickStory(uint64_t now) {
         tickHostFinish(now);
+        tickGroupBook(now);
         if(!sampler)return;
         // The lab commands below run while puppet_probe is on, as the other puppet command files do: only while a command
         // waits or a watch runs.

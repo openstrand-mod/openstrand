@@ -4918,6 +4918,57 @@ Only the host's story save is shared; a player who was away goes on from their o
 After a finished order the host's story save is kept here, so whoever was away can catch up. The server does not read it.	Après une commande terminée, la sauvegarde d’histoire de l’hôte est gardée ici pour que les absents puissent rattraper le groupe. Le serveur ne la lit pas.
 After a finished order the story save of any marked member is kept here, so whoever was away can catch up. The server does not read it.	Après une commande terminée, la sauvegarde d’histoire d’un membre marqué est gardée ici pour que les absents puissent rattraper le groupe. Le serveur ne la lit pas.
 After a finished order any player's story save is kept here, so whoever was away can catch up. The server does not read it.	Après une commande terminée, la sauvegarde d’histoire de n’importe quel joueur est gardée ici pour que les absents puissent rattraper le groupe. Le serveur ne la lit pas.
+Your group is further on	Votre groupe est plus avancé
+The group went on from another save	Le groupe a continué à partir d’une autre sauvegarde
+{1} finished order {2}.	{1} a terminé la commande {2}.
+{1} finished orders {2}.	{1} a terminé les commandes {2}.
+Your group finished order {1}.	Votre groupe a terminé la commande {1}.
+Your group finished orders {1}.	Votre groupe a terminé les commandes {1}.
+{1} finished order {2} while you were away.	{1} a terminé la commande {2} pendant votre absence.
+{1} finished orders {2} while you were away.	{1} a terminé les commandes {2} pendant votre absence.
+Your group finished order {1} while you were away.	Votre groupe a terminé la commande {1} pendant votre absence.
+Your group finished orders {1} while you were away.	Votre groupe a terminé les commandes {1} pendant votre absence.
+The group's story goes on from another point than yours: an earlier save was put back.	L’histoire du groupe continue à partir d’un autre point que la vôtre : une sauvegarde antérieure a été remise.
+The group's story goes on from another point than yours: there, order {1} is finished.	L’histoire du groupe continue à partir d’un autre point que la vôtre : la commande {1} y est terminée.
+You have finished order {1}, and the group has not.	Vous avez terminé la commande {1}, le groupe non.
+You have finished orders {1}, and the group has not.	Vous avez terminé les commandes {1}, le groupe non.
+In the group's save that is still to do.	Dans la sauvegarde du groupe, cela reste à faire.
+You have played on since this was last compared, so you may have finished some of it yourself.	Vous avez continué à jouer depuis la dernière comparaison ; vous en avez peut-être déjà terminé une partie.
+You then go on from the save of {1}.	Vous continuez alors à partir de la sauvegarde de {1}.
+You then go on from the save of {1}: {2}.	Vous continuez alors à partir de la sauvegarde de {1} : {2}.
+Likes, porter grade and finished side orders are theirs from then on.	Les « J’aime », le grade de porteur et les commandes secondaires terminées sont dès lors les siens.
+Your own save ({1}) is kept.	Votre propre sauvegarde ({1}) est conservée.
+You can put it back: Playthroughs, Undo last host save.	Vous pouvez la remettre : Parcours, « Annuler la dernière sauvegarde de l’hôte ».
+Catch up	Rattraper
+Not this time	Pas cette fois
+Go along with the group	Continuer avec le groupe
+Stay on my own save	Rester sur ma sauvegarde
+Getting the group's save	Téléchargement de la sauvegarde du groupe
+Taking the group's save: {#1} %	Récupération de la sauvegarde du groupe : {#1} %
+You go on from the save of {1}.	Vous continuez à partir de la sauvegarde de {1}.
+You go on from your own save.	Vous continuez à partir de votre propre sauvegarde.
+The group's save was not taken: {1}	La sauvegarde du groupe n’a pas été prise : {1}
+another player	un autre joueur
+Your group can go on from your save.	Votre groupe peut continuer à partir de votre sauvegarde.
+Your group's story has split.	L’histoire de votre groupe s’est divisée.
+Whoever runs the server chooses which way it goes on.	La personne qui gère le serveur choisit la suite.
+The group goes on from another save now.	Le groupe continue maintenant à partir d’une autre sauvegarde.
+You are asked at your next start.	On vous demandera au prochain démarrage.
+You are asked at your next start whether you go on from there.	Au prochain démarrage, on vous demandera si vous continuez à partir de là.
+You can go on from there at your next start.	Vous pourrez continuer à partir de là au prochain démarrage.
+{1} is further on in the story.	{1} est plus loin dans l’histoire.
+Your group is further on in the story.	Votre groupe est plus loin dans l’histoire.
+Tell me when the group is further on	Me prévenir quand le groupe est plus avancé
+Offer my story to the group	Proposer mon histoire au groupe
+When others finished orders while you were away, the launcher asks at the start whether you go on from there.	Si d’autres ont terminé des commandes pendant votre absence, le lanceur demande au démarrage si vous continuez à partir de là.
+Your own save is kept and can be put back.	Votre propre sauvegarde est conservée et peut être remise.
+Needs a server that keeps the group's story save.	Nécessite un serveur qui garde la sauvegarde d’histoire du groupe.
+You are never asked.	On ne vous demande jamais.
+After an order you finished, your save goes to the group's server, so whoever was away can go on from it.	Après une commande que vous avez terminée, votre sauvegarde va sur le serveur du groupe, pour que les absents puissent continuer à partir d’elle.
+It holds your account number.	Elle contient votre numéro de compte.
+Your saves stay on this PC.	Vos sauvegardes restent sur ce PC.
+Off: your saves stay on this PC.	Désactivé : vos sauvegardes restent sur ce PC.
+The others cannot catch up with what you finished alone.	Les autres ne peuvent pas rattraper ce que vous avez terminé seul.
 Starting a shared story	Démarrer une histoire partagée
 Which save a player starts this group's story from.	De quelle sauvegarde un joueur démarre l’histoire de ce groupe.
 each player's own launcher setting	le paramètre du lanceur de chaque joueur

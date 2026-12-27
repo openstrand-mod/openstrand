@@ -291,6 +291,21 @@ test = "Setup: a test copy with `auto_load` set to `0 0` and `skip_logos` on. Do
 needs = "game"
 
 [[feature]]
+id = "group-story-save"
+name = "Catching up with the group: the server keeps the story save of whoever finished the most orders, and whoever was away is asked at the start"
+pillar = "story"
+variant = ["shared"]
+area = "story"
+priority = 1
+keys = ["story_catch_up", "story_offer"]
+rules = ["group_story"]
+status = "In development"
+next = "live-test"
+task = "One player leaves, the others finish an order, and the first is offered the group's save at the next start: as a guest and as the host. Then all finish the next order together."
+test = "Setup: a Friends server with a shared story and three players at the same order. Do: one closes the game; the other two finish the order and save; the first starts again and chooses **Catch up**; then all three finish the next order. Later: **Not this time**, and **Undo last host save**. Expect: the question names who finished which order; the first one's game stands after that order with their own look; their own save is in the history and comes back with Undo; with **Not this time** nothing changes and the question comes again."
+needs = "game"
+
+[[feature]]
 id = "shared-story-saves"
 name = "Shared story: a joining player starts from the host's save, in a playthrough of their own for that server"
 pillar = "story"

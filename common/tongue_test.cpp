@@ -37,5 +37,9 @@ int main(){
     CHECK(!foreign()&&say("Play")=="Play"&&!use("xx")&&use("xx","Play\tJouer\n")&&foreign()&&say("Play")=="Jouer"&&say("Stop it")=="Stop it"&&code()=="xx"&&use("en")&&!foreign()&&say("Play")=="Play");
     CHECK(languages().front().code=="en"&&closest("en-AU")=="en"&&ofGame(0).empty()&&ofGame(1)=="en"&&ofGame(22)=="en"&&ofGame(21)=="en"&&ofGame(99).empty()&&closest("tlh")=="en");
     CHECK(scripts("\xe4\xbd\xa0")==Han&&scripts("a \xed\x95\x9c")==Hangul&&scripts("\xe3\x81\x82\xe4\xbd\xa0")==(Kana|Han)&&!scripts("caf\xc3\xa9 \xd0\x96 \xe2\x86\x92")&&!scripts("abc")&&scriptsOf("zh-Hans")==Han&&!scriptsOf("de"));
+    // "No. 25" is no end of a sentence; "No. Then ..." is one.
+    {Table t("From {1}: {2}.\tVon {1}: {2}.\nMine ({1}) is kept.\tMeiner ({1}) bleibt.\nIt rains.\tEs regnet.\nNo\tNein\n");
+     CHECK(t.say("From Bea: No. 25 \"Drop\" - 3:20. It rains.")=="Von Bea: No. 25 \"Drop\" - 3:20. Es regnet.");
+     CHECK(t.say("Mine (No. 23 \"Drop\" - 1:02) is kept. It rains.")=="Meiner (No. 23 \"Drop\" - 1:02) bleibt. Es regnet."&&t.say("No. It rains.")=="Nein. Es regnet.");}
     if(failures)return 1;
     std::puts("tongue: ok");return 0;}

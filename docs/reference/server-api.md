@@ -1129,7 +1129,7 @@ in `<world-file>.group-story`, apart from the host's story save. Each is describ
 
 | Call | Who | Answer |
 |---|---|---|
-| `GET /coop/group-story?player=ACCOUNT` | As `story-save` | `epoch`, `rule`, `may_publish`, `save` (left out while there is none), `older`, `split` when open |
+| `GET /coop/group-story?player=ACCOUNT` | As `story-save` | `epoch`, `rule`, `may_publish`, `save` (left out while there is none), `from_owner` (the server's owner brought it), `older`, `split` when open |
 | `GET /coop/group-story-range?player=ACCOUNT&generation=G&offset=N&size=S` | As above | Bytes of the group's save; another generation is `409` |
 | `POST /coop/group-story` | A signed player the rule `group_story` allows | The same state with `offset` and `verdict` |
 | `POST /coop/owner/group-story` | The owner's key | The same state |

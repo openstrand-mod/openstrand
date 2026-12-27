@@ -4921,6 +4921,57 @@ Only the host's story save is shared; a player who was away goes on from their o
 After a finished order the host's story save is kept here, so whoever was away can catch up. The server does not read it.	依頼の完了後、ホストのストーリーセーブがここに保管され、不在だった人が追いつけます。サーバーはその中身を読みません。
 After a finished order the story save of any marked member is kept here, so whoever was away can catch up. The server does not read it.	依頼の完了後、マークされたメンバーのストーリーセーブがここに保管され、不在だった人が追いつけます。サーバーはその中身を読みません。
 After a finished order any player's story save is kept here, so whoever was away can catch up. The server does not read it.	依頼の完了後、いずれかのプレイヤーのストーリーセーブがここに保管され、不在だった人が追いつけます。サーバーはその中身を読みません。
+Your group is further on	グループが先に進んでいます
+The group went on from another save	グループは別のセーブから続けています
+{1} finished order {2}.	{1}が依頼{2}を完了しました。
+{1} finished orders {2}.	{1}が依頼{2}を完了しました。
+Your group finished order {1}.	グループが依頼{1}を完了しました。
+Your group finished orders {1}.	グループが依頼{1}を完了しました。
+{1} finished order {2} while you were away.	あなたの不在中に{1}が依頼{2}を完了しました。
+{1} finished orders {2} while you were away.	あなたの不在中に{1}が依頼{2}を完了しました。
+Your group finished order {1} while you were away.	あなたの不在中にグループが依頼{1}を完了しました。
+Your group finished orders {1} while you were away.	あなたの不在中にグループが依頼{1}を完了しました。
+The group's story goes on from another point than yours: an earlier save was put back.	グループの物語はあなたとは別の地点から続いています。以前のセーブに戻されました。
+The group's story goes on from another point than yours: there, order {1} is finished.	グループの物語はあなたとは別の地点から続いています。そこでは依頼{1}が完了しています。
+You have finished order {1}, and the group has not.	あなたは依頼{1}を完了していますが、グループはまだです。
+You have finished orders {1}, and the group has not.	あなたは依頼{1}を完了していますが、グループはまだです。
+In the group's save that is still to do.	グループのセーブではこれからです。
+You have played on since this was last compared, so you may have finished some of it yourself.	最後に比べたあとも遊んでいるので、一部はもう自分で完了しているかもしれません。
+You then go on from the save of {1}.	そのあとは{1}のセーブから続けます。
+You then go on from the save of {1}: {2}.	そのあとは{1}のセーブから続けます：{2}。
+Likes, porter grade and finished side orders are theirs from then on.	それ以降の「いいね」、ポーターグレード、完了したサブ依頼は相手のものになります。
+Your own save ({1}) is kept.	自分のセーブ（{1}）は残ります。
+You can put it back: Playthroughs, Undo last host save.	元に戻せます：プレイスルーの「ホストのセーブを元に戻す」。
+Catch up	追いつく
+Not this time	今回はしない
+Go along with the group	グループに合わせる
+Stay on my own save	自分のセーブのまま続ける
+Getting the group's save	グループのセーブを取得中
+Taking the group's save: {#1} %	グループのセーブを取得中：{#1}%
+You go on from the save of {1}.	{1}のセーブから続けます。
+You go on from your own save.	自分のセーブから続けます。
+The group's save was not taken: {1}	グループのセーブは使われませんでした：{1}
+another player	ほかのプレイヤー
+Your group can go on from your save.	グループはあなたのセーブから続けられます。
+Your group's story has split.	グループの物語が二つに分かれました。
+Whoever runs the server chooses which way it goes on.	どちらで続けるかはサーバーの持ち主が選びます。
+The group goes on from another save now.	グループは今、別のセーブから続けています。
+You are asked at your next start.	次に始めるときに確認します。
+You are asked at your next start whether you go on from there.	次に始めるとき、そこから続けるか確認します。
+You can go on from there at your next start.	次に始めるとき、そこから続けられます。
+{1} is further on in the story.	{1}の物語が先に進んでいます。
+Your group is further on in the story.	グループの物語が先に進んでいます。
+Tell me when the group is further on	グループが先に進んだら知らせる
+Offer my story to the group	自分の物語をグループに提供する
+When others finished orders while you were away, the launcher asks at the start whether you go on from there.	不在中にほかの人が依頼を完了していたら、開始時にそこから続けるかランチャーが確認します。
+Your own save is kept and can be put back.	自分のセーブは残り、元に戻せます。
+Needs a server that keeps the group's story save.	グループのストーリーセーブを保管するサーバーが必要です。
+You are never asked.	確認されることはありません。
+After an order you finished, your save goes to the group's server, so whoever was away can go on from it.	依頼を完了すると、あなたのセーブがグループのサーバーに送られ、不在だった人がそこから続けられます。
+It holds your account number.	セーブにはあなたのアカウント番号が含まれます。
+Your saves stay on this PC.	セーブはこのPCに残ります。
+Off: your saves stay on this PC.	オフ：セーブはこのPCに残ります。
+The others cannot catch up with what you finished alone.	ひとりで完了した分に、ほかの人は追いつけません。
 Starting a shared story	共有ストーリーの始め方
 Which save a player starts this group's story from.	プレイヤーが、このグループのストーリーをどのセーブから始めるかです。
 each player's own launcher setting	各プレイヤー自身のランチャー設定

@@ -211,6 +211,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "pad.h"
 #include "ui.h"
 #include "storyfinish.h"
+#include "groupbook.h"
 #include "cargo.h"
 #include "mulecargo.h"
 #include "modstatus.h"

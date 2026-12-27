@@ -68,6 +68,11 @@ std::string raised(std::string s){
     else if(a==0xd0&&b>=0xb0&&b<=0xbf)s[1]=char(b-32);
     else if(a==0xd1&&b>=0x80&&b<=0x8f){s[0]=char(0xd0);s[1]=char(b+32);}
     return s;}
+// Where a sentence ends: at ". ", but not inside "No. 25", which the game's saves are named with.
+size_t sentenceEnd(const std::string& s,size_t from){
+    for(size_t i=s.find(". ",from);i!=std::string::npos;i=s.find(". ",i+2))
+        if(!(i>=2&&s.compare(i-2,2,"No")==0&&i+2<s.size()&&s[i+2]>='0'&&s[i+2]<='9'))return i;
+    return std::string::npos;}
 }
 bool Table::find(const std::string& s,std::string& out,int depth,Said as,bool whole) const {
     if(auto i=h_->exact.find(s);i!=h_->exact.end()){out=i->second;return true;}
@@ -91,7 +96,7 @@ bool Table::find(const std::string& s,std::string& out,int depth,Said as,bool wh
             if(end==std::string::npos||end<=at){fits=false;break;}
             held[x.hole]=s.substr(at,end-at);at=end;
             // A place holds no end of a sentence and the beginning of the next, but for "What it is: all the rest" and "[New] all the rest".
-            if(held[x.hole].find(". ")!=std::string::npos&&!(i+1==p.from.size()&&x.text.size()>1&&(x.text.compare(x.text.size()-2,2,": ")==0||x.text.compare(x.text.size()-2,2,"] ")==0)))fits=false;
+            if(sentenceEnd(held[x.hole],0)!=std::string::npos&&!(i+1==p.from.size()&&x.text.size()>1&&(x.text.compare(x.text.size()-2,2,": ")==0||x.text.compare(x.text.size()-2,2,"] ")==0)))fits=false;
             if(x.number&&!numberLike(held[x.hole]))fits=false;
             if(i+1==p.from.size()&&at!=s.size())fits=false;}
         // One word and then a whole sentence is not that word's line ("Place one thing, hold Ctrl and click where ...").
@@ -112,7 +117,7 @@ bool Table::find(const std::string& s,std::string& out,int depth,Said as,bool wh
 // "Two sentences. Or parts, with commas": each on its own, when all of them are known.
 bool Table::split(const std::string& s,std::string& out,int depth,Said as,bool sentences) const {
     if(depth>=Deepest)return false;
-    std::vector<std::string> v;size_t at=0;for(size_t i;(i=s.find(sentences?". ":", ",at))!=std::string::npos;at=i+2)v.push_back(s.substr(at,i-at));
+    std::vector<std::string> v;size_t at=0;for(size_t i;(i=sentences?sentenceEnd(s,at):s.find(", ",at))!=std::string::npos;at=i+2)v.push_back(s.substr(at,i-at));
     if(v.empty())return false;
     v.push_back(s.substr(at));std::string all;
     if(!sentences){

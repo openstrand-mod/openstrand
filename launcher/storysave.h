@@ -19,6 +19,12 @@ struct Download { bool ok=false;std::string bytes,message; };
 // message "Cancelled." and keeps the temporary file, so the next call resumes.
 Download download(const strand::Target&,const Fetch&,const Meta&,const std::filesystem::path& temp,int64_t minimumGeneration=0,
                   const std::function<bool(int64_t,int64_t)>& progress={});
+// The same transfer for any save a server hands out in ranges (the group's save, groupflow.h). `call` is asked with player, generation, offset
+// and size; `present` looks again whether the server still has exactly this one.
+struct Ranged { std::string call;int64_t generation=0,size=0;std::string hash;std::function<bool()> present; };
+Download ranged(const strand::Target&,const Fetch&,const Ranged&,const std::filesystem::path& temp,const std::function<bool(int64_t,int64_t)>& progress={});
+// One call under /coop/, tried again when the connection or the server falters. False: `h` holds the server's refusal, if there was one.
+bool exchange(const strand::Target&,const Fetch&,const std::string& method,const std::string& call,const std::string& body,strand::Http& h,std::string& why);
 // Connects through owner::connect and signs every chunk with the owner key, even under identity none. Resending the
 // same fingerprint is a no-op. Generation comes from describe/put's next_generation (not a wall clock).
 bool put(strand::Target,const Fetch&,const saves::Checkpoint&,int64_t generation,Meta&,std::string& why,const json::Value& coverage={});

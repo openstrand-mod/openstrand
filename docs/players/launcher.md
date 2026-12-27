@@ -104,6 +104,19 @@ When the host's save and yours cannot simply be told apart, or yours is further 
 both saves (place, play time, date). **Use my own save** is always there, and **Cancel** does not start the game. A save
 the host's replaces is kept in that playthrough's history: **Change...**, **Undo last host save** puts it back.
 
+### Catching up with the group
+
+In development. One of you is away and the others finish orders: the server keeps the story save of whoever finished them, and at your next start
+the launcher asks whether you go on from there. It names who finished which orders. This works for the host too.
+
+- **Catch up** takes that save. Likes, porter grade and finished side orders are then those of the player it came from.
+- **Not this time** starts your own save. You are asked again next time.
+- Your own save goes to the playthrough's history first: **Change...**, **Undo last host save** puts it back.
+- When two of you finished different orders apart from each other, the story has split. Whoever runs the server chooses which way it goes on.
+
+Two switches under **Group settings** are yours alone: **Tell me when the group is further on** (off: you are never asked) and **Offer my story to the
+group** (off: your saves stay on your PC). The server's rule is [`group_story`](../hosting/server-rules.md).
+
 ## Joining a public server
 
 **Play online** joins the main OpenStrand server: no invite, and the matches and deliveries everyone made. In

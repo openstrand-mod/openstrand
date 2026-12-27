@@ -4918,6 +4918,57 @@ Only the host's story save is shared; a player who was away goes on from their o
 After a finished order the host's story save is kept here, so whoever was away can catch up. The server does not read it.	После выполненного заказа сохранение истории хозяина хранится здесь, чтобы те, кого не было, могли догнать группу. Сервер его не читает.
 After a finished order the story save of any marked member is kept here, so whoever was away can catch up. The server does not read it.	После выполненного заказа сохранение истории любого отмеченного участника хранится здесь, чтобы те, кого не было, могли догнать группу. Сервер его не читает.
 After a finished order any player's story save is kept here, so whoever was away can catch up. The server does not read it.	После выполненного заказа сохранение истории любого игрока хранится здесь, чтобы те, кого не было, могли догнать группу. Сервер его не читает.
+Your group is further on	Ваша группа ушла дальше
+The group went on from another save	Группа продолжила с другого сохранения
+{1} finished order {2}.	{1}: выполнен заказ {2}.
+{1} finished orders {2}.	{1}: выполнены заказы {2}.
+Your group finished order {1}.	Ваша группа выполнила заказ {1}.
+Your group finished orders {1}.	Ваша группа выполнила заказы {1}.
+{1} finished order {2} while you were away.	{1}: пока вас не было, выполнен заказ {2}.
+{1} finished orders {2} while you were away.	{1}: пока вас не было, выполнены заказы {2}.
+Your group finished order {1} while you were away.	Пока вас не было, группа выполнила заказ {1}.
+Your group finished orders {1} while you were away.	Пока вас не было, группа выполнила заказы {1}.
+The group's story goes on from another point than yours: an earlier save was put back.	История группы продолжается с другого места, чем ваша: возвращено более раннее сохранение.
+The group's story goes on from another point than yours: there, order {1} is finished.	История группы продолжается с другого места, чем ваша: там выполнен заказ {1}.
+You have finished order {1}, and the group has not.	Вы выполнили заказ {1}, а группа нет.
+You have finished orders {1}, and the group has not.	Вы выполнили заказы {1}, а группа нет.
+In the group's save that is still to do.	В сохранении группы это ещё предстоит.
+You have played on since this was last compared, so you may have finished some of it yourself.	После последнего сравнения вы играли дальше, поэтому часть, возможно, уже выполнили сами.
+You then go on from the save of {1}.	Тогда вы продолжите с сохранения игрока {1}.
+You then go on from the save of {1}: {2}.	Тогда вы продолжите с сохранения игрока {1}: {2}.
+Likes, porter grade and finished side orders are theirs from then on.	Лайки, ранг курьера и выполненные побочные заказы с этого момента будут его.
+Your own save ({1}) is kept.	Ваше собственное сохранение ({1}) остаётся.
+You can put it back: Playthroughs, Undo last host save.	Его можно вернуть: «Прохождения», «Отменить последнее сохранение хозяина».
+Catch up	Догнать
+Not this time	Не в этот раз
+Go along with the group	Продолжить с группой
+Stay on my own save	Остаться на своём сохранении
+Getting the group's save	Получаем сохранение группы
+Taking the group's save: {#1} %	Берём сохранение группы: {#1} %
+You go on from the save of {1}.	Вы продолжаете с сохранения игрока {1}.
+You go on from your own save.	Вы продолжаете со своего сохранения.
+The group's save was not taken: {1}	Сохранение группы не взято: {1}
+another player	другой игрок
+Your group can go on from your save.	Ваша группа может продолжить с вашего сохранения.
+Your group's story has split.	История вашей группы разделилась.
+Whoever runs the server chooses which way it goes on.	Как она пойдёт дальше, решает владелец сервера.
+The group goes on from another save now.	Теперь группа продолжает с другого сохранения.
+You are asked at your next start.	Вас спросят при следующем запуске.
+You are asked at your next start whether you go on from there.	При следующем запуске вас спросят, продолжить ли с этого места.
+You can go on from there at your next start.	При следующем запуске можно продолжить с этого места.
+{1} is further on in the story.	{1}: история ушла дальше.
+Your group is further on in the story.	Ваша группа ушла дальше по истории.
+Tell me when the group is further on	Сообщать, когда группа ушла дальше
+Offer my story to the group	Предлагать мою историю группе
+When others finished orders while you were away, the launcher asks at the start whether you go on from there.	Если, пока вас не было, другие выполнили заказы, лаунчер при запуске спросит, продолжить ли с этого места.
+Your own save is kept and can be put back.	Ваше собственное сохранение остаётся, его можно вернуть.
+Needs a server that keeps the group's story save.	Нужен сервер, который хранит сохранение истории группы.
+You are never asked.	Вас никогда не спросят.
+After an order you finished, your save goes to the group's server, so whoever was away can go on from it.	После выполненного вами заказа ваше сохранение отправляется на сервер группы, чтобы те, кого не было, могли продолжить с него.
+It holds your account number.	В нём есть номер вашей учётной записи.
+Your saves stay on this PC.	Ваши сохранения остаются на этом ПК.
+Off: your saves stay on this PC.	Выкл.: ваши сохранения остаются на этом ПК.
+The others cannot catch up with what you finished alone.	Другие не смогут догнать то, что вы выполнили в одиночку.
 Starting a shared story	Начало общей истории
 Which save a player starts this group's story from.	С какого сохранения игрок начинает историю этой группы.
 each player's own launcher setting	собственная настройка лаунчера каждого игрока

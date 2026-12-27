@@ -73,6 +73,8 @@ inline constexpr Text Table[]={
     {"overlay","Drawing over the game","The card on the title screen, the scoreboard of a match, the job finder and building from the air are drawn over the game's picture.","Group settings"},
     {"people_on_way","People on the way","Porters and preppers walk the roads of a server, on paths that players walked.","Group settings"},
     {"keep_own_look","Keep my own look in the host's save","Your own glasses, cap, suit colour and worn hats are put back after the host's save loads, and a change at a locker is remembered.","Group settings"},
+    {"story_catch_up","Tell me when the group is further on","When others finished orders while you were away, the launcher asks at the start whether you go on from there.","Group settings"},
+    {"story_offer","Offer my story to the group","After an order you finished, your save goes to the group's server, so whoever was away can go on from it.","Group settings"},
     {"skip_bt_camera","No camera swing at BTs","When BTs are near, the picture stays where you look; the scanner still points at them.","Group settings"},
     {"hide_tips","No tip cards","The big cards with tips on the right of the picture stay away, all but a few the game always shows.","Group settings"},
     {"skip_results","Pages after a delivery go by themselves","The score, the likes and the grade after a delivery run through without a key.","Group settings"},

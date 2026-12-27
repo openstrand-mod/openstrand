@@ -14,7 +14,7 @@ What the player sees at the start of a shared story:
 
 > **Your group is further on.** Anna finished 2 orders while you were away: *(order names)*.
 > **Catch up**: continue from there. Your own save is kept and can be put back.
-> **Not now**: continue from your own save. You are asked again next time.
+> **Not this time**: continue from your own save. You are asked again next time.
 
 Not goals: merging two saves, swapping the save while the game runs, or completing orders by writing story facts. Facts written
 ahead of a game's own story made it skip scenes and orders (the "own story first" rule), so catching up always means loading a
@@ -125,7 +125,7 @@ ahead of the host's save.
 At each start of a shared story, for joiner and host alike, before the game's config is written:
 
 1. Read the group metadata and compare it with the player's own order set.
-2. If the group is ahead, ask. "Not now" changes nothing and is not remembered.
+2. If the group is ahead, ask. "Not this time" changes nothing and is not remembered.
 3. Download and verify, then replace through the existing transaction. A failed or cancelled download changes nothing. The old set
    goes to history, and Undo puts it back.
 4. Write the "this is another player's save" values for this start (`joiner_origin`, `joiner_generation`, `look_from_other`).
@@ -221,7 +221,7 @@ In the game, with separate copies and accounts:
 3. The same with the server off while B plays.
 4. Both then finish the next order together.
 5. A third player, two orders behind, catches up in one step.
-6. "Not now", then catching up at a later start; then Undo.
+6. "Not this time", then catching up at a later start; then Undo.
 
 Baselines from the story playthrough at two neighbouring orders give 1, 2 and 5 their starting points without replaying.
 

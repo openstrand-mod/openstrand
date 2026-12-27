@@ -12,11 +12,6 @@ constexpr unsigned Attempts=3;
 #else
 constexpr unsigned Attempts=1;
 #endif
-bool exchange(const strand::Target& t,const Fetch& fetch,const std::string& method,const std::string& call,const std::string& body,strand::Http& h,std::string& why){
-    for(unsigned i=0;i<Attempts;++i){h={};if(strand::call(t,fetch,method,strand::base(t)+std::string(api::Coop)+call,body,h)){
-            if(h.status==200)return true;
-            if(h.status!=429&&h.status<500){why=strand::message(h);return false;}}}
-    why="The story checkpoint transfer did not complete.";return false;}
 bool metadata(const std::string& text,Meta& m){try{m=wire::metadata(json::parseFile(text,wire::HeaderBytes));return true;}catch(const std::exception&){return false;}}
 std::string query(const strand::Target& t){return "?player="+t.account;}
 bool same(const Meta& a,const Meta& b){return a.generation==b.generation&&a.size==b.size&&a.hash==b.hash&&a.coverage.dump()==b.coverage.dump();}
@@ -26,6 +21,11 @@ std::string read(const std::filesystem::path& p){std::ifstream f(p,std::ios::bin
     if(!f.eof())throw std::runtime_error("checkpoint read failed");
     return bytes;}
 }
+bool exchange(const strand::Target& t,const Fetch& fetch,const std::string& method,const std::string& call,const std::string& body,strand::Http& h,std::string& why){
+    for(unsigned i=0;i<Attempts;++i){h={};if(strand::call(t,fetch,method,strand::base(t)+std::string(api::Coop)+call,body,h)){
+            if(h.status==200)return true;
+            if(h.status!=429&&h.status<500){why=strand::message(h);return false;}}}
+    why="The story checkpoint transfer did not complete.";return false;}
 bool describe(const strand::Target& t,const Fetch& fetch,Description& out,std::string& why){
     strand::Http h;if(!exchange(t,fetch,"GET","story-save"+query(t),"",h,why))return false;
     Description d;if(!metadata(h.body,d.save)){why="Invalid story checkpoint description.";return false;}
@@ -34,15 +34,20 @@ bool describe(const strand::Target& t,const Fetch& fetch,Description& out,std::s
     out=std::move(d);return true;}
 bool describe(const strand::Target& t,const Fetch& fetch,Meta& out,std::string& why){Description d;if(!describe(t,fetch,d,why))return false;out=d.save;return true;}
 Download download(const strand::Target& t,const Fetch& fetch,const Meta& m,const std::filesystem::path& temp,int64_t minimum,const std::function<bool(int64_t,int64_t)>& progress){
+    Download no;
+    try{(void)wire::metadata(wire::document(m,m.created));}catch(const std::exception&){no.message="Invalid story checkpoint or temporary file.";return no;}
+#ifndef MUTANT_STORYCLIENT_STALE
+    if(!m.generation||m.generation<minimum){no.message="The story checkpoint generation is stale.";return no;}
+#else
+    (void)minimum;
+#endif
+    return ranged(t,fetch,{"story-save-range",m.generation,m.size,m.hash,[&]{return stillPresent(t,fetch,m);}},temp,progress);
+}
+Download ranged(const strand::Target& t,const Fetch& fetch,const Ranged& m,const std::filesystem::path& temp,const std::function<bool(int64_t,int64_t)>& progress){
     Download out;std::string bytes;auto fail=[&](const char* why){out.message=why;return out;};
     try{
-        (void)wire::metadata(wire::document(m,m.created));
-#ifndef MUTANT_STORYCLIENT_STALE
-        if(!m.generation||m.generation<minimum)return fail("The story checkpoint generation is stale.");
-#else
-        (void)minimum;
-#endif
-        if(!stillPresent(t,fetch,m))return fail("The server's story checkpoint changed.");
+        if(m.size<=0||m.size>int64_t(wire::MaxBytes)||!wire::hashText(m.hash))return fail("Invalid story checkpoint or temporary file.");
+        if(!m.present())return fail("The server's story checkpoint changed.");
         std::error_code ec;auto status=std::filesystem::symlink_status(temp,ec);
         if(!ec&&std::filesystem::exists(status)){
             if(!std::filesystem::is_regular_file(status)||std::filesystem::file_size(temp)>uintmax_t(m.size))return fail("Invalid story checkpoint temporary file.");
@@ -53,7 +58,7 @@ Download download(const strand::Target& t,const Fetch& fetch,const Meta& m,const
         {std::ofstream f(temp,std::ios::binary|std::ios::app);if(!f)return fail("The story checkpoint temporary file cannot be opened.");
             while(bytes.size()<size_t(m.size)){
                 const size_t n=std::min(wire::ChunkBytes,size_t(m.size)-bytes.size());bool got=false;strand::Http h;
-                auto call="story-save-range"+query(t)+"&generation="+std::to_string(m.generation)+"&offset="+std::to_string(bytes.size())+"&size="+std::to_string(n);
+                auto call=m.call+query(t)+"&generation="+std::to_string(m.generation)+"&offset="+std::to_string(bytes.size())+"&size="+std::to_string(n);
                 for(unsigned i=0;i<Attempts&&!got;++i){h={};if(!strand::call(t,fetch,"GET",strand::base(t)+std::string(api::Coop)+call,"",h))continue;
                     if(h.status==409||h.status==403)return fail("The server's story checkpoint changed or is no longer available.");
                     got=h.status==200&&h.body.size()==n;}
@@ -65,7 +70,7 @@ Download download(const strand::Target& t,const Fetch& fetch,const Meta& m,const
         if(bytes.size()!=size_t(m.size)||wire::hash(bytes)!=m.hash){std::ofstream clear(temp,std::ios::binary|std::ios::trunc);return fail("The story checkpoint checksum differs.");}
 #endif
 #ifndef MUTANT_STORYCLIENT_CHANGED
-        if(!stillPresent(t,fetch,m))return fail("The server's story checkpoint changed.");
+        if(!m.present())return fail("The server's story checkpoint changed.");
 #endif
 #ifndef MUTANT_STORYCLIENT_CHECKPOINT
         if(!saves::inspect(bytes).checkpoint)return fail("The story save is not a checkpoint.");

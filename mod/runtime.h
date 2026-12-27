@@ -1977,6 +1977,9 @@ struct Runtime final {
     std::string storyState(const mod::story::SaveState& s);
     void tickStory(uint64_t now);
     void tickHostFinish(uint64_t now);
+    // Which finished main orders each save of this player has, for catching up with the group (groupbook.h): noted at each save the game writes.
+    void tickGroupBook(uint64_t now);
+    mod::groupbook::Recorder bookRecorder;std::optional<world::groupstory::Book> book;uint64_t bookAt=0,bookSessionAt=0;bool bookOffer=false;std::string bookNews;std::set<std::string> bookLogged;
     std::optional<mod::storyfinish::Session> finishSession;std::unique_ptr<mod::storyfinish::Host> finishHost;
     uint64_t finishAt=0;std::function<void()> finishSave;std::optional<mod::story::Account> finishAccount;
     int64_t finishOfferSeen=0;std::optional<int64_t> finishAnnounced;uint64_t finishSessionAt=0;std::set<std::string> finishLogged;std::optional<mod::storyfinish::Manifest> finishAwait;

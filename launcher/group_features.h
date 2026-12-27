@@ -36,6 +36,7 @@ struct GroupChoices {
          groupSignals=true,groupShout=true,groupRescue=true,lostCargoNotices=true,groupMaterials=true,groupSigns=true,storyPanel=true,
          skipBtCamera=false,hideTips=false,skipResults=false,skipLoadingWait=false,skipKnownScenes=false,skipAllScenes=false,fewCargoLabels=false,noCargoLabels=false,   // "I have played this before" (the mod's skip_bt_camera, hide_tips, skip_results, skip_loading_wait, skip_scenes, cargo_labels): the player's own, in every mode and alone, no style touches them
          keepOwnLook=true,    // keep_own_look: the player's own look is put back after a start from another player's save; on in every mode, written only when turned off
+         storyCatchUp=true,storyOffer=true,   // the group's story save (groupflow.h): asked when the group is further on; own saves offered to it. The launcher's own, never in the mod's config
          statusScreen=true,   // status_screen: the mod status screen (F5), on in every mode; written only when turned off (the mod defaults to on)
          peopleOnWay=true,    // people_on_way: people walk the roads of a server, on the ways players went on foot, the own among them; written only when turned off
          overlay=true,        // overlay: what the mod draws over the game (title card, scoreboard, finder, building from the air); written only when turned off
@@ -97,6 +98,7 @@ std::string statusScreenConfig(const Session&);
 std::string ownLookConfig(const Session&);
 // What a player who knows the game goes through by itself; in every mode and alone. Written only when chosen.
 bool veteran(const std::string& key);
+bool launcherOnly(const std::string& key);   // a switch the launcher acts on by itself: no style touches it and the game is not told
 mod::comfort::Settings comfortOf(const GroupChoices&);   // the same switches for the normal game (docs/design/comfort-mode.md)
 std::string veteranConfig(const Session&);
 // "joiner_origin":"host-save" and "joiner_generation" when this start loads the host's save as taken (Session::hostGeneration); else nothing.

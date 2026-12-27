@@ -44,6 +44,16 @@ hostfinish-test: build/hostfinish-test
 	python3 -B mutants.py --sources "$(HOSTFINISH_SRC)" --prefix build/mutant-hostfinish- $(HOSTFINISH_MUTANTS)
 test: hostfinish-test
 .PHONY: hostfinish-test
+SRC += groupbook.cpp
+GROUPBOOK_SRC = groupbook_test.cpp groupbook.cpp storyfinish.cpp story.cpp ../launcher/saves.cpp orders.cpp discovery.cpp ../core/core.cpp
+GROUPBOOK_MUTANTS = GROUPBOOK_EXTRA GROUPBOOK_AGAIN GROUPBOOK_CAPTURE GROUPBOOK_LINGER GROUPBOOK_LOOK GROUPBOOK_MIXED GROUPBOOK_NEWER GROUPBOOK_QUIET GROUPBOOK_SETTLE GROUPBOOK_SIDE
+build/groupbook-test: $(GROUPBOOK_SRC) groupbook.h storyfinish.h story.h ../world/groupstory_format.h | build
+	$(CXX) $(FLAGS) $(GROUPBOOK_SRC) -o $@
+groupbook-test: build/groupbook-test
+	./build/groupbook-test
+	python3 -B mutants.py --sources "$(GROUPBOOK_SRC)" --prefix build/mutant-groupbook- $(GROUPBOOK_MUTANTS)
+test: groupbook-test
+.PHONY: groupbook-test
 hostfinish-transfer-test:
 	$(MAKE) -C ../launcher hostfinish-test
 .PHONY: hostfinish-transfer-test

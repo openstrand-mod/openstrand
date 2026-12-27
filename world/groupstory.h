@@ -29,6 +29,7 @@ class Store {
     Reply state(World& w,const std::string& who,int64_t now,const char* verdict=nullptr,int64_t offset=0) const {
         auto v=json::Value::object();v.set("epoch",s_.epoch);v.set("rule",w.policy().groupStory);v.set("may_publish",!who.empty()&&may(w,who));
         if(!s_.kept.empty())v.set("save",document(s_.kept.front().meta,now));
+        v.set("from_owner",!s_.kept.empty()&&!w.owner().empty()&&s_.kept.front().meta.by==w.owner());
         auto older=json::Value::array();for(size_t i=1;i<s_.kept.size();++i)older.push(document(s_.kept[i].meta,now));
         v.set("older",older);
         if(s_.split)v.set("split",document(s_.split->meta,now));
