@@ -1093,7 +1093,7 @@ void startPortMapping(const Session& s){
 }
 // On the page Host a game already: the invite that is shown and copied there then has the internet address in it, and a refusal is known before anyone waits for a friend.
 void openPortEarly(){
-    if(!uiPreview.empty()||portMapped||portRefused||portJob.busy())return;
+    if(!uiPreview.empty()||portMapped||portRefused||(portJob.busy()&&portTask==PortTask::Open))return;   // (busy with what an earlier launcher left: then after that)
     try{startPortMapping(chosenSession());}catch(const std::exception& e){launcher::logSwallow("router: asking before the start",e);}}
 launcher::reach::Router routerNow(){using R=launcher::reach::Router;return !portMapping?R::Off:portJob.busy()&&portTask==PortTask::Open?R::Asking:portRefused?R::Refused:portMapped?R::Open:R::Asking;}
 std::vector<ci_route> inviteRoutes(){return portmap::withInternet(localRoutes(),portMapped?portOutcome:portmap::Outcome());}
