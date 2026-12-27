@@ -975,7 +975,7 @@ owner, state) is in the single `DSBaggage2Manager`'s `DSBaggage2` records:
 - Record fields: +18 slot, +20 a state bitfield (not a type id: the same corpse record read 0x205 and later 0x105,
   perhaps the holder in bits 8-9), +28 a `DSGameBaggageListItem*`, and +c8 the item hash.
 - List items (stride 0x70): +20 is the name text resource (a string at its +20, for example "Resins ({0})"),
-  +28 the description, +30 the hash and +50 small floats (weight?).
+  +28 the description, +34 the hash (older notes say +30) and +50 the weight in kg.
 - Early Episode 1 has 35 live records: metals, resins, boots and the corpse the porter carries.
 - A cargo entity points to its record at entity+330.
 - Record +38 is the world position as 3 x f64; it is zero for equipped items, and distant world cargo is listed too.
@@ -1005,8 +1005,11 @@ Shared cargo, first version (`mod/cargo.{h,cpp}`, core CARGO events):
 
 All 1,720 items the game can make cargo of are in one hash map that is there from the start: `D = *(image+0x7c0dd98)`, the slots at `*(D+0x158)`, how many are used at `D+0x160`, how many
 there are at `D+0x164`; a slot is 0x18 bytes: `+0` 0 when it is free, `+8` the item's id (what `CreateBaggage` takes), `+0x10` its `DSGameBaggageListItem`. The item's name in the player's
-language is `item+0x20` (a text resource: its characters at `+0x20`, how many at `+0x28`), the kind of its case and of what is in it at `+0x3b` and `+0x3d`, the amount and the weight at
-`+0x48` and `+0x50`. The lookup by id is `0x3439df0`.
+language is `item+0x20` (a text resource: its characters at `+0x20`, how many at `+0x28`), the kind of its case and of what is in it at `+0x3b` and `+0x3d`, the amount (a whole number) and the weight in kg
+at `+0x48` and `+0x50`, the item's id once more at `+0x34` (`+0x30` is 0; live 2026-12-28). The lookup by id is `0x3439df0`.
+
+The cases of an order have ids that are not in that map. The order's resource lists them (live 2026-12-28): an array (count, then the pointer to its data at `+8`) at `+0xe8` of a story
+order (`DSMainMissionResource`) and at `+0xd0` of a delivery, of references to `DSMissionBaggageResource` (`0x3eb7b48`): its `DSGameBaggageListItem` at `+0x20`, the id its cases have (`DSBaggage2::Hash`) at `+0x48`.
 
 `CreateBaggage` makes every one of them, not only crates: a weapon lies there in its case, loaded, is taken with the game's own prompt, stands on the weapon wheel and works, whether or not the porter has
 unlocked it; a skeleton can be worn. `DeleteBaggage` takes it away wherever it is: on the ground, on his back, in his hands while he aims, on his legs while he wears it. The ids of the arms and the gear are in

@@ -87,6 +87,7 @@ std::optional<Journal> journalOf(const std::string& body,int64_t seconds){
         if(e.has("x")){f.placed=true;f.at={e.get("x").real(),e.get("y").real(),e.get("z").real()};}
         j.elsewhere.push_back(std::move(f));}
     return j;}
+void put(Thing& t,const std::array<double,3>& at,const std::array<double,3>& me){t.at=overlay::Vec3{at[0],at[2],at[1]};t.metres=std::hypot(at[0]-me[0],at[2]-me[2]);}
 std::vector<Thing> thingsOf(std::vector<Thing> out,const std::vector<Far>& far,const std::set<int64_t>& underWay,int64_t area,const std::array<double,3>& me){
     std::set<std::string> with;for(auto& t:out)if(!t.id.empty())with.insert(t.id);
     for(auto& f:far){
@@ -97,7 +98,7 @@ std::vector<Thing> thingsOf(std::vector<Thing> out,const std::vector<Far>& far,c
         Thing t;t.id=f.id;t.hash=f.hash;t.amount=f.amount;t.order=f.order;t.who=f.who;const bool mule=f.where=="mule"||f.where=="post";
         t.is=mule?Thing::Is::Mule:!f.who.empty()?Thing::Is::Other:Thing::Is::Ground;
         // The way is only shown where he is: another part of the map has places of its own.
-        if(f.placed&&(!f.area||!area||f.area==area)){t.at=overlay::Vec3{f.at[0],f.at[2],f.at[1]};t.metres=std::hypot(f.at[0]-me[0],f.at[2]-me[2]);}
+        if(f.placed&&(!f.area||!area||f.area==area))put(t,f.at,me);
         out.push_back(std::move(t));}
     std::stable_sort(out.begin(),out.end(),[](const Thing& a,const Thing& b){const auto far=[](const Thing& t){return std::pair<int,double>(int(t.is),t.metres<0?1e18:t.metres);};return far(a)<far(b);});   // the near ones first
     return out;}
@@ -222,7 +223,7 @@ std::vector<Menu::Entry> Menu::cargo(uint64_t now) const {
         for(auto& t:things_)if(t.is==p.is){const auto id="t"+num(int(t.is))+"/"+num(t.hash)+"/"+num(t.order)+"/"+t.who+"/"+t.place+"/"+item(t.hash,t.amount)+(t.is==Thing::Is::Ground?"/"+t.id:std::string());   // what lies about lies in different places
             auto r=std::find_if(same.begin(),same.end(),[&](auto& x){return x.first==id;});if(r==same.end()){same.push_back({id,{}});r=same.end()-1;}r->second.push_back(&t);}
         for(auto& [id,v]:same){Entry e;e.id=id;const Thing& t=*v[0];e.row.icon=p.icon;e.row.tint=p.tint;e.row.text=times(item(t.hash,t.amount),int64_t(v.size()));if(std::string(last)!=p.head)e.row.head=last=p.head;
-            auto& d=e.detail;d={e.row.text,p.text,p.icon,p.tint,{},{},false,{}};
+            auto& d=e.detail;d={e.row.text,t.is==Thing::Is::Ground&&t.order?"Your order needs it.":p.text,p.icon,p.tint,{},{},false,{}};
             if(!t.who.empty()){part(e.row.sub,t.who);d.facts.push_back({"Who has it",t.who});}
             if(!t.place.empty()){part(e.row.sub,t.place);d.facts.push_back({"Where",t.place});}
             if(t.is==Thing::Is::Vehicle)part(e.row.sub,"In your vehicle");

@@ -1745,6 +1745,14 @@ static void askedFor(){
     L.g.core.ask({12,false,{},{},{}});pumps(8);id.clear();size_t before=0;for(auto& m:L.g.core.mine()){++before;if(m.hash==Crate)id=m.id;}CHECK(before==3&&!id.empty());
     L.g.core.feed(200,feedOf({cj(id,"porter","ann",0,0,0,Crate,"",99999999999)}),L.g.now);size_t after=0;for(auto& m:L.g.core.mine()){++after;CHECK(m.id!=id);}CHECK(after==2);
 }
+// A case of his order that lies in his world and that nobody has carried: only his own game can say where.
+static void ownGround(){
+    Game a("ann");a.missions[M];boot(a);constexpr uint8_t Down=mod::cargo::InWorld;
+    unitRec(a,0,2,100,100,20);unitRec(a,1,Down,40,5,60);unitRec(a,2,Down,41,5,60);const auto other=unitRec(a,4,Down,42,5,60);a.rec(other)->mission=M+1;a.add(Crate,5,Down,43,5,60);   // on his back; two on the ground; one of an order he does not have; one of no order
+    a.core.feed(200,feedOf({uj(2,"ground","",500,5,500)}),a.now);a.applyActions=false;a.tick();                                                                                      // the ledger has the third, elsewhere
+    size_t ground=0;for(auto& m:a.core.mine())if(m.is==Core::Mine::Ground){++ground;CHECK(m.id==uid(1)&&m.mission==M&&m.hash==Crate&&m.at==(std::array<double,3>{40,5,60}));}
+    CHECK(ground==1);
+}
 static void joinerAside(){
     {JoinerLab L("order");L.pump();CHECK(L.g.count(Crate)==1);L.pump();   // hello out and answered; the next tick deletes the crates, the weapon stays
      CHECK(L.g.count(Crate)==0&&L.g.count(Crate+1)==0&&L.g.count(Other)==1);
@@ -2034,7 +2042,7 @@ static void jobStrays(){
     {   JobLab L;Game a("ann"),b("bob"),c("cee");L.add(c);c.job=7;c.porter={12,0,3};const auto id=stolen(L,a,b);away(a);a.mules.clear();a.job=0;
         L.run(3);CHECK(L.server.find(id)->where=="ground");L.run(60);CHECK(L.server.find(id)->where=="ground"&&b.count(Crate)==1&&c.count(Crate)==1);}
 }
-int main(){ownThings();jobCrates();jobStrays();crateNumbers();joinerAsk();joinerAside();askedFor();joinerMarker();muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();mulePost();postHello();muleHome();muleTruckTheft();ownTruckAfterMule();muleCustody();answerLines();storagePlaces();makeRefs();
+int main(){ownThings();jobCrates();jobStrays();crateNumbers();joinerAsk();joinerAside();askedFor();ownGround();joinerMarker();muleFix();muleFixOne();mapCargo();muleCargo();muleGround();postCarrier();mulePost();postHello();muleHome();muleTruckTheft();ownTruckAfterMule();muleCustody();answerLines();storagePlaces();makeRefs();
     answers();bodies();amounts();initialAmounts();lifeAuthority();groundWear();
     rowGroundNothing();rowGroundElsewhere();rowPorterNothing();rowOthers();rowSetDown();vanishing();carriedPutDown();
     reserving();pickup();menuDrop();menuEvent();loser();race();startAndLoad();loading();life();giving();givingRefused();takeRefusedBacksOff();groundCopyMovedByGame();

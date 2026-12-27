@@ -95,6 +95,8 @@ void far(){
     CHECK(t[0].id=="c1"&&t[1].id=="e1"&&t[1].is==T::Is::Other&&t[1].who=="Bea"&&t[1].amount==40&&!t[1].at&&t[1].metres<0);
     CHECK(t[2].id=="e5"&&t[2].order==38&&t[3].id=="e7"&&t[3].metres==9&&t[4].id=="e2"&&t[4].at&&*t[4].at==mod::overlay::Vec3({10,40,5}));   // the near ones first; up is the third of the world's
     CHECK(t[5].id=="e4"&&!t[5].at&&t[6].is==T::Is::Mule&&t[6].metres==4);                                                                    // another part of the map: no way to it
+    // A case of his order that only his game knows: with its place, and once, though the server tells of it too.
+    T own{T::Is::Ground,6,0,"e5"};own.order=38;mod::groupmenu::put(own,{3,2,4},{0,0,0});const auto both=thingsOf({{T::Is::With,1,0,"c1"},own},j->elsewhere,{38},7,{0,0,0});CHECK(both.size()==7&&both[2].id=="e5"&&both[2].metres==5&&both[2].at&&*both[2].at==mod::overlay::Vec3({3,4,2}));
     CHECK(!made(d).elsewhere().empty());}
 void card(){
     auto m=made(body("a",Two));CHECK(!m.tidings(Now).on);m.calm(Now);const auto t=m.tidings(Now+1);CHECK(t.on&&t.rows.size()==4&&t.key=="F4"&&!m.tidings(Now+CardMs).on);m.calm(Now+2*CardMs);CHECK(!m.tidings(Now+2*CardMs+1).on);   // once

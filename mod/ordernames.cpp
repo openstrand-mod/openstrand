@@ -152,7 +152,7 @@ std::vector<Order> Reader::read(const discovery::Sampler& s,mod::ImageBase base,
         if(!want.empty()&&!want.count(id))continue;
         Order o;o.mission=id;o.found=true;
         std::memcpy(&o.state,r+0x2c,2);o.result=r[0x2a];
-        const uint64_t resource=recordResource(r);
+        const uint64_t resource=recordResource(r);o.address=resource;
         const auto cached=cache_.find(id);
         if(cached!=cache_.end()){
             o.resource=true;o.number=cached->second.number;o.category=cached->second.category;

@@ -42,7 +42,7 @@ void Runtime::groupMenuStart(){
     g->menu=std::make_unique<gm::Menu>(name,config.groupMenuNews);
     gm::Names n;GroupMenu* raw=g.get();
     n.item=[this,raw](uint32_t hash,double amount){return sampler?raw->items.name(*sampler,sampler->base,hash,amount,mod::nowMs()):std::string();};
-    n.weight=[this,raw](uint32_t hash,double){const auto* i=sampler?raw->items.find(*sampler,sampler->base,hash,mod::nowMs()):nullptr;return i?double(i->weight):-1.;};
+    n.weight=[this,raw](uint32_t hash,double amount){const auto* i=sampler?raw->items.find(*sampler,sampler->base,hash,mod::nowMs()):nullptr;return i?mod::itemnames::heavy(*i,amount):-1.;};
     n.order=[raw](int64_t m){const auto o=raw->orders.find(m);return o==raw->orders.end()?std::string():o->second;};
     g->menu->names(std::move(n));
     const uint32_t address=at->address;const uint16_t port=at->port;const std::string base=at->base,token=config.strandToken;
@@ -110,7 +110,8 @@ void Runtime::groupMenuThings(uint64_t now){
     auto& g=*groupMenu;if(now<g.thingsAt)return;
     g.thingsAt=now+ThingsMs;
     std::vector<gm::Thing> his;std::set<int64_t> under;for(auto& [m,x]:caseMissions)under.insert(int64_t(m));
-    if(caseCore)for(auto& m:caseCore->mine()){using M=mod::caseledger::Core::Mine;gm::Thing t;t.is=m.is==M::With?gm::Thing::Is::With:m.is==M::Vehicle?gm::Thing::Is::Vehicle:gm::Thing::Is::Locker;t.hash=m.hash;t.amount=double(m.amount);t.id=m.id;t.order=int64_t(m.mission);his.push_back(std::move(t));}
+    if(caseCore)for(auto& m:caseCore->mine()){using M=mod::caseledger::Core::Mine;gm::Thing t;t.is=m.is==M::With?gm::Thing::Is::With:m.is==M::Vehicle?gm::Thing::Is::Vehicle:m.is==M::Ground?gm::Thing::Is::Ground:gm::Thing::Is::Locker;t.hash=m.hash;t.amount=double(m.amount);t.id=m.id;t.order=int64_t(m.mission);
+        if(m.is==M::Ground)gm::put(t,m.at,cache.local.position);his.push_back(std::move(t));}
     auto all=gm::thingsOf(std::move(his),g.menu->elsewhere(),under,int64_t(gameArea),cache.local.position);
     // The way goes with the thing; it ends when he has it, or nobody knows where it is any more.
     if(!g.way.empty()){const auto t=std::find_if(all.begin(),all.end(),[&](const gm::Thing& x){return x.id==g.way;});
@@ -118,7 +119,7 @@ void Runtime::groupMenuThings(uint64_t now){
         else if((t!=all.end()&&t->is==gm::Thing::Is::With)||now>g.waySeen+OpenReadMs){note("GROUPMENU the way ends\n");g.way.clear();g.wayAt.reset();g.menu->way({});}}
     // The names of the orders that are spoken of.
     if(sampler&&now>=g.ordersAt){g.ordersAt=now+OpenReadMs;std::vector<uint64_t> ids;for(auto m:g.menu->orders())if(m>0&&!g.orders.count(m))ids.push_back(uint64_t(m));for(auto& t:all)if(t.order>0&&!g.orders.count(t.order))ids.push_back(uint64_t(t.order));
-        if(!ids.empty())for(auto& o:orderNames.read(*sampler,sampler->base,ids))if(o.found&&(o.number||o.named))g.orders[int64_t(o.mission)]=(o.number?"[Order No. "+std::to_string(o.number)+"] ":std::string())+o.name;}
+        if(!ids.empty())for(auto& o:orderNames.read(*sampler,sampler->base,ids))if(o.found&&(o.number||o.named)&&g.items.order(*sampler,sampler->base,o.address))g.orders[int64_t(o.mission)]=(o.number?"[Order No. "+std::to_string(o.number)+"] ":std::string())+o.name;}
     g.menu->things(std::move(all));if(g.menu->shown())g.dirty=true;}
 void Runtime::tickGroupMenu(uint64_t now){
     if(!groupMenuTried){if(!inWorldNow())return;groupMenuStart();}

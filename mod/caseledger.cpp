@@ -1309,7 +1309,15 @@ std::vector<Core::Mine> Core::mine() const {
     std::vector<Mine> out;
     for(auto& [slot,l]:locals_){(void)slot;
         const auto known=l.id.empty()?cases_.end():cases_.find(l.id);
-        if(l.dead||!l.hash||l.muleTruck||out.size()>=OwnMax||(l.where!=OnPorter&&!stored(l.where)))continue;
+        if(l.dead||!l.hash||l.muleTruck||out.size()>=OwnMax)continue;
+        if(l.where==InWorld){
+#ifdef MUTANT_CASELEDGER_MINE_GROUND_ALL
+            if(!l.mission)continue;
+#else
+            if(!l.story||l.arrived||!l.id.empty()||rowDelivered(l)||cases_.count(unitId(l.mission,l.unit)))continue;   // (one the ledger knows is told by the server, with its true place)
+#endif
+            Mine x;x.is=Mine::Ground;x.hash=l.hash;x.amount=l.amount;x.id=unitId(l.mission,l.unit);x.mission=l.mission;x.at=l.position;out.push_back(std::move(x));continue;}
+        if(l.where!=OnPorter&&!stored(l.where))continue;
 #ifndef MUTANT_CASELEDGER_MINE_ANYONES
         if(known!=cases_.end()&&(known->second.c.job||(!known->second.c.holder.empty()&&known->second.c.holder!=me_)||over(known->second.c)))continue;
 #endif

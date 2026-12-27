@@ -35,6 +35,7 @@ struct Candidate {
 struct Order {
     uint64_t mission=0;uint32_t number=0;uint8_t category=Category::Unknown;uint16_t state=0;uint8_t result=0;
     bool found=false;        // the order had a record in the static table
+    uint64_t address=0;      // where its resource is
     bool resource=false;     // its resource (record+0x00) was readable
     bool named=false;        // a LocalizedTextResource candidate gave the name
     std::string name;uint64_t nameOffset=0;bool nameUtf16=false;

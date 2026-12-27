@@ -1,12 +1,14 @@
 #include "itemnames.h"
 #include "commands.h"
 #include "ordernames.h"
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <vector>
 namespace mod::itemnames {
 namespace {
-constexpr uint64_t ItemName=0x20,ItemHash=0x30,ItemAmount=0x48,ItemWeight=0x50;
+constexpr uint64_t ItemName=0x20,ItemAmount=0x48,ItemWeight=0x50;
+constexpr uint64_t OrderLists[]={0xd0,0xe8},BaggageItem=0x20,BaggageHash=0x48;constexpr int32_t BaggageMost=128;   // a delivery's list of cargo, a story order's
 }
 std::string filled(const std::string& name,double amount){
     const auto at=name.find("{0}");if(at==std::string::npos)return name;
@@ -18,6 +20,7 @@ std::string filled(const std::string& name,double amount){
         if(from>=open.size()&&t.compare(from-open.size(),open.size(),open)==0&&t.compare(to,close.size(),close)==0){from-=open.size();to+=close.size();break;}
     t.erase(from,to-from);while(!t.empty()&&t.back()==' ')t.pop_back();
     return t;}
+double heavy(const Item& i,double amount){return i.amount>1&&amount>=1&&amount<double(i.amount)?double(i.weight)*amount/double(i.amount):double(i.weight);}
 void Reader::list(const discovery::Sampler& s,mod::ImageBase base){
     using namespace mod::commands::debugoffsets;uint64_t manager=0,entries=0;uint32_t cap=0;
     if(!s.read(base+Definitions,&manager,8)||!manager||!s.read(manager+Entries,&entries,8)||!entries||!s.read(manager+Capacity,&cap,4)||!cap||cap>SlotsMost)return;
@@ -27,14 +30,28 @@ void Reader::list(const discovery::Sampler& s,mod::ImageBase base){
         if(!used)continue;   // a free one keeps what was in it
 #endif
         if(key&&item)at_.emplace(key,item);}}
+bool Reader::order(const discovery::Sampler& s,mod::ImageBase base,uint64_t resource){
+    if(!resource)return false;
+    for(const auto l:OrderLists){
+        int32_t count=0;uint64_t data=0;if(!s.read(resource+l,&count,4)||!s.read(resource+l+8,&data,8))return false;
+        if(count<=0||count>BaggageMost||!data)continue;
+        for(int32_t i=0;i<count;++i){uint64_t b=0,vtable=0,item=0;uint32_t hash=0;
+            if(!s.read(data+8*uint64_t(i),&b,8)||!b||!s.read(b,&vtable,8))continue;
+#ifndef MUTANT_ITEMNAMES_ANY_LIST
+            if(vtable!=base+BaggageVtable)continue;   // the same place holds something else in other kinds of orders
+#endif
+            if(s.read(b+BaggageItem,&item,8)&&s.read(b+BaggageHash,&hash,4)&&hash&&item)ordered_[hash]=item;}}
+    return true;}
 const Item* Reader::find(const discovery::Sampler& s,mod::ImageBase base,uint32_t hash,uint64_t now){
     if(const auto k=read_.find(hash);k!=read_.end())return &k->second;
-    if(at_.empty()){if(tried_&&now<triedAt_+AgainMs)return nullptr;tried_=true;triedAt_=now;list(s,base);}
-    const auto a=at_.find(hash);if(a==at_.end())return nullptr;
-    uint64_t text=0;uint32_t own=0;Item x;
-    if(!s.read(a->second+ItemHash,&own,4)||own!=hash||!s.read(a->second+ItemName,&text,8)||!s.read(a->second+ItemAmount,&x.amount,4)||!s.read(a->second+ItemWeight,&x.weight,4))return nullptr;
+    const auto from=ordered_.find(hash);const bool his=from!=ordered_.end();
+    if(!his&&at_.empty()){if(tried_&&now<triedAt_+AgainMs)return nullptr;tried_=true;triedAt_=now;list(s,base);}
+    const auto a=his?from:at_.find(hash);if(!his&&a==at_.end())return nullptr;
+    uint64_t text=0;uint32_t own=0,amount=0;Item x;
+    if(!s.read(a->second+mod::commands::debugoffsets::DefinitionName,&own,4)||(!his&&own!=hash)||!s.read(a->second+ItemName,&text,8)||!s.read(a->second+ItemAmount,&amount,4)||!s.read(a->second+ItemWeight,&x.weight,4))return nullptr;
     if(const auto t=ordernames::textOf(s,base,text))x.name=*t;else return nullptr;
-    if(!std::isfinite(x.amount)||x.amount<0)x.amount=0;
+    if(x.name.find_first_not_of("-\xE2\x80\x94 ")==std::string::npos)x.name.clear();   // the game's own "not to be named"
+    x.amount=float(std::min<uint32_t>(amount,1u<<20));
     if(!std::isfinite(x.weight)||x.weight<0)x.weight=0;
     return &read_.emplace(hash,std::move(x)).first->second;}
 std::string Reader::name(const discovery::Sampler& s,mod::ImageBase base,uint32_t hash,double amount,uint64_t now){

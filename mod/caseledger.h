@@ -266,8 +266,9 @@ public:
     struct Told { uint64_t id=0; int status=0; std::string code; uint64_t moved=0; };   // status 0: no answer
     void ask(Asked a){asked_.push_back(std::move(a));}
     std::vector<Told> takeTold(){return std::exchange(answered_,{});}
-    // What he has with him, in his vehicle and in his private lockers, order cargo too.
-    struct Mine { enum Is : uint8_t { With, Vehicle, Locker } is=With; uint32_t hash=0; float amount=0; std::string id, carrier; uint64_t mission=0; };
+    // What he has with him, in his vehicle and in his private lockers, order cargo too. Ground: a case of an order under way here that lies in this
+    // world and that the ledger does not know (nobody has carried it): only this game can say where it is; `id` is the one it will get.
+    struct Mine { enum Is : uint8_t { With, Vehicle, Locker, Ground } is=With; uint32_t hash=0; float amount=0; std::string id, carrier; uint64_t mission=0; std::array<double,3> at{}; };
     std::vector<Mine> mine() const;
     // The question of a joiner's first hello (joiner_cargo `ask`): open from the server's question to the answer or the end of its time. The
     // copy's items are reported to the ledger by nothing while it is open. `deadline` is in the tick's clock (ms).

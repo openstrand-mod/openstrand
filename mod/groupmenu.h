@@ -45,6 +45,7 @@ struct Thing {
     enum class Is : uint8_t { With,Vehicle,Locker,Other,Ground,Mule } is=Is::With;
     uint32_t hash=0;double amount=0;std::string id={},who={},place={};int64_t order=0;double metres=-1;std::optional<overlay::Vec3> at={}; };   // id: the case, "" none; who: has it; place: the name of the locker's place, "" not known
 std::vector<Thing> thingsOf(std::vector<Thing> his,const std::vector<Far>&,const std::set<int64_t>& underWay,int64_t area,const std::array<double,3>& me);   // his: what is with him; underWay: the orders whose cases he asks after; me: as Far::at
+void put(Thing&,const std::array<double,3>& at,const std::array<double,3>& me);           // where it lies and how far that is; both as Far::at
 struct Setting { std::string key,name,text;bool on=false,later=false; };                 // later: from the next start on
 struct Names { std::function<std::string(uint32_t hash,double amount)> item;std::function<std::string(int64_t mission)> order;std::function<double(uint32_t hash,double amount)> weight; };   // in the player's language, "" (below 0) not known
 // ---- What he does
