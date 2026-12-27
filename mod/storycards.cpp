@@ -134,17 +134,19 @@ Rows handCardRows(const Value& doc,int index){
          if(c.get("mine").boolean()||copy)mine.push_back(u);}
      Line l(CardVisible);l.text("On your back: "+num(int64_t(mine.size())));if(!mine.empty())l.text(" ("+caseNumbers(mine)+")");put(out,l);}
     // Delivered by friends, with whom.
-    {std::vector<std::string> by;std::vector<int64_t> units;
+    {std::vector<std::pair<std::string,std::vector<int64_t>>> by;std::vector<int64_t> units;   // by whom, in order: "cases 1, 2 by Cy, case 4 by Bob"
      for(auto& c:cases){
 #ifndef MUTANT_STORYCARDS_FRIENDS
         if(c.get("where").string()!="delivered"||c.get("delivered_by").isNull()||c.get("delivered_by").integer()==N.me)continue;
 #else
         if(c.get("where").string()!="delivered")continue;
 #endif
-        units.push_back(c.get("unit").integer());by.push_back("case "+num(c.get("unit").integer()+1)+" by "+N.of(c.get("delivered_by").integer()));}
+        const int64_t unit=c.get("unit").integer();const auto who=N.of(c.get("delivered_by").integer());units.push_back(unit);
+        bool found=false;for(auto& g:by)if(g.first==who){g.second.push_back(unit);found=true;}
+        if(!found)by.push_back({who,{unit}});}
      if(!units.empty()){Line l(CardVisible);l.text("Friends delivered: "+num(int64_t(units.size())));
      if(!pick.empty()){l.text(", ").colour(Attention,"yours lie here: "+caseNumbers({pick.begin(),pick.end()}));}
-     else if(!by.empty()){std::string t;for(size_t i=0;i<by.size()&&i<3;++i)t+=(i?", ":"")+by[i];if(by.size()>3)t+=" ..";l.text(" ("+t+")");}
+     else if(by.size()>1||by[0].first!=N.of(-1)){std::string t;for(size_t i=0;i<by.size()&&i<3;++i)t+=(i?", ":"")+caseNumbers(by[i].second)+" by "+by[i].first;if(by.size()>3)t+=" ..";l.text(" ("+t+")");}   // a friend who is not here has no name: the count says it all
      put(out,l);}}
     // Missing, and where each one is.
     int64_t missing=int64_t(o.get("units").get("missing").items().size());

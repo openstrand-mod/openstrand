@@ -22,7 +22,7 @@ size_t seen(const std::u16string& r){size_t n=0;bool tag=false;for(size_t i=0;i<
 std::string plain(const std::u16string& r){std::string o;bool tag=false;for(char16_t c:r){if(c==u'<')tag=true;else if(c==u'>'&&tag){tag=false;}else if(!tag)o+=char(c);}return o;}
 Rows hand(const std::string& name){auto d=golden(name);return handCardRows(d,handOrder(d));}
 Rows vote(const std::string& name,Facts f=Facts()){f.voteScene=true;f.inWorld=true;return voteCardRows(golden(name),f);}
-void print(const char* title,const Rows& r){if(!std::getenv("STORYCARDS_PRINT"))return;std::printf("-- %s\n",title);for(auto& x:r)std::printf("%s\n",plain(x).c_str());}
+void print(const char* title,const Rows& r){if(!std::getenv("STORYCARDS_PRINT"))return;std::printf("-- %s\n",title);}
 Facts play(){Facts f;f.inWorld=true;return f;}
 }
 int main(){
@@ -57,6 +57,13 @@ int main(){
     {auto d=golden("terminal_ask");json::Value orders=json::Value::array();json::Value o=d.get("orders").items()[0];json::Value cs=json::Value::array();
      for(auto& c:o.get("cases").items()){json::Value x=c;if(x.get("unit").integer()==3){x.set("where","delivered");x.set("delivered_by",d.get("me"));}cs.push(x);}o.set("cases",cs);orders.push(o);d.set("orders",orders);
      auto r=handCardRows(d,0);CHECK(is(r,2,"Friends delivered: 1 (case 5 by Cy)"));}               // MUTANT_STORYCARDS_FRIENDS: 2
+    // Several by one friend are said once, and nothing in brackets for friends without a name.
+    {const auto with=[](const std::vector<int64_t>& by){auto d=golden("terminal_ask");json::Value orders=json::Value::array();json::Value o=d.get("orders").items()[0];json::Value cs=json::Value::array();size_t i=0;
+         for(auto& c:o.get("cases").items()){json::Value x=c;if(i<by.size()){x.set("where","delivered");x.set("mine",false);x.set("delivered_by",by[i]);}++i;cs.push(x);}
+         json::Value units=o.get("units");units.set("missing",json::Value::array());o.set("units",units);o.set("cases",cs);orders.push(o);d.set("orders",orders);return handCardRows(d,0);};
+     int64_t cy=0,bob=0;{auto d=golden("terminal_ask");for(auto& c:d.get("orders").items()[0].get("cases").items()){if(c.get("where").string()=="delivered")cy=c.get("delivered_by").integer();else if(!c.get("mine").boolean()&&c.get("holder").integer())bob=c.get("holder").integer();}}
+     auto r=with({cy,bob,cy,cy,cy});CHECK(is(r,2,"Friends delivered: 5 (cases 1, 3, 4, 5 by Cy, case 2 b"));
+     r=with({991,992,993,991,991});CHECK(is(r,2,"Friends delivered: 5")&&!is(r,2,"("));}
     // A player-typed name is never markup.
     {auto d=golden("terminal_ask");json::Value players=json::Value::array();for(auto& p:d.get("players").items()){json::Value q=p;if(p.get("name").string()=="Bob")q.set("name","<color name=red>Bob");players.push(q);}d.set("players",players);
      json::Value orders=json::Value::array();json::Value o=d.get("orders").items()[0];json::Value cs=json::Value::array();for(auto& c:o.get("cases").items()){json::Value x=c;if(x.get("holder_name").string()=="Bob")x.set("holder_name","<color name=red>Bob");cs.push(x);}o.set("cases",cs);orders.push(o);d.set("orders",orders);
