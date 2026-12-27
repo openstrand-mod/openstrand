@@ -4939,6 +4939,8 @@ Things of yours that are kept for you: {#1}.
 F9 in the game gives them to you.
 You keep your own gear.
 With you: {#1}.
+Given back to you.
+More when there is room: {#1}.
 In your lockers: {#1}.
 Things of yours without a place in this save: {#1}.
 {1} gives them to you.

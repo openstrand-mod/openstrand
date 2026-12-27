@@ -35,6 +35,15 @@ std::string caseNumbers(const std::vector<int64_t>& units){
 const Value* decision(const Value& doc,const std::string& type,int64_t mission,bool anyMission=false){
     for(auto& x:doc.get("decisions").items())if(x.get("type").string()==type&&(anyMission||x.get("mission").integer()==mission))return &x;
     return nullptr;}
+// The others who have the order; with none of them the terminal's own page says everything there is to say.
+std::vector<int64_t> othersOf(const Value& order){std::vector<int64_t> out;for(auto& p:order.get("participants").items())if(!p.get("you").boolean()&&p.get("party").isInt())out.push_back(p.get("party").integer());return out;}
+bool onlyMine(const Value& order){
+#ifndef MUTANT_STORYCARDS_ALONE
+    return !order.get("shared").boolean()||othersOf(order).empty();
+#else
+    (void)order;return false;
+#endif
+}
 void put(Rows& out,const Line& l){if(!l.str().empty())out.push_back(l.str());}
 }
 
@@ -44,6 +53,9 @@ bool handCardShown(const storypanel::Facts& f){
 #endif
 #ifdef MUTANT_STORYCARDS_EVENT
     if(f.cutscene)return false;   // live cd3: the game's event test is true at the terminal's menu, so the card never came
+#endif
+#ifndef MUTANT_STORYCARDS_EVERY_PAGE
+    if(!f.handPage)return false;   // the other pages of the terminal are full: live st54, the card stood over their text
 #endif
     return f.cardTerminal&&f.inWorld&&!f.loading&&!f.photoMode&&!f.dead&&!f.paused;}
 bool voteCardShown(const storypanel::Facts& f){
@@ -71,7 +83,9 @@ std::string handWhy(const Value& doc,const storypanel::Facts& f){
     if(f.paused)return "paused";
     if(f.dead)return "dead";
     if(f.photoMode)return "photo-mode";
+    if(!f.handPage)return "other-page";
     if(handOrder(doc)<0)return "no-shared-order";
+    if(onlyMine(doc.get("orders").items()[size_t(handOrder(doc))]))return "only-you";
     return handCardShown(f)?"":"hidden";
 }
 std::string voteWhy(const Value& doc,const storypanel::Facts& f){
@@ -91,6 +105,7 @@ Rows handCardRows(const Value& doc,int index){
     if(index<0||size_t(index)>=orders.size())return {};
     const Value& o=orders[size_t(index)];const Names N(doc);const int64_t mission=o.get("mission").integer();
     const auto& cases=o.get("cases").items();
+    if(onlyMine(o))return {};
     Rows out;
     {Line l(CardVisible);l.text("HAND-IN: "+storypanel::orderTitle(o));put(out,l);}
     // On your back: the cases this porter carries.
@@ -105,9 +120,9 @@ Rows handCardRows(const Value& doc,int index){
         if(c.get("where").string()!="delivered")continue;
 #endif
         units.push_back(c.get("unit").integer());by.push_back("case "+num(c.get("unit").integer()+1)+" by "+N.of(c.get("delivered_by").integer()));}
-     Line l(CardVisible);l.text("Friends delivered: "+num(int64_t(units.size())));
+     if(!units.empty()){Line l(CardVisible);l.text("Friends delivered: "+num(int64_t(units.size())));
      if(!by.empty()){std::string t;for(size_t i=0;i<by.size()&&i<3;++i)t+=(i?", ":"")+by[i];if(by.size()>3)t+=" ..";l.text(" ("+t+")");}
-     put(out,l);}
+     put(out,l);}}
     // Missing, and where each one is.
     int64_t missing=int64_t(o.get("units").get("missing").items().size());
     {std::string where;std::vector<std::pair<std::string,std::vector<int64_t>>> groups;   // by place, in order: "cases 1, 2, 3 Bob, case 4 ground"
@@ -124,29 +139,22 @@ Rows handCardRows(const Value& doc,int index){
      if(cases.empty()&&missing)l.text(" (where they are is not known yet)");
      else if(!where.empty())l.text(" ("+where+")");
      put(out,l);}
-    // The group's rule, in one line, and what Confirm does.
+    // What Confirm does under the group's rule.
     const std::string early=doc.get("rules").get("story_early_finish").string();
-    std::vector<int64_t> others;for(auto& p:o.get("participants").items())if(!p.get("you").boolean()&&p.get("party").isInt())others.push_back(p.get("party").integer());
+    const std::vector<int64_t> others=othersOf(o);
     const Value* asked=decision(doc,"early_finish",mission);const Value* permit=decision(doc,"early_finish_permit",mission);
-    const bool alone=others.empty()||!o.get("shared").boolean();
-    {Line l(CardVisible);
-     if(alone)l.text("Only you have this order.");
-     else if(early=="ask")l.text("Group rule: the group agrees to finish early.");
-     else if(early=="all")l.text("Group rule: every case is needed.");
-     else l.text("Group rule: you may finish when you like.");
-     put(out,l);}
 #ifndef MUTANT_STORYCARDS_RULE
-    const bool allow=alone||early=="allow"||early.empty();
+    const bool allow=early=="allow"||early.empty();
 #else
     const bool allow=true;
 #endif
-    const bool all=!alone&&early=="all"&&missing>0;
+    const bool all=early=="all"&&missing>0;
     {Line l(CardVisible);l.text("Confirm ").glyph(ConfirmGlyph);
      if(missing==0)l.text(" hands in everything: nothing is missing.");
      else if(permit)l.text(" finishes: the group agreed.");
      else if(asked&&asked->get("mine").string()=="asker")l.text(" waits: you asked the group.");
-     else if(allow)l.text(alone?" finishes it for you.":" finishes for you; friends keep theirs.");
-     else if(all)l.text(" will not finish the order.");
+     else if(allow)l.text(" finishes for you; friends keep theirs.");
+     else if(all)l.text(" will not finish: every case is needed.");
      else l.text(" asks "+N.list(others)+" ("+num(world::storycases::AskSeconds)+" s).");
      put(out,l);
      Line m(CardVisible);

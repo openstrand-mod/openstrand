@@ -28,10 +28,11 @@ struct Facts {
     bool held=false;       // the panel's key is down
     bool paused=false;     // the pause menu is open (the panel still draws, over it; the strip is not shown)
     bool tracker=false;    // the game's own list of orders is on the screen (ui_native.h trackerShown): the strip waits, both stand top left
-    // For the two cards (storycards.h): the terminal's menu is open (the game's TerminalOperation flags), a group cutscene vote runs
+    // For the two cards (storycards.h): the terminal's menu is open (the game's TerminalOperation flags) and on a page
+    // where cargo is handed in (ui.h handInPage; true while the page cannot be read), a group cutscene vote runs
     // (the vote's own scene, not the game's cutscene flag), how long ago this game's vote was decided (-1: it is not), and the two
     // switches that decide whether each card is drawn at all (config story_card_terminal, story_card_cutscene).
-    bool terminal=false,voteScene=false;int64_t voteDecidedMs=-1;bool cardTerminal=true,cardCutscene=true;
+    bool terminal=false,handPage=true,voteScene=false;int64_t voteDecidedMs=-1;bool cardTerminal=true,cardCutscene=true;
 };
 // Which of the two is shown now.
 bool stripShown(const Facts&);

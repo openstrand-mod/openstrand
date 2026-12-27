@@ -175,6 +175,7 @@ were undone (`story-group-own.json`), and the game's first `hello` hands that to
   the other save does not have: the nearest locker.
 - What only the other player had is put aside. **F9** gives it to the player, as with the host's cargo.
 - What was on a vehicle or in the private room has no place in the other save and waits for **F9** too.
+- **F9** puts what lay in a locker back into that locker and gear back to its place on the body; the rest goes on the player's back.
 
 Things for the body are made at the player's feet and then put into their place with the game's own calls, because the game's own way to give Sam an
 item only knows cargo (live: boots ended nowhere). With no room at that place they go on his back, with no room there either they lie at his feet.

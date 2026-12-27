@@ -809,8 +809,14 @@ void Core::reply(uint64_t tag,int status,const std::string& text,uint64_t now){
         return;}
     if(pd.op==Op::Restore){
         if(transient){restoreWanted_=true;return;}
-        try{auto d=json::parse(text);if(status==200){const auto n=d.get("restored").integer(0),w=d.get("waiting").integer(0),left=d.get("remaining").integer(0);
-            out_.notices.push_back(n?std::to_string(n)+(n==1?" item":" items")+" given back to you"+(left?" ("+std::to_string(left)+" more when there is room)":""):w?"The items put aside are not confirmed yet; try again in a moment":"No items are put aside for you");}
+        try{auto d=json::parse(text);if(status==200){const auto n=d.get("restored").integer(0),w=d.get("waiting").integer(0),left=d.get("remaining").integer(0),stored=d.get("stored").integer(0);
+#ifndef MUTANT_CASELEDGER_RESTORE_PLACES
+            // Made at once: back in the locker it lay in, or at its place on his body.
+            for(auto& p:d.get("places").items()){const auto slot=p.get("slot").integer(0);if(p.get("id").isString()&&slot>0&&slot<256)places_[p.get("id").string()]=uint8_t(slot);}
+            for(auto& v:d.get("cases").items()){Case c;if(!readCase(v,c))continue;applyCase(c);if(c.where=="shelf")cases_[c.id].again=true;}
+#endif
+            out_.notices.push_back(n&&stored?"Given back to you. With you: "+std::to_string(n-stored)+". In your lockers: "+std::to_string(stored)+"."+(left?" More when there is room: "+std::to_string(left)+".":""):
+                n?std::to_string(n)+(n==1?" item":" items")+" given back to you"+(left?" ("+std::to_string(left)+" more when there is room)":""):w?"The items put aside are not confirmed yet; try again in a moment":"No items are put aside for you");}
             else out_.notices.push_back("The items put aside could not be given back: the server refused");}
         catch(const std::exception&){}
         return;}

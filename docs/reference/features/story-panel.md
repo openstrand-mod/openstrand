@@ -73,12 +73,14 @@ Both are built by `storycards.h` from the same document and a few facts, and dra
 the 1920 canvas, 56 characters wide, layer 1).
 
 - **The hand-in card** is drawn while the terminal's menu is open (`ui::terminalOpen`: the game's `TerminalOperation` flags, not
-  while paused, loading or in a cutscene) and a shared order of this game is under way (the one with something pending first), at y 200.
+  while paused, loading or in a cutscene) on one of the two pages where cargo is handed in
+  (`ui::handInPage`: the terminal's first page and the summary of what is handed in; the other pages are full), and an order that others have
+  too is under way (the one with something pending first). It is not drawn when nobody else has the order.
   The game's "an event stops the game" test is true at the terminal's menu and is not asked. Rows: the order's title; what is
-  on your back (case numbers); what friends delivered and who delivered it; what is missing and where each case is (a
-  friend's name, the ground, stored, lost); the group's rule in one line; and what Confirm will do, with your own confirm
+  on your back (case numbers); what friends delivered and who delivered it (when they have); what is missing and where each case is (a
+  friend's name, the ground, stored, lost); and what Confirm will do under the group's rule, with your own confirm
   glyph: `allow` finishes for you and friends keep theirs, `ask` asks the others (their names and 60 s) and then confirm
-  again, `all` will not finish and a partial delivery is possible, and with nobody else on the order it finishes it for you.
+  again, `all` will not finish and a partial delivery is possible.
   While you have asked, it says so with the answers so far; when the group agreed, it says to confirm again within the
   time left. With nothing missing it says that Confirm hands in everything.
 
@@ -87,7 +89,6 @@ HAND-IN: Main order
 On your back: 2 (cases 1, 2)
 Friends delivered: 1 (case 5 by Cy)
 Missing: 2 (case 3 Bob, case 4 ground)
-Group rule: the group agrees to finish early.
 Confirm <glyph> asks Bob and Cy (60 s).
 Then confirm again.
 ```

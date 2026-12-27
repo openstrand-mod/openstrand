@@ -4968,6 +4968,8 @@ Things of yours that are kept for you: {#1}.	保管されている自分のも�
 F9 in the game gives them to you.	ゲーム内でF9を押すと受け取れます。
 You keep your own gear.	自分の装備はそのままです。
 With you: {#1}.	手持ち：{#1}。
+Given back to you.	返却されました。
+More when there is room: {#1}.	空きができたら受け取れる残り：{#1}。
 In your lockers: {#1}.	ボックスの中：{#1}。
 Things of yours without a place in this save: {#1}.	このセーブに置き場所のない自分のもの：{#1}。
 {1} gives them to you.	{1}で受け取れます。

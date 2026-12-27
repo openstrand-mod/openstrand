@@ -413,7 +413,7 @@ public:
 #endif
         auto stash=json::Value::array();
         for(auto& [account,batches]:stash_)for(auto& b:batches){auto e=json::Value::object();e.set("account",account);e.set("id",b.id);e.set("generation",b.generation);e.set("how",b.how);e.set("made",b.made);e.set("confirmed",b.confirmed);
-            auto items=json::Value::array();for(auto& x:b.items){auto i=json::Value::object();i.set("hash",x.hash);auto life=json::Value::array();for(auto n:x.life)life.push(n);i.set("life",life);i.set("amount",x.amount);i.set("where",x.where);i.set("carrier",x.carrier);i.set("restored",x.restored);items.push(i);}
+            auto items=json::Value::array();for(auto& x:b.items){auto i=json::Value::object();i.set("hash",x.hash);auto life=json::Value::array();for(auto n:x.life)life.push(n);i.set("life",life);i.set("amount",x.amount);i.set("where",x.where);i.set("carrier",x.carrier);if(x.slot)i.set("slot",x.slot);i.set("restored",x.restored);items.push(i);}
             e.set("items",items);stash.push(e);}
 #ifdef MUTANT_CASES_STASH_NOT_SAVED
         stash=json::Value::array();
@@ -467,7 +467,7 @@ public:
             Stash b;const auto account=e.get("account").string();b.id=e.get("id").string();b.generation=e.get("generation").string();b.how=e.get("how").string();b.made=e.get("made").integer(-1);b.confirmed=e.get("confirmed").boolean();
             if(account.empty()||b.id.empty()||!generationOk(b.generation)||b.made<0||!e.get("items").isArray()||e.get("items").items().empty())bad();
             for(auto& i:e.get("items").items()){StashItem x;if(!i.get("hash").isInt()||i.get("hash").integer()<1||i.get("hash").integer()>0xffffffffll||!condition(i.get("life"),x.life)||!quantity(i.get("amount")))bad();
-                x.hash=uint32_t(i.get("hash").integer());x.amount=i.get("amount").real();x.where=i.get("where").string();x.carrier=i.get("carrier").string();x.restored=i.get("restored").boolean();
+                x.hash=uint32_t(i.get("hash").integer());x.amount=i.get("amount").real();x.where=i.get("where").string();x.carrier=i.get("carrier").string();x.restored=i.get("restored").boolean();const auto slot=i.get("slot").integer(0);if(slot<0||slot>255)bad();x.slot=int(slot);
                 if((x.where!="porter"&&!storage(x.where))||(storage(x.where)&&!carrierOk(x.carrier)))bad();
                 b.items.push_back(x);if(++stashed>StashMax)bad();}
             auto& v2=s.stash_[account];if(v2.size()>=StashBatchesMax)bad();v2.push_back(std::move(b));}
@@ -478,7 +478,7 @@ public:
     // Joiner cargo (docs/design/joiner-cargo.md). The rules (World sets them from the server's policy before each call).
     struct Joiner {std::string mode="host",fallback="host",gear="keep";int64_t timeout=120;};
     void joiner(const Joiner& j){joiner_=j;}
-    struct StashItem {uint32_t hash=0;std::array<double,2> life{};double amount=0;std::string where,carrier;bool restored=false;};
+    struct StashItem {uint32_t hash=0;std::array<double,2> life{};double amount=0;std::string where,carrier;bool restored=false;int slot=0;};   // slot: the place on his body it was worn or carried at, 0 when not known
     struct Stash {std::string id,generation,how;int64_t made=0;bool confirmed=false;std::vector<StashItem> items;};
     const std::vector<Stash>* stashOf(const std::string& account) const {auto i=stash_.find(account);return i==stash_.end()?nullptr:&i->second;}
     size_t stashedItems(const std::string& account) const {size_t n=0;if(auto* v=stashOf(account))for(auto& b:*v)for(auto& x:b.items)n+=!x.restored;return n;}
@@ -712,7 +712,7 @@ private:
         std::vector<StashItem> waits;auto given=json::Value::array();
         for(size_t n=0;n<items.size();++n){if(there[n])continue;const OwnItem& x=items[n];
             const bool placed=x.where=="porter"||(x.where=="shelf"&&lockerCarrier(x.carrier));
-            if(choice=="save"||!placed||mine>=OwnMax||counter_==uint64_t(INT64_MAX)){StashItem w;w.hash=x.hash;w.life=x.life;w.amount=x.amount;w.where=x.where;w.carrier=x.carrier;waits.push_back(w);continue;}
+            if(choice=="save"||!placed||mine>=OwnMax||counter_==uint64_t(INT64_MAX)){StashItem w;w.hash=x.hash;w.life=x.life;w.amount=x.amount;w.where=x.where;w.carrier=x.carrier;w.slot=x.slot;waits.push_back(w);continue;}
             Case c;c.creator=c.owner=c.holder=me;c.where=x.where;c.carrier=x.carrier;c.hash=x.hash;c.item=0;c.life=x.life;c.amount=x.amount;c.at=here;c.ref=ownRef(batch,n);
             c.id=nextId();c.made=now;touch(c,now);cases_.emplace(c.id,c);refs_[{me,c.ref}]=c.id;++mine;++made;
             auto g=json::Value::object();g.set("case",entry(c));if(x.slot)g.set("slot",x.slot);given.push(g);}
@@ -729,11 +729,12 @@ private:
         if(!b->confirmed){b->confirmed=true;++version_;}
         Answer a;a.body=json::Value::object();a.body.set("format",1);a.body.set("confirmed",true);return a;}
     // Gives the account's stashed items back: each becomes a case on their porter (the game makes the item the way it makes any case
-    // the ledger gives it), with the condition and amount it had. Only batches the game confirmed deleting; never more than were stashed.
+    // the ledger gives it), with the condition and amount it had; what lay in a locker goes back into that locker, and what he wore or carried is
+    // named with its place on his body. Only batches the game confirmed deleting; never more than were stashed.
     Answer restore(const std::string& me,int64_t now,const Lookup& lookup){
-        size_t made=0,left=0,waiting=0,mine=0,live=0;for(auto& kv:cases_)if(counted(kv.second)){++live;mine+=kv.second.creator==me;}
+        size_t made=0,stored=0,left=0,waiting=0,mine=0,live=0,owned=0;for(auto& kv:cases_){const Case& c=kv.second;if(counted(c)){++live;mine+=c.creator==me;}else if(!ended(c)&&ownThing(c))owned+=c.creator==me;}
         const Place here=lookup?lookup(me,"porter",""):Place{};
-        auto list=json::Value::array();auto it=stash_.find(me);
+        auto list=json::Value::array(),places=json::Value::array();auto it=stash_.find(me);
         if(it!=stash_.end()){
             for(auto b=it->second.begin();b!=it->second.end();){
 #ifndef MUTANT_CASES_RESTORE_UNCONFIRMED
@@ -741,19 +742,28 @@ private:
 #endif
                 size_t idx=0;
                 for(auto& x:b->items){++idx;if(x.restored)continue;
-                    if(mine>=PerPlayer||live>=MaxCases||counter_==uint64_t(INT64_MAX)){++left;continue;}
+                    // What a catch-up put aside or kept waiting stays a thing of that catch-up: undone, it ends with it (live gs21: nine things twice).
+#ifndef MUTANT_CASES_RESTORE_OUTLIVES_UNDO
+                    const bool own=(b->how=="own"||b->how=="own-waits")&&b->generation.compare(0,4,"own-")==0;
+#else
+                    const bool own=false;
+#endif
+                    if((own?owned>=OwnMax:mine>=PerPlayer||live>=MaxCases)||counter_==uint64_t(INT64_MAX)){++left;continue;}
                     Case c;c.creator=c.owner=me;c.where="porter";c.holder=me;c.hash=x.hash;c.item=0;c.life=x.life;c.amount=x.amount;c.at=here;
-                    c.ref=json::Value("restore:"+b->id+"."+std::to_string(idx)).dump();
+#ifndef MUTANT_CASES_RESTORE_LOCKER
+                    if(x.where=="shelf"&&lockerCarrier(x.carrier)){c.where="shelf";c.carrier=x.carrier;++stored;}
+#endif
+                    c.ref=json::Value((own?"own:"+b->generation.substr(4)+".":"restore:")+b->id+"."+std::to_string(idx)).dump();
                     c.id=nextId();c.made=now;seen_[me]=now;touch(c,now);cases_.emplace(c.id,c);refs_[{me,c.ref}]=c.id;
 #ifndef MUTANT_CASES_RESTORE_TWICE
                     x.restored=true;
 #endif
-                    ++made;++mine;++live;list.push(entry(c));}
+                    ++made;if(own)++owned;else{++mine;++live;}list.push(entry(c));if(x.slot&&c.where=="porter"){auto p=json::Value::object();p.set("id",c.id);p.set("slot",x.slot);places.push(p);}}
                 bool all=std::all_of(b->items.begin(),b->items.end(),[](const StashItem& x){return x.restored;});
                 if(all)b=it->second.erase(b);else ++b;}
             if(it->second.empty())stash_.erase(it);}
         if(made){for(auto& kv:firsts_)if(kv.first.first==me&&!kv.second.batch.empty()&&!batchOf(me,kv.second.batch))kv.second.batch.clear();++version_;}
-        Answer a;a.body=json::Value::object();a.body.set("format",1);a.body.set("restored",uint64_t(made));a.body.set("remaining",uint64_t(left));a.body.set("waiting",uint64_t(waiting));a.body.set("cases",list);return a;}
+        Answer a;a.body=json::Value::object();a.body.set("format",1);a.body.set("restored",uint64_t(made));a.body.set("stored",uint64_t(stored));a.body.set("remaining",uint64_t(left));a.body.set("waiting",uint64_t(waiting));a.body.set("cases",list);a.body.set("places",places);return a;}
     static bool generationOk(const std::string& g){return !g.empty()&&g.size()<=64&&std::all_of(g.begin(),g.end(),[](char c){return (c>='0'&&c<='9')||(c>='a'&&c<='z')||(c>='A'&&c<='Z')||c=='.'||c=='_'||c==':'||c=='-';});}
     struct MuleRound {uint32_t next=0;int64_t restock=0;uint64_t stamp=0;uint32_t item=0;double amount=0;};   // stamp: the version of its last change, for the feed
     static json::Value muleEntry(const std::string& uuid,const MuleRound& r,int64_t now){

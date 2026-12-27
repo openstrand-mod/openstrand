@@ -122,6 +122,7 @@ int deviceSubPage(const discovery::Sampler& s,mod::ImageBase base){
     return sub;
 }
 }
+int terminalPage(const discovery::Sampler& s,mod::ImageBase base){return deviceSubPage(s,base);}
 uint64_t pageTable(mod::ImageBase base){
 #ifndef MUTANT_UI_XBOX_PAGES
     if(base.map()&&std::strcmp(base.map()->name,"xbox")==0)return XboxPageTable;

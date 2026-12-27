@@ -237,6 +237,7 @@ static Value ownHello(const std::vector<Item>& held,const std::vector<Mine>& min
         t.set("items",items);own.set("take",t);}
     d.set("own",own);return d;}
 static Item thing(int hash,double wear=1,double amount=0,const std::string& where="porter",const std::string& carrier=""){Item i(hash);i.life0=wear;i.amount=amount;i.where=where;i.carrier=carrier;return i;}
+static bool worn(const Value& answers,size_t n,double wear){const auto list=answers.items();if(n>=list.size()||!list[n].has("life"))return false;const auto life=list[n].get("life").items();return !life.empty()&&life[0].real()==wear;}
 static size_t alive(const cases::Store& s,const std::string& me){size_t n=0;const auto saved=s.save();for(auto& c:saved.get("records").items())n+=c.get("holder").string()==me;return n;}
 static void ownThings(){
     using V=std::vector<std::string>;
@@ -247,7 +248,7 @@ static void ownThings(){
     {Lab l;l.s.joiner(rule("ask"));auto a=l.say("bob",ownHello(copy(),mine()));
      CHECK(a.status==200&&doOf(a)==V({"adopt","adopt","aside","aside"}));
      auto& own=a.body.get("own");CHECK(state(a)=="done"&&own.get("kept").integer()==2&&own.get("given").integer()==2&&own.get("waiting").integer()==1);
-     auto& answers=a.body.get("answers").items();CHECK(!answers[0].has("life")&&answers[1].get("life").items()[0].real()==0.4);   // the boots become as worn as his
+     auto& answers=a.body.get("answers").items();CHECK(!answers[0].has("life")&&worn(a.body.get("answers"),1,0.4));   // the boots become as worn as his
      auto& given=own.get("cases").items();CHECK(given.size()==2);
      if(given.size()==2){auto c=given[0].get("case");CHECK(c.get("hash").integer()==104&&c.get("where").string()=="porter"&&c.get("holder").string()=="bob"&&c.get("amount").real()==5&&c.get("life").items()[0].real()==0.5&&given[0].get("slot").integer()==15);
          c=given[1].get("case");CHECK(c.get("hash").integer()==105&&c.get("where").string()=="shelf"&&c.get("carrier").string()=="term-205-19"&&!given[1].has("slot"));}
@@ -257,14 +258,14 @@ static void ownThings(){
      auto b=l.say("bob",ownHello(copy(),mine()));CHECK(doOf(b)==V({"adopt","adopt","aside","aside"})&&state(b)=="known"&&b.body.get("batch").string()==a.body.get("batch").string()&&alive(l.s,"bob")==2&&l.s.stashedItems("bob")==3);
      // The game ended before it saved: what it deleted is in the save again and goes again, though the server has been told; played on, nothing goes.
      auto done=Value::object();done.set("op","confirm");done.set("batch",a.body.get("batch"));CHECK(l.say("bob",done).status==200);
-     b=l.say("bob",ownHello(copy(),mine()));CHECK(doOf(b)==V({"adopt","adopt","aside","aside"})&&b.body.get("answers").items()[1].get("life").items()[0].real()==0.4&&l.s.stashedItems("bob")==3&&alive(l.s,"bob")==2);
+     b=l.say("bob",ownHello(copy(),mine()));CHECK(doOf(b)==V({"adopt","adopt","aside","aside"})&&worn(b.body.get("answers"),1,0.4)&&l.s.stashedItems("bob")==3&&alive(l.s,"bob")==2);
      b=l.say("bob",ownHello(copy(),mine(),"b1","own",false));CHECK(doOf(b)==V({"adopt","adopt","adopt","adopt"})&&l.s.stashedItems("bob")==3);
      // It was carried out: his things are his cases, found again by their item and place.
      std::vector<Item> after{thing(100),thing(101,0.4),thing(104,0.5,5),thing(105,1,2,"shelf","term-205-19")};
      auto c=l.say("bob",ownHello(after,mine()));CHECK(doOf(c)==V({"adopt","adopt","keep","keep"})&&alive(l.s,"bob")==2);
      // Everything that waits can be fetched, once.
      auto r=Value::object();r.set("op","restore");auto f=l.say("bob",r);CHECK(f.body.get("restored").integer()==3&&l.s.stashedItems("bob")==0&&l.say("bob",r).body.get("restored").integer()==0);
-     CHECK(doOf(l.say("bob",ownHello(copy(),mine())))==V({"adopt","adopt","keep","aside"})&&l.s.stashedItems("bob")==0);   // the fetched gun is his case now; the stored crate lies on his back, so the one in the locker goes
+     CHECK(doOf(l.say("bob",ownHello(copy(),mine())))==V({"adopt","adopt","keep","keep"})&&l.s.stashedItems("bob")==0);   // the fetched gun and crate are his cases now, the crate in the locker it lay in
      // The next start from another save is a batch of its own; another player's batch of the same name too.
      CHECK(state(l.say("bob",ownHello({},{{thing(110)}},"b2")))=="done"&&state(l.say("ann",ownHello({},{{thing(110)}},"b1")))=="done");}
     // Undo: the save of before is back with those things in it, so what was made for him ends and nothing waits; the batch is never carried out after it.
@@ -305,7 +306,16 @@ static void ownThings(){
     // Played on before the server heard of it: what the save has may be his own by now, so nothing is put aside, and he gets what is missing.
     {Lab l;auto a=l.say("bob",ownHello(copy(),mine(),"b1","own",false));CHECK(doOf(a)==V({"adopt","adopt","adopt","adopt"})&&a.body.get("own").get("given").integer()==2&&!a.body.get("answers").items()[1].has("life")&&!a.body.has("batch"));}
     {Lab l;auto a=l.say("bob",ownHello(copy(),mine(),"b1","both"));CHECK(doOf(a)==V({"adopt","adopt","adopt","adopt"})&&a.body.get("own").get("given").integer()==2&&l.s.stashedItems("bob")==1);}
-    {Lab l;auto a=l.say("bob",ownHello(copy(),mine(),"b1","save"));CHECK(doOf(a)==V({"adopt","adopt","adopt","adopt"})&&a.body.get("own").get("given").integer()==0&&a.body.get("own").get("waiting").integer()==3&&l.s.stashedItems("bob")==3&&alive(l.s,"bob")==0);}
+    {Lab l;auto a=l.say("bob",ownHello(copy(),mine(),"b1","save"));CHECK(doOf(a)==V({"adopt","adopt","adopt","adopt"})&&a.body.get("own").get("given").integer()==0&&a.body.get("own").get("waiting").integer()==3&&l.s.stashedItems("bob")==3&&alive(l.s,"bob")==0);
+     // Asked for later, also after the server started anew: into the locker it lay in, to its place on his body, and what was on a vehicle to him.
+     cases::Store again;again.load(json::parse(l.s.save().dump()));l.s=again;
+     auto r=Value::object();r.set("op","restore");a=l.say("bob",r);CHECK(a.body.get("restored").integer()==3&&a.body.get("stored").integer()==1);
+     std::map<int64_t,std::string> at;const auto back=a.body.get("cases"),slots=a.body.get("places");std::map<std::string,int64_t> on;for(auto& p:slots.items())on[p.get("id").string()]=p.get("slot").integer();
+     for(auto& c:back.items())at[c.get("hash").integer()]=c.get("where").string()+"/"+(c.has("carrier")?c.get("carrier").string():"")+"/"+std::to_string(on[c.get("id").string()]);
+     CHECK(at==(std::map<int64_t,std::string>{{104,"porter//15"},{105,"shelf/term-205-19/0"},{106,"porter//0"}}));
+     // Undone after that: his save has them, so what he fetched ends too and is named, or he would have everything twice.
+     std::vector<Item> before;for(auto& m:mine())before.push_back(m.item);
+     CHECK(alive(l.s,"bob")==3);a=l.say("bob",ownHello(before,{},"","own",true,{"b1"}));CHECK(doOf(a)==V({"adopt","adopt","adopt","adopt","adopt"})&&alive(l.s,"bob")==0&&a.body.get("own").get("ended").items().size()==3);}
     // The record of a save written without a server names the group's cases he had as well: those are here already and stay one.
     {Lab l;l.make("bob",7,"porter");auto d=ownHello({},{{thing(123,12.5)},{thing(123,12.5)},{thing(104)}});auto o=d.get("own"),t=o.get("take");t.set("apart",false);o.set("take",t);d.set("own",o);
      auto a=l.say("bob",d);CHECK(a.body.get("own").get("given").integer()==2&&alive(l.s,"bob")==3);

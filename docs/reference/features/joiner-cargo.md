@@ -53,7 +53,8 @@ The player can answer in advance with the launcher's setting Host's cargo in my 
 ## Getting items back
 
 Items put aside are kept for good. Press F9 in the game (`joiner_restore_key`, 0 turns it off) and the server turns the
-confirmed batches back into cargo on the player's back, with their condition and amount; a batch given back is erased. The
+confirmed batches back into cargo on the player's back, with their condition and amount; a batch given back is erased. What
+lay in a private locker goes back into that locker, and gear goes to the place on the body it was worn at when that is known. The
 game makes the items through the normal ledger (a notice says how many). The caps of the ledger apply; what does not fit
 stays in the stash.
 

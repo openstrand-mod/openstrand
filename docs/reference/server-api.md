@@ -808,8 +808,9 @@ All endpoints require `X-Coop-Token` and respect `cargo=on` (or `together=on` fo
   is sent), `batch` and `aside` (the count). Under the rule `ask` with something to put aside, the answer carries
   `question:{"have":N,"order":N,"merge":N,"seconds":N}` instead and puts nothing aside until an `answer`; `decided` names
   the outcome once there is one. `{"op":"confirm","batch":"s1"}` says the game deleted that batch (restore needs it);
-  `{"op":"restore"}` makes the caller's confirmed batches into `porter` cases with their condition and amount and answers
-  `{"restored":N}`. Rules: `joiner_cargo`, `joiner_cargo_fallback`, `joiner_cargo_gear`, `joiner_cargo_timeout_seconds`.
+  `{"op":"restore"}` makes the caller's confirmed batches into cases of theirs with their condition and amount: a thing that lay in a private
+  locker goes back into that locker (`shelf`), everything else to the porter. It answers `restored`, `stored` (how many of them went into lockers),
+  `remaining` (no room yet), `waiting` (batches not confirmed), `cases`, and `places` (`{"id","slot"}`: the place on the body, where it is known). Rules: `joiner_cargo`, `joiner_cargo_fallback`, `joiner_cargo_gear`, `joiner_cargo_timeout_seconds`.
 - `GET .../coop/cases?since=V&area=N&x=X&z=Z&r=R&job=N` returns `format:1`, `on:true`, numeric `version`, `full`,
   `more`, `wait_ms`, `cases`, `removed`, and `mules`. The complete MULE round metadata is included on every page:
   `[{"uuid":"...","round":1,"restock_in":7200}]`; the duration is remaining server seconds, independent of radius. Radius defaults to 1500 m and is capped at 3000 m. Selection uses area

@@ -86,6 +86,10 @@ inline const char* subPageName(int id){
         "Racing","RacingConfirm","ManualTop","CliffMemories","Uniform","FinalResult","Load"};
     return id>=0&&id<int(SubPageCount)?names[id]:nullptr;
 }
+// The terminal's pages where cargo is handed in: its first page (Delivery: take on, deliver) and the summary of what is handed in (HandOver).
+constexpr int PageDelivery=8,PageHandOver=10;
+inline bool handInPage(int subPage){return subPage<0||subPage==PageDelivery||subPage==PageHandOver;}   // not readable: as if it were one
+int terminalPage(const discovery::Sampler&,mod::ImageBase);   // the sub-page alone, -1 when unreadable
 enum class Kind:uint8_t{Unknown,Loading,Paused,Menu,Cutscene,Busy,Frontend,Gameplay};
 inline const char* kindName(Kind k){static const char* const n[]={"unknown","loading","paused","menu","cutscene","busy","frontend","gameplay"};return n[size_t(k)];}
 struct State {

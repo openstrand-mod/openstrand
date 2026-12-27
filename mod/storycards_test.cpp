@@ -27,20 +27,18 @@ Facts play(){Facts f;f.inWorld=true;return f;}
 int main(){
     // The hand-in card.
     {auto r=hand("shared_order_each");print("shared_order_each (rule allow)",r);
-     CHECK(r.size()==6&&is(r,0,"HAND-IN: Main order"));
+     CHECK(r.size()==5&&is(r,0,"HAND-IN: Main order"));
      CHECK(is(r,1,"On your back: 1 (case 1)"));
      CHECK(is(r,2,"Friends delivered: 1 (case 4 by Bob)"));                                           // MUTANT_STORYCARDS_FRIENDS counts Ann's own too
      CHECK(is(r,3,"<color name=yellow>Missing: 2</color> (case 2 Bob, case 3 ground)"));
-     CHECK(is(r,4,"Group rule: you may finish when you like."));
-     CHECK(is(r,5,"Confirm <ds-ficon name=actc_Decide> finishes for you; friends keep theirs."));}  // MUTANT_STORYCARDS_RULE says this for every rule
+     CHECK(is(r,4,"Confirm <ds-ficon name=actc_Decide> finishes for you; friends keep theirs."));}  // MUTANT_STORYCARDS_RULE says this for every rule
     {auto r=hand("terminal_ask");print("terminal_ask (rule ask)",r);
      CHECK(is(r,1,"On your back: 2 (cases 1, 2)")&&is(r,2,"Friends delivered: 1 (case 5 by Cy)")&&is(r,3,"Missing: 2")&&is(r,3,"case 3 Bob, case 4 ground"));
-     CHECK(is(r,4,"Group rule: the group agrees to finish early."));
-     CHECK(is(r,5,"asks Bob and Cy (60 s).")&&is(r,6,"Then confirm again.")&&!has(r,"finishes for you"));}
+     CHECK(is(r,4,"asks Bob and Cy (60 s).")&&is(r,5,"Then confirm again.")&&!has(r,"finishes for you"));}
     {auto r=hand("terminal_all_rule");print("terminal_all_rule (rule all)",r);
-     CHECK(is(r,4,"Group rule: every case is needed.")&&is(r,5,"will not finish the order")&&is(r,6,"Partial delivery is possible"));}
+     CHECK(has(r,"will not finish: every case is needed.")&&has(r,"Partial delivery is possible"));}
     {auto r=hand("terminal_alone");print("terminal_alone",r);
-     CHECK(is(r,2,"Friends delivered: 0")&&is(r,4,"Only you have this order.")&&is(r,5,"finishes it for you.")&&!has(r,"Group rule"));}
+     CHECK(r.empty());Facts f=play();f.terminal=true;CHECK(handWhy(golden("terminal_alone"),f)=="only-you"&&handWhy(golden("terminal_ask"),f).empty());}   // MUTANT_STORYCARDS_ALONE: nobody else has it
     {auto r=hand("early_ask_mine");print("early_ask_mine (asked, waiting)",r);
      CHECK(has(r,"waits: you asked the group.")&&has(r,"1 of 2 agreed, 42 s left.")&&has(r,"where they are is not known yet"));}
     {auto r=hand("early_permit");print("early_permit (the group agreed)",r);
@@ -81,9 +79,9 @@ int main(){
     {auto d=golden("live_terminal_ask");Facts f=play();f.terminal=true;f.cutscene=true;
      CHECK(handCardShown(f)&&handWhy(d,f).empty());                                                            // MUTANT_STORYCARDS_EVENT
      auto c=cards(d,f);print("live_terminal_ask",c.hand);
-     CHECK(c.hand.size()==7&&is(c.hand,0,"HAND-IN: [Order No. 1] Smart Drug Delivery")&&is(c.hand,1,"On your back: 0")&&is(c.hand,3,"Missing: 4")&&is(c.hand,3,"cases 1, 2, 3, 4 Visiting Sam"));
-     CHECK(is(c.hand,5,"asks Visiting Sam (60 s)."));
-     Facts g=f;g.terminal=false;CHECK(handWhy(d,g)=="no-terminal");g=f;g.cardTerminal=false;CHECK(handWhy(d,g)=="switch-off");g=f;g.paused=true;CHECK(handWhy(d,g)=="paused");
+     CHECK(c.hand.size()==5&&is(c.hand,0,"HAND-IN: [Order No. 1] Smart Drug Delivery")&&is(c.hand,1,"On your back: 0")&&is(c.hand,2,"Missing: 4")&&is(c.hand,2,"cases 1, 2, 3, 4 Visiting Sam"));
+     CHECK(is(c.hand,3,"asks Visiting Sam (60 s)."));
+     Facts g=f;g.terminal=false;CHECK(handWhy(d,g)=="no-terminal");g=f;g.cardTerminal=false;CHECK(handWhy(d,g)=="switch-off");g=f;g.paused=true;CHECK(handWhy(d,g)=="paused");g=f;g.handPage=false;CHECK(handWhy(d,g)=="other-page"&&cards(d,g).hand.empty());   // MUTANT_STORYCARDS_EVERY_PAGE
      CHECK(handWhy(golden("solo_no_order"),f)=="no-shared-order");}
     // Nothing pending (everything on this porter's back, rule each): a shared order under way still gets its card.
     {auto d=golden("shared_order_each");json::Value orders=json::Value::array();json::Value o=d.get("orders").items()[0];json::Value cs=json::Value::array();

@@ -1797,7 +1797,12 @@ static void ownThings(){
     {OwnLab S;S.start(OwnLab::copy);S.pump(4);auto c=cj("c900","shelf","bob",500,0,0,33);c.insert(1,R"("carrier":"term-205-22",)");S.g->core.feed(200,feedOf({c}),S.g->now);S.pump(250);CHECK(!S.g->hashed(33)&&!act(S.g->actions,Action::Create));
      c=cj("c901","shelf","bob",500,0,0,34);c.insert(1,R"("carrier":"term-205-19",)");S.g->core.feed(200,feedOf({c}),S.g->now);S.pump(250);CHECK(S.in(34,7,205,19));}
     // What waits comes when he asks for it.
-    L.g->core.restore();L.pump(2);L.feed();L.pump(6);CHECK(L.g->hashed(14)&&L.g->hashed(21)&&L.g->hashed(22)&&L.server.stashedItems("bob")==0);
+    L.g->core.restore();L.pump(2);L.feed();L.pump(6);CHECK(L.g->hashed(14)&&L.g->hashed(21)&&L.in(22,7,201,19)&&L.server.stashedItems("bob")==0);   // what lay in a locker lies in it again
+    // He played with what the save has: his own comes to its places too, also without a read of the ledger in between.
+    {OwnLab S;S.start(OwnLab::copy,ownOf({mine[0],mine[1],mine[2],mine[3]},"b1",true,"save"));S.pump(12);CHECK(!S.g->hashed(12)&&!S.g->hashed(13)&&S.g->hashed(21)&&S.g->hashed(22));
+     S.g->core.restore();S.pump(12);CHECK(S.in(13,7,205,19)&&S.in(13,7,205,19)->amount==7&&S.g->count(13)==1&&S.in(12,1,0,1)&&S.g->count(12)==1&&S.g->hashed(14)&&S.g->hashed(14)->carrier==1);
+     bool told=false;for(auto& n:S.g->notices)told=told||n=="Given back to you. With you: 2. In your lockers: 1.";CHECK(told);
+     S.feed();S.pump(250);CHECK(S.g->count(13)==1&&S.g->count(12)==1&&S.g->count(14)==1);}
     // Undo: his save of before, with his things in it, and nothing on top.
     {OwnLab U;U.start(OwnLab::copy,ownOf(mine));U.pump(12);OwnThings undo;undo.undo={"b1"};U.start(OwnLab::before,undo);U.pump(4);U.feed();U.pump(250);
      for(uint32_t h:{11u,12u,13u,14u,15u})CHECK(U.g->count(h)==1);
