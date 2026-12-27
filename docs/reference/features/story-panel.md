@@ -78,7 +78,8 @@ block and its cargo pictures, above its usable materials.
   (`ui::handInPage`: the terminal's first page and the summary of what is handed in; the other pages are full), and an order that others have
   too is under way (the one with something pending first). It is not drawn when nobody else has the order.
   Only an order that is handed in within 100 m of the porter gets it (`storycards::elsewhere`): at the terminal where it was taken the card
-  would ask for its cases. An order whose destination is not known counts as here.
+  would ask for its cases. An order whose destination is not known counts as here. While a box of the game is open on the
+  page (`ui::dialogOpen`: a question, a tutorial) the card waits, because both stand in the same place.
   The game's "an event stops the game" test is true at the terminal's menu and is not asked. Rows: the order's title; what is
   on your back (case numbers); what friends delivered and who delivered it (when they have); what is missing and where each case is (a
   friend's name, the ground, stored, lost); and what Confirm will do under the group's rule, with your own confirm

@@ -90,6 +90,7 @@ inline const char* subPageName(int id){
 constexpr int PageDelivery=8,PageHandOver=10;
 inline bool handInPage(int subPage){return subPage<0||subPage==PageDelivery||subPage==PageHandOver;}   // not readable: as if it were one
 int terminalPage(const discovery::Sampler&,mod::ImageBase);   // the sub-page alone, -1 when unreadable
+bool dialogOpen(const discovery::Sampler&,mod::ImageBase);    // a box of the open page is up (a question, a tutorial); false when unreadable
 enum class Kind:uint8_t{Unknown,Loading,Paused,Menu,Cutscene,Busy,Frontend,Gameplay};
 inline const char* kindName(Kind k){static const char* const n[]={"unknown","loading","paused","menu","cutscene","busy","frontend","gameplay"};return n[size_t(k)];}
 struct State {

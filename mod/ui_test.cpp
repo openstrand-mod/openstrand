@@ -183,7 +183,7 @@ int main(){
         tag(12,textVtable,dlg,resource_(13,"btn_cancel"),{},wide(12,u"Cancel"));
         entry(modal,0,ok);entry(modal,1,dlg);q(layers+LayerArrayB,modal);d(layers+LayerCountB,2);q(layers+ModalDialog,dlg);
         auto head=read(s,base,true,true);
-        CHECK(head.focusTag==ok&&head.dialogTag==dlg&&head.focusIndex==1);
+        CHECK(head.focusTag==ok&&head.dialogTag==dlg&&head.focusIndex==1&&dialogOpen(s,base));
         CHECK(describe(head).find(" menu=Mission focus=btn_ok#1 text=\"OK\" dialog=dlg_head_out dialogtext=\"Head out?|OK|Cancel\"")!=std::string::npos);
         CHECK(matches(head,"dialog:dlg_head_out+focus:btn_ok")&&matches(head,"dialog:any")&&!matches(head,"focus:lst_item"));
         entry(modal,0,cancel);CHECK(describe(read(s,base,true,true)).find(" focus=btn_cancel#2 text=\"Cancel\" ")!=std::string::npos);
@@ -194,7 +194,7 @@ int main(){
             sawDialog=sawDialog||(r.find("UI dump dialog tag ")==0&&r.find("dlg_head_out \"Head out?|OK|Cancel\"")!=std::string::npos);}
         CHECK(sawPath&&sawModal&&sawDialog);
         // The dialog closed: back to the list.
-        d(layers+LayerCountB,0);q(layers+ModalDialog,0);CHECK(read(s,base,true,true).focusTag==row2&&matches(read(s,base,true,true),"dialog:none"));
+        d(layers+LayerCountB,0);q(layers+ModalDialog,0);CHECK(!dialogOpen(s,base));CHECK(read(s,base,true,true).focusTag==row2&&matches(read(s,base,true,true),"dialog:none"));
         // A real order list row carries its decorative panels and cursor variants before its text panel: more than
         // 64 tags. The reader must reach the text, not stop at 64 nodes (the Mission rows' text= was empty live).
         {

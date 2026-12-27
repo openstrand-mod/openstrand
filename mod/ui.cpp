@@ -182,6 +182,10 @@ State read(const discovery::Sampler& s,mod::ImageBase base,bool inWorld,bool foc
     readFocus(s,base,out);
     return out;
 }
+bool dialogOpen(const discovery::Sampler& s,mod::ImageBase base){
+    const auto now=read(s,base,true,false);uint64_t dialog=0;
+    return now.menuKnown&&now.page&&now.layers&&s.read(now.layers+ModalDialog,&dialog,8)&&dialog;
+}
 std::vector<std::string> dump(const discovery::Sampler& s,mod::ImageBase base,bool inWorld){
     std::vector<std::string> rows;char line[160];
     auto hex=[&](const char* what,uint64_t address,size_t bytes){

@@ -97,7 +97,7 @@ int main(){
     // When each card is drawn.
     {Facts f=play();CHECK(!handCardShown(f)&&!voteCardShown(f));                                              // MUTANT_STORYCARDS_SHOWN: the hand-in card with no terminal
      f.terminal=true;CHECK(handCardShown(f));
-     {Facts g=f;g.cardTerminal=false;CHECK(!handCardShown(g));}
+     {Facts g=f;g.cardTerminal=false;CHECK(!handCardShown(g));}{Facts g=f;g.box=true;CHECK(!handCardShown(g)&&handWhy(golden("terminal_ask"),g)=="box-open");}
      {Facts g=f;g.paused=true;CHECK(!handCardShown(g));}{Facts g=f;g.loading=true;CHECK(!handCardShown(g));}{Facts g=f;g.dead=true;CHECK(!handCardShown(g));}
      {Facts g=f;g.cutscene=true;CHECK(handCardShown(g));}{Facts g=f;g.inWorld=false;CHECK(!handCardShown(g));}
      Facts v=play();v.voteScene=true;CHECK(voteCardShown(v));v.cutscene=true;CHECK(voteCardShown(v));            // a cutscene is where it is drawn

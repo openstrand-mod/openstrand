@@ -58,6 +58,9 @@ bool handCardShown(const storypanel::Facts& f){
 #ifndef MUTANT_STORYCARDS_EVERY_PAGE
     if(!f.handPage)return false;   // the other pages of the terminal are full: live st54, the card stood over their text
 #endif
+#ifndef MUTANT_STORYCARDS_BOX
+    if(f.box)return false;   // live gs31: the locker's tutorial and the card were written over each other
+#endif
     return f.cardTerminal&&f.inWorld&&!f.loading&&!f.photoMode&&!f.dead&&!f.paused;}
 bool voteCardShown(const storypanel::Facts& f){
 #ifndef MUTANT_STORYCARDS_SWITCH
@@ -93,6 +96,7 @@ std::string handWhy(const Value& doc,const storypanel::Facts& f){
     if(f.dead)return "dead";
     if(f.photoMode)return "photo-mode";
     if(!f.handPage)return "other-page";
+    if(f.box)return "box-open";
     const int order=handOrder(doc,f.elsewhere);
     if(order<0)return handOrder(doc)<0?"no-shared-order":"handed-in-elsewhere";
     if(onlyMine(doc.get("orders").items()[size_t(order)]))return "only-you";
