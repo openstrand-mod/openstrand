@@ -498,7 +498,7 @@ def fabricate(tag, slot, name, item, count=1, aside=(), *, terminal_menu=None, e
     # The catalog (menu=Wish), or on a first visit its tutorial page whose OK has the focus (order 15).
     for _ in range(20):
         line = ui(tag, slot)
-        if _field(line, 'focus').startswith('pnl_wish_menu_tutorial_ok_button'):
+        if _field(line, 'focus').startswith(('pnl_wish_menu_tutorial_ok_button', 'pnl_tutorial_dialogue')):   # or a new thing's card
             pad_done(tag, slot, ['tap ENTER 150', 'wait 2500'], timeout=30); continue
         if 'focus=grd_cel_wish_menu_catalog_list_item' in line:
             break
