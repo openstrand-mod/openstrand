@@ -381,10 +381,11 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-BOSS-019** A quad's extra catchers are off (`kind.reinforce=false`).
   Live-proven (value 2, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md); b249c03 | Depends on:
   SB-ENEMY-001 | Accept: Over 90 s of fight only one catcher actor of the quad exists. | Matrix: yes
-- [ ] **SB-BOSS-020** A catch never kills (`mercy`).
-  Built not live (value 2, size M) | b249c03 (live: shows only on a catch, not seen: unknown) | Depends on: SB-ENEMY-001
-  | Accept: Caught by a mercy whale, the porter is never annihilated over 120 s and their blood stays above 0. | Matrix:
-  needs `porterstate` (proposed row)
+- [x] **SB-BOSS-020** A catch never kills (`mercy`).
+  Live-proven (value 2, size M) | live 2026-12-27, one whale toward one Sam: without mercy he is swallowed at the
+  second attack (annihilation, Game Over), with it eight attacks in 130 s and he lives; the eat event put back after
+  the fight | Depends on: SB-ENEMY-001 | Accept: Caught by a mercy whale, the porter is never annihilated over 120 s
+  and their blood stays above 0. | Matrix: needs `porterstate` (proposed row)
 - [ ] **SB-BOSS-021** A titan's body parts have their own life (`kind.parts`).
   Designed (value 1, size M) | docs/design/boss-trap-options.md#kind-options (part lives read by bossstate) | Depends
   on: SB-BOSS-011 | Accept: A titan with kind.parts=120 reads part lives 1.2 times the default. | Matrix: yes
@@ -458,10 +459,11 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Demens, a trap's soldiers; live 2026-12-02); docs/reference/features/story-bosses.md (a boss is handed over); BTs:
   SB-PATH-020 | Depends on: SB-PATH-008 | Accept: A MULE that player 1 attacks turns on player 1, and on player 2 when he
   comes nearer, and both see the same. | Matrix: needs `copy2`
-- [ ] **SB-PATH-020** Gazers, the world's and a job's, notice every player.
-  Built not live (value 3, size L) | docs/reference/features/enemies.md#gazers-that-notice-every-sam-group_gazer_authority
-  (following and sleeping run live, hunts and grabs not; off) | Depends on: SB-PATH-009 | Accept: A gazer that hunts
-  player 2 catches player 2, and player 1 sees it go there. | Matrix: needs `copy2`
+- [x] **SB-PATH-020** Gazers, the world's and a job's, notice every player.
+  Live-proven (value 3, size L) | VERIFICATION.md, live 2026-12-26 with group_gazer_authority and group_bt_hunts: a
+  gazer goes to the Sam who breathes, hunts, drags and catches him, and the other player sees the hunt where it is
+  (the switch: MULEs and BTs react to every Sam) | Depends on: SB-PATH-009 | Accept: A gazer that hunts player 2
+  catches player 2, and player 1 sees it go there. | Matrix: needs `copy2`
 - [x] **SB-PATH-010** A trap goes to the convoy member nearest its place (`games=nearest`).
   Live-proven (value 2, size S) | docs/reference/features/jobs.md (`games`); live 2026-12-27, two copies, three places
   (docs/VERIFICATION.md, trap options) | Depends on: SB-MODE-007 | Accept: With members at 50 m and 250 m only the
@@ -844,10 +846,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [ ] **SB-SHARE-011** Jobs travel over an OpenStrand link to linked servers.
   Not started (value 1, size M) | jobs.md#interfaces-as-built-the-server ("Not done") | Depends on: SB-SHARE-005 |
   Accept: A job published on server A is listed on linked server B. | Matrix: no
-- [ ] **SB-SHARE-012** Public race boards rank only relay-verified runs.
-  Built not live (value 2, size S) | world jobs tests; verdicts ran live 2026-11-23 (VERIFICATION.md#jobs (live
-  2026-11-23)), the public preset's ranking: unknown | Depends on: SB-MODE-002 | Accept: A run without relay places is
-  marked track-only and not ranked on a public preset. | Matrix: no
+- [x] **SB-SHARE-012** Public race boards rank only relay-verified runs.
+  Live-proven (value 2, size S) | 2026-12-27: the server on the runs of a live race: friends lists both track-only
+  runs, public none, and the one the relay saw once it is verified; world jobs tests | Depends on: SB-MODE-002 |
+  Accept: A run without relay places is marked track-only and not ranked on a public preset. | Matrix: no
 - [x] **SB-SHARE-013** The board is searched and filtered (near me, mode, length, tier, tags). Live-proven (value 2,
   size M) | docs/reference/features/job-finder.md; live 2026-12-22, two copies: search and shelves; not by distance |
   Depends on: SB-SHARE-008 | Accept: Near me lists jobs by start distance. | Matrix: no row yet
@@ -862,10 +864,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-SHARE-016** Before starting, a job shows its route and places on the map and a short preview.
   Live-proven (value 2, size M) | none | Depends on: SB-UI-006 | Accept: The board's detail lists route length, traps
   and tier. | Matrix: no row yet
-- [ ] **SB-SHARE-017** A story entry opened in Strandbox gets rules and triggers on top.
-  Built not live (value 2, size M) | docs/players/strandbox.md#story-jobs (`story`); game-free tests; fake world |
-  Depends on: SB-CARGO-010 | Accept: A story job with a time limit added saves and runs with the limit. | Matrix: no row
-  yet
+- [x] **SB-SHARE-017** A story entry opened in Strandbox gets rules and triggers on top.
+  Live-proven (value 2, size M) | live 2026-12-27: Boss Battle: the first catcher as a story job with a 40 s limit on
+  top: saved, played, over at 40.06 s (out of time) | Depends on: SB-CARGO-010 | Accept: A story job with a time limit
+  added saves and runs with the limit. | Matrix: no row yet
 
 ## Interface in the game
 
@@ -910,9 +912,9 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Live-proven (value 2, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (40-55 fps with 21
   groups) | Depends on: SB-ENEMY-010 | Accept: Frame time stays below 33 ms over 60 s with 21 groups alive. | Matrix:
   needs `perfstate`
-- [ ] **SB-UI-013** Strandbox hides during a game event, chat typing, watching another player and a dry run.
-  Built not live (value 2, size S) | docs/players/strandbox.md#opening-strandbox; dry run live, the others unknown |
-  Depends on: none | Accept: Opening chat hides the editor. | Matrix: yes
+- [x] **SB-UI-013** Strandbox hides during a game event, chat typing, watching another player and a dry run.
+  Live-proven (value 2, size S) | live 2026-12-27 (kit jobmatch editor, five runs: the pages go away while he types);
+  dry run live | Depends on: none | Accept: Opening chat hides the editor. | Matrix: yes
 - [x] **SB-UI-014** The editor's and the job's captions are paced (one show a second, only on a change).
   Live-proven (value 3, size S) | VERIFICATION.md#jobs (live 2026-11-23) (the caption crash fixed) | Depends on: none |
   Accept: A 60 s session leaves the game running with at most 60 shows. | Matrix: needs `perfstate`
@@ -933,13 +935,16 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Live-proven (value 3, size S) | live 2026-12-26 (`dskit smoke jobmatch`, part `limits`): a server that allows
   enemies refused a job with a boss, both to publish it and to play it from a file | Depends on: none | Accept: A boss
   job on an enemies-tier server is refused at its start. | Matrix: yes
-- [ ] **SB-SAFE-002** No job action writes the player's save (save-writing actions off everywhere).
-  Built not live (value 3, size S) | the `job_saves` gate game-free tests only; a trap fight's cleared sphere taken out
-  live 2026-11-23 (VERIFICATION.md#open-world-spawners) | Depends on: none | Accept: The save written after a run equals
-  one written before it, apart from the clock. | Matrix: needs `savecheck`
-- [ ] **SB-SAFE-003** Spawn traps leave nothing in the save.
-  Built not live (value 3, size S) | registry: nothing saved; voidout crater in a trap: unknown | Depends on:
-  SB-SAFE-002 | Accept: As SB-SAFE-002 with a spawn trap beaten. | Matrix: needs `savecheck`
+- [x] **SB-SAFE-002** No job action writes the player's save (save-writing actions off everywhere).
+  Live-proven (value 3, size S) | live 2026-12-27 (kit jobmatch saves): a job's crates and generator are not in the
+  save written while it runs, his own are; and the same comparison after traps (SB-SAFE-003). Compared: craters,
+  cleared places, cargo, structures | Depends on: none | Accept: The save written after a run equals one written
+  before it, apart from the clock. | Matrix: needs `savecheck`
+- [x] **SB-SAFE-003** Spawn traps leave nothing in the save.
+  Live-proven (value 3, size S) | live 2026-12-27: a trap's catcher killed for real (the game's cleared sphere taken
+  out), saved, loaded: craters, cleared places, cargo carried and structures as in the save before it; swallowed by a
+  trap's whale: Game Over, no crater after the load | Depends on: SB-SAFE-002 | Accept: As SB-SAFE-002 with a spawn
+  trap beaten. | Matrix: needs `savecheck`
 - [x] **SB-SAFE-004** A refused kind or option says why; nothing fails silently.
   Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) ("not built yet:
   NAME=VALUE") | Depends on: none | Accept: A spawn with an option of another kind is refused with its name. | Matrix:
@@ -1044,17 +1049,17 @@ SB-PLACE-003 one that waits for its feature.
 |---|---|---|---|---|---|---|
 | Placing and editing | 23 | 0 | 1 | 0 | 0 | 24 |
 | Enemies and bosses: kinds, counts, speed | 27 | 0 | 0 | 0 | 8 | 35 |
-| Boss options | 16 | 1 | 2 | 0 | 11 | 30 |
-| Movement, routes and targeting | 18 | 1 | 0 | 1 | 0 | 20 |
+| Boss options | 17 | 0 | 2 | 0 | 11 | 30 |
+| Movement, routes and targeting | 19 | 0 | 0 | 1 | 0 | 20 |
 | Structures, props and assets | 8 | 0 | 0 | 1 | 0 | 9 |
 | Cargo, orders and objectives | 14 | 0 | 1 | 0 | 2 | 17 |
 | Weather, time and BT areas | 8 | 0 | 1 | 0 | 0 | 9 |
 | Triggers and logic | 18 | 0 | 0 | 0 | 1 | 19 |
 | Testing a job | 11 | 0 | 0 | 0 | 0 | 11 |
 | Convoy, race, hostile mode and co-op | 12 | 0 | 2 | 2 | 0 | 16 |
-| Save, share and publish | 13 | 2 | 1 | 1 | 0 | 17 |
-| Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
-| Limits and safety | 10 | 2 | 0 | 0 | 0 | 12 |
-| **All** | **194** | **7** | **8** | **5** | **22** | **236** |
+| Save, share and publish | 15 | 0 | 1 | 1 | 0 | 17 |
+| Interface in the game | 17 | 0 | 0 | 0 | 0 | 17 |
+| Limits and safety | 12 | 0 | 0 | 0 | 0 | 12 |
+| **All** | **201** | **0** | **8** | **5** | **22** | **236** |
 
-By value: value 3: 90 of 94 Live-proven; value 2: 90 of 100 Live-proven; value 1: 14 of 42 Live-proven.
+By value: value 3: 93 of 94 Live-proven; value 2: 94 of 100 Live-proven; value 1: 14 of 42 Live-proven.

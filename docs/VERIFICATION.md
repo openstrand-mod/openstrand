@@ -273,6 +273,14 @@ Design and interfaces: [jobs.md](reference/features/jobs.md); calls: [server-api
 > first: hunted, dragged about 45 m, lost to the catcher. The second Sam, 10 m from the same gazer all the while, is
 > neither found nor touched and has the whole hunt in his game. Result: passed.
 
+> **2026-12-27, live, two copies on one PC, what was built and not seen.** A job's truck driven at 39 km/h into a portal: out of the other one
+> on its wheels, its driver still at the wheel, and the other game has it there. A whale `toward` one Sam: without `mercy` he is swallowed at
+> its second attack (annihilation, Game Over; no crater once his save is loaded), with it eight attacks in 130 s and he lives; the eat event
+> is put back after the fight. A Boss Battle as a story job with a time limit of 40 s on top: saved, started, over at 40.06 s. A trap's
+> catcher (octopus) killed for real: the game's cleared sphere is taken out, and craters, cleared places, cargo carried and the 224
+> structures after saving and loading are those of the save before the job. The server's race board on the runs of an earlier live race:
+> `friends` lists both track-only runs, `public` none, and one of them once it is `verified`. Result: passed.
+
 > **2026-12-26, live, one copy, pictures: somebody else's hunt.** `huntshow` far from any BT area: hands, then tar that
 > grows from 1 to 3.5 m, moves when told to and is gone when it ends, with the blackened ground of the game's own. The
 > Sam of this game walks up to its edge: not held, no music, his controls his own. Result: passed. Not run: standing in

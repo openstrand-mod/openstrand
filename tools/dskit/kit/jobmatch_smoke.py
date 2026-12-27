@@ -83,7 +83,7 @@ for (one, other), why in CLASH.items():
 if 'starters' in PARTS and not os.environ.get('STARTERS'): sys.exit('starters needs STARTERS=FOLDER, the jobs of a new server')
 AS = set(PARTS) | set(filter(None, os.environ.get('JOBMATCH_AS', '').split(',')))   # (lab: set up as for these parts)
 PLAYER = os.environ.get('DSKIT_PLAYER') == '1'       # with all that a player has switched on (addconfig.py): its job finder needs a job token
-ALL = (0, 1, 2) if {'teams', 'three'} & set(PARTS) else (0, 1)     # these take a third copy (deployed with dskit trio deploy)
+ALL = (0, 1, 2) if {'teams', 'three'} & AS else (0, 1)     # these take a third copy (deployed with dskit trio deploy)
 live = Live('jobmatch', sys.argv[1], 47987, slots=ALL)
 runtime, mods, originals = live.runtime, live.mods, live.originals
 check, report, log = live.check, live.report, live.since
