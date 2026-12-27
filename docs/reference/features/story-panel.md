@@ -69,8 +69,9 @@ hands them over; the elements are only touched inside the HUD update, through a 
 
 ## The two cards
 
-Both are built by `storycards.h` from the same document and a few facts, and drawn right of centre (left aligned from x 1340 of
-the 1920 canvas, 56 characters wide, layer 1).
+Both are built by `storycards.h` from the same document and a few facts, and drawn right of centre (left aligned from x 1180 of
+the 1920 canvas, 56 characters in 680 pixels, layer 1). The hand-in card starts at y 584: under the terminal's own person and order
+block and its cargo pictures, above its usable materials.
 
 - **The hand-in card** is drawn while the terminal's menu is open (`ui::terminalOpen`: the game's `TerminalOperation` flags, not
   while paused, loading or in a cutscene) on one of the two pages where cargo is handed in

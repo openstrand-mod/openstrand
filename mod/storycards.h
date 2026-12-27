@@ -13,7 +13,7 @@
 #include "storypanel.h"
 namespace mod::storycards {
 using Rows=std::vector<std::u16string>;
-constexpr size_t CardVisible=56;               // characters a reader sees in one row (a card is 520 canvas pixels wide)
+constexpr size_t CardVisible=56;               // characters a reader sees in one row (a card is 680 canvas pixels wide)
 constexpr size_t HandRows=6,VoteRows=3;
 constexpr int64_t DecidedMs=1500;              // how long "Skipping for everyone" is shown
 // Is each card drawn now? The hand-in card: in the world with the terminal's menu open on a page where he hands in, not over a load, a death, the pause menu or photo

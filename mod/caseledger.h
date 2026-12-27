@@ -250,6 +250,8 @@ public:
     // early finish (earlyfinish.h), which counts such a unit as not missing.
     std::set<std::pair<uint64_t,int>> deliveredByOthers() const;
     std::vector<Case> units() const {std::vector<Case> out;for(auto& [id,e]:cases_)if(e.c.unit>=0&&e.c.mission)out.push_back(e.c);return out;}   // the story units known here
+    // The units of an order this player has with him, on his back or in his vehicle: his copies of what a friend handed in, too.
+    std::set<int> withPorter(uint64_t mission) const {std::set<int> out;for(auto& [slot,l]:locals_)if(!l.dead&&l.story&&l.mission==mission&&l.unit>=0&&l.where!=cargo::InWorld)out.insert(l.unit);return out;}
     bool helloPending() const {return helloPending_;}
     // Asks the server to give the player's stashed items back (joiner cargo): sent at the next tick; the items come as cases on their back.
     void restore(){restoreWanted_=true;}

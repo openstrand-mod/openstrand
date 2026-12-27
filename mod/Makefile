@@ -3667,7 +3667,7 @@ test: storypanel-test
 
 # The two cards of the story display (storycards.h): the hand-in card and the cutscene vote card from the golden states.
 STORYCARDS_SRC = storycards_test.cpp storycards.cpp storypanel.cpp hudtext.cpp
-STORYCARDS_MUTANTS = STORYCARDS_EVERY_PAGE STORYCARDS_ALONE STORYCARDS_FRIENDS STORYCARDS_RULE STORYCARDS_NEEDED STORYCARDS_DECIDED STORYCARDS_SHOWN STORYCARDS_SWITCH STORYCARDS_EVENT STORYCARDS_ORDER HUDTEXT_ESCAPE
+STORYCARDS_MUTANTS = STORYCARDS_PICK_UP STORYCARDS_EVERY_PAGE STORYCARDS_ALONE STORYCARDS_FRIENDS STORYCARDS_RULE STORYCARDS_NEEDED STORYCARDS_DECIDED STORYCARDS_SHOWN STORYCARDS_SWITCH STORYCARDS_EVENT STORYCARDS_ORDER HUDTEXT_ESCAPE
 build/storycards-test: $(STORYCARDS_SRC) storycards.h storypanel.h hudtext.h ui_native.h ../world/json.h ../world/testdata/storystate/terminal_ask.json ../world/testdata/storystate/live_terminal_ask.json | build
 	$(CXX) $(FLAGS) $(STORYCARDS_SRC) -o $@
 .PHONY: storycards-test

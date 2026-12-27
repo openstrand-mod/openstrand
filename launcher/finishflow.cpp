@@ -136,6 +136,7 @@ std::filesystem::path partFile(const std::filesystem::path& folder){
     return folder/"finished.part";
 }
 std::optional<Staged> loadStaged(const std::filesystem::path& folder,const saves::Account& account){
+    std::error_code none;if(!std::filesystem::exists(folder/"offer.json",none))return {};   // nothing staged: no failure, and no line in the log
     try{
         const auto v=json::parseFile(read(folder/"offer.json",8192),8192);Staged s;s.covered=world::storyfinish::coverage(v);s.generation=v.get("generation").integer();s.hash=v.get("sha256").string();s.host=world::storysave::title(v.get("host").string());s.otherStory=v.get("other_story").boolean();
         if(s.generation<=0||!world::storysave::hashText(s.hash))return {};

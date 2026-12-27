@@ -23,15 +23,16 @@ constexpr float StripX=128,StripY=330,BoardX=128,BoardY=212;
 constexpr int FontSize=14;constexpr float RowStep=34;
 constexpr mod::hudtext::Place StripPlace{mod::hudtext::Anchor::TopLeft,StripX,StripY,1300,RowStep,FontSize,0};
 constexpr mod::hudtext::Place BoardPlace{mod::hudtext::Anchor::TopLeft,BoardX,BoardY,1300,RowStep,FontSize,1};
-// The two cards (storycards.h) sit in the right third of the 1920 canvas, left aligned from x 1340 (520 wide: 56 characters), on the
-// layer over the pause menu: the hand-in card at y 360, below the terminal's own hint box (live cd5: that box covers about y 210-295 on
-// the delivery page, and the card at y 200 was drawn over it), the vote card at the top. The hand card over the terminal's menu is
-// proven (cd5); the vote card over a movie is not yet (it needs two players in one cutscene).
-constexpr float CardX=1340;
+// The two cards (storycards.h) sit in the right part of the 1920 canvas, left aligned from x 1180. They are 680 wide: a full row of 56
+// characters needs about 660 (live gs28: at 520 a row broke after 43 and its rest lay over the next one). The hand-in card is at y 584: above it
+// the delivery page has its person and order block (to about y 555) and the hand-in page its cargo pictures, below it are the usable
+// materials (from y 810). The vote card is at the top. Both are on the layer over the pause menu; the hand card over the terminal's menu is
+// proven (cd5, gs28); the vote card over a movie is not yet (it needs two players in one cutscene).
+constexpr float CardX=1180,CardWidth=680;
 // The status screen (modstatus.h): where the group panel draws, on the same layer; the strip and the panel are hidden while it is open.
 constexpr mod::hudtext::Place StatusPlace{mod::hudtext::Anchor::TopLeft,BoardX,BoardY,1300,RowStep,FontSize,1};
-constexpr mod::hudtext::Place HandPlace{mod::hudtext::Anchor::TopLeft,CardX,360,520,RowStep,FontSize,1};
-constexpr mod::hudtext::Place VotePlace{mod::hudtext::Anchor::TopLeft,CardX,60,520,RowStep,FontSize,1};
+constexpr mod::hudtext::Place HandPlace{mod::hudtext::Anchor::TopLeft,CardX,584,CardWidth,RowStep,FontSize,1};
+constexpr mod::hudtext::Place VotePlace{mod::hudtext::Anchor::TopLeft,CardX,60,CardWidth,RowStep,FontSize,1};
 }
 mod::hudtext::Backend Runtime::storyBackend(){
     mod::hudtext::Backend b;

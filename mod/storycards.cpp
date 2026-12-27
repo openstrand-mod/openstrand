@@ -108,8 +108,16 @@ Rows handCardRows(const Value& doc,int index){
     if(onlyMine(o))return {};
     Rows out;
     {Line l(CardVisible);l.text("HAND-IN: "+storypanel::orderTitle(o));put(out,l);}
+    // What a friend handed in lies here once more for this player (the game wants the cases from him too): on his back already, or still to be picked up.
+    const Value& all_=o.get("units");std::set<int64_t> pick,here;
+#ifndef MUTANT_STORYCARDS_PICK_UP
+    for(auto& u:all_.get("pick_up").items())pick.insert(u.integer());
+#endif
+    for(auto& u:all_.get("delivered_here").items())here.insert(u.integer());
     // On your back: the cases this porter carries.
-    {std::vector<int64_t> mine;for(auto& c:cases)if(c.get("mine").boolean())mine.push_back(c.get("unit").integer());
+    {std::vector<int64_t> mine;for(auto& c:cases){const int64_t u=c.get("unit").integer();
+         const bool copy=!all_.get("pick_up").isNull()&&c.get("where").string()=="delivered"&&!pick.count(u)&&!here.count(u);
+         if(c.get("mine").boolean()||copy)mine.push_back(u);}
      Line l(CardVisible);l.text("On your back: "+num(int64_t(mine.size())));if(!mine.empty())l.text(" ("+caseNumbers(mine)+")");put(out,l);}
     // Delivered by friends, with whom.
     {std::vector<std::string> by;std::vector<int64_t> units;
@@ -121,7 +129,8 @@ Rows handCardRows(const Value& doc,int index){
 #endif
         units.push_back(c.get("unit").integer());by.push_back("case "+num(c.get("unit").integer()+1)+" by "+N.of(c.get("delivered_by").integer()));}
      if(!units.empty()){Line l(CardVisible);l.text("Friends delivered: "+num(int64_t(units.size())));
-     if(!by.empty()){std::string t;for(size_t i=0;i<by.size()&&i<3;++i)t+=(i?", ":"")+by[i];if(by.size()>3)t+=" ..";l.text(" ("+t+")");}
+     if(!pick.empty()){l.text(", ").colour(Attention,"yours lie here: "+caseNumbers({pick.begin(),pick.end()}));}
+     else if(!by.empty()){std::string t;for(size_t i=0;i<by.size()&&i<3;++i)t+=(i?", ":"")+by[i];if(by.size()>3)t+=" ..";l.text(" ("+t+")");}
      put(out,l);}}
     // Missing, and where each one is.
     int64_t missing=int64_t(o.get("units").get("missing").items().size());
@@ -149,8 +158,9 @@ Rows handCardRows(const Value& doc,int index){
     const bool allow=true;
 #endif
     const bool all=early=="all"&&missing>0;
-    {Line l(CardVisible);l.text("Confirm ").glyph(ConfirmGlyph);
-     if(missing==0)l.text(" hands in everything: nothing is missing.");
+    {Line l(CardVisible);l.text(pick.empty()||missing?"Confirm ":"Pick them up, then confirm ").glyph(ConfirmGlyph);
+     if(missing==0&&!pick.empty())l.text("");
+     else if(missing==0)l.text(" hands in everything: nothing is missing.");
      else if(permit)l.text(" finishes: the group agreed.");
      else if(asked&&asked->get("mine").string()=="asker")l.text(" waits: you asked the group.");
      else if(allow)l.text(" finishes for you; friends keep theirs.");

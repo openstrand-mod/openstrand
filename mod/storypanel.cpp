@@ -143,6 +143,9 @@ bool blockerLine(const Doc& D,const Value& order,Line& l){
         if(left&&ground&&ground<left)l.text(", "+num(ground)+" on the ground");
         if(lost)l.text(left?", ":"").colour(Attention,"Lost: "+plural(lost,"case","cases"));
         if(left||lost)return true;}
+    // A friend handed cases in: this player's own copies lie at the destination, and the terminal takes nothing before they are picked up.
+    if(const auto n=int64_t(order.get("units").get("pick_up").items().size())){
+        l.colour(Attention,"Pick up at the destination: "+plural(n,"case","cases")).text(", then hand in");return true;}
     const Value& stale=blockerOf(doc,"stale_announcement",m);
     if(!stale.isNull()){l.text("No news from "+D.list(partiesOf(stale.get("detail").get("players")))+" for 30 s");return true;}
     return false;}

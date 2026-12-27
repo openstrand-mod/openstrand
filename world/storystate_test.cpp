@@ -75,6 +75,7 @@ static std::vector<Scenario> scenarios(){
         [](const State& s,const json::Value& d){
             CHECK(s.orders.size()==1&&s.orders[0].participants.size()==2);   // MUTANT_STORYSTATE_OWN_TWICE: three
             CHECK(s.orders[0].missing==std::vector<int>({1,2}));               // MUTANT_STORYSTATE_DELIVERED_BY_OTHERS: 3 missing too
+            CHECK(s.orders[0].pickUp==std::vector<int>({3}));                  // MUTANT_STORYSTATE_PICK_UP: Bob's copy went with him, hers is on the floor
             auto* h=blocker(s,"other_porter_holds_case");CHECK(h&&h->units==std::vector<int>({1})&&h->players==std::vector<int64_t>({P(Bob)}));
             CHECK(option(s,"finish_now")&&option(s,"finish_now")->missing==2);
             auto& o=d.get("orders").items().at(0);CHECK(o.get("cases").items().at(1).get("holder_name").string()=="Bob"&&o.get("cases").items().at(3).get("delivered_by_name").string()=="Bob");
@@ -136,9 +137,14 @@ static std::vector<Scenario> scenarios(){
             auto& x=d.get("decisions").items().at(0);CHECK(x.get("votes").integer()==1&&x.get("required").integer()==2&&x.get("deadline_s").integer()==37);}});
     // The hand-in card's scenarios (mod/storycards.h): ask rule with five cases (two on Ann's back, one on Bob's, one on the ground, one
     // Cy delivered), and Ann alone on an order.
-    all.push_back({"terminal_ask",[]{auto in=base();in.rules.early="ask";in.orders={order(5)};in.heard={heard(Bob,1),heard(Cy,1)};
+    all.push_back({"terminal_ask",[]{auto in=base();in.rules.early="ask";in.orders={order(5)};in.orders[0].collected={4};in.heard={heard(Bob,1),heard(Cy,1)};   // Cy's case: Ann picked her copy up
             in.units={unit(0,"porter",ann),unit(1,"porter",ann),unit(2,"porter",bob),unit(3,"ground"),unit(4,"delivered","",cy)};return withIds(in);},
-        [](const State& s,const json::Value&){CHECK(s.orders.at(0).missing==std::vector<int>({2,3}));CHECK(option(s,"finish_early_ask")&&option(s,"finish_early_ask")->missing==2);}});
+        [](const State& s,const json::Value&){CHECK(s.orders.at(0).pickUp.empty());CHECK(s.orders.at(0).missing==std::vector<int>({2,3}));CHECK(option(s,"finish_early_ask")&&option(s,"finish_early_ask")->missing==2);}});
+    // Bob handed everything in: Ann has one of her two copies on her back, the other lies at the terminal (live gs28: the card said nothing was missing).
+    all.push_back({"terminal_pick_up",[]{auto in=base();in.orders={order(2)};in.orders[0].collected={0};in.heard={heard(Bob,1)};
+            in.units={unit(0,"delivered","",bob),unit(1,"delivered","",bob)};return withIds(in);},
+        [](const State& s,const json::Value& d){CHECK(s.orders.at(0).missing.empty()&&s.orders.at(0).pickUp==std::vector<int>({1}));
+            CHECK(d.get("orders").items().at(0).get("units").get("pick_up").dump()=="[1]");}});
     all.push_back({"terminal_alone",[]{auto in=base();in.orders={order(2)};in.units={unit(0,"porter",ann),unit(1,"ground")};return withIds(in);},
         [](const State& s,const json::Value&){CHECK(s.orders.at(0).participants.size()==1&&s.orders.at(0).missing==std::vector<int>({1}));}});
     all.push_back({"terminal_all_rule",[]{auto in=base();in.rules.early="all";in.orders={order(3)};in.heard={heard(Bob,1)};

@@ -933,7 +933,9 @@ static void storyDeliver(){
     reqs=b.collect(30000);CHECK(reqs.empty()&&countOf(o,Action::Delete)==0&&units(b)==1&&b.actions.size()==3);
     Record* arrived=b.hashed(Crate,1);CHECK(arrived&&b.core.caseOf(arrived->slot).empty());
     // He picks it up to hand it in: still his paperwork; the ledger is told nothing, the copy is not removed.
+    CHECK(b.core.withPorter(M).empty());   // it lies there, he has still to pick it up
     b.set(arrived->slot,2,100,100,20);CHECK(b.collect(10000).empty()&&b.hashed(Crate,2));
+    CHECK(b.core.withPorter(M)==std::set<int>({1})&&b.core.withPorter(M+1).empty());
     // The row turns delivered here (the hand-in): the game takes the record; nothing is made again or said.
     b.missions[M].delivered.insert(1);b.rs.erase(b.rs.begin()+long(b.rs.size()-1));CHECK(b.collect(15000).empty()&&units(b)==0&&b.actions.size()==3);
     // A porter who already handed it in here gets no arrived copy; one whose destination is unknown, or whose order is not under way, neither.

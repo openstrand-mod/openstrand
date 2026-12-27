@@ -53,7 +53,8 @@
         "total": 5,
         "delivered_here": [],
         "delivered_group": [4],
-        "missing": [2,3]
+        "missing": [2,3],
+        "pick_up": []
       },
       "participants": [
         {

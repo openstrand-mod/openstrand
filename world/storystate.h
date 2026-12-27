@@ -37,8 +37,8 @@ inline int64_t partyOf(const std::string& playerId){
 struct Rules {std::string cases="players",finish="each",early="allow",save="off",cutscene="each",watch="players";bool cargo=true,known=false;uint64_t readAt=0;};
 struct Player {int64_t party=0;std::string name;bool host=false;};
 // A story order under way in this game (the mod's own order table). saying: what this game announces (0 nothing, 1 under
-// way, 2 at the destination); latched: `together` saw everybody at the destination.
-struct Local {uint64_t mission=0;int kind=0;uint32_t number=0;int category=-1;std::string name;unsigned units=0;std::set<int> delivered;bool shared=false,destKnown=false,destMultiple=false,latched=false;int saying=0;};
+// way, 2 at the destination); collected: the units whose copy this player has with him already; latched: `together` saw everybody at the destination.
+struct Local {uint64_t mission=0;int kind=0;uint32_t number=0;int category=-1;std::string name;unsigned units=0;std::set<int> delivered,collected;bool shared=false,destKnown=false,destMultiple=false,latched=false;int saying=0;};
 // A readiness announcement (event caseready) as read: at the producer's time it was read, ageMs how old the server said it was.
 // number, category and name are the order text the announcing mod reported (0, "" and "" when it has none).
 struct Heard {uint64_t mission=0;int64_t party=0;int value=0;uint64_t at=0,ageMs=0;bool own=false;uint32_t number=0;std::string category,name;};
@@ -67,7 +67,8 @@ struct Participant {int64_t party=0;bool you=false;int value=1;uint64_t said=0;b
 struct Case {std::string id;int unit=-1;std::string where;int64_t holder=0,by=0;bool mine=false;uint64_t changed=0;};
 struct Order {
     uint64_t mission=0;int64_t number=-1;std::string category="unknown",name;std::string kind="unknown";bool here=false,shared=false,destKnown=false,destMultiple=false,latched=false;
-    int total=-1;std::set<int> deliveredHere,deliveredGroup;std::vector<int> missing;std::vector<Participant> participants;std::vector<Case> cases;
+    int total=-1;std::set<int> deliveredHere,deliveredGroup,collected;std::vector<int> missing,pickUp;   // pickUp: a friend handed it in, this player's own copy lies at the destination
+    std::vector<Participant> participants;std::vector<Case> cases;
     unsigned ready() const {unsigned n=0;for(auto& p:participants)if(p.value==2)++n;return n;}
     const Participant* you() const {for(auto& p:participants)if(p.you)return &p;return nullptr;}
 };
@@ -102,7 +103,7 @@ inline State build(const Inputs& in){
         if(l.number)o.number=int64_t(l.number);
         if(l.category>=0)o.category=storycases::categoryName(l.category);
         if(!l.name.empty())o.name=l.name;
-        o.shared=l.shared;o.destKnown=l.destKnown;o.destMultiple=l.destMultiple;o.latched=l.latched;o.total=int(std::min(l.units,unsigned(UnitsMax)));o.deliveredHere=l.delivered;
+        o.shared=l.shared;o.destKnown=l.destKnown;o.destMultiple=l.destMultiple;o.latched=l.latched;o.total=int(std::min(l.units,unsigned(UnitsMax)));o.deliveredHere=l.delivered;o.collected=l.collected;
         if(l.saying==1||l.saying==2)o.participants.push_back({in.me,true,l.saying,now,true});
     }
     for(auto& h:in.heard){
@@ -145,6 +146,9 @@ inline State build(const Inputs& in){
         std::sort(o.cases.begin(),o.cases.end(),[](const Case& a,const Case& b){return a.unit<b.unit;});
         std::sort(o.participants.begin(),o.participants.end(),[](const Participant& a,const Participant& b){return a.you!=b.you?a.you:a.party<b.party;});
         if(!o.here||o.total<0)continue;
+#ifndef MUTANT_STORYSTATE_PICK_UP
+        for(int u:o.deliveredGroup)if(!o.deliveredHere.count(u)&&!o.collected.count(u))o.pickUp.push_back(u);
+#endif
         for(int i=0;i<o.total;++i){
             if(o.deliveredHere.count(i)||o.deliveredGroup.count(i))continue;
             bool carried=false;for(auto& c:o.cases)if(c.unit==i&&c.mine)carried=true;
@@ -299,7 +303,7 @@ inline json::Value document(const State& s,uint64_t now,int64_t at,uint64_t revi
         Value dest=Value::object();dest.set("known",o.destKnown);dest.set("multiple",o.destMultiple);v.set("destination",dest);
         Value units=Value::object();units.set("total",o.total>=0?Value(int64_t(o.total)):Value());
         auto list=[](const auto& xs){Value a=Value::array();for(int x:xs)a.push(int64_t(x));return a;};
-        units.set("delivered_here",list(o.deliveredHere));units.set("delivered_group",list(o.deliveredGroup));units.set("missing",list(o.missing));v.set("units",units);
+        units.set("delivered_here",list(o.deliveredHere));units.set("delivered_group",list(o.deliveredGroup));units.set("missing",list(o.missing));units.set("pick_up",list(o.pickUp));v.set("units",units);
         Value ps=Value::array();
         for(auto& p:o.participants){Value x=Value::object();x.set("party",party(p.party));x.set("name",nameOf(p.party));x.set("you",p.you);
             x.set("status",p.value==2?"ready":"under_way");

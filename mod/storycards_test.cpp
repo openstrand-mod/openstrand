@@ -29,12 +29,16 @@ int main(){
     {auto r=hand("shared_order_each");print("shared_order_each (rule allow)",r);
      CHECK(r.size()==5&&is(r,0,"HAND-IN: Main order"));
      CHECK(is(r,1,"On your back: 1 (case 1)"));
-     CHECK(is(r,2,"Friends delivered: 1 (case 4 by Bob)"));                                           // MUTANT_STORYCARDS_FRIENDS counts Ann's own too
+     CHECK(is(r,2,"Friends delivered: 1, <color name=yellow>yours lie here: case 4</color>"));
      CHECK(is(r,3,"<color name=yellow>Missing: 2</color> (case 2 Bob, case 3 ground)"));
      CHECK(is(r,4,"Confirm <ds-ficon name=actc_Decide> finishes for you; friends keep theirs."));}  // MUTANT_STORYCARDS_RULE says this for every rule
     {auto r=hand("terminal_ask");print("terminal_ask (rule ask)",r);
-     CHECK(is(r,1,"On your back: 2 (cases 1, 2)")&&is(r,2,"Friends delivered: 1 (case 5 by Cy)")&&is(r,3,"Missing: 2")&&is(r,3,"case 3 Bob, case 4 ground"));
+     CHECK(is(r,1,"On your back: 3 (cases 1, 2, 5)")&&is(r,2,"Friends delivered: 1 (case 5 by Cy)")&&is(r,3,"Missing: 2")&&is(r,3,"case 3 Bob, case 4 ground"));
      CHECK(is(r,4,"asks Bob and Cy (60 s).")&&is(r,5,"Then confirm again.")&&!has(r,"finishes for you"));}
+    // A friend handed in: what this player has not picked up himself, the terminal does not take (live gs28).
+    {auto r=hand("terminal_pick_up");print("terminal_pick_up",r);
+     CHECK(is(r,1,"On your back: 1 (case 1)")&&is(r,2,"Friends delivered: 2, <color name=yellow>yours lie here: case 2</color>"));   // MUTANT_STORYCARDS_PICK_UP
+     CHECK(is(r,3,"Missing: 0")&&is(r,4,"Pick them up, then confirm <ds-ficon name=actc_Decide>")&&!has(r,"hands in everything"));}
     {auto r=hand("terminal_all_rule");print("terminal_all_rule (rule all)",r);
      CHECK(has(r,"will not finish: every case is needed.")&&has(r,"Partial delivery is possible"));}
     {auto r=hand("terminal_alone");print("terminal_alone",r);
@@ -46,7 +50,7 @@ int main(){
     {auto d=golden("solo_no_order");CHECK(handOrder(d)==-1&&handCardRows(d,-1).empty());}
     {auto d=golden("not_shared");CHECK(handOrder(d)==-1);}
     // Nothing missing: confirm hands in everything.
-    {auto d=golden("shared_order_each");json::Value orders=json::Value::array();json::Value o=d.get("orders").items()[0];json::Value units=o.get("units");units.set("missing",json::Value::array());o.set("units",units);orders.push(o);d.set("orders",orders);
+    {auto d=golden("shared_order_each");json::Value orders=json::Value::array();json::Value o=d.get("orders").items()[0];json::Value units=o.get("units");units.set("missing",json::Value::array());units.set("pick_up",json::Value::array());o.set("units",units);orders.push(o);d.set("orders",orders);
      auto r=handCardRows(d,0);CHECK(has(r,"Missing: 0")&&has(r,"nothing is missing"));}
     // What this player delivered himself is not "delivered by friends".
     {auto d=golden("terminal_ask");json::Value orders=json::Value::array();json::Value o=d.get("orders").items()[0];json::Value cs=json::Value::array();
@@ -86,7 +90,7 @@ int main(){
     // Nothing pending (everything on this porter's back, rule each): a shared order under way still gets its card.
     {auto d=golden("shared_order_each");json::Value orders=json::Value::array();json::Value o=d.get("orders").items()[0];json::Value cs=json::Value::array();
      for(auto& c:o.get("cases").items()){json::Value x=c;x.set("where","porter");x.set("holder",d.get("me"));x.set("mine",true);cs.push(x);}o.set("cases",cs);
-     json::Value units=o.get("units");units.set("missing",json::Value::array());o.set("units",units);orders.push(o);d.set("orders",orders);
+     json::Value units=o.get("units");units.set("missing",json::Value::array());units.set("pick_up",json::Value::array());o.set("units",units);orders.push(o);d.set("orders",orders);
      json::Value bl=json::Value::array();d.set("blockers",bl);
      CHECK(storypanel::pendingOrder(d)==-1);auto r=handCardRows(d,handOrder(d));CHECK(handOrder(d)==0&&has(r,"Missing: 0")&&has(r,"nothing is missing"));}   // MUTANT_STORYCARDS_ORDER
     // When each card is drawn.
@@ -103,7 +107,7 @@ int main(){
     {auto d=golden("terminal_ask");Facts f=play();CHECK(cards(d,f).hand.empty()&&cards(d,f).vote.empty());f.terminal=true;CHECK(!cards(d,f).hand.empty()&&cards(d,f).vote.empty());
      auto c=golden("cutscene_voted");f=play();f.voteScene=true;f.cutscene=true;CHECK(cards(c,f).hand.empty()&&!cards(c,f).vote.empty());}
     // Every row fits the card and the element's text limit.
-    for(const char* name:{"shared_order_each","terminal_ask","terminal_alone","terminal_all_rule","early_ask_mine","early_permit","early_all_rule","early_question_to_me","together_waiting"}){
+    for(const char* name:{"shared_order_each","terminal_ask","terminal_pick_up","terminal_alone","terminal_all_rule","early_ask_mine","early_permit","early_all_rule","early_question_to_me","together_waiting"}){
         auto d=golden(name);const int i=handOrder(d);if(i>=0){auto r=handCardRows(d,i);CHECK(r.size()<=HandRows);for(auto& x:r){CHECK(seen(x)<=CardVisible);CHECK(x.size()<=mod::hudtext::MaxRawChars);}}}
     for(const char* name:{"cutscene_voted","cutscene_majority","cutscene_host"}){for(auto& x:vote(name)){CHECK(seen(x)<=CardVisible);CHECK(x.size()<=mod::hudtext::MaxRawChars);}}
     if(failures){std::fprintf(stderr,"storycards: %d failure(s)\n",failures);return 1;}

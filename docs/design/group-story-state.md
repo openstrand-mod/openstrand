@@ -75,7 +75,7 @@ Format 1. Top level:
 `mission`, `kind` (`main`, `sub`, `unknown`), `number` (the order's DisplayNo, null when unknown), `category` (`main`,
 `sub`, `standard_delivery`, `standard_collection`, `race`, `firing_range`, `unknown`) and `name` (the localized order name
 when it was found, null otherwise), `here` (this game has it under way), `shared`, `destination` {`known`, `multiple`},
-`units` {`total` (null when unknown), `delivered_here`, `delivered_group`, `missing`}, `participants[]` {`party`, `name`,
+`units` {`total` (null when unknown), `delivered_here`, `delivered_group`, `missing`, `pick_up` (a friend handed them in, and this player's own copies still lie at the destination)}, `participants[]` {`party`, `name`,
 `you`, `status` (`under_way`, `ready`), `stale`, `heard_age_s`}, `ready` {`count`, `of`, `latched`}, `finish` (the rule)
 and `cases[]` (the ledger's story units: `id`, `unit`, `where`, `holder`, `holder_name`, `mine`, `delivered_by`,
 `delivered_by_name`, `changed_age_s`). Caps: 32 orders, 64 units and cases an order, 64 players, 16 decisions; a document
