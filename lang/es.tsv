@@ -4930,6 +4930,7 @@ Your group finished order {1} while you were away.	Tu grupo completó el pedido 
 Your group finished orders {1} while you were away.	Tu grupo completó los pedidos {1} mientras no estabas.
 The group's story goes on from another point than yours: an earlier save was put back.	La historia del grupo sigue desde otro punto que la tuya: se restauró un guardado anterior.
 The group's story goes on from another point than yours: there, order {1} is finished.	La historia del grupo sigue desde otro punto que la tuya: allí está completado el pedido {1}.
+The group's story goes on from another point than yours: there, orders {1} are finished.	La historia del grupo sigue desde otro punto que la tuya: allí están completados los pedidos {1}.
 You have finished order {1}, and the group has not.	Tú has completado el pedido {1} y el grupo no.
 You have finished orders {1}, and the group has not.	Tú has completado los pedidos {1} y el grupo no.
 In the group's save that is still to do.	En el guardado del grupo eso aún está por hacer.

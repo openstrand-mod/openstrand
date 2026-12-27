@@ -42,7 +42,7 @@ static void words(){
     auto q=question(d,s,mine);CHECK(q.title=="Your group is further on"&&q.text.find("Anna finished orders 19 and 20 while you were away.")==0&&q.text.find("Undo")!=std::string::npos&&q.text.find(mine.title)!=std::string::npos&&q.text.find("still to do")==std::string::npos&&q.text.find("played on since")==std::string::npos);
     CHECK(q.text.find("Likes, porter grade")!=std::string::npos);
     d.gained={142};d.lost={146};d.sure=false;q=question(d,s,{});CHECK(q.text.find("Anna finished order 19 while")==0&&q.text.find("You have finished order 21, and the group has not.")!=std::string::npos&&q.text.find("played on since")!=std::string::npos&&q.text.find("Undo")==std::string::npos);
-    d.next=Next::Moved;d.gained={};q=question(d,s,mine);CHECK(q.text.find("an earlier save was put back")!=std::string::npos&&q.text.find("asked again when the group has got further")!=std::string::npos&&q.yes!="Catch up");}
+    d.next=Next::Moved;d.gained={142};CHECK(question(d,s,mine).text.find("there, order 19 is finished.")!=std::string::npos);d.gained={142,144};CHECK(question(d,s,mine).text.find("there, orders 19 and 20 are finished.")!=std::string::npos);d.gained={};q=question(d,s,mine);CHECK(q.text.find("an earlier save was put back")!=std::string::npos&&q.text.find("asked again when the group has got further")!=std::string::npos&&q.yes!="Catch up");}
 static void choices(){   // what follows from two sets, an epoch and an open split
     State s;s.epoch=3;Meta m;m.done={10,20};m.by="anna";s.save=m;Mine me;me.any=me.known=me.newest=true;
     auto next=[&](const Orders& done,int64_t epoch,int64_t declined=0){me.done=done;return decide(s,me,epoch,declined,"me");};

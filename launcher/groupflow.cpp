@@ -145,7 +145,7 @@ Question question(const Decision& d,const State& s,const playthroughs::Summary& 
     Question q;const auto who=d.name.empty()?std::string("Your group"):d.name;std::string again;
     if(d.next==Next::Moved){
         q.title="The group went on from another save";
-        q.text="The group's story goes on from another point than yours: "+(d.gained.empty()?std::string("an earlier save was put back."):"there, order "+numbers(d.gained)+" is finished.");
+        q.text="The group's story goes on from another point than yours: "+(d.gained.empty()?std::string("an earlier save was put back."):"there, "+(d.gained.size()==1?"order "+numbers(d.gained)+" is finished.":"orders "+numbers(d.gained)+" are finished."));
         q.yes="Go along with the group";q.no="Stay on my own save";
         again="\n\nIf you stay on your own save, you are asked again when the group has got further.";
     }else{

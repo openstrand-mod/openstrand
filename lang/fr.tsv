@@ -4930,6 +4930,7 @@ Your group finished order {1} while you were away.	Votre groupe a terminé la co
 Your group finished orders {1} while you were away.	Votre groupe a terminé les commandes {1} pendant votre absence.
 The group's story goes on from another point than yours: an earlier save was put back.	L’histoire du groupe continue à partir d’un autre point que la vôtre : une sauvegarde antérieure a été remise.
 The group's story goes on from another point than yours: there, order {1} is finished.	L’histoire du groupe continue à partir d’un autre point que la vôtre : la commande {1} y est terminée.
+The group's story goes on from another point than yours: there, orders {1} are finished.	L’histoire du groupe continue à partir d’un autre point que la vôtre : les commandes {1} y sont terminées.
 You have finished order {1}, and the group has not.	Vous avez terminé la commande {1}, le groupe non.
 You have finished orders {1}, and the group has not.	Vous avez terminé les commandes {1}, le groupe non.
 In the group's save that is still to do.	Dans la sauvegarde du groupe, cela reste à faire.

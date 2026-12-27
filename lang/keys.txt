@@ -4904,6 +4904,7 @@ Your group finished order {1} while you were away.
 Your group finished orders {1} while you were away.
 The group's story goes on from another point than yours: an earlier save was put back.
 The group's story goes on from another point than yours: there, order {1} is finished.
+The group's story goes on from another point than yours: there, orders {1} are finished.
 You have finished order {1}, and the group has not.
 You have finished orders {1}, and the group has not.
 In the group's save that is still to do.

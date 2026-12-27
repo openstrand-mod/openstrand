@@ -4930,6 +4930,7 @@ Your group finished order {1} while you were away.	Пока вас не было
 Your group finished orders {1} while you were away.	Пока вас не было, группа выполнила заказы {1}.
 The group's story goes on from another point than yours: an earlier save was put back.	История группы продолжается с другого места, чем ваша: возвращено более раннее сохранение.
 The group's story goes on from another point than yours: there, order {1} is finished.	История группы продолжается с другого места, чем ваша: там выполнен заказ {1}.
+The group's story goes on from another point than yours: there, orders {1} are finished.	История группы продолжается с другого места, чем ваша: там выполнены заказы {1}.
 You have finished order {1}, and the group has not.	Вы выполнили заказ {1}, а группа нет.
 You have finished orders {1}, and the group has not.	Вы выполнили заказы {1}, а группа нет.
 In the group's save that is still to do.	В сохранении группы это ещё предстоит.
