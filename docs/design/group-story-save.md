@@ -275,6 +275,13 @@ Three copies with an account each, the real launcher and server, 2026-12-27 and 
 
 - Test 4: order 38 (nine cases) from the bomb in the tar lake to South Knot City. The first hands in, the other two pick up their copies at the
   terminal and hand in after that. All three record 24 main orders; the server keeps one save of that point, and the next starts ask nothing.
+- Tests 2 and 5: the owner's own copy, several orders behind, catches up in one step from another player's save and keeps its own gear and lockers.
+- Test 3 and a split: with the server away one player finishes order 19 and another order 20. At their next starts the first save goes up, the
+  second as the other side of a split. The owner picks a side in the launcher; the player on the other side is asked, may stay, and is asked again once
+  the group has finished something more. Undo puts back what the story belonged to, and the offer comes again.
+- The owner's list in the launcher: back to an older save, forward again, and emptying the group's story. The next player's save then starts it anew.
+- A game cut off after the player's things were given back and before the first save: the next start makes the same things again in the same
+  places, none twice.
 - Test 6: catching up and Undo at the next start, before that game was ever started: the earlier save is back, and the offer comes again.
 - Found on the way: a copy could lie under the hatch of the terminal's cargo lift ([case-ledger.md](case-ledger.md)); a far friend's cases were
   called missing; the display lay over the game's own order list after a load.
