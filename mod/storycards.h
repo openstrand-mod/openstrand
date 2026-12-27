@@ -11,6 +11,7 @@
 // menu and over a cutscene movie is not known without the game: each card has its own switch (storypanel.h Facts::cardTerminal,
 // cardCutscene; config story_card_terminal, story_card_cutscene) and its own fact, so a live run can answer it.
 #include "storypanel.h"
+#include <array>
 namespace mod::storycards {
 using Rows=std::vector<std::u16string>;
 constexpr size_t CardVisible=56;               // characters a reader sees in one row (a card is 680 canvas pixels wide)
@@ -22,7 +23,11 @@ bool handCardShown(const storypanel::Facts&);
 bool voteCardShown(const storypanel::Facts&);
 // The order the hand-in card is about: the pending shared order of the document (storypanel::pendingOrder), else the first shared order
 // under way here, so the card is there whenever the porter is at the terminal with a shared order (-1: none).
-int handOrder(const json::Value& doc);
+// Not one that is handed in somewhere else: at the terminal where it was taken the card asked for its cases (live gs31).
+int handOrder(const json::Value& doc,const std::set<int64_t>& elsewhere={});
+// Is a place where cargo is handed in another one than where the porter stands? Unknown places are never "elsewhere".
+constexpr double HandInRange=100;
+bool elsewhere(const std::array<double,3>& destination,const std::array<double,3>& porter);
 // Why the hand-in card or the vote card is not drawn (a word for the log; empty: it is drawn).
 std::string handWhy(const json::Value& doc,const storypanel::Facts&);
 std::string voteWhy(const json::Value& doc,const storypanel::Facts&);

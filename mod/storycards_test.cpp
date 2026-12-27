@@ -3,6 +3,7 @@
 // width of every row. STORYCARDS_PRINT=1 prints the rows of each scenario. One mutant per protection (Makefile STORYCARDS_MUTANTS).
 #include "storycards.h"
 #include "hudtext.h"
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -104,6 +105,12 @@ int main(){
      {Facts g=play();g.voteScene=true;g.paused=true;CHECK(!voteCardShown(g));}{Facts g=play();g.voteScene=true;g.loading=true;CHECK(!voteCardShown(g));}
      {Facts g=play();g.voteScene=true;g.dead=true;CHECK(!voteCardShown(g));}
      {Facts g=play();g.cutscene=true;CHECK(!voteCardShown(g));}}                                               // a cutscene with no vote has no card
+    {   // Only an order that is handed in here: the one waiting for something elsewhere gives way to another, or to no card.
+        auto d=golden("terminal_ask");const int64_t m=d.get("orders").items()[0].get("mission").integer();Facts f=play();f.terminal=true;
+        CHECK(!cards(d,f).hand.empty());f.elsewhere={m};CHECK(cards(d,f).hand.empty()&&handWhy(d,f)=="handed-in-elsewhere");
+        json::Value orders=json::Value::array(),o=d.get("orders").items()[0];orders.push(o);o.set("mission",m+1);orders.push(o);d.set("orders",orders);
+        CHECK(handOrder(d,{m})==1&&handOrder(d,{m+1})==0&&handOrder(d,{m,m+1})==-1&&!cards(d,f).hand.empty());
+        CHECK(!elsewhere({1000,2000,30},{1050,2050,30})&&elsewhere({1000,2000,30},{1000,2101,30})&&!elsewhere({NAN,0,0},{0,0,0}));}
     {auto d=golden("terminal_ask");Facts f=play();CHECK(cards(d,f).hand.empty()&&cards(d,f).vote.empty());f.terminal=true;CHECK(!cards(d,f).hand.empty()&&cards(d,f).vote.empty());
      auto c=golden("cutscene_voted");f=play();f.voteScene=true;f.cutscene=true;CHECK(cards(c,f).hand.empty()&&!cards(c,f).vote.empty());}
     // Every row fits the card and the element's text limit.

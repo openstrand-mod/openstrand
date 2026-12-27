@@ -1,6 +1,7 @@
 #include "storycards.h"
 #include "hudtext.h"
 #include "../world/storycases.h"
+#include <cmath>
 #include <map>
 #include <set>
 namespace mod::storycards {
@@ -64,12 +65,20 @@ bool voteCardShown(const storypanel::Facts& f){
 #endif
     return f.voteScene&&f.inWorld&&!f.loading&&!f.photoMode&&!f.dead&&!f.paused;}
 
-int handOrder(const Value& doc){
+bool elsewhere(const std::array<double,3>& a,const std::array<double,3>& b){
+    const double d=std::hypot(std::hypot(a[0]-b[0],a[1]-b[1]),a[2]-b[2]);
+    return std::isfinite(d)&&d>HandInRange;}
+int handOrder(const Value& doc,const std::set<int64_t>& far_){
     const int pending=storypanel::pendingOrder(doc);
 #ifndef MUTANT_STORYCARDS_ORDER
-    if(pending>=0)return pending;
     const auto& orders=doc.get("orders").items();
-    for(size_t i=0;i<orders.size();++i)if(orders[i].get("here").boolean()&&orders[i].get("shared").boolean())return int(i);
+#ifndef MUTANT_STORYCARDS_ELSEWHERE
+    const auto away=[&](size_t i){return far_.count(orders[i].get("mission").integer())!=0;};
+#else
+    const auto away=[&](size_t){(void)far_;return false;};
+#endif
+    if(pending>=0&&size_t(pending)<orders.size()&&!away(size_t(pending)))return pending;
+    for(size_t i=0;i<orders.size();++i)if(orders[i].get("here").boolean()&&orders[i].get("shared").boolean()&&!away(i))return int(i);
     return -1;
 #else
     return pending;
@@ -84,8 +93,9 @@ std::string handWhy(const Value& doc,const storypanel::Facts& f){
     if(f.dead)return "dead";
     if(f.photoMode)return "photo-mode";
     if(!f.handPage)return "other-page";
-    if(handOrder(doc)<0)return "no-shared-order";
-    if(onlyMine(doc.get("orders").items()[size_t(handOrder(doc))]))return "only-you";
+    const int order=handOrder(doc,f.elsewhere);
+    if(order<0)return handOrder(doc)<0?"no-shared-order":"handed-in-elsewhere";
+    if(onlyMine(doc.get("orders").items()[size_t(order)]))return "only-you";
     return handCardShown(f)?"":"hidden";
 }
 std::string voteWhy(const Value& doc,const storypanel::Facts& f){
@@ -215,7 +225,7 @@ Rows voteCardRows(const Value& doc,const storypanel::Facts& f){
 
 Cards cards(const Value& doc,const storypanel::Facts& f){
     Cards c;
-    if(handCardShown(f)){const int i=handOrder(doc);if(i>=0)c.hand=handCardRows(doc,i);}
+    if(handCardShown(f)){const int i=handOrder(doc,f.elsewhere);if(i>=0)c.hand=handCardRows(doc,i);}
     if(voteCardShown(f))c.vote=voteCardRows(doc,f);
     return c;}
 }

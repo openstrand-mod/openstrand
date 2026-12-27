@@ -192,6 +192,8 @@ void Runtime::tickStoryPanel(uint64_t now){
 #ifndef MOD_FAKE_NETWORK
     if(terminalNow&&sampler)f.handPage=mod::ui::handInPage(mod::ui::terminalPage(*sampler,sampler->base));
 #endif
+    if(terminalNow&&cache.available&&cache.local.available)for(auto& [mission,m]:caseMissions)   // where each shared order is handed in, from the last look at the orders
+        if(m.hasDestination&&mod::storycards::elsewhere(m.destination,{cache.local.position[0],cache.local.position[1],cache.local.position[2]}))f.elsewhere.insert(int64_t(mission));
     f.cardTerminal=config.storyCardTerminal;f.cardCutscene=config.storyCardCutscene;
     f.voteScene=cutvoteScene.active&&cutvoteRule!=mod::cutscene::Rule::Each&&cutvoteStep.tally.total>1;
 #ifdef MOD_FAKE_NETWORK
@@ -204,7 +206,7 @@ void Runtime::tickStoryPanel(uint64_t now){
     tickStatusScreen(now,f);
     const bool same=statusOpen==statusShown&&f.inWorld==storyFacts.inWorld&&f.cutscene==storyFacts.cutscene&&f.loading==storyFacts.loading&&f.paused==storyFacts.paused
                     &&f.photoMode==storyFacts.photoMode&&f.dead==storyFacts.dead&&f.held==storyFacts.held&&f.tracker==storyFacts.tracker
-                    &&f.terminal==storyFacts.terminal&&f.handPage==storyFacts.handPage&&f.voteScene==storyFacts.voteScene&&f.voteDecidedMs==storyFacts.voteDecidedMs;
+                    &&f.elsewhere==storyFacts.elsewhere&&f.terminal==storyFacts.terminal&&f.handPage==storyFacts.handPage&&f.voteScene==storyFacts.voteScene&&f.voteDecidedMs==storyFacts.voteDecidedMs;
     const bool anything=config.storyPanel&&(mod::storypanel::stripShown(f)||mod::storypanel::panelShown(f)||mod::storycards::handCardShown(f)||mod::storycards::voteCardShown(f)
                         ||storyStripWanted||storyBoardWanted||storyHandWanted||storyVoteWanted);
     if(same&&now<storyPanelAt+(f.held?200:500)){

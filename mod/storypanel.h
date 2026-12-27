@@ -13,6 +13,7 @@
 // Pure: no game, no clock. Times come from the document (`deadline_s` is as of its read).
 #include "../world/json.h"
 #include <cstdint>
+#include <set>
 #include <string>
 #include <vector>
 namespace mod::storypanel {
@@ -33,6 +34,7 @@ struct Facts {
     // (the vote's own scene, not the game's cutscene flag), how long ago this game's vote was decided (-1: it is not), and the two
     // switches that decide whether each card is drawn at all (config story_card_terminal, story_card_cutscene).
     bool terminal=false,handPage=true,voteScene=false;int64_t voteDecidedMs=-1;bool cardTerminal=true,cardCutscene=true;
+    std::set<int64_t> elsewhere;   // the orders handed in somewhere else than where this porter stands (storycards::elsewhere)
 };
 // Which of the two is shown now.
 bool stripShown(const Facts&);
