@@ -192,7 +192,7 @@ void Runtime::tickStoryPanel(uint64_t now){
 #ifndef MOD_FAKE_NETWORK
     if(terminalNow&&sampler){f.handPage=mod::ui::handInPage(mod::ui::terminalPage(*sampler,sampler->base));f.box=f.handPage&&mod::ui::dialogOpen(*sampler,sampler->base);}
 #endif
-    if(terminalNow&&cache.available&&cache.local.available)for(auto& [mission,m]:caseMissions)   // where each shared order is handed in, from the last look at the orders
+    if(terminalNow&&f.inWorld)for(auto& [mission,m]:caseMissions)   // where each shared order is handed in, from the last look at the orders
         if(m.hasDestination&&mod::storycards::elsewhere(m.destination,{cache.local.position[0],cache.local.position[1],cache.local.position[2]}))f.elsewhere.insert(int64_t(mission));
     f.cardTerminal=config.storyCardTerminal;f.cardCutscene=config.storyCardCutscene;
     f.voteScene=cutvoteScene.active&&cutvoteRule!=mod::cutscene::Rule::Each&&cutvoteStep.tally.total>1;
