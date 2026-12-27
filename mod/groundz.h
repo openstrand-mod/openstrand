@@ -75,6 +75,12 @@ bool freeOf(const RayCast&,uint32_t layer,const Vec3& from,const Vec3& to);
 Ground floorOn(const RayCast&,uint32_t layer,double x,double y,double z);
 // Whether a place lies under the land itself: a tunnel, a cellar. The floors around it do as well, and floorAt finds them.
 bool inHill(const RayCast&,uint32_t layer,const Vec3& at);
+// Where cargo can be laid out around a place so that whoever comes for it can take it, nearest first: floor that can be walked to around it (no
+// step over LayStepM, nothing between at the height of a case), with room on each side. A distribution centre's terminal stands right at its
+// place and the hatch of its cargo lift beside it: a case put against that slid under it (South Knot City, live 2026-12-28). Empty: no floor
+// is loaded there, or the ground cannot be asked.
+constexpr double LayGridM=0.7,LayReachM=3.3,LayStepM=0.25,LayHeightM=1,LayCaseM=0.5;
+std::vector<Vec3> layPlaces(const Cast&,const Vec3& at);
 // The highest hit at or below `top` (nullopt for none); the pure part of groundAt.
 std::optional<double> highest(const std::vector<Vec3>& hits,double top);
 // `groundz X Y [Z]` or `groundz X1 Y1 [Z1];X2 Y2 [Z2];...` STAMP: the points (Z NaN when not given); nullopt: not this line.

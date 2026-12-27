@@ -117,6 +117,7 @@ struct Action {
                 Arrive,        // story unit: make this game's arrived copy at the destination `at` (never reported to the ledger)
                 IntoPost } kind=Create;   // put the record `index` (slot) into the holder `post` (worldpost::holder: a MULE post, a locker, a place on Sam) with the game's own calls   // story unit: make this game's arrived copy at the destination `at` (never reported to the ledger)
     std::string id; uint32_t hash=0, item=0; std::array<double,3> at{}; double yaw=0; int64_t area=0;
+    std::array<double,3> goal{};   // Arrive: the destination itself, for a place on the floor around it (groundz::layPlaces); `at` where the floor is not known
     std::string post;   // Create of a case in a MULE post: its carrier text (post-CONSTRUCTION-SLOT), empty otherwise
     uint32_t index=0,carrierId=0; uint64_t slot=0; float life[2]{}, amount=0; bool on=false, atFeet=false;
     // Create/Arrive of a story unit (unit >= 0): the order's own tag, for the maker that fills the creation record. Delete: the order the record's cargo belongs to (0 when it is no order's), for the order guard (orderstrip.h).

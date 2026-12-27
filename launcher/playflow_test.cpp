@@ -110,7 +110,7 @@ static void words() {
 }
 
 template<class F> static bool throws_(F f){try{f();}catch(const std::exception&){return true;}return false;}
-static pf::JoinTarget T(const std::string& id,const std::string& hash="hash-one",const std::string& name=""){return {id,name,hash,1001};}
+static pf::JoinTarget T(const std::string& id,const std::string& hash="hash-one",const std::string& name=""){return {id,name,hash,1001,{}};}
 // ---- the store and the start blocker ----
 struct Tree {
     fs::path data;int64_t time=1800000000;int counter=0;bool running=false;

@@ -3350,7 +3350,7 @@ test: btworld-test
 # fake spawners; its kinds table against the spawners' own tables; one mutant per protection.
 # The ground under a point (groundz.h): the physics query's pick, the lab line.
 GROUNDZ_SRC = groundz_test.cpp groundz.cpp discovery.cpp
-GROUNDZ_MUTANTS = GROUNDZ_ABOVE GROUNDZ_LOWEST GROUNDZ_ANY_QUERY RAY_FARTHEST GROUNDZ_ROOF GROUNDZ_IN_ROCK GROUNDZ_HILL GROUNDZ_LAND_ANY
+GROUNDZ_MUTANTS = GROUNDZ_ABOVE GROUNDZ_LOWEST GROUNDZ_ANY_QUERY RAY_FARTHEST GROUNDZ_ROOF GROUNDZ_IN_ROCK GROUNDZ_HILL GROUNDZ_LAND_ANY GROUNDZ_LAY_STEP GROUNDZ_LAY_WALL GROUNDZ_LAY_FIRST_PART GROUNDZ_LAY_NO_ROOM
 build/groundz-test: $(GROUNDZ_SRC) groundz.h fakexbox.h codepins.h discovery.h | build
 	$(CXX) $(FLAGS) $(GROUNDZ_SRC) -o $@
 groundz-test: build/groundz-test

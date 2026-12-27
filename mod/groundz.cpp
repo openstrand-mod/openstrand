@@ -2,6 +2,7 @@
 #include "image.h"
 #include "groundz.h"
 #include "gamelayout.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -88,6 +89,52 @@ Ground floorOn(const RayCast& ray,uint32_t layer,double x,double y,double z){
     // One look for all of it: a ray tells a face from both sides, so whatever else is asked there is answered from the same hits.
     return floorAt([&](const Vec3& a,const Vec3& b)->std::optional<std::vector<Vec3>>{
         const double low=std::min(a[2],b[2]),high=std::max(a[2],b[2]);std::vector<Vec3> v;for(const auto& h:*hits)if(h.at[2]>=low&&h.at[2]<=high)v.push_back(h.at);return v;},x,y,z);
+}
+std::vector<Vec3> layPlaces(const Cast& cast,const Vec3& at){
+    if(!cast||!std::isfinite(at[2]))return {};
+    constexpr int Side=int(LayReachM/LayGridM)+1,Wide=2*Side+1;   // one row more than is used: the room beside the outermost
+    struct Cell {bool floor=false;double z=0;int part=-1;};
+    std::vector<Cell> cells(size_t(Wide*Wide));
+    const auto cell=[&](int i,int j)->Cell*{return std::abs(i)>Side||std::abs(j)>Side?nullptr:&cells[size_t((i+Side)*Wide+j+Side)];};
+    const auto place=[&](int i,int j,double z){return Vec3{at[0]+i*LayGridM,at[1]+j*LayGridM,z};};
+    for(int i=-Side;i<=Side;++i)for(int j=-Side;j<=Side;++j){
+        const auto p=place(i,j,at[2]);const auto g=floorAt(cast,p[0],p[1],p[2]);auto& c=*cell(i,j);c.z=g.z;c.floor=g.found&&std::fabs(g.z-at[2])<=LayHeightM;}
+    constexpr int Next[4][2]={{1,0},{0,1},{-1,0},{0,-1}};
+    // The floor in parts that can be walked, and which of them has the most of the floor the place itself stands on.
+    int parts=0,best=-1;size_t most=0;
+    for(int i=-Side;i<=Side;++i)for(int j=-Side;j<=Side;++j){
+        if(!cell(i,j)->floor||cell(i,j)->part>=0)continue;
+        const int part=parts++;size_t level=0;std::vector<std::array<int,2>> todo{{i,j}};cell(i,j)->part=part;
+        while(!todo.empty()){
+            const auto [a,b]=todo.back();todo.pop_back();const auto& from=*cell(a,b);if(std::fabs(from.z-at[2])<=LayStepM)++level;
+            for(auto& n:Next){
+                auto* to=cell(a+n[0],b+n[1]);if(!to||!to->floor||to->part>=0)continue;
+#ifndef MUTANT_GROUNDZ_LAY_STEP
+                if(std::fabs(to->z-from.z)>LayStepM)continue;
+#endif
+#ifndef MUTANT_GROUNDZ_LAY_WALL
+                if(const auto wall=cast(place(a,b,from.z+LayCaseM),place(a+n[0],b+n[1],to->z+LayCaseM));wall&&!wall->empty())continue;
+#endif
+                to->part=part;todo.push_back({a+n[0],b+n[1]});}}
+#ifndef MUTANT_GROUNDZ_LAY_FIRST_PART
+        if(level>most){most=level;best=part;}
+#else
+        if(best<0){most=level;best=part;}
+#endif
+    }
+    if(best<0)return {};
+    std::vector<Vec3> roomy,any;
+    for(int i=-Side;i<=Side;++i)for(int j=-Side;j<=Side;++j){
+        const auto& c=*cell(i,j);if(c.part!=best||std::hypot(i*LayGridM,j*LayGridM)>LayReachM)continue;
+        bool room=true;for(auto& n:Next){const auto* o=cell(i+n[0],j+n[1]);room&=o&&o->part==best;}
+        any.push_back(place(i,j,c.z));if(room)roomy.push_back(any.back());}
+#ifndef MUTANT_GROUNDZ_LAY_NO_ROOM
+    auto& out=roomy.empty()?any:roomy;
+#else
+    auto& out=any;
+#endif
+    std::stable_sort(out.begin(),out.end(),[&](const Vec3& a,const Vec3& b){return std::hypot(a[0]-at[0],a[1]-at[1])+1e-6<std::hypot(b[0]-at[0],b[1]-at[1]);});
+    return out;
 }
 bool inHill(const RayCast& ray,uint32_t layer,const Vec3& at){const auto land=landAt(ray,layer,at[0],at[1],at[2]);return land&&*land>at[2]+StepM;}
 Cast placesOf(const RayCast& ray,uint32_t layer){

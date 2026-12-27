@@ -937,7 +937,7 @@ static void storyDeliver(){
     CHECK(b.collect(5000).empty()&&b.actions.size()==2);                          // (the create and the delete); nothing is reported
     // He walks to within 60 m of the destination: the arrived copy is made there, once, and is never reported to the ledger.
     b.porter={150,0,0};o=b.tick();const Action* ar=act(o.actions,Action::Arrive);
-    CHECK(ar&&ar->id==uid(1)&&ar->unit==1&&ar->mission==M&&ar->type==1&&ar->flags==1&&ar->item==5&&ar->hash==Crate&&std::fabs(ar->at[0]-200)<2&&std::fabs(ar->at[2])<2&&std::fabs(ar->at[1])<1e-9);
+    CHECK(ar&&ar->id==uid(1)&&ar->unit==1&&ar->mission==M&&ar->type==1&&ar->flags==1&&ar->item==5&&ar->hash==Crate&&std::fabs(ar->at[0]-200)<2&&std::fabs(ar->at[2])<2&&std::fabs(ar->at[1])<1e-9&&ar->goal==std::array<double,3>{200,0,0});
     reqs=b.collect(30000);CHECK(reqs.empty()&&countOf(o,Action::Delete)==0&&units(b)==1&&b.actions.size()==3);
     Record* arrived=b.hashed(Crate,1);CHECK(arrived&&b.core.caseOf(arrived->slot).empty());
     // He picks it up to hand it in: still his paperwork; the ledger is told nothing, the copy is not removed.

@@ -489,12 +489,13 @@ namespace mod_runtime {
                     break;
                 }
 #endif
-                const auto at=swapAxes(a.at);
+                const auto floor=layPlace(swapAxes(a.goal),unsigned(a.unit));
+                const auto at=floor?*floor:swapAxes(a.at);
 #ifndef MOD_MUTANT_CASES_WIRE_NO_ARRIVE
                 if(!cases->caseMakeUnit||!cases->caseMakeUnit(a,at)){++caseCount.failed;health.fail("order_cargo","the game refused to make a friend's case",mod::nowMs());{const auto n=++cases->caseRefusals[a.id];if(!(n&(n-1)))note(("CASES arrive "+a.id+" refused by the game's order cargo creator"+(n>1?" ("+std::to_string(n)+" times)":"")+"\n").c_str());}break;}
 #endif
                 ++caseCount.arrived;
-                o<<"CASES arrive "<<a.id<<" at "<<at[0]<<","<<at[1]<<","<<at[2]<<": the group delivered it, this game's copy waits at the destination\n";note(o.str().c_str());break;}
+                o<<"CASES arrive "<<a.id<<" at "<<at[0]<<","<<at[1]<<","<<at[2]<<": the group delivered it, this game's copy waits at the destination"<<(floor?"":" (its floor is not known)")<<"\n";note(o.str().c_str());break;}
             case Action::IntoPost:{
                 const std::string why=cases->caseIntoPost?cases->caseIntoPost(a.index,a.slot,a.post):std::string("no post calls here");
                 o<<"CASES into "<<a.post<<" "<<a.id<<" record "<<a.index<<": "<<(why.empty()?std::string("in it"):"left where it is ("+why+")")<<"\n";note(o.str().c_str());break;}

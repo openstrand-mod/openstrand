@@ -518,6 +518,11 @@ namespace mod_runtime {
     std::optional<double> Runtime::groundFrom(double x,double y,double z){
         for(double up:{0.,100.,250.}){const auto g=up==0?floorSaid(x,y,z):groundUnder(x,y,z+up);if(g.found)return double(g.z);}return std::nullopt;}
     mod::groundz::Ground Runtime::floorUnder(double x,double y,double z){groundUnder(x,y,z);return mod::groundz::floorAt(regState->groundCast,x,y,z);}
+    std::optional<mod::groundz::Vec3> Runtime::layPlace(const mod::groundz::Vec3& at,unsigned nth){
+        groundUnder(at[0],at[1],at[2]);auto& l=regState->laid;const uint64_t now=mod::nowMs();
+        if(!l.when||l.at!=at||now>l.when+5000)l={at,now,mod::groundz::layPlaces(regState->groundCast,at)};
+        if(l.places.empty())return std::nullopt;
+        return l.places[nth%l.places.size()];}
     bool Runtime::insideHill(){
         auto& s=*regState;const uint64_t now=mod::nowMs();if(now<s.hillAt+500)return s.inHill;
         s.hillAt=now;const auto& p=cache.local.position;const mod::groundz::Vec3 eye=flyEditing?mod::groundz::Vec3{flycamView.at[0],flycamView.at[1],flycamView.at[2]}:mod::groundz::Vec3{p[0],p[2],p[1]};

@@ -66,6 +66,29 @@ int main(){
      auto r=reachAt(rc,MuleLayer,1,2,151);CHECK(r&&r->land==150&&r->top==171&&!freeOf(rc,MuleLayer,{0,0,0},{9,0,0}));there.resize(1);r=reachAt(rc,MuleLayer,1,2,151);CHECK(r&&r->land==150&&r->top==150&&freeOf(rc,MuleLayer,{0,0,0},{9,0,0}));
      there={{{0,0,171},15,0},{{0,0,154},15,0}};r=reachAt(rc,MuleLayer,1,2,151);CHECK(r&&r->land==154&&r->top==171);there={{{0,0,171},NoLayer,0}};CHECK(freeOf(rc,MuleLayer,{0,0,0},{9,0,0}));there.clear();CHECK(!reachAt(rc,MuleLayer,1,2,151));works=false;
      CHECK(!reachAt(rc,MuleLayer,1,2,151)&&!reachAt(nullptr,MuleLayer,1,2,151)&&freeOf(rc,MuleLayer,{0,0,0},{9,0,0})&&freeOf(nullptr,MuleLayer,{0,0,0},{9,0,0}));}
+    // Where a friend's cases are laid out: a distribution centre's terminal as measured (South Knot City: the floor 138.44, the console 139.84 at the
+    // place itself, the lift's hatch 139.13 beside it), a wall beside the place, a slope, a ledge; nothing loaded.
+    {using F=std::function<double(double,double)>;
+     // The floor by place, and a wall: nothing gets from one side of x = wall to the other.
+     const auto world=[](F top,double wall)->Cast{return [top,wall](const Vec3& a,const Vec3& b)->std::optional<std::vector<Vec3>>{std::vector<Vec3> h;
+         if(a[0]==b[0]&&a[1]==b[1]){const double z=top(a[0],a[1]);if(std::isfinite(z)&&z<=std::max(a[2],b[2])&&z>=std::min(a[2],b[2]))h.push_back({a[0],a[1],z});}
+         else if((a[0]<wall)!=(b[0]<wall))h.push_back({wall,a[1],a[2]});
+         return h;};};
+     const Vec3 at{1378.90,-1284.69,138.43};
+     const auto hatch=[](double x,double y){return x>1376.5&&x<1379.4&&y<-1286.0&&y>-1287.4;};const auto console=[](double x,double y){return x>1378.0&&x<1379.2&&std::fabs(y+1284.69)<.25;};
+     const F city=[&](double x,double y){return hatch(x,y)?139.13:console(x,y)?139.84:138.44;};
+     auto p=layPlaces(world(city,1e9),at);CHECK(p.size()>=12);double last=0;
+     for(size_t i=0;i<p.size();++i){const double d=std::hypot(p[i][0]-at[0],p[i][1]-at[1]);CHECK(p[i][2]==138.44&&d<=LayReachM+1e-6&&d>=last-1e-5);last=d;
+         for(double r:{0.,.3,.5})for(double t=0;t<6.28;t+=1.5707963)CHECK(!hatch(p[i][0]+r*std::cos(t),p[i][1]+r*std::sin(t))&&!console(p[i][0]+r*std::cos(t),p[i][1]+r*std::sin(t)));
+         for(size_t k=0;k<i;++k)CHECK(std::hypot(p[i][0]-p[k][0],p[i][1]-p[k][1])>=LayGridM-1e-6);}
+     // A wall 1.5 m beside it: nothing behind it, wherever the count began.
+     p=layPlaces(world([](double,double){return 10.;},-1.5),{0,0,10});CHECK(p.size()>=12);for(auto& q:p)CHECK(q[0]>-1.5);
+     // A slope that can be walked keeps its own heights; a ledge a step up is another part; a raised strip that is met first is not the floor.
+     p=layPlaces(world([](double x,double){return 10+x*.2;},1e9),{0,0,10});CHECK(p.size()>=12);bool up=false,down=false;for(auto& q:p){CHECK(std::fabs(q[2]-(10+q[0]*.2))<1e-9);up|=q[2]>10.3;down|=q[2]<9.7;}CHECK(up&&down);
+     p=layPlaces(world([](double x,double){return x<-1?10.6:10.;},1e9),{0,0,10});CHECK(p.size()>=8);for(auto& q:p)CHECK(q[2]==10&&q[0]>-1);
+     // A narrow way: no place with room on each side, so what floor there is. No floor at that height, none loaded, no query.
+     p=layPlaces(world([](double,double y){return std::fabs(y)<.5?10.:NAN;},1e9),{0,0,10});CHECK(p.size()==9);for(auto& q:p)CHECK(std::fabs(q[1])<.5);
+     CHECK(layPlaces(world([](double,double){return 14.;},1e9),{0,0,10}).empty()&&layPlaces(world([](double,double){return double(NAN);},1e9),{0,0,10}).empty()&&layPlaces(nullptr,at).empty());}
     // The native cast's code on the Xbox app's build: its own bytes pass, the pinned build's query there is refused.
     {namespace fx=mod::fakexbox;
      const std::vector<int16_t> head={0x40,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x81,0xec};

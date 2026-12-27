@@ -349,6 +349,8 @@ struct Runtime final {
     bool insideHill();                                             // whoever looks (the camera he builds with, else Sam) is under the land itself: in a tunnel, a cellar
     // The physics query for any ray (groundz.h RayCast), made once; empty when its code differs or off the game.
     mod::groundz::RayCast rays();
+    // Where the nth of the cases laid out around a place goes (groundz.h layPlaces); nullopt: no floor known there. Looked at anew every few seconds.
+    std::optional<mod::groundz::Vec3> layPlace(const mod::groundz::Vec3& at,unsigned nth);
     // A placement point checked (spotcheck.h): the point, or the nearest clear standable point when it is under the ground
     // or inside a rock or a wall, with a warning in the log naming WHAT. Never refuses. keep: judged and warned, not moved.
     mod::groundz::Vec3 spotNudged(const mod::groundz::Vec3& at,const std::string& what,bool keep=false);

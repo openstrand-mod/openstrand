@@ -296,7 +296,9 @@ can make the unit again with the order's own tag (`orderload::Case`).
 **Places.** As for any case: `porter X`, `ground` (place, area), `vehicle`, `cart`, `shelf`, and
 `delivered` (by whom, when). `delivered` is final for the group: no game shows that unit as cargo in the world
 again. Each other game, whose story still needs its own hand-in, gets an **arrived** copy at its own destination (the
-existing rule: made within 60 m of the goal, only while the row is open). An arrived copy is that game's paperwork, not
+existing rule: made within 60 m of the goal, only while the row is open). The copies are laid out on floor around the
+goal that can be walked to and has room on each side (`mod/groundz.h` `layPlaces`), because the hatch of a terminal's
+cargo lift lies right beside the goal and a case put against it slides under it. An arrived copy is that game's paperwork, not
 a ledger object: it is never reported, and it is removed when that game hands it in.
 
 **Taking the order.** The terminal puts every unit on the taker's back. For each unit:
