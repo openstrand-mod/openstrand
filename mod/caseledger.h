@@ -187,7 +187,10 @@ struct Config {
 
 // An order of this game's own story that has a row under way here (the runtime reads it from the mission system): the units
 // whose rows are delivered here, and where the order is handed in (game axes as the records, none when unknown).
-struct Mission { std::set<uint8_t> delivered; bool hasDestination=false; std::array<double,3> destination{}; };
+// own: units that are no case of the order (orders::Unit::extra), but a thing of this game's own story: the hidden bomb of
+// order 38, which every player finds in the locker and gets rid of. Shared like a case, the first one to pick up theirs
+// would take everybody else's away.
+struct Mission { std::set<uint8_t> delivered,own; bool hasDestination=false; std::array<double,3> destination{}; };
 // Recheck from a fresh game snapshot immediately before materializing an arrived story case.
 bool arrivalOrderUnderWay(const std::vector<orders::Order>& current,uint64_t mission);
 
@@ -362,6 +365,7 @@ private:
     bool claimExpect(uint64_t slot,Local&,const cargo::Record&);
     void matchLedger(uint64_t slot,Local&);
     void matchUnit(uint64_t slot,Local&);
+    bool storyCase(const cargo::Record&) const;   // a case of an order under way here
     void matchGenerated(uint64_t slot,Local&);
     static std::string generatedId(const cargo::Record&);
     void storyUnits();

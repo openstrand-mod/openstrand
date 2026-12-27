@@ -490,6 +490,15 @@ void Core::matchLedger(uint64_t slot,Local& l){
     if(!best.empty())map(slot,l,best,false);
 }
 
+bool Core::storyCase(const cargo::Record& r) const {
+    if(!r.mission||r.unit>=64||!r.hash)return false;
+    auto m=missions_.find(r.mission);
+#ifndef MUTANT_CASELEDGER_UNIT_OWN
+    if(m!=missions_.end()&&m->second.own.count(uint8_t(r.unit)))return false;
+#endif
+    return m!=missions_.end();
+}
+
 void Core::matchUnit(uint64_t slot,Local& l){
 #ifdef MUTANT_CASELEDGER_UNIT_BY_HASH
     (void)slot;(void)l;
@@ -1601,7 +1610,7 @@ Output Core::tick(const Tick& in){
         if(it==locals_.end()){
             Local l;l.index=r.index;l.hash=r.hash;l.where=loc;if(loc==OnMule)l.muleAt=now_;l.carrier=r.carrier;l.carrierId=r.carrierId;l.storage=storageOf(r);l.body=r.carrier==worldpost::CarrierSam?r.postSlot:uint8_t(0);if(!r.mule.empty()){l.mule=r.mule;l.muleAuthority=r.muleAuthority;}l.kind=cargo::kind(r);l.position=r.position;l.mission=r.mission;l.item=r.item;
             l.life[0]=r.life[0];l.life[1]=r.life[1];l.amount=r.amount;l.fresh=!start;l.stillSince=now_;
-            l.unit=r.unit;l.type=r.type;l.story=r.mission&&r.unit<64&&r.hash&&missions_.count(r.mission);
+            l.unit=r.unit;l.type=r.type;l.story=storyCase(r);
             if(cfg_.worldCargo&&worldOn_&&!l.story)l.genId=worldId(r);
             l.world=!l.story&&!generatedId(r).empty();
             if(l.story)l.flags=orderload::FlagStory|((r.flags2&2)?orderload::FlagResourceA:0)|((r.flags2&(1u<<12))?orderload::FlagResourceB:0);
@@ -1626,7 +1635,7 @@ Output Core::tick(const Tick& in){
         l.muleTruck=loc==OnVehicle;
 #endif
         if(loc==OnMule&&!l.muleAt)l.muleAt=now_;else if(loc!=OnMule&&!l.muleTruck)l.muleAt=0;
-        l.unit=r.unit;l.type=r.type;l.story=r.mission&&r.unit<64&&r.hash&&missions_.count(r.mission);
+        l.unit=r.unit;l.type=r.type;l.story=storyCase(r);
         if(!l.story&&!generatedId(r).empty())l.world=true;   // kept when the game unlinks it on pick-up
         if(cfg_.worldCargo&&worldOn_&&!l.story&&l.genId.empty()&&l.id.empty())l.genId=worldId(r);   // named when the generator's history or the MULE's round shows it (the game may unlink it later)
         if(l.story)l.flags=orderload::FlagStory|((r.flags2&2)?orderload::FlagResourceA:0)|((r.flags2&(1u<<12))?orderload::FlagResourceB:0);

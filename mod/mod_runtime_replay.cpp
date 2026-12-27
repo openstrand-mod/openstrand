@@ -430,7 +430,7 @@ namespace mod_runtime {
                 for(auto& o:v.orders)if(o.id==m&&o.result==mod::orders::Completed)caseCompleted.insert(m);
             if(v.sharing)for(auto m:storyCases.underWay()){
                 mod::caseledger::Mission x;
-                for(auto& u:v.units)if(u.mission==m&&u.state==mod::orders::Delivered)x.delivered.insert(u.unit);
+                for(auto& u:v.units)if(u.mission==m){if(u.extra)x.own.insert(u.unit);else if(u.state==mod::orders::Delivered)x.delivered.insert(u.unit);}
                 auto goal=v.goals.find(m);if(goal!=v.goals.end()){x.hasDestination=true;x.destination=goal->second;}
                 caseMissions[m]=x;}
         }

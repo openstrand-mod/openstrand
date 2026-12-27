@@ -67,8 +67,8 @@ constexpr uint8_t UnitBase=100;                      // an order change's `what`
 std::vector<Unit> readUnits(const discovery::Sampler&,mod::ImageBase base);
 // How many cases a main or sub order asks for: the length of its resource's cargo list (count and capacity at CargoList).
 // 0: an order without one, another kind of order, or unreadable. A story order can have a unit row beyond that list: one
-// story order has nine cases and a tenth unit the game puts straight into the porter's private locker, and the terminal
-// counts nine. Nobody carries that one, so it is no case: not counted, not missing, nothing waits for it.
+// story order has nine cases and a tenth unit, a hidden bomb the game puts into the porter's private locker, and the terminal
+// counts nine. Each player gets rid of their own, so it is no case: not counted, not missing, not shared, nothing waits for it.
 constexpr uint64_t CargoList=0xe8;
 int32_t cargoCount(const discovery::Sampler&,uint64_t resource);
 void markExtra(const discovery::Sampler&,const Table&,std::vector<Unit>&);

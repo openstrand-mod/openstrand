@@ -818,6 +818,14 @@ static void storyTake(){
     // Delivered units: fresh copies go too (a delivered unit becomes his arrived copy at the destination instead).
     Game d("bob");d.missions[M];boot(d);d.core.feed(200,feedOf({uj(0,"delivered","",5,0,0,"ann",50),uj(1,"delivered","",5,0,0,"ann",50)}),d.now);
     unitRec(d,0,2,100,100,20);unitRec(d,1,2,100,100,20);o=d.tick();CHECK(countOf(o,Action::Delete)==2&&countOf(o,Op::Make)==0&&units(d)==0&&d.notices.empty());
+    // A unit that is no case of the order (the bomb in the locker) is each game's own: taken out it is not made for the ledger, and
+    // it stays when an older ledger says a friend has it.
+    {Game f("bob");f.missions[M].own.insert(9);boot(f);unitRec(f,0,2,100,100,20);const uint64_t own=unitRec(f,9,2,100,100,20);
+     o=f.tick();CHECK(countOf(o,Op::Make)==1&&unitMake(o,0)&&!unitMake(o,9));
+     f.core.reply(unitMake(o,0)->tag,200,okOf(uj(0,"porter","bob",0,0,0)),f.now);
+     f.core.feed(200,feedOf({uj(0,"porter","bob",0,0,0),uj(9,"porter","ann",0,0,0)}),f.now);
+     CHECK(f.collect(4000).empty()&&f.actions.empty()&&units(f)==2&&f.core.caseOf(own).empty()&&f.notices.empty());
+     f.rs.pop_back();CHECK(f.collect(4000).empty()&&f.actions.empty());}   // got rid of: nobody is told
     // A game that does not have the order under way makes nothing of its units and removes none.
     Game e("cee");boot(e);e.core.feed(200,feedOf({uj(0,"ground","",9,0,0)}),e.now);
     unitRec(e,1,2,100,100,20);o=e.tick();CHECK(o.requests.empty()&&o.actions.empty());CHECK(e.collect(4000).empty()&&e.actions.empty()&&units(e)==1);
