@@ -2245,7 +2245,7 @@ struct Runtime final {
     // cutfollow.h: a story cutscene one player starts is started in the others' games. cfReads: the courier's answers; cfWhy: why it is off.
     std::vector<mod::groupevents::Answer> cfReads;mod::cutfollow::Watch cfWatch;mod::cutfollow::Planner cfPlanner;mod::cutfollow::Follower cfFollower;
     std::unique_ptr<mod::cutfollow::Reader> cfReader;std::optional<mod::cutfollow::Api> cfApi;std::string cfWhy;bool cfTried=false,cfOn=false;
-    uint64_t cfAt=0,cfAreaAt=0,cfFollowed=0,cfPlanned=0,cfWorld=0;int cfArea=-1;int64_t cfYou=0;
+    uint64_t cfAt=0,cfAreaAt=0,cfFollowed=0,cfPlanned=0,cfWorld=0;int cfArea=-1,cfNoTransition=-1;int64_t cfYou=0;
     // The script starts of followed scenes (cutfollow.h scriptStart): the leader reads its transition integer, the follower does
     // what the scene's script does before the play fact. cfScriptStart: true when the row is one (the in-game notify follows).
     std::optional<mod::storyfacts::Api> cfIntApi;std::string cfIntWhy;bool cfIntTried=false;uint64_t cfTransitionsSet=0,cfScriptStarts=0;

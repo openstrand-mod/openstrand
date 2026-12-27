@@ -206,6 +206,9 @@ public:
     // Instead of tick() while the game's cargo menu is up (a game event: nothing is done to the game then): only what the porter set
     // down in the menu is said. The answer holds requests, never an action.
     Output menuTick(const std::vector<cargo::Record>&,uint64_t now);
+    // Instead of tick() while a game event runs that is not a menu: a hand-in's scenes, up to ten minutes with the private room after them.
+    // Only that this porter's cases of an order completed here are delivered is said, so the friends beside him can hand in too. No action.
+    Output sceneTick(const std::set<uint64_t>& completed,uint64_t now);
     // The server answered request `tag` (status 0: no answer).
     void reply(uint64_t tag,int status,const std::string& body,uint64_t now);
     void feed(const Feed&,uint64_t now);

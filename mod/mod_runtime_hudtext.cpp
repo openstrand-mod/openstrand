@@ -14,9 +14,10 @@ namespace mod_runtime {
 #pragma GCC visibility push(hidden)
 #endif
 namespace {
-// Strip: under the game's order tracker (about x 128-840, y 120-200 on a 1920x1080 canvas; up to three to-dos below the mission
-// name, so the strip starts lower). Board: the same corner, taller; the strip is not shown while it is.
-constexpr float StripX=128,StripY=232,BoardX=128,BoardY=212;
+// Strip: under the game's order tracker (about x 128-840 on a 1920x1080 canvas: the episode, the goal, the order and its first to-do end at
+// y 270, live st54, where a strip at y 232 was drawn over the to-do; a second to-do fits too). The game's own lines on the left start at
+// y 530. Board: the same corner, taller; the strip is not shown while it is.
+constexpr float StripX=128,StripY=330,BoardX=128,BoardY=212;
 // The text size and the row step (canvas pixels): the game's own HUD text is 11-16 (the tracker's lines about 13). One text element per row, row i at
 // y + i*RowStep, so spacing is exact; lines joined with <br> in one element were about 33 apart live and collided with the next block.
 constexpr int FontSize=14;constexpr float RowStep=34;

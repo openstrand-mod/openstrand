@@ -887,6 +887,15 @@ static void storyDeliver(){
     Game h("ann");h.missions[M];boot(h);unitRec(h,0,2,100,100,20);o=h.tick();h.core.reply(unitMake(o,0)->tag,200,okOf(uj(0,"porter","ann",0,0,0)),h.now);h.tick();
     h.rs.pop_back();h.missions.erase(M);h.completed.insert(M);o=h.tick();const Request* hd=find(o,Op::Deliver);CHECK(hd&&hd->id==uid(0)&&!find(o,Op::Gone)&&!find(o,Op::Lose));
     h.core.reply(hd->tag,200,okOf(uj(0,"delivered","",0,0,0,"ann",9)),h.now);CHECK(h.collect(9000).empty());
+    // During the scenes after it (live st54: the friends waited ten minutes at the terminal): said once, with no action; a refusal is asked
+    // again later; an order not completed here says nothing, and neither does a friend's case.
+    {Game S("ann");S.missions[M];boot(S);unitRec(S,0,2,100,100,20);o=S.tick();S.core.reply(unitMake(o,0)->tag,200,okOf(uj(0,"porter","ann",0,0,0)),S.now);S.tick();
+     const auto scene=[&](const std::set<uint64_t>& done){S.now+=250;auto q=S.core.sceneTick(done,S.now);CHECK(q.actions.empty());return q;};
+     CHECK(scene({}).requests.empty()&&scene({M+1}).requests.empty());
+     o=scene({M});CHECK(o.requests.size()==1&&o.requests[0].op==Op::Deliver&&o.requests[0].id==uid(0)&&o.log.size()==1);   // MUTANT_CASELEDGER_SCENE_SILENT
+     if(!o.requests.empty()){CHECK(scene({M}).requests.empty());S.core.reply(o.requests[0].tag,200,okOf(uj(0,"delivered","",0,0,0,"ann",9)),S.now);}
+     for(int i=0;i<40;++i)CHECK(scene({M}).requests.empty());
+     S.rs.pop_back();S.missions.erase(M);S.completed.insert(M);CHECK(S.collect(9000).empty());}
     // The last hand-in while the ledger is not ticking (live st11: the terminal menu, the order's scenes and the private room
     // gate it), then a load: the first ticks after it see the order completed and the units gone. They are delivered; never
     // made again at his feet (put), never lost or gone.

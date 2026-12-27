@@ -47,8 +47,7 @@ namespace mod_runtime {
         const uint64_t shape=(uint64_t(same)<<32)|other;
         if(shape!=cutStateTold&&now>=cutStateLogAt){cutStateTold=shape;cutStateLogAt=now+2000;
             const auto mine=mod::cutnames::ofKey(int64_t(key));
-            note(("CUTSTATE group: "+std::to_string(same)+" other player(s) in this cutscene"+(mine.known?" ("+mine.name+")":std::string())+", "+std::to_string(other)+" in another"+(elsewhere.empty()?std::string():" ("+elsewhere+")")+"\n").c_str());
-            if(same||other)storyLines.push_back(mod::debugmenu::wide(same?std::to_string(same)+" other player(s) in this cutscene"+(other?", "+std::to_string(other)+" in another":std::string())+".":std::to_string(other)+" player(s) in another cutscene."));}
+            note(("CUTSTATE group: "+std::to_string(same)+" other player(s) in this cutscene"+(mine.known?" ("+mine.name+")":std::string())+", "+std::to_string(other)+" in another"+(elsewhere.empty()?std::string():" ("+elsewhere+")")+"\n").c_str());}
     }
     void Runtime::tickCutvote(uint64_t now,bool intercept){
         using namespace mod::cutscene;
@@ -108,6 +107,7 @@ namespace mod_runtime {
         if(!intercept&&!cutvoteStep.say.empty())if(auto* out=groupCourier())out->send(cutvoteStep.say);
         // An intercepted request must not eat unsent planner events generated while refreshing.
         if(intercept&&!cutvoteStep.say.empty()&&enemyCourier)enemyCourier->send(cutvoteStep.say);
+        if(!intercept&&storyVoteWanted)cutvoteStep.hud.clear();   // the vote's card says it (storycards.h): not twice
         if(!intercept&&(cutvoteStep.hud!=cutvoteHud||(!cutvoteStep.hud.empty()&&!cutvoteHudUp))&&(cutvoteStep.hud.empty()||now>=cutvoteHudAt)){
             cutvoteHudAt=now+500;
             if(cutvoteHudUp&&jobHud){jobHud->hide();cutvoteHudUp=false;}

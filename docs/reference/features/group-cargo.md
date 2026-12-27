@@ -38,7 +38,10 @@ so a pick-up is reported after a short walk. A case set down in the cargo menu i
 the menu is still open, at the porter's place; its true place follows once the menu lets go of it. The friends' copies
 follow that correction when it is more than 1 m. Loose cargo the open menu takes up from the ground is not reported. While the
 menu is open the ledger only reports (`CASES put <id> said from the open cargo menu`): the cargo menu is a game event, and nothing
-is made, moved or removed in the game until it closes. Test: `test_cases_group.py`.
+is made, moved or removed in the game until it closes. While a hand-in's scenes run, and in the private room behind them, it only
+reports too, and only one thing: this porter's cases of an order that completed here are delivered (`CASES unit <id> delivered: its
+order <m> completed here (said during the scenes)`, `Core::sceneTick`). Without it the friends beside him waited at the terminal until he was back in
+play, 14 minutes after order 18 (live 2026-12-27). Test: `test_cases_group.py`.
 
 Story cargo is in the ledger too: every unit of an order under way in several games is one case (`u<mission>.<unit>`). The
 runtime gives the core the orders `storycases` finds shared, so story units need `share_story_cases`, which is on by default

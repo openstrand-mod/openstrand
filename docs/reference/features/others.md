@@ -33,6 +33,7 @@ The mod can hold up to `"others": N` remote players (0..32, default 0; requires
 - the interpolated pose with speed and flags, and the animation samples (kind 10) when they arrive;
 - the name it sends (its `nickname`, as the core's name events), kept and logged; with
   `partner_tag` it is drawn over that player's body;
+  names of players in one spot stand one above the other (`nametag::stack`);
 - a body of its own (`OwnBody`) and driven every game-thread tick by its own
   `Double` to that player's pose with that player's animation sample.
 

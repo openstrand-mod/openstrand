@@ -126,15 +126,23 @@ bool blockerLine(const Doc& D,const Value& order,Line& l){
     const Value& holds=blockerOf(doc,"other_porter_holds_case",m);
     const int64_t missing=missingCount(order);
     if(!holds.isNull()||missing>0){
-        // The simplest honest wording: who holds how many, and the ground.
-        std::string detail;
-        if(!holds.isNull()){const int64_t n=int64_t(holds.get("detail").get("units").items().size());
-            detail=D.list(partiesOf(holds.get("detail").get("players")))+" "+(holds.get("detail").get("players").items().size()==1?"holds ":"hold ")+num(n);}
-        int ground=0;std::set<int64_t> miss;for(auto& u:order.get("units").get("missing").items())miss.insert(u.integer());
-        for(auto& c:order.get("cases").items())if(miss.count(c.get("unit").integer())&&c.get("where").string()=="ground")++ground;
-        if(ground)detail+=(detail.empty()?"":", ")+num(ground)+" on the ground";
-        l.colour(Attention,"Missing "+plural(missing,"case","cases"));if(!detail.empty())l.text(": "+detail);
-        return true;}
+        // Only what somebody still has to do something about: a case on the ground or not taken yet, and a lost one. A friend's cases are on
+        // their way (the line above says who has them): "missing" sounded as if they were lost, with all three on a friend's back (live st54).
+        std::set<int64_t> miss;for(auto& u:order.get("units").get("missing").items())miss.insert(u.integer());
+        int64_t held=0,lost=0,ground=0;
+        for(auto& c:order.get("cases").items())if(miss.count(c.get("unit").integer())){
+            const std::string where=c.get("where").string();
+            if(where=="porter"||where=="vehicle"||where=="cart")++held;else if(where=="gone"||where=="lost")++lost;else if(where=="ground")++ground;}
+        if(!holds.isNull())held=std::max(held,int64_t(holds.get("detail").get("units").items().size()));
+#ifndef MUTANT_STORYPANEL_PICKUP
+        const int64_t left=std::max<int64_t>(0,missing-held-lost);
+#else
+        const int64_t left=missing;
+#endif
+        if(left)l.colour(Attention,"Still to pick up: "+plural(left,"case","cases"));
+        if(left&&ground&&ground<left)l.text(", "+num(ground)+" on the ground");
+        if(lost)l.text(left?", ":"").colour(Attention,"Lost: "+plural(lost,"case","cases"));
+        if(left||lost)return true;}
     const Value& stale=blockerOf(doc,"stale_announcement",m);
     if(!stale.isNull()){l.text("No news from "+D.list(partiesOf(stale.get("detail").get("players")))+" for 30 s");return true;}
     return false;}

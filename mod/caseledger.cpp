@@ -859,6 +859,19 @@ Output Core::menuTick(const std::vector<cargo::Record>& records,uint64_t now){
         sayMenuDown(r.slot,l);}
     Output o;std::swap(o.requests,out_.requests);return o;   // nothing is done to the game while its menu is up: the actions wait for the next tick
 }
+Output Core::sceneTick(const std::set<uint64_t>& completed,uint64_t now){
+    now_=now;
+    if(!primed_||helloPending_)return {};
+    for(auto& [id,en]:cases_){
+        const Case& c=en.c;
+        if(c.unit<0||en.opTag||!completed.count(c.mission)||c.where!="porter"||c.holder!=me_||now_<en.retryAt)continue;
+#ifndef MUTANT_CASELEDGER_SCENE_SILENT
+        Request q=base(Op::Deliver,en);en.opTag=send(q,Pending{});
+        out_.log.push_back("unit "+id+" delivered: its order "+std::to_string(c.mission)+" completed here (said during the scenes)");
+#endif
+    }
+    Output o;std::swap(o.requests,out_.requests);std::swap(o.log,out_.log);return o;
+}
 void Core::convergeLocal(uint64_t slot,Local& l){
     if((!cfg_.worldCargo||!worldOn_)&&worldKindId(l.id))return;
     if(l.dead){

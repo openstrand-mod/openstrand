@@ -145,7 +145,9 @@ namespace mod_runtime {
         cf::Where where;where.known=porter.readable&&area>=0;where.area=area;where.pos=porter.position;where.guarded=cwTracker.guarded(t);
         auto out=cfPlanner.step(cut,where,t);
         for(auto& l:out.log)note((l+"\n").c_str());
-        if(mode==mod::cutwatch::Mode::Off)out.say.clear();   // off: this game's cutscenes bring nobody
+        if(mode==mod::cutwatch::Mode::Off&&!out.say.empty()){   // off: this game's cutscenes bring nobody
+            if(!out.log.empty())note("CUTFOLLOW watching a friend's cutscene is off: the plan was kept here, not sent\n");
+            out.say.clear();}
         std::vector<mod::groupevents::Event> say;
         const auto orderDone=[&](int mission)->int{   // this game's own order: 1 completed, 0 not, -1 not read (cutfollow.h runsOn)
             const auto reach=mod::storyfacts::reachOf(inWorld?orderSnap.orders(*sampler,sampler->base,now):std::vector<mod::orders::Order>{});
@@ -157,7 +159,7 @@ namespace mod_runtime {
             if(!p.ended&&cf::scriptStart(p.row,ss)){
                 const auto v=mod::storyfacts::readIntFact(*sampler,ss.transition.data(),0);
                 if(v&&*v>0&&*v<=cf::TransitionMax)p.transition=int(*v);
-                else note(("CUTFOLLOW "+std::string(cf::rowName(p.row))+": its transition integer "+ss.transitionName+(v?" is "+std::to_string(*v)+" here":std::string(" could not be read"))+", none said\n").c_str());}
+                else if(std::exchange(cfNoTransition,p.row)!=p.row)note(("CUTFOLLOW "+std::string(cf::rowName(p.row))+": its transition integer "+ss.transitionName+(v?" is "+std::to_string(*v)+" here":std::string(" could not be read"))+", none said\n").c_str());}
             say.push_back(cf::toEvent(p));if(!p.ended){cfFollower.watched(p.row);++cfPlanned;}}
         if(!say.empty())if(auto* courier=groupCourier())courier->send(say);
         // The follower.

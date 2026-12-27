@@ -6,6 +6,10 @@ verification status is in [STATUS.md](STATUS.md).
 ## Unreleased
 
 - **No tip cards.** The big cards with tips on the right of the picture can stay away: **Settings**, **Group settings**, **I have played this before**, or under **The normal game**. You find every tip in the cuff links.
+- **No waiting at the terminal.** When a friend hands in a shared order, you can hand it in right away. Until now you had to wait until all of their scenes were over, the private room too.
+- **The lines about your shared order are easier to read.** They stand below the game's own order text instead of on top of it, and say what is still to be picked up. A case on a friend's back is no longer called missing.
+- After a cutscene no more old lines about who was watching it, and the vote to skip is shown once, not twice.
+- When players stand in one spot, their names are above each other instead of on top of each other.
 - A server no longer refuses the story number of a finished save, over and over.
 
 ## v0.11.1 (2026-12-27, alpha)

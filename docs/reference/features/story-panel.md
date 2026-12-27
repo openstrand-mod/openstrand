@@ -15,12 +15,12 @@ binding and device) and one named colour. There is no overlay and no window of i
 ## What is shown
 
 - **The order strip** (`storypanel.h`): up to three lines top-left, under the game's order tracker (the game's mission name
-  and to-dos end near y 200 of the 1080p canvas; the strip starts at y 232). It is there while a shared order of this game
+  and to-dos end near y 270 of the 1080p canvas with one to-do; the strip starts at y 330, below a second one). It is there while a shared order of this game
   has something pending, and gone when nothing is: line 1 names the order and counts its cases and the delivered ones; line 2
   has one letter in brackets for each case (`[Y]` on your back, a friend's initial, `[g]` on the ground, `[s]` stored,
   `[+]` delivered, `[x]` lost) and the count by holder; line 3 is the one thing that matters most now, in this order: a
   question open (with its countdown; "hold F10 to agree" when it is yours to answer), the permission to confirm again, who the
-  group waits for at the destination ("2 of 3 there, waiting for Bob"), "Everyone is here", what is missing and who holds it.
+  group waits for at the destination ("2 of 3 there, waiting for Bob"), "Everyone is here", what is still to be picked up and what is lost (a friend's cases are on line 2, not here).
 - **The group panel**: while `story_panel_key` is held (F4 by default; O is the player list's, `PgUp`, `PgDn`, `[`, `]`,
   H, J, K, F10 and F11 are refused), up to 24 rows at the same corner (the strip is not shown meanwhile): the server and
   load state, then for each of at most two shared orders (the one nearest to finishing first) its destination, one row for
@@ -135,7 +135,7 @@ One copy of the game is enough: the display reads the mod's group story state, a
    the moment of the command). `live 1` ends the replay.
 3. Look and hold F4 in each state. Expect, top-left under the order tracker:
    - 0 to 20 s (`shared_order_each`): the strip `Main order: 4 cases, 1 delivered`, `[Y][B][g][+]` with `You 1, Bob 1, on the
-     ground 1, delivered 1`, and `Missing 2 cases: Bob holds 1, 1 on the ground` with the first words in yellow. Held F4: the
+     ground 1, delivered 1`, and `Still to pick up: 1 case` in yellow (Bob's case is on its way, so it is not named here). Held F4: the
      strip is replaced by the panel with the four cases and their places, the two players, the rules and "You can: Hand in
      at the terminal" followed by your own confirm button.
    - 20 to 40 s (`together_waiting`): `Meet at the destination: 2 of 3 there, waiting for Bob`.

@@ -53,6 +53,10 @@ using Where=std::function<std::optional<std::array<double,3>>(uint64_t body)>;
 // at: where the label goes for one without a body (a player not drawn here, at his place on the map); a body's label
 // always goes where its body is.
 struct Named {uint64_t key=0,body=0;std::u16string name;std::optional<std::array<double,3>> at;uint32_t colour=0;};
+// Bodies nearer to each other than SameSpotMetres (sideways) have their names one above the other: StackMetres apart, and StackPerMetre more
+// for every metre to the viewer.
+constexpr double SameSpotMetres=0.8,StackMetres=0.16,StackPerMetre=0.035;
+void stack(const std::vector<Named>&,std::vector<std::optional<std::array<double,3>>>& at,const std::array<double,3>* viewer);
 class Tags {
 public:
     Tags(Api api,Where where,std::function<void(const std::string&)> log,size_t limit=LabelsAtOnce):api_(std::move(api)),where_(std::move(where)),log_(std::move(log)),limit_(limit){}

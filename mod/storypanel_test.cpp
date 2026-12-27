@@ -30,8 +30,7 @@ int main(){
     {auto d=golden("shared_order_each");const int i=pendingOrder(d);CHECK(i==0);auto s=stripRows(d,i);
      CHECK(s.size()==3&&has({s[0]},"Main order: 4 cases, 1 delivered"));
      CHECK(has({s[1]},"[Y][B][g][+]")&&has({s[1]},"You 1, Bob 1, on the ground 1, delivered 1"));      // letters first: the holder of each case
-     CHECK(has({s[2]},"Missing 2 cases")&&has({s[2]},"Bob holds 1")&&has({s[2]},"1 on the ground"));
-     CHECK(has({s[2]},"<color name=yellow>Missing 2 cases</color>"));}                                    // the one colour, on the words
+     CHECK(has({s[2]},"<color name=yellow>Still to pick up: 1 case</color>")&&!has(s,"Missing")&&!has({s[2]},"Bob"));}   // MUTANT_STORYPANEL_PICKUP: Bob's case is on its way, not missing; the one colour, on the words
     {auto d=golden("together_waiting");auto s=stripRows(d,pendingOrder(d));
      CHECK(has(s,"Meet at the destination")&&has(s,"2 of 3 there")&&has(s,"waiting for Bob"));}
     {auto d=golden("together_not_there");auto s=stripRows(d,pendingOrder(d));CHECK(has(s,"Go to the destination")&&!has(s,"waiting for"));}

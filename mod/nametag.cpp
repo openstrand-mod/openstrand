@@ -98,6 +98,21 @@ void Tag::forget(const char* why){
     if(record_){api_.remove(record_);log_(std::string("TAG dropped (")+why+")\n");}
     record_=0;failures_=0;gaveUpAt_=0;
 }
+// Players in one spot (all of them after an arrival, where the game puts every Sam on the same mark): one name above the other, by key, so
+// two never swap. Farther away a name covers more metres of the picture, so the step grows with the distance.
+void stack(const std::vector<Named>& named,std::vector<std::optional<std::array<double,3>>>& at,const std::array<double,3>* viewer){
+    std::vector<size_t> order;
+    for(size_t i=0;i<named.size()&&i<at.size();++i)if(named[i].body&&at[i])order.push_back(i);
+    std::stable_sort(order.begin(),order.end(),[&](size_t a,size_t b){return named[a].key<named[b].key;});
+    for(size_t n=1;n<order.size();++n){
+        auto& mine=*at[order[n]];
+        const double away=viewer?std::hypot(mine[0]-(*viewer)[0],mine[1]-(*viewer)[1]):0;
+        const double step=StackMetres+StackPerMetre*(std::isfinite(away)?away:0);
+        for(bool moved=true;moved;){moved=false;
+            for(size_t k=0;k<n;++k){const auto& other=*at[order[k]];
+                if(std::hypot(mine[0]-other[0],mine[1]-other[1])<SameSpotMetres&&std::fabs(mine[2]-other[2])<step-1e-6){mine[2]=other[2]+step;moved=true;}}}
+    }
+}
 void Tags::tick(bool permitted,const std::vector<Named>& named,const std::array<double,3>* viewer,uint64_t nowMs){
     // A key that is no longer listed (the player left, the partner's body is gone): its label goes with it.
 #ifndef MUTANT_NAMETAG_TAGS_KEEP
@@ -126,6 +141,9 @@ void Tags::tick(bool permitted,const std::vector<Named>& named,const std::array<
         if(where_)at[i]=where_(body?body:named.front().body);
 #endif
     }
+#ifndef MUTANT_NAMETAG_TAGS_STACK
+    stack(named,at,viewer);
+#endif
     // Which of them get a record: all, or with a limit key 0 and then the nearest, a holder counted KeepMetres nearer.
     std::vector<bool> chosen(named.size(),true);
     size_t candidates=0;for(auto& a:at)if(a)++candidates;

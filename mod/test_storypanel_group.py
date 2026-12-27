@@ -67,7 +67,7 @@ def strip_property(library,world):
             oracle(run([g],6,lambda:has(strip(g),'Main order: 4 cases, 1 delivered')),('the first state never drew',panel(g),g.log()[-500:]))
             s=strip(g)
             oracle(len(s)==3 and '[Y][B][g][+]' in s[1] and 'You 1, Bob 1, on the ground 1, delivered 1' in s[1],('the strip',s))
-            oracle('<color name=yellow>Missing 2 cases</color>' in s[2] and 'Bob holds 1' in s[2],('what blocks the finish',s))
+            oracle('<color name=yellow>Still to pick up: 1 case</color>' in s[2] and 'Bob' not in s[2],('what is left to do',s))
             oracle(board(g)==[],('no panel while the key is up',board(g)))
             sets=panel(g)['strip']['sets'];run([g],1.2)
             oracle(panel(g)['strip']['sets']==sets,('text set again while nothing changed',sets,panel(g)['strip']))                   # HUDTEXT_DIFF

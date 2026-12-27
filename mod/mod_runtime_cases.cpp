@@ -372,6 +372,14 @@ namespace mod_runtime {
             if(!said.requests.empty())caseCourier->send(std::move(said.requests));
             return;}
 #endif
+        // The scenes after a hand-in and the private room behind them: the friends hear at once that the cases are delivered, not when this player is back in play.
+        if((inEvent||cache.gated)&&!cases->caseLoadingNow&&!caseCompleted.empty()&&now-cases->caseReadAt>=250){
+            cases->caseReadAt=now;
+            auto said=caseCore->sceneTick(caseCompleted,now);
+            for(auto& l:said.log)note(("CASES "+l+"\n").c_str());
+            for(auto& q:said.requests)cases->caseSent[q.tag]={q.op,q.id,0,caseAsked(q,q.at)};
+            if(!said.requests.empty())caseCourier->send(std::move(said.requests));
+            return;}
         // Nothing is done to the game while it is not in play.
         if(!cache.available||cache.gated||inEvent)return;
 #ifndef MOD_FAKE_NETWORK

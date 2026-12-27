@@ -6,6 +6,8 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <cmath>
+#include <set>
 #include "../common/test_support.h"
 using namespace mod::nametag;
 namespace {
@@ -182,6 +184,19 @@ int main(){
         bodies[0x70]={30,0,2};bodies[0x80]={40,0,2};named.push_back({7,0x70,u"seven",{}});named.push_back({8,0x80,u"eight",{}});
         tags.tick(true,named,&viewer);
         CHECK(hud.live.size()==LabelsAtOnce&&has(5)&&has(7)&&has(8)&&!has(6)&&!has(c1));
+    }
+    // Players in one spot (an arrival puts every Sam on one mark): the names one above the other by key, farther apart the farther the viewer
+    // stands; a player beside them keeps his own height, and so does a label without a body.
+    {
+        using At=std::vector<std::optional<std::array<double,3>>>;
+        std::vector<Named> named{{9,1,u"c",{}},{4,2,u"a",{}},{6,3,u"b",{}},{7,4,u"far",{}},{2,0,u"case",{}}};
+        At at{{{1,1,2}},{{1,1,2}},{{1.2,1,2.05}},{{4,1,2}},{{1,1,2}}};std::array<double,3> viewer{1,5,0};
+        stack(named,at,&viewer);
+        const double s=StackMetres+StackPerMetre*4;
+        CHECK((*at[1])[2]==2&&std::fabs((*at[2])[2]-(2+s))<0.01&&std::fabs((*at[0])[2]-(2+2*s))<0.02&&(*at[3])[2]==2&&(*at[4])[2]==2);   // MUTANT_NAMETAG_TAGS_STACK leaves all at 2
+        At two{{{1,1,2}},std::nullopt};std::vector<Named> pair{{1,1,u"a",{}},{2,2,u"b",{}}};stack(pair,two,nullptr);CHECK((*two[0])[2]==2&&!two[1]);
+        Hud hud;Tags tags(hud.api(),[](uint64_t){return std::optional<std::array<double,3>>({1,1,2});},{});
+        tags.tick(true,pair,&viewer);std::set<double> heights;for(auto& l:hud.live)heights.insert(l.second.second[2]);CHECK(heights.size()==2);
     }
     {   // the record list, as the game's record constructor and destructor keep it: ids in turn, under the lock, removal by
         // id from the back with the others kept in order; the array's memory is kept
