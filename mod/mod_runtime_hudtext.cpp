@@ -182,6 +182,9 @@ void Runtime::tickStoryPanel(uint64_t now){
     f.paused=pauseOnlyNow;f.photoMode=photoModeNow&&!pauseOnlyNow;
     f.dead=vitalsSeen.dead||vitalsSeen.caught;
     f.held=config.storyPanel&&f.inWorld&&modKey(config.storyPanelKey);
+#ifndef MOD_FAKE_NETWORK
+    if(config.storyPanel&&f.inWorld&&!f.cutscene&&sampler)f.tracker=mod::uinative::trackerShown(*sampler,sampler->base,storyTracker);
+#endif
     // The cards: the terminal's menu (the game's flags), the group vote's own scene (a vote the planner counts), when this game's vote
     // was decided (the card says so for a moment), and their switches.
     f.terminal=terminalNow;f.cardTerminal=config.storyCardTerminal;f.cardCutscene=config.storyCardCutscene;
@@ -195,7 +198,7 @@ void Runtime::tickStoryPanel(uint64_t now){
      f.voteDecidedMs=!decided?-1:now-voteDecidedAt>uint64_t(mod::storycards::DecidedMs)?mod::storycards::DecidedMs+1:0;}
     tickStatusScreen(now,f);
     const bool same=statusOpen==statusShown&&f.inWorld==storyFacts.inWorld&&f.cutscene==storyFacts.cutscene&&f.loading==storyFacts.loading&&f.paused==storyFacts.paused
-                    &&f.photoMode==storyFacts.photoMode&&f.dead==storyFacts.dead&&f.held==storyFacts.held
+                    &&f.photoMode==storyFacts.photoMode&&f.dead==storyFacts.dead&&f.held==storyFacts.held&&f.tracker==storyFacts.tracker
                     &&f.terminal==storyFacts.terminal&&f.voteScene==storyFacts.voteScene&&f.voteDecidedMs==storyFacts.voteDecidedMs;
     const bool anything=config.storyPanel&&(mod::storypanel::stripShown(f)||mod::storypanel::panelShown(f)||mod::storycards::handCardShown(f)||mod::storycards::voteCardShown(f)
                         ||storyStripWanted||storyBoardWanted||storyHandWanted||storyVoteWanted);

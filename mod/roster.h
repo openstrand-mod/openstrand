@@ -58,6 +58,8 @@ struct Row {
 // (nearest first, another area after them, then those without a place); never this player (self) or a map entry of a
 // player who is near; ties by name, then key. At most MaxRows; `left` (when given) gets how many were cut.
 std::vector<Row> rows(const std::vector<Near>&,const std::vector<Far>&,const Here&,uint64_t self,size_t* left=nullptr);
+// Is everybody of this name known to be further than `metres` away (another area too)? No when nobody has the name or a place is not known.
+bool farAway(const std::vector<Row>&,const std::string& name,double metres);
 // "north-east" from metres east and north (+x east, +y north on the map); "" within HereMetres.
 const char16_t* direction(double east,double north,bool shortForm=false);
 std::u16string distance(double metres);          // "320 m", "2.4 km"

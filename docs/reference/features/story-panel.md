@@ -15,7 +15,9 @@ binding and device) and one named colour. There is no overlay and no window of i
 ## What is shown
 
 - **The order strip** (`storypanel.h`): up to three lines top-left, under the game's order tracker (the game's mission name
-  and to-dos end near y 270 of the 1080p canvas with one to-do; the strip starts at y 330, below a second one). It is there while a shared order of this game
+  and to-dos end near y 270 of the 1080p canvas with one to-do; the strip starts at y 330, below a second one). It waits while the
+  game's own list of orders is on screen (with three orders under way that list reaches y 430 and stays for half a minute after
+  they are taken; `uinative::trackerShown` reads the tracker's own state). Otherwise it is there while a shared order of this game
   has something pending, and gone when nothing is: line 1 names the order and counts its cases and the delivered ones; line 2
   has one letter in brackets for each case (`[Y]` on your back, a friend's initial, `[g]` on the ground, `[s]` stored,
   `[+]` delivered, `[x]` lost) and the count by holder; line 3 is the one thing that matters most now, in this order: a

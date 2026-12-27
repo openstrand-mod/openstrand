@@ -96,6 +96,16 @@ void emptyText(const discovery::Sampler&,void* text);
 std::optional<uint64_t> controller(const discovery::Sampler&,mod::ImageBase base,std::string& why);
 // Is el in H's draw-root list of layer?
 bool rootListed(const discovery::Sampler&,uint64_t H,int layer,uint64_t el);
+// The game's own list of the orders under way with their to-dos, top left: it comes up by itself when an order is taken, handed in or changes, and
+// goes again. Its state machine: 0 while it is not on the screen.
+constexpr uint64_t PlayerManager=game::PlayerManager::Slot,ManagerCount=game::PlayerManager::Count,ManagerList=game::PlayerManager::Players,
+    PlayerNumber=game::Player::Number,PlayerView=game::PlayerGame::View,ViewHud=0x610,HudLogicCount=0x1a8,HudLogics=0x1b0;
+constexpr uint64_t TrackerVtable=0x3e56d58,TrackerState=0x680;
+// Player 0's HUD canvas (view +0x610), and its logic whose vtable is image+vtable; why says what stopped it.
+std::optional<uint64_t> canvas(const discovery::Sampler&,mod::ImageBase base,std::string& why);
+std::optional<uint64_t> hudLogic(const discovery::Sampler&,mod::ImageBase base,uint64_t vtable,std::string& why);
+// Whether it is on the screen now; false when it cannot be read. `logic` is the caller's memory of where it is (0 at first), checked every time.
+bool trackerShown(const discovery::Sampler&,mod::ImageBase base,uint64_t& logic);
 // The element all of the game's own HUD hangs from (hudcover.h): the canvas's root, else the first of the normal layer; 0 when neither is one.
 uint64_t gameRoot(const discovery::Sampler&,uint64_t H);
 // A top-level element's layout (0x37036d0) writes an identity transform and ignores position and anchor when it has no

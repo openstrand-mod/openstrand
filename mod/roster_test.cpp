@@ -44,6 +44,11 @@ int main(){
         auto blind=rows({near(2,"Bob",10,0)},{far(50,"F",10,0)},Here{},9);CHECK(!blind[0].placeKnown&&!blind[1].placeKnown);
         auto invalid=near(6,"Invalid",0,0);invalid.at[0]=std::nan("");
         CHECK(!rows({invalid},{},origin(),9)[0].placeKnown);
+        // Far away: known to be, nothing else.
+        auto who=rows({near(2,"Bob",10,0)},{far(60,"Ann",100,0,0),far(61,"Bob",500,0)},origin(),9);
+        CHECK(mod::roster::farAway(who,"Ann",60)&&!mod::roster::farAway(who,"Ann",100)&&!mod::roster::farAway(who,"Bob",60)&&!mod::roster::farAway(who,"Cy",60));
+        CHECK(!mod::roster::farAway(blind,"F",60));
+        CHECK(mod::roster::farAway(rows({},{far(60,"A",10,0,8)},origin(7),9),"A",60));
     }
     {   // Eight rows per caption, every row reachable, wrapping pages and following a selected player.
         std::vector<Far> farRows;for(uint64_t i=1;i<=32;++i)farRows.push_back(far(i,"P",double(i)*10,0));

@@ -105,6 +105,7 @@ int main(){
      f.held=true;CHECK(panelShown(f)&&!stripShown(f));                                                    // the panel replaces the strip
      f.paused=true;CHECK(!panelShown(f));                                                                 // in play only
      Facts g=play();g.paused=true;CHECK(!stripShown(g));
+     {Facts t=play();t.tracker=true;CHECK(!stripShown(t));t.held=true;CHECK(panelShown(t));}   // the game's own list first: MUTANT_STORYPANEL_TRACKER; the key still shows the panel
      for(int k=0;k<5;++k){Facts h=play();h.held=true;(k==0?h.cutscene:k==1?h.loading:k==2?h.photoMode:k==3?h.dead:h.inWorld)=(k==4?false:true);
          CHECK(!panelShown(h));Facts s=h;s.held=false;CHECK(!stripShown(s));}}
     {auto d=golden("shared_order_each");Facts f=play();CHECK(!rows(d,f).strip.empty()&&rows(d,f).panel.empty());

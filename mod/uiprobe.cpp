@@ -279,24 +279,6 @@ std::optional<std::u16string> uiString(const discovery::Sampler& s,uint64_t hold
     std::u16string t(size_t(*n),u'\0');if(*n&&!s.read(*p+0x10,t.data(),size_t(*n)*2))return std::nullopt;
     return t;}
 
-namespace {
-// Player 0 of the manager's list (localplayer.h), the HUD's and the controller's owner.
-std::optional<uint64_t> player0(const discovery::Sampler& s,const mod::ImageBase&,std::string& why){
-    const auto l=localplayer::resolve(s);if(l.record)return l.record;
-    why=!l.manager?"no player manager":!l.list?"the player list does not read":"no player 0";return std::nullopt;}
-}
-std::optional<uint64_t> canvas(const discovery::Sampler& s,mod::ImageBase base,std::string& why){
-    const auto P=player0(s,base,why);if(!P)return std::nullopt;
-    const auto V=ptrAt(s,*P+PlayerView);if(!V){why="no player view";return std::nullopt;}
-    const auto H=ptrAt(s,*V+ViewHud);if(!H){why="no HUD menu";return std::nullopt;}
-    return H;}
-std::optional<uint64_t> hudLogic(const discovery::Sampler& s,mod::ImageBase base,uint64_t vtable,std::string& why){
-    const auto H=canvas(s,base,why);if(!H)return std::nullopt;
-    const auto c=rd<int32_t>(s,*H+HudLogicCount);const auto a=ptrAt(s,*H+HudLogics);
-    if(!c||*c<0||*c>512||(*c&&!a)){why="the HUD logic array does not read";return std::nullopt;}
-    for(int32_t i=0;i<*c;++i){const auto L=ptrAt(s,*a+8ull*uint64_t(i));if(!L)continue;const auto v=rd<uint64_t>(s,*L);if(v&&*v==base+vtable)return L;}
-    why="no HUD logic with vtable "+hex(vtable)+" among "+std::to_string(*c);return std::nullopt;}
-
 uint64_t todoElement(uint64_t L,uint32_t i,uint32_t j,bool bg){return L+TrackerTodo+MissionStride*i+TodoStride*j+(bg?TodoBg:TodoText);}
 std::vector<TrackerLine> trackerLines(const discovery::Sampler& s,mod::ImageBase base,uint64_t L,int32_t& state){
     state=rd<int32_t>(s,L+TrackerState).value_or(-1);

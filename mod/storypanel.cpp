@@ -163,6 +163,9 @@ std::string shortName(const std::string& name){
     return name;}
 
 bool stripShown(const Facts& f){
+#ifndef MUTANT_STORYPANEL_TRACKER
+    if(f.tracker)return false;   // three orders with their to-dos reach y 430 (live st55)
+#endif
 #ifndef MUTANT_STORYPANEL_STRIP_HELD
     return f.inWorld&&!f.cutscene&&!f.loading&&!f.photoMode&&!f.dead&&!f.paused&&!f.held;
 #else

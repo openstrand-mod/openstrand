@@ -9,7 +9,9 @@ Usage: storyplay.py TAG VERB [ARGS]   (TAG = the trio's tag; the launch tag is T
   goals [SLOT]            the destinations the game offers (puppet.cargo goal 0)
   skip [SECONDS]          storydrive skip in every game at once (cutscenes, dialogs, loading), default 300 s
   stance SLOT X Y Z NAME  rings around a terminal's goal point until F opens it; kept in story-stances.json
+  list SLOT NAME [ASIDE..]        open the terminal at stance NAME at its order list and leave it open (what is on offer)
   take SLOT NAME COUNT [ASIDE..]  take the first COUNT orders of the list at stance NAME (others moved aside)
+  headout SLOT                    after Accept Order(s) by hand: equipment, preparation and 'Head out?' as take does them
   posttake SLOT NAME [ROWS]  take the first ROWS items of the MULE post at stance NAME onto the back
   pickup SLOT HASH  pick the ground record with item hash HASH up onto the back
   deliver SLOT NAME [ASIDE..]  hand in the carried order cargo at the terminal at stance NAME
@@ -165,13 +167,14 @@ def find_stance(tag, slot, x, y, z, name):
             tries.append((round(px, 2), round(py, 2), round(z + 0.1, 2), round(heading)))
     pad_done(tag, slot, WAKE, timeout=30)
     for n, (px, py, pz, h) in enumerate(tries, 1):
+        stand_up(tag, slot)   # a sitting Sam takes F as a massage or a nap
         ds(tag, slot, 'cmd', 'puppet.ride', 'place', px, py, pz, h); time.sleep(3)
         pad_done(tag, slot, ['key F 2000', 'wait 800'], timeout=30)
         st = wait_ui(tag, slot, lambda s: 'TerminalOperation' in s, 8)
         if st:
             d = stances(); d[name] = dict(goal=[x, y, z], stance=[px, py, pz, h], found=time.strftime('%Y-%m-%d %H:%M'), tries=n)
             STANCES.write_text(json.dumps(d, indent=1)); return (px, py, pz, h), n, st
-        pad_done(tag, slot, ['tap ESC 150', 'wait 800'], timeout=20)
+        to_gameplay(tag, slot)   # a blind ESC opened the pause menu, and the next try pressed F in there
     return None, len(tries), ui(tag, slot)
 
 
@@ -857,8 +860,31 @@ def take_orders(tag, slot, name, count, aside=(), log=print):
     out['list'] = to_order_list(tag, slot)
     if not out['list']:
         ds(tag, slot, 'shot', f'take-nolist-s{slot}'); return out
-    steps = ['tap ENTER', 'wait 4000', 'tap ENTER', 'wait 4000'] * count + ['point 0.28 0.578 1200 LMB', 'wait 10000']
-    pad_done(tag, slot, steps, timeout=120)
+    out['selected'] = select_orders(tag, slot, count)
+    if out['selected'] < count:
+        ds(tag, slot, 'shot', f'take-noselect-s{slot}'); return out
+    pad_done(tag, slot, ['point 0.28 0.578 1200 LMB', 'wait 10000'], timeout=40)
+    return head_out(tag, slot, out)
+
+
+def select_orders(tag, slot, count):
+    """Selects the first COUNT orders of the open list, read from the UI line's focus: a row (ENTER opens its summary), the summary's
+    Select (ENTER takes it, the focus goes on to the next row that is on offer), or Accept Order(s) (none is left). A press that a
+    voiced line ate is made again. Returns how many were selected."""
+    chosen = 0
+    for _ in range(4 * count + 4):
+        focus = _field(ui(tag, slot), 'focus')
+        if chosen >= count or 'mission_menu_accept' in focus:
+            break
+        pad_done(tag, slot, ['tap ENTER', 'wait 3500'], timeout=30)
+        if 'mission_menu_select' in focus and 'mission_menu_select' not in _field(ui(tag, slot), 'focus'):
+            chosen += 1
+    return chosen
+
+
+def head_out(tag, slot, out=None):
+    """From Accept Order(s) through the equipment and the preparation to the world: what take_orders does last, and the verb `headout`."""
+    out = {} if out is None else out
     out['steps'] = after_accept(tag, slot)
     out['preparation'] = 'head_out' in out['steps']
     if not out['preparation']:
@@ -908,7 +934,7 @@ def main(argv):
         rc, out = storydrive(tag, int(args[0]) if args else 0, 'orders', timeout=200); print(out[-4000:])
     elif verb == 'goals':
         print(ds(tag, int(args[0]) if args else 0, 'cmd', 'puppet.cargo', 'goal', '0'))
-        time.sleep(3); print('\n'.join(re.findall(r'^(?:GOAL|CARGO goal|ORDER goal)[^\n]*', _modlog(tag, int(args[0]) if args else 0), re.M)[-40:]))
+        time.sleep(3); print('\n'.join(re.findall(r'^(?:GOAL|CARGO goal|ORDER goal)[^\n]*', _modlog(tag, int(args[0]) if args else 0), re.M)[-80:]))   # one answer is about 62 rows
     elif verb == 'skip':
         secs = args[0] if args else '300'
         procs = [subprocess.Popen(['python3', '-B', str(KIT / 'storydrive.py'), str(s), tag, 'skip', secs], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for s in SLOTS]
@@ -917,8 +943,13 @@ def main(argv):
     elif verb == 'stance':   # stance SLOT X Y Z NAME
         st, n, state = find_stance(tag, int(args[0]), float(args[1]), float(args[2]), float(args[3]), args[4])
         print(f'stance {args[4]}: {st} after {n} tries; {state}')
+    elif verb == 'list':   # list SLOT NAME [ASIDE_SLOT..]
+        menu = open_terminal(tag, int(args[0]), args[1], [int(a) for a in args[2:]])
+        print(json.dumps({'menu': bool(menu), 'list': bool(menu) and to_order_list(tag, int(args[0])), 'ui': ui(tag, int(args[0]))}))
     elif verb == 'take':   # take SLOT NAME COUNT [ASIDE_SLOT..]
         print(json.dumps(take_orders(tag, int(args[0]), args[1], int(args[2]), [int(a) for a in args[3:]])))
+    elif verb == 'headout':   # headout SLOT
+        print(json.dumps(head_out(tag, int(args[0]))))
     elif verb == 'posttake':   # posttake SLOT NAME [ROWS]
         print(json.dumps(post_take(tag, int(args[0]), args[1], int(args[2]) if len(args) > 2 else 1)))
     elif verb == 'pickup':   # pickup SLOT HASH

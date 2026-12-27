@@ -140,10 +140,8 @@ constexpr uint64_t GroupVtable=0x3e56e30,ItemVtable=0x3e56dc8,TextVtable=0x3c1e7
 constexpr uint64_t GuideCurrent=0x30,GuideHideAsked=0x122,GuideShownFlag=0x240;
 constexpr uint32_t MaxFunction=0x14a,MaxStyle=2,PriorityCommon=2;constexpr size_t MaxGuides=16,MaxTimers=16;
 // Mission telop (the order tracker).
-constexpr uint64_t PlayerManager=game::PlayerManager::Slot,ManagerCount=game::PlayerManager::Count,ManagerList=game::PlayerManager::Players,
-    PlayerNumber=game::Player::Number,PlayerView=game::PlayerGame::View,ViewHud=0x610,HudLogicCount=0x1a8,HudLogics=0x1b0;
-constexpr uint64_t TrackerVtable=0x3e56d58,TextString=0x150;   // HudTextVtable, SetTextRva: ui_native.h
-constexpr uint64_t TrackerState=0x680,TrackerMission=0x80,TrackerTodo=0xd0,MissionStride=0x1f8,TodoStride=0x88,TrackerTodoCount=0x268;
+constexpr uint64_t TextString=0x150;   // HudTextVtable, SetTextRva, TrackerVtable, TrackerState and the way to it: ui_native.h
+constexpr uint64_t TrackerMission=0x80,TrackerTodo=0xd0,MissionStride=0x1f8,TodoStride=0x88,TrackerTodoCount=0x268;
 constexpr uint64_t TodoText=0x28,TodoBg=0x30,MissionName=0x20,MissionNameBg=0x28;
 constexpr int Missions=3,Todos=3;
 // DataSource string tree (ui_native.h has the node layout).
@@ -203,9 +201,6 @@ std::vector<uint8_t> guideImage(uint64_t at,mod::ImageBase base,const GuideSpec&
 // ---- Readers ----
 // A UI string holder (the qword at `holder` points to {refcount, hash, length, ..., UTF-16 from +0x10}).
 std::optional<std::u16string> uiString(const discovery::Sampler&,uint64_t holder);
-// Player 0's HUD canvas (view +0x610), and its logic whose vtable is image+vtable; why says what stopped it.
-std::optional<uint64_t> canvas(const discovery::Sampler&,mod::ImageBase base,std::string& why);
-std::optional<uint64_t> hudLogic(const discovery::Sampler&,mod::ImageBase base,uint64_t vtable,std::string& why);
 struct TrackerLine {std::string where;uint64_t element=0;std::string text;};   // text: "(not HUDText)" / "(unreadable)" when so
 std::vector<TrackerLine> trackerLines(const discovery::Sampler&,mod::ImageBase base,uint64_t logic,int32_t& state);
 // The element address of to-do J of mission I (text, or its background).

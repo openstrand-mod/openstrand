@@ -61,10 +61,10 @@ namespace mod_runtime {
                 else if(e.kind=="titleflow"&&config.titleFlow)tfCoord.hear(e,t);
                 else if(e.kind=="subtitle"&&config.subtitleRelay){
                     sr::Line line;uint64_t gone=0;
-                    if(srBook.hear(e,line,now)){
+                    if(srBook.hear(e,line,now,playerFar(e.name,sr::NearM))){
                         if(config.subtitleRelayApply&&srOn){const bool ok=sr::apply(*sampler,line);note(("SUBRELAY "+(e.name.empty()?std::string("player"):e.name)+(ok?" shown: ":" not shown (no owner yet): ")+line.text+"\n").c_str());}
                         else noteLimited("subrelay-would",5000,"SUBRELAY would show (subtitle_relay_apply is off): "+line.text+"\n");}
-                    else if(srBook.removeOf(e,gone)&&config.subtitleRelayApply&&srOn){const bool ok=sr::applyRemove(*sampler,gone);
+                    else if(srBook.removeOf(e,gone,now)&&config.subtitleRelayApply&&srOn){const bool ok=sr::applyRemove(*sampler,gone);
                         note(("SUBRELAY "+(e.name.empty()?std::string("player"):e.name)+(ok?" removed a line":" line not removed (no owner)")+"\n").c_str());}}}}
         // A relayed line whose sender's remove never came is taken down (the HUD would keep it).
         if(config.subtitleRelay&&srOn)for(auto k:srBook.expired(now))
@@ -72,7 +72,7 @@ namespace mod_runtime {
         if(now<ssAt)return;
         ssAt=now+250;
         const bool inWorld=inWorldNow();
-        if(ssWasIn&&!inWorld){ohFollow.newWorld();srBook.forget();}   // the HUD of the relayed lines is gone with the world
+        if(ssWasIn&&!inWorld){ohFollow.newWorld();srBook.leave(now);}
         ssWasIn=inWorld;
         std::vector<mod::groupevents::Event> say;
         // ---- Opt-in B9 shared-playthrough title flow (synchronized New Game & Continue/Load gating).

@@ -103,6 +103,29 @@ std::optional<uint64_t> controller(const discovery::Sampler& s,mod::ImageBase,st
     const auto link=ptrAt(s,l.record+PlayerLink);if(!link){why="no player link (+0x70)";return std::nullopt;}
     const auto c=ptrAt(s,*link+LinkController);if(!c||*c<ControllerBack){why="no controller (+0x330)";return std::nullopt;}
     return *c-ControllerBack;}
+std::optional<uint64_t> canvas(const discovery::Sampler& s,mod::ImageBase,std::string& why){
+    const auto l=localplayer::resolve(s);
+    if(!l.record){why=!l.manager?"no player manager":!l.list?"the player list does not read":"no player 0";return std::nullopt;}
+    const auto V=ptrAt(s,l.record+PlayerView);if(!V){why="no player view";return std::nullopt;}
+    const auto H=ptrAt(s,*V+ViewHud);if(!H){why="no HUD menu";return std::nullopt;}
+    return H;}
+std::optional<uint64_t> hudLogic(const discovery::Sampler& s,mod::ImageBase base,uint64_t vtable,std::string& why){
+    const auto H=canvas(s,base,why);if(!H)return std::nullopt;
+    const auto c=rd<int32_t>(s,*H+HudLogicCount);const auto a=ptrAt(s,*H+HudLogics);
+    if(!c||*c<0||*c>512||(*c&&!a)){why="the HUD logic array does not read";return std::nullopt;}
+    for(int32_t i=0;i<*c;++i){const auto L=ptrAt(s,*a+8ull*uint64_t(i));if(!L)continue;const auto v=rd<uint64_t>(s,*L);if(v&&*v==base+vtable)return L;}
+    why="no HUD logic with vtable "+hex(vtable)+" among "+std::to_string(*c);return std::nullopt;}
+bool trackerShown(const discovery::Sampler& s,mod::ImageBase base,uint64_t& logic){
+#ifndef MUTANT_UINATIVE_TRACKER_STALE
+    if(logic&&rd<uint64_t>(s,logic).value_or(0)!=base+TrackerVtable)logic=0;   // another world's HUD
+#endif
+    if(!logic){std::string why;logic=hudLogic(s,base,TrackerVtable,why).value_or(0);}
+#ifndef MUTANT_UINATIVE_TRACKER_ANY
+    return logic&&rd<int32_t>(s,logic+TrackerState).value_or(0)>0;
+#else
+    return logic!=0;
+#endif
+}
 namespace {std::atomic<bool> boxedText{true};}
 uint64_t textResourceWithStyle(const discovery::Sampler& s,mod::ImageBase base,uint64_t H,const std::string& style,std::vector<std::string>* names){
     std::vector<uint64_t> seen;

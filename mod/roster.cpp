@@ -40,6 +40,19 @@ int group(const Row& r){
     return r.otherArea?3:2;
 }
 }
+bool farAway(const std::vector<Row>& rows,const std::string& name,double metres){
+    bool any=false;
+    for(const auto& r:rows){
+        if(r.name!=name)continue;
+        any=true;
+#ifdef MUTANT_ROSTER_FAR_AREA
+        if(r.metres<=metres)return false;
+#else
+        if(!r.otherArea&&r.metres<=metres)return false;   // a place not known is 0 m
+#endif
+    }
+    return any;
+}
 std::vector<Row> rows(const std::vector<Near>& nearby,const std::vector<Far>& distant,const Here& here,uint64_t self,size_t* left){
     std::vector<Row> out;std::set<uint64_t> nearIcons,nearIds;
     for(auto& n:nearby){

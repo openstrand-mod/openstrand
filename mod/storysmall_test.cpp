@@ -429,20 +429,25 @@ static void subs(){
     const uint64_t t=1000;
     Book b;Line got;CHECK(b.hear(e,got,t)&&got.text=="Hello"&&got.speaker=="Sam"&&got.word5==5&&got.word6==6&&got.mode==2&&got.kind==1&&b.shown()==1);
     CHECK(!b.hear(e,got,t));                                     // a repeat is not shown twice
-    Event r=remove(l.key);r.party=2;uint64_t rk=0;CHECK(b.removeOf(r,rk)&&rk==l.key&&b.shown()==0&&!b.removeOf(r,rk));
-    CHECK(b.hear(e,got,t));                                      // after the remove it shows again
+    Event r=remove(l.key);r.party=2;uint64_t rk=0;CHECK(b.removeOf(r,rk,t+5)&&rk==l.key&&b.shown()==0&&!b.removeOf(r,rk,t+5));
+    CHECK(!b.hear(e,got,t+60000)&&b.hear(e,got,t+5+RecentMs));   // a second friend's copy of the same line is not shown again; much later it is
     Book c;CHECK(!c.localShown(l.key,t));CHECK(!c.hear(e,got,t));   // this game plays the scene itself
     c.localRemoved(l.key,t+1000);CHECK(!c.hear(e,got,t+2000));   // and just played it: a friend's later copy is not shown again
-    CHECK(c.hear(e,got,t+1000+LocalRecentMs));                   // long after its own remove a friend's line shows
+    CHECK(c.hear(e,got,t+1000+RecentMs));                   // long after its own remove a friend's line shows
     // A relayed copy is up when this game plays the line itself: forgotten here, the caller takes it down.
     {Book f;CHECK(f.hear(e,got,t)&&f.localShown(l.key,t+500)&&f.shown()==0&&!f.hear(e,got,t+600));}
     // A line heard StaleAgeS late is over in the sender's game.
     {Event late=e;late.age=StaleAgeS;Book g;CHECK(!g.hear(late,got,t));late.age=StaleAgeS-1;CHECK(g.hear(late,got,t));}
     // A relayed line whose remove never comes is taken down after ShownMostMs, once; its late remove changes nothing.
     {Book x;CHECK(x.hear(e,got,t)&&x.expired(t+ShownMostMs-1).empty());auto gone=x.expired(t+ShownMostMs);
-     CHECK(gone.size()==1&&gone[0]==l.key&&x.shown()==0&&x.expired(t+2*ShownMostMs).empty());uint64_t rk2=0;CHECK(!x.removeOf(r,rk2));}
-    // Leaving the world forgets every relayed line.
-    {Book y;CHECK(y.hear(e,got,t));auto all=y.forget();CHECK(all.size()==1&&all[0]==l.key&&y.shown()==0&&y.hear(e,got,t+1));}
+     CHECK(gone.size()==1&&gone[0]==l.key&&x.shown()==0&&x.expired(t+2*ShownMostMs).empty());uint64_t rk2=0;CHECK(!x.removeOf(r,rk2,t+2*ShownMostMs)&&!x.hear(e,got,t+2*ShownMostMs));}
+    // A menu or a load while a friend's line is up: the line stays known, so that its remove (or the time) still takes it down.
+    {Book y;CHECK(y.hear(e,got,t));y.leave(t+10);uint64_t k=0;CHECK(y.shown()==1&&y.removeOf(r,k,t+20)&&k==l.key);}
+    {Book y;CHECK(y.hear(e,got,t));y.leave(t+10);CHECK(y.expired(t+ShownMostMs).size()==1);}
+    // This game's own line, its remove lost with the world: over, not playing for ever.
+    {Book y;y.localShown(l.key,t);y.leave(t+10);CHECK(!y.hear(e,got,t+20)&&y.hear(e,got,t+10+RecentMs));}
+    // A friend far away talks to somebody else.
+    {Book z;CHECK(!z.hear(e,got,t,true)&&z.shown()==0&&z.hear(e,got,t+1,false));}
     Event own=e;own.own=true;Book d;CHECK(!d.hear(own,got,t));
     Event odd=e;odd.data.pop_back();CHECK(!d.hear(odd,got,t));
 }
