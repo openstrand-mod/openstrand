@@ -16,6 +16,8 @@ ENV = 'DSKIT_ADD_CONFIG'
 PLAYER = 'DSKIT_PLAYER'
 PLAYER_FILE = 'player-keys.json'   # in the run's evidence folder, written by mainserver_smoke.py
 WHO = ('look_player', 'player_id', 'session', 'slot')                                         # numbers that are the player, not a setting
+# What needs jobs: left out of a player's settings in a run without a job token (a trio's story), where the mod refuses them.
+JOBS = ('hostile', 'hostile_damage', 'hostile_key', 'job_arena_bosses', 'job_finder', 'job_links', 'jobs', 'play_key', 'strandbox', 'strandbox_key')
 CHOICES = ('cutscene_watch', 'hostile_damage', 'story_early_finish', 'story_finish', 'story_lead')   # the settings that are words
 
 
@@ -63,6 +65,9 @@ def apply(path, env=None, folder=None):
         return {}, {}
     path = Path(path)
     c = json.loads(path.read_text())
+    if not c.get('job_token'):
+        said = asked(os.environ if env is None else env)
+        keys = {k: v for k, v in keys.items() if k not in JOBS or k in said}
     added = {k: v for k, v in keys.items() if k not in c}
     kept = {k: c[k] for k in keys if k in c}
     if added:
