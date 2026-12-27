@@ -127,7 +127,8 @@ def c1_verdict(before, after):
 # ---- the copies ------------------------------------------------------------------------------------------------------
 def run_tags(tag, override=None):
     if override:
-        return {0: override, 1: override}
+        ev = Path(kitenv.N + '-live')   # the copies that run has: without a session it may be any of the three
+        return {s: override for s in (0, 1, 2) if (ev / (f'run-{override}.json' if s == 0 else f'run-{override}-s{s}.json')).exists()}
     import trio
     session = trio.current(trio.Places(trio.state_dir()))
     return {int(k): v for k, v in session['active'].items()}

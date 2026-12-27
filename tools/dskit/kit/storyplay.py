@@ -186,9 +186,11 @@ WAKE = ['mouse 300 0 200', 'wait 300', 'mouse -300 0 200', 'wait 800']
 
 def record_of(tag, slot, hashhex):
     """The `wcargo census used` row of the first record with item hash HASHHEX (e.g. 0x7aa35677) as a dict, or None."""
-    out = subprocess.run([sys.executable, '-B', str(KIT / 'worldcargo_live1.py'), tag, 'send', str(slot), 'wcargo', 'census', 'used'],
-                         capture_output=True, text=True, timeout=300).stdout
-    for line in out.splitlines():
+    r = subprocess.run([sys.executable, '-B', str(KIT / 'worldcargo_live1.py'), tag, '--run-tag', tag, 'send', str(slot), 'wcargo', 'census', 'used'],
+                       capture_output=True, text=True, timeout=300)
+    if r.returncode:   # a census that failed is no 'not found'
+        raise RuntimeError(f's{slot} cargo census: rc {r.returncode}: {(r.stdout + r.stderr)[-400:]}')
+    for line in r.stdout.splitlines():
         if 'row=rec ' in line and f'hash={hashhex} ' in line:
             return dict(kv.split('=', 1) for kv in line.split() if '=' in kv)
     return None
@@ -204,6 +206,10 @@ def pickup(tag, slot, hashhex, aside=(), log=print):
     if r.get('loc') != '1':
         return {'found': True, 'loc': r.get('loc'), 'carrier': r.get('carrier'), 'note': 'not on the ground'}
     x, y, z = (float(v) for v in r['at'].split(','))
+    # The record's place is where the case was put. When the area around it loads the case settles, up to some metres
+    # off: go there first (held in place while the ground streams in), then read where it lies now, again before every try.
+    hold(tag, slot, (x, y, z + 0.2, 180), 6)
+    r = record_of(tag, slot, hashhex) or r
     for other in aside:   # another Sam on the case turns E into his 'Hand Over Cargo' prompt
         ds(tag, other, 'cmd', 'puppet.ride', 'place', x + 4 + other, y + 3, z, 180)
     # Where Sam stands and faces: right on the case first (the pick-up that worked), then 1.2 m off on four sides.
@@ -211,12 +217,13 @@ def pickup(tag, slot, hashhex, aside=(), log=print):
     # side is tried until the record leaves the ground.
     tries = [(0, 0.15, 180), (0, 1.2, 180), (0, -1.2, 0), (1.2, 0, 270), (-1.2, 0, 90), (1.2, 0, 90), (-1.2, 0, 270)]
     for dx, dy, h in tries:
+        x, y, z = (float(v) for v in r['at'].split(','))
         stand_up(tag, slot)   # an asleep Sam has no 'Carry on Back' prompt
         ds(tag, slot, 'cmd', 'puppet.ride', 'place', x + dx, y + dy, z, h); time.sleep(2.5)
         stand_up(tag, slot)
         pad_done(tag, slot, ['wait 1500', 'key E 1500', 'wait 4000'], timeout=40)   # plain E: the WAKE nudge can turn the prompt away
         r = record_of(tag, slot, hashhex) or {}
-        if r.get('loc') != '1':
+        if r.get('loc') != '1':   # on somebody's back, or no longer there
             break
     return {'found': True, 'loc': r.get('loc'), 'carrier': r.get('carrier'), 'on_back': r.get('loc') == '2' and r.get('carrier') == '1'}
 
@@ -242,12 +249,17 @@ def travel(tag, slot, name, hold_s=30):
     for HOLD_S seconds) while the ground streams in, so he never falls far: a far place lands before the ground is there
     and falls through (a MULE camp); a landing from 20-40 m spills the cargo off his back,
     and a hold 6 m above an underground terminal left it in the ceiling Wakes a resting Sam first."""
-    st = stances()[name]['stance']
+    hold(tag, slot, stances()[name]['stance'], hold_s)
+
+
+def hold(tag, slot, place, hold_s):
+    """Places Sam at PLACE (x, y, z, heading) again and again for HOLD_S seconds; see travel."""
     stand_up(tag, slot)
     end = time.time() + hold_s
     while time.time() < end:
-        ds(tag, slot, 'cmd', 'puppet.ride', 'place', *st); time.sleep(0.4)
+        ds(tag, slot, 'cmd', 'puppet.ride', 'place', *place); time.sleep(0.4)
     pad_done(tag, slot, ['wait 3000'], timeout=30)
+
 
 def open_terminal(tag, slot, name, aside=()):
     """Opens the terminal at stance NAME (others in ASIDE moved 4 m off) and waits for its main menu (a hologram briefing
