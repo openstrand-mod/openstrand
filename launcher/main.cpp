@@ -1386,6 +1386,8 @@ void ownTaken(const std::string& id,const strand::Policy& rules,const own::Befor
 bool undoTake(const std::string& id){
     const auto p=store->get(id);if(!p)return false;
     const auto host=p->hostFingerprint;const bool done=store->undo(id,gameAccount());
+    // The save that is back belongs to the group as it was then: without this a story the owner did not choose would go up as a new split.
+    if(done){const auto epoch=groupNumber(id,gf::EpochField),before=groupNumber(id,gf::BeforeField);if(before){keepGroupNumber(id,gf::EpochField,before);keepGroupNumber(id,gf::BeforeField,epoch);}}
     if(done)try{own::undone(ownPlaces(id,{}),host,int64_t(std::time(nullptr)));}catch(const std::exception& e){diagnostic.Line(std::string("own things: the undo was not noted: ")+e.what());}
     return done;}
 bool undoFirst=false;   // --group-undo: a start without a window takes the last one back before it asks the server
@@ -1402,14 +1404,14 @@ GroupPick groupAtStart(strand::Target t,const strand::Policy& rules,const std::s
         out.state=r.state;if(r.adopt)keepGroupNumber(id,gf::EpochField,r.state.epoch);
         if((r.decision.next!=gf::Next::CatchUp&&r.decision.next!=gf::Next::Moved)||!groupChoices.storyCatchUp)return out;
         groupStory.asked=r.state.save->generation;out.take=askGroup(gf::question(r.decision,r.state,store->progress(id),own::words(ownBefore(id,rules),groupChoices.takeGear)));
-        if(!out.take&&r.decision.next==gf::Next::Moved)keepGroupNumber(id,gf::DeclinedField,r.state.epoch);
+        if(!out.take&&r.decision.next==gf::Next::Moved)keepGroupNumber(id,gf::DeclinedField,r.state.save->generation);
     }catch(const std::exception& e){diagnostic.Line(std::string("group story at the start: ")+e.what());out.take=false;}
     return out;
 }
 // The save is in its place, signed for this account: its orders are known, and this story is the group's again.
 void groupTaken(const std::string& id,const gf::State& state){
     try{gf::noteTaken(finishMod(),store->setFolder(id)/gameAccount().folder(),state.save->done);}catch(const std::exception& e){launcher::logSwallow("group story: noting the save taken",e);}
-    keepGroupNumber(id,gf::EpochField,state.epoch);diagnostic.Line("group story: taken, "+std::to_string(state.save->done.size())+" main orders finished");
+    keepGroupNumber(id,gf::BeforeField,groupNumber(id,gf::EpochField));keepGroupNumber(id,gf::EpochField,state.epoch);diagnostic.Line("group story: taken, "+std::to_string(state.save->done.size())+" main orders finished");
 }
 // The host's own start: his server just answered. A friend may have finished orders on it while the host was away.
 void catchUpHost(Session& s,const strand::Policy& rules){

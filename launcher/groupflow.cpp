@@ -120,7 +120,7 @@ Decision decide(const State& s,const Mine& m,int64_t epoch,int64_t declined,cons
     moved=false;
 #endif
     if(r==Relation::Behind){d.next=Next::CatchUp;return d;}
-    if(moved){d.next=declined==s.epoch?Next::Nothing:Next::Moved;
+    if(moved){d.next=declined&&declined==s.save->generation?Next::Own:Next::Moved;
 #ifdef MUTANT_GROUPFLOW_DECLINED
         d.next=Next::Moved;
 #endif
@@ -142,11 +142,12 @@ std::string numbers(const Orders& all){
     for(size_t i=0;i<n.size();++i)out+=(i?i+1==n.size()?" and ":", ":"")+std::to_string(n[i]);
     return out;}
 Question question(const Decision& d,const State& s,const playthroughs::Summary& mine,const std::string& gear){
-    Question q;const auto who=d.name.empty()?std::string("Your group"):d.name;
+    Question q;const auto who=d.name.empty()?std::string("Your group"):d.name;std::string again;
     if(d.next==Next::Moved){
         q.title="The group went on from another save";
         q.text="The group's story goes on from another point than yours: "+(d.gained.empty()?std::string("an earlier save was put back."):"there, order "+numbers(d.gained)+" is finished.");
         q.yes="Go along with the group";q.no="Stay on my own save";
+        again="\n\nIf you stay on your own save, you are asked again when the group has got further.";
     }else{
         q.title="Your group is further on";
         q.text=d.gained.size()==1?who+" finished order "+numbers(d.gained)+" while you were away.":who+" finished orders "+numbers(d.gained)+" while you were away.";
@@ -158,6 +159,7 @@ Question question(const Decision& d,const State& s,const playthroughs::Summary& 
         " Likes, porter grade and finished side orders are theirs from then on.";
     if(!gear.empty())q.text+="\n\n"+gear;
     if(mine.known)q.text+="\n\nYour own save ("+mine.title+") is kept. You can put it back: Playthroughs, Undo last host save.";
+    q.text+=again;
     return q;}
 
 namespace {
@@ -213,7 +215,7 @@ Round round(const strand::Target& t,const Fetch& fetch,const Session& c,const fs
 std::string line(const Round& r){
     if(r.look==Look::None)return "this server keeps none";
     if(r.look==Look::Failed)return "not looked at: "+r.message;
-    static const char* next[]={"the same point","cannot be compared yet","this story is further on","the group is further on","the group went on from another save","split, the owner chooses"};
+    static const char* next[]={"the same point","cannot be compared yet","this story is further on","the group is further on","the group went on from another save","split, the owner chooses","goes on with a story of their own"};
     static const char* sent[]={"sent","sent as the other side of a split","not needed: the same is there","not needed: the group is further on","not taken: the group went on from another save","not taken: split already","refused by the server","not sent this time"};
     return std::string(next[int(r.decision.next)])+(r.sent?std::string("; ")+sent[int(*r.sent)]:std::string());}
 namespace { const char* const BackLine="Your group's server is back. Close the game and join again to play together."; }
@@ -224,6 +226,7 @@ std::string playLine(const Round& r,bool away,bool owner){
     if(r.sent==Sent::Split||r.decision.next==Next::Waiting)return owner?"Your group's story has split. Choose which way it goes on: Server owner, Group's story.":"Your group's story has split. Whoever runs the server chooses which way it goes on.";
     if(r.decision.next==Next::CatchUp)return who+" is further on in the story. You are asked at your next start whether you go on from there.";
     if(r.decision.next==Next::Moved)return "The group goes on from another save now. You are asked at your next start.";
+    if(r.decision.next==Next::Own)return "You play a story of your own since the group went on from another save. You are asked again when the group has got further.";
     return {};}
 json::Value news(const Round& r,const std::string& playthrough,bool away){
     auto v=Value::object();v.set("format",1);v.set("playthrough",playthrough);

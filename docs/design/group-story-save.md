@@ -130,7 +130,9 @@ ahead of the host's save.
 At each start of a shared story, for joiner and host alike, before the game's config is written:
 
 1. Read the group metadata and compare it with the player's own order set.
-2. If the group is ahead, ask. "Not this time" changes nothing and is not remembered.
+2. If the group is ahead, ask. "Not this time" changes nothing and is not remembered. After a split or a step back by the owner, **Stay on my own
+   save** is remembered for that save of the group: the next question comes when the group has got further. Undo also puts back which state of the
+   group the story belongs to, so that a story the owner did not choose never goes up as a new split.
 3. Download and verify, then replace through the existing transaction. A failed or cancelled download changes nothing. The old set
    goes to history, and Undo puts it back.
 4. Write the "this is another player's save" values for this start (`joiner_origin`, `joiner_generation`, `look_from_other`).

@@ -4975,6 +4975,9 @@ Things of yours without a place in this save: {#1}.	在这个存档里没有位�
 {1} gives them to you.	按{1}即可取得。
 The server has no room to give you your own gear back now.	服务器现在没有空间归还你自己的装备。
 It is asked again at your next start.	下次启动时会再次请求。
+If you stay on your own save, you are asked again when the group has got further.	如果你继续用自己的存档，等小组有新进展时会再次询问你。
+You play a story of your own since the group went on from another save.	自从小组从另一个存档继续后，你玩的是自己的剧情。
+You are asked again when the group has got further.	等小组有新进展时会再次询问你。
 Go along with the group	跟组一起继续
 Stay on my own save	留在我自己的存档
 Getting the group's save	正在获取组的存档

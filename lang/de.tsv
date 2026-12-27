@@ -4972,6 +4972,9 @@ Things of yours without a place in this save: {#1}.	Dinge von dir ohne Platz in 
 {1} gives them to you.	{1} gibt sie dir.
 The server has no room to give you your own gear back now.	Der Server hat gerade keinen Platz, um dir deine eigene Ausrüstung zurückzugeben.
 It is asked again at your next start.	Beim nächsten Start wird noch einmal gefragt.
+If you stay on your own save, you are asked again when the group has got further.	Bleibst du bei deinem Spielstand, wirst du wieder gefragt, sobald die Gruppe weitergekommen ist.
+You play a story of your own since the group went on from another save.	Du spielst deine eigene Geschichte, seit die Gruppe von einem anderen Spielstand weiterspielt.
+You are asked again when the group has got further.	Du wirst wieder gefragt, sobald die Gruppe weitergekommen ist.
 Go along with the group	Mit der Gruppe weiterspielen
 Stay on my own save	Bei meinem Spielstand bleiben
 Getting the group's save	Spielstand der Gruppe wird geholt

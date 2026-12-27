@@ -4975,6 +4975,9 @@ Things of yours without a place in this save: {#1}.	このセーブに置き場�
 {1} gives them to you.	{1}で受け取れます。
 The server has no room to give you your own gear back now.	サーバーに空きがなく、いまは自分の装備を返せません。
 It is asked again at your next start.	次に始めるときにもう一度要求します。
+If you stay on your own save, you are asked again when the group has got further.	自分のセーブのまま続ける場合は、グループがさらに進んだときにもう一度確認します。
+You play a story of your own since the group went on from another save.	グループが別のセーブから続けたため、あなたは自分の物語を進めています。
+You are asked again when the group has got further.	グループがさらに進んだときにもう一度確認します。
 Go along with the group	グループに合わせる
 Stay on my own save	自分のセーブのまま続ける
 Getting the group's save	グループのセーブを取得中

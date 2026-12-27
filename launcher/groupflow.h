@@ -12,7 +12,8 @@ inline constexpr const char* SessionFile="story-group-session.json";
 inline constexpr const char* NewsFile="story-group-news.json";
 inline constexpr const char* EpochField="group_epoch";        // on the playthrough: the epoch this story was last the group's in
 inline constexpr const char* PublishField="group_publish";    // on the playthrough: "1" when its server took this player's story at the last contact
-inline constexpr const char* DeclinedField="group_declined";  // on the playthrough: the epoch the player answered "stay on my own" to
+inline constexpr const char* DeclinedField="group_declined";  // on the playthrough: the group's save (its generation) the player answered "stay on my own" to
+inline constexpr const char* BeforeField="group_epoch_before";   // on the playthrough: EpochField from before the last save taken, back with Undo
 // ---- the server ----
 struct State { int64_t epoch=0;std::string rule;bool mayPublish=false,fromOwner=false;std::optional<Meta> save,split;std::vector<Meta> older; };   // fromOwner: the server's owner brought `save`
 // None: this server knows no group save (an older one), or it is switched off there: everything is as it was before there was one.
@@ -45,7 +46,8 @@ enum class Next {
     Publish,      // mine is further on (or a split the group does not know yet): offer it
     CatchUp,      // the group is further on: ask
     Moved,        // the owner went back or chose the other side of a split: ask whether to go along
-    Waiting       // split, and the owner has to choose
+    Waiting,      // split, and the owner has to choose
+    Own           // the player stayed on a save of their own when the group went on from another one; asked again when the group's save is a newer one
 };
 struct Decision { Next next=Next::Nothing;Orders gained,lost;std::string name;bool adopt=false;bool sure=true; };   // adopt: this story is the group's, remember its epoch
 Decision decide(const State&,const Mine&,int64_t epoch,int64_t declined,const std::string& me);

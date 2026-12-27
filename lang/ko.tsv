@@ -4972,6 +4972,9 @@ Things of yours without a place in this save: {#1}.	이 저장에 둘 곳이 없
 {1} gives them to you.	{1}로 받을 수 있어요.
 The server has no room to give you your own gear back now.	지금은 서버에 자리가 없어 내 장비를 돌려줄 수 없어요.
 It is asked again at your next start.	다음에 시작할 때 다시 요청해요.
+If you stay on your own save, you are asked again when the group has got further.	내 저장 파일로 계속하면, 그룹이 더 진행했을 때 다시 물어볼게요.
+You play a story of your own since the group went on from another save.	그룹이 다른 저장 파일로 이어간 뒤로, 당신은 자신만의 이야기를 진행하고 있어요.
+You are asked again when the group has got further.	그룹이 더 진행했을 때 다시 물어볼게요.
 Go along with the group	그룹과 함께하기
 Stay on my own save	내 저장 파일 유지
 Getting the group's save	그룹의 저장 파일 가져오는 중

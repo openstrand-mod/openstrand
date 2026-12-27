@@ -4972,6 +4972,9 @@ Things of yours without a place in this save: {#1}.	Objets à toi sans place dan
 {1} gives them to you.	{1} te les donne.
 The server has no room to give you your own gear back now.	Le serveur n’a pas la place de te rendre ton équipement maintenant.
 It is asked again at your next start.	Il est redemandé à ton prochain démarrage.
+If you stay on your own save, you are asked again when the group has got further.	Si vous restez sur votre sauvegarde, on vous redemandera quand le groupe aura avancé.
+You play a story of your own since the group went on from another save.	Vous jouez votre propre histoire depuis que le groupe a continué à partir d’une autre sauvegarde.
+You are asked again when the group has got further.	On vous redemandera quand le groupe aura avancé.
 Go along with the group	Continuer avec le groupe
 Stay on my own save	Rester sur ma sauvegarde
 Getting the group's save	Téléchargement de la sauvegarde du groupe

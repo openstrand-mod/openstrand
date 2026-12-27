@@ -4946,6 +4946,9 @@ Things of yours without a place in this save: {#1}.
 {1} gives them to you.
 The server has no room to give you your own gear back now.
 It is asked again at your next start.
+If you stay on your own save, you are asked again when the group has got further.
+You play a story of your own since the group went on from another save.
+You are asked again when the group has got further.
 Go along with the group
 Stay on my own save
 Getting the group's save

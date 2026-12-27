@@ -42,13 +42,13 @@ static void words(){
     auto q=question(d,s,mine);CHECK(q.title=="Your group is further on"&&q.text.find("Anna finished orders 19 and 20 while you were away.")==0&&q.text.find("Undo")!=std::string::npos&&q.text.find(mine.title)!=std::string::npos&&q.text.find("still to do")==std::string::npos&&q.text.find("played on since")==std::string::npos);
     CHECK(q.text.find("Likes, porter grade")!=std::string::npos);
     d.gained={142};d.lost={146};d.sure=false;q=question(d,s,{});CHECK(q.text.find("Anna finished order 19 while")==0&&q.text.find("You have finished order 21, and the group has not.")!=std::string::npos&&q.text.find("played on since")!=std::string::npos&&q.text.find("Undo")==std::string::npos);
-    d.next=Next::Moved;d.gained={};q=question(d,s,mine);CHECK(q.text.find("an earlier save was put back")!=std::string::npos&&q.yes!="Catch up");}
+    d.next=Next::Moved;d.gained={};q=question(d,s,mine);CHECK(q.text.find("an earlier save was put back")!=std::string::npos&&q.text.find("asked again when the group has got further")!=std::string::npos&&q.yes!="Catch up");}
 static void choices(){   // what follows from two sets, an epoch and an open split
     State s;s.epoch=3;Meta m;m.done={10,20};m.by="anna";s.save=m;Mine me;me.any=me.known=me.newest=true;
     auto next=[&](const Orders& done,int64_t epoch,int64_t declined=0){me.done=done;return decide(s,me,epoch,declined,"me");};
     {auto d=next({10,20},0);CHECK(d.next==Next::Nothing&&d.adopt);}
     {auto d=next({10},3);CHECK(d.next==Next::CatchUp&&d.gained==Orders({20})&&d.lost.empty()&&!d.adopt);}CHECK(next({10},1).next==Next::CatchUp);CHECK(next({},0).next==Next::CatchUp);
-    CHECK(next({10,20,30},3).next==Next::Publish);CHECK(next({10,20,30},0).next==Next::Publish);CHECK(next({10,20,30},2).next==Next::Moved);CHECK(next({10,20,30},2,3).next==Next::Nothing);CHECK(next({10,20,30},2,2).next==Next::Moved);
+    CHECK(next({10,20,30},3).next==Next::Publish);CHECK(next({10,20,30},0).next==Next::Publish);CHECK(next({10,20,30},2).next==Next::Moved);m.generation=s.save->generation=7;CHECK(next({10,20,30},2,7).next==Next::Own&&!next({10,20,30},2,7).adopt);CHECK(next({10,20,30},2,6).next==Next::Moved);
     CHECK(next({10,30},3).next==Next::Publish);CHECK(next({10,30},2).next==Next::Moved);
     Meta other;other.done={10,30};other.by="ben";s.split=other;CHECK(next({10,30},3).next==Next::Waiting);
     s.split->by="me";CHECK(next({10,30},3).next==Next::Waiting);CHECK(next({10,30,50},3).next==Next::Publish);CHECK(next({10,20,30},3).next==Next::Publish);
@@ -132,8 +132,8 @@ int main(){
         State after;std::string why;CHECK(!settle(ben.t,s.fetch(),"choose",r.state.split->generation,after,why));CHECK(settle(host.t,s.fetch(),"choose",r.state.split->generation,after,why)&&after.save->hash==hashOf(3)&&!after.split&&after.epoch==2);
         r=ben.go();CHECK(r.decision.next==Next::Nothing&&ben.c.epoch==2);
         r=anna.go();CHECK(!r.sent&&r.decision.next==Next::Moved&&r.decision.gained==Orders({144})&&r.decision.lost==Orders({142}));
-        anna.c.declined=2;CHECK(anna.go().decision.next==Next::Nothing);anna.c.declined=0;
-        ben.play(5,{10,144,150});CHECK(ben.go().sent==Sent::Current);CHECK(settle(host.t,s.fetch(),"rollback",after.save->generation,after,why)&&after.epoch==3&&after.save->hash==hashOf(3));
+        anna.c.declined=r.state.save->generation;r=anna.go();CHECK(r.decision.next==Next::Own&&!r.adopt&&playLine(r).find("a story of your own")!=std::string::npos&&news(r,"p").get("kind").string().empty()&&line(r)=="goes on with a story of their own");
+        ben.play(5,{10,144,150});CHECK(ben.go().sent==Sent::Current);CHECK(anna.go().decision.next==Next::Moved);anna.c.declined=0;CHECK(settle(host.t,s.fetch(),"rollback",after.save->generation,after,why)&&after.epoch==3&&after.save->hash==hashOf(3));
         r=ben.go();CHECK(!r.sent&&r.decision.next==Next::Moved&&r.decision.gained.empty());
         CHECK(settle(host.t,s.fetch(),"remove",0,after,why)&&!after.save);}
     {   // What is no save never goes up, and a banned player's does not.
