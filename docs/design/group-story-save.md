@@ -1,11 +1,12 @@
 # Group story save
 
-Design for a story save that belongs to the group instead of the host. For whoever builds or reviews it. Status: Planned,
-2026-12-27; nothing here is built. Written against `3960fec5` by reading the code; points marked **check** were not verified.
+Design for a story save that belongs to the group instead of the host. For whoever builds or reviews it. Status: In development,
+2026-12-27. Written against `3960fec5`, then corrected after the code was read again for phase 0 ([what the code says](#what-the-code-says)).
+Points marked **check** still need the game.
 
 ## Goal
 
-One player goes offline. The other keeps playing and finishes orders 14 and 15. When the first player next starts the game,
+One player goes offline. The other keeps playing and finishes orders 19 and 20. When the first player next starts the game,
 the launcher says so and offers to continue from there. It works in both directions: the host can catch up with a friend, not
 only a friend with the host.
 
@@ -49,12 +50,14 @@ for an hour is not ahead.
 This needs no record of which save descends from which. A descent rule would call ordinary co-op a split: two players online
 together both save from the same starting point all evening.
 
-It also makes splits rare. If both players finish order 14 separately, their sets are equal. A split needs orders that can be
-done in either order. **Check** in the order table how many main orders allow that.
+It also makes splits rare. If both players finish order 18 separately, their sets are equal. A split needs orders that can be
+done in either order. Of the 48 main orders those are 7 and 8, then 19, 20 and the pair 21 and 22, which all open after 18, and 58 beside
+59 to 61; a few later ones open by a story fact and are not known yet. Two people who play apart after order 18 will therefore meet a split often
+enough that it has to be a normal, friendly question and not an error.
 
 `storyfinish::Coverage` cannot carry this as it is. It holds at most 32 orders in 1024 bytes and, as read, only completions seen
-since the mod's baseline. Add a new document (format 2) with the **full** set of completed main orders, sized from the real
-order count, plus the game version or edition if saves differ by it (**check**). Take it from two agreeing looks at the order
+since the mod's baseline. Add a new document (format 2) with the **full** set of completed main orders, for at most 96
+orders, and the store the save came from (Steam, Epic, Xbox) for the record. Take it from two agreeing looks at the order
 table, as the baseline does now, and bind it to the SHA-256 of the exact save file.
 
 Side orders do not count. A catch-up can therefore lose side orders that only the player had done; the question must say so
@@ -71,15 +74,15 @@ Use a **separate store**, `<world-file>.group-story`, not the existing `.story-s
 
 Contents: `epoch`, the current group save, the two before it, and at most one split candidate. Per save: generation, size,
 SHA-256, title, time, uploader's account and name, and the order set. The server never parses the save itself. Keep the
-16 MiB limit per save, atomic replacement and failing closed on a damaged file. **Check** the total against
-`MaxWorldFileBytes`, which already covers the world file and `.story-save`.
+16 MiB limit per save, atomic replacement and failing closed on a damaged file. The store has a limit of its own, four saves and their
+heads. It must not copy the check of `.story-save`, which adds the world file and stops at `MaxWorldFileBytes`: a big world would leave no room.
 
 | Call | Who | Does |
 |---|---|---|
 | `GET /coop/group-story` | Whoever may read the story save today | Metadata of the current save and any split, `epoch`, `next_generation` |
 | `GET /coop/group-story-range` | Same | Bytes of a named generation |
-| `POST /coop/group-story` `begin`, `chunk` | Signed by a player the rule allows | Upload |
-| `POST /coop/group-story` `choose` | Signed by the owner | Settles a split |
+| `POST /coop/group-story` `begin`, `chunk` | Signed by a player the rule allows | Upload; the server gives the generation when the save is whole |
+| `POST /coop/owner/group-story` `choose` | Owner | Settles a split: the current save or the candidate |
 | `POST /coop/owner/group-story` `rollback`, `remove` | Owner | Goes back to a kept save, or empties the store |
 
 Server rules on upload:
@@ -104,10 +107,15 @@ advertise it in `/coop/policy` gets exactly today's behaviour, as does an older 
 2. The launcher uploads that file with its order set. Only saves captured after an order are published, not every autosave: the
    order's cargo has been handed in, so less cargo has to be sorted out later.
 3. Two players online together both capture. The first upload wins; the second is "same" and is refused quietly.
-4. If the server cannot be reached, the capture stays on disk and is uploaded at the next contact, also after a restart. This
-   matters when the server runs on the host's PC: that PC being off is the very case this feature is for. **Check** whether the
-   launcher can start the shared playthrough while its server is unreachable. If not, that start is part of phase 3.
-   A rented or always-on server needs none of this.
+4. If the server cannot be reached, the capture stays on disk and is uploaded at the next contact, also after a restart.
+
+**When the server runs on the host's PC**, that PC being off is the very case this feature is for, and two things follow:
+
+- A join fails today when the server does not answer, so the friend cannot start. The shared playthrough can be played through **Solo**, but
+  nothing is captured there. Phase 3 adds the start: "The group's server is not there. Play on alone; your progress goes to the group later."
+- When the host starts, their server has only just started and cannot know what the friend did. The friend's launcher keeps offering its capture while
+  it is open. When it arrives, the host is told in the game and in the launcher, and the question comes at the host's next start or at
+  once with **Restart now**. A rented or always-on server needs none of this.
 
 The host's ordinary sharing stays as it is and still serves a player's first join. On a first join, use the group save if it is
 ahead of the host's save.
@@ -127,6 +135,9 @@ At each start of a shared story, for joiner and host alike, before the game's co
 `story_start=mine` never asks. `host_always` keeps its meaning (the host's save every time) and does not use the group save.
 `players`, `host_first` and `ask` use the question above.
 
+For the host the question belongs in the start's ready step, once their own server answers, and the values above are worked out after it: today they are
+read before the server starts, and a host's playthrough is not found by the join's search for a shared one.
+
 After Undo the player is behind again and will be asked again at the next start. That is intended.
 
 ## Keeping your own things
@@ -137,15 +148,18 @@ backpack, private locker, materials, weapons, likes and porter grade, and loses 
 | Thing | Plan |
 |---|---|
 | Look | `keep_own_look` |
-| Uploader's loose cargo | Put aside by `joiner_cargo` |
+| Uploader's loose cargo | Put aside by `joiner_cargo`: untagged items only, gear is kept by default, at most 200 items, by rule or question |
 | The player's own carried gear and private locker | New: record it on the player's own save, give it back after the catch-up |
 | Uploader's gear and locker | Put aside, or both players end up with copies |
 | Story unlocks (gear, recipes, regions) | Come with the save; correct, they belong to the story point |
 | Likes, porter grade, side-order record | The uploader's in version 1; the question says so |
-| Structures | **Check**: the uploader's own structures arrive as the player's own while the server also shares them, and the player's own exist only on the server. Find out what a host-save take does today |
+| Structures | A host-save take does nothing about them today. The uploader's own arrive as the player's own. The player's own exist only on the server, which does not hand them back to their builder under `world=save`. After a catch-up the server has to hand a player their own builds too. **Check** in the game what happens to an uploader's build that is in the save and also comes from the server |
 
 The gear record: the mod keeps a list of the player's own carried and stored gear (type, amount, condition), updated while they
-play, bound to the playthrough. After a catch-up the game creates those items through the ledger's normal path, as the F9 restore does.
+play, bound to the playthrough. The items on the porter and in the private locker can be read (the cargo snapshot, `sendHello`). Items can only be created
+**on the back** (`AddToPorter`, which F9 uses too); nothing that puts an item into the locker is known. So what was carried comes back on the back, and what
+was in the locker waits in the server's stash and is handed out with F9 in loads the porter can carry, unless phase 0 finds a way into the locker. Cases the
+ledger itself knows are left out: it makes those again after the load.
 It must happen **once** per catch-up, survive a crash at any point and never run after an Undo, or it becomes an item duplicator.
 Items whose type the ledger cannot create stay in the record and are named in the log.
 
@@ -207,6 +221,18 @@ In the game, with separate copies and accounts:
 6. "Not now", then catching up at a later start; then Undo.
 
 Baselines from the story playthrough at two neighbouring orders give 1, 2 and 5 their starting points without replaying.
+
+## What the code says
+
+Read on 2026-12-27; nothing here was run.
+
+- 82 story orders, 48 of them main (`mod/orders.h`, detail 0). Ids stay under 1,000.
+- `storyfinish::Coverage`: 32 orders, 1,024 bytes, side orders included, only completions seen since the baseline.
+- Only a host captures: `mod/storyfinish.cpp`, the condition around `finish=="host"` in `mod_runtime_events.cpp`, and the owner check of the launcher's
+  finish flow. For a player it is enough to let the capture run without them; the hand-in rule of `story_finish` stays as it is.
+- The save store keeps three saves and one upload at a time; a newer `begin` throws the older one away.
+- A saved game carries the player's account and no edition. Steam saves have been loaded in the Xbox copy; nothing is known of the other direction.
+- `takeHostSave` works for any playthrough. Only the launcher's flow keeps a host from it.
 
 ## Owner decisions
 
