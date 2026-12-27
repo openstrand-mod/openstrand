@@ -55,7 +55,10 @@ int main(){
     // The launcher's news, as the player reads it; a file with anything else in it says nothing.
     {auto news=[](const char* kind,const char* name,const char* orders){auto v=json::Value::object();v.set("format",1);v.set("kind",kind);v.set("name",name);v.set("orders",orders);return newsLine(v);};
      CHECK(news("ahead","Anna","19")=="Anna finished order 19. You can go on from there at your next start.");CHECK(news("ahead","","19, 20 and 22")=="Your group finished orders 19, 20 and 22. You can go on from there at your next start.");
-     CHECK(news("ahead","Anna","").empty()&&news("ahead","Anna","19; <b>").empty()&&news("other","Anna","19").empty()&&newsLine({}).empty());CHECK(!news("moved","","").empty()&&!news("split","","").empty()&&!news("sent","","").empty());}
+     CHECK(news("ahead","Anna","").empty()&&news("ahead","Anna","19; <b>").empty()&&news("other","Anna","19").empty()&&newsLine({}).empty());CHECK(!news("moved","","").empty()&&!news("split","","").empty()&&!news("sent","","").empty());
+     // He plays alone and the server answers again: said with the rest, and by itself when there is no other news.
+     auto v=json::Value::object();v.set("format",1);v.set("kind","back");v.set("back",true);CHECK(newsLine(v).find("server is back")!=std::string::npos);
+     v.set("kind","sent");const auto both=newsLine(v);CHECK(both.find("can go on from your save. Your group's server is back.")!=std::string::npos);}
 
     // The list: bound to the bytes, newest last, bounded, and a damaged one is refused as a whole.
     const std::string a(64,'a'),b(64,'b');

@@ -185,15 +185,40 @@ std::string line(const Round& r){
     static const char* next[]={"the same point","cannot be compared yet","this story is further on","the group is further on","the group went on from another save","split, the owner chooses"};
     static const char* sent[]={"sent","sent as the other side of a split","not needed: the same is there","not needed: the group is further on","not taken: the group went on from another save","not taken: split already","refused by the server","not sent this time"};
     return std::string(next[int(r.decision.next)])+(r.sent?std::string("; ")+sent[int(*r.sent)]:std::string());}
-std::string playLine(const Round& r){
+namespace { const char* const BackLine="Your group's server is back. Close the game and join again to play together."; }
+std::string playLine(const Round& r,bool away){
+    if(away){const auto rest=playLine(r);return r.look!=Look::Ok?rest:rest+(rest.empty()?"":" ")+BackLine;}
     const auto who=r.decision.name.empty()?std::string("Your group"):r.decision.name;
     if(r.sent==Sent::Current)return "Your group can go on from your save.";
     if(r.sent==Sent::Split||r.decision.next==Next::Waiting)return "Your group's story has split. Whoever runs the server chooses which way it goes on.";
     if(r.decision.next==Next::CatchUp)return who+" is further on in the story. You are asked at your next start whether you go on from there.";
     if(r.decision.next==Next::Moved)return "The group goes on from another save now. You are asked at your next start.";
     return {};}
-json::Value news(const Round& r,const std::string& playthrough){
+json::Value news(const Round& r,const std::string& playthrough,bool away){
     auto v=Value::object();v.set("format",1);v.set("playthrough",playthrough);
-    const auto& d=r.decision;const char* kind=r.sent==Sent::Split||(d.next==Next::Waiting)?"split":d.next==Next::CatchUp?"ahead":d.next==Next::Moved?"moved":r.sent==Sent::Current?"sent":"";
+    const auto& d=r.decision;const char* kind=r.sent==Sent::Split||(d.next==Next::Waiting)?"split":d.next==Next::CatchUp?"ahead":d.next==Next::Moved?"moved":r.sent==Sent::Current?"sent":away&&r.look==Look::Ok?"back":"";
+    if(away&&r.look==Look::Ok)v.set("back",true);
     v.set("kind",kind);v.set("name",d.name);v.set("orders",numbers(d.gained));v.set("generation",r.state.save?r.state.save->generation:int64_t(0));v.set("epoch",r.state.epoch);return v;}
+std::optional<playthroughs::Playthrough> awayStory(const playthroughs::Store& store,const std::string& hash){
+    std::optional<playthroughs::Playthrough> out;if(hash.empty())return out;
+    for(auto& p:store.list()){
+#ifndef MUTANT_GROUPFLOW_AWAY_ANY
+        if(p.kind!=playthroughs::Kind::Shared||p.start==playthroughs::Start::Mine||store.field(p.id,"group_hash")!=hash||!store.hasProgress(p.id))continue;
+#else
+        if(p.kind!=playthroughs::Kind::Shared||!store.hasProgress(p.id))continue;
+#endif
+        if(!out||p.lastPlayed>out->lastPlayed)out=p;}
+    return out;}
+Question awayQuestion(const std::string& story,const playthroughs::Summary& mine,bool kept,bool offer){
+    Question q;q.title="Your group's server is not there";
+    q.text="The server of \""+story+"\" does not answer. Perhaps the host's PC is off.\n\nYou can play on alone in the group's story"+(mine.known?", from "+mine.title+".":std::string("."));
+#ifndef MUTANT_GROUPFLOW_AWAY_PROMISE
+    if(!kept)q.text+="\n\nThis group keeps no story save for you to add to, so the orders you finish stay yours alone.";
+    else if(!offer)q.text+="\n\nYou chose not to offer your story to the group, so the orders you finish stay yours alone.";
+    else
+#endif
+        q.text+="\n\nThe orders you finish go to the group as soon as its server is back, and everyone can catch up with you. Leave OpenStrand open for that, or join again later.";
+    q.text+="\n\nYou do not see the others and their new buildings until you join again.";
+    q.yes="Play on alone";q.no="Not now";
+    return q;}
 }

@@ -4981,6 +4981,22 @@ You go on from your own save.	내 저장 파일에서 이어 해요.
 The group's save was not taken: {1}	그룹의 저장 파일을 받지 못했어요: {1}
 another player	다른 플레이어
 Your group can go on from your save.	그룹이 내 저장 파일에서 이어 할 수 있어요.
+Your group's server is back.	그룹 서버가 다시 켜졌어요.
+Close the game and join again to play together.	게임을 닫고 다시 참가하면 함께 플레이할 수 있어요.
+Your group's server is not there	그룹 서버가 없어요
+The server of "{1}" does not answer.	"{1}"의 서버가 응답하지 않아요.
+Perhaps the host's PC is off.	호스트의 PC가 꺼져 있을지도 몰라요.
+You can play on alone in the group's story.	그룹의 이야기를 혼자 이어서 플레이할 수 있어요.
+You can play on alone in the group's story, from {1}.	그룹의 이야기를 혼자 이어서 플레이할 수 있어요({1}부터).
+This group keeps no story save for you to add to, so the orders you finish stay yours alone.	이 그룹에는 내가 더할 수 있는 공동 저장이 없어서, 완료한 의뢰는 내 것으로만 남아요.
+You chose not to offer your story to the group, so the orders you finish stay yours alone.	내 이야기를 그룹에 제공하지 않기로 했으므로, 완료한 의뢰는 내 것으로만 남아요.
+The orders you finish go to the group as soon as its server is back, and everyone can catch up with you.	완료한 의뢰는 서버가 다시 켜지는 대로 그룹에 전해지고, 모두가 따라잡을 수 있어요.
+Leave OpenStrand open for that, or join again later.	그러려면 OpenStrand를 열어 두거나 나중에 다시 참가하세요.
+You do not see the others and their new buildings until you join again.	다시 참가할 때까지 다른 플레이어와 새 건축물은 보이지 않아요.
+Play on alone	혼자 이어서 플레이
+Not joined: the group's server did not answer.	참가하지 않았어요. 그룹 서버가 응답하지 않았어요.
+You play on alone in {1}.	{1}에서 혼자 이어서 플레이해요.
+The orders you finish go to the group when its server is back.	완료한 의뢰는 서버가 다시 켜지면 그룹에 전해져요.
 Your group's story has split.	그룹의 이야기가 둘로 갈라졌어요.
 Whoever runs the server chooses which way it goes on.	어느 쪽으로 이어 갈지는 서버 주인이 정해요.
 The group goes on from another save now.	그룹이 이제 다른 저장 파일에서 이어 해요.

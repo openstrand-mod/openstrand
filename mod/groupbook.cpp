@@ -15,6 +15,10 @@ Orders finished(const std::vector<orders::Order>& all){
 }
 std::string newsLine(const json::Value& v){
     if(v.get("format").integer()!=1)return {};
+#ifndef MUTANT_GROUPBOOK_BACK
+    // He plays alone, and the group's server answers again.
+    if(v.get("back").boolean()){auto rest=v;rest.set("back",false);const auto said=newsLine(rest);return said+(said.empty()?"":" ")+"Your group's server is back. Close the game and join again to play together.";}
+#endif
     const auto kind=v.get("kind").string(),orders=v.get("orders").string();const auto who=world::groupstory::cut(v.get("name").string(),world::groupstory::NameBytes);
     if(kind=="ahead"){
         if(orders.empty()||orders.size()>400||orders.find_first_not_of("0123456789, and")!=std::string::npos)return {};

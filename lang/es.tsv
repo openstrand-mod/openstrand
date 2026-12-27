@@ -4981,6 +4981,22 @@ You go on from your own save.	Sigues desde tu propio guardado.
 The group's save was not taken: {1}	No se tomó el guardado del grupo: {1}
 another player	otro jugador
 Your group can go on from your save.	Tu grupo puede seguir desde tu guardado.
+Your group's server is back.	El servidor de tu grupo ha vuelto.
+Close the game and join again to play together.	Cierra el juego y vuelve a unirte para jugar juntos.
+Your group's server is not there	El servidor de tu grupo no está
+The server of "{1}" does not answer.	El servidor de «{1}» no responde.
+Perhaps the host's PC is off.	Quizá el PC del anfitrión esté apagado.
+You can play on alone in the group's story.	Puedes seguir jugando solo en la historia del grupo.
+You can play on alone in the group's story, from {1}.	Puedes seguir jugando solo en la historia del grupo, desde {1}.
+This group keeps no story save for you to add to, so the orders you finish stay yours alone.	Este grupo no guarda una partida común a la que puedas aportar, así que los pedidos que completes serán solo tuyos.
+You chose not to offer your story to the group, so the orders you finish stay yours alone.	Elegiste no ofrecer tu historia al grupo, así que los pedidos que completes serán solo tuyos.
+The orders you finish go to the group as soon as its server is back, and everyone can catch up with you.	Los pedidos que completes llegan al grupo en cuanto vuelva su servidor, y todos pueden ponerse a tu altura.
+Leave OpenStrand open for that, or join again later.	Deja OpenStrand abierto para eso o vuelve a unirte más tarde.
+You do not see the others and their new buildings until you join again.	No ves a los demás ni sus construcciones nuevas hasta que vuelvas a unirte.
+Play on alone	Seguir jugando solo
+Not joined: the group's server did not answer.	No te has unido: el servidor del grupo no respondió.
+You play on alone in {1}.	Sigues jugando solo en {1}.
+The orders you finish go to the group when its server is back.	Los pedidos que completes llegan al grupo cuando vuelva su servidor.
 Your group's story has split.	La historia de tu grupo se ha dividido.
 Whoever runs the server chooses which way it goes on.	Quien lleva el servidor elige por dónde sigue.
 The group goes on from another save now.	El grupo sigue ahora desde otro guardado.

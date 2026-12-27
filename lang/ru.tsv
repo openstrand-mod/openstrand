@@ -4981,6 +4981,22 @@ You go on from your own save.	Вы продолжаете со своего со
 The group's save was not taken: {1}	Сохранение группы не взято: {1}
 another player	другой игрок
 Your group can go on from your save.	Ваша группа может продолжить с вашего сохранения.
+Your group's server is back.	Сервер вашей группы снова работает.
+Close the game and join again to play together.	Закройте игру и присоединитесь снова, чтобы играть вместе.
+Your group's server is not there	Сервер вашей группы недоступен
+The server of "{1}" does not answer.	Сервер «{1}» не отвечает.
+Perhaps the host's PC is off.	Возможно, компьютер хоста выключен.
+You can play on alone in the group's story.	Вы можете играть дальше в истории группы без остальных.
+You can play on alone in the group's story, from {1}.	Вы можете играть дальше в истории группы без остальных, начиная с {1}.
+This group keeps no story save for you to add to, so the orders you finish stay yours alone.	У этой группы нет общего сохранения, которое вы могли бы продолжить, поэтому выполненные заказы останутся только вашими.
+You chose not to offer your story to the group, so the orders you finish stay yours alone.	Вы решили не предлагать свою историю группе, поэтому выполненные заказы останутся только вашими.
+The orders you finish go to the group as soon as its server is back, and everyone can catch up with you.	Выполненные вами заказы попадут к группе, как только её сервер вернётся, и все смогут вас догнать.
+Leave OpenStrand open for that, or join again later.	Для этого оставьте OpenStrand открытым или присоединитесь позже.
+You do not see the others and their new buildings until you join again.	Вы не увидите остальных и их новые постройки, пока не присоединитесь снова.
+Play on alone	Играть дальше одному
+Not joined: the group's server did not answer.	Вы не присоединились: сервер группы не ответил.
+You play on alone in {1}.	Вы играете дальше без остальных в {1}.
+The orders you finish go to the group when its server is back.	Выполненные вами заказы попадут к группе, когда её сервер вернётся.
 Your group's story has split.	История вашей группы разделилась.
 Whoever runs the server chooses which way it goes on.	Как она пойдёт дальше, решает владелец сервера.
 The group goes on from another save now.	Теперь группа продолжает с другого сохранения.

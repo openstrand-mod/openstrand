@@ -131,6 +131,23 @@ int main(){
         Server s;Player anna(s,dir,"a5");State after;std::string why;CHECK(put(anna.t,s.fetch(),"nonsense","",{10},1,saves::Store::Steam,after,why)==Sent::Failed&&s.posts==0);
         anna.play(1,{10});auto away=[](const std::string&,const std::string&,const strand::Headers&,const std::string&,strand::Http&){return false;};
         auto r=round(anna.t,away,anna.c,anna.mod,anna.account,anna.refused);CHECK(r.look==Look::Failed&&!r.sent);CHECK(anna.go().sent==Sent::Current);}
+    {   // The server is not there: which story he plays on alone in, what he is told, and that the group has it once the server answers again.
+        pt::Config cfg;cfg.data=dir/"awaydata";cfg.gameRunning=[]{return false;};int64_t clock=1800000000;cfg.clock=[&]{return clock;};
+        const saves::Account me=uint32_t(76561);auto game=saves::gameFolder(saves::coopRoot(me,cfg.data))/me.folder();testsup::write_file(game/"autosave0"/"checkpoint.dat",saves::resign(save(4),saves::userFor(me)));
+        pt::Store store(cfg);store.open();const auto hash=playflow::groupHash(77,{}),other=playflow::groupHash(78,{});
+        const auto shared=[&](const char* name,const std::string& h,pt::Start start,bool played){const auto id=store.create(name,pt::Kind::Shared,"server-1",start);store.setField(id,"group_hash",h);
+            if(played){auto file=store.setFolder(id)/me.folder()/"autosave0"/"checkpoint.dat";testsup::write_file(file,saves::resign(save(3),saves::userFor(me)));store.refresh(id);}return id;};
+        shared("empty",hash,pt::Start::HostFirst,false);shared("mine",hash,pt::Start::Mine,true);shared("others",other,pt::Start::HostFirst,true);CHECK(!awayStory(store,hash)&&!awayStory(store,""));
+        const auto id=shared("ours",hash,pt::Start::HostFirst,true);const auto found=awayStory(store,hash);CHECK(found&&found->id==id&&found->name=="ours");
+        pt::Summary mine;mine.known=true;mine.title="Port Knot City - 27:00:00";
+        const auto to=[](const Question& q){return q.text.find("go to the group as soon as its server is back")!=std::string::npos;};
+        auto q=awayQuestion("ours",mine,true,true);CHECK(to(q)&&q.text.find("\"ours\"")!=std::string::npos&&q.text.find(mine.title)!=std::string::npos&&q.yes=="Play on alone");
+        q=awayQuestion("ours",{},false,true);CHECK(!to(q)&&q.text.find("keeps no story save")!=std::string::npos);q=awayQuestion("ours",mine,true,false);CHECK(!to(q)&&q.text.find("chose not to offer")!=std::string::npos);
+        Server s;Player host(s,dir,"h6",&s.owner),anna(s,dir,"a6");host.play(1,{10});host.go();anna.play(2,{10});anna.go();anna.play(3,{10,20});
+        auto gone=[](const std::string&,const std::string&,const strand::Headers&,const std::string&,strand::Http&){return false;};
+        auto r=round(anna.t,gone,anna.c,anna.mod,anna.account,anna.refused);CHECK(r.look==Look::Failed&&playLine(r,true).empty()&&news(r,"p",true).get("kind").string().empty()&&!news(r,"p",true).get("back").boolean());
+        r=anna.go();CHECK(r.sent==Sent::Current&&playLine(r,true).find("go on from your save. Your group's server is back.")!=std::string::npos&&news(r,"p",true).get("kind").string()=="sent"&&news(r,"p",true).get("back").boolean()&&!news(r,"p").has("back"));
+        r=anna.go();CHECK(!r.sent&&news(r,"p",true).get("kind").string()=="back"&&news(r,"p").get("kind").string().empty()&&host.go().decision.next==Next::CatchUp);}
     std::error_code ec;fs::remove_all(dir,ec);
     if(failures)return 1;
     std::puts("group flow oracle passed");return 0;

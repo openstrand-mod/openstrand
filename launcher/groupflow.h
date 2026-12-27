@@ -11,6 +11,7 @@ inline constexpr const char* BookFile="story-group-saves.json";
 inline constexpr const char* SessionFile="story-group-session.json";
 inline constexpr const char* NewsFile="story-group-news.json";
 inline constexpr const char* EpochField="group_epoch";        // on the playthrough: the epoch this story was last the group's in
+inline constexpr const char* PublishField="group_publish";    // on the playthrough: "1" when its server took this player's story at the last contact
 inline constexpr const char* DeclinedField="group_declined";  // on the playthrough: the epoch the player answered "stay on my own" to
 // ---- the server ----
 struct State { int64_t epoch=0;std::string rule;bool mayPublish=false,fromOwner=false;std::optional<Meta> save,split;std::vector<Meta> older; };   // fromOwner: the server's owner brought `save`
@@ -63,7 +64,13 @@ struct Round { Look look=Look::Failed;State state;Decision decision;std::optiona
 // `refused`: the fingerprint of a save the server did not take, so it is not offered again every round.
 Round round(const strand::Target&,const Fetch&,const Session&,const std::filesystem::path& mod,const std::filesystem::path& account,std::string& refused);
 std::string line(const Round&);       // for the launcher's log: no names, no orders, no fingerprints
-std::string playLine(const Round&);   // for the Play page
+std::string playLine(const Round&,bool away=false);   // for the Play page; away: he plays alone, and this was the first word from the server
 // What the running game tells the player, once for each save: somebody else is further on, or the story is split.
-json::Value news(const Round&,const std::string& playthrough);
+json::Value news(const Round&,const std::string& playthrough,bool away=false);
+// ---- the group's server is not there: play on alone, the group gets it later ----
+// The story of the group with this invite, when there is a save in it: the one played last. A save set that starts from the player's own save at
+// every join is no group story.
+std::optional<playthroughs::Playthrough> awayStory(const playthroughs::Store&,const std::string& groupHash);
+// `kept`: the server takes this player's story (PublishField); `offer`: and the player offers it.
+Question awayQuestion(const std::string& story,const playthroughs::Summary& mine,bool kept,bool offer);
 }

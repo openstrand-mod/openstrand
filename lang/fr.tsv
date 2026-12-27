@@ -4981,6 +4981,22 @@ You go on from your own save.	Vous continuez à partir de votre propre sauvegard
 The group's save was not taken: {1}	La sauvegarde du groupe n’a pas été prise : {1}
 another player	un autre joueur
 Your group can go on from your save.	Votre groupe peut continuer à partir de votre sauvegarde.
+Your group's server is back.	Le serveur de ton groupe est de retour.
+Close the game and join again to play together.	Ferme le jeu et rejoins à nouveau pour jouer ensemble.
+Your group's server is not there	Le serveur de ton groupe n’est pas là
+The server of "{1}" does not answer.	Le serveur de « {1} » ne répond pas.
+Perhaps the host's PC is off.	Le PC de l’hôte est peut-être éteint.
+You can play on alone in the group's story.	Tu peux continuer sans les autres dans l’histoire du groupe.
+You can play on alone in the group's story, from {1}.	Tu peux continuer sans les autres dans l’histoire du groupe, à partir de {1}.
+This group keeps no story save for you to add to, so the orders you finish stay yours alone.	Ce groupe ne garde pas de sauvegarde commune à laquelle tu peux contribuer, les commandes que tu termines ne comptent donc que pour toi.
+You chose not to offer your story to the group, so the orders you finish stay yours alone.	Tu as choisi de ne pas proposer ton histoire au groupe, les commandes que tu termines ne comptent donc que pour toi.
+The orders you finish go to the group as soon as its server is back, and everyone can catch up with you.	Les commandes que tu termines vont au groupe dès que son serveur est de retour, et chacun peut te rattraper.
+Leave OpenStrand open for that, or join again later.	Laisse OpenStrand ouvert pour cela, ou rejoins à nouveau plus tard.
+You do not see the others and their new buildings until you join again.	Tu ne vois pas les autres ni leurs nouvelles constructions avant de rejoindre à nouveau.
+Play on alone	Continuer sans les autres
+Not joined: the group's server did not answer.	Tu n’as pas rejoint : le serveur du groupe n’a pas répondu.
+You play on alone in {1}.	Tu continues sans les autres dans {1}.
+The orders you finish go to the group when its server is back.	Les commandes que tu termines vont au groupe quand son serveur est de retour.
 Your group's story has split.	L’histoire de votre groupe s’est divisée.
 Whoever runs the server chooses which way it goes on.	La personne qui gère le serveur choisit la suite.
 The group goes on from another save now.	Le groupe continue maintenant à partir d’une autre sauvegarde.

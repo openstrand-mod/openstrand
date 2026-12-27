@@ -214,7 +214,8 @@ Headless test flags (all imply `--dev-direct` or go with it; exit `0` on success
   headless `--group-join` makes the same story join as the window's (the host's save into a new shared playthrough the
   first time, then the player's own) before it writes `mod.json`. `--group-undo` first takes back the last save that
   another player's save replaced, as **Undo last host save** does. `--group-catch-up yes|no` answers the question whether
-  to go on from the group's story save; a headless start without it stays on its own save.
+  to go on from the group's story save; a headless start without it stays on its own save. `--group-away yes|no` answers the
+  question whether to play on alone when the group's server does not answer; without it such a start fails as before.
 
 ### Group play limits
 
@@ -493,7 +494,7 @@ playflow-test`, 10 `PLAYFLOW_*` and `STORYCLIENT_INTERVAL` mutants) hold the rul
   once a second, and again before every action: a running game, `Store::error()` or a changed `index.json` shows why
   and turns the buttons off, and the action does nothing.
 - **Preview.** A test copy (`--dev-direct`) takes `--ui-preview` `host-shared`, `host-own`, `settings`,
-  `playthroughs`, `playthroughs-shared`, `ask`, `warn`, `catch-up`, `catch-up-moved` and `blocked`. `--ui-preview crash` shows the crash notice on Play.
+  `playthroughs`, `playthroughs-shared`, `ask`, `warn`, `catch-up`, `catch-up-moved`, `away` and `blocked`. `--ui-preview crash` shows the crash notice on Play.
 - Not covered by tests: the windows (checked by pictures only), a real second Steam account, a real network.
 
 ### Taking the host's save

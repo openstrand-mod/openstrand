@@ -4984,6 +4984,22 @@ You go on from your own save.	你从自己的存档继续。
 The group's save was not taken: {1}	没有采用组的存档：{1}
 another player	另一位玩家
 Your group can go on from your save.	你的组可以从你的存档继续。
+Your group's server is back.	你们小组的服务器恢复了。
+Close the game and join again to play together.	关闭游戏并重新加入，即可一起游玩。
+Your group's server is not there	你们小组的服务器不在
+The server of "{1}" does not answer.	“{1}”的服务器没有响应。
+Perhaps the host's PC is off.	也许主机的电脑关着。
+You can play on alone in the group's story.	你可以独自继续小组的故事。
+You can play on alone in the group's story, from {1}.	你可以独自继续小组的故事，从{1}开始。
+This group keeps no story save for you to add to, so the orders you finish stay yours alone.	这个小组没有可供你推进的共同存档，所以你完成的订单只算你自己的。
+You chose not to offer your story to the group, so the orders you finish stay yours alone.	你选择了不向小组提供你的故事，所以你完成的订单只算你自己的。
+The orders you finish go to the group as soon as its server is back, and everyone can catch up with you.	服务器恢复后，你完成的订单会立即传给小组，大家都能赶上你的进度。
+Leave OpenStrand open for that, or join again later.	为此请让 OpenStrand 保持打开，或稍后重新加入。
+You do not see the others and their new buildings until you join again.	在重新加入之前，你看不到其他人和他们的新建筑。
+Play on alone	独自继续
+Not joined: the group's server did not answer.	未加入：小组的服务器没有响应。
+You play on alone in {1}.	你在{1}中独自继续。
+The orders you finish go to the group when its server is back.	服务器恢复后，你完成的订单会传给小组。
 Your group's story has split.	你们组的剧情分成了两条。
 Whoever runs the server chooses which way it goes on.	由服务器的拥有者选择从哪条继续。
 The group goes on from another save now.	组现在从另一个存档继续。

@@ -4955,6 +4955,22 @@ You go on from your own save.
 The group's save was not taken: {1}
 another player
 Your group can go on from your save.
+Your group's server is back.
+Close the game and join again to play together.
+Your group's server is not there
+The server of "{1}" does not answer.
+Perhaps the host's PC is off.
+You can play on alone in the group's story.
+You can play on alone in the group's story, from {1}.
+This group keeps no story save for you to add to, so the orders you finish stay yours alone.
+You chose not to offer your story to the group, so the orders you finish stay yours alone.
+The orders you finish go to the group as soon as its server is back, and everyone can catch up with you.
+Leave OpenStrand open for that, or join again later.
+You do not see the others and their new buildings until you join again.
+Play on alone
+Not joined: the group's server did not answer.
+You play on alone in {1}.
+The orders you finish go to the group when its server is back.
 Your group's story has split.
 Whoever runs the server chooses which way it goes on.
 The group goes on from another save now.

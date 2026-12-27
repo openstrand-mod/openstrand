@@ -111,8 +111,13 @@ advertise it in `/coop/policy` gets exactly today's behaviour, as does an older 
 
 **When the server runs on the host's PC**, that PC being off is the very case this feature is for, and two things follow:
 
-- A join fails today when the server does not answer, so the friend cannot start. The shared playthrough can be played through **Solo**, but
-  nothing is captured there. Phase 3 adds the start: "The group's server is not there. Play on alone; your progress goes to the group later."
+- A join to a server that does not answer offers to play on alone (`playAway` in `launcher/main.cpp`, `gf::awayStory` and `gf::awayQuestion`):
+  the group's shared playthrough is made the active one and the game starts without a server. It is offered only when that playthrough
+  exists here. If the server took this player's saves at the last contact (`group_publish` in the playthrough) and the player offers
+  their story, the mod captures a save after each main order as in a session. Otherwise the question says that the orders stay the player's own.
+- While the launcher is open it asks the invite's addresses once a minute, also after the game was closed. When the server answers, the
+  capture is uploaded and the game says that the server is back. Otherwise the next join uploads it.
+- Playing on alone, the player's game does not see the ledger: cargo and buildings of the others come back in step at the next join.
 - When the host starts, their server has only just started and cannot know what the friend did. The friend's launcher keeps offering its capture while
   it is open. When it arrives, the host is told in the game and in the launcher, and the question comes at the host's next start or at
   once with **Restart now**. A rented or always-on server needs none of this.

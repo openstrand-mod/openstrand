@@ -1290,15 +1290,21 @@ bool settleOnline(std::string& said){
     afterSavesChanged();said="You play a copy of your ordinary save. The ordinary one is not changed.";return true;}
 // ---- Catching up with the group (groupflow.h, docs/design/group-story-save.md) ----
 std::string groupAnswer;   // --group-catch-up yes|no: the answer of a start without a window
-struct GroupStory {bool on=false,exiting=false;gf::Session session;std::string refused,news,line;int64_t asked=0;DWORD next=0;int rounds=0;} groupStory;
+std::string awayAnswer;    // --group-away yes|no: play on alone when the server does not answer
+struct GroupStory {bool on=false,exiting=false;std::optional<ci_invite> away;gf::Session session;std::string refused,news,line;int64_t asked=0;DWORD next=0;int rounds=0;} groupStory;
 update::Job groupJob;gf::Round groupGot;std::string groupGotRefused;
 bool keepsGroupStory(const strand::Policy& rules){return rules.value("story_save")=="on"&&!rules.value("group_story").empty()&&rules.value("group_story")!="off";}   // an older server has no such rule
 int64_t groupNumber(const std::string& id,const char* key){try{return std::stoll(store->field(id,key));}catch(const std::exception&){return 0;}}
 void keepGroupNumber(const std::string& id,const char* key,int64_t value){if(groupNumber(id,key)!=value)try{store->setField(id,key,std::to_string(value));}catch(const std::exception& e){launcher::logSwallow("group story: keeping a number",e);}}
 gf::Session groupSession(const std::string& id){
     gf::Session c;c.offer=groupChoices.storyOffer;c.epoch=groupNumber(id,gf::EpochField);c.declined=groupNumber(id,gf::DeclinedField);c.playthrough=id;c.store=saveStore();return c;}
-bool askGroup(const gf::Question& q){
-    if(!groupAnswer.empty()||!window)return groupAnswer=="yes";
+// Whether the server takes this player's story, kept for a start at which it cannot be asked.
+void keepPublish(const std::string& id,const gf::Round& r){
+    if(r.look==gf::Look::Failed)return;
+    const std::string now=r.look==gf::Look::Ok&&r.state.mayPublish?"1":"0";if(store->field(id,gf::PublishField)==now)return;
+    try{store->setField(id,gf::PublishField,now);}catch(const std::exception& e){launcher::logSwallow("group story: keeping what the server takes",e);}}
+bool askGroup(const gf::Question& q,const std::string& given=groupAnswer){
+    if(!given.empty()||!window)return given=="yes";
     enum {Text=861,Yes,No};
     Popup pop;bool yes=false;
     pop.command=[&](int id){yes=id==Yes;pop.done=true;};
@@ -1340,7 +1346,7 @@ GroupPick groupAtStart(strand::Target t,const strand::Policy& rules,const std::s
         std::string why;if(!gf::introduce(t,rules,int64_t(std::time(nullptr)),why)){diagnostic.Line("group story at the start: "+why);return out;}
         auto c=groupSession(id);std::string refused;auto r=gf::round(t,strand::transport(t),c,finishMod(),store->setFolder(id)/gameAccount().folder(),refused);
         diagnostic.Line("group story at the start: "+gf::line(r));
-        if(r.look!=gf::Look::Ok)return out;
+        keepPublish(id,r);if(r.look!=gf::Look::Ok)return out;
         out.state=r.state;if(r.adopt)keepGroupNumber(id,gf::EpochField,r.state.epoch);
         if((r.decision.next!=gf::Next::CatchUp&&r.decision.next!=gf::Next::Moved)||!groupChoices.storyCatchUp)return out;
         groupStory.asked=r.state.save->generation;out.take=askGroup(gf::question(r.decision,r.state,store->progress(id),own::words(ownBefore(id,rules),groupChoices.takeGear)));
@@ -1478,23 +1484,26 @@ void groupTick(){
     if(groupJob.finished()){
         groupJob.collect();auto r=std::move(groupGot);groupStory.refused=groupGotRefused;const auto& id=groupStory.session.playthrough;
         groupStory.next=GetTickCount()+(r.look==gf::Look::None?600000:r.look==gf::Look::Failed||r.sent==gf::Sent::Failed?30000:groupStory.exiting?3000:15000);
+        keepPublish(id,r);const bool away=groupStory.away.has_value();if(away&&r.look==gf::Look::Failed)groupStory.next=GetTickCount()+60000;
         if(r.look==gf::Look::Ok){
             if(r.adopt&&groupStory.session.epoch!=r.state.epoch){groupStory.session.epoch=r.state.epoch;keepGroupNumber(id,gf::EpochField,r.state.epoch);}
             if(r.sent)diagnostic.Line("group story: "+gf::line(r));
             // What the player was asked at this start is not said again.
-            const auto told=gf::news(r,id);
+            const auto told=gf::news(r,id,away);
             if(!told.get("kind").string().empty()&&told.dump()!=groupStory.news&&!(r.state.save&&r.state.save->generation==groupStory.asked&&!r.sent)){
                 try{atomicWrite(finishMod()/gf::NewsFile,told.dump());groupStory.news=told.dump();}catch(const std::exception& e){launcher::logSwallow("group story: telling the game",e);}
-                if(const auto now=gf::playLine(r);now!=groupStory.line){   // one line with the status, the newest only
+                if(const auto now=gf::playLine(r,away);now!=groupStory.line){   // one line with the status, the newest only
                     if(auto at=groupStory.line.empty()?std::string::npos:playStatus.find(groupStory.line);at!=std::string::npos)playStatus.replace(at,groupStory.line.size(),now);else playStatus+=(playStatus.empty()?"":" ")+now;
                     groupStory.line=now;lastState.clear();}}
         }
-        if(groupStory.exiting&&(++groupStory.rounds>=8||(r.look==gf::Look::Ok&&groupStory.rounds>=2&&r.sent!=gf::Sent::Failed)||r.look==gf::Look::None))groupStory.on=false;   // after the game: until it is sent, a few tries; the rest at the next start
+        if(groupStory.exiting&&(!away||r.look!=gf::Look::Failed)&&(++groupStory.rounds>=8||(r.look==gf::Look::Ok&&groupStory.rounds>=2&&r.sent!=gf::Sent::Failed)||r.look==gf::Look::None))groupStory.on=false;   // after the game: until it is sent, a few tries; the rest at the next start. A server that is not there is asked for as long as the launcher is open.
     }
-    if(!groupStory.on||!haveStrand||groupJob.busy()||GetTickCount()<groupStory.next||(!gameWasUp&&!groupStory.exiting))return;
-    auto session=strandSession;auto c=groupStory.session;groupGotRefused=groupStory.refused;fs::path account;try{account=coopAccount();}catch(const std::exception&){return;}
-    groupJob.start([session,c,account]{
-        gf::Round r;try{auto t=targetOf(session);auto fetch=strand::transport(t);strand::Policy rules;std::string why;
+    if(!groupStory.on||(!haveStrand&&!groupStory.away)||groupJob.busy()||GetTickCount()<groupStory.next||(!gameWasUp&&!groupStory.exiting))return;
+    auto session=groupStory.away?chosenSession():strandSession;const auto invite=groupStory.away;auto c=groupStory.session;groupGotRefused=groupStory.refused;fs::path account;try{account=coopAccount();}catch(const std::exception&){return;}
+    groupJob.start([session,invite,c,account]() mutable {
+        gf::Round r;try{
+            if(invite){const int route=groupRoute(*invite,probeServers(*invite));if(route<0){r.message="the server does not answer";groupGot=std::move(r);return;}session=groupJoin(*invite,route,session);}
+            auto t=targetOf(session);auto fetch=strand::transport(t);strand::Policy rules;std::string why;
             if(strand::fetchPolicy(t,fetch,rules)==strand::Fetch::Ok&&gf::introduce(t,rules,int64_t(std::time(nullptr)),why))r=gf::round(t,fetch,c,finishMod(),account,groupGotRefused);
         }catch(const std::exception& e){launcher::logSwallow("group story: a round",e);}
         groupGot=std::move(r);});
@@ -1790,7 +1799,27 @@ void joinSession(Session s,bool mainServer=false){
     {auto words=launcher::advice::ruleWords(rules.value("play_style"));if(!words.empty())saveNote+=(saveNote.empty()?"":" ")+std::string("The host's play style applies: ")+words+".";}
     playStatus=(options.prepareOnly?std::string("Configuration prepared; no game started."):std::string("Joining the group's server at ")+s.server+"; "+startedWords()+" using separate co-op saves.")+(saveNote.empty()?"":" "+saveNote)+(finishNote.empty()?"":" "+finishNote);
 }
-void joinGroup(const ci_invite& invite){joinSession(groupJoin(invite,groupRoute(invite,probeServers(invite)),chosenSession()));}
+// The group's server does not answer: play on alone in the group's story. What is finished goes there as soon as the server is back (groupTick), or at
+// the next join. false: there is no such story here yet, so there is nothing to play on. `said`: what the launcher tells about it.
+bool playAway(const ci_invite& invite,std::string& said){
+    if(!store||!store->ok()||!store->error().empty()||store->busy()||!gameAccount().known())return false;
+    const auto mine=gf::awayStory(*store,pf::groupHash(invite.secret,{}));if(!mine)return false;
+    const bool offers=store->field(mine->id,gf::PublishField)=="1"&&groupChoices.storyOffer;
+    if(!askGroup(gf::awayQuestion(mine->name,store->progress(mine->id),store->field(mine->id,gf::PublishField)=="1",groupChoices.storyOffer),awayAnswer)){said="Not joined: the group's server did not answer.";return true;}
+    requireStart();ownStoryForStart();if(store->active()!=mine->id)store->activate(mine->id);
+    store->refresh(mine->id);afterSavesChanged();
+    ++finishEpoch;finishContext={};finishNote.clear();groupStory=GroupStory{};const auto mod=finishMod();std::error_code ec;
+    for(auto name:{gf::SessionFile,gf::NewsFile,"story-finish-session.json","story-finish-offer.json"})fs::remove(mod/name,ec);
+    Session s=chosenSession();s.secret=random32();options.game=gameFolder;
+    launchGame(options,s,[&](Session& prepared){prepared.lookFromOther=loadsHostSave(gameAccount());
+        if(offers)try{fs::create_directories(mod);atomicWrite(mod/gf::SessionFile,gf::sessionDocument(true).dump());}catch(const std::exception& e){launcher::logSwallow("group story: telling the game",e);}});
+    groupStory.on=offers;groupStory.away=invite;groupStory.session=groupSession(mine->id);diagnostic.Line(std::string("group story: the server is not there, playing on alone")+(offers?", offered later":""));
+    said=std::string(options.prepareOnly?"Configuration prepared; no game started.":startedWords())+(options.prepareOnly?"":".")+" You play on alone in "+mine->name+"."+(offers?" The orders you finish go to the group when its server is back.":"");
+    return true;}
+void joinGroup(const ci_invite& invite){
+    const int route=groupRoute(invite,probeServers(invite));
+    if(route<0){std::string said;if(playAway(invite,said)){playStatus=said;render();return;}}
+    joinSession(groupJoin(invite,route,chosenSession()));}
 // ---- Public servers (publiclist.h): the list is read and every server pinged by one background job; the player joins one
 // that answered. The same rules screen and choices as any group server come before the game starts (agreeToServer).
 void showPublic(){
@@ -2857,6 +2886,7 @@ void preview(const std::string& name){
         gf::State st;st.epoch=2;gf::Meta m;m.name="Anna";m.title="Order In Progress: No. 25 \"Delivery\" - 31:20:11";st.save=m;gf::Decision d;d.name="Anna";
         if(name=="catch-up"){d.next=gf::Next::CatchUp;d.gained={160,170};}else{d.next=gf::Next::Moved;d.gained={170};d.lost={160};d.sure=false;}
         pt::Summary mine;mine.known=true;mine.title="Order In Progress: No. 23 \"Delivery\" - 28:51:39";own::Before b;b.save="x";b.gear=own::Gear{};auto things=json::Value::array();for(int i=0;i<34;++i)things.push(json::Value::object());b.gear->items=things;askGroup(gf::question(d,st,mine,own::words(b,groupChoices.takeGear)));return;}
+    if(name=="away"){pt::Summary mine;mine.known=true;mine.title="Order In Progress: No. 23 \"Delivery\" - 28:51:39";askGroup(gf::awayQuestion("Anna's group",mine,true,true));return;}   // the group's server does not answer
     if(name=="spoof"){askSpoof("Anna's server","Anna's server");return;}
     if(name=="blocked"){store.reset();pt::Config c;c.data=options.data;c.store=[]{return saveStore();};c.gameRunning=[]{return false;};store=std::make_unique<pt::Store>(std::move(c));
         atomicWrite(options.data/"playthroughs"/"index.json","{not json");store->open();refreshPlayLine();playthroughsView();return;}
@@ -3507,6 +3537,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
             else if(a==L"--publish-jobs")publishJobs=true;
             else if(a==L"--group-host")groupMode=1;
             else if(a==L"--group-undo")undoFirst=true;
+            else if(a==L"--group-away"){awayAnswer=utf8(value());if(awayAnswer!="yes"&&awayAnswer!="no")throw std::runtime_error("--group-away takes yes or no");}
             else if(a==L"--group-catch-up"){groupAnswer=utf8(value());if(groupAnswer!="yes"&&groupAnswer!="no")throw std::runtime_error("--group-catch-up takes yes or no");}
             else if(a==L"--play-online")groupMode=3;           // the main server, as the window's Play online
             else if(a==L"--main-server")mainGiven=utf8(value());
@@ -3596,9 +3627,12 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
                 cr_result r{};bool group=false;int kind=groupMode==3?int(CR_EMPTY):recognise(groupTarget,r,group);
                 if(groupMode==3){const auto now=pl::lookAtMain([]{return int64_t(GetTickCount64());});diagnostic.Line("main server: "+pl::mainLine(now));if(!now.why.empty())return 3;
                     s.openJob=openJobId;s=pl::join(now.server,s,{true});s.mainServer=true;}
-                else if(group&&(kind==CR_INVITE||kind==CR_LINK))s=groupJoin(r.invite,groupRoute(r.invite,probeServers(r.invite)),s);
+                else if(group&&(kind==CR_INVITE||kind==CR_LINK)){const int route=groupRoute(r.invite,probeServers(r.invite));std::string said;
+                    if(route<0&&!awayAnswer.empty()&&playAway(r.invite,said)){diagnostic.Line("group join: "+said);return awayAnswer=="yes"?0:3;}
+                    s=groupJoin(r.invite,route,s);}
                 else if(!group&&kind==CR_ADDRESS&&!r.code[0]) {   // ADDRESS[:SERVER-PORT] with --dev-session as the group's key; not probed
                     ci_invite v{};v.secret=devSession;v.port=uint16_t(r.port?r.port:worldPort(s));v.n=1;v.route[0].kind=CI_LAN;memcpy(v.route[0].ip,r.ip,4);
+                    if(std::string said;!awayAnswer.empty()&&groupRoute(v,probeServers(v))<0&&playAway(v,said)){diagnostic.Line("group join: "+said);return awayAnswer=="yes"?0:3;}
                     s=groupJoin(v,0,s);
                 } else throw std::runtime_error("--group-join needs a group invite (DSG-...) or the server's numeric address.");
                 // The server's rules and this player's choices before the game connects, without a window: the

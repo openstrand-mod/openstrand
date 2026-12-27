@@ -4984,6 +4984,22 @@ You go on from your own save.	自分のセーブから続けます。
 The group's save was not taken: {1}	グループのセーブは使われませんでした：{1}
 another player	ほかのプレイヤー
 Your group can go on from your save.	グループはあなたのセーブから続けられます。
+Your group's server is back.	グループのサーバーが戻りました。
+Close the game and join again to play together.	ゲームを閉じて参加し直すと、一緒に遊べます。
+Your group's server is not there	グループのサーバーが見つかりません
+The server of "{1}" does not answer.	「{1}」のサーバーが応答しません。
+Perhaps the host's PC is off.	ホストのPCの電源が切れているのかもしれません。
+You can play on alone in the group's story.	グループのストーリーを一人で続けられます。
+You can play on alone in the group's story, from {1}.	グループのストーリーを一人で続けられます（{1}から）。
+This group keeps no story save for you to add to, so the orders you finish stay yours alone.	このグループには自分の進行を加えられる共有セーブがないので、終えた依頼は自分だけのものになります。
+You chose not to offer your story to the group, so the orders you finish stay yours alone.	自分のストーリーをグループに提供しない設定なので、終えた依頼は自分だけのものになります。
+The orders you finish go to the group as soon as its server is back, and everyone can catch up with you.	終えた依頼はサーバーが戻り次第グループに届き、みんなが追いつけます。
+Leave OpenStrand open for that, or join again later.	そのためにOpenStrandを開いたままにするか、後で参加し直してください。
+You do not see the others and their new buildings until you join again.	参加し直すまで、ほかのプレイヤーと新しい建設物は見えません。
+Play on alone	一人で続ける
+Not joined: the group's server did not answer.	参加していません。グループのサーバーが応答しませんでした。
+You play on alone in {1}.	{1}を一人で続けます。
+The orders you finish go to the group when its server is back.	終えた依頼は、サーバーが戻るとグループに届きます。
 Your group's story has split.	グループの物語が二つに分かれました。
 Whoever runs the server chooses which way it goes on.	どちらで続けるかはサーバーの持ち主が選びます。
 The group goes on from another save now.	グループは今、別のセーブから続けています。
