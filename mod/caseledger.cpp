@@ -697,6 +697,7 @@ void Core::vanished(uint64_t slot,Local& l){
 
 void Core::sendHello(const std::vector<cargo::Record>& rs,const std::string& answer){
     Request q;q.op=Op::Hello;Pending p;std::vector<std::pair<Held,uint64_t>> untagged;q.origin=cfg_.origin;q.generation=cfg_.generation;q.answer=answer;p.answer=answer;q.job=run_;q.start=start_;
+    pickSaved(rs);
     for(auto& r:rs){
         auto l=locals_.find(r.slot);
         // A unit of an order under way here is named by (mission, unit), exact.
@@ -744,13 +745,30 @@ void Core::sendHello(const std::vector<cargo::Record>& rs,const std::string& ans
 #endif
     send(q,p);helloSent_=true;helloAt_=now_;
 }
-const Saved* Core::savedAs(const cargo::Record& r) const {
-    for(auto& x:saved_)if(x.slot==r.slot
+static bool wasThis(const Saved& x,const cargo::Record& r){
+    return x.slot==r.slot
 #ifndef MUTANT_CASELEDGER_LYING_ANY_THING
         &&x.hash==r.hash&&(placeOf(r)!=InWorld||dist(x.at,r.position)<=LyingNear)
 #endif
-        )return &x;
+        ;}
+const Saved* Core::savedAs(const cargo::Record& r) const {
+    for(auto& x:saved_)if(wasThis(x,r))return &x;
     return nullptr;}
+void Core::pickSaved(const std::vector<cargo::Record>& rs){
+    std::map<uint64_t,const cargo::Record*> has;for(auto& r:rs)has.emplace(r.slot,&r);
+    // A thing found counts for a save, one that is missing against it: half as much, for something may not be in the world yet.
+    long best=0;size_t at=0,found=0;
+    for(size_t i=0;i<saves_.size();++i){
+        size_t n=0;for(auto& x:saves_[i])if(const auto r=has.find(x.slot);r!=has.end()&&wasThis(x,*r->second))++n;
+        const long fits=2*long(n)-long(saves_[i].size()-n);
+#ifndef MUTANT_CASELEDGER_NEWEST_SAVE
+        if(!i||fits>best){best=fits;at=i;found=n;}
+#else
+        if(!i){best=fits;at=i;found=n;}
+#endif
+    }
+    saved_=saves_.empty()?std::vector<Saved>():saves_[at];
+    if(saves_.size()>1)out_.log.push_back("the save of this world is number "+std::to_string(at+1)+" of the "+std::to_string(saves_.size())+" noted, newest first: "+std::to_string(found)+" of its "+std::to_string(saved_.size())+" shared cases are here");}
 bool Core::endedHere(const Saved& x) const {
 #ifndef MUTANT_CASELEDGER_ENDED_UNSAID
     return std::find(ended_.begin(),ended_.end(),x.book+":"+x.id)!=ended_.end();

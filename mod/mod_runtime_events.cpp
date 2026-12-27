@@ -953,25 +953,30 @@ namespace mod_runtime {
         if(saveCases)return;
         saveCases.emplace();std::ifstream f(storyFolder/world::groupstory::CasesFile,std::ios::binary);if(!f)return;
         const std::string text((std::istreambuf_iterator<char>(f)),{});
-        try{*saveCases=world::groupstory::gears(json::parseFile(text,world::groupstory::GearBytes));}
+        try{*saveCases=world::groupstory::casesList(json::parseFile(text,world::groupstory::GearBytes));}
         catch(const std::exception& e){saveCases->clear();note((std::string("CASES the record of the saves' shared cargo was damaged and starts again: ")+e.what()+"\n").c_str());}
     }
+    // What each save he may start from holds: all that are noted, for he may pick an older one in the game's own list (Core::pickSaved).
+    std::vector<std::vector<mod::caseledger::Saved>> Runtime::savedLists(){
+        casesRead();std::vector<std::vector<mod::caseledger::Saved>> out;
+        for(auto g=saveCases->rbegin();g!=saveCases->rend();++g)out.push_back(mod::caseledger::savedFrom(g->items));
+        return out;}
     void Runtime::savedStart(){
         if(!caseCore)return;
         try{
-            const auto account=mod::story::account(storyFolder,mod::story::storeOf(sampler->base));const auto save=mod::story::newest(account.folder);if(!save)return;
-            const auto bytes=launcher::saves::named(account.folder,save->folder);if(!bytes)return;
-            casesRead();const char* from="noted with it";std::vector<mod::caseledger::Saved> list;
-            if(const auto* g=world::groupstory::find(*saveCases,world::storysave::hash(bytes->bytes)))list=mod::caseledger::savedFrom(g->items);
-            else{
+            auto lists=savedLists();const auto account=mod::story::account(storyFolder,mod::story::storeOf(sampler->base));const auto save=mod::story::newest(account.folder);
+            const auto bytes=save?launcher::saves::named(account.folder,save->folder):std::nullopt;
+            if(bytes&&!world::groupstory::find(*saveCases,world::storysave::hash(bytes->bytes))){
                 // The game ended before the mod could look at the file it had just written: what was noted as that save began, by the times of the two files.
                 std::error_code a,b;const auto now=storyFolder/world::groupstory::CasesNowFile;
                 const auto began=std::filesystem::last_write_time(now,a),wrote=std::filesystem::last_write_time(account.folder/save->folder/"checkpoint.dat",b);
-                if(a||b||!world::groupstory::noteOf(began,wrote)){note(("CASES nothing was noted of the shared cargo in "+save->folder+"\n").c_str());return;}
-                std::ifstream f(now,std::ios::binary);const std::string text((std::istreambuf_iterator<char>(f)),{});
-                list=mod::caseledger::savedFrom(world::groupstory::gearNow(json::parseFile(text,world::groupstory::GearBytes)).items);from="noted as it began";}
-            note(("CASES "+save->folder+" holds "+std::to_string(list.size())+" shared cases ("+from+")\n").c_str());caseCore->saved(std::move(list));
-        }catch(const std::exception& e){note((std::string("CASES what the save holds cannot be read: ")+e.what()+"\n").c_str());}
+                if(a||b||!world::groupstory::noteOf(began,wrote))note(("CASES nothing was noted of the shared cargo in "+save->folder+"\n").c_str());
+                else{
+                    std::ifstream f(now,std::ios::binary);const std::string text((std::istreambuf_iterator<char>(f)),{});
+                    lists.insert(lists.begin(),mod::caseledger::savedFrom(world::groupstory::gearNow(json::parseFile(text,world::groupstory::GearBytes)).items));
+                    note(("CASES "+save->folder+" holds "+std::to_string(lists.front().size())+" shared cases (noted as it began)\n").c_str());}}
+            note(("CASES the shared cargo of "+std::to_string(lists.size())+" saves is noted\n").c_str());caseCore->saves(std::move(lists));
+        }catch(const std::exception& e){note((std::string("CASES what the saves hold cannot be read: ")+e.what()+"\n").c_str());}
     }
     void Runtime::ownSettled(){
         if(!caseCore||!own||!own->any())return;
@@ -1044,9 +1049,9 @@ namespace mod_runtime {
                 if(!saveGear){saveGear.emplace();const auto text=slurp(world::groupstory::GearFile);
                     if(!text.empty())try{*saveGear=world::groupstory::gears(json::parseFile(text,world::groupstory::GearBytes));}catch(const std::exception& e){saveGear->clear();once("gears",std::string("the record of the saves' things was damaged and starts again: ")+e.what());}}
                 auto entry=gearKeeper.held();entry.hash=hashed;
-                casesRead();world::groupstory::note(*saveCases,world::groupstory::casesOf(entry));
+                casesRead();{auto c=world::groupstory::casesOf(entry);c.file=kept.settled->folder;world::groupstory::noteCases(*saveCases,std::move(c));}
                 if(!common::replaceFile(storyFolder/world::groupstory::CasesFile,world::groupstory::document(*saveCases).dump(),why))once("caseswrite","the record of the saves' shared cargo could not be written: "+why);
-                if(caseCore&&entry.apart)caseCore->saved(mod::caseledger::savedFrom(entry.cases));   // what a load from now on brings back
+                if(caseCore&&entry.apart)caseCore->saves(savedLists());   // what a load from now on may bring back
                 const auto count=entry.items.items().size();const bool apart=entry.apart;world::groupstory::note(*saveGear,std::move(entry));
                 if(common::replaceFile(storyFolder/world::groupstory::GearFile,world::groupstory::document(*saveGear).dump(),why))note(("OWNTHINGS noted "+kept.settled->folder+": "+std::to_string(count)+" things"+(apart?"":" (without the server)")+"\n").c_str());
                 else once("gearwrite","the record of the saves' things could not be written: "+why);}

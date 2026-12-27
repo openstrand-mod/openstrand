@@ -1674,7 +1674,7 @@ struct Runtime final {
     mod::quietlist::List silenced;bool silencedRead=false;void hearing();void silence(uint64_t id,const std::string& name);
     mod::arrivals::Watch arrivals;bool cardsDrew=false,quickDrawn=false;   // the overlay has drawn here before; it draws the quick chat's wheel now
     // The group's menu (groupmenu.h, mod_runtime_groupmenu.cpp).
-    struct GroupMenu;std::shared_ptr<GroupMenu> groupMenu;bool groupMenuTried=false;bool groupMenuShown() const;bool groupMenuFresh();bool groupPanelHeld() const;void groupMenuStart();void groupMenuStop();void groupMenuHands(bool on);void groupMenuFrame();
+    struct GroupMenu;std::shared_ptr<GroupMenu> groupMenu;bool sticksHeld=false,sticksLong=false;bool groupMenuTried=false;bool groupMenuShown() const;bool groupMenuFresh();bool groupPanelHeld() const;void groupMenuStart();void groupMenuStop();void groupMenuHands(bool on);void groupMenuFrame();
     void groupMenuDo(const mod::groupmenu::Act&,uint64_t now);void groupMenuAnswers(uint64_t now);void groupMenuThings(uint64_t now);void tickGroupMenu(uint64_t now);void groupMenuCommand(const std::string& text,uint64_t now);void groupMenuPaint(mod::overlay::Scene&,std::string& key,uint64_t now);
     std::unique_ptr<mod::welcome::Guide> welcomeGuide;void tickWelcome(uint64_t now,bool world);   // welcome.h, kept in mod/welcome.txt
     void finderSignals(const std::vector<ds::broadcast::SignalNews>&,uint64_t now);std::string finderCommand(const std::vector<std::string>&,uint64_t now);
@@ -1996,7 +1996,7 @@ struct Runtime final {
     bool gearKnown(bool loaded,uint64_t now);
     world::groupstory::Gear gearLook();
     std::optional<world::groupstory::Gears> saveCases;   // which of the ledger's cases each of the newest saves holds
-    void casesRead();void savedStart();                   // the cases of the save this game starts from, for the ledger's first question
+    void casesRead();std::vector<std::vector<mod::caseledger::Saved>> savedLists();void savedStart();                   // the cases of the save this game starts from, for the ledger's first question
     std::optional<mod::storyfinish::Session> finishSession;std::unique_ptr<mod::storyfinish::Host> finishHost;
     uint64_t finishAt=0;std::function<void()> finishSave;std::optional<mod::story::Account> finishAccount;
     int64_t finishOfferSeen=0;std::optional<int64_t> finishAnnounced;uint64_t finishSessionAt=0;std::set<std::string> finishLogged;std::optional<mod::storyfinish::Manifest> finishAwait;

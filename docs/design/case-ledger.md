@@ -211,7 +211,11 @@ had taken and one that was used up lay there again after a restart).
   handle, item, place, the case's id and the ledger's name (`book`, from the server's id). It is kept under the save's
   SHA-256 in `story-group-cases.json`, as the player's own things are ([group story save](group-story-save.md)). A game that
   ended before the mod could look at the finished file goes by the note made as the save began, when the times of the two
-  files fit.
+  files fit. Every save file has its note, one each (at most 48 a playthrough, 96 in all), so a manual save's outlives the
+  autosaves of a long evening.
+- **Whichever save is loaded.** The game does not say which save it loaded, and it need not be the newest one. At each `hello`
+  the mod takes the note whose cases are found in the world: a record found counts for a note, a missing one half as much
+  against it, and the newest of those that fit as well wins.
 - **Asked at `hello`.** Something carried that the save's note names is sent with `was` and `book`; what lies on the ground is
   sent in `lying`. The server answers `keep` when the case is still his (or still lies there), and `remove` when it is with
   somebody else, was set down elsewhere, or is over. A number that was given and is forgotten counts as over. An entry of

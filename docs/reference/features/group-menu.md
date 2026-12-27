@@ -5,7 +5,8 @@ and hosts; the reasons and what is still to come are in the [design](../../desig
 
 ## Open it
 
-Tap **F4**. The same key or **Esc** closes it. Held, F4 shows the [group panel](story-panel.md) as before. Arrow keys, mouse or controller choose a page and a
+Tap **F4**. The same key or **Esc** closes it. Held, F4 shows the [group panel](story-panel.md) as before. On a controller, press **both sticks**; where Strandbox is on
+too, a tap is this menu and holding them is Strandbox. While the menu is open the game takes no key and no button. Arrow keys, mouse or controller choose a page and a
 row; the right side says what is known about the row and what can be done with it.
 
 The menu needs **Drawing over the game** and a server between friends or a group server that shares cargo or the story. It does not open in a cutscene, at a

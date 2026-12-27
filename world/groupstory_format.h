@@ -86,6 +86,8 @@ inline void note(Book& b,const std::string& hash,const Orders& done){
 // launcher hands them over when a friend's save takes that save's place. An item is what the server's `own` takes (cases.h) and is not looked
 // into here. of: the playthrough it was made in, so that a long evening in one story does not push out the others' records. apart: the ledger's shared cases were told apart and are not among them; false for a save written without a server.
 constexpr size_t GearSaves=32,GearPerStory=4,GearItems=1000,GearBytes=6u<<20;
+// Of the shared cases, every save the game keeps has its note (it may be loaded weeks later): one for each file, and never more than the file holds.
+constexpr size_t CasesSaves=96,CasesPerStory=48,CasesAll=16000;
 inline constexpr const char* GearFile="story-group-gear.json";       // the mod's: the newest saves with their things
 inline constexpr const char* GearNowFile="story-group-gear-now.json"; // the mod's: what went into the save the game is just writing, for a game that ends before it could look at the file
 inline constexpr const char* CasesFile="story-group-cases.json";     // the same list for the ledger's cases each of the newest saves holds (mod/caseledger.h Saved): written by the mod, and by the launcher for a save it put in place
@@ -95,20 +97,20 @@ inline constexpr const char* OwnDoneFile="story-group-own-done.json"; // the mod
 // Whether what was noted at `began` is what went into the save written at `wrote` (for a game that ended before it could look at its save again).
 constexpr int64_t NowSeconds=60;
 template<class Time> bool noteOf(Time began,Time wrote){return wrote+std::chrono::seconds(1)>=began&&wrote<=began+std::chrono::seconds(NowSeconds);}
-struct Gear {std::string hash;json::Value items=json::Value::array();bool apart=true;std::string of;json::Value cases=json::Value::array();};   // cases: kept in a list of their own (CasesFile), noted at the same moment
-inline Gear casesOf(const Gear& g){return {g.hash,g.cases,g.apart,g.of};}
+struct Gear {std::string hash;json::Value items=json::Value::array();bool apart=true;std::string of;json::Value cases=json::Value::array();std::string file;};   // cases: kept in a list of their own (CasesFile), noted at the same moment; file: the save's folder there
+inline Gear casesOf(const Gear& g){return {g.hash,g.cases,g.apart,g.of,json::Value::array(),g.file};}
 using Gears=std::vector<Gear>;            // newest last
 inline json::Value things(const json::Value& v){
     if(!v.isArray()||v.items().size()>GearItems)throw std::runtime_error("not a list of things");
     for(auto& x:v.items())if(!x.isObject()||!x.get("hash").isInt()||x.get("hash").integer()<1||x.get("hash").integer()>0xffffffffll)throw std::runtime_error("not a thing");
     return v;}
-inline json::Value document(const Gear& g){auto x=json::Value::object();x.set("sha256",g.hash);x.set("of",g.of);x.set("apart",g.apart);x.set("items",g.items);return x;}
+inline json::Value document(const Gear& g){auto x=json::Value::object();x.set("sha256",g.hash);x.set("of",g.of);if(!g.file.empty())x.set("file",g.file);x.set("apart",g.apart);x.set("items",g.items);return x;}
 inline json::Value document(const Gears& all){auto v=json::Value::object(),a=json::Value::array();v.set("format",1);for(auto& g:all)a.push(document(g));v.set("saves",a);return v;}
 // Throws when it is no such file: whoever reads it then has no record.
-inline Gears gears(const json::Value& v){
-    if(!v.isObject()||v.get("format").integer()!=1||!v.get("saves").isArray()||v.get("saves").items().size()>GearSaves)throw std::runtime_error("not the list of the saves' things");
+inline Gears gears(const json::Value& v,size_t most=GearSaves){
+    if(!v.isObject()||v.get("format").integer()!=1||!v.get("saves").isArray()||v.get("saves").items().size()>most)throw std::runtime_error("not the list of the saves' things");
     Gears out;const auto saves=v.get("saves");
-    for(auto& x:saves.items()){Gear g{x.get("sha256").string(),things(x.get("items")),x.get("apart").boolean(),x.get("of").string()};if(!storysave::hashText(g.hash))throw std::runtime_error("not a save's fingerprint");out.push_back(std::move(g));}
+    for(auto& x:saves.items()){Gear g{x.get("sha256").string(),things(x.get("items")),x.get("apart").boolean(),x.get("of").string(),json::Value::array(),x.get("file").string()};if(!storysave::hashText(g.hash))throw std::runtime_error("not a save's fingerprint");out.push_back(std::move(g));}
     return out;}
 inline const Gear* find(const Gears& all,const std::string& hash){for(auto it=all.rbegin();it!=all.rend();++it)if(it->hash==hash)return &*it;return nullptr;}
 inline void note(Gears& all,Gear g){
@@ -118,8 +120,21 @@ inline void note(Gears& all,Gear g){
     for(auto it=all.begin();here>GearPerStory&&it!=all.end();)if(it->of==of){it=all.erase(it);--here;}else ++it;
 #endif
     if(all.size()>GearSaves)all.erase(all.begin(),all.begin()+std::ptrdiff_t(all.size()-GearSaves));}
+inline Gears casesList(const json::Value& v){return gears(v,CasesSaves);}
+inline void noteCases(Gears& all,Gear g){
+    all.erase(std::remove_if(all.begin(),all.end(),[&](const Gear& x){return x.hash==g.hash
+#ifndef MUTANT_GROUPBOOK_CASES_WRITTEN_OVER
+        ||(!g.file.empty()&&x.file==g.file&&x.of==g.of)   // that file is another save now
+#endif
+        ;}),all.end());all.push_back(std::move(g));
+    const std::string of=all.back().of;size_t here=0,items=0;for(auto& x:all){here+=x.of==of;items+=x.items.items().size();}
+    for(auto it=all.begin();here>CasesPerStory&&it!=all.end();)if(it->of==of){items-=it->items.items().size();it=all.erase(it);--here;}else ++it;
+#ifndef MUTANT_GROUPBOOK_CASES_UNBOUNDED
+    while(all.size()>1&&(all.size()>CasesSaves||items>CasesAll)){items-=all.front().items.items().size();all.erase(all.begin());}
+#endif
+}
 inline json::Value gearNow(const Gear& g){auto x=json::Value::object();x.set("format",1);x.set("of",g.of);x.set("apart",g.apart);x.set("items",g.items);return x;}
-inline Gear gearNow(const json::Value& v){if(!v.isObject()||v.get("format").integer()!=1)throw std::runtime_error("not a record of things");return {{},things(v.get("items")),v.get("apart").boolean(),v.get("of").string()};}
+inline Gear gearNow(const json::Value& v){if(!v.isObject()||v.get("format").integer()!=1)throw std::runtime_error("not a record of things");return {{},things(v.get("items")),v.get("apart").boolean(),v.get("of").string(),json::Value::array(),{}};}
 // What the launcher tells the game at every start: which playthrough it plays (of), and what there is to settle with the server: the takes the player went back on, and the take he plays from. `taken`: the SHA-256 of the save as
 // it was put in place; while the newest save is still that one, it holds nothing of his own.
 struct Own {std::string of;std::vector<std::string> undo;std::string batch,choice,taken;json::Value items=json::Value::array();bool apart=true;bool any() const {return !undo.empty()||!batch.empty();}};

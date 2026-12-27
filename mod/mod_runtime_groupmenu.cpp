@@ -19,7 +19,7 @@ constexpr double Reached=4;                                                     
 int64_t seconds(uint64_t now){return int64_t(now/1000);}
 }
 struct Runtime::GroupMenu {
-    std::unique_ptr<gm::Menu> menu;std::unique_ptr<mod::jobclient::Worker> worker;gm::OneKey key;gm::OneKey::Now pressed;
+    std::unique_ptr<gm::Menu> menu;std::unique_ptr<mod::jobclient::Worker> worker;gm::OneKey key,sticks;gm::OneKey::Now pressed;std::optional<mod::dialog::Hold> controls;   // controls: the game's own lock on the player's controls while the menu is open, a controller's buttons among them
     uint64_t readAt=0,thingsAt=0,calmFrom=0,nextAsk=1;bool reading=false,told=false,dirty=false;int status=-1;
     // What was asked of the ledger: one act may be several requests, answered one by one.
     struct Open { gm::Act act;size_t left=0;uint64_t moved=0;int status=200;std::string code; };std::vector<std::shared_ptr<Open>> open;std::map<uint64_t,std::shared_ptr<Open>> asked;
@@ -57,6 +57,7 @@ void Runtime::groupMenuStart(){
     groupMenu=std::move(g);note(("GROUPMENU on: "+name+"\n").c_str());}
 void Runtime::groupMenuHands(bool on){
     auto& g=*groupMenu;if(on==g.taken)return;
+    if(on){if(!g.controls&&sampler)g.controls.emplace(mod::dialog::nativeLock(*sampler,0x4d475250));if(g.controls)g.controls->opened();}   // 'MGRP'
     g.taken=on;g.cursor=false;g.click=true;g.moved=false;g.wheel=0;mod::overlay::cursor(-1,-1);
     if(on){if(g.mouse.take)g.mouse.take();g.keyboard.take();}
     else{if(!(chatBox&&chatBox->typing()))g.keyboard.give();if(g.mouse.give)g.mouse.give();}
@@ -64,7 +65,7 @@ void Runtime::groupMenuHands(bool on){
 void Runtime::groupMenuStop(){
     if(!groupMenu)return;
     if(groupMenu->menu)groupMenu->menu->close();
-    groupMenuHands(false);groupMenu.reset();}
+    groupMenuHands(false);if(groupMenu->controls)groupMenu->controls->release();groupMenu.reset();}
 // Every frame: the pointer goes with the mouse, however seldom the mod looks.
 void Runtime::groupMenuFrame(){
     if(!groupMenu||!groupMenu->holds.load()||!groupMenu->mouse.poll)return;
@@ -135,6 +136,12 @@ void Runtime::tickGroupMenu(uint64_t now){
     const bool was=m.shown();const unsigned vk=config.groupMenuKey?config.groupMenuKey:config.storyPanelKey;
     g.pressed=g.key.look(modKey(vk),m.shown(),now);
     if(g.pressed.press){if(m.shown())m.close();else if(may&&mod::overlay::trouble().empty()&&(!dialogApi||!dialogApi->free||dialogApi->free())){m.open();g.readAt=0;g.thingsAt=0;g.ordersAt=0;groupMenuThings(now);note("GROUPMENU opened\n");}}
+    // Both sticks of a controller: a tap is the menu, held it is Strandbox where that is on (mod_runtime_interface.cpp). The lab's debug menu keeps them for itself.
+    if(!mod::debugmenu::enabled(config)){
+        const auto s=g.sticks.look((flyPad().buttons&mod::debugmenu::PadOpen)==mod::debugmenu::PadOpen,m.shown(),now);
+        if(s.held&&!sticksHeld&&!m.shown())sticksLong=true;else if(!s.held)sticksLong=false;
+        sticksHeld=s.held;
+        if(s.press){if(m.shown())m.close();else if(may&&mod::overlay::trouble().empty()&&(!dialogApi||!dialogApi->free||dialogApi->free())){m.open();m.hands(true);g.readAt=0;g.thingsAt=0;g.ordersAt=0;groupMenuThings(now);note("GROUPMENU opened with the sticks\n");}}}
     if(m.shown()!=g.taken)groupMenuHands(m.shown());
     auto act=[&](const gm::Act& a){g.dirty=true;groupMenuDo(a,now);};
     if(g.taken){
@@ -163,6 +170,7 @@ void Runtime::tickGroupMenu(uint64_t now){
     if(!g.command.empty()&&commandWaiting(g.command))groupMenuCommand(takeCommand(g.command,"groupmenu"),now);
     if(m.shown())if(const auto a=m.step())groupMenuDo(a,now);
     if(m.shown()!=g.taken)groupMenuHands(m.shown());
+    if(g.controls&&g.controls->locked()){bool down=flyPad().buttons!=0;for(const unsigned k:mod::dialog::AnswerKeys)down=down||rawKeyDown(k);g.controls->tick(m.shown(),down,now);}   // given back once nothing is pressed any more: the B that closes the menu is no B in the game
     if(m.shown()!=was)g.dirty=true;
     // The card once nothing goes on for a while.
     const bool calm=may&&!m.shown()&&!(jobGlue&&jobGlue->runner())&&!(welcomeGuide&&welcomeGuide->shown(now))&&(!dialogApi||!dialogApi->free||dialogApi->free());

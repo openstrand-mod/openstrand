@@ -95,7 +95,9 @@ Where the overlay cannot draw, today's panel, question box and **F9** stay as th
 ## Switches
 
 - `group_menu` (launcher: *Group menu*), on by default; off: today's panel and pages.
-- `group_menu_key`, by default the key of the group panel (F4).
+- `group_menu_key`, by default the key of the group panel (F4). On a controller both sticks: a tap; held (350 ms) they are Strandbox's where it is on.
+- While the menu is open it holds the game's own input lock on the player's controls, as the dialogues do, and gives it back once
+  nothing has been pressed for a moment: the B that closes the menu does nothing in the game.
 - `group_menu_news`: the card after a start.
 - Rule `cargo_undo`: `on` or `off`.
 

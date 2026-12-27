@@ -85,7 +85,7 @@ Book readBook(const fs::path& mod){
 namespace {
 gs::Gears readCases(const fs::path& mod){
     const auto text=slurp(mod/gs::CasesFile,gs::GearBytes);if(text.empty())return {};
-    try{return gs::gears(json::parseFile(text,gs::GearBytes));}catch(const std::exception& e){logSwallow("the shared cargo of the saves",e);return {};}}
+    try{return gs::casesList(json::parseFile(text,gs::GearBytes));}catch(const std::exception& e){logSwallow("the shared cargo of the saves",e);return {};}}
 // The newest of them, when the save holds more than the server keeps: records are numbered as they are made.
 Value casesIn(const fs::path& mod,const std::string& hash){
     const auto all=readCases(mod);const auto* g=gs::find(all,hash);auto out=Value::array();if(!g)return out;
@@ -99,7 +99,7 @@ void noteTaken(const fs::path& mod,const fs::path& account,const std::string& pl
     const auto c=saves::newest(account);if(!c)return;
     auto b=readBook(mod);const auto hash=world::storysave::hash(c->bytes);gs::note(b,hash,m.done);atomicWrite(mod/BookFile,gs::document(b).dump());
 #ifndef MUTANT_GROUPFLOW_CASES_DROPPED
-    auto all=readCases(mod);gs::note(all,{hash,m.cases,true,playthrough});atomicWrite(mod/gs::CasesFile,gs::document(all).dump());
+    auto all=readCases(mod);gs::noteCases(all,{hash,m.cases,true,playthrough,json::Value::array(),c->folder});atomicWrite(mod/gs::CasesFile,gs::document(all).dump());
 #endif
 }
 Mine mine(const fs::path& account,const Book& book){

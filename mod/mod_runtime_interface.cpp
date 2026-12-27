@@ -633,7 +633,7 @@ namespace mod_runtime {
         if(keyOn&&!mod::debugmenu::enabled(config)&&!flyEditing&&!chatTyping.load()&&!spectatingNow.load()&&!menuOpenNow.load()){
             uint16_t pad=mod::debugmenu::nativePad();
             if(padShared.enabled.load(std::memory_order_acquire)){std::lock_guard<std::mutex> l(padShared.lock);mod::pad::Gamepad g;if(padShared.player.sample(mod::nowMs(),g))pad|=g.buttons;}
-            openKey|=mod::debugmenu::padChord(editorPad,pad);}
+            openKey|=groupMenu&&!editor->shown()?std::exchange(sticksLong,false):mod::debugmenu::padChord(editorPad,pad);}   // with the group's menu on, a tap is that menu and Strandbox is a hold
         if(openKey&&!flyEditing){
             std::error_code ec;const bool kept=std::filesystem::exists(modFolder/"jobs"/(std::string(mod::jobeditor::Autosave)+".dsjob.json"),ec);
             const std::string open=editor->draft().name.empty()&&!kept?"new":"open last";

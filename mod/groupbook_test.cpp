@@ -95,6 +95,17 @@ int main(){
      const auto back=gs::gears(json::parse(gs::document(k).dump()));CHECK(back.size()==k.size());for(size_t i=0;i<back.size()&&i<k.size();++i)CHECK(back[i].hash==k[i].hash&&back[i].apart==k[i].apart&&back[i].of==k[i].of&&back[i].items.dump()==k[i].items.dump());
      gs::Gear full;full.hash=a;for(size_t i=0;i<gs::GearItems;++i){auto x=thing(4000000000ll);x.set("where","shelf");x.set("carrier","term-4294967295-19");x.set("amount",12345.5);full.items.push(x);}gs::Gears most;for(int i=0;i<32;++i){full.of="p-"+std::to_string(i);full.hash=std::string(60,'0')+std::to_string(1000+i);gs::note(most,full);}
      CHECK(gs::document(most).dump().size()<gs::GearBytes);const auto now=gs::gearNow(json::parse(gs::gearNow(full).dump()));CHECK(now.items.items().size()==gs::GearItems&&now.apart);full.items.push(thing(1));bool threw=false;try{gs::gearNow(gs::gearNow(full));}catch(const std::exception&){threw=true;}CHECK(threw);}
+    // Of the shared cases every save file has its note: another story's stays, one file is noted once, and what is written can be read again.
+    {gs::Gears k;const auto say=[&](int i,const char* of,const std::string& file,int n){gs::Gear g;g.hash=std::string(60,'0')+std::to_string(1000+i);g.of=of;g.file=file;for(int j=0;j<n;++j)g.items.push(thing(j+1));gs::noteCases(k,g);};
+     const auto has=[&](int i){return gs::find(k,std::string(60,'0')+std::to_string(1000+i))!=nullptr;};
+     say(0,"p-b","manualsave1",1);say(1,"p-a","manualsave1",2);for(int i=2;i<40;++i)say(i,"p-a","autosave"+std::to_string(i%3),3);
+     CHECK(k.size()==5&&has(0)&&has(1)&&has(37)&&has(38)&&has(39)&&!has(36));                 // the manual save's note outlives a long evening of autosaves
+     const auto back=gs::casesList(json::parse(gs::document(k).dump()));CHECK(back.size()==5&&back[1].file=="manualsave1"&&back[1].of=="p-a"&&back[1].items.items().size()==2);
+     for(int i=100;i<300;++i)say(i,"p-a","",0);CHECK(k.size()==gs::CasesPerStory+1&&has(0)&&has(299)&&!has(1));
+     for(int i=300;i<500;++i)say(i,("p-"+std::to_string(i)).c_str(),"x",0);CHECK(k.size()==gs::CasesSaves&&has(499)&&!has(0));
+     gs::Gear full;full.hash=a;full.file="manualsave22";full.of="p-4b9c593d1a9c";for(size_t i=0;i<gs::GearItems;++i){auto x=thing(4294967295ll);x.set("book","18446744073709551615");x.set("id","c1y2p0ijbcs");x.set("slot","18446744073709551615");x.set("x",-12345.67891);x.set("y",-12345.67891);x.set("z",-12345.67891);x.set("area",int64_t(4294967295ll));full.items.push(x);}
+     for(int i=0;i<40;++i){full.of="p-"+std::to_string(i);full.hash=std::string(60,'0')+std::to_string(1000+i);gs::noteCases(k,full);}
+     CHECK(k.size()==gs::CasesAll/gs::GearItems&&gs::document(k).dump().size()<gs::GearBytes);}
     {gs::Own o;o.of="p-1";CHECK(!o.any()&&!gs::own(gs::document(o)).any()&&gs::own(gs::document(o)).of=="p-1");o.undo={"t1-ab"};CHECK(gs::own(gs::document(o)).undo==o.undo&&gs::own(gs::document(o)).batch.empty());
      o.batch="t2-cd";o.choice="both";o.taken=b;o.apart=false;o.items.push(thing(7));const auto r=gs::own(json::parse(gs::document(o).dump()));CHECK(r.batch==o.batch&&r.choice=="both"&&r.taken==b&&!r.apart&&r.items.items().size()==1&&r.undo==o.undo);
      gs::OwnDone d{{"t1-ab"},"t2-cd"};const auto e=gs::ownDone(json::parse(gs::document(d).dump()));CHECK(e.undo==d.undo&&e.batch==d.batch&&gs::ownDone(gs::document(gs::OwnDone{})).batch.empty());}

@@ -57,7 +57,7 @@ whether it can be played (top left), what is at hand (the bar at the bottom) and
 | Play it, and come back to the same view | Start | Enter |
 | Play it from the point you look at; checkpoints before it count as done | | Ctrl and Enter |
 | With enemies chosen: only these, at once | | Ctrl and Enter |
-| Leave Sam, and while you try it: back to building at once | Both sticks pressed (not where they open the debug menu) | F6 |
+| Leave Sam, and while you try it: back to building at once | Both sticks pressed (not where they open the debug menu); with the [group menu](group-menu.md) on, both held to open it | F6 |
 | All of the job from above, and back to the view before | R3, not moving | M |
 | The next thing, the one before: chosen and looked at | | PgDn, PgUp |
 | One step back: the choice, the rules, then to Sam | B | Esc (F6: to Sam at once) |

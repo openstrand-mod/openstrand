@@ -1773,6 +1773,11 @@ static void carriedInSave(){
      CHECK(server.find(id[1])->holder=="bob"&&server.find(id[2])->where=="ground"&&g.count(Crate)==4);}     // ... and the third where he set it down
     // The server's owner put an older world back: a number he had ended is a case of his again.
     {auto g=again(known,{"77:"+id[3],"77:"+id[0]});CHECK(g.core.caseOf(all[3])==id[3]&&g.core.ended()==std::vector<std::string>{"77:"+id[0]});}
+    // He loads an older one of his saves: its own note counts, not the newest one's. A note of which half is not to be found loses against one that is all here.
+    {auto from=[&](std::vector<std::vector<Saved>> notes){Game g("ann");g.rs=save;g.nextSlot=0x9000;g.nextIndex=100;g.now=ann.now+5000;g.core.saves(std::move(notes));g.core.ended(ann.core.ended());pump(g,30);return carried(g,Crate);};
+     auto few=known;few.resize(1);auto other=known;for(size_t i=0;i<other.size();++i)if(i%2)other[i].slot+=0x5000;auto lone=known;lone.erase(lone.begin()+1,lone.end());lone[0].slot+=0x5000;
+     CHECK(from({known})==3&&from({{},known})==3&&from({lone,{},other,known,few})==3&&from({known,{},few})==3);
+     CHECK(from({{}})==from({{},lone}));}                                                                    // nothing of that note is here: the newest
     // Used up by somebody else: gone from his save too.
     CHECK(say("bob",id[1],"gone")==200);{auto g=again(known,{"77:"+id[0],"76:"+id[1]});CHECK(carried(g,Crate)==3&&g.core.caseOf(all[0]).empty());}
 }

@@ -285,7 +285,10 @@ public:
     std::vector<Mine> mine(const std::set<uint64_t>& orders={}) const;
     // The cases this world holds now, to be kept beside a save as the game writes it, and the ones the save held that is loaded next.
     std::vector<Saved> holds() const;
-    void saved(std::vector<Saved> list){saved_=std::move(list);}
+    void saved(std::vector<Saved> list){saves({std::move(list)});}
+    // What each save he could load holds, the newest first. The game does not say which one it loaded: at each hello that is the one whose cases are
+    // in the world he plays in now, the newest of those that fit as well.
+    void saves(std::vector<std::vector<Saved>> newestFirst){saves_=std::move(newestFirst);}
     // The cases he ended himself (used up, handed in, lost), as `book:id`: a save of before has them again, and they are his in it as after any load.
     void ended(std::vector<std::string> before){ended_=std::move(before);}
     const std::vector<std::string>& ended() const {return ended_;}
@@ -357,7 +360,8 @@ private:
     bool muleFeedKnown_=false;
     Question question_;std::set<uint64_t> askSlots_;std::string answerWanted_,answerSent_;bool answerInFlight_=false;uint64_t answerAt_=0,askCount_=0;
     std::string confirmBatch_;std::vector<Asked> asked_;std::vector<Told> answered_;bool confirmSent_=false,restoreWanted_=false;uint64_t confirmAt_=0;   // joiner cargo: the put-aside batch whose deletion the server is told of (resent until it answers)
-    std::vector<Saved> saved_;std::string book_;std::vector<std::string> ended_;uint64_t endedVersion_=0;
+    std::vector<std::vector<Saved>> saves_;std::vector<Saved> saved_;std::string book_;std::vector<std::string> ended_;uint64_t endedVersion_=0;
+    void pickSaved(const std::vector<cargo::Record>&);  // saves_ -> saved_: the save that was loaded
     const Saved* savedAs(const cargo::Record&) const;   // the case this record was when the save was written (nullptr: none, or not known)
     bool endedHere(const Saved&) const;
     void end(const std::string& id);

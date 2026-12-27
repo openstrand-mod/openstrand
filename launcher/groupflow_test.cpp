@@ -35,7 +35,7 @@ struct Player {
         if(noted){auto b=readBook(mod);gs::note(b,world::storysave::hash(save(which)),done);testsup::write_file(mod/BookFile,gs::document(b).dump());}}
     // ... and with that many of the ledger's cases in it, as the mod does it.
     void holds(size_t which,size_t n){auto list=json::Value::array();for(size_t i=0;i<n;++i){auto o=json::Value::object();o.set("book","77");o.set("id","c"+std::to_string(i));o.set("slot",std::to_string(0xfffffe0000000000ull+i));o.set("hash",int64_t(100+i));o.set("x",1.5);o.set("y",2.0);o.set("z",3.0);o.set("area",226);o.set("more","x");list.push(o);}
-        gs::Gears all;gs::note(all,{world::storysave::hash(save(which)),list,true,c.playthrough});testsup::write_file(mod/gs::CasesFile,gs::document(all).dump());}
+        gs::Gears all;gs::noteCases(all,{world::storysave::hash(save(which)),list,true,c.playthrough,json::Value::array(),{}});testsup::write_file(mod/gs::CasesFile,gs::document(all).dump());}
     Round go(){auto r=round(t,s.fetch(),c,mod,account,refused);if(r.adopt)c.epoch=r.state.epoch;return r;}
 };
 static std::string hashOf(size_t n){return world::storysave::hash(save(n));}
