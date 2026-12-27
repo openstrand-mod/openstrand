@@ -268,7 +268,7 @@ private:
 // ground inside the vehicle (live). So he gets up first, the game's own way: asleep he is asked to sit, sitting to stand up, the two
 // requests the rest state's own steps make (RestStand, RestWake); once the state has ended (about 4.6 s) the key counts.
 constexpr uint64_t RestStand=0x28784ba,RestWake=0x287a93a;
-constexpr uint8_t RestSits=2,RestSleeps=5,RestStands=0x10;
+constexpr uint8_t RestSits=2,RestSleeps=5,RestNods=6,RestStands=0x10;   // RestNods: he rubs his shoulders, and falls asleep over it
 constexpr uint64_t RiseMs=15000;   // not up by then: the key is dropped
 class Rise {
 public:

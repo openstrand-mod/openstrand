@@ -330,6 +330,9 @@ bool Rise::tick(bool key,uint64_t porter,const StillApi& api,uint64_t now){
 #ifndef MUTANT_PASSENGER_RISE_ASLEEP
     if(*part==RestSleeps)api.restTo(porter,RestSits);
 #endif
+#ifndef MUTANT_PASSENGER_RISE_NODS
+    if(*part==RestNods)api.restTo(porter,RestSits);   // (live 2026-12-27: a job was picked, and he slept on)
+#endif
 #ifndef MUTANT_PASSENGER_RISE_AT_ONCE
     return false;
 #else

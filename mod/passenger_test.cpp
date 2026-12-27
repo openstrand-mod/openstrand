@@ -259,6 +259,8 @@ int main(){
       part=RestStands;CHECK(!r.tick(false,10,api,5000)&&asked.size()==2);
       part.reset();CHECK(r.tick(false,10,api,5800)&&r.say()==Say::Up&&!r.rising()&&!r.tick(false,10,api,5900)&&r.say()==Say::Nothing);
       part=RestStands;CHECK(!r.tick(true,10,api,10000)&&!r.tick(false,10,api,10000+RiseMs-1)&&!r.tick(false,10,api,10000+RiseMs)&&r.say()==Say::GaveUp&&!r.rising());
+      asked.clear();part=RestNods;CHECK(!r.tick(true,10,api,40000)&&r.say()==Say::Started&&asked==std::vector<int>{RestSits});   // asleep over his shoulders: the same way
+      part.reset();CHECK(r.tick(false,10,api,41000)&&r.say()==Say::Up);part=RestStands;
       CHECK(!r.tick(true,10,api,50000)&&!r.tick(false,11,api,50001)&&!r.rising());                    // another porter (a load): dropped
       CHECK(r.tick(true,10,StillApi{},0));                                                           // not readable: as before
     }
