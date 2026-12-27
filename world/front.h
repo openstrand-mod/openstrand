@@ -14,6 +14,7 @@
 #include "link.h"
 #include "signatures.h"
 #include "storysave.h"
+#include "groupstory.h"
 #include <functional>
 #include <map>
 #include <string>
@@ -42,6 +43,7 @@ public:
     std::function<Reply(const Request&,const std::string& call,const std::string& query,const std::string& signer,int64_t now)> jobs,places;
     std::function<json::Value()> dashboardJobs;
     storysave::Store storySaves;
+    groupstory::Store groupStory;
 private:
     bool allowPlayer(const Request&,const std::string& account,int64_t now);
     PlayerLimits playerLimits_;std::mutex limitsLock_;

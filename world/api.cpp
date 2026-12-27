@@ -30,6 +30,10 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
     if(key=="story_save"||key=="story_start")return key+" "+value;
 #endif
     if(key=="story_save")return value=="on"?"The host's story save is kept here for the group to start from (marked members only, where only members build). The server does not read it.":"No story save is sent or fetched; one already stored is kept.";
+    if(key=="group_story")return value=="off"?"Only the host's story save is shared; a player who was away goes on from their own.":
+                                 value=="owner"?"After a finished order the host's story save is kept here, so whoever was away can catch up. The server does not read it.":
+                                 value=="members"?"After a finished order the story save of any marked member is kept here, so whoever was away can catch up. The server does not read it.":
+                                 "After a finished order any player's story save is kept here, so whoever was away can catch up. The server does not read it.";
     if(key=="story_start")return value=="players"?"Each player's launcher chooses how to start a shared story.":value=="host_first"?"Players start from the host's save the first time here, then continue their own.":value=="host_always"?"Players start from the host's newest save at each start.":value=="mine"?"Players continue their own save.":"Each player is asked which save to start from.";
     if(key=="joiner_cargo")return value=="host"?"A player who joins from the host's save keeps the copy of the host's cargo that comes with it.":
         value=="order"?"A player who joins from the host's save keeps the story's cargo and their gear; the rest of the host's cargo copy is put aside for them, kept safe on the server.":

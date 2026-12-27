@@ -4908,6 +4908,16 @@ Story save on the server	Save da história no servidor
 Whether the host's story save is kept on the server, so the group can start from it. Each player's launcher checks the save before using it.	Se o save da história do anfitrião fica no servidor, para o grupo partir dele. O launcher de cada jogador confere o save antes de usá-lo.
 no story save is sent or fetched; one already stored is kept	nenhum save da história é enviado ou buscado; um já guardado é mantido
 the host sends it, the group can start from it	o anfitrião o envia e o grupo pode partir dele
+Catching up with the group	Alcançar o grupo
+Whose story save is kept after a finished order, so whoever was away can go on from there. The others are asked first; nobody's own save is lost.	De quem é o save da história guardado depois de um pedido concluído, para que quem estava fora possa continuar dali. Os outros são perguntados antes; ninguém perde o próprio save.
+nobody's: whoever was away goes on from their own save	de ninguém: quem estava fora continua do próprio save
+only yours	só o seu
+marked members' and yours	os dos membros marcados e o seu
+any player's	o de qualquer jogador
+Only the host's story save is shared; a player who was away goes on from their own.	Só o save da história do anfitrião é compartilhado; quem estava fora continua do próprio.
+After a finished order the host's story save is kept here, so whoever was away can catch up. The server does not read it.	Depois de um pedido concluído, o save da história do anfitrião fica aqui, para que quem estava fora possa alcançar o grupo. O servidor não o lê.
+After a finished order the story save of any marked member is kept here, so whoever was away can catch up. The server does not read it.	Depois de um pedido concluído, o save da história de qualquer membro marcado fica aqui, para que quem estava fora possa alcançar o grupo. O servidor não o lê.
+After a finished order any player's story save is kept here, so whoever was away can catch up. The server does not read it.	Depois de um pedido concluído, o save da história de qualquer jogador fica aqui, para que quem estava fora possa alcançar o grupo. O servidor não o lê.
 Starting a shared story	Início de uma história compartilhada
 Which save a player starts this group's story from.	De qual save um jogador inicia a história deste grupo.
 each player's own launcher setting	a configuração do launcher de cada jogador

@@ -4908,6 +4908,16 @@ Story save on the server	Guardado de la historia en el servidor
 Whether the host's story save is kept on the server, so the group can start from it. Each player's launcher checks the save before using it.	Si el guardado de la historia del anfitrión se conserva en el servidor para que el grupo empiece desde él. El lanzador de cada jugador comprueba el guardado antes de usarlo.
 no story save is sent or fetched; one already stored is kept	no se envía ni se recoge ningún guardado de la historia; el que ya hay guardado se conserva
 the host sends it, the group can start from it	el anfitrión lo envía y el grupo puede empezar desde él
+Catching up with the group	Ponerse al día con el grupo
+Whose story save is kept after a finished order, so whoever was away can go on from there. The others are asked first; nobody's own save is lost.	De quién es el guardado de la historia que se conserva tras completar un pedido, para que quien no estaba pueda seguir desde ahí. A los demás se les pregunta antes; nadie pierde su propio guardado.
+nobody's: whoever was away goes on from their own save	el de nadie: quien no estaba sigue desde su propio guardado
+only yours	solo el tuyo
+marked members' and yours	el de los miembros marcados y el tuyo
+any player's	el de cualquier jugador
+Only the host's story save is shared; a player who was away goes on from their own.	Solo se comparte el guardado de la historia del anfitrión; quien no estaba sigue desde el suyo.
+After a finished order the host's story save is kept here, so whoever was away can catch up. The server does not read it.	Tras completar un pedido, el guardado de la historia del anfitrión se conserva aquí para que quien no estaba pueda ponerse al día. El servidor no lo lee.
+After a finished order the story save of any marked member is kept here, so whoever was away can catch up. The server does not read it.	Tras completar un pedido, el guardado de la historia de cualquier miembro marcado se conserva aquí para que quien no estaba pueda ponerse al día. El servidor no lo lee.
+After a finished order any player's story save is kept here, so whoever was away can catch up. The server does not read it.	Tras completar un pedido, el guardado de la historia de cualquier jugador se conserva aquí para que quien no estaba pueda ponerse al día. El servidor no lo lee.
 Starting a shared story	Empezar una historia compartida
 Which save a player starts this group's story from.	Desde qué guardado empieza un jugador la historia de este grupo.
 each player's own launcher setting	el ajuste del lanzador de cada jugador

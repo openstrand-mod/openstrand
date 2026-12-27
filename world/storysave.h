@@ -6,7 +6,21 @@
 #include "../common/fileio.h"
 #include <filesystem>
 #include <fstream>
+#include <optional>
 namespace world::storysave {
+inline Reply refusal(int status,const std::string& message){auto v=json::Value::object();v.set("message",message);return {status,v.dump()};}
+// Who may read a story save here (this store's and the group's, groupstory.h): nothing when they may.
+inline std::optional<Reply> readRefused(World& w,const std::string& player,const std::string& signer){
+#ifndef MUTANT_STORYSAVE_IDENTITY
+    if((w.policy().identity=="keys"&&signer.empty())||(!signer.empty()&&player!=signer)||(signer.empty()&&identity::accountIsKey(player)))return refusal(403,"story saves follow the player's identity policy");
+#endif
+    if(!accountKeyText(player))return refusal(400,"player account required");
+#ifndef MUTANT_STORYSAVE_MEMBER
+    // The group's key (and with identity=keys the player's signature) is the way in, also before the first game start: a player
+    // needs the save to start with. Where only marked members are trusted to build, only they get it.
+    if(w.policy().build!="everyone"&&!w.apiMe(player).get("member").boolean()&&player!=w.owner())return refusal(403,"story saves are for members here");
+#endif
+    return std::nullopt;}
 class Store {
     struct Save { Meta meta;std::string bytes; };
     std::mutex lock_;std::filesystem::path path_,worldPath_;std::vector<Save> kept_;Save pending_;int64_t high_=0;bool available_=true;bool hostShared_=false;   // what the host's launcher said about the host's play style (op shared_story); not kept across a server restart: the launcher says it at every host start
@@ -55,15 +69,7 @@ public:
             if(w.owner().empty()||signer!=w.owner())return reply(403,"only the owner's key publishes story saves");
 #endif
         }else{
-#ifndef MUTANT_STORYSAVE_IDENTITY
-            if((w.policy().identity=="keys"&&signer.empty())||(!signer.empty()&&player!=signer)||(signer.empty()&&identity::accountIsKey(player)))return reply(403,"story saves follow the player's identity policy");
-#endif
-            if(!accountKeyText(player))return reply(400,"player account required");
-#ifndef MUTANT_STORYSAVE_MEMBER
-            // The group's key (and with identity=keys the player's signature) is the way in, also before the first game start: a player
-            // needs the save to start with. Where only marked members are trusted to build, only they get it.
-            if(w.policy().build!="everyone"&&!w.apiMe(player).get("member").boolean()&&player!=w.owner())return reply(403,"story saves are for members here");
-#endif
+            if(auto no=readRefused(w,player,signer))return *no;
         }
 #ifndef MUTANT_STORYSAVE_BANNED
         if(w.banned(owner?signer:player))return reply(403,"this player is banned");

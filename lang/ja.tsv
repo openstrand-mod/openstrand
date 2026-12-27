@@ -4911,6 +4911,16 @@ Story save on the server	サーバー上のストーリーセーブ
 Whether the host's story save is kept on the server, so the group can start from it. Each player's launcher checks the save before using it.	グループがそこから始められるよう、ホストのストーリーセーブをサーバーに保管するかどうかです。各プレイヤーのランチャーが、使う前にセーブを確認します。
 no story save is sent or fetched; one already stored is kept	ストーリーセーブは送受信されない。すでにあるものは残る
 the host sends it, the group can start from it	ホストが送り、グループがそこから始められる
+Catching up with the group	グループに追いつく
+Whose story save is kept after a finished order, so whoever was away can go on from there. The others are asked first; nobody's own save is lost.	依頼の完了後に誰のストーリーセーブを保管するかです。不在だった人はそこから続けられます。ほかの人には先に確認し、自分のセーブが失われることはありません。
+nobody's: whoever was away goes on from their own save	誰のも保管しない：不在だった人は自分のセーブから続けます
+only yours	自分のだけ
+marked members' and yours	マークしたメンバーのと自分の
+any player's	どのプレイヤーのでも
+Only the host's story save is shared; a player who was away goes on from their own.	共有されるのはホストのストーリーセーブだけです。不在だったプレイヤーは自分のセーブから続けます。
+After a finished order the host's story save is kept here, so whoever was away can catch up. The server does not read it.	依頼の完了後、ホストのストーリーセーブがここに保管され、不在だった人が追いつけます。サーバーはその中身を読みません。
+After a finished order the story save of any marked member is kept here, so whoever was away can catch up. The server does not read it.	依頼の完了後、マークされたメンバーのストーリーセーブがここに保管され、不在だった人が追いつけます。サーバーはその中身を読みません。
+After a finished order any player's story save is kept here, so whoever was away can catch up. The server does not read it.	依頼の完了後、いずれかのプレイヤーのストーリーセーブがここに保管され、不在だった人が追いつけます。サーバーはその中身を読みません。
 Starting a shared story	共有ストーリーの始め方
 Which save a player starts this group's story from.	プレイヤーが、このグループのストーリーをどのセーブから始めるかです。
 each player's own launcher setting	各プレイヤー自身のランチャー設定

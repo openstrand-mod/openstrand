@@ -4882,6 +4882,16 @@ Story save on the server
 Whether the host's story save is kept on the server, so the group can start from it. Each player's launcher checks the save before using it.
 no story save is sent or fetched; one already stored is kept
 the host sends it, the group can start from it
+Catching up with the group
+Whose story save is kept after a finished order, so whoever was away can go on from there. The others are asked first; nobody's own save is lost.
+nobody's: whoever was away goes on from their own save
+only yours
+marked members' and yours
+any player's
+Only the host's story save is shared; a player who was away goes on from their own.
+After a finished order the host's story save is kept here, so whoever was away can catch up. The server does not read it.
+After a finished order the story save of any marked member is kept here, so whoever was away can catch up. The server does not read it.
+After a finished order any player's story save is kept here, so whoever was away can catch up. The server does not read it.
 Starting a shared story
 Which save a player starts this group's story from.
 each player's own launcher setting

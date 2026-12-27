@@ -10,7 +10,7 @@ namespace world::storysave {
 constexpr size_t MaxBytes=16u*1024*1024,ChunkBytes=256u*1024,TitleBytes=160,HeaderBytes=4096;
 inline bool privateTarget(const std::string& target){
 #ifndef MUTANT_STORYSAVE_TRACE
-    return target.find(api::StorySave)!=std::string::npos||target.find(api::OwnerStorySave)!=std::string::npos;
+    return target.find(api::StorySave)!=std::string::npos||target.find(api::OwnerStorySave)!=std::string::npos||target.find(api::GroupStory)!=std::string::npos||target.find(api::OwnerGroupStory)!=std::string::npos;
 #else
     (void)target;return false;
 #endif

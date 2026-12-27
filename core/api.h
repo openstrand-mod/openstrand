@@ -16,12 +16,12 @@ constexpr const char* Notices="/coop/notices",*Colours="/coop/colours",*Chat="/c
 constexpr const char* Policy="/coop/policy",*Me="/coop/me",*Mine="/coop/mine",*Friends="/coop/friends",
     *Choices="/coop/choices",*Offer="/coop/offer",*Ticket="/coop/ticket",*NoticeToken="/coop/notice-token",
     *RelayToken="/coop/relay-token",*DashboardToken="/coop/dashboard-token",*Dashboard="/coop/dashboard",
-    *Collection="/coop/collection",*Import="/coop/import",*StoryState="/coop/story-state",*StorySave="/coop/story-save",
+    *Collection="/coop/collection",*Import="/coop/import",*StoryState="/coop/story-state",*StorySave="/coop/story-save",*GroupStory="/coop/group-story",
     *Directory="/coop/directory";
 // The owner's calls (signed with the owner key): Owner + the call
 constexpr const char* Owner="/coop/owner/",*OwnerPlayers="/coop/owner/players",*OwnerReview="/coop/owner/review",
     *OwnerMember="/coop/owner/member",*OwnerRemovePlayer="/coop/owner/remove-player",*OwnerPolicy="/coop/owner/policy",*OwnerReports="/coop/owner/reports",
-    *OwnerStorySave="/coop/owner/story-save";
+    *OwnerStorySave="/coop/owner/story-save",*OwnerGroupStory="/coop/owner/group-story";
 // Jobs and route challenges (world/jobs.h, world/challenges.h)
 constexpr const char* Jobs="/coop/jobs",*Job="/coop/job",*JobBoard="/coop/job-board",*JobBest="/coop/job-best",*JobToken="/coop/job-token",
     *JobPublish="/coop/job-publish",*JobTrial="/coop/job-trial",*JobBuild="/coop/job-build",*JobLike="/coop/job-like",*JobRemove="/coop/job-remove",*JobRunStart="/coop/job-run-start",

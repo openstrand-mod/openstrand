@@ -4911,6 +4911,16 @@ Story save on the server	服务器上的剧情存档
 Whether the host's story save is kept on the server, so the group can start from it. Each player's launcher checks the save before using it.	主机的剧情存档是否保存在服务器上，让小组可以从它开始。每位玩家的启动器在使用前会检查该存档。
 no story save is sent or fetched; one already stored is kept	不发送也不获取剧情存档；已存的会保留
 the host sends it, the group can start from it	由主机发送，小组可以从它开始
+Catching up with the group	赶上组的进度
+Whose story save is kept after a finished order, so whoever was away can go on from there. The others are asked first; nobody's own save is lost.	完成订单后保留谁的剧情存档，让当时不在的人可以从那里继续。会先询问其他人；任何人自己的存档都不会丢失。
+nobody's: whoever was away goes on from their own save	不保留：当时不在的人从自己的存档继续
+only yours	仅你的
+marked members' and yours	已标记成员的和你的
+any player's	任何玩家的
+Only the host's story save is shared; a player who was away goes on from their own.	只共享主机的剧情存档；当时不在的玩家从自己的存档继续。
+After a finished order the host's story save is kept here, so whoever was away can catch up. The server does not read it.	完成订单后，主机的剧情存档会保存在这里，让当时不在的人可以赶上。服务器不会读取它。
+After a finished order the story save of any marked member is kept here, so whoever was away can catch up. The server does not read it.	完成订单后，任何已标记成员的剧情存档会保存在这里，让当时不在的人可以赶上。服务器不会读取它。
+After a finished order any player's story save is kept here, so whoever was away can catch up. The server does not read it.	完成订单后，任何玩家的剧情存档会保存在这里，让当时不在的人可以赶上。服务器不会读取它。
 Starting a shared story	开始共享剧情
 Which save a player starts this group's story from.	玩家从哪份存档开始这个组的剧情。
 each player's own launcher setting	各玩家自己的启动器设置

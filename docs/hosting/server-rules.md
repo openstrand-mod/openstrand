@@ -65,6 +65,7 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 | `new_accounts` | `0..65536` (`0` = off) | `10` | `10` | `10` |
 | `account_window` | `1..604800` s | `86400` | `86400` | `86400` |
 | `story_save` | `off`, `on` | `on` | `off` | `off` |
+| `group_story` | `off`, `owner`, `members`, `everyone` | `everyone` | `off` | `off` |
 | `story_start` | `players`, `host_first`, `host_always`, `mine`, `ask` | `players` | `players` | `players` |
 | `offer_builds` | `yes`, `no`, `ask` | `yes` | `yes` | `yes` |
 | `offer_old` | `yes`, `no` | `no` | `no` | `no` |
@@ -494,6 +495,11 @@ automatically. Public and Solo archive default to `off`. Only the owner's signed
 checkpoint. Any player of the group may read it, with the group's key and, under `identity=keys`, their signature; where `build` is not
 `everyone`, only marked members and the owner. Banned players are refused.
 Switching the rule off refuses uploads and downloads and keeps the stored checkpoints. Removal remains available.
+
+`group_story` says whose story save the server keeps after a finished order, so that whoever was away can catch up
+([the group's story save](../design/group-story-save.md), in development). It works only with `story_save=on`. The server compares which orders
+are finished and never reads the save. A story save carries its player's platform account id, so everybody who may start from the
+group's save could read it there.
 
 The server keeps the newest checkpoint and the previous two beside the world file. Each checkpoint is at most
 16 MiB. An interrupted upload leaves the previous complete checkpoint available. Transfers use the server's normal

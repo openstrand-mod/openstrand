@@ -4908,6 +4908,16 @@ Story save on the server	Story-Spielstand auf dem Server
 Whether the host's story save is kept on the server, so the group can start from it. Each player's launcher checks the save before using it.	Ob der Story-Spielstand des Hosts auf dem Server liegt, damit die Gruppe von ihm starten kann. Der Launcher jeder Person prüft den Spielstand, bevor er ihn nutzt.
 no story save is sent or fetched; one already stored is kept	kein Story-Spielstand wird gesendet oder geholt; ein schon gespeicherter bleibt
 the host sends it, the group can start from it	der Host sendet ihn, die Gruppe kann von ihm starten
+Catching up with the group	Die Gruppe einholen
+Whose story save is kept after a finished order, so whoever was away can go on from there. The others are asked first; nobody's own save is lost.	Wessen Story-Spielstand nach einem abgeschlossenen Auftrag aufbewahrt wird, damit alle, die nicht da waren, von dort weiterspielen können. Die anderen werden zuerst gefragt; kein eigener Spielstand geht verloren.
+nobody's: whoever was away goes on from their own save	von niemandem: Wer nicht da war, spielt vom eigenen Spielstand weiter
+only yours	nur deiner
+marked members' and yours	der von markierten Mitgliedern und deiner
+any player's	der von jedem Spieler
+Only the host's story save is shared; a player who was away goes on from their own.	Nur der Story-Spielstand des Hosts wird geteilt; wer nicht da war, spielt vom eigenen weiter.
+After a finished order the host's story save is kept here, so whoever was away can catch up. The server does not read it.	Nach einem abgeschlossenen Auftrag wird der Story-Spielstand des Hosts hier aufbewahrt, damit alle, die nicht da waren, aufholen können. Der Server liest ihn nicht.
+After a finished order the story save of any marked member is kept here, so whoever was away can catch up. The server does not read it.	Nach einem abgeschlossenen Auftrag wird der Story-Spielstand eines markierten Mitglieds hier aufbewahrt, damit alle, die nicht da waren, aufholen können. Der Server liest ihn nicht.
+After a finished order any player's story save is kept here, so whoever was away can catch up. The server does not read it.	Nach einem abgeschlossenen Auftrag wird der Story-Spielstand eines beliebigen Spielers hier aufbewahrt, damit alle, die nicht da waren, aufholen können. Der Server liest ihn nicht.
 Starting a shared story	Eine gemeinsame Story starten
 Which save a player starts this group's story from.	Von welchem Spielstand eine Person die Story dieser Gruppe startet.
 each player's own launcher setting	die eigene Launcher-Einstellung jeder Person

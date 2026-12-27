@@ -1122,6 +1122,30 @@ exit may publish immediately after the same stability check. Downloads retry mis
 the caller's temporary file, pin a generation and re-read metadata before returning the complete bytes. Callers pass
 their previously known generation to reject an older offer. The caller applies `story_start` and remembers first use.
 
+### The group's story save
+
+In development ([design](../design/group-story-save.md)). `world/groupstory.h` keeps the group's save, the two before it and at most one save of a split
+in `<world-file>.group-story`, apart from the host's story save. Each is described with its `orders`: the ids of the finished main orders, ascending.
+
+| Call | Who | Answer |
+|---|---|---|
+| `GET /coop/group-story?player=ACCOUNT` | As `story-save` | `epoch`, `rule`, `may_publish`, `save` (left out while there is none), `older`, `split` when open |
+| `GET /coop/group-story-range?player=ACCOUNT&generation=G&offset=N&size=S` | As above | Bytes of the group's save; another generation is `409` |
+| `POST /coop/group-story` | A signed player the rule `group_story` allows | The same state with `offset` and `verdict` |
+| `POST /coop/owner/group-story` | The owner's key | The same state |
+
+A saved game is described by `generation`, `size`, `sha256`, `title`, `created`, `age`, `by` (account), `name`, `store` (`steam`, `epic` or `xbox`) and `orders`.
+
+- `{"op":"begin","epoch":E,"size":N,"sha256":H,"title":T,"store":S,"orders":[…]}` compares and opens an upload; `offset` says where to go on. Each
+  player has one upload at a time, 4 are open at once on a server, one that stands still for 10 minutes is dropped, and 30 may begin in an hour.
+- `{"op":"chunk","sha256":H,"offset":N,"bytes":HEX}`, up to 256 KiB. With the last one the save is compared again and stored.
+- The `verdict` is `ahead` or `split` at the beginning, then `current` or `split`. Refused with `409`: `same`, `behind`, `moved` (another `epoch`), `split-open`
+  (somebody else's split waits for the owner) and `begin` (start the upload again).
+- The owner's `{"op":"choose","generation":G}` settles a split with the group's or the other save, `{"op":"rollback","generation":G}` goes back to an older one,
+  `{"op":"remove"}` empties the store, also while the rule is off. Each raises the `epoch`, so progress from before cannot put itself back.
+
+A full disk answers `507` and changes nothing. A damaged file answers `503` and is not replaced.
+
 ## Identity keys and request signing
 
 Opt-in directory registration reuses these owner keys and signatures. Its separate API, signed answer endpoint

@@ -647,6 +647,7 @@ int main(int argc,char** argv){
         if(prefix.empty()||publicPrefix==prefix||w.policy().identity!="keys"){std::cerr<<"--public-prefix needs another --prefix and the rule identity=keys\n";return 2;}}
     world::Front front(w,prefix,links);front.publicDoor(publicPrefix);
     try{if(!dataPath.empty())front.storySaves.open(dataPath);}catch(const std::exception&){/* An unavailable checkpoint store does not stop other server features. */}
+    try{if(!dataPath.empty())front.groupStory.open(dataPath);}catch(const std::exception&){/* An unavailable checkpoint store does not stop other server features. */}
     front.dashboardHealth=[] {std::lock_guard<std::mutex> g(dashboardLock);auto h=json::Value::object();
         h.set("connections",connections?int64_t(connections->count()):int64_t(0));h.set("relay",dashboardRelay);return h;};
     front.jobs=[&w](const world::Request& r,const std::string& call,const std::string& q,const std::string& signer,int64_t){

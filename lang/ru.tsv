@@ -4908,6 +4908,16 @@ Story save on the server	Сохранение истории на сервере
 Whether the host's story save is kept on the server, so the group can start from it. Each player's launcher checks the save before using it.	Хранится ли сохранение истории хозяина на сервере, чтобы группа могла начать с него. Лаунчер каждого игрока проверяет сохранение перед использованием.
 no story save is sent or fetched; one already stored is kept	сохранение истории не отправляется и не берётся; уже хранящееся остаётся
 the host sends it, the group can start from it	хозяин отправляет его, группа может начать с него
+Catching up with the group	Догнать группу
+Whose story save is kept after a finished order, so whoever was away can go on from there. The others are asked first; nobody's own save is lost.	Чьё сохранение истории хранится после выполненного заказа, чтобы те, кого не было, могли продолжить с него. Остальных сначала спросят; ничьё собственное сохранение не пропадёт.
+nobody's: whoever was away goes on from their own save	ничьё: кого не было, продолжает со своего сохранения
+only yours	только ваше
+marked members' and yours	отмеченных участников и ваше
+any player's	любого игрока
+Only the host's story save is shared; a player who was away goes on from their own.	Общим является только сохранение истории хозяина; кого не было, продолжает со своего.
+After a finished order the host's story save is kept here, so whoever was away can catch up. The server does not read it.	После выполненного заказа сохранение истории хозяина хранится здесь, чтобы те, кого не было, могли догнать группу. Сервер его не читает.
+After a finished order the story save of any marked member is kept here, so whoever was away can catch up. The server does not read it.	После выполненного заказа сохранение истории любого отмеченного участника хранится здесь, чтобы те, кого не было, могли догнать группу. Сервер его не читает.
+After a finished order any player's story save is kept here, so whoever was away can catch up. The server does not read it.	После выполненного заказа сохранение истории любого игрока хранится здесь, чтобы те, кого не было, могли догнать группу. Сервер его не читает.
 Starting a shared story	Начало общей истории
 Which save a player starts this group's story from.	С какого сохранения игрок начинает историю этой группы.
 each player's own launcher setting	собственная настройка лаунчера каждого игрока

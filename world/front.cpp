@@ -213,6 +213,7 @@ Reply Front::handle(const Request& r,int64_t now){
 #endif
         if(!charge(account))return rateLimited();
         if(call=="story-save"||call=="story-save-range"||call=="owner/story-save")return storySaves.api(world_,r.method,call,query(q,"player"),r.body,signer,now,query(q,"generation"),query(q,"offset"),query(q,"size"));
+        if(call=="group-story"||call=="group-story-range"||call=="owner/group-story")return groupStory.api(world_,r.method,call,query(q,"player"),r.body,signer,now,query(q,"generation"),query(q,"offset"),query(q,"size"));
         if(call=="dashboard-token"&&r.method=="POST")return world_.dashboardToken(signer,now);
         if(call=="dashboard"&&r.method=="GET"){
             auto t=r.headers.find("x-coop-token");

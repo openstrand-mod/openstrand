@@ -4908,6 +4908,16 @@ Story save on the server	서버의 스토리 저장 파일
 Whether the host's story save is kept on the server, so the group can start from it. Each player's launcher checks the save before using it.	그룹이 거기서 시작할 수 있도록 호스트의 스토리 저장 파일을 서버에 보관할지 정해요. 각 플레이어의 런처가 쓰기 전에 저장 파일을 확인해요.
 no story save is sent or fetched; one already stored is kept	스토리 저장 파일을 보내거나 가져오지 않아요. 이미 있는 것은 그대로 둬요
 the host sends it, the group can start from it	호스트가 보내고, 그룹이 거기서 시작할 수 있어요
+Catching up with the group	그룹 따라잡기
+Whose story save is kept after a finished order, so whoever was away can go on from there. The others are asked first; nobody's own save is lost.	의뢰를 마친 뒤 누구의 스토리 저장 파일을 보관할지 정해요. 없었던 사람은 거기서 이어 할 수 있어요. 다른 사람에게는 먼저 물어보고, 자기 저장 파일은 사라지지 않아요.
+nobody's: whoever was away goes on from their own save	아무도 아님: 없었던 사람은 자기 저장 파일에서 이어 해요
+only yours	내 것만
+marked members' and yours	표시된 멤버의 것과 내 것
+any player's	모든 플레이어의 것
+Only the host's story save is shared; a player who was away goes on from their own.	호스트의 스토리 저장 파일만 공유돼요. 없었던 플레이어는 자기 저장 파일에서 이어 해요.
+After a finished order the host's story save is kept here, so whoever was away can catch up. The server does not read it.	의뢰를 마치면 호스트의 스토리 저장 파일을 여기에 보관해서 없었던 사람이 따라잡을 수 있어요. 서버는 이 파일을 읽지 않아요.
+After a finished order the story save of any marked member is kept here, so whoever was away can catch up. The server does not read it.	의뢰를 마치면 표시된 멤버의 스토리 저장 파일을 여기에 보관해서 없었던 사람이 따라잡을 수 있어요. 서버는 이 파일을 읽지 않아요.
+After a finished order any player's story save is kept here, so whoever was away can catch up. The server does not read it.	의뢰를 마치면 플레이어 누구든 그 스토리 저장 파일을 여기에 보관해서 없었던 사람이 따라잡을 수 있어요. 서버는 이 파일을 읽지 않아요.
 Starting a shared story	공유 스토리 시작
 Which save a player starts this group's story from.	플레이어가 이 그룹의 스토리를 어느 저장 파일로 시작할지 정해요.
 each player's own launcher setting	각 플레이어의 런처 설정

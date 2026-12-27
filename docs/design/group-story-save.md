@@ -132,6 +132,9 @@ At each start of a shared story, for joiner and host alike, before the game's co
    Generations of the two stores must not collide in the server's first-hello markers: prefix them.
 5. The first `hello` reconciles story cargo; the ledger wins over what the save brings, as after any reload.
 
+Each player has two switches of their own in the launcher, both on: **Tell me when the group is further on** (off: never asked, their own save
+goes on) and **Offer my story to the group** (off: their saves stay on their PC). The server's rule `group_story` is the owner's switch for everyone.
+
 `story_start=mine` never asks. `host_always` keeps its meaning (the host's save every time) and does not use the group save.
 `players`, `host_first` and `ask` use the question above.
 
@@ -244,4 +247,5 @@ Decided by the owner on 2026-12-27, all as recommended.
 | Ask, or catch up automatically? | Ask |
 | Who settles a split? | The owner, not a vote |
 | Likes and porter grade after catching up | Take the uploader's in version 1, and say so |
+| What if a player does not want it? | Whatever not everyone would want is an option: a rule for the server, a switch for each player |
 | Release before the player's own gear is kept? | No, unless phase 0 shows it cannot be done |

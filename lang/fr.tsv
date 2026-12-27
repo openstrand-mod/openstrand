@@ -4908,6 +4908,16 @@ Story save on the server	Sauvegarde d’histoire sur le serveur
 Whether the host's story save is kept on the server, so the group can start from it. Each player's launcher checks the save before using it.	Si la sauvegarde d’histoire de l’hôte est gardée sur le serveur, pour que le groupe puisse partir de là. Le lanceur de chaque joueur vérifie la sauvegarde avant de l’utiliser.
 no story save is sent or fetched; one already stored is kept	aucune sauvegarde d’histoire n’est envoyée ni récupérée ; celle déjà stockée est conservée
 the host sends it, the group can start from it	l’hôte l’envoie, le groupe peut partir de là
+Catching up with the group	Rattraper le groupe
+Whose story save is kept after a finished order, so whoever was away can go on from there. The others are asked first; nobody's own save is lost.	De qui la sauvegarde d’histoire est gardée après une commande terminée, pour que les absents puissent continuer à partir de là. On demande d’abord aux autres ; personne ne perd sa propre sauvegarde.
+nobody's: whoever was away goes on from their own save	de personne : les absents continuent à partir de leur propre sauvegarde
+only yours	seulement la vôtre
+marked members' and yours	celles des membres marqués et la vôtre
+any player's	celle de n’importe quel joueur
+Only the host's story save is shared; a player who was away goes on from their own.	Seule la sauvegarde d’histoire de l’hôte est partagée ; les absents continuent à partir de la leur.
+After a finished order the host's story save is kept here, so whoever was away can catch up. The server does not read it.	Après une commande terminée, la sauvegarde d’histoire de l’hôte est gardée ici pour que les absents puissent rattraper le groupe. Le serveur ne la lit pas.
+After a finished order the story save of any marked member is kept here, so whoever was away can catch up. The server does not read it.	Après une commande terminée, la sauvegarde d’histoire d’un membre marqué est gardée ici pour que les absents puissent rattraper le groupe. Le serveur ne la lit pas.
+After a finished order any player's story save is kept here, so whoever was away can catch up. The server does not read it.	Après une commande terminée, la sauvegarde d’histoire de n’importe quel joueur est gardée ici pour que les absents puissent rattraper le groupe. Le serveur ne la lit pas.
 Starting a shared story	Démarrer une histoire partagée
 Which save a player starts this group's story from.	De quelle sauvegarde un joueur démarre l’histoire de ce groupe.
 each player's own launcher setting	le paramètre du lanceur de chaque joueur

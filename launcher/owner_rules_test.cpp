@@ -105,6 +105,7 @@ int main(int argc,char** argv) {
     CHECK(valueWords("cutscene_skip","majority").find("more than half")!=std::string::npos&&valueWords("cutscene_skip","all").find("every player")!=std::string::npos);
     CHECK(valueWords("story_cases","on").find("without a local")!=std::string::npos);
     CHECK(find("story_save")&&find("story_save")->group==Group::Story&&valueWords("story_save","off").find("kept")!=std::string::npos);
+    CHECK(find("group_story")&&find("group_story")->group==Group::Story&&valueWords("group_story","everyone").find("any player")!=std::string::npos&&valueWords("group_story","off").find("own save")!=std::string::npos);
     CHECK(find("story_start")&&find("story_start")->group==Group::Story&&valueWords("story_start","players").find("own")!=std::string::npos);
     CHECK(valueWords("story_cases","off").find("nobody")!=std::string::npos);
     for(auto g:groups())CHECK(std::string(groupName(g)).size()>3);

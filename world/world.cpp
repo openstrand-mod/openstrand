@@ -1763,7 +1763,7 @@ Policy presetPolicy(const std::string& name){
     p.cutsceneWatch="off";
 #endif
     if(name=="friends")return p;
-    p.storySave="off";
+    p.storySave="off";p.groupStory="off";
     if(name=="solo"){p.stats="own";p.players=1;p.board="off";p.chat="off";p.map="off";p.cargo="off";p.enemies="off";p.footpaths="nobody";p.lockers="off";p.together="off";return p;}
     // Everyone on a public server sees the same world: the server's. Friends and a solo server keep what each save holds.
     if(name=="public"){p.stats="own";p.chat="quick";p.map="off";p.world="server";p.join="open";p.build="members";p.acceptOffers="review";p.limit=200;p.withdrawal="stay";p.order="liked";p.perBuilder=3;p.identity="keys";p.nearCap=16;p.challenges="members";p.jobs="members";p.jobActions="enemies";p.importWho="members";
@@ -1854,6 +1854,7 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="lockers")pick(p.lockers,{"on","off"});
     else if(key=="story_cases")pick(p.storyCases,{"players","off","on"});
     else if(key=="story_save")pick(p.storySave,{"off","on"});
+    else if(key=="group_story")pick(p.groupStory,{"off","owner","members","everyone"});
     else if(key=="story_start")pick(p.storyStart,{"players","host_first","host_always","mine","ask"});
     else if(key=="joiner_cargo")pick(p.joinerCargo,{"ask","host","order","merge"});
     else if(key=="joiner_cargo_fallback")pick(p.joinerCargoFallback,{"host","order"});
@@ -1908,7 +1909,7 @@ std::vector<std::pair<std::string,std::string>> policyItems(const Policy& p){
             {"footpaths",p.footpaths},{"footpath_days",std::to_string(p.footpathDays)},{"stats",p.stats},{"dashboard",p.dashboard},{"voice",p.voice},{"travel",p.travel},{"travel_cases",std::to_string(p.travelCases)},{"travel_cooldown",std::to_string(p.travelCooldown)},{"board",p.board},{"contracts",p.contracts},{"rankings",p.rankings},
              {"jobs",p.jobs},{"job_actions",p.jobActions},{"job_saves",p.jobSaves},{"job_fallback",p.jobFallback},{"job_board",p.jobBoard},{"hostile",p.hostile},{"friendly_fire",p.friendlyFire},{"hostile_damage",p.hostileDamage},{"hostile_hit_cap",std::to_string(p.hostileHitCap)},{"hostile_budget",std::to_string(p.hostileBudget)},{"hostile_round_blood",std::to_string(p.hostileRoundBlood)},
              {"player_rate",std::to_string(p.playerRate)},{"player_burst",std::to_string(p.playerBurst)},{"new_accounts",std::to_string(p.newAccounts)},{"account_window",std::to_string(p.accountWindow)},
-             {"story_save",p.storySave},{"story_start",p.storyStart},{"world_cargo",p.worldCargo},{"story_cases",p.storyCases},{"story_finish",p.storyFinish},{"cutscene_skip",p.cutsceneSkip},{"story_early_finish",p.storyEarlyFinish},{"play_style",p.playStyle},{"case_absent_seconds",std::to_string(p.caseAbsentSeconds)},{"mule_restock_minutes",std::to_string(p.muleRestockMinutes)},{"cutscene_watch",p.cutsceneWatch},{"story_lead",p.storyLead},{"joiner_cargo",p.joinerCargo},{"joiner_cargo_fallback",p.joinerCargoFallback},{"joiner_cargo_gear",p.joinerCargoGear},{"joiner_cargo_timeout_seconds",std::to_string(p.joinerCargoTimeout)},{"open_play",p.openPlay},{"job_events",std::to_string(p.jobEvents)},{"homes",std::to_string(p.homes)},{"passers",std::to_string(p.passers)},{"ready_world",p.readyWorld},{"powers",p.powers},{"characters",p.characters}};
+             {"story_save",p.storySave},{"group_story",p.groupStory},{"story_start",p.storyStart},{"world_cargo",p.worldCargo},{"story_cases",p.storyCases},{"story_finish",p.storyFinish},{"cutscene_skip",p.cutsceneSkip},{"story_early_finish",p.storyEarlyFinish},{"play_style",p.playStyle},{"case_absent_seconds",std::to_string(p.caseAbsentSeconds)},{"mule_restock_minutes",std::to_string(p.muleRestockMinutes)},{"cutscene_watch",p.cutsceneWatch},{"story_lead",p.storyLead},{"joiner_cargo",p.joinerCargo},{"joiner_cargo_fallback",p.joinerCargoFallback},{"joiner_cargo_gear",p.joinerCargoGear},{"joiner_cargo_timeout_seconds",std::to_string(p.joinerCargoTimeout)},{"open_play",p.openPlay},{"job_events",std::to_string(p.jobEvents)},{"homes",std::to_string(p.homes)},{"passers",std::to_string(p.passers)},{"ready_world",p.readyWorld},{"powers",p.powers},{"characters",p.characters}};
 }
 void World::setPolicy(const Policy& p){std::lock_guard<std::mutex> g(lock_);policy_=p;dirty_=true;++changes_;}
 bool World::handsBack(const Object& o,const std::string& player) const {

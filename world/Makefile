@@ -71,6 +71,15 @@ storysave-mutants:
 	python3 -B test_mutants.py storysave_test.cpp
 .PHONY: storysave-test storysave-mutants
 test: storysave-test
+GROUPSTORY_SRC = groupstory_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp ../common/characters.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
+build/groupstory-test: $(GROUPSTORY_SRC) groupstory.h groupstory_format.h storysave.h storysave_format.h front.h world.h | build
+	$(CXX) $(FLAGS) $(GROUPSTORY_SRC) -o $@
+groupstory-test: build/groupstory-test
+	./build/groupstory-test
+groupstory-mutants:
+	python3 -B test_mutants.py groupstory_test.cpp
+.PHONY: groupstory-test groupstory-mutants
+test: groupstory-test
 STORYCASES_SRC = storycases_test.cpp ../mod/storycases.cpp ../mod/earlyfinish.cpp ../mod/storydialog.cpp ../mod/dialog.cpp ../mod/discovery.cpp ../mod/handin_gate.cpp ../mod/groupevents.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp ../common/characters.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO)
 build/storycases-test: $(STORYCASES_SRC) storycases.h world.h ../mod/storycases.h ../mod/earlyfinish.h ../mod/storydialog.h ../mod/dialog.h ../mod/handin_gate.h ../mod/groupevents.h | build
 	$(CXX) $(FLAGS) $(STORYCASES_SRC) -o $@
@@ -215,7 +224,7 @@ JOB_SOURCES := jobs.cpp crews.cpp job_document.cpp ../mod/jobs.cpp ../mod/raid.c
 JOBS := jobs.cpp jobs.h crews.cpp crews.h job_document.cpp ../mod/jobs.cpp ../mod/raid.cpp ../mod/picks.cpp ../mod/jobs.h ../mod/spawnkinds.h ../mod/trapopts.h ../mod/assets.h ../mod/storyjobs.inc ../mod/route.cpp ../mod/route.h
 DIRECTORY := ../directory/protocol.cpp ../directory/protocol.h ../directory/http.cpp ../directory/http.h
 SERVER := $(DIRECTORY) voice.cpp voice.h ../launcher/voice_wire.h ../common/diag_log.h ../common/crash_handler.h ../common/crash_rules.h main.cpp front.cpp front.h limits.h $(API) $(LINK) world.cpp ../common/characters.cpp stats.cpp stats.h world.h ../common/json.h collections.cpp collection.cpp collection.h $(RELAY) $(CHALLENGES) $(JOBS) passers.cpp passers.h ../mod/passers.cpp ../mod/passers.h places.cpp places.h ../mod/places.cpp ../mod/places.h
-SERVER += storysave.h storysave_format.h persist.cpp persist.h dirty.h
+SERVER += groupstory.h groupstory_format.h storysave.h storysave_format.h persist.cpp persist.h dirty.h
 SERVER_SOURCES := ../directory/protocol.cpp ../directory/http.cpp main.cpp persist.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp ../common/characters.cpp stats.cpp collections.cpp collection.cpp relay.cpp voice.cpp identity.cpp signatures.cpp challenges.cpp jobs.cpp crews.cpp job_document.cpp passers.cpp ../mod/passers.cpp places.cpp ../mod/places.cpp ../mod/jobs.cpp ../mod/raid.cpp ../mod/picks.cpp ../mod/route.cpp $(MONO)
 ZIPLINES := ../mod/zipline_levels.cpp ../mod/ziplines.cpp ../mod/groupevents.cpp ../mod/own_strand.cpp ../mod/structures.cpp ../mod/discovery.cpp
 build/ziplines-test: ziplines_test.cpp $(ZIPLINES) ../mod/zipline_levels.h ../mod/ziplines.h ../mod/ziplines_fixture.h ../mod/groupevents.h ../mod/own_strand.h ../mod/structures.h ../mod/discovery.h front.cpp front.h $(API) $(LINK) world.cpp ../common/characters.cpp stats.cpp stats.h world.h ../common/json.h collections.cpp collection.cpp collection.h | build

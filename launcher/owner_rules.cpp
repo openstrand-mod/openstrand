@@ -65,6 +65,8 @@ std::vector<Rule> build() {
     // ---- Story, orders and jobs
     r.push_back(choice("story_save","Story save on the server",G::Story,"Whether the host's story save is kept on the server, so the group can start from it. Each player's launcher checks the save before using it.",
         {{"off","no story save is sent or fetched; one already stored is kept"},{"on","the host sends it, the group can start from it"}}));
+    r.push_back(choice("group_story","Catching up with the group",G::Story,"Whose story save is kept after a finished order, so whoever was away can go on from there. The others are asked first; nobody's own save is lost.",
+        {{"off","nobody's: whoever was away goes on from their own save"},{"owner","only yours"},{"members","marked members' and yours"},{"everyone","any player's"}}));
     r.push_back(choice("story_start","Starting a shared story",G::Story,"Which save a player starts this group's story from.",
         {{"players","each player's own launcher setting"},{"host_first","the host's save the first time, then their own"},{"host_always","the host's newest save at each start"},{"mine","the player's own save"},{"ask","ask the player each time"}}));
     r.push_back(choice("story_cases","Shared story cases",G::Story,"Story cargo: whether players with group orders enabled share cases of story orders already under way.",
