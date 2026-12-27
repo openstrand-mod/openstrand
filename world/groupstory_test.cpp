@@ -46,6 +46,13 @@ static void rules(){
     Server s;const auto ann=[&](const id::Keys* k){return s.begin(k,{1},"x").status;};
     CHECK(ann(nullptr)==401&&ann(&s.anna)==200);
     {auto p=s.w.policy();p.identity="none";s.w.setPolicy(p);CHECK(ann(nullptr)==401);p.identity="keys";s.w.setPolicy(p);}   // signed on every server
+    {   // Without keys the account the game signs in with says who that is; the key is only the launcher's. Nobody is named by somebody else's key.
+        auto p=s.w.policy();p.identity="none";s.w.setPolicy(p);s.w.apiChoices("p503453535066748","yes","no");s.w.apiNoticeToken("p503453535066748",s.now,"",1,{},"Ben P");
+        const auto as=[&](const std::string& who){return s.call(&s.ben,"GET","group-story?player="+who);};
+        CHECK(body(as("p503453535066748")).get("may_publish").boolean()&&as(id::account(s.anna.pub)).status==403&&as("").status!=200);
+        s.policy("group_story=members");CHECK(!body(as("p503453535066748")).get("may_publish").boolean());s.w.setPlayer(playerId("p503453535066748"),"member=yes");CHECK(body(as("p503453535066748")).get("may_publish").boolean());
+        s.w.ban(playerId("p503453535066748"),true);CHECK(as("p503453535066748").status==403);
+        s.policy("group_story=everyone");p=s.w.policy();p.identity="keys";s.w.setPolicy(p);CHECK(as("p503453535066748").status==403);}
     s.policy("group_story=members");CHECK(ann(&s.ben)==403);s.w.setPlayer(playerId(id::account(s.ben.pub)),"member=yes");CHECK(ann(&s.ben)==200&&ann(&s.owner)==200);
     s.policy("group_story=owner");CHECK(ann(&s.ben)==403&&ann(&s.owner)==200&&!body(s.get(s.ben)).get("may_publish").boolean()&&body(s.get(s.owner)).get("may_publish").boolean());
     s.policy("group_story=off");CHECK(ann(&s.owner)==403&&s.get(s.anna).status==403);

@@ -21,13 +21,15 @@ class Store {
     struct State { std::vector<Save> kept;std::optional<Save> split;int64_t epoch=1,high=0; };   // kept: newest first
     std::mutex lock_;std::filesystem::path path_;State s_;std::map<std::string,Staged> staged_;std::map<std::string,std::vector<int64_t>> uploads_;bool available_=true;
     static Reply reply(int status,const std::string& message,const char* verdict=nullptr){auto v=json::Value::object();v.set("message",message);if(verdict)v.set("verdict",verdict);return {status,v.dump()};}
-    static bool may(World& w,const std::string& who){const auto rule=w.policy().groupStory;
+    static bool may(World& w,const std::string& who,const std::string& person){const auto rule=w.policy().groupStory;
 #ifdef MUTANT_GROUPSTORY_WHO
         return rule!="off";
 #endif
-        return who==w.owner()?rule!="off":rule=="everyone"||(rule=="members"&&w.apiMe(who).get("member").boolean());}
-    Reply state(World& w,const std::string& who,int64_t now,const char* verdict=nullptr,int64_t offset=0) const {
-        auto v=json::Value::object();v.set("epoch",s_.epoch);v.set("rule",w.policy().groupStory);v.set("may_publish",!who.empty()&&may(w,who));
+        return who==w.owner()?rule!="off":rule=="everyone"||(rule=="members"&&w.apiMe(person).get("member").boolean());}
+    // who: the key that signed. person: the player that key says it is: the same where players are known by their keys, the account their game
+    // signs in with on a server without keys.
+    Reply state(World& w,const std::string& who,const std::string& person,int64_t now,const char* verdict=nullptr,int64_t offset=0) const {
+        auto v=json::Value::object();v.set("epoch",s_.epoch);v.set("rule",w.policy().groupStory);v.set("may_publish",!who.empty()&&may(w,who,person));
         if(!s_.kept.empty())v.set("save",document(s_.kept.front().meta,now));
         v.set("from_owner",!s_.kept.empty()&&!w.owner().empty()&&s_.kept.front().meta.by==w.owner());
         auto older=json::Value::array();for(size_t i=1;i<s_.kept.size();++i)older.push(document(s_.kept[i].meta,now));
@@ -71,17 +73,17 @@ class Store {
         return std::nullopt;}
     Relation stands(const Orders& mine) const {return s_.kept.empty()?Relation::Ahead:relation(s_.kept.front().meta.done,mine);}
     void forget(int64_t now){for(auto it=staged_.begin();it!=staged_.end();)it=now-it->second.touched>StageIdle?staged_.erase(it):std::next(it);}
-    Reply begin(World& w,const json::Value& in,const std::string& who,int64_t now){
+    Reply begin(World& w,const json::Value& in,const std::string& who,const std::string& person,int64_t now){
         Staged up;auto& m=up.save.meta;m.size=in.get("size").integer();m.hash=in.get("sha256").string();m.title=storysave::title(in.get("title").string());m.store=in.get("store").string();m.by=who;m.created=now;
         if(!in.get("size").isInt()||m.size<=0||!storysave::hashText(m.hash)||!in.get("title").isString()||m.store.size()>StoreBytes||m.store!=storysave::title(m.store)||!in.get("epoch").isInt())return reply(400,"size, checksum, title and epoch required");
 #ifndef MUTANT_GROUPSTORY_SIZE
         if(m.size>int64_t(storysave::MaxBytes))return reply(413,"story save exceeds 16 MiB");
 #endif
-        m.done=orders(in.get("orders"));m.name=cut(w.apiMe(who).get("name").string(),NameBytes);up.epoch=in.get("epoch").integer();up.touched=now;
+        m.done=orders(in.get("orders"));m.name=cut(w.apiMe(person).get("name").string(),NameBytes);up.epoch=in.get("epoch").integer();up.touched=now;
         const auto r=stands(m.done);if(auto no=refusedAs(who,up.epoch,r))return *no;
         forget(now);
         if(auto had=staged_.find(who);had!=staged_.end()&&had->second.save.meta.hash==m.hash&&had->second.save.meta.size==m.size&&had->second.save.meta.done==m.done&&had->second.epoch==up.epoch){
-            had->second.touched=now;return state(w,who,now,word(r),int64_t(had->second.save.bytes.size()));}   // the same one goes on where it stopped
+            had->second.touched=now;return state(w,who,person,now,word(r),int64_t(had->second.save.bytes.size()));}   // the same one goes on where it stopped
 #ifndef MUTANT_GROUPSTORY_STAGE_CAP
         if(!staged_.count(who)&&staged_.size()>=MostStaged)return reply(429,"Too many saves are on their way to this server. Try again in a minute.");
 #endif
@@ -89,8 +91,8 @@ class Store {
 #ifndef MUTANT_GROUPSTORY_RATE
         if(int64_t(times.size())>=UploadsAnHour)return reply(429,"Too many story saves from you in an hour.");
 #endif
-        times.push_back(now);staged_[who]=std::move(up);return state(w,who,now,word(r));}
-    Reply chunk(World& w,const json::Value& in,const std::string& who,int64_t now){
+        times.push_back(now);staged_[who]=std::move(up);return state(w,who,person,now,word(r));}
+    Reply chunk(World& w,const json::Value& in,const std::string& who,const std::string& person,int64_t now){
         forget(now);auto it=staged_.find(who);
         if(it==staged_.end()||in.get("sha256").string()!=it->second.save.meta.hash)return reply(409,"begin the upload again","begin");
         auto& up=it->second;auto& have=up.save.bytes;std::string bytes;const auto at=in.get("offset").integer();
@@ -98,7 +100,7 @@ class Store {
         if(at<int64_t(have.size())){if(at+int64_t(bytes.size())>int64_t(have.size())||have.compare(size_t(at),bytes.size(),bytes)!=0)return reply(409,"story save chunk differs","begin");}
         else {if(at!=int64_t(have.size())||int64_t(bytes.size())>up.save.meta.size-at)return reply(409,"story save chunk offset differs","begin");have+=bytes;}
         up.touched=now;
-        if(int64_t(have.size())!=up.save.meta.size)return state(w,who,now,nullptr,int64_t(have.size()));
+        if(int64_t(have.size())!=up.save.meta.size)return state(w,who,person,now,nullptr,int64_t(have.size()));
 #ifndef MUTANT_GROUPSTORY_HASH
         if(storysave::hash(have)!=up.save.meta.hash){staged_.erase(it);return reply(400,"story save checksum differs","begin");}
 #endif
@@ -110,7 +112,7 @@ class Store {
         auto next=s_;auto save=up.save;save.meta.generation=++next.high;save.meta.created=now;
         if(r==Relation::Split)next.split=std::move(save);else next.kept.insert(next.kept.begin(),std::move(save));
         if(!become(std::move(next))){have.resize(have.size()-bytes.size());return reply(507,"story save storage unavailable");}   // the last piece may be sent again
-        staged_.erase(who);return state(w,who,now,r==Relation::Split?"split":"current");}
+        staged_.erase(who);return state(w,who,person,now,r==Relation::Split?"split":"current");}
     Reply decide(World& w,const json::Value& in,const std::string& who,int64_t now){
         const auto op=in.get("op").string();const auto gen=in.get("generation").integer(-1);auto next=s_;
         if(op=="remove"){next.kept.clear();next.split.reset();}
@@ -129,7 +131,7 @@ class Store {
         ++next.epoch;
 #endif
         if(!become(std::move(next)))return reply(507,"story save storage unavailable");
-        staged_.clear();return state(w,who,now);}
+        staged_.clear();return state(w,who,who,now);}
 public:
     // An empty path is the in-memory test store. A damaged file fails closed and is never replaced silently.
     void open(const std::filesystem::path& worldPath){
@@ -152,7 +154,13 @@ public:
               const std::string& generation={},const std::string& offset={},const std::string& count={}){
         const bool owner=call=="owner/group-story",post=method=="POST";
         if((owner&&!post)||(call=="group-story-range"&&post)||(!post&&method!="GET"))return reply(404,"not found");
-        if(!post){if(auto no=storysave::readRefused(w,player,signer))return *no;}
+        // Without keys a player's game signs in with an account, and the launcher's key is nobody the server knows: `player` names who that is, as
+        // everywhere on such a server. The key still tells the uploads apart, and from the owner's.
+        bool named=w.policy().identity!="keys"&&!signer.empty()&&signer!=player&&accountKeyText(player)&&!identity::accountIsKey(player);
+#ifdef MUTANT_GROUPSTORY_NAMED
+        named=false;
+#endif
+        if(!post){if(auto no=storysave::readRefused(w,player,named?std::string():signer))return *no;}
         else {
 #ifndef MUTANT_GROUPSTORY_SIGNED
             if(signer.empty())return reply(401,"a story save is signed by the player it comes from");
@@ -162,8 +170,9 @@ public:
 #endif
             }
         const auto who=signer.empty()?player:signer;
+        const auto person=named?player:who;
 #ifndef MUTANT_GROUPSTORY_BANNED
-        if(w.banned(who))return reply(403,"this player is banned");
+        if(w.banned(who)||w.banned(person))return reply(403,"this player is banned");
 #endif
         std::lock_guard<std::mutex> g(lock_);
         if(!available_)return reply(503,"group story storage unavailable");
@@ -176,9 +185,9 @@ public:
 #endif
             if(owner)return decide(w,in,who,now);
             if(post){
-                if(!may(w,who))return reply(403,p.groupStory=="owner"?"only the server's owner shares story saves here":"story saves come from members here");
-                const auto op=in.get("op").string();return op=="begin"?begin(w,in,who,now):op=="chunk"?chunk(w,in,who,now):reply(400,"unknown group story operation");}
-            if(call=="group-story")return state(w,signer,now);
+                if(!may(w,who,person))return reply(403,p.groupStory=="owner"?"only the server's owner shares story saves here":"story saves come from members here");
+                const auto op=in.get("op").string();return op=="begin"?begin(w,in,who,person,now):op=="chunk"?chunk(w,in,who,person,now):reply(400,"unknown group story operation");}
+            if(call=="group-story")return state(w,signer,person,now);
             const auto number=[](const std::string& s)->int64_t{if(s.empty()||s.size()>18||s.find_first_not_of("0123456789")!=std::string::npos)throw std::runtime_error("number");return std::stoll(s);};
             const auto gen=number(generation),at=number(offset),n=number(count);
             // Only what the group goes on from. A split's other save is its owner's until it is chosen.

@@ -30,6 +30,13 @@ Sent refusal(const strand::Http& h){const auto v=verdictOf(h);
     return h.status>=400&&h.status<500&&h.status!=409&&h.status!=429?Sent::Refused:Sent::Failed;}   // 429 and 5xx pass: tried again
 Orders without(const Orders& a,const Orders& b){Orders out;std::set_difference(a.begin(),a.end(),b.begin(),b.end(),std::back_inserter(out));return out;}
 }
+bool introduce(strand::Target& t,const strand::Policy& rules,int64_t localNow,std::string& why){
+    if(rules.keys())return strand::identify(t,rules,localNow,why);
+    if(!t.keys)return true;                              // read only: a save is signed by the player it comes from
+#ifndef MUTANT_GROUPFLOW_UNSIGNED
+    t.server=rules.server;t.clockOffset=rules.time?rules.time-localNow:0;t.sign=true;
+#endif
+    return true;}
 Look describe(const strand::Target& t,const Fetch& fetch,State& out,std::string& why){
     strand::Http h;
     if(!storysave::exchange(t,fetch,"GET",call(api::GroupStory)+"?player="+t.account,"",h,why))return h.status==404||h.status==403?Look::None:Look::Failed;
@@ -42,7 +49,7 @@ Sent put(const strand::Target& t,const Fetch& fetch,const std::string& bytes,con
     const auto hash=world::storysave::hash(bytes);Value begin=Value::object();begin.set("op","begin");begin.set("epoch",epoch);begin.set("size",int64_t(bytes.size()));begin.set("sha256",hash);
     begin.set("title",world::storysave::title(title));begin.set("store",store==saves::Store::Epic?"epic":store==saves::Store::Xbox?"xbox":"steam");begin.set("orders",gs::document(done));
     for(int whole=0;whole<2;++whole){   // the server may have dropped the upload meanwhile (a restart): once from the beginning
-        strand::Http h;if(!storysave::exchange(t,fetch,"POST",call(api::GroupStory),begin.dump(),h,why))return refusal(h);
+        strand::Http h;if(!storysave::exchange(t,fetch,"POST",call(api::GroupStory)+"?player="+t.account,begin.dump(),h,why))return refusal(h);
         bool again=false;int64_t last=-1;
         while(!again){
             std::string verdict;int64_t at=-1;
@@ -50,7 +57,7 @@ Sent put(const strand::Target& t,const Fetch& fetch,const std::string& bytes,con
             if(verdict=="current"||(last>=0&&verdict=="split"))return verdict=="current"?Sent::Current:Sent::Split;
             if(at<=last||at>=int64_t(bytes.size())){why="The story upload made no progress.";return Sent::Failed;}
             last=at;Value chunk=Value::object();chunk.set("op","chunk");chunk.set("sha256",hash);chunk.set("offset",at);chunk.set("bytes",world::storysave::hex(bytes.substr(size_t(at),world::storysave::ChunkBytes)));
-            if(!storysave::exchange(t,fetch,"POST",call(api::GroupStory),chunk.dump(),h,why)){
+            if(!storysave::exchange(t,fetch,"POST",call(api::GroupStory)+"?player="+t.account,chunk.dump(),h,why)){
                 const auto v=verdictOf(h);
 #ifdef MUTANT_GROUPFLOW_RESTART
                 return Sent::Failed;
@@ -156,7 +163,7 @@ json::Value sessionDocument(bool offer){auto v=Value::object();v.set("format",1)
 Round round(const strand::Target& t,const Fetch& fetch,const Session& c,const fs::path& mod,const fs::path& account,std::string& refused){
     Round r;r.look=describe(t,fetch,r.state,r.message);
     if(r.look!=Look::Ok)return r;
-    const auto m=mine(account,readBook(mod));r.decision=decide(r.state,m,c.epoch,c.declined,t.account);r.adopt=r.decision.adopt;
+    const auto m=mine(account,readBook(mod));r.decision=decide(r.state,m,c.epoch,c.declined,t.sign&&t.keys?world::identity::account(t.keys->pub):t.account);r.adopt=r.decision.adopt;
     if(r.decision.next!=Next::Publish)return r;
     r.adopt=false;                                       // only once the save is there
     bool offer=c.offer&&r.state.mayPublish;

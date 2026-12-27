@@ -95,6 +95,16 @@ int main(){
         // The server restarted in the middle of an upload.
         anna.play(9,{10,20,30,50,60,70});s.beforeLast=[&]{s.f.groupStory.open(dir/"world.json");};r=anna.go();CHECK(r.sent==Sent::Current&&r.state.save->hash==hashOf(9));
     }
+    {   // A server without keys (a group of friends as it comes): the game signs in with an account, and the launcher signs the save all the same.
+        Server s;{auto p=s.w.policy();p.identity="none";s.w.setPolicy(p);}
+        const auto plain=[&](Player& p,const std::string& account,const std::string& name){p.t.sign=false;p.t.server.clear();p.t.account=account;s.w.apiChoices(account,"yes","no");s.w.apiNoticeToken(account,std::time(nullptr),"",1,{},name);
+            strand::Policy rules;std::string why;CHECK(strand::fetchPolicy(p.t,s.fetch(),rules)==strand::Fetch::Ok&&!rules.keys()&&introduce(p.t,rules,std::time(nullptr),why)&&p.t.account==account);};
+        Player host(s,dir,"h9",&s.owner),anna(s,dir,"a9"),ben(s,dir,"b9");plain(host,"76561190000000001","Hanna");plain(anna,"p548335755390761","Anna P");plain(ben,"p503453535066748","Ben P");
+        host.play(1,{10});auto r=host.go();CHECK(r.sent==Sent::Current&&r.state.fromOwner&&r.state.save->name=="Hanna");
+        anna.play(2,{10,142});r=anna.go();CHECK(r.sent==Sent::Current&&!r.state.fromOwner&&r.state.save->name=="Anna P"&&r.state.save->by==id::account(anna.keys.pub));
+        r=host.go();CHECK(r.decision.next==Next::CatchUp&&r.decision.name=="Anna P");auto got=download(host.t,s.fetch(),*r.state.save,dir/"take9.part");CHECK(got.ok&&got.bytes==save(2));
+        ben.play(3,{10,144});CHECK(ben.go().sent==Sent::Split);ben.play(4,{10,144,150});CHECK(ben.go().sent==Sent::Split&&anna.go().decision.next==Next::Nothing);
+        s.policy("group_story=members");CHECK(!ben.go().state.mayPublish);}
     {   // Not offered by a player who keeps their story to themselves, nor where the server's rule says no; still told that the group is further on.
         Server s;Player host(s,dir,"h2",&s.owner),anna(s,dir,"a2");host.play(1,{10});CHECK(host.go().sent==Sent::Current);
         anna.play(2,{10,20});anna.c.offer=false;auto r=anna.go();CHECK(!r.sent&&r.decision.next==Next::Publish&&anna.c.epoch==0);

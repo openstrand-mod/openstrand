@@ -1131,7 +1131,7 @@ in `<world-file>.group-story`, apart from the host's story save. Each is describ
 |---|---|---|
 | `GET /coop/group-story?player=ACCOUNT` | As `story-save` | `epoch`, `rule`, `may_publish`, `save` (left out while there is none), `from_owner` (the server's owner brought it), `older`, `split` when open |
 | `GET /coop/group-story-range?player=ACCOUNT&generation=G&offset=N&size=S` | As above | Bytes of the group's save; another generation is `409` |
-| `POST /coop/group-story` | A signed player the rule `group_story` allows | The same state with `offset` and `verdict` |
+| `POST /coop/group-story?player=ACCOUNT` | A signed player the rule `group_story` allows | The same state with `offset` and `verdict` |
 | `POST /coop/owner/group-story` | The owner's key | The same state |
 
 A saved game is described by `generation`, `size`, `sha256`, `title`, `created`, `age`, `by` (account), `name`, `store` (`steam`, `epic` or `xbox`) and `orders`.
@@ -1139,6 +1139,8 @@ A saved game is described by `generation`, `size`, `sha256`, `title`, `created`,
 - `{"op":"begin","epoch":E,"size":N,"sha256":H,"title":T,"store":S,"orders":[…]}` compares and opens an upload; `offset` says where to go on. Each
   player has one upload at a time, 4 are open at once on a server, one that stands still for 10 minutes is dropped, and 30 may begin in an hour.
 - `{"op":"chunk","sha256":H,"offset":N,"bytes":HEX}`, up to 256 KiB. With the last one the save is compared again and stored.
+- On a server without keys the call is signed too: the key is the launcher's own and tells the uploads apart, `player` names the account the game signs in with,
+  and that account's name, membership and ban count.
 - The `verdict` is `ahead` or `split` at the beginning, then `current` or `split`. Refused with `409`: `same`, `behind`, `moved` (another `epoch`), `split-open`
   (somebody else's split waits for the owner) and `begin` (start the upload again).
 - The owner's `{"op":"choose","generation":G}` settles a split with the group's or the other save, `{"op":"rollback","generation":G}` goes back to an older one,

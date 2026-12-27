@@ -16,6 +16,8 @@ inline constexpr const char* DeclinedField="group_declined";  // on the playthro
 struct State { int64_t epoch=0;std::string rule;bool mayPublish=false,fromOwner=false;std::optional<Meta> save,split;std::vector<Meta> older; };   // fromOwner: the server's owner brought `save`
 // None: this server knows no group save (an older one), or it is switched off there: everything is as it was before there was one.
 enum class Look {Ok,None,Failed};
+// Signs this target's calls, also on a server without keys: there the account still says who plays, and the key whose save it is.
+bool introduce(strand::Target&,const strand::Policy&,int64_t localNow,std::string& why);
 Look describe(const strand::Target&,const Fetch&,State&,std::string& why);
 storysave::Download download(const strand::Target&,const Fetch&,const Meta&,const std::filesystem::path& temp,const std::function<bool(int64_t,int64_t)>& progress={});
 // Current: the group goes on from this save. Split: kept beside the group's until the owner chooses. Behind, Same, Moved, SplitOpen: refused, nothing

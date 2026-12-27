@@ -1308,9 +1308,10 @@ bool askGroup(const gf::Question& q){
 // At a start, before the game: whether the group is further on than the playthrough `id` and the player wants to go on from there. A story that
 // is further on than the group's goes up here too, for a launcher that was closed while the game ran. It never stands in the way of the start.
 struct GroupPick {bool take=false;gf::State state;};
-GroupPick groupAtStart(const strand::Target& t,const strand::Policy& rules,const std::string& id){
+GroupPick groupAtStart(strand::Target t,const strand::Policy& rules,const std::string& id){
     GroupPick out;if(!keepsGroupStory(rules)||!gameAccount().known())return out;
     try{
+        std::string why;if(!gf::introduce(t,rules,int64_t(std::time(nullptr)),why)){diagnostic.Line("group story at the start: "+why);return out;}
         auto c=groupSession(id);std::string refused;auto r=gf::round(t,strand::transport(t),c,finishMod(),store->setFolder(id)/gameAccount().folder(),refused);
         diagnostic.Line("group story at the start: "+gf::line(r));
         if(r.look!=gf::Look::Ok)return out;
@@ -1466,7 +1467,7 @@ void groupTick(){
     auto session=strandSession;auto c=groupStory.session;groupGotRefused=groupStory.refused;fs::path account;try{account=coopAccount();}catch(const std::exception&){return;}
     groupJob.start([session,c,account]{
         gf::Round r;try{auto t=targetOf(session);auto fetch=strand::transport(t);strand::Policy rules;std::string why;
-            if(strand::fetchPolicy(t,fetch,rules)==strand::Fetch::Ok&&strand::identify(t,rules,int64_t(std::time(nullptr)),why))r=gf::round(t,fetch,c,finishMod(),account,groupGotRefused);
+            if(strand::fetchPolicy(t,fetch,rules)==strand::Fetch::Ok&&gf::introduce(t,rules,int64_t(std::time(nullptr)),why))r=gf::round(t,fetch,c,finishMod(),account,groupGotRefused);
         }catch(const std::exception& e){launcher::logSwallow("group story: a round",e);}
         groupGot=std::move(r);});
 }
