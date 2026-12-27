@@ -3,7 +3,9 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
-## Unreleased (after v0.11.0, alpha)
+## v0.11.1 (2026-12-27, alpha)
+
+Plays together with v0.11.0.
 
 - **Jobs have their ground to themselves again.** The meeting place of the main server stands where many of the ready jobs are played, and its containers, lamps and people stood in the middle of them. A home or a hub on the ground of your job is gone for you while you have the job, and back afterwards.
 - **You look at the place you came to.** Going to a home, the hub or the start of a job, the camera looked back at Sam the first time in a game.
