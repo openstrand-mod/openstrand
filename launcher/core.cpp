@@ -76,7 +76,7 @@ std::string worldAddress(const Session& s){
     // names him by his player id. The host and everybody on another PC are their own Steam accounts.
     std::string who;
 #ifndef MUTANT_GROUP_SAME_PC
-    if(s.group==Group::Join&&loopback(s.server))who="/k/p"+std::to_string(s.playerId);
+    if(s.group==Group::Join&&loopback(s.server)&&!s.steam)who="/k/p"+std::to_string(s.playerId);
 #endif
 #ifndef MUTANT_GROUP_EPIC_NAMED
     // The Epic copy or the Xbox app's, hosting or joining from any PC: a server that does not take keys knows a Steam
@@ -93,7 +93,7 @@ std::string worldAddress(const Session& s){
 std::string keylessAccount(const Session& s){
     if(s.group==Group::None)return {};
     // The same names as worldAddress gives the game without a ticket: a /k/NAME is that NAME, otherwise the Steam account's id.
-    if((s.group==Group::Join&&loopback(s.server))||s.noSteam)return playerIdValid(s.playerId)?"p"+std::to_string(s.playerId):std::string();
+    if((s.group==Group::Join&&loopback(s.server)&&!s.steam)||s.noSteam)return playerIdValid(s.playerId)?"p"+std::to_string(s.playerId):std::string();
     return s.account?std::to_string(76561197960265728ull+s.account):std::string();
 }
 std::string worldName(const std::string& player){
@@ -644,10 +644,11 @@ DiagnosticsResult diagnosticsResult(unsigned long code,const std::string& result
     if(!r.ok){auto said=lines(output);for(size_t i=0;i<said.size()&&i<20;++i)r.notes.push_back("output: "+said[i].substr(0,300));}
     return r;
 }
-std::string groupInvite(uint32_t secret,unsigned serverPort,const std::vector<ci_route>& routes) {
-    if(!secret||serverPort<MinHostPort||serverPort>65535||routes.empty()||routes.size()>CI_MAX_ROUTES)return {};
+std::string groupInvite(uint32_t secret,unsigned serverPort,const std::vector<ci_route>& routes,uint64_t steamHost) {
+    if(!secret||serverPort<MinHostPort||serverPort>65535||(routes.empty()&&!steamHost)||routes.size()>CI_MAX_ROUTES)return {};
     ci_invite v{};v.secret=secret;v.port=uint16_t(serverPort);v.n=int(routes.size());
     for(size_t i=0;i<routes.size();++i)v.route[i]=routes[i];
+    if(steamHost){v.flags|=CI_FLAG_STEAM;v.steam_lobby=steamHost;}
     char code[CI_CODE_MAX];return ci_encode(&v,GroupPrefix,code,sizeof(code))?std::string(code):std::string();
 }
 std::string handlerCode(const std::string& text) {
@@ -670,10 +671,14 @@ int recognise(const std::string& raw,cr_result& result,bool& group) {
     // The kit says "an invite for another game" for the other prefix of this game: read it as what it is.
     if(kind==CR_ERROR&&result.error==CI_WRONG_GAME){
         cr_result other{};int k=coop_recognise(text.data(),text.size(),GroupPrefix,&other);
-        if(k!=CR_ERROR||other.error!=CI_WRONG_GAME){result=other;group=true;return k;}
+        if(k!=CR_ERROR||other.error!=CI_WRONG_GAME){result=other;group=true;kind=k;}
     }
 #else
     if(kind==CR_ERROR){cr_result other{};int k=coop_recognise(text.data(),text.size(),GroupPrefix,&other);if(k==CR_INVITE||k==CR_LINK){result=other;return k;}}
+#endif
+#ifndef MUTANT_GROUP_TYPED_ADDRESS
+    // "DSG-... 203.0.113.5" (reach.h addTyped), or a whole message with the invite in it: the invite is what counts.
+    if(kind==CR_ERROR){char name[CI_NAME_MAX+1];ci_invite found{};if(ci_find_invite(text.data(),text.size(),GroupPrefix,&found,name)){result=cr_result{};result.invite=found;group=true;return result.kind=CR_INVITE;}}
 #endif
     return kind;
 }
@@ -688,7 +693,7 @@ int groupRoute(const ci_invite& invite,const std::vector<bool>& answered) {
     return -1;
 }
 Session groupJoin(const ci_invite& invite,int route,Session mine) {
-    if(!invite.secret||invite.port<1024||(invite.flags&CI_FLAG_STEAM))throw std::runtime_error("This is not a group invite this version can use. Ask for a new one.");
+    if(!invite.secret||invite.port<1024)throw std::runtime_error("This is not a group invite this version can use. Ask for a new one.");
     if(route<0||route>=invite.n)throw std::runtime_error("The group's server did not answer. Ask the host to start it, check the invite and the host's Windows Firewall, then try again.");
     auto& ip=invite.route[route].ip;
     mine.group=Group::Join;mine.secret=invite.secret;mine.serverPort=invite.port;
@@ -696,5 +701,9 @@ Session groupJoin(const ci_invite& invite,int route,Session mine) {
     mine.server=std::to_string(ip[0])+"."+std::to_string(ip[1])+"."+std::to_string(ip[2])+"."+std::to_string(ip[3]);
     config(mine);   // the production schema decides
     return mine;
+}
+Session groupJoinSteam(const ci_invite& invite,unsigned door,Session mine) {
+    auto v=invite;v.port=uint16_t(door);v.n=1;v.route[0]={CI_LAN,{127,0,0,1}};
+    mine.steam=true;return groupJoin(v,0,std::move(mine));
 }
 }

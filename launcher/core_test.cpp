@@ -218,6 +218,8 @@ int main(int argc,char** argv) {
         require_exit_msg(ci_encode(&lobby,"MDK2",text,sizeof(text))>0,"another game's invite");
         {cr_result q{};bool g=true;require_exit_msg(launcher::recognise(text,q,g)==CR_ERROR&&!g&&q.error==CI_WRONG_GAME,"another game's invite is refused as before");}
         {auto damaged=code;damaged[8]=damaged[8]=='1'?'2':'1';cr_result q{};bool g=false;require_exit_msg(launcher::recognise(damaged,q,g)==CR_ERROR&&g&&q.error!=CI_WRONG_GAME,"a damaged group invite is refused as a group invite");}
+        for(auto more:{code+" 203.0.113.5",code+"\n(203.0.113.5)","203.0.113.5 "+code,"Here it is: "+code+". See you!"}){cr_result q{};bool g=false;
+            require_exit_msg(launcher::recognise(more,q,g)==CR_INVITE&&g&&q.invite.secret==r.invite.secret&&q.invite.port==r.invite.port,"an invite with an address or words around it");}
         {cr_result q{};bool g=true;require_exit_msg(launcher::recognise("192.168.1.20:49000",q,g)==CR_ADDRESS&&!g,"addresses as before");}
         require_exit_msg(launcher::groupInvite(0,49103,routes).empty()&&launcher::groupInvite(1,1023,routes).empty()&&launcher::groupInvite(1,65536,routes).empty()&&launcher::groupInvite(1,49103,{}).empty(),"no invite without a key, a server port or a route");
         require_exit_msg(launcher::groupRoute(r.invite,{false,true})==1&&launcher::groupRoute(r.invite,{true,true})==0&&launcher::groupRoute(r.invite,{false,false})==-1&&launcher::groupRoute(r.invite,{})==-1,"the first route whose server answered");
@@ -228,6 +230,13 @@ int main(int argc,char** argv) {
         {auto epic=me;epic.noSteam=true;
          require_exit_msg(mod::parseConfig(launcher::config(launcher::groupJoin(r.invite,1,epic))).onlineServer=="http://100.70.1.2:49103/w305419896/k/p77/auth/ds","an Epic joiner on another PC signs in under its own name (no Steam account)");}
         require_exit_msg(jc.buildReceived,"a joiner builds other players' structures too");
+        {   // Through Steam: the invite names the host's Steam account, the server is behind a door on this PC, and the joiner is still somebody else than the host.
+            auto sc=launcher::groupInvite(h.secret,launcher::worldPort(h),routes,76561198000000001ull);cr_result q{};bool g=false;
+            require_exit_msg(launcher::recognise(sc,q,g)==CR_INVITE&&g&&(q.invite.flags&CI_FLAG_STEAM)&&q.invite.steam_lobby==76561198000000001ull&&q.invite.n==int(routes.size()),"the invite with the host's Steam account");
+            require_exit_msg(!launcher::groupInvite(h.secret,launcher::worldPort(h),{},76561198000000001ull).empty()&&!(r.invite.flags&CI_FLAG_STEAM),"through Steam alone; without it nothing of Steam is in the invite");
+            auto mineToo=me;mineToo.account=77;auto js=launcher::groupJoinSteam(q.invite,49140,mineToo);auto jc=mod::parseConfig(launcher::config(js));
+            require_exit_msg(js.steam&&jc.onlineServer=="http://127.0.0.1:49140/w305419896/auth/ds"&&jc.relay=="127.0.0.1:49140"&&launcher::keylessAccount(js)==std::to_string(76561197960265728ull+77),"a joiner through Steam signs in as their own Steam account");
+        }
         {auto off=me;off.buildReceived=false;require_exit_msg(!mod::parseConfig(launcher::config(launcher::groupJoin(r.invite,1,off))).buildReceived,"a joiner's own setting");}
         require_exit_msg(launcher::networkPeers(j)=="100.70.1.2","a joiner's proxy lists the server and nothing else");
         require_exit_msg(launcher::worldArguments(j,"D").empty(),"only the host runs the group's server");

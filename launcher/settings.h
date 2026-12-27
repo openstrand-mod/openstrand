@@ -23,7 +23,7 @@ struct Values {
     std::string onlineSave,playAs;         // Play online: which save, "" not chosen yet, and what for (onlinesave.h)
     std::string language;                  // of the launcher and the drawing over the game (../common/tongue.h), "" the one of Windows
     long long crashSeenMs=0;               // the newest game crash the player was told about (UTC ms; crashcard.h)
-    bool buildReceived=true,quickChat=true,publishJobs=false,portMapping=false,showAll=false,styleForAll=true,styleWasSet=false,normalTold=false,gameService=false,serviceTold=false;std::string newsSeen;   // normalTold: the normal game was explained once; newsSeen: the version whose news he was told (whatsnew.h)
+    bool buildReceived=true,quickChat=true,publishJobs=false,portMapping=false,steamJoin=true,showAll=false,styleForAll=true,styleWasSet=false,normalTold=false,gameService=false,serviceTold=false;std::string newsSeen;   // normalTold: the normal game was explained once; newsSeen: the version whose news he was told (whatsnew.h)
 };
 // The pairs for the keys of Values, with the player's name and the game folder (UTF-8), in the order of the file.
 Pairs pairs(const Values&,const std::string& name,const std::string& game);

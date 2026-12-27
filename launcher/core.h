@@ -63,6 +63,8 @@ struct Session {
     // The game folder is the Epic Games Store or the Xbox app's copy (docs/design/epic.md, xbox.md): it has no Steam account to sign in with, so on a
     // server that does not take keys its game signs in under its own name (worldAddress), as a joiner on the host's PC does.
     bool noSteam=false;
+    // The server is reached through Steam (steamlink.h): `server` is a door on this PC, and behind it is the host's PC. This player is somebody else than the host.
+    bool steam=false;
     // Joiner cargo (docs/design/joiner-cargo.md): the id of the host save this start loads as taken ("" when the save is the player's own, playthroughs.h hostGeneration); the mod's hello says it.
     std::string hostGeneration;
     std::string jobToken;
@@ -121,7 +123,7 @@ std::string networkPeers(const Session&);
 std::string relayAddress(const Session&);
 // A group invite: "DSG-" and the invite payload (coop_invite.h), with the group's key as the secret, the server's port
 // (1024..65535, TCP and UDP) and the addresses the host can be reached at, best first. Empty when it cannot be made.
-std::string groupInvite(uint32_t secret,unsigned serverPort,const std::vector<ci_route>& routes);
+std::string groupInvite(uint32_t secret,unsigned serverPort,const std::vector<ci_route>& routes,uint64_t steamHost=0);   // steamHost: the host lets friends in through Steam (steamlink.h) and is this account
 // One pasted text (the kit's recogniser): `group` says a group invite (DSG-...), otherwise as coop_recognise for DS.
 int recognise(const std::string& text,cr_result& result,bool& group);
 // The kit reads join-page links (#CODE) and <mod>-coop:// handler links (the earlier deathstranding-coop://); this mod's
@@ -132,6 +134,7 @@ int groupRoute(const ci_invite&,const std::vector<bool>& answered);
 // The joiner's session from a group invite and the chosen route (name and player id from `mine`). Throws on an invite
 // that is not a group's (port outside 1024..65535, no such route, no key).
 Session groupJoin(const ci_invite&,int route,Session mine);
+Session groupJoinSteam(const ci_invite&,unsigned door,Session mine);   // the same through Steam: the friend's end of the link is at 127.0.0.1:door
 // The group server for a session: its TCP port (the session's port + 100), the secret path element all players derive
 // from the session secret, the address a game signs in to (the host's game on loopback, a joiner's at the host; a joiner
 // on the host's own PC, one Steam account, signs in under a name made from its player id), and the server's command

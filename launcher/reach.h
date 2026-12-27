@@ -12,10 +12,13 @@ struct Reach { bool home=false,vpn=false,internet=false; };
 Reach of(const std::vector<ci_route>&);
 enum class Router {Off,Asking,Open,Refused};             // the box "open my router's port": not ticked, being asked, open, or it did not work
 // The line under the invite on the Host page.
-std::string inviteLine(const Reach&,Router);
+std::string inviteLine(const Reach&,Router,bool steam=false);   // steam: friends with the Steam version come in through Steam
 inline bool homeOnly(const Reach& r){return !r.vpn&&!r.internet;}
 // Nobody answered at any of the invite's addresses. `mine`: this PC's own addresses.
 std::string noAnswer(const std::vector<ci_route>& invite,const std::vector<uint32_t>& mine);
+// The same, when the invite also led through Steam: why that did not work for this player.
+enum class SteamEnd {NotSteam,NoSteam,Nobody,Refused};   // this copy is not the Steam version; Steam is not there; the host did not answer; the invite is an old one
+std::string noSteamAnswer(SteamEnd,const std::string& why);
 // The steps, for the button on the Host page.
 std::string steps();
 inline constexpr const char* Guide="https://github.com/openstrand-mod/openstrand/blob/main/docs/players/friends-elsewhere.md";

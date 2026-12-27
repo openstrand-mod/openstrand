@@ -128,7 +128,7 @@ inline std::string fileHash(const fs::path& path) {
 }
 // world: openstrand-server.exe (beside the launcher). hostServer (a test's --dev-host-server): with prepareOnly, a host's group
 // server is still started as for a game.
-struct LaunchOptions {fs::path game,data,world;bool direct=false,prepareOnly=false,hostServer=false;std::function<void(const Session&)> handOver;};   // handOver: before every start, once the session and its server are known
+struct LaunchOptions {fs::path game,data,world;bool direct=false,prepareOnly=false,hostServer=false;std::function<void(const Session&)> handOver;std::function<void(const Session*)> beforeStore;};   // handOver: before every start, once the session and its server are known. beforeStore: Steam is asked for the game next (nullptr: the normal game)
 inline release_startup::Values launchValues(const LaunchOptions& o,const Session& s) {
     release_startup::Values v;
     auto put=[&](const char* key,const fs::path& fallback) {auto p=o.direct?environment(release_startup::wide(key).c_str()):fs::path();v[key]=pathText(p.empty()?fallback:p);};
@@ -248,6 +248,7 @@ inline void launchGame(const LaunchOptions& o,Session s,const std::function<void
         for(auto& e:values)if(!SetEnvironmentVariableW(wtext(e.first).c_str(),wtext(e.second).c_str()))throw std::runtime_error("Cannot set the isolated child environment.");
     } else {fs::create_directories(ticketFile.parent_path());atomicWrite(ticketFile,bytes);}
     if(o.prepareOnly)return;
+    if(!o.direct&&found.store==install::Store::Steam&&o.beforeStore)o.beforeStore(&s);
     openGame(o,found,ticketFile);
 }
 // The normal game with only the comfort switches (docs/design/comfort-mode.md): its own saves and its own online service, comfort.dll and nothing
@@ -260,7 +261,9 @@ inline void launchComfort(const LaunchOptions& o,const mod::comfort::Settings& o
     const auto bytes=comfortTicket(pathText(o.data),pathText(found.exe),uint64_t(std::time(nullptr)));
     std::error_code ec;fs::remove(folder/"comfort-status.txt",ec);atomicWrite(folder/"comfort.json",mod::comfort::text(on));
     const auto ticketFile=ticketPlace(o,found);fs::create_directories(ticketFile.parent_path());atomicWrite(ticketFile,bytes);
-    if(!o.prepareOnly)openGame(o,found,ticketFile);
+    if(o.prepareOnly)return;
+    if(found.store==install::Store::Steam&&o.beforeStore)o.beforeStore(nullptr);
+    openGame(o,found,ticketFile);
 }
 // What the game said about the switches of this start (../redirect/comfort_win.h): "on: ...", "off: why", or nothing yet.
 inline std::string comfortStatus(const fs::path& data) {

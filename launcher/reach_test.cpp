@@ -21,7 +21,10 @@ int main(){
     CHECK(has(noAnswer({home},{ip(192,168,1,7)}),"only inside the host's home")&&has(noAnswer({home},{ip(10,0,0,5),ip(100,70,1,9)}),"new invite")&&!has(noAnswer({home},{ip(192,168,1,7)}),"Firewall"));
     CHECK(has(noAnswer({home},{ip(192,168,0,7)}),"Firewall")&&has(noAnswer({home,net},{ip(10,0,0,5)}),"Firewall"));
     CHECK(has(noAnswer({home,tail},{ip(192,168,1,7)}),"not connected to one")&&has(noAnswer({home,tail},{ip(192,168,1,7),ip(100,70,1,9)}),"shares their PC"));
-    CHECK(has(steps(),"NEW invite"));
+    CHECK(has(steps(),"NEW invite")&&has(steps(),"through Steam"));
+    // Through Steam.
+    CHECK(has(inviteLine(of({home}),Router::Off,true),"game on Steam")&&!has(inviteLine(of({home}),Router::Off,false),"Steam")&&!has(inviteLine(of({home,net}),Router::Open,true),"Steam")&&has(inviteLine(of({home}),Router::Asking,true),"Wait a moment"));
+    CHECK(has(noSteamAnswer(SteamEnd::NoSteam,"Start Steam."),"Start Steam.")&&has(noSteamAnswer(SteamEnd::NotSteam,""),"Epic")==false&&has(noSteamAnswer(SteamEnd::Refused,""),"new one")&&has(noSteamAnswer(SteamEnd::Nobody,""),"Host a game"));
     // The address of a host who forwards the port by hand, behind the invite.
     ci_invite v{};v.secret=1;v.port=49100;v.n=1;v.route[0]=home;
     for(auto text:{"DSG-21CSA-4KGSJ","DSG-1 192.168.0.4","DSG-1 1.2.3","DSG-1 1.2.3.4.5","DSG-1 1.2.3.400","DSG-1 0.1.2.3","DSG-1 224.0.0.1","DSG-1 v1.2.3.4","DSG-1 1.2.3.4a",""}){auto w=v;CHECK(!addTyped(w,text)&&w.n==1);}

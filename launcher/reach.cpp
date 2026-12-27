@@ -14,8 +14,11 @@ Place placeOf(uint32_t ip){
 Reach of(const std::vector<ci_route>& routes){
     Reach r;for(auto& x:routes)switch(placeOf(ipOf(x))){case Place::Home:r.home=true;break;case Place::Vpn:r.vpn=true;break;case Place::Internet:r.internet=true;break;}
     return r;}
-std::string inviteLine(const Reach& r,Router router){
+std::string inviteLine(const Reach& r,Router router,bool steam){
     if(r.internet)return "This invite works from anywhere.";
+#ifndef MUTANT_REACH_STEAM_UNSAID
+    if(steam&&router!=Router::Asking)return "This invite works from anywhere for friends who have the game on Steam. Friends with the Epic or Xbox version who are not at your home need one of the ways under How friends elsewhere can join.";
+#endif
     if(router==Router::Asking)return "Asking your router to let your friends in. Wait a moment before you send the invite.";
     const std::string failed=router==Router::Refused?"Your router did not open the way by itself. ":"";
     if(r.vpn)return failed+"This invite works in your home, and for friends who are connected to the same Tailscale (or other VPN) as you.";
@@ -32,8 +35,16 @@ std::string noAnswer(const std::vector<ci_route>& invite,const std::vector<uint3
         "Are you somewhere else? Then the host has to send you a new invite. In Host a game they tick \"My friends are not at my home\", or you both use Tailscale. The steps are there under \"How friends elsewhere can join\".";
     if(!vpn)return "The host's PC can be reached from outside only through Tailscale (or another VPN), and this PC is not connected to one.\n\nConnect to the same one as the host, then join again.";
     return "The group's server did not answer.\n\nYou are both on a VPN such as Tailscale. Check that it is the same one and that the host shares their PC with you there. Then ask the host to start the game and to check their Windows Firewall.";}
+std::string noSteamAnswer(SteamEnd e,const std::string& why){
+    switch(e){
+    case SteamEnd::NotSteam:return "The host's PC did not answer at the addresses in this invite. The invite also leads through Steam, but that works only with the Steam version of the game, and yours is another one.\n\nAsk the host to open their router's port or to use Tailscale, and to send you a new invite.";
+    case SteamEnd::NoSteam:return "The way through Steam did not open on your PC: "+why;
+    case SteamEnd::Refused:return "The host's PC answered through Steam, but this invite is not the one of their group now. Ask for a new one.";
+    case SteamEnd::Nobody:break;}
+    return "Steam did not find the host's game. Ask the host to start their group (Host a game, then Start) with \"Friends can join through Steam\" ticked, and check that you both are signed in to Steam. Then join again.";}
 std::string steps(){
-    return "An invite holds the addresses of your PC. Your home address works only inside your home, so friends elsewhere need one of these two ways.\n\n"
+    return "Do you and your friends all have the game on Steam? Then you need nothing: leave \"Friends can join through Steam\" ticked on the page Host a game, and send the invite.\n\n"
+        "For a friend with the Epic or Xbox version, or when you do not want to use Steam: an invite holds the addresses of your PC, and your home address works only inside your home. Friends elsewhere then need one of these two ways.\n\n"
         "1. YOUR ROUTER (nothing to install)\n"
         "Tick \"My friends are not at my home\" on the page Host a game. Your router then lets them in while you host. When the line under the invite says that it works from anywhere, copy the invite and send it.\n\n"
         "2. TAILSCALE (free; when the router does not do it)\n"

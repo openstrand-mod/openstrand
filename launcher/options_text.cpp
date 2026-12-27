@@ -117,6 +117,7 @@ const std::vector<Option> base{
     {"StepBack","","Back","Back to the first screen. Nothing you set is lost.",W::Now,H::Me,S::Plain},
     {"HostStyleChange","","How you play together","Opens the play styles: what is shared, how cutscenes and orders work, for everyone who joins you.",W::Click,H::Me,S::Plain},
     {"HostWorld","host_world","More to play","Your server has quests for three sides, world events every 20 minutes, homes that stay and a place to meet, for everyone who joins. In the game F11 opens the list. It goes with a shared story as well as with your own. Off: only the story and what you build.",W::AsHost,H::Host,S::New},
+    {"HostSteam","steam_join","Friends can join through Steam","For friends who have the game on Steam: nothing to install, no router. The invite then names your Steam account, and while you host, Steam shows you as playing. Steam carries the connection, and it goes from PC to PC where it can.",W::AsHost,H::Host,S::InDevelopment},
     {"HostPort","","Open my router's port","For friends outside your home, unless you use Tailscale. Your router is asked to let players reach this PC until you close the launcher. The invite then holds your internet address, so send it after you ticked this.",W::AsHost,H::Host,S::InDevelopment},
     {"HostElsewhere","","How friends elsewhere can join","The steps for friends who are not in your home: your router, or Tailscale.",W::Click,H::Me,S::Plain},
     {"SubGame","","Game and launcher","The game folder, how many players you see, voice chat and links.",W::Now,H::Me,S::Plain},

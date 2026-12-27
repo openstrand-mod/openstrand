@@ -41,6 +41,7 @@
 #include <algorithm>
 #include "portmap_win.h"
 #include "reach.h"
+#include "steamlink_win.h"
 #include "../common/json.h"
 #include "../common/crash_handler.h"
 #include <sstream>
@@ -163,7 +164,7 @@ const std::pair<int,const char*> ExtraControls[]={{GroupPullFree,"group_pull_fre
       {SkipBtCamera,"skip_bt_camera"},{HideTips,"hide_tips"},{SkipResults,"skip_results"},{SkipLoadingWait,"skip_loading_wait"},{SkipKnownScenes,"skip_known_scenes"},{SkipAllScenes,"skip_all_scenes"},{FewCargoLabels,"few_cargo_labels"},{NoCargoLabels,"no_cargo_labels"}};
 // The comfort switches on the normal game's step: the same choices as under Group settings, I have played this before.
 const std::pair<int,int> NormalControls[]={{NormalBtCamera,SkipBtCamera},{NormalTips,HideTips},{NormalResults,SkipResults},{NormalLoading,SkipLoadingWait},{NormalKnown,SkipKnownScenes},{NormalAll,SkipAllScenes},{NormalFew,FewCargoLabels},{NormalNone,NoCargoLabels}};
-enum {Band=800,HelpLine,ScrollBar,HelpBack,HSaves=810,HTests,HMake,HRun,HRuns,HJobs,HJobImport,HGame,HGroup,HVoice,HLinks,HAbout,HUpdates,HHelp,HStory,HTogether,HOthers,HCutscenes,HMine,HInvite,StepBack=2000,StepTitle,NameFx,HostStyle,HostStyleChange,HostPort,HostWorld,HostShareLine,MainWhat,MainNowLine,PubOther,HOnlineSave,OnlineReady,OnlineOwn,OnlineSaveNote,HOnlineWay,WayMatches,WayDeliver,WayPeople,WayBuild,GameServiceBox,SubGame,SubGroup,SubChallenges,SubJobs,SubAbout,HostReach,HostElsewhere};
+enum {Band=800,HelpLine,ScrollBar,HelpBack,HSaves=810,HTests,HMake,HRun,HRuns,HJobs,HJobImport,HGame,HGroup,HVoice,HLinks,HAbout,HUpdates,HHelp,HStory,HTogether,HOthers,HCutscenes,HMine,HInvite,StepBack=2000,StepTitle,NameFx,HostStyle,HostStyleChange,HostPort,HostSteam,HostWorld,HostShareLine,MainWhat,MainNowLine,PubOther,HOnlineSave,OnlineReady,OnlineOwn,OnlineSaveNote,HOnlineWay,WayMatches,WayDeliver,WayPeople,WayBuild,GameServiceBox,SubGame,SubGroup,SubChallenges,SubJobs,SubAbout,HostReach,HostElsewhere};
 const std::pair<int,int> SubPages[]={{SubGame,PageSettings},{SubGroup,PageGroup},{SubAbout,PageAbout},{SubChallenges,PageChallenges},{SubJobs,PageJobs}};
 constexpr int SubRow=58;   // the height of the row of tiles above the pages of one tab
 int scrollY[Pages]={},contentBottom=0,viewportH=0,contentTop=0,logicalW=0,logicalH=0,maxScroll=0;
@@ -1055,9 +1056,9 @@ void ownerView(){
 }
 // Group play (README "A group on one server"). The host's invite: the group's key, the server's port and this PC's
 // addresses. It is the same every session while the key and the addresses stay the same.
-std::vector<ci_route> inviteRoutes();std::string crlf(const std::string&);
+std::vector<ci_route> inviteRoutes();uint64_t steamHostNumber();std::string crlf(const std::string&);
 std::string groupCode(){
-    Session s=chosenSession();s.secret=groupKey();auto code=groupInvite(s.secret,worldPort(s),inviteRoutes());
+    Session s=chosenSession();s.secret=groupKey();auto code=groupInvite(s.secret,worldPort(s),inviteRoutes(),steamHostNumber());
     if(code.empty())throw std::runtime_error("No LAN or Tailscale IPv4 address is available. Connect to a network and try again.");
     return code;
 }
@@ -1138,6 +1139,56 @@ void showElsewhere(){
         popupControl(h,Text,L"EDIT",wtext(crlf(launcher::reach::steps())).c_str(),ES_READONLY|ES_MULTILINE|WS_VSCROLL,20,20,724,456);
         popupControl(h,Open,L"BUTTON",L"Open the guide",0,20,496,352,44);
         popupControl(h,Shut,L"BUTTON",L"Close",BS_DEFPUSHBUTTON,392,496,352,44);focusOn(GetDlgItem(h,Shut));});}
+// ---- Friends come in through Steam (steamlink_win.h, ../docs/design/steam-link.md): the host's side runs while the group is hosted, the friend's side from
+// the join on. Both are processes of their own, so that Steam can start the game.
+namespace sl=launcher::steamlink;
+sl::Link hostLink,friendLink;SRWLOCK friendLinkLock=SRWLOCK_INIT;bool devSteamLink=false;std::string hostLinkSaid;   // devSteamLink: --dev-steam-link, a test copy uses Steam too
+fs::path steamFile(){return fs::path(gameFolder)/L"steam_api64.dll";}
+bool steamVersion(){return !gameFolder.empty()&&saveStore()==saves::Store::Steam;}
+bool steamForFriends(){return saved.steamJoin&&steamVersion()&&(!options.direct||devSteamLink);}
+uint64_t steamHostNumber(){   // for the invite: the account that is signed in where the link knows it, else the one that plays here
+    if(!steamForFriends())return 0;
+    if(hostLink.running()&&hostLink.me())return hostLink.me();
+    const auto a=steamAccount();return a?76561197960265728ull+a:0;}
+void openHostLink(const Session& s,bool gameComes){
+    if(!steamForFriends()||(options.prepareOnly&&!options.hostServer))return;
+    if(!hostLink.open(sl::Link::hostName(worldPort(s)),true,s.secret,worldPort(s),0,steamFile(),gameComes))diagnostic.Line("steam link: Windows did not start it");}
+// Steam starts no game while a program of ours holds it (LaunchOptions::beforeStore).
+void linksMakeWay(bool joining){
+    hostLink.makeWay();if(joining)friendLink.makeWay();else friendLink.close();
+    if(!sl::steamFree(15000))diagnostic.Line("steam link: Steam still counts the game as running");}
+void closeHostLink(){hostLink.close();hostLinkSaid.clear();}
+// What the player should know of it, for the page Host a game and while playing; empty: nothing to say.
+std::string hostLinkLine(){
+    if(!steamForFriends())return {};
+    const int n=hostLink.friends();if(n)return n==1?"1 friend is connected through Steam.":std::to_string(n)+" friends are connected through Steam.";
+    if(hostLink.running()&&hostLink.state()==sl::State::NoSteam)return "The way through Steam is closed: "+hostLink.why();
+    return {};}
+void steamLinkTick(){
+    static DWORD at=0;if(GetTickCount()-at<1000)return;
+    at=GetTickCount();if(const auto now=hostLinkLine();now!=hostLinkSaid){hostLinkSaid=now;diagnostic.Line("steam link: "+(now.empty()?std::string("quiet"):now));lastState.clear();render();}}
+// The group's server of an invite: at one of its addresses, else through Steam. false: nobody there, `why` says it when Steam was tried. `waiting`: called
+// while Steam looks for the host (some seconds).
+bool reachGroup(const ci_invite& invite,const Session& mine,Session& out,std::string& why,const std::function<void()>& waiting={}){
+    why.clear();
+    if(const int route=groupRoute(invite,probeServers(invite));route>=0){out=groupJoin(invite,route,mine);return true;}
+    if(!(invite.flags&CI_FLAG_STEAM)||!invite.steam_lobby||(options.direct&&!devSteamLink))return false;
+    using launcher::reach::SteamEnd;using launcher::reach::noSteamAnswer;
+    if(!steamVersion()){why=noSteamAnswer(SteamEnd::NotSteam,"");return false;}
+    struct Alone {Alone(){AcquireSRWLockExclusive(&friendLinkLock);}~Alone(){ReleaseSRWLockExclusive(&friendLinkLock);}} alone;   // the window and the rounds after a game
+    if(!friendLink.open(sl::Link::friendName(invite.steam_lobby,invite.secret),false,invite.secret,0,invite.steam_lobby,steamFile(),false)){why=noSteamAnswer(SteamEnd::NoSteam,"Windows did not start it.");return false;}
+    diagnostic.Line("steam link: looking for the host");
+    auto end=SteamEnd::Nobody;std::string said;
+    for(const auto from=GetTickCount64();GetTickCount64()-from<35000;){
+        const auto st=friendLink.state();
+        if(st==sl::State::Linked&&friendLink.port()){diagnostic.Line("steam link: connected after "+std::to_string((GetTickCount64()-from)/100)+" tenths of a second");out=groupJoinSteam(invite,friendLink.port(),mine);return true;}
+        if(st==sl::State::Refused){end=SteamEnd::Refused;break;}
+        if(st==sl::State::NoSteam||st==sl::State::Ended){said=friendLink.why();if(st==sl::State::Ended||GetTickCount64()-from>9000){end=SteamEnd::NoSteam;break;}}
+        if(st==sl::State::Calling&&friendLink.tries()>=2)break;
+        if(waiting)waiting();
+        Sleep(50);}
+    diagnostic.Line("steam link: no way to the host ("+std::to_string(int(end))+(said.empty()?"":", "+said)+(friendLink.why().empty()?"":", "+friendLink.why())+")");
+    friendLink.close();why=noSteamAnswer(end,said.empty()?"Start Steam and sign in.":said);return false;}
 void startPortCleanup(){
     // A mapping a crashed launcher left behind: remove what its state file names, then the file.
     std::ifstream f(portStateFile(),std::ios::binary);if(!f)return;
@@ -1603,7 +1654,7 @@ void groupTick(){
     auto session=groupStory.away?chosenSession():strandSession;const auto invite=groupStory.away;auto c=groupStory.session;groupGotRefused=groupStory.refused;fs::path account;try{account=coopAccount();}catch(const std::exception&){return;}
     groupJob.start([session,invite,c,account]() mutable {
         gf::Round r;try{
-            if(invite){const int route=groupRoute(*invite,probeServers(*invite));if(route<0){r.message="the server does not answer";groupGot=std::move(r);return;}session=groupJoin(*invite,route,session);}
+            if(invite){std::string no;if(Session there;reachGroup(*invite,session,there,no))session=there;else{r.message="the server does not answer";groupGot=std::move(r);return;}}
             auto t=targetOf(session);auto fetch=strand::transport(t);strand::Policy rules;std::string why;
             if(strand::fetchPolicy(t,fetch,rules)==strand::Fetch::Ok&&gf::introduce(t,rules,int64_t(std::time(nullptr)),why))r=gf::round(t,fetch,c,finishMod(),account,groupGotRefused);
         }catch(const std::exception& e){launcher::logSwallow("group story: a round",e);}
@@ -1881,7 +1932,7 @@ void startGroup(){
     Session s=chosenSession();s.group=Group::Host;s.secret=groupKey();s.ownerKey=world::identity::hex(keys.pub);options.game=gameFolder;
     launchGame(options,s,[&](Session& prepared){hostIdentity(prepared);if(!options.prepareOnly)shareBeforeStart(prepared);s=prepared;});
     jobLaunched(s);
-    strandSession=s;haveStrand=true;startVoiceForGroup(strandSession);startPortMapping(s);
+    strandSession=s;haveStrand=true;startVoiceForGroup(strandSession);startPortMapping(s);openHostLink(s,!options.direct);
     if(!options.prepareOnly)beginSharing();
     playStatus=options.prepareOnly?std::string("Configuration prepared; no game started."):hostSet.story==pf::Story::Shared?"Group server started on this PC; "+std::string(startedWords())+". Friends join with the invite at any time and start from your save the first time.":"Group server started on this PC; "+std::string(startedWords())+" using separate co-op saves. Friends can join with the invite at any time.";
     if(!options.prepareOnly)playStatus+=styleNote;
@@ -1898,10 +1949,11 @@ void joinSession(Session s,bool mainServer=false){
     jobLaunched(s);
     startVoiceForGroup(strandSession);
     {auto words=launcher::advice::ruleWords(rules.value("play_style"));if(!words.empty())saveNote+=(saveNote.empty()?"":" ")+std::string("The host's play style applies: ")+words+".";}
-    playStatus=(options.prepareOnly?std::string("Configuration prepared; no game started."):std::string("Joining the group's server at ")+s.server+"; "+startedWords()+" using separate co-op saves.")+(saveNote.empty()?"":" "+saveNote)+(finishNote.empty()?"":" "+finishNote);
+    playStatus=(options.prepareOnly?std::string("Configuration prepared; no game started."):s.steam?std::string("Joining the group's server through Steam; "):std::string("Joining the group's server at ")+s.server+"; "+startedWords()+" using separate co-op saves.")+(saveNote.empty()?"":" "+saveNote)+(finishNote.empty()?"":" "+finishNote);
 }
 // Nobody answers at any address of the invite: why that is.
-[[noreturn]] void nobodyThere(const ci_invite& invite){
+[[noreturn]] void nobodyThere(const ci_invite& invite,const std::string& steam){
+    if(!steam.empty())throw std::runtime_error(steam);
     std::vector<uint32_t> mine;for(auto& a:adapters())if(a.name.rfind("vEthernet",0)!=0)mine.push_back(a.ip);
     throw std::runtime_error(launcher::reach::noAnswer(std::vector<ci_route>(invite.route,invite.route+std::clamp<int>(invite.n,0,CI_MAX_ROUTES)),mine));}
 // The group's server does not answer: play on alone in the group's story. What is finished goes there as soon as the server is back (groupTick), or at
@@ -1922,9 +1974,13 @@ bool playAway(const ci_invite& invite,std::string& said){
     said=std::string(options.prepareOnly?"Configuration prepared; no game started.":startedWords())+(options.prepareOnly?"":".")+" You play on alone in "+mine->name+"."+(offers?AwayLater:"");
     return true;}
 void joinGroup(const ci_invite& invite){
-    const int route=groupRoute(invite,probeServers(invite));
-    if(route<0){std::string said;if(playAway(invite,said)){playStatus=said;render();return;}nobodyThere(invite);}
-    joinSession(groupJoin(invite,route,chosenSession()));}
+    Session there;std::string no;const auto before=playStatus;
+    const bool found=reachGroup(invite,chosenSession(),there,no,[]{   // the window stays alive; a click made meanwhile waits
+        static const std::string looking="Looking for your friend's game through Steam...";if(playStatus!=looking){playStatus=looking;render();}
+        for(MSG m;PeekMessageW(&m,nullptr,WM_PAINT,WM_PAINT,PM_REMOVE);)DispatchMessageW(&m);});
+    playStatus=before;
+    if(!found){std::string said;if(playAway(invite,said)){playStatus=said;render();return;}nobodyThere(invite,no);}
+    joinSession(there);}
 // ---- Public servers (publiclist.h): the list is read and every server pinged by one background job; the player joins one
 // that answered. The same rules screen and choices as any group server come before the game starts (agreeToServer).
 void showPublic(){
@@ -2350,8 +2406,10 @@ void layoutPlay(int W){
         at(HInvite,X0,y,W,26);y+=32;set(203,L"Send this to your friends. They choose Join a friend and paste it.");line(203,8);
         std::string code;try{code=groupCode();}catch(const std::exception& e){code=e.what();}set(Invite,wtext(code));
         at(Invite,X0,y,W-150,46);at(Copy,X0+W-130,y,130,46);y+=46+10;
-        {const auto routes=inviteRoutes();const auto far=launcher::reach::of(routes);set(HostReach,wtext(routes.empty()?std::string():launcher::reach::inviteLine(far,routerNow())));
-         ui::tone(child(HostReach),far.internet?th::Tone::Good:launcher::reach::homeOnly(far)&&routerNow()==launcher::reach::Router::Refused?th::Tone::Warn:th::Tone::Normal);if(!routes.empty())line(HostReach,10);}
+        {const auto routes=inviteRoutes();const auto far=launcher::reach::of(routes);const bool steam=steamHostNumber()!=0;const auto now=hostLinkLine();
+         set(HostReach,wtext((routes.empty()&&!steam?std::string():launcher::reach::inviteLine(far,routerNow(),steam))+(now.empty()?"":" "+now)));
+         ui::tone(child(HostReach),far.internet||(steam&&hostLink.state()!=sl::State::NoSteam)?th::Tone::Good:launcher::reach::homeOnly(far)&&routerNow()==launcher::reach::Router::Refused?th::Tone::Warn:th::Tone::Normal);if(!routes.empty()||steam)line(HostReach,10);}
+        if(steamVersion()){SendMessageW(child(HostSteam),BM_SETCHECK,saved.steamJoin?BST_CHECKED:BST_UNCHECKED,0);const int sh=optionH(HostSteam,W);at(HostSteam,X0,y,W,sh);y+=sh+8;}
         SendMessageW(child(HostPort),BM_SETCHECK,portMapping?BST_CHECKED:BST_UNCHECKED,0);int oh=optionH(HostPort,W);at(HostPort,X0,y,W,oh);y+=oh+8;
         at(HostElsewhere,X0,y,330,th::sizes.button);y+=th::sizes.button+12;
         serviceBox();
@@ -2941,7 +2999,7 @@ void timer(){
     updateTick();
     linkTick();
     publicTick();mainTick();
-    portTick();
+    portTick();steamLinkTick();
     watchGame();shareTick();
     if(voiceWorker.running()&&!gameFolder.empty()){
         bool up=false;try{up=gameRunning(gameFolder);}catch(const std::exception& e){launcher::logSwallow("looking for the game",e);}
@@ -3191,6 +3249,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id==UpdateInstall)startUpdateDownload(false);
                 if(id==UpdateSkip&&updateOffer){updateSettings.skipped=updateOffer->tag;updateOffer.reset();updateNote="Skipped. You will be told about a newer version.";writeSettings();updateShow();}
                 if(id==UpdateAuto||id==UpdatePre){auto on=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;(id==UpdateAuto?updateSettings.check:updateSettings.prereleases)=on;if(id==UpdatePre)updateSettings.skipped.clear();saveSettings();}
+                if(id==HostSteam){saved.steamJoin=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();if(!saved.steamJoin)closeHostLink();else if(share.active&&gameWasUp)openHostLink(strandSession,false);render();}
                 if(id==HostWorld){hostSet.world=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();}
                 if(id==BuildReceived||id==PublishJobs||id==PortMapBox||id==HostPort){auto checked=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;if(id==BuildReceived)buildReceived=checked;if(id==PublishJobs)publishJobs=checked;if(id==PortMapBox||id==HostPort){portMapping=checked;for(int box:{int(PortMapBox),int(HostPort)})SendMessageW(child(box),BM_SETCHECK,checked?BST_CHECKED:BST_UNCHECKED,0);if(!checked)stopPortMapping();else if(id==HostPort)openPortEarly();}saveSettings();if(id==HostPort)render();}
                 if(id==QuickChatBox||id==Spectate||id==StoryBosses||id==EnemyAuth||id==FightsBox){
@@ -3223,7 +3282,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                     }catch(...){EnableWindow(child(Diagnose),TRUE);throw;}EnableWindow(child(Diagnose),TRUE);}
             }return 0;
         }
-        if(msg==WM_CLOSE){stopVoice();stopPortMapping();DestroyWindow(h);return 0;}
+        if(msg==WM_CLOSE){stopVoice();stopPortMapping();if(!hostLink.friends()&&!gameBusy()&&startWatch.is()!=launcher::startwatch::Watch::Is::Waits&&startWatch.is()!=launcher::startwatch::Watch::Is::Slow)closeHostLink();DestroyWindow(h);return 0;}
         if(msg==WM_DESTROY){PostQuitMessage(0);return 0;}
     }catch(const std::exception& e){error(e);}
     return DefWindowProcW(h,msg,wp,lp);
@@ -3251,6 +3310,7 @@ void buildControls(){
     control(0,PubOther,L"BUTTON",L"Choose another server from a list",BS_AUTOCHECKBOX);
     control(0,StepBack,L"BUTTON",L"\u2039  Back");label(0,StepTitle,L"");label(0,NameFx,L"");label(0,HostStyle,L"");control(0,HostStyleChange,L"BUTTON",L"Change...");label(0,HostShareLine,L"");label(0,HostReach,L"");control(0,HostElsewhere,L"BUTTON",L"How friends elsewhere can join...");heading(0,HInvite,L"Invite your friends");
     control(0,HostWorld,L"BUTTON",L"More to play: quests, world events, homes and a place to meet, for everyone who joins",BS_AUTOCHECKBOX);
+    control(0,HostSteam,L"BUTTON",L"Friends can join through Steam",BS_AUTOCHECKBOX);
     control(0,HostPort,L"BUTTON",L"My friends are not at my home: open my router's port while I host",BS_AUTOCHECKBOX);
     control(0,GameServiceBox,L"BUTTON",L"Stay on the game's own online service while we play",BS_AUTOCHECKBOX);
     label(0,253,L"");control(0,PlayChange,L"BUTTON",L"Change...");
@@ -3501,7 +3561,7 @@ face::Scene faceScene(){
         p.title="You are playing";p.text=hosts?"Leave this window open while you play. Your friends join with your invite.":"Leave this window open while you play.";
         if(choice==4)p.text=normalSaid.empty()?"The normal game, with your own saves. You can close this window.":normalSaid;
         if(choice==3){p.text="Leave this window open while you play. In the game, F11 finds something to play.";p.players=std::max(0,mainNow.online);}
-        if(choice==0&&hosts){const auto routes=inviteRoutes();if(!routes.empty())p.text+=" "+launcher::reach::inviteLine(launcher::reach::of(routes),routerNow());}
+        if(choice==0&&hosts){const auto routes=inviteRoutes();if(!routes.empty())p.text+=" "+launcher::reach::inviteLine(launcher::reach::of(routes),routerNow(),steamHostNumber()!=0);if(const auto now=hostLinkLine();!now.empty())p.text+=" "+now;}
         p.link=!linkLine.empty()?linkLine:startWatch.says();p.does={{FaceGame,"Back to the game"}};if(choice==0)p.does.push_back({Copy,"Copy invite"});p.does.push_back({FaceDetails,"Details"});}
     if(selectedTab>=PageSettings)for(auto& [id,page]:SubPages)if(tabOf(page)==tabOf(selectedTab))s.parts.push_back({id,narrowText(child(id)),page==selectedTab});
     static const char* names[]={"Play","Saves","Settings","Settings","More","More","More"};s.page.title=names[std::clamp(selectedTab,0,int(Pages)-1)];
@@ -3556,6 +3616,7 @@ bool faceWanted(){
     BOOL reader=FALSE;SystemParametersInfoW(SPI_GETSCREENREADER,0,&reader,0);
     return !classicLook&&!reader&&!ui::pal().highContrast;}
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
+    {int n=0;auto v=CommandLineToArgvW(GetCommandLineW(),&n);if(v&&n>=3&&std::wstring(v[1])==L"--steam-link")return launcher::steamlink::run(v[2],n>3);if(v)LocalFree(v);}   // the link through Steam: no window, nothing of the launcher
     struct EndLog {~EndLog(){diagnostic.Close();}} endLog;
     try {
         // The data folder under the project's earlier name moves to %LOCALAPPDATA%\OpenStrand before anything opens the
@@ -3616,6 +3677,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         othersDrawn=std::min(unsigned(GetPrivateProfileIntW(L"launcher",L"others_drawn",int(GroupOthers),settingsFile.c_str())),32u);
         try{challenge=challenges::chosen(readIni());if(!challenge.empty())challenge=challenges::canonical(challenge);}catch(const std::exception& e){launcher::logSwallow("launcher.ini: the saved challenge was dropped",e);challenge.clear();}   // a damaged one is dropped
         publishJobs=GetPrivateProfileIntW(L"launcher",L"publish_jobs",0,settingsFile.c_str())!=0;
+        saved.steamJoin=GetPrivateProfileIntW(L"launcher",L"steam_join",1,settingsFile.c_str())!=0;
         portMapping=GetPrivateProfileIntW(L"launcher",L"port_mapping",0,settingsFile.c_str())!=0;   // off unless turned on
         directorySetting=utf8(read(L"directory",L""));
         voiceSettings=ds::voice::settingsFromIni(readIni());
@@ -3635,6 +3697,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         int argc=0;auto argv=CommandLineToArgvW(GetCommandLineW(),&argc);if(!argv)throw std::runtime_error("Cannot read launcher arguments.");
         for(int i=1;i<argc;++i){std::wstring a=argv[i];auto value=[&](){if(++i>=argc)throw std::runtime_error("Missing launcher option value.");return std::wstring(argv[i]);};
             if(a==L"--dev-direct")options.direct=true;
+            else if(a==L"--dev-steam-link")devSteamLink=true;   // with --dev-direct: this test copy uses the way through Steam (it holds the Steam that runs on this PC)
             else if(a==L"--classic")classicLook=true;   // the launcher's own controls, not the drawn face
             else if(a==L"--ui-preview")uiPreview=utf8(value());
             else if(a==L"--game-dir")gameFolder=value();
@@ -3700,7 +3763,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         // Playthroughs: opened before anything reads or changes a save. It finishes or rolls back a change that a crash of the
         // launcher interrupted, and never throws: when it cannot read its file, every change refuses and the game is not started.
         {pt::Config c;c.data=options.data;c.store=[]{return saveStore();};c.gameRunning=[]{return gameRunning(gameFolder,!options.direct);};store=std::make_unique<pt::Store>(std::move(c));store->open();
-        options.handOver=ownHandOver;
+        options.handOver=ownHandOver;options.beforeStore=[](const Session* s){linksMakeWay(s&&s->steam);};
          if(!store->note().empty()){diagnostic.Line("playthroughs: "+store->note());}
          if(!store->error().empty()){diagnostic.Line("playthroughs: "+store->error());}
          ownStoryAgain();   // the launcher was closed while the game ran on the ready-made save
@@ -3738,15 +3801,15 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
             Session s=chosenSession();
             // As the window's Host a game: the server, the host's passes and story context, his save on the server before the game.
             if(groupMode==1){s.group=Group::Host;s.secret=devSessionGiven?devSession:groupKey();s.ownerKey=world::identity::hex(keys.pub);
-                launchGame(options,s,[&](Session& prepared){hostIdentity(prepared);if(!options.prepareOnly||options.hostServer)shareBeforeStart(prepared);});jobLaunched(s);return 0;}
+                launchGame(options,s,[&](Session& prepared){hostIdentity(prepared);if(!options.prepareOnly||options.hostServer)shareBeforeStart(prepared);});openHostLink(s,!options.direct);jobLaunched(s);return 0;}
             else {
                 cr_result r{};bool group=false;int kind=groupMode==3?int(CR_EMPTY):recognise(groupTarget,r,group);
                 if(groupMode==3){const auto now=pl::lookAtMain([]{return int64_t(GetTickCount64());});diagnostic.Line("main server: "+pl::mainLine(now));if(!now.why.empty())return 3;
                     s.openJob=openJobId;s=pl::join(now.server,s,{true});s.mainServer=true;}
-                else if(group&&(kind==CR_INVITE||kind==CR_LINK)){launcher::reach::addTyped(r.invite,groupTarget);const int route=groupRoute(r.invite,probeServers(r.invite));std::string said;
-                    if(route<0&&!awayAnswer.empty()&&playAway(r.invite,said)){diagnostic.Line("group join: "+said);return awayAnswer=="yes"?0:3;}
-                    if(route<0)nobodyThere(r.invite);
-                    s=groupJoin(r.invite,route,s);}
+                else if(group&&(kind==CR_INVITE||kind==CR_LINK)){launcher::reach::addTyped(r.invite,groupTarget);std::string said,no;Session there;const bool found=reachGroup(r.invite,s,there,no);
+                    if(!found&&!awayAnswer.empty()&&playAway(r.invite,said)){diagnostic.Line("group join: "+said);return awayAnswer=="yes"?0:3;}
+                    if(!found)nobodyThere(r.invite,no);
+                    s=there;}
                 else if(!group&&kind==CR_ADDRESS&&!r.code[0]) {   // ADDRESS[:SERVER-PORT] with --dev-session as the group's key; not probed
                     ci_invite v{};v.secret=devSession;v.port=uint16_t(r.port?r.port:worldPort(s));v.n=1;v.route[0].kind=CI_LAN;memcpy(v.route[0].ip,r.ip,4);
                     if(std::string said;!awayAnswer.empty()&&groupRoute(v,probeServers(v))<0&&playAway(v,said)){diagnostic.Line("group join: "+said);return awayAnswer=="yes"?0:3;}
