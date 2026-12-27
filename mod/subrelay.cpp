@@ -18,14 +18,14 @@ groupevents::Event show(const Line& l){
     e.data={double(l.kind),double(l.word5),double(l.word6),double(l.mode)};return e;
 }
 groupevents::Event remove(uint64_t key){groupevents::Event e;e.kind="subtitle";e.key=int64_t(key);e.value=0;return e;}
-bool Book::hear(const groupevents::Event& e,Line& out,uint64_t now,bool faraway){
+bool Book::hear(const groupevents::Event& e,Line& out,uint64_t now,bool elsewhere){
     if(e.kind!="subtitle"||e.own||e.value!=1||e.party<=0||e.key<1||e.data.size()!=4)return false;
     const uint64_t k=uint64_t(e.key);
 #ifndef MUTANT_SUBRELAY_STALE
     if(e.age>=StaleAgeS)return false;    // over in the sender's game already
 #endif
 #ifndef MUTANT_SUBRELAY_FAR
-    if(faraway)return false;                // said to somebody elsewhere
+    if(elsewhere)return false;              // for those around the speaker, with nothing of their own on
 #endif
 #ifndef MUTANT_SUBRELAY_OWN_TALK
     if(ownAt_&&now<ownAt_+OwnTalkMs)return false;

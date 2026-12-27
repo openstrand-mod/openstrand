@@ -16,7 +16,8 @@ keyed by its 16 bytes, until a remove names that key; the fake resource is not k
 down itself: after 15 s when its sender's remove never came (a lost event, a player who left; the length follows Stranded
 Together's relay), and it forgets the relayed lines when this game leaves the world. A line heard 8 s or more after it was
 said is not shown. While this game has lines of its own up, and for 8 s after the last one,
-no friend's line is shown, and one that is up is taken down. A line that was up here, this game's own or a
+no friend's line is shown, and one that is up is taken down.
+None comes up in a scene, a menu or a load of this game's own either. A line that was up here, this game's own or a
 friend's copy, is not shown again for ten minutes: every player of a group gets the same radio call when they take the same order.
 A line said by a player known to be more than 60 m away (the player list's distance) is not shown: it is for those around them.
 

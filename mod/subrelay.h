@@ -35,8 +35,9 @@ constexpr uint64_t OwnTalkMs=8000;
 class Book {
 public:
     // Heard from another player at NOW (ms): the line to show now, or nothing (a repeat, an echo, a stale line, a line
-    // this game plays, or that was up here lately). faraway: the player who said it is known to be further than NearM away.
-    bool hear(const groupevents::Event&,Line& out,uint64_t now,bool faraway=false);
+    // this game plays, or that was up here lately). elsewhere: not for this porter now: the player
+    // who said it is known to be further than NearM away, or this game is in a scene, a menu or a load of its own.
+    bool hear(const groupevents::Event&,Line& out,uint64_t now,bool elsewhere=false);
     // This game's own request: remembered, so the relayed copy of the same line is not shown twice. The relayed
     // lines that were up are forgotten and returned for the caller to take down (this game has its own talk now).
     std::vector<uint64_t> localShown(uint64_t key,uint64_t now);

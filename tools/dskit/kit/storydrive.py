@@ -41,7 +41,7 @@ ORDER_RE = re.compile(r'^ \+(?P<arr>[0-9a-f]+) id (?P<id>[0-9a-f]+) state (?P<st
 WATCHED = re.compile(r'^(BODY|DOUBLE|OTHERS|GUARD|ORDER)\b')
 WORLD = re.compile(r'^(MAP area|SPAWN another world|POSE (?:un)?available|AUTO in game|PROGRESS )')
 CALM = ('calm', 'room')
-PASSIVE = ('wait', 'none', 'unrecognised')
+PASSIVE = ('wait', 'none', 'unrecognised', 'radio')
 
 
 class Fault(Exception):
@@ -61,6 +61,8 @@ def classify(line, rules=()):
     for r in rules:
         if re.search(r['match'], line): return 'rule', r
     if 'not ticking' in line: return 'wait', None
+    # A radio call after a hand-in (the Elder, order 20): the codec page talks to its end by itself.
+    if 'CallingRadio' in line and 'menu=Radio' in line: return 'radio', None
     if 'ui_demo_pause_menu_view' in line: return 'demo_pause', None
     if 'ui_game_over_menu_view' in line or re.search(r' flags=\S*\bGameOver\b', line): return 'gameover', None
     if 'ui_common_dialogue' in line or 'CommonDialogue' in line or re.search(r' page=6\b', line): return 'dialogue', None
@@ -347,8 +349,8 @@ class Driver:
             calm_since = None
             if (kind, line) != last_key: last_key, same_since = (kind, line), now
             if kind in PASSIVE:   # nothing is pressed: wait for the state to change
-                if now - same_since > self.patience * (4 if kind == 'wait' else 1):
-                    why = {'wait': 'the mod does not answer (not ticking)', 'none': 'no UI state line in the log (virtual_pad off?)'}.get(kind, 'unrecognised UI state: nothing was pressed')
+                if now - same_since > self.patience * {'wait': 4, 'radio': 20}.get(kind, 1):
+                    why = {'wait': 'the mod does not answer (not ticking)', 'none': 'no UI state line in the log (virtual_pad off?)', 'radio': 'a radio call without an end'}.get(kind, 'unrecognised UI state: nothing was pressed')
                     return done(False, kind='stuck', why=why, ui=line)
                 self.nap(); continue
             if now - same_since > self.stuck: return done(False, kind='stuck', why=f'{kind}: the same state for {self.stuck:.0f} s after {tries.get(kind, 0)} tries', ui=line)

@@ -162,6 +162,7 @@ class StoryPages(unittest.TestCase):
         for line, kind in [('UI state: menu flags=Result page=0:ui_device_menu_view', 'result'),
                            ('UI state: menu flags=TerminalOperation menu=QpidResult dialog=none', 'qpid'),
                            ('UI state: menu flags=TerminalOperation menu=HandOver dialog=none', 'handover'),
+                           ('UI state: menu flags=TerminalOperation+HandcuffDevice+Cutscene+CallingRadio page=0:ui_device_menu_view menu=Radio', 'radio'),
                            ('UI state: menu flags=TerminalOperation dialog=pnl_tutorial', 'tutorial')]:
             self.assertEqual(storydrive.classify(line)[0], kind, line)
         for kind in ('result', 'tutorial', 'qpid', 'handover', 'reward'):

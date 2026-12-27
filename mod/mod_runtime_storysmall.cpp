@@ -61,7 +61,7 @@ namespace mod_runtime {
                 else if(e.kind=="titleflow"&&config.titleFlow)tfCoord.hear(e,t);
                 else if(e.kind=="subtitle"&&config.subtitleRelay){
                     sr::Line line;uint64_t gone=0;
-                    if(srBook.hear(e,line,now,playerFar(e.name,sr::NearM))){
+                    if(srBook.hear(e,line,now,inEvent||cache.gated||playerFar(e.name,sr::NearM))){   // not in a scene, a menu or a load of this game's own
                         if(config.subtitleRelayApply&&srOn){const bool ok=sr::apply(*sampler,line);note(("SUBRELAY "+(e.name.empty()?std::string("player"):e.name)+(ok?" shown: ":" not shown (no owner yet): ")+line.text+"\n").c_str());}
                         else noteLimited("subrelay-would",5000,"SUBRELAY would show (subtitle_relay_apply is off): "+line.text+"\n");}
                     else if(srBook.removeOf(e,gone,now)&&config.subtitleRelayApply&&srOn){const bool ok=sr::applyRemove(*sampler,gone);
