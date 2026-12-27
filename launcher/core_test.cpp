@@ -1075,7 +1075,7 @@ int main(int argc,char** argv) {
         // written only where the mod's own parser accepts it, so a session never fails to start because of a choice.
         using launcher::Group;using launcher::GroupChoices;
         auto cfgOk=[&](const launcher::Session& x){try{return launcher::config(x);}catch(const std::exception& e){require_exit_msg(false,std::string("a key choice never makes a config the mod refuses: ")+e.what());}return std::string();};
-        require_exit_msg(launcher::extras().size()==35,"thirty-five features have a box");
+        require_exit_msg(launcher::extras().size()==36,"thirty-six features have a box");
         {std::set<std::string> seen;for(auto& e:launcher::extras())require_exit_msg(seen.insert(e.key).second&&(GroupChoices{}.*e.field)==e.on,std::string("one entry each, at its default: ")+e.key);}
         // what each feature needs, written out here independently of the code under test
         auto expected=[&](const std::string& key,bool token,bool handover,bool buildReceived,const GroupChoices& c){

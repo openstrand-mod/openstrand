@@ -273,6 +273,12 @@ Design and interfaces: [jobs.md](reference/features/jobs.md); calls: [server-api
 > first: hunted, dragged about 45 m, lost to the catcher. The second Sam, 10 m from the same gazer all the while, is
 > neither found nor touched and has the whole hunt in his game. Result: passed.
 
+> **2026-12-27, live, three copies on one PC at one gazer.** All three 10 m from it, all but one with the breath held, in turn the first, the
+> second, the third and the first again: each time it is run by the game of the one who breathes and asleep in both others (epoch 1 to 4),
+> within 8 s, at the same place to 0.2 m in three turns and 2.2 m while it moved. Then its owner goes 420 m away: after 8 s it is awake in one of the others and asleep in the last.
+> In the run before, the first was caught: both others saw the hands, the tar and where he was dragged, the catcher's fight ran in all three (two visitors), and
+> as he lost it, it ended in the others without a cleared place, with one crater for all. Result: passed.
+
 > **2026-12-27, live, two copies on one PC, what was built and not seen.** A job's truck driven at 39 km/h into a portal: out of the other one
 > on its wheels, its driver still at the wheel, and the other game has it there. A whale `toward` one Sam: without `mercy` he is swallowed at
 > its second attack (annihilation, Game Over; no crater once his save is loaded), with it eight attacks in 130 s and he lives; the eat event

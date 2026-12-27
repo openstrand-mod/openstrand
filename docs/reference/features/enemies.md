@@ -204,8 +204,8 @@ and BTs react to every Sam**). Status: In development,
 following, sleeping and a whole hunt of one Sam beside another run live with two copies on one PC
 ([STATUS.md](../../../STATUS.md#group-enemy-authority-gazers)).
 
-**What has not been run live yet.** (1) The hand-over with three players, and release and wake when the owner leaves; (2) `dskit smoke gazerhp` with the option;
-(3) Order 15's BT-area catcher fight with `host_fights` and `join_fights` while it runs. Run live on 2026-12-26 with two copies: both Sams 11 m from one gazer (it
+**What has not been run live yet.** `dskit smoke gazerhp` with the option. Run live on 2026-12-27 with three copies: the gazer goes to whoever of the three breathes, and to another once its
+owner has left; a hunt, and the catcher's fight after it with two visitors, seen by both others. Run live on 2026-12-26 with two copies: both Sams 11 m from one gazer (it
 is run by the game of the one who breathes while the other holds his breath), and a whole hunt of the one with the other 10 m from the same gazer, untouched.
 A gazer hunt starts through `HuntStart` `0x29b8d60` (pinned in `huntertar.cpp`; Stranded Together's `bt_sense` calls
 the same function when the guest is found).
