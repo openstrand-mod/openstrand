@@ -40,6 +40,7 @@ there; none of them has been read through by a player who speaks it yet.
 |---|---|
 | `{1}`, `{2}` | A name or another line goes here. Keep each once; their order may change |
 | `{#1}` | A number, a time or a distance goes here |
+| `{*1}` | A player's name goes here; it is never translated |
 | `# ...` | A remark, not a line |
 | `@name` | The language in its own words |
 | `@join`, `@comma`, `@stop` | What stands between two sentences, between parts with commas, and at the end of a sentence, when it is not a space, `, ` and `.` |

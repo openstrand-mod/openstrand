@@ -1565,7 +1565,7 @@ Their own work: Matches against others, raids and stolen cargo.	본업: 다른 �
 Their own work: BTs, nights and everything that comes out of the tar.	본업: BT, 밤, 그리고 타르에서 나오는 모든 것.
 {#1} points this week	이번 주 {#1}점
 You: {1}	나: {1}
-{#1} more points to {1}	{1}까지 {#1}점 남음
+{#1} more points to {2}	{2}까지 {#1}점 남음
 The highest rank there is	가장 높은 계급
 Your side	내 진영
 Change sides	진영 바꾸기
@@ -1858,8 +1858,8 @@ Event	이벤트
 Match	대결
 By {1}	제작: {1}
 a player	플레이어
-{#1} player is in it, for {1}	{#1}명 참가 중, {1} 동안
-{#1} players are in it, for {1}	{#1}명 참가 중, {1} 동안
+{#1} player is in it, for {2}	{#1}명 참가 중, {2} 동안
+{#1} players are in it, for {2}	{#1}명 참가 중, {2} 동안
 {#1} minute	{#1}분
 {#1} minutes	{#1}분
 Everyone on the server is invited	서버의 모두를 초대했어요
@@ -3702,7 +3702,7 @@ Looking at this folder	이 폴더를 살펴보는 중
 Remove OpenStrand?	OpenStrand를 제거할까요?
 The game starts as before then. The desktop shortcut and the invite links go too. Your co-op saves and settings stay.	그러면 게임은 예전처럼 시작해요. 바탕 화면 바로 가기와 초대 링크도 사라져요. 협동 저장 파일과 설정은 그대로 남아요.
 Remove	제거
-Keep it	유지
+Keep it	그대로 두기
 Removing...	제거하는 중...
 Taking OpenStrand out of the game	게임에서 OpenStrand를 빼는 중
 The game is running. Close it, then try again.	게임이 실행 중이에요. 닫은 다음 다시 시도해요.
@@ -4997,6 +4997,17 @@ Play on alone	혼자 이어서 플레이
 Not joined: the group's server did not answer.	참가하지 않았어요. 그룹 서버가 응답하지 않았어요.
 You play on alone in {1}.	{1}에서 혼자 이어서 플레이해요.
 The orders you finish go to the group when its server is back.	완료한 의뢰는 서버가 다시 켜지면 그룹에 전해져요.
+You joined with a copy of another player's cargo ({#1} items). What should happen to it? ({#2} s)	다른 플레이어의 화물 사본({#1}개)이 있어요. 어떻게 할까요? ({#2}초)
+You joined with a copy of another player's cargo ({#1} item). What should happen to it? ({#2} s)	다른 플레이어의 화물 사본({#1}개)이 있어요. 어떻게 할까요? ({#2}초)
+Story cargo only ({#1} put aside, kept safe)	스토리 화물만 ({#1}개는 안전하게 보관)
+Story cargo only (nothing to put aside)	스토리 화물만 (따로 둘 것 없음)
+Remove the copies of theirs ({#1} put aside, kept safe)	상대 화물의 사본 빼기 ({#1}개는 안전하게 보관)
+Remove the copies of theirs (nothing to put aside)	상대 화물의 사본 빼기 (따로 둘 것 없음)
+No answer in time: you keep the copy of the other player's cargo.	시간이 지나서 다른 플레이어의 화물 사본을 그대로 둬요.
+Your other game has already answered this for this save.	이 세이브에 대해서는 다른 게임에서 이미 답했어요.
+That answer stands.	그 답이 유지돼요.
+{#1} items of the other player's cargo were put aside, kept safe on the server.	다른 플레이어의 화물 {#1}개를 서버에 안전하게 보관했어요.
+{#1} item of the other player's cargo was put aside, kept safe on the server.	다른 플레이어의 화물 {#1}개를 서버에 안전하게 보관했어요.
 Your group's story has split.	그룹의 이야기가 둘로 갈라졌어요.
 Whoever runs the server chooses which way it goes on.	어느 쪽으로 이어 갈지는 서버 주인이 정해요.
 The group goes on from another save now.	그룹이 이제 다른 저장 파일에서 이어 해요.

@@ -62,9 +62,12 @@ public:
     // Module unload: the dialogue is closed if it is up, the slots go back, the controls are given back.
     void shutdown(Port&);
     bool up() const {return active_;}
+    // The title and the buttons in the player's language, as they go to the game. None: as they are.
+    std::function<std::u16string(const std::u16string&)> words;
     const std::string& activeId() const {return id_;}
     std::vector<std::string> takeLog(){auto o=std::move(log_);log_.clear();return o;}
 private:
+    std::u16string said(const std::string& english) const;
     void finish(Port&,const char* why);
     bool active_=false,closing_=false,seenCurrent_=false,overMenuFailed_=false;
     std::string id_,shown_;uint64_t openedAt_=0,retitled_=0,retryAt_=0,deadline_=0;bool over_=false;

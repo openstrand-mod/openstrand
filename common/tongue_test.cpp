@@ -3,8 +3,14 @@
 #include "tongue.h"
 #include "test_support.h"
 #include <cstdio>
+#include <fstream>
+#include <iterator>
 using namespace common::tongue;
-int main(){
+int main(int count,char** files){
+    // Every line of the real tables can be read: one that cannot be stays English and nobody hears of it.
+    for(int i=1;i<count;++i){std::ifstream in(files[i],std::ios::binary);const std::string text{std::istreambuf_iterator<char>(in),{}};std::string wrong;const Table real(text,&wrong);
+        if(!wrong.empty())std::printf("%s: %s\n",files[i],wrong.c_str());
+        CHECK(wrong.empty()&&real.lines()>1000);}
     std::string why;
     const Table t("# a comment\n@name\tDeutsch\nPlay\tSpielen\n{1} and {2}\t{1} und {2}\nGenerator\tGenerator\nWatchtower\tWachturm\nPlace {1}\t{1} hinstellen\nHold {1}\tHalte {1}\nLeave {1}\t{1} verlassen\nBuild with {1}\tMit {1} bauen\n{1} x{#2}\t{#2} mal {1}\n[New] {1}\t[Neu] {1}\n{1} is busy.\t{1} hat zu tun.\n{1} is far away. Travel there first.\tZu {1} musst du erst reisen.\nNot done: {1}\tNicht gemacht: {1}\nGo to the start of {1}\tZum Start von {1}\n{#1} m away\t{#1} m entfernt\n{#1} players here\t{#1} Spieler hier\n"
         "{1} wants to play {2}\t{2}: {1} will spielen\nIt rains.\tEs regnet.\nTake cover\tDeckung\nOnly you are here\tNur du bist hier\n{#1} on the way\t{#1} unterwegs\n{1} m\t{1} Meter\nNot yet\t\n",&why);
@@ -41,5 +47,9 @@ int main(){
     {Table t("From {1}: {2}.\tVon {1}: {2}.\nMine ({1}) is kept.\tMeiner ({1}) bleibt.\nIt rains.\tEs regnet.\nNo\tNein\n");
      CHECK(t.say("From Bea: No. 25 \"Drop\" - 3:20. It rains.")=="Von Bea: No. 25 \"Drop\" - 3:20. Es regnet.");
      CHECK(t.say("Mine (No. 23 \"Drop\" - 1:02) is kept. It rains.")=="Meiner (No. 23 \"Drop\" - 1:02) bleibt. Es regnet."&&t.say("No. It rains.")=="Nein. Es regnet.");}
+    // {*1}: a name, as it is, also where the table knows the same words, and also as a line that is a name itself.
+    {Table t("{*1} has it\t{*1} hat es\n{*1} knocked out {*2}.\t{*2} liegt wegen {*1}.\nYou knocked out {*1}: +{#2} points.\t{*1} liegt: +{#2} Punkte.\n{1} is here\t{1} ist da\nHammer\tEin Hammer\n",&why);
+     CHECK(why.empty()&&t.lines()==5&&t.say("Hammer is here")=="Ein Hammer ist da"&&t.say("Hammer has it")=="Hammer hat es"&&t.say("Hammer has it",Said::Name)=="Hammer hat es");
+     CHECK(t.say("Ann knocked out Hammer.")=="Hammer liegt wegen Ann."&&t.say("You knocked out Hammer: +50 points.")=="Hammer liegt: +50 Punkte.");}
     if(failures)return 1;
     std::puts("tongue: ok");return 0;}

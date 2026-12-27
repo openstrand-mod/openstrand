@@ -34,6 +34,10 @@ static void opening(){
     // rows: 1 and 5 are refused, 2 and 4 are fine
     {Dialogs e;Fake g;Want w=want("x");w.rows={"One"};CHECK(e.step(0,{w},ok(),g).empty()&&g.opens==0);w.rows={"1","2","3","4","5"};e.step(0,{w},ok(),g);CHECK(g.opens==0);
      w.rows={"1","2","3","4"};e.step(0,{w},ok(),g);CHECK(g.opens==1);}
+    // in the player's language: the title, the buttons and the countdown; what the game is told is not what decides about a new title
+    {Dialogs e;Fake g;e.words=[](const std::u16string& t){return u"<"+t+u">";};Want w=want("x",60000);e.step(1000,{w},ok(),g);
+     CHECK(g.opens==1&&g.title==u"<Title x>"&&g.rows.size()==3&&g.rows[0]==u"<Agree>"&&g.rows[2]==u"<Later>");
+     e.step(5000,{w},ok(),g);CHECK(g.titles==0);w.title="Title x 40 s";e.step(9000,{w},ok(),g);CHECK(g.titles==1&&g.title==u"<Title x 40 s>");}
 }
 static void screens(){
     // never during a cutscene, loading, Game Over, a pause, another page or a busy UI; a terminal menu only when allowed

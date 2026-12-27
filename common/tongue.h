@@ -2,9 +2,10 @@
 // What the launcher and the drawing over the game say, in the player's language (docs/contributing/translating.md). The code speaks English; one
 // table per language (lang/CODE.tsv, in the program itself) turns a finished English line into another. A line not in the table stays English.
 // A table line is "English TAB translation". {1}, {2} stand for whatever is there (itself said in the language when the table has it), {#1} only
-// for a number, a time or a distance. Lines of several sentences, or of parts with commas, are taken apart when every part is known.
+// for a number, a time or a distance, {*1} for a name, which stays as it is. Lines of several sentences, or of parts with commas, are taken apart when every part is known.
 // What players call their jobs and things is theirs: "Hold the hill" is no order to hold "the hill". So a name (Said::Name), and what stands
 // in a place of a line, is only translated as a whole line, with numbers in it, or by a pattern of more than one word.
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <set>
@@ -17,8 +18,8 @@ std::string ofGame(unsigned eLanguage);                        // of the game's 
 std::string closest(const std::string& locale);                // of a Windows locale name ("zh-CN", "de-AT"): the language here, "en" when there is none
 enum class Said : uint8_t { Line,Name };
 class Table {
-    struct Part { std::string text;int hole=0;bool number=false; };   // hole: 0 none, else which one follows the text
-    struct Pattern { std::vector<Part> from,to;size_t weight=0;bool loose=false,weak=false; };   // loose: one word and then anything ("Hold {1}"); weak: hardly a word between two places ("{1} and {2}")
+    struct Part { std::string text;int hole=0;bool number=false,name=false; };   // hole: 0 none, else which one follows the text
+    struct Pattern { std::vector<Part> from,to;std::array<bool,10> names{};size_t weight=0;bool loose=false,weak=false; };   // loose: one word and then anything ("Hold {1}"); weak: hardly a word between two places ("{1} and {2}")
 public:
     explicit Table(const std::string& tsv,std::string* why=nullptr);   // why: the first line that is not in the form, "" when all are
     std::string say(const std::string& english,Said as=Said::Line) const;   // the line itself when it is not known

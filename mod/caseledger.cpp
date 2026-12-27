@@ -750,13 +750,13 @@ void Core::applyHello(const Pending& p,const HelloReply& h){
         if(!again)out_.log.push_back("joiner cargo: asked what to do with the host's copy ("+std::to_string(h.question.have)+" items; "+std::to_string(h.question.order)+" would be put aside for order, "+std::to_string(h.question.merge)+" for merge; "+std::to_string(h.question.seconds)+" s)");
     }else if(question_.active){
         question_=Question{};askSlots_.clear();answerInFlight_=false;
-        if(p.answer=="timeout"&&!aside)out_.notices.push_back("No answer in time: you keep the host's cargo copy");
-        else if(!h.decided.empty()&&p.answer!=h.decided&&!(h.decided=="timeout"))out_.notices.push_back("Your other game already chose for this save ("+h.decided+"); that choice stands");
+        if(p.answer=="timeout"&&!aside)out_.notices.push_back("No answer in time: you keep the copy of the other player's cargo.");
+        else if(!h.decided.empty()&&p.answer!=h.decided&&!(h.decided=="timeout"))out_.notices.push_back("Your other game has already answered this for this save. That answer stands.");
         answerWanted_.clear();answerSent_=p.answer;
         out_.log.push_back("joiner cargo: the question is closed"+(p.answer.empty()?std::string():" (answer "+p.answer+")")+(h.decided.empty()?std::string():", decided: "+h.decided));}
     if(aside&&!h.batch.empty()){
         confirmBatch_=h.batch;confirmSent_=false;confirmAt_=0;
-        if(h.own.state.empty())out_.notices.push_back(std::to_string(aside)+(aside==1?" item":" items")+" of the host's cargo copy "+(aside==1?"was":"were")+" put aside, kept safe on the server");
+        if(h.own.state.empty())out_.notices.push_back(std::to_string(aside)+(aside==1?" item":" items")+" of the other player's cargo "+(aside==1?"was":"were")+" put aside, kept safe on the server.");
         out_.log.push_back("joiner cargo: "+std::to_string(aside)+" items put aside (batch "+h.batch+")");}
 }
 

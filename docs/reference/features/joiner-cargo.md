@@ -41,7 +41,7 @@ group gets duplicates.
 
 With the rule `ask` and something to put aside, the server answers the first hello with a question (how many items, how
 many each answer would put aside, the seconds left). The mod holds those items out of every report and shows the game's own
-dialog (`joinerask.h`, drawn by `storydialog.h`) with three buttons: Story cargo only, Remove copies of the host's cargo,
+dialog (`joinerask.h`, drawn by `storydialog.h`) with three buttons: Story cargo only, Remove the copies of theirs,
 Keep it. Keep it is the last button, the one the game focuses, and backing out only asks again after 15 s. The question
 ends with the answer, with the time running out (`joiner_cargo_timeout_seconds`, then the rule's fallback
 `joiner_cargo_fallback`, with a notice), or when the player's other game of the same account answers first. A reload during the

@@ -12,6 +12,14 @@ std::u16string wide(const std::string& s){
         if(cp>=0x10000){cp-=0x10000;out+=char16_t(0xd800+(cp>>10));out+=char16_t(0xdc00+(cp&0x3ff));}else out+=char16_t(cp);
         i+=n;}
     return out;}
+std::u16string Dialogs::said(const std::string& english) const {
+    const auto text=wide(english);
+#ifndef MUTANT_STORYDIALOG_WORDS
+    return words?words(text):text;
+#else
+    return text;
+#endif
+}
 bool mayOpen(const Env& e,bool overMenu){
 #ifdef MUTANT_STORYDIALOG_ENV
     return true;
@@ -78,7 +86,7 @@ std::vector<Result> Dialogs::step(uint64_t now,const std::vector<Want>& wants,co
 #endif
                    true){
                     retitled_=now;
-                    if(!port.retitle(wide(want->title)))log_.push_back("STORYDIALOG title not rewritten id="+id_);
+                    if(!port.retitle(said(want->title)))log_.push_back("STORYDIALOG title not rewritten id="+id_);
                     shown_=want->title;}}}
         if(active_&&closing_&&now>=openedAt_+NeverOpenedMs+10000){finish(port,"stuck closing");}   // the game never took it down: the slots go back anyway
         return out;}
@@ -95,8 +103,8 @@ std::vector<Result> Dialogs::step(uint64_t now,const std::vector<Want>& wants,co
 #endif
     }
     if(!best)return out;
-    std::vector<std::u16string> rows;for(auto& r:best->rows)rows.push_back(wide(r));
-    const std::string why=port.open(rows,wide(best->title),env.menu);
+    std::vector<std::u16string> rows;for(auto& r:best->rows)rows.push_back(said(r));
+    const std::string why=port.open(rows,said(best->title),env.menu);
     if(!why.empty()){log_.push_back("STORYDIALOG refused id="+best->id+": "+why);retryAt_=now+RetryMs;port.restore();return out;}
 #ifndef MUTANT_STORYDIALOG_NO_HOLD
     hold_.opened();

@@ -2,11 +2,11 @@
 namespace mod::joinerask {
 std::string title(const caseledger::Core::Question& q,uint64_t now){
     const uint64_t left=q.deadline>now?(q.deadline-now+999)/1000:0;
-    return "You joined with a copy of the host's cargo ("+std::to_string(q.have)+(q.have==1?" item":" items")+"). What should happen to it? ("+std::to_string(left)+" s)";
+    return "You joined with a copy of another player's cargo ("+std::to_string(q.have)+(q.have==1?" item":" items")+"). What should happen to it? ("+std::to_string(left)+" s)";
 }
 std::vector<std::string> rows(const caseledger::Core::Question& q){
     auto n=[](unsigned c){return c?std::to_string(c)+" put aside, kept safe":std::string("nothing to put aside");};
-    return {"Story cargo only ("+n(q.order)+")","Remove copies of the host's cargo ("+n(q.merge)+")","Keep it"};
+    return {"Story cargo only ("+n(q.order)+")","Remove the copies of theirs ("+n(q.merge)+")","Keep it"};
 }
 std::vector<storydialog::Want> Asker::wants(const caseledger::Core::Question& q,uint64_t now){
     std::vector<storydialog::Want> out;

@@ -31,7 +31,7 @@ CB_GETCOUNT, CB_GETCURSEL, CB_GETLBTEXT, CB_GETLBTEXTLEN, CB_SETCURSEL = 0x0146,
 TCM_GETITEMCOUNT, TCM_GETCURSEL, TCM_SETCURFOCUS = 0x1304, 0x130B, 0x1330
 BN_CLICKED, LBN_SELCHANGE, CBN_SELCHANGE = 0, 1, 1
 WS_VISIBLE, GWL_STYLE, CF_UNICODETEXT = 0x10000000, -16, 13
-MAIN, POPUP, DIALOG = 'OpenStrandLauncher', 'OpenStrandPopup', '#32770'
+MAIN, POPUP, DIALOG, FACE = 'OpenStrandLauncher', 'OpenStrandPopup', '#32770', 'OpenStrandFace'
 
 
 class Refused(Exception):
@@ -105,11 +105,17 @@ def tab_control(pid):
     raise Refused('no tab control')
 
 
+def faced(pid):
+    """Whether the launcher draws its own picture (class OpenStrandFace): its real windows are then there but never shown."""
+    return any(c == FACE for _, c in tops(pid))
+
+
 def boxes(pid):
     """Message boxes and the launcher's pop-ups that are shown: title, texts, buttons."""
     out = []
+    drawn = faced(pid)
     for h, c in tops(pid):
-        if c not in (DIALOG, POPUP) or not user32.IsWindowVisible(h): continue
+        if c not in (DIALOG, POPUP) or not (user32.IsWindowVisible(h) or drawn and c == POPUP): continue
         box = dict(kind='message' if c == DIALOG else 'popup', title=text(h), texts=[], buttons=[])
         for k in children(h):
             kc, t = cls(k), text(k)
@@ -248,8 +254,9 @@ def op_kill(a):
 
 def pop_window(pid):
     """The newest shown pop-up of the launcher (a message box over it comes first in the z-order and is not it)."""
+    drawn = faced(pid)
     for h, c in tops(pid):
-        if c == POPUP and user32.IsWindowVisible(h) and user32.IsWindowEnabled(h): return h
+        if c == POPUP and (user32.IsWindowVisible(h) or drawn) and user32.IsWindowEnabled(h): return h
     raise Refused('no enabled pop-up')
 
 

@@ -1565,7 +1565,7 @@ Their own work: Matches against others, raids and stolen cargo.	Их собст�
 Their own work: BTs, nights and everything that comes out of the tar.	Их собственное дело: Твари, ночи и всё, что выходит из смолы.
 {#1} points this week	Очков за неделю: {#1}
 You: {1}	Вы: {1}
-{#1} more points to {1}	До звания «{1}» осталось очков: {#1}
+{#1} more points to {2}	До звания «{2}» осталось очков: {#1}
 The highest rank there is	Выше звания нет
 Your side	Ваша сторона
 Change sides	Сменить сторону
@@ -1858,8 +1858,8 @@ Event	Событие
 Match	Матч
 By {1}	От {1}
 a player	игрок
-{#1} player is in it, for {1}	В нём игроков: {#1}, {1}
-{#1} players are in it, for {1}	В них игроков: {#1}, {1}
+{#1} player is in it, for {2}	В нём игроков: {#1}, {2}
+{#1} players are in it, for {2}	В них игроков: {#1}, {2}
 {#1} minute	минут: {#1}
 {#1} minutes	минут: {#1}
 Everyone on the server is invited	Приглашены все на сервере
@@ -4997,6 +4997,17 @@ Play on alone	Играть дальше одному
 Not joined: the group's server did not answer.	Вы не присоединились: сервер группы не ответил.
 You play on alone in {1}.	Вы играете дальше без остальных в {1}.
 The orders you finish go to the group when its server is back.	Выполненные вами заказы попадут к группе, когда её сервер вернётся.
+You joined with a copy of another player's cargo ({#1} items). What should happen to it? ({#2} s)	У тебя копия груза другого игрока (предметов: {#1}). Что с ней сделать? ({#2} с)
+You joined with a copy of another player's cargo ({#1} item). What should happen to it? ({#2} s)	У тебя копия груза другого игрока (предметов: {#1}). Что с ней сделать? ({#2} с)
+Story cargo only ({#1} put aside, kept safe)	Только сюжетный груз (отложить: {#1}, сохранятся)
+Story cargo only (nothing to put aside)	Только сюжетный груз (откладывать нечего)
+Remove the copies of theirs ({#1} put aside, kept safe)	Убрать копии чужого груза (отложить: {#1}, сохранятся)
+Remove the copies of theirs (nothing to put aside)	Убрать копии чужого груза (откладывать нечего)
+No answer in time: you keep the copy of the other player's cargo.	Ответа не было: копия груза другого игрока остаётся у тебя.
+Your other game has already answered this for this save.	Другая твоя игра уже ответила на это для этого сохранения.
+That answer stands.	Тот ответ остаётся в силе.
+{#1} items of the other player's cargo were put aside, kept safe on the server.	Груз другого игрока отложен (предметов: {#1}) и хранится на сервере.
+{#1} item of the other player's cargo was put aside, kept safe on the server.	Груз другого игрока отложен (предметов: {#1}) и хранится на сервере.
 Your group's story has split.	История вашей группы разделилась.
 Whoever runs the server chooses which way it goes on.	Как она пойдёт дальше, решает владелец сервера.
 The group goes on from another save now.	Теперь группа продолжает с другого сохранения.

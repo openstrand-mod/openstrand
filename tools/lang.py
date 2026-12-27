@@ -11,7 +11,7 @@ from pathlib import Path
 
 LANG = Path(__file__).resolve().parents[1] / 'lang'
 SETTINGS = ('@name', '@join', '@comma', '@stop')
-HOLES = re.compile(r'\{(#?)([1-9])\}')
+HOLES = re.compile(r'\{([#*]?)([1-9])\}')
 
 
 def keys(path=None):
@@ -41,6 +41,8 @@ def judge(settings, lines, known):
         if not b: continue
         if sorted(HOLES.findall(a)) != sorted(HOLES.findall(b)) and not set(HOLES.findall(b)) <= set(HOLES.findall(a)): wrong.append(f'other places in braces: {a} -> {b}')
         elif set(HOLES.findall(a)) - set(HOLES.findall(b)): wrong.append(f'a place in braces is missing: {a} -> {b}')
+        if len({n for _, n in HOLES.findall(a)}) != len(HOLES.findall(a)): wrong.append(f'one number for two places: {a}')
+        if '{' in HOLES.sub('', a): wrong.append(f'a brace that is no place: {a}')
         if b != b.strip(): wrong.append(f'a space at an end: {a}')
         if '"' in b and '"' not in a: wrong.append(f'a straight quotation mark: {a} -> {b}')
     return wrong

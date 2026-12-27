@@ -90,6 +90,7 @@ void Runtime::driveStoryDialogs(const std::vector<mod::storydialog::Want>& wants
     }
     // Another page is up (a menu the game opened, not ours).
     env.pageUp=st.menuKnown&&st.page!=0&&!storyDialogs.up();
+    if(!storyDialogs.words)storyDialogs.words=[this](const std::u16string& t){return pageWords(t);};
     auto results=storyDialogs.step(now,wants,env,*storyDialogPort);
     for(const auto& line:storyDialogs.takeLog())note((line+"\n").c_str());
     if(!results.empty()){

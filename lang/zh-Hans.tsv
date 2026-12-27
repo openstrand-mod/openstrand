@@ -1568,7 +1568,7 @@ Their own work: Matches against others, raids and stolen cargo.	他们的本行�
 Their own work: BTs, nights and everything that comes out of the tar.	他们的本行：BT、黑夜，以及从焦油里冒出来的一切。
 {#1} points this week	本周 {#1} 分
 You: {1}	你：{1}
-{#1} more points to {1}	距离{1}还差 {#1} 分
+{#1} more points to {2}	距离{2}还差 {#1} 分
 The highest rank there is	最高头衔
 Your side	你的阵营
 Change sides	更换阵营
@@ -1861,8 +1861,8 @@ Event	活动
 Match	比赛
 By {1}	来自{1}
 a player	一名玩家
-{#1} player is in it, for {1}	有{#1}名玩家参与，{1}
-{#1} players are in it, for {1}	有{#1}名玩家参与，{1}
+{#1} player is in it, for {2}	有{#1}名玩家参与，{2}
+{#1} players are in it, for {2}	有{#1}名玩家参与，{2}
 {#1} minute	{#1}分钟
 {#1} minutes	{#1}分钟
 Everyone on the server is invited	邀请了服务器上的所有人
@@ -5000,6 +5000,17 @@ Play on alone	独自继续
 Not joined: the group's server did not answer.	未加入：小组的服务器没有响应。
 You play on alone in {1}.	你在{1}中独自继续。
 The orders you finish go to the group when its server is back.	服务器恢复后，你完成的订单会传给小组。
+You joined with a copy of another player's cargo ({#1} items). What should happen to it? ({#2} s)	你带着另一位玩家货物的副本（{#1}件）。要怎么处理？（{#2}秒）
+You joined with a copy of another player's cargo ({#1} item). What should happen to it? ({#2} s)	你带着另一位玩家货物的副本（{#1}件）。要怎么处理？（{#2}秒）
+Story cargo only ({#1} put aside, kept safe)	只留剧情货物（{#1}件另外妥善保管）
+Story cargo only (nothing to put aside)	只留剧情货物（没有需要另外保管的）
+Remove the copies of theirs ({#1} put aside, kept safe)	移除对方货物的副本（{#1}件另外妥善保管）
+Remove the copies of theirs (nothing to put aside)	移除对方货物的副本（没有需要另外保管的）
+No answer in time: you keep the copy of the other player's cargo.	超时未回答：你保留另一位玩家货物的副本。
+Your other game has already answered this for this save.	你的另一个游戏已经为这个存档回答过了。
+That answer stands.	以那次回答为准。
+{#1} items of the other player's cargo were put aside, kept safe on the server.	另一位玩家的{#1}件货物已另外保管，在服务器上很安全。
+{#1} item of the other player's cargo was put aside, kept safe on the server.	另一位玩家的{#1}件货物已另外保管，在服务器上很安全。
 Your group's story has split.	你们组的剧情分成了两条。
 Whoever runs the server chooses which way it goes on.	由服务器的拥有者选择从哪条继续。
 The group goes on from another save now.	组现在从另一个存档继续。

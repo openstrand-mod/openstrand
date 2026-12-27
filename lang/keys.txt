@@ -1573,7 +1573,7 @@ Their own work: Matches against others, raids and stolen cargo.
 Their own work: BTs, nights and everything that comes out of the tar.
 {#1} points this week
 You: {1}
-{#1} more points to {1}
+{#1} more points to {2}
 The highest rank there is
 Your side
 Change sides
@@ -1866,8 +1866,8 @@ Event
 Match
 By {1}
 a player
-{#1} player is in it, for {1}
-{#1} players are in it, for {1}
+{#1} player is in it, for {2}
+{#1} players are in it, for {2}
 {#1} minute
 {#1} minutes
 Everyone on the server is invited
@@ -4971,6 +4971,17 @@ Play on alone
 Not joined: the group's server did not answer.
 You play on alone in {1}.
 The orders you finish go to the group when its server is back.
+You joined with a copy of another player's cargo ({#1} items). What should happen to it? ({#2} s)
+You joined with a copy of another player's cargo ({#1} item). What should happen to it? ({#2} s)
+Story cargo only ({#1} put aside, kept safe)
+Story cargo only (nothing to put aside)
+Remove the copies of theirs ({#1} put aside, kept safe)
+Remove the copies of theirs (nothing to put aside)
+No answer in time: you keep the copy of the other player's cargo.
+Your other game has already answered this for this save.
+That answer stands.
+{#1} items of the other player's cargo were put aside, kept safe on the server.
+{#1} item of the other player's cargo was put aside, kept safe on the server.
 Your group's story has split.
 Whoever runs the server chooses which way it goes on.
 The group goes on from another save now.

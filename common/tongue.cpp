@@ -30,11 +30,11 @@ std::vector<Table::Part> Table::parts(const std::string& s,bool& good){
     std::vector<Part> v;std::string text;
     for(size_t i=0;i<s.size();){
         if(s[i]=='{'){
-            size_t j=i+1;const bool number=j<s.size()&&s[j]=='#';j+=number;
-            if(j+1<s.size()&&s[j]>='1'&&s[j]<='9'&&s[j+1]=='}'){v.push_back({text,s[j]-'0',number});text.clear();i=j+2;continue;}
+            size_t j=i+1;const bool number=j<s.size()&&s[j]=='#',name=j<s.size()&&s[j]=='*';j+=number||name;
+            if(j+1<s.size()&&s[j]>='1'&&s[j]<='9'&&s[j+1]=='}'){v.push_back({text,s[j]-'0',number,name});text.clear();i=j+2;continue;}
             good=false;}
         text+=s[i++];}
-    if(!text.empty()||v.empty())v.push_back({text,0,false});
+    if(!text.empty()||v.empty())v.push_back({text});
     return v;}
 Table::Table(const std::string& tsv,std::string* why):h_(std::make_shared<Hidden>()){
     size_t line=0;if(why)why->clear();
@@ -50,7 +50,7 @@ Table::Table(const std::string& tsv,std::string* why):h_(std::make_shared<Hidden
         if(to.empty())continue;                                      // not translated yet
         if(from.find('{')==std::string::npos){h_->exact[from]=to;++lines_;continue;}
         Pattern p;bool good=true;p.from=parts(from,good);p.to=parts(to,good);
-        std::set<int> a,b;for(auto& x:p.from){if(x.hole&&!a.insert(x.hole).second)good=false;p.weight+=x.text.size();}for(auto& x:p.to)if(x.hole)b.insert(x.hole);
+        std::set<int> a,b;for(auto& x:p.from){if(x.hole&&!a.insert(x.hole).second)good=false;if(x.name)p.names[size_t(x.hole)]=true;p.weight+=x.text.size();}for(auto& x:p.to)if(x.hole)b.insert(x.hole);
         for(size_t i=0;i+1<p.from.size();++i)if(p.from[i].hole&&p.from[i+1].text.empty()&&p.from[i+1].hole)good=false;   // two holes side by side: nobody knows where one ends
         if(!good||!std::includes(a.begin(),a.end(),b.begin(),b.end())||!p.weight){bad("the places in braces do not fit");continue;}
         p.loose=p.from.size()==1&&p.from[0].hole&&!p.from[0].number&&p.from[0].text.find(' ')+1==p.from[0].text.size()&&p.from[0].text!="Leave "&&p.from[0].text!="By ";   // these two stand around a name on a card of our own
@@ -107,7 +107,7 @@ bool Table::find(const std::string& s,std::string& out,int depth,Said as,bool wh
         // The full stop of the sentence is not part of what stands in its last place: "Playing: {1}" had a "no save yet." that nothing knows.
         if(p.from.back().hole&&s.size()>2&&s.back()=='.'&&s[s.size()-2]!='.'){std::string v;if(find(s.substr(0,s.size()-1),v,depth+1,as,whole)){out=v+stop_;return true;}}
         out.clear();
-        for(auto& x:p.to){out+=x.text;if(x.hole){std::string v;out+=numberLike(held[x.hole])||!find(held[x.hole],v,depth+1,Said::Name)?held[x.hole]:v;}}
+        for(auto& x:p.to){out+=x.text;if(x.hole){std::string v;out+=p.names[size_t(x.hole)]||numberLike(held[x.hole])||!find(held[x.hole],v,depth+1,Said::Name)?held[x.hole]:v;}}
         return true;}
     if((!whole&&split(s,out,depth,as,true))||split(s,out,depth,as,false))return true;
     // "Trampled by the giant" at the beginning of a line, where the table has it as a part of one.

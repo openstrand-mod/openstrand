@@ -6,10 +6,10 @@ using namespace mod::joinerask;
 namespace sd=mod::storydialog;
 static void words(){
     mod::caseledger::Core::Question q;q.active=true;q.have=34;q.order=34;q.merge=12;q.deadline=130000;q.id=1;
-    CHECK(title(q,10000)=="You joined with a copy of the host's cargo (34 items). What should happen to it? (120 s)");
-    CHECK(title(q,129500)=="You joined with a copy of the host's cargo (34 items). What should happen to it? (1 s)");
-    auto r=rows(q);CHECK(r.size()==3&&r[0]=="Story cargo only (34 put aside, kept safe)"&&r[1]=="Remove copies of the host's cargo (12 put aside, kept safe)"&&r[2]=="Keep it");
-    q.merge=0;q.have=1;CHECK(rows(q)[1]=="Remove copies of the host's cargo (nothing to put aside)"&&title(q,0).find("(1 item)")!=std::string::npos);
+    CHECK(title(q,10000)=="You joined with a copy of another player's cargo (34 items). What should happen to it? (120 s)");
+    CHECK(title(q,129500)=="You joined with a copy of another player's cargo (34 items). What should happen to it? (1 s)");
+    auto r=rows(q);CHECK(r.size()==3&&r[0]=="Story cargo only (34 put aside, kept safe)"&&r[1]=="Remove the copies of theirs (12 put aside, kept safe)"&&r[2]=="Keep it");
+    q.merge=0;q.have=1;CHECK(rows(q)[1]=="Remove the copies of theirs (nothing to put aside)"&&title(q,0).find("(1 item)")!=std::string::npos);
 }
 static void flow(){
     mod::caseledger::Core::Question q;q.active=true;q.have=3;q.order=2;q.merge=1;q.deadline=130000;q.id=7;

@@ -13,6 +13,7 @@ verification status is in [STATUS.md](STATUS.md).
 - **The lines about your shared order are easier to read.** They stand below the game's own order text instead of on top of it, and say what is still to be picked up. A case on a friend's back is no longer called missing.
 - **The card at the terminal is out of the way.** What friends have delivered and what is still missing is shown where you hand in, not on top of the other pages, and it is shorter. When nobody else has the order it stays away.
 - **Keys you expect.** The middle mouse button pings, as **B** does, and **Enter** opens the chat, as **Y** does. The key to hold for voice is **Caps Lock** unless you chose one: **T**, the one before, also turned the game's camera.
+- **More of the game speaks your language.** The questions of the game's own boxes, as the one about cargo you took over with a save, and the lines of shoot-outs and of the crate match ("Ann knocked you out.") stayed English in every language.
 - After a cutscene no more old lines about who was watching it, and the vote to skip is shown once, not twice.
 - A friend's subtitle no longer stays on your screen for good when you open the map or the pause menu while it is up. You see it once, not once per friend, only when the friend is near you, and never on top of a talk of your own.
 - The line for handing cargo to a friend is in your language now, and says "1 case" instead of "1 cases".

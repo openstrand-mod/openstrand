@@ -1568,7 +1568,7 @@ Their own work: Matches against others, raids and stolen cargo.	本業：対戦�
 Their own work: BTs, nights and everything that comes out of the tar.	本業：BT、夜、そしてタールから現れるすべて。
 {#1} points this week	今週{#1}ポイント
 You: {1}	自分：{1}
-{#1} more points to {1}	{1}まであと{#1}ポイント
+{#1} more points to {2}	{2}まであと{#1}ポイント
 The highest rank there is	これ以上ない最高の階級
 Your side	自分の陣営
 Change sides	陣営を変える
@@ -1861,8 +1861,8 @@ Event	イベント
 Match	対戦
 By {1}	作者：{1}
 a player	プレイヤー
-{#1} player is in it, for {1}	{#1}人が参加中、{1}
-{#1} players are in it, for {1}	{#1}人が参加中、{1}
+{#1} player is in it, for {2}	{#1}人が参加中、{2}
+{#1} players are in it, for {2}	{#1}人が参加中、{2}
 {#1} minute	{#1}分
 {#1} minutes	{#1}分
 Everyone on the server is invited	サーバーの全員を招待
@@ -3705,7 +3705,7 @@ Looking at this folder	このフォルダを確認しています
 Remove OpenStrand?	OpenStrandを削除しますか？
 The game starts as before then. The desktop shortcut and the invite links go too. Your co-op saves and settings stay.	ゲームは元どおりに起動します。デスクトップのショートカットと招待リンクも削除されます。コープのセーブと設定は残ります。
 Remove	削除
-Keep it	残す
+Keep it	そのまま持つ
 Removing...	削除中...
 Taking OpenStrand out of the game	ゲームからOpenStrandを取り除いています
 The game is running. Close it, then try again.	ゲームが起動中です。閉じてから、もう一度試してください。
@@ -5000,6 +5000,17 @@ Play on alone	一人で続ける
 Not joined: the group's server did not answer.	参加していません。グループのサーバーが応答しませんでした。
 You play on alone in {1}.	{1}を一人で続けます。
 The orders you finish go to the group when its server is back.	終えた依頼は、サーバーが戻るとグループに届きます。
+You joined with a copy of another player's cargo ({#1} items). What should happen to it? ({#2} s)	ほかのプレイヤーの荷物の写し（{#1}個）を持っています。どうしますか？（{#2}秒）
+You joined with a copy of another player's cargo ({#1} item). What should happen to it? ({#2} s)	ほかのプレイヤーの荷物の写し（{#1}個）を持っています。どうしますか？（{#2}秒）
+Story cargo only ({#1} put aside, kept safe)	ストーリーの荷物だけ（{#1}個を安全に保管）
+Story cargo only (nothing to put aside)	ストーリーの荷物だけ（保管するものなし）
+Remove the copies of theirs ({#1} put aside, kept safe)	相手の荷物の写しを外す（{#1}個を安全に保管）
+Remove the copies of theirs (nothing to put aside)	相手の荷物の写しを外す（保管するものなし）
+No answer in time: you keep the copy of the other player's cargo.	時間切れです。ほかのプレイヤーの荷物の写しはそのまま残ります。
+Your other game has already answered this for this save.	このセーブについては、もう一方のゲームですでに答えています。
+That answer stands.	その答えが有効です。
+{#1} items of the other player's cargo were put aside, kept safe on the server.	ほかのプレイヤーの荷物{#1}個をサーバーで安全に保管しました。
+{#1} item of the other player's cargo was put aside, kept safe on the server.	ほかのプレイヤーの荷物{#1}個をサーバーで安全に保管しました。
 Your group's story has split.	グループの物語が二つに分かれました。
 Whoever runs the server chooses which way it goes on.	どちらで続けるかはサーバーの持ち主が選びます。
 The group goes on from another save now.	グループは今、別のセーブから続けています。

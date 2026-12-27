@@ -1565,7 +1565,7 @@ Their own work: Matches against others, raids and stolen cargo.	Leur propre trav
 Their own work: BTs, nights and everything that comes out of the tar.	Leur propre travail : les Échoués, les nuits et tout ce qui sort du goudron.
 {#1} points this week	{#1} points cette semaine
 You: {1}	Vous : {1}
-{#1} more points to {1}	Encore {#1} points jusqu’à {1}
+{#1} more points to {2}	Encore {#1} points jusqu’à {2}
 The highest rank there is	Le rang le plus élevé
 Your side	Votre camp
 Change sides	Changer de camp
@@ -1858,8 +1858,8 @@ Event	Événement
 Match	Match
 By {1}	Par {1}
 a player	un joueur
-{#1} player is in it, for {1}	{#1} joueur y est, pour {1}
-{#1} players are in it, for {1}	{#1} joueurs y sont, pour {1}
+{#1} player is in it, for {2}	{#1} joueur y est, pour {2}
+{#1} players are in it, for {2}	{#1} joueurs y sont, pour {2}
 {#1} minute	{#1} minute
 {#1} minutes	{#1} minutes
 Everyone on the server is invited	Tout le monde sur le serveur est invité
@@ -3702,7 +3702,7 @@ Looking at this folder	Examen de ce dossier
 Remove OpenStrand?	Retirer OpenStrand ?
 The game starts as before then. The desktop shortcut and the invite links go too. Your co-op saves and settings stay.	Le jeu démarre alors comme avant. Le raccourci du bureau et les liens d’invitation disparaissent aussi. Vos sauvegardes et paramètres coop restent.
 Remove	Retirer
-Keep it	Le garder
+Keep it	La garder
 Removing...	Retrait…
 Taking OpenStrand out of the game	Retrait d’OpenStrand du jeu
 The game is running. Close it, then try again.	Le jeu tourne. Fermez-le, puis réessayez.
@@ -4997,6 +4997,17 @@ Play on alone	Continuer sans les autres
 Not joined: the group's server did not answer.	Tu n’as pas rejoint : le serveur du groupe n’a pas répondu.
 You play on alone in {1}.	Tu continues sans les autres dans {1}.
 The orders you finish go to the group when its server is back.	Les commandes que tu termines vont au groupe quand son serveur est de retour.
+You joined with a copy of another player's cargo ({#1} items). What should happen to it? ({#2} s)	Tu as une copie de la cargaison d’une autre personne ({#1} objets). Qu’en faire ? ({#2} s)
+You joined with a copy of another player's cargo ({#1} item). What should happen to it? ({#2} s)	Tu as une copie de la cargaison d’une autre personne ({#1} objet). Qu’en faire ? ({#2} s)
+Story cargo only ({#1} put aside, kept safe)	Cargaison de l’histoire seulement ({#1} de côté, en sécurité)
+Story cargo only (nothing to put aside)	Cargaison de l’histoire seulement (rien à mettre de côté)
+Remove the copies of theirs ({#1} put aside, kept safe)	Retirer les copies de ses affaires ({#1} de côté, en sécurité)
+Remove the copies of theirs (nothing to put aside)	Retirer les copies de ses affaires (rien à mettre de côté)
+No answer in time: you keep the copy of the other player's cargo.	Pas de réponse à temps : tu gardes la copie de la cargaison de l’autre personne.
+Your other game has already answered this for this save.	Ton autre jeu a déjà répondu pour cette sauvegarde.
+That answer stands.	Cette réponse reste valable.
+{#1} items of the other player's cargo were put aside, kept safe on the server.	{#1} objets de la cargaison de l’autre personne ont été mis de côté, en sécurité sur le serveur.
+{#1} item of the other player's cargo was put aside, kept safe on the server.	{#1} objet de la cargaison de l’autre personne a été mis de côté, en sécurité sur le serveur.
 Your group's story has split.	L’histoire de votre groupe s’est divisée.
 Whoever runs the server chooses which way it goes on.	La personne qui gère le serveur choisit la suite.
 The group goes on from another save now.	Le groupe continue maintenant à partir d’une autre sauvegarde.

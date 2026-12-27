@@ -1565,7 +1565,7 @@ Their own work: Matches against others, raids and stolen cargo.	O trabalho deles
 Their own work: BTs, nights and everything that comes out of the tar.	O trabalho deles: EPs, noites e tudo o que sai do piche.
 {#1} points this week	{#1} pontos nesta semana
 You: {1}	Você: {1}
-{#1} more points to {1}	Faltam {#1} pontos para {1}
+{#1} more points to {2}	Faltam {#1} pontos para {2}
 The highest rank there is	A patente mais alta que existe
 Your side	Seu lado
 Change sides	Mudar de lado
@@ -1858,8 +1858,8 @@ Event	Evento
 Match	Partida
 By {1}	Por {1}
 a player	um jogador
-{#1} player is in it, for {1}	{#1} jogador participa, há {1}
-{#1} players are in it, for {1}	{#1} jogadores participam, há {1}
+{#1} player is in it, for {2}	{#1} jogador participa, há {2}
+{#1} players are in it, for {2}	{#1} jogadores participam, há {2}
 {#1} minute	{#1} minuto
 {#1} minutes	{#1} minutos
 Everyone on the server is invited	Todos no servidor são convidados
@@ -3702,7 +3702,7 @@ Looking at this folder	Olhando esta pasta
 Remove OpenStrand?	Remover o OpenStrand?
 The game starts as before then. The desktop shortcut and the invite links go too. Your co-op saves and settings stay.	O jogo inicia como antes. O atalho da área de trabalho e os links de convite também saem. Seus saves e ajustes de co-op continuam.
 Remove	Remover
-Keep it	Manter
+Keep it	Ficar com ela
 Removing...	Removendo...
 Taking OpenStrand out of the game	Tirando o OpenStrand do jogo
 The game is running. Close it, then try again.	O jogo está aberto. Feche-o e tente de novo.
@@ -4997,6 +4997,17 @@ Play on alone	Continuar sozinho
 Not joined: the group's server did not answer.	Você não entrou: o servidor do grupo não respondeu.
 You play on alone in {1}.	Você continua jogando sozinho em {1}.
 The orders you finish go to the group when its server is back.	Os pedidos que você concluir vão para o grupo quando o servidor voltar.
+You joined with a copy of another player's cargo ({#1} items). What should happen to it? ({#2} s)	Você tem uma cópia da carga de outra pessoa ({#1} itens). O que fazer com ela? ({#2} s)
+You joined with a copy of another player's cargo ({#1} item). What should happen to it? ({#2} s)	Você tem uma cópia da carga de outra pessoa ({#1} item). O que fazer com ela? ({#2} s)
+Story cargo only ({#1} put aside, kept safe)	Só carga da história ({#1} à parte, em segurança)
+Story cargo only (nothing to put aside)	Só carga da história (nada a separar)
+Remove the copies of theirs ({#1} put aside, kept safe)	Tirar as cópias do que é da outra pessoa ({#1} à parte, em segurança)
+Remove the copies of theirs (nothing to put aside)	Tirar as cópias do que é da outra pessoa (nada a separar)
+No answer in time: you keep the copy of the other player's cargo.	Sem resposta a tempo: você fica com a cópia da carga da outra pessoa.
+Your other game has already answered this for this save.	Seu outro jogo já respondeu isso para este save.
+That answer stands.	Essa resposta vale.
+{#1} items of the other player's cargo were put aside, kept safe on the server.	{#1} itens da carga da outra pessoa foram separados e estão em segurança no servidor.
+{#1} item of the other player's cargo was put aside, kept safe on the server.	{#1} item da carga da outra pessoa foi separado e está em segurança no servidor.
 Your group's story has split.	A história do seu grupo se dividiu.
 Whoever runs the server chooses which way it goes on.	Quem cuida do servidor escolhe por onde ela segue.
 The group goes on from another save now.	O grupo agora continua de outro save.

@@ -26,7 +26,7 @@ crash-rules-test: build/crash-rules-test
 build/tongue-test: tongue_test.cpp tongue.cpp tongue.h | build
 	$(CXX) $(FLAGS) -DTONGUE_NO_TABLES tongue_test.cpp tongue.cpp -o $@
 tongue-test: build/tongue-test
-	./build/tongue-test
+	./build/tongue-test ../lang/*.tsv
 	python3 -B ../tools/lang.py check
 .PHONY: tongue-test
 # The character table and the server rule's grammar (characters.h), with 6 mutants.
