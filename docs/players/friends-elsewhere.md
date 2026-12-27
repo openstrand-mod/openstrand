@@ -19,13 +19,15 @@ goes:
 
 Send a **new** invite after each change below. An old one keeps the old addresses.
 
+None of this is remote play: each of you runs your own copy of the game, and nobody sees or controls anybody's screen.
+
 ## Way 1: your router (nothing to install)
 
 1. In **Play**, **Host a game**, tick **My friends are not at my home: open my router's port while I host**.
 2. Wait until the line under the invite says **This invite works from anywhere**.
 3. **Copy** the invite and send it. Start the game.
 
-The launcher closes the port again when you close it. If it says that your router did not open the way, the router does not allow
+This way is new and has not been proven with many routers yet. The launcher closes the port again when you close it. If it says that your router did not open the way, the router does not allow
 it, or your internet provider shares one address between several homes. Use way 2.
 
 ## Way 2: Tailscale (free, works with almost every connection)
@@ -33,8 +35,9 @@ it, or your internet provider shares one address between several homes. Use way 
 [Tailscale](https://tailscale.com) is a private network between PCs you choose. OpenStrand is not connected with it.
 
 1. You and each friend install Tailscale and sign in, each with an account of their own.
-2. The host opens [Tailscale's list of machines](https://login.tailscale.com/admin/machines), chooses **Share** in the menu beside their PC, and sends
-   each friend the link. Each friend opens it and accepts.
+2. The host opens [Tailscale's list of machines](https://login.tailscale.com/admin/machines), chooses **Share** in the menu beside their PC,
+   then **Copy invite link** and **Copy share link**, and sends the friend that link. A link is for one friend, unless **Reusable link** is
+   on. Each friend opens it in their browser and accepts.
 3. With Tailscale connected on every PC, the host opens **Host a game** again, copies the invite and sends it.
 
 Radmin VPN, ZeroTier and others do the same: everyone joins the same network there, then the host sends a new invite.
