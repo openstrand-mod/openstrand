@@ -283,7 +283,11 @@ std::vector<world::menusettings::Choice> forMenu(const Set& mine,const Set* host
 }
 Set wished(Set s,const world::menusettings::Wishes& w,bool hosted) {
     for(auto& [key,value]:w){
-        const auto x=setting(key);if(!x||holdsTheMenu(key)||(hosted&&shared(key)))continue;
+        const auto x=setting(key);
+#ifndef MUTANT_ADVICE_WISH_HOSTS
+        if(hosted&&shared(key))continue;
+#endif
+        if(!x||holdsTheMenu(key))continue;
         for(auto& v:x->values)if(v.value==value)s=with(s,key,value);}
     return s;
 }

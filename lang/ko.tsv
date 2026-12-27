@@ -3083,7 +3083,463 @@ How friends elsewhere can join	다른 곳에 있는 친구가 참가하는 방�
 How friends elsewhere can join...	다른 곳에 있는 친구가 참가하는 방법...
 Open the guide	안내 열기
 This invite works from anywhere.	이 초대 코드는 어디서나 쓸 수 있어요.
-Steam did not find the host's game. Ask the host to start their group (Host a game, then Host and play) with "Friends can join through Steam" ticked, and check that you both are signed in to Steam. Then join again.	Steam에서 호스트의 게임을 찾지 못했어요. 호스트에게 ‘친구가 Steam으로 참가할 수 있어요’를 켠 채 그룹을 시작해 달라고 하고(‘게임 호스트’에서 ‘호스트하고 플레이’), 둘 다 Steam에 로그인돼 있는지 확인해요. 그런 다음 다시 참가해요.
+just now	방금
+{#1} min ago	{#1}분 전
+{#1} h ago	{#1}시간 전
+1 day ago	1일 전
+{#1} days ago	{#1}일 전
+Order No. {#1}	의뢰 No.{#1}
+An order	의뢰
+With you	나에게 있음
+Who has it	가진 사람
+What	내용
+Where	장소
+From	출처
+Order	의뢰
+Brought back	돌려받음
+Waiting for you	받을 것
+Taken back	되찾음
+taken back	되찾음
+Delivered	배달 완료
+On it with you	함께 하는 사람
+At the destination	목적지에 있는 사람
+Missing cases	빠진 화물
+Agreed	동의함
+Time left	남은 시간
+You carry more	늘어나는 무게
+The group's save is from	그룹 저장 파일의 주인
+It is at	진행 위치
+Your save is at	내 저장 파일의 진행 위치
+{*1} picked up your cargo	{*1} 님이 내 화물을 주웠어요
+{*1} delivered your cargo	{*1} 님이 내 화물을 배달했어요
+{*1} gave you cargo	{*1} 님이 나에게 화물을 줬어요
+{*1} lost your cargo	{*1} 님이 내 화물을 잃어버렸어요
+{*1} used up your cargo	{*1} 님이 내 화물을 다 썼어요
+{*1} took the story further	{*1} 님이 스토리를 더 진행했어요
+{*1} played the story another way	{*1} 님이 스토리를 다르게 진행했어요
+{*1} chose where the group's story goes on	{*1} 님이 그룹 스토리를 이어 갈 곳을 골랐어요
+You picked up cargo	화물을 주웠어요
+You picked up {*1}'s cargo	{*1} 님의 화물을 주웠어요
+You delivered cargo	화물을 배달했어요
+You delivered {*1}'s cargo	{*1} 님의 화물을 배달했어요
+You gave cargo away	화물을 남에게 줬어요
+You gave {*1} cargo	{*1} 님에게 화물을 줬어요
+A MULE took your cargo	뮬이 내 화물을 빼앗았어요
+Your cargo was put down	내 화물이 바닥에 놓였어요
+You lost cargo	화물을 잃어버렸어요
+Your cargo was lost	내 화물이 분실됐어요
+Your cargo is used up	내 화물을 다 썼어요
+Your cargo is gone	내 화물이 사라졌어요
+Your own things are with you again	내 물건이 다시 돌아왔어요
+You fetched what waited for you	보관돼 있던 것을 받았어요
+You put cargo back	화물을 되돌려 놓았어요
+You took the story further	스토리를 더 진행했어요
+You played the story another way	스토리를 다르게 진행했어요
+You chose where the group's story goes on	그룹 스토리를 이어 갈 곳을 골랐어요
+Something happened to your cargo	내 화물에 일이 생겼어요
+They can hand it in, or give it back to you.	상대는 그것을 제출하거나 나에게 돌려줄 수 있어요.
+If you still have this order, your own copy lies at its destination.	이 의뢰를 아직 갖고 있다면 내 몫의 화물은 목적지에 있어요.
+It has arrived.	도착했어요.
+MULEs bring what they take to their camp.	뮬은 빼앗은 것을 캠프로 가져가요.
+You can get it back there.	거기서 되찾을 수 있어요.
+You were away for a long time, so it lies where you were last.	오래 자리를 비워서 마지막으로 있던 곳에 놓여 있어요.
+Nobody has it now.	지금은 아무도 갖고 있지 않아요.
+Whoever finds it can pick it up.	발견한 사람이 주울 수 있어요.
+It was used, recycled or broken.	사용했거나, 재활용했거나, 부서졌어요.
+After you went on from the group's save, you got your own things back.	그룹의 저장 파일로 이어 간 뒤 내 물건을 돌려받았어요.
+The group's save has these orders finished now.	그룹의 저장 파일에서는 이 의뢰들이 완료된 상태예요.
+There are two versions of the group's story now.	이제 그룹 스토리가 두 가지예요.
+The owner of the server chooses which one goes on.	어느 쪽으로 이어 갈지는 서버 소유자가 골라요.
+The group goes on from the save that was chosen.	그룹은 선택된 저장 파일로 이어 가요.
+In the last hour	최근 1시간
+In the last day	최근 하루
+In the last week	최근 1주일
+Before that	그 이전
+{#1} wait for you	받을 것: {#1}
+The story	스토리
+Your cargo	내 화물
+Your own things	내 물건
+Leave it as it is	그대로 두기
+Your group	내 그룹
+1 thing waits for you	받을 것이 1개 있어요
+{#1} things wait for you	받을 것이 {#1}개 있어요
+While you were away	자리를 비운 사이
+History	이력
+Nothing happened while you were away.	자리를 비운 사이 아무 일도 없었어요.
+You have no cargo out there, and nothing waits for you.	밖에 나가 있는 내 화물도, 받을 것도 없어요.
+No order is under way.	진행 중인 의뢰가 없어요.
+Nothing has happened yet.	아직 아무 일도 없었어요.
+Choose, and turn the page	고르고 페이지 넘기기
+Turn the page	페이지 넘기기
+{#1} more, and where your cargo is	{#1}개 더, 그리고 내 화물 위치
+More about it, and where your cargo is	자세한 내용과 내 화물 위치
+See what waits for you	받을 것 보기
+See where your cargo is	내 화물 위치 보기
+Take it back	되찾기
+Take it back?	되찾을까요?
+It then waits for you on the page Cargo.	그러면 화물 페이지에서 받을 수 있게 돼요.
+You fetch it from there.	거기서 받아요.
+It has the condition it had.	상태는 그때 그대로예요.
+This works once for each thing, within a week.	물건 하나당 한 번, 일주일 안에 할 수 있어요.
+If somebody has found it by now, it stays theirs.	그사이 누가 발견했다면 그 사람 것으로 남아요.
+That has changed in the meantime.	그사이에 상황이 바뀌었어요.
+This is what happens at your next start:	다음에 시작하면 이렇게 돼요:
+Your next start	다음 시작
+The owner of the server chooses	서버 소유자가 골라요
+{*1} is further on in the story	{*1} 님의 스토리가 더 앞서 있어요
+The group goes on from another save	그룹은 다른 저장 파일로 이어 가요
+You play on from your own save	내 저장 파일로 계속 플레이해요
+You go along at your next start	다음 시작 때 함께해요
+You stay on your own save	내 저장 파일을 유지해요
+Not decided yet	아직 정하지 않음
+At your next start you go on from the group's save.	다음에 시작하면 그룹의 저장 파일로 이어 가요.
+Until then nothing changes.	그때까지는 아무것도 바뀌지 않아요.
+The group's save is there whenever you want to go along.	함께하고 싶을 때 언제든 그룹의 저장 파일이 있어요.
+You can decide it here.	여기서 정할 수 있어요.
+Otherwise you are asked at your next start.	정하지 않으면 다음에 시작할 때 물어봐요.
+Finished there: {1}	거기서 완료: {1}
+Finished there: {#1} more	거기서 완료: {#1}개 더
+Not finished there: {1}	거기서 미완료: {1}
+Not finished there: {#1} more	거기서 미완료: {#1}개 더
+Go along at my next start	다음 시작 때 함께하기
+Go along	함께하기
+Go along at your next start?	다음 시작 때 함께할까요?
+Finished then: {1}	그때 완료: {1}
+Finished then: {#1} more	그때 완료: {#1}개 더
+To do again: {1}	다시 해야 함: {1}
+To do again: {#1} more	다시 해야 함: {#1}개 더
+Yours waits for you on the page Cargo.	내 것은 화물 페이지에서 받을 수 있어요.
+Your own save is kept.	내 저장 파일은 보관돼요.
+You can go back to it from the page History.	이력 페이지에서 되돌아갈 수 있어요.
+Decide it later	나중에 정하기
+Your own save	내 저장 파일
+You went on from the group's save	그룹의 저장 파일로 이어 갔어요
+You went on from the save of {*1}	{*1} 님의 저장 파일로 이어 갔어요
+You go back at your next start	다음 시작 때 돌아가요
+Your own save is kept	내 저장 파일은 보관돼요
+At your next start you are back on your own save.	다음에 시작하면 내 저장 파일로 돌아가요.
+Your own save from before is kept.	이전의 내 저장 파일은 보관돼 있어요.
+You can go back to it.	그 저장 파일로 돌아갈 수 있어요.
+Do not go back	돌아가지 않기
+Go back to my own save	내 저장 파일로 돌아가기
+Go back to your own save?	내 저장 파일로 돌아갈까요?
+You go on from your own save, as it was before you went along.	함께하기 전 상태의 내 저장 파일로 이어 가요.
+The save you play now is kept, too.	지금 플레이하는 저장 파일도 보관돼요.
+Questions	질문
+You asked to finish an order early	의뢰를 일찍 끝내자고 요청했어요
+{*1} wants to finish an order early	{*1} 님이 의뢰를 일찍 끝내고 싶어 해요
+{#1} of {#2} agreed	{#2}명 중 {#1}명 동의
+You have answered	답변 완료
+If everybody agrees, the order ends without the cases that are missing.	모두 동의하면 빠진 화물 없이 의뢰가 끝나요.
+Agree	동의
+Agree to finish early?	일찍 끝내는 데 동의할까요?
+This is what happens:	이렇게 돼요:
+Once everybody has agreed, {*1} can hand in without the missing cases.	모두 동의하면 {*1} 님은 빠진 화물 없이도 제출할 수 있어요.
+The order is then finished for the whole group.	그러면 그룹 전체의 의뢰가 완료돼요.
+It cannot be taken back afterwards.	나중에 되돌릴 수 없어요.
+Do not agree	동의하지 않기
+Take the question back	질문 철회
+What the others are on	다른 사람들이 하는 의뢰
+{#1} of {#2} delivered	{#2}개 중 {#1}개 배달
+You have not taken this order.	이 의뢰를 받지 않았어요.
+Everybody plays this order on their own.	이 의뢰는 각자 따로 해요.
+You play it together.	함께 해요.
+What one of you delivers counts for all of you.	한 사람이 배달한 것은 모두의 몫으로 쳐요.
+Nobody else has taken it yet.	아직 다른 사람은 받지 않았어요.
+You have 1 of its cases.	이 의뢰의 화물 1개를 갖고 있어요.
+You have {#1} of its cases.	이 의뢰의 화물 {#1}개를 갖고 있어요.
+{*1} has 1 of its cases.	{*1} 님이 이 의뢰의 화물 1개를 갖고 있어요.
+{*1} has {#2} of its cases.	{*1} 님이 이 의뢰의 화물 {#2}개를 갖고 있어요.
+1 of its cases lies out there.	이 의뢰의 화물 1개가 바깥에 놓여 있어요.
+{#1} of its cases lie out there.	이 의뢰의 화물 {#1}개가 바깥에 놓여 있어요.
+MULEs have 1 of its cases.	뮬이 이 의뢰의 화물 1개를 갖고 있어요.
+MULEs have {#1} of its cases.	뮬이 이 의뢰의 화물 {#1}개를 갖고 있어요.
+The others have handed in your cases too.	다른 사람들이 내 몫의 화물도 제출했어요.
+Yours still lie at the destination.	내 몫은 아직 목적지에 있어요.
+It goes to several places, so everybody delivers their own cases.	목적지가 여러 곳이라 각자 자기 화물을 배달해요.
+It has a single case, so everybody delivers their own.	화물이 하나뿐이라 각자 자기 것을 배달해요.
+Orders are not shared on this server.	이 서버에서는 의뢰를 공유하지 않아요.
+It ends once all of you are at the destination: {#1} of {#2} are there.	모두 목적지에 도착하면 끝나요: {#2}명 중 {#1}명 도착.
+Stop showing the way	길 안내 끄기
+Show me the way	길 안내 보기
+Fetch everything	모두 받기
+Fetch it	받기
+Fetch it?	받을까요?
+Fetch {#1} things?	{#1}개를 받을까요?
+Fetch	받기
+Your game is still putting it away.	게임이 아직 정리하는 중이에요.
+Try again in a moment.	잠시 후 다시 시도해 주세요.
+1 thing comes onto your back.	1개가 등에 실려요.
+{#1} things come onto your back.	{#1}개가 등에 실려요.
+1 thing comes to where you wore it.	1개가 착용했던 곳으로 돌아와요.
+{#1} things come to where you wore them.	{#1}개가 착용했던 곳으로 돌아와요.
+1 thing goes back into its private locker.	1개가 원래 개인 사물함으로 돌아가요.
+{#1} things go back into their private lockers.	{#1}개가 원래 개인 사물함으로 돌아가요.
+What does not fit lies at your feet.	들어가지 않는 것은 발밑에 놓여요.
+You can put it back afterwards.	나중에 되돌려 놓을 수 있어요.
+You put it back	되돌려 놓기
+From before you went on with the group	그룹에 함께하기 전의 것
+Put aside when you joined	참가할 때 따로 보관한 것
+From a private locker	개인 사물함에서
+The server keeps it for you until you fetch it.	받을 때까지 서버가 보관해요.
+You carry it.	내가 나르고 있어요.
+It is in your vehicle.	내 차량에 있어요.
+In your vehicle	내 차량
+In your private lockers	내 개인 사물함
+Others have it	다른 사람이 가지고 있음
+You find it at the terminal there.	그곳 단말기에서 찾을 수 있어요.
+Lying out there	바깥에 놓여 있음
+Anybody can pick it up.	누구나 주울 수 있어요.
+Taken by MULEs	뮬에게 빼앗김
+Your order needs it.	의뢰에 필요해요.
+Put it back	되돌려 놓기
+Put it back?	되돌려 놓을까요?
+It waits for you again, as before you fetched it.	받기 전처럼 다시 받을 수 있는 상태가 돼요.
+It leaves your back at once.	바로 등에서 사라져요.
+It leaves your locker at once.	바로 사물함에서 사라져요.
+You can fetch it again whenever you like.	언제든 다시 받을 수 있어요.
+Used up or lost	다 썼거나 분실
+For the whole group	그룹 전체
+Comfort	편의 기능
+Only for you	나만
+From the next start on	다음 시작부터
+Switch it on	켜기
+Switch it off	끄기
+Change to: {1}	변경: {1}
+The host of this group decides this.	이것은 이 그룹의 호스트가 정해요.
+It counts from the next start on.	다음 시작부터 적용돼요.
+It counts from now on.	지금부터 적용돼요.
+It is on now.	지금 켜져 있어요.
+It is off now.	지금 꺼져 있어요.
+Nothing could be given back right now.	지금은 돌려줄 수 있는 것이 없었어요.
+It is with you now.	이제 나에게 있어요.
+{#1} things are with you now.	이제 {#1}개가 나에게 있어요.
+It waits for you again.	다시 받을 수 있게 됐어요.
+It waits for you now, on the page Cargo.	이제 화물 페이지에서 받을 수 있어요.
+You agreed.	동의했어요.
+You did not agree.	동의하지 않았어요.
+The question is taken back.	질문을 철회했어요.
+Nothing is decided now.	지금은 아무것도 정해지지 않았어요.
+You go along at your next start.	다음 시작 때 함께해요.
+You stay on your own save.	내 저장 파일을 유지해요.
+You are back on your own save at your next start.	다음 시작 때 내 저장 파일로 돌아가요.
+That could not be saved.	저장하지 못했어요.
+The server does not answer.	서버가 응답하지 않아요.
+The owner of this server does not allow that.	이 서버의 소유자가 허용하지 않아요.
+Somebody has found it already.	이미 누가 발견했어요.
+That cannot be taken back any more.	이제 되찾을 수 없어요.
+It is not with you any more.	이제 나에게 없어요.
+Only what you fetched can be put back.	받은 것만 되돌려 놓을 수 있어요.
+There is no more room for things that wait.	받을 것을 보관할 공간이 더 없어요.
+The server does not allow that.	서버가 허용하지 않아요.
+Off: F4 only shows the panel.	끔: F4는 패널만 보여줘요.
+Off: only the menu has it.	끔: 그룹 메뉴에서만 볼 수 있어요.
+Group menu	그룹 메뉴
+One menu in the game for what the group shares: what waits for you, what you have and who has your things, what happened, and what can be taken back.	그룹이 공유하는 것을 한곳에 모은 게임 속 메뉴: 받을 것, 내가 가진 것과 내 물건을 가진 사람, 있었던 일, 되찾을 수 있는 것.
+Tap the key of the group panel (F4); held, it shows the panel.	그룹 패널 키(F4)를 짧게 누르면 열리고, 길게 누르면 패널이 나와요.
+There is no menu: F4 only shows the group panel, and F9 fetches everything that waits for you at once.	메뉴 없음: F4는 그룹 패널만 보여주고, F9는 받을 것을 한꺼번에 바로 받아요.
+Tap F4 in the game: what waits for you, what you have and who has your things, what happened, and what can be taken back.	게임에서 F4를 짧게 누르기: 받을 것, 내가 가진 것과 내 물건을 가진 사람, 있었던 일, 되찾을 수 있는 것.
+Held, F4 shows the group panel.	F4를 길게 누르면 그룹 패널이 나와요.
+Needs Drawing over the game.	‘게임 위에 그리기’가 필요해요.
+What happened while I was away	자리를 비운 사이 있었던 일
+When you come back, a card says once what your friends did with your cargo and how far the story got.	돌아오면 친구들이 내 화물을 어떻게 했는지, 스토리가 어디까지 갔는지 카드가 한 번 알려줘요.
+No card comes up.	카드는 나오지 않아요.
+The menu still has the list.	목록은 메뉴에서 계속 볼 수 있어요.
+Needs Group menu.	‘그룹 메뉴’가 필요해요.
+Taking used cargo back	쓴 화물 되찾기
+Whether a player who used up, recycled, broke or lost a thing of theirs can have it back.	자기 물건을 다 썼거나, 재활용했거나, 부쉈거나, 잃어버린 플레이어가 그것을 되찾을 수 있는지 정해요.
+Whoever used up, broke or lost a thing can have it back within a week, once.	물건을 다 썼거나, 부쉈거나, 잃어버린 사람은 일주일 안에 한 번 되찾을 수 있어요.
+What was used up, broken or lost stays gone.	다 썼거나, 부서졌거나, 잃어버린 것은 돌아오지 않아요.
+You are back on your own save.	내 저장 파일로 돌아왔어요.
+The other one is kept in its history.	다른 쪽은 그 이력에 보관돼요.
+Order In Progress: No. {#1} "{2}" - {#3}	진행 중인 의뢰: {#1}번 “{2}” - {#3}
+T (also the game's camera)	T (게임의 카메라 키이기도 함)
+F4 (also the group panel)	F4 (그룹 패널 키이기도 함)
+Mouse 4 (also the game's blow)	마우스 4 (게임의 타격 버튼이기도 함)
+Mouse 5 (also the game's kind of ammunition)	마우스 5 (게임의 탄약 종류 버튼이기도 함)
+1 item given back to you	물건 1개를 돌려받았어요
+{#1} items given back to you	물건 {#1}개를 돌려받았어요
+{#1} items given back to you ({#2} more when there is room)	물건 {#1}개를 돌려받았어요 (공간이 생기면 {#2}개 더)
+The items put aside are not confirmed yet; try again in a moment	따로 보관한 물건이 아직 확인되지 않았어요. 잠시 후 다시 시도해 주세요
+No items are put aside for you	따로 보관한 물건이 없어요
+Steam did not find the host's game. Ask the host to tick "Friends can join through Steam" on the page Host a game and to start the game there, and check that you both are signed in to Steam. Then join again.	Steam에서 호스트의 게임을 찾지 못했어요. 호스트에게 ‘게임 호스트’ 페이지에서 ‘친구가 Steam으로 참가할 수 있어요’를 켜고 거기서 게임을 시작해 달라고 하고, 둘 다 Steam에 로그인돼 있는지 확인해요. 그런 다음 다시 참가해요.
+The host's save was not taken: {1}	호스트의 저장 파일을 받지 못했어요: {1}
+it could not be downloaded.	다운로드하지 못했어요.
+Joining the group's server through Steam; using separate co-op saves.	Steam으로 그룹 서버에 참가하는 중이에요. 별도의 협동 저장 파일을 써요.
+It sets the game's own option for them.	팁 카드에 해당하는 게임 자체 옵션을 설정해요.
+Could not hand the cargo over: {1}	화물을 건네지 못했어요: {1}
+they are too far away	상대가 너무 멀리 있어요
+it is no longer yours to give	이제 내가 줄 수 있는 것이 아니에요
+the server does not know it	서버가 그것을 알지 못해요
+the server refused	서버가 거부했어요
+The items put aside could not be given back: {1}	따로 보관한 물건을 돌려받지 못했어요: {1}
+Asking your group to finish early: 1 case missing.	그룹에 일찍 끝내자고 요청 중: 화물 1개가 빠져 있어요.
+Asking your group to finish early: {#1} cases missing.	그룹에 일찍 끝내자고 요청 중: 화물 {#1}개가 빠져 있어요.
+Asking your group to finish early: {#1} of {#2} agreed, {#3} s.	그룹에 일찍 끝내자고 요청 중: {#2}명 중 {#1}명 동의, {#3}초.
+Hold F10 to withdraw.	F10을 길게 눌러 철회.
+Hold F10 to agree.	F10을 길게 눌러 동의.
+Hold F10 to agree, tap it to see the question.	F10을 길게 눌러 동의, 짧게 눌러 질문 보기.
+{*1} wants to finish the order with 1 case missing.	{*1} 님이 화물 1개가 빠진 채 의뢰를 끝내고 싶어 해요.
+{*1} wants to finish the order with {#2} cases missing.	{*1} 님이 화물 {#2}개가 빠진 채 의뢰를 끝내고 싶어 해요.
+Wait a few seconds before you ask your group again.	그룹에 다시 물어보려면 몇 초 기다려 주세요.
+Every case is needed: {#1} still missing.	모든 화물이 필요해요: 아직 {#1}개가 빠져 있어요.
+You can make a partial delivery.	일부만 배달할 수 있어요.
+You withdrew your question: your group is not asked any more.	질문을 철회했어요. 이제 그룹에 묻지 않아요.
+You declined to finish the order early.	의뢰를 일찍 끝내는 것을 거절했어요.
+You agreed to finish the order early.	의뢰를 일찍 끝내는 데 동의했어요.
+You agreed to finish early, waiting for the others	일찍 끝내는 데 동의했어요. 다른 사람을 기다리는 중
+Your group did not agree in time.	그룹이 제시간에 동의하지 않았어요.
+A friend declined: your group did not agree to finish early.	친구 한 명이 거절했어요: 그룹이 일찍 끝내는 데 동의하지 않았어요.
+Friends declined: your group did not agree to finish early.	친구 여러 명이 거절했어요: 그룹이 일찍 끝내는 데 동의하지 않았어요.
+Nobody else has this order any more: confirm again to finish.	이제 이 의뢰를 가진 다른 사람이 없어요. 끝내려면 다시 확정하세요.
+Your group agreed: confirm again to finish.	그룹이 동의했어요. 끝내려면 다시 확정하세요.
+Waiting for your friends: {#1} of {#2} agreed ({#3} s)	친구를 기다리는 중: {#2}명 중 {#1}명 동의 ({#3}초)
+Keep waiting	계속 기다리기
+Agree to finish early: hold F10 for one second	일찍 끝내는 데 동의: F10을 1초 동안 길게 누르기
+The game is loading.	게임을 불러오는 중이에요.
+No shared story order.	공유 중인 스토리 의뢰가 없어요.
+Friends on the same order as you share its cases.	같은 의뢰를 가진 친구는 그 화물을 공유해요.
+The host is saving the group's checkpoint.	호스트가 그룹의 체크포인트를 저장하는 중이에요.
+This server is older: some story steps are not shared.	이 서버는 구버전이라 일부 스토리 단계는 공유되지 않아요.
+Go to the destination	목적지로 가기
+Wait for the others at the destination	목적지에서 다른 사람 기다리기
+You can:	할 수 있는 것:
+Skipping for everyone	모두 건너뛰어요
+Then confirm again.	그런 다음 다시 확정하세요.
+Partial delivery is possible: hand in what you carry.	일부만 배달할 수 있어요: 나르고 있는 것을 제출하세요.
+Confirm again within {#1} s.	{#1}초 안에 다시 확정하세요.
+[Order No. {#1}] {*2}	[의뢰 No.{#1}] {*2}
+Main order	메인 의뢰
+Side order	보조 의뢰
+1 delivered	배달 1
+{#1} delivered	배달 {#1}
+1 of {#1} orders	의뢰 {#1}개 중 1개
+You {#1}	나 {#1}
+stored {#1}	보관 {#1}
+on the ground {#1}	바닥 {#1}
+delivered {#1}	배달 {#1}
+lost {#1}	분실 {#1}
+Go to the destination: {#1} of {#2} there	목적지로: {#2}명 중 {#1}명 도착
+Asked to finish early: {#1} of {#2} agreed	일찍 끝내기 요청: {#2}명 중 {#1}명 동의
+{*1} asks to finish early: hold F10 to agree	{*1} 님이 일찍 끝내자고 함: F10 길게 눌러 동의
+{*1} asks to finish early	{*1} 님이 일찍 끝내자고 함
+The group agreed: confirm at the terminal again {1}	그룹 동의: 단말기에서 다시 {1}
+Meet at the destination: {#1} of {#2} there	목적지 집합: {#2}명 중 {#1}명 도착
+{#1} of {#2} there	{#2}명 중 {#1}명 도착
+waiting for {1}	{1} 대기 중
+waiting for you	내 답 대기 중
+waiting for you & {1}	나와 {1} 대기 중
+Everyone is here: hand in at the terminal {1}	모두 도착: 단말기에서 {1} 제출
+Everyone is here	모두 도착
+Still to pick up: 1 case	남은 화물: 1개
+Still to pick up: {#1} cases	남은 화물: {#1}개
+1 on the ground	바닥에 1개
+{#1} on the ground	바닥에 {#1}개
+Lost: 1 case	분실: 화물 1개
+Lost: {#1} cases	분실: 화물 {#1}개
+Pick up at the destination: 1 case, then hand in	목적지에서 화물 1개 줍고 제출
+Pick up at the destination: {#1} cases, then hand in	목적지에서 화물 {#1}개 줍고 제출
+Pick up at the destination: 1 case	목적지에서 줍기: 화물 1개
+Pick up at the destination: {#1} cases	목적지에서 줍기: 화물 {#1}개
+No news from {1} for {#2} s	{1} 소식 없음: {#2}초
+you	나
+a friend	친구
+GROUP STORY	그룹 스토리
+Server not reachable: what this game knows	서버 연결 불가: 이 게임이 아는 정보
+Server not reachable	서버 연결 불가
+several destinations	목적지 여러 곳
+destination known	목적지 확인됨
+destination not known	목적지 모름
+and {#1} more cases	화물 {#1}개 더
+and {#1} more lines	{#1}줄 더
+Where the cases are is not known yet.	화물 위치는 아직 몰라요.
+Case {#1}	화물 {#1}
+on your back	내 등
+{*1} carries it	{*1} 님이 운반 중
+in your vehicle	내 차량
+in {*1}'s vehicle	{*1} 님의 차량
+on your cart	내 수레
+on {*1}'s cart	{*1} 님의 수레
+stored by you	내가 보관
+stored by {*1}	{*1} 님이 보관
+on the ground, free to take	바닥, 주울 수 있음
+delivered	배달 완료
+delivered by you	내가 배달
+delivered by {*1}	{*1} 님이 배달
+lost	분실
+not taken yet	아직 안 받음
+Players on this order:	이 의뢰의 플레이어:
+at the destination	목적지 도착
+ready	준비 완료
+under way	이동 중
+carries 1 case	화물 1개 운반
+carries {#1} cases	화물 {#1}개 운반
+no news	소식 없음
+You asked to finish early	일찍 끝내자고 요청함
+agreed: nobody yet	동의: 아직 없음
+agreed	동의
+You can agree: hold F10 for one second.	F10을 1초 길게 눌러 동의할 수 있어요.
+Rules for finishing: finish alone.	완료 규칙: 혼자 완료.
+Rules for finishing: meet at the destinations first.	완료 규칙: 먼저 목적지에서 만나기.
+Rules for finishing: the host hands in.	완료 규칙: 호스트가 제출.
+Early finish: as the game allows.	일찍 끝내기: 게임이 허용하는 대로.
+Early finish: ask the group first (F10).	일찍 끝내기: 먼저 그룹에 묻기(F10).
+Early finish: every case is needed.	일찍 끝내기: 화물 전부 필요.
+Cutscene skip: each skips alone.	컷신 건너뛰기: 각자.
+Cutscene skip: majority skips.	컷신 건너뛰기: 과반수.
+Cutscene skip: everyone must agree.	컷신 건너뛰기: 전원 동의.
+Cutscene skip: the host decides.	컷신 건너뛰기: 호스트 결정.
+Story cases are not shared in this game.	이 게임에서는 스토리 화물을 공유하지 않아요.
+Confirm at the terminal again {1}	단말기에서 다시 {1}
+Hand in at the terminal {1}	단말기에서 {1} 제출
+1 case missing	화물 1개 부족
+{#1} cases missing	화물 {#1}개 부족
+Ask the group to finish early: confirm at the terminal {1}	일찍 끝내기 요청: 단말기에서 {1}
+already asked	이미 요청함
+server not reachable	서버 연결 불가
+Hand in what you carry {1}	든 것만 제출 {1}
+partial delivery	일부 배달
+HAND-IN	제출
+On your back: {#1}	등: {#1}
+case {#1}	화물 {#1}
+cases {#1}	화물 {#1}
+Friends delivered: {#1}	친구 배달: {#1}
+yours lie here: case {#1}	내 몫이 여기: 화물 {#1}
+yours lie here: cases {#1}	내 몫이 여기: 화물 {#1}
+case {#1} by {*2}	화물 {#1}: {*2} 배달
+cases {#1} by {*2}	화물 {#1}: {*2} 배달
+Missing: {#1}	부족: {#1}
+where they are is not known yet	위치는 아직 모름
+case {#1} ground	화물 {#1} 바닥
+cases {#1} ground	화물 {#1} 바닥
+case {#1} lost	화물 {#1} 분실
+cases {#1} lost	화물 {#1} 분실
+case {#1} stored by {*2}	화물 {#1} {*2} 보관
+cases {#1} stored by {*2}	화물 {#1} {*2} 보관
+case {#1} {*2}	화물 {#1} {*2}
+cases {#1} {*2}	화물 {#1} {*2}
+{#1} of {#2} agreed, {#3} s left.	{#2}명 중 {#1}명 동의, {#3}초 남음.
+Pick them up, then confirm {1}	주운 뒤 {1} 확인
+Confirm {1} hands in everything: nothing is missing.	{1} 확인: 전부 제출, 빠짐 없음.
+Confirm {1} finishes: the group agreed.	{1} 확인: 완료, 그룹 동의함.
+Confirm {1} waits: you asked the group.	{1} 확인: 대기, 그룹에 물어봤어요.
+Confirm {1} finishes for you; friends keep theirs.	{1} 확인: 나만 완료, 친구는 유지.
+Confirm {1} will not finish: every case is needed.	{1} 확인: 완료 불가, 화물 전부 필요.
+Confirm {1} asks {2} ({#3} s).	{1} 확인: {2}에게 묻기 ({#3}초).
+Hold F10 3 s = alone	F10 3초 = 혼자
+Hold F10 3 s = skip just for you	F10 3초 = 나만 건너뛰기
+SKIP?	건너뛸까요?
+You decide, as the host	호스트인 내가 결정
+The host decides ({*1})	호스트가 결정 ({*1})
+{#1} of {#2} voted	{#2}명 중 {#1}명 투표
+{#1} needed	{#1}명 필요
+the host is not here	호스트 없음
+Voted: nobody yet	투표: 아직 없음
+Voted	투표
+{#1} waiting	{#1}명 대기
+Skip button = skip for everyone	건너뛰기 버튼 = 모두 건너뛰기
+You voted	투표했어요
+Skip button = vote	건너뛰기 버튼 = 투표
 Friends can join through Steam	친구가 Steam으로 참가할 수 있어요
 For friends who have the game on Steam: nothing to install, no router.	Steam에 게임이 있는 친구를 위한 설정이에요. 설치할 것도, 공유기 설정도 없어요.
 The invite then names your Steam account, and while you host, Steam shows you as playing.	그러면 초대 코드에 내 Steam 계정이 들어가고, 호스트하는 동안 Steam에 게임 중으로 표시돼요.

@@ -36,7 +36,7 @@ publicly reachable Linux server, see [Hosting on a rented Linux server](rented-s
 The launcher (`openstrand.exe`) starts and stops `openstrand-server.exe` for you:
 
 - **Group play (any number of players).** In **Play**, choose
-  **Host a game**, answer **Shared story** or **Each our own story**, then **Host and play**. The launcher starts `openstrand-server.exe` with the strand server
+  **Host a game**, answer **Shared story** or **Each our own story**, then **Start the game** or **Start the shared story**. The launcher starts `openstrand-server.exe` with the strand server
   and relay on one port (the host port + 100, `49100` by default; TCP and UDP), `--bind 0.0.0.0`, one shared key for both `--prefix` and
   `--relay-key`, and `--idle-exit` set to six hours. Send the printed group invite (`DSG-...`) to players who join.
 

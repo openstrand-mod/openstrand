@@ -257,6 +257,12 @@ int main() {
       assert(refused(withKeys(relayed,"\"story_panel_key\":120")));                                                 // a key without the display
       for(int key:{0,255,121,122,72,74,75,66,112})                                                                  // F10 and F11 (agree, skip), H, J, K, B, F1
           assert(refused(withKeys(relayed,"\"story_panel\":true,\"story_panel_key\":"+std::to_string(key))));
+      // The group menu's own key: none unless chosen, only with the menu, and none another thing has.
+      {const std::string m="\"overlay\":true,\"group_menu\":true,\"group_menu_key\":";
+       assert(mod::parseConfig(withKeys(relayed,m+"120")).groupMenuKey==120&&refused(withKeys(relayed,m+"255")));
+       assert(refused(withKeys(relayed,"\"group_menu\":false,\"group_menu_key\":120")));
+       assert(mod::parseConfig(withKeys(relayed,m+"79")).groupMenuKey==79&&refused(withKeys(relayed,"\"group_roster\":true,"+m+"79")));
+       assert(refused(withKeys(relayed,"\"status_screen\":true,\"status_key\":120,"+m+"120")));}
       assert(mod::parseConfig(withKeys(relayed,"\"story_panel\":true,\"story_panel_key\":79")).storyPanelKey==79);   // O is free without the player list
       assert(refused(withKeys(relayed,"\"story_panel\":true,\"group_roster\":true,\"story_panel_key\":79")));    // and the player list's with it
       // The group's menu: on, with the panel's key; a key of its own is one nothing else uses.

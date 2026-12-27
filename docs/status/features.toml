@@ -1823,7 +1823,7 @@ rules = ["cargo_undo"]
 status = "In development"
 record = "docs/reference/features/group-menu.md"
 next = "build"
-task = "Add the pages Story and Settings and the saves in History, open the menu with a controller, and play it with three players: one away while the others take, deliver and lose their cargo."
+task = "Bring the hand-in card and the votes into the menu, and play it with three players: decide the next start and go back to your own save from the menu, with a real keyboard, a mouse and a controller."
 needs = "two-pcs"
 
 [[feature]]
@@ -2991,7 +2991,7 @@ id = "steam-link"
 name = "Friends join a hosted group through Steam (no router, no VPN)"
 pillar = "foundation"
 area = "hosting"
-status = "In development"
+status = "Experimental"
 verified = "partly 2026-12-28"
 record = "docs/VERIFICATION.md#friends-join-through-steam-2026-12-28"
 next = "live-test"

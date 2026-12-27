@@ -3083,7 +3083,463 @@ How friends elsewhere can join	Как присоединиться друзья�
 How friends elsewhere can join...	Как присоединиться друзьям из других мест...
 Open the guide	Открыть руководство
 This invite works from anywhere.	Это приглашение работает откуда угодно.
-Steam did not find the host's game. Ask the host to start their group (Host a game, then Host and play) with "Friends can join through Steam" ticked, and check that you both are signed in to Steam. Then join again.	Steam не нашёл игру хозяина. Попросите хозяина запустить группу («Создать игру», затем «Создать и играть») с отмеченным пунктом «Друзья могут присоединиться через Steam» и проверьте, что вы оба вошли в Steam. Затем присоединитесь снова.
+just now	только что
+{#1} min ago	{#1} мин назад
+{#1} h ago	{#1} ч назад
+1 day ago	1 день назад
+{#1} days ago	{#1} дн. назад
+Order No. {#1}	Заказ No. {#1}
+An order	Заказ
+With you	При вас
+Who has it	У кого
+What	Что
+Where	Где
+From	Откуда
+Order	Заказ
+Brought back	Возвращено вам
+Waiting for you	Ждёт вас
+Taken back	Возвращено
+taken back	возвращено
+Delivered	Доставлено
+On it with you	Тоже на заказе
+At the destination	В месте назначения
+Missing cases	Не хватает ящиков
+Agreed	Согласны
+Time left	Осталось времени
+You carry more	Добавилось веса
+The group's save is from	Сохранение группы от
+It is at	Его прогресс
+Your save is at	Ваш прогресс
+{*1} picked up your cargo	{*1}: ваш груз подобран
+{*1} delivered your cargo	{*1}: ваш груз доставлен
+{*1} gave you cargo	{*1}: вам передан груз
+{*1} lost your cargo	{*1}: ваш груз потерян
+{*1} used up your cargo	{*1}: ваш груз израсходован
+{*1} took the story further	{*1}: история продвинулась дальше
+{*1} played the story another way	{*1}: история пройдена по-другому
+{*1} chose where the group's story goes on	{*1}: выбрано, откуда продолжится история группы
+You picked up cargo	Вы подобрали груз
+You picked up {*1}'s cargo	Вы подобрали груз игрока {*1}
+You delivered cargo	Вы доставили груз
+You delivered {*1}'s cargo	Вы доставили груз игрока {*1}
+You gave cargo away	Вы отдали груз
+You gave {*1} cargo	Вы передали груз игроку {*1}
+A MULE took your cargo	МУЛ забрал ваш груз
+Your cargo was put down	Ваш груз положен на землю
+You lost cargo	Вы потеряли груз
+Your cargo was lost	Ваш груз потерян
+Your cargo is used up	Ваш груз израсходован
+Your cargo is gone	Вашего груза больше нет
+Your own things are with you again	Ваши вещи снова у вас
+You fetched what waited for you	Вы забрали то, что вас ждало
+You put cargo back	Вы вернули груз на хранение
+You took the story further	Вы продвинули историю дальше
+You played the story another way	Вы прошли историю по-другому
+You chose where the group's story goes on	Вы выбрали, откуда продолжится история группы
+Something happened to your cargo	С вашим грузом что-то произошло
+They can hand it in, or give it back to you.	Этот игрок может сдать его или вернуть вам.
+If you still have this order, your own copy lies at its destination.	Если этот заказ у вас ещё есть, ваш собственный экземпляр груза лежит в месте назначения.
+It has arrived.	Он прибыл на место.
+MULEs bring what they take to their camp.	МУЛы уносят отнятое в свой лагерь.
+You can get it back there.	Там его можно вернуть.
+You were away for a long time, so it lies where you were last.	Вас долго не было, поэтому он лежит там, где вы были в последний раз.
+Nobody has it now.	Сейчас он ни у кого.
+Whoever finds it can pick it up.	Любой, кто его найдёт, может подобрать.
+It was used, recycled or broken.	Он был израсходован, переработан или сломан.
+After you went on from the group's save, you got your own things back.	Когда вы продолжили с сохранения группы, ваши вещи вернулись к вам.
+The group's save has these orders finished now.	В сохранении группы эти заказы теперь выполнены.
+There are two versions of the group's story now.	Теперь есть две версии истории группы.
+The owner of the server chooses which one goes on.	Владелец сервера выбирает, какая из них продолжится.
+The group goes on from the save that was chosen.	Группа продолжает с выбранного сохранения.
+In the last hour	За последний час
+In the last day	За последние сутки
+In the last week	За последнюю неделю
+Before that	Раньше
+{#1} wait for you	Ждут вас: {#1}
+The story	Сюжет
+Your cargo	Ваш груз
+Your own things	Ваши вещи
+Leave it as it is	Оставить как есть
+Your group	Ваша группа
+1 thing waits for you	Вас ждёт 1 вещь
+{#1} things wait for you	Вещей ждут вас: {#1}
+While you were away	Пока вас не было
+History	История
+Nothing happened while you were away.	Пока вас не было, ничего не произошло.
+You have no cargo out there, and nothing waits for you.	Вашего груза нигде нет, и вас ничего не ждёт.
+No order is under way.	Сейчас нет выполняемых заказов.
+Nothing has happened yet.	Пока ничего не произошло.
+Choose, and turn the page	Выбрать и перелистнуть
+Turn the page	Перелистнуть
+{#1} more, and where your cargo is	Ещё {#1} и где ваш груз
+More about it, and where your cargo is	Подробнее и где ваш груз
+See what waits for you	Посмотреть, что вас ждёт
+See where your cargo is	Посмотреть, где ваш груз
+Take it back	Вернуть себе
+Take it back?	Вернуть себе?
+It then waits for you on the page Cargo.	Тогда вещь будет ждать вас на странице «Груз».
+You fetch it from there.	Заберите её оттуда.
+It has the condition it had.	Состояние остаётся тем же, что и было.
+This works once for each thing, within a week.	Для каждой вещи это можно сделать один раз, в течение недели.
+If somebody has found it by now, it stays theirs.	Если кто-то уже нашёл эту вещь, она останется у него.
+That has changed in the meantime.	За это время всё изменилось.
+This is what happens at your next start:	Вот что произойдёт при следующем запуске:
+Your next start	Ваш следующий запуск
+The owner of the server chooses	Выбирает владелец сервера
+{*1} is further on in the story	{*1}: в истории пройдено дальше
+The group goes on from another save	Группа продолжает с другого сохранения
+You play on from your own save	Вы продолжаете со своего сохранения
+You go along at your next start	При следующем запуске вы пойдёте с группой
+You stay on your own save	Вы остаётесь на своём сохранении
+Not decided yet	Ещё не решено
+At your next start you go on from the group's save.	При следующем запуске вы продолжите с сохранения группы.
+Until then nothing changes.	До тех пор ничего не меняется.
+The group's save is there whenever you want to go along.	Сохранение группы ждёт вас, когда бы вы ни захотели присоединиться.
+You can decide it here.	Решить можно здесь.
+Otherwise you are asked at your next start.	Иначе вас спросят при следующем запуске.
+Finished there: {1}	Там выполнены: {1}
+Finished there: {#1} more	Там выполнены: ещё {#1}
+Not finished there: {1}	Там не выполнены: {1}
+Not finished there: {#1} more	Там не выполнены: ещё {#1}
+Go along at my next start	Пойти с группой при следующем запуске
+Go along	Пойти с группой
+Go along at your next start?	Пойти с группой при следующем запуске?
+Finished then: {1}	Будут выполнены: {1}
+Finished then: {#1} more	Будут выполнены: ещё {#1}
+To do again: {1}	Пройти заново: {1}
+To do again: {#1} more	Пройти заново: ещё {#1}
+Yours waits for you on the page Cargo.	Ваши вещи ждут вас на странице «Груз».
+Your own save is kept.	Ваше сохранение не пропадёт.
+You can go back to it from the page History.	К нему можно вернуться на странице «История».
+Decide it later	Решить позже
+Your own save	Ваше сохранение
+You went on from the group's save	Вы продолжили с сохранения группы
+You went on from the save of {*1}	Вы продолжили с сохранения игрока {*1}
+You go back at your next start	При следующем запуске вы вернётесь
+Your own save is kept	Ваше сохранение не пропадёт
+At your next start you are back on your own save.	При следующем запуске вы вернётесь к своему сохранению.
+Your own save from before is kept.	Ваше прежнее сохранение не пропало.
+You can go back to it.	К нему можно вернуться.
+Do not go back	Не возвращаться
+Go back to my own save	Вернуться к моему сохранению
+Go back to your own save?	Вернуться к своему сохранению?
+You go on from your own save, as it was before you went along.	Вы продолжите со своего сохранения, каким оно было до того, как вы пошли с группой.
+The save you play now is kept, too.	Сохранение, в котором вы играете сейчас, тоже останется.
+Questions	Вопросы
+You asked to finish an order early	Вы предложили завершить заказ досрочно
+{*1} wants to finish an order early	{*1} хочет досрочно завершить заказ
+{#1} of {#2} agreed	Согласны: {#1} из {#2}
+You have answered	Вы уже ответили
+If everybody agrees, the order ends without the cases that are missing.	Если согласятся все, заказ завершится без недостающих ящиков.
+Agree	Согласиться
+Agree to finish early?	Согласиться на досрочное завершение?
+This is what happens:	Вот что произойдёт:
+Once everybody has agreed, {*1} can hand in without the missing cases.	Когда согласятся все, {*1} сможет сдать заказ без недостающих ящиков.
+The order is then finished for the whole group.	Тогда заказ будет выполнен для всей группы.
+It cannot be taken back afterwards.	Отменить это потом будет нельзя.
+Do not agree	Не соглашаться
+Take the question back	Отозвать вопрос
+What the others are on	Чем заняты остальные
+{#1} of {#2} delivered	Доставлено: {#1} из {#2}
+You have not taken this order.	Вы не брали этот заказ.
+Everybody plays this order on their own.	Этот заказ каждый выполняет сам.
+You play it together.	Вы выполняете его вместе.
+What one of you delivers counts for all of you.	Всё, что доставит один из вас, засчитывается всем.
+Nobody else has taken it yet.	Больше его пока никто не взял.
+You have 1 of its cases.	У вас 1 из его ящиков.
+You have {#1} of its cases.	Его ящиков у вас: {#1}.
+{*1} has 1 of its cases.	У {*1} 1 из его ящиков.
+{*1} has {#2} of its cases.	Его ящиков у {*1}: {#2}.
+1 of its cases lies out there.	1 из его ящиков лежит где-то там.
+{#1} of its cases lie out there.	Его ящиков лежит где-то там: {#1}.
+MULEs have 1 of its cases.	У МУЛов 1 из его ящиков.
+MULEs have {#1} of its cases.	Его ящиков у МУЛов: {#1}.
+The others have handed in your cases too.	Остальные сдали и ваши ящики.
+Yours still lie at the destination.	Ваши всё ещё лежат в месте назначения.
+It goes to several places, so everybody delivers their own cases.	Он ведёт в несколько мест, поэтому каждый доставляет свои ящики.
+It has a single case, so everybody delivers their own.	В нём один ящик, поэтому каждый доставляет свой.
+Orders are not shared on this server.	На этом сервере заказы не общие.
+It ends once all of you are at the destination: {#1} of {#2} are there.	Он завершится, когда все вы будете в месте назначения: там {#1} из {#2}.
+Stop showing the way	Не показывать путь
+Show me the way	Показать путь
+Fetch everything	Забрать всё
+Fetch it	Забрать
+Fetch it?	Забрать?
+Fetch {#1} things?	Забрать вещи ({#1})?
+Fetch	Забрать
+Your game is still putting it away.	Игра ещё убирает это на место.
+Try again in a moment.	Попробуйте чуть позже.
+1 thing comes onto your back.	1 вещь окажется у вас на спине.
+{#1} things come onto your back.	Вещей окажется у вас на спине: {#1}.
+1 thing comes to where you wore it.	1 вещь окажется там, где вы её носили.
+{#1} things come to where you wore them.	Вещей окажется там, где вы их носили: {#1}.
+1 thing goes back into its private locker.	1 вещь вернётся в личное хранилище.
+{#1} things go back into their private lockers.	Вещей вернётся в личные хранилища: {#1}.
+What does not fit lies at your feet.	То, что не поместится, окажется у ваших ног.
+You can put it back afterwards.	Потом это можно вернуть на хранение.
+You put it back	Вы вернули это на хранение
+From before you went on with the group	Было у вас до того, как вы пошли с группой
+Put aside when you joined	Отложено, когда вы присоединились
+From a private locker	Из личного хранилища
+The server keeps it for you until you fetch it.	Сервер хранит это для вас, пока вы не заберёте.
+You carry it.	Это у вас при себе.
+It is in your vehicle.	Это в вашем транспорте.
+In your vehicle	В вашем транспорте
+In your private lockers	В ваших личных хранилищах
+Others have it	У других игроков
+You find it at the terminal there.	Вы найдёте это в тамошнем терминале.
+Lying out there	Лежит где-то там
+Anybody can pick it up.	Любой может подобрать.
+Taken by MULEs	Забрано МУЛами
+Your order needs it.	Нужно для вашего заказа.
+Put it back	Вернуть на хранение
+Put it back?	Вернуть на хранение?
+It waits for you again, as before you fetched it.	Оно снова будет ждать вас, как до того, как вы его забрали.
+It leaves your back at once.	Оно сразу исчезнет у вас со спины.
+It leaves your locker at once.	Оно сразу исчезнет из вашего хранилища.
+You can fetch it again whenever you like.	Забрать его снова можно в любое время.
+Used up or lost	Израсходовано или потеряно
+For the whole group	Для всей группы
+Comfort	Удобство
+Only for you	Только для вас
+From the next start on	Со следующего запуска
+Switch it on	Включить
+Switch it off	Выключить
+Change to: {1}	Изменить на: {1}
+The host of this group decides this.	Это решает хозяин этой группы.
+It counts from the next start on.	Действует со следующего запуска.
+It counts from now on.	Действует с этого момента.
+It is on now.	Сейчас включено.
+It is off now.	Сейчас выключено.
+Nothing could be given back right now.	Сейчас ничего нельзя было вернуть.
+It is with you now.	Теперь это у вас.
+{#1} things are with you now.	Вещей теперь у вас: {#1}.
+It waits for you again.	Это снова ждёт вас.
+It waits for you now, on the page Cargo.	Теперь это ждёт вас на странице «Груз».
+You agreed.	Вы согласились.
+You did not agree.	Вы не согласились.
+The question is taken back.	Вопрос отозван.
+Nothing is decided now.	Сейчас ничего не решено.
+You go along at your next start.	При следующем запуске вы пойдёте с группой.
+You stay on your own save.	Вы остаётесь на своём сохранении.
+You are back on your own save at your next start.	При следующем запуске вы вернётесь к своему сохранению.
+That could not be saved.	Это не удалось сохранить.
+The server does not answer.	Сервер не отвечает.
+The owner of this server does not allow that.	Владелец этого сервера этого не разрешает.
+Somebody has found it already.	Кто-то это уже нашёл.
+That cannot be taken back any more.	Это уже нельзя вернуть.
+It is not with you any more.	Этого у вас больше нет.
+Only what you fetched can be put back.	Вернуть на хранение можно только то, что вы забрали.
+There is no more room for things that wait.	Для ожидающих вещей больше нет места.
+The server does not allow that.	Сервер этого не разрешает.
+Off: F4 only shows the panel.	Выкл.: F4 только показывает панель.
+Off: only the menu has it.	Выкл.: список есть только в меню группы.
+Group menu	Меню группы
+One menu in the game for what the group shares: what waits for you, what you have and who has your things, what happened, and what can be taken back.	Одно меню в игре для всего, чем делится группа: что вас ждёт, что у вас есть и у кого ваши вещи, что произошло и что можно вернуть.
+Tap the key of the group panel (F4); held, it shows the panel.	Нажмите клавишу групповой панели (F4); при удержании она показывает панель.
+There is no menu: F4 only shows the group panel, and F9 fetches everything that waits for you at once.	Меню нет: F4 только показывает групповую панель, а F9 сразу забирает всё, что вас ждёт.
+Tap F4 in the game: what waits for you, what you have and who has your things, what happened, and what can be taken back.	Нажмите F4 в игре: что вас ждёт, что у вас есть и у кого ваши вещи, что произошло и что можно вернуть.
+Held, F4 shows the group panel.	Удержание F4 показывает групповую панель.
+Needs Drawing over the game.	Нужно «Рисование поверх игры».
+What happened while I was away	Что произошло, пока меня не было
+When you come back, a card says once what your friends did with your cargo and how far the story got.	Когда вы возвращаетесь, карточка один раз сообщает, что друзья делали с вашим грузом и насколько продвинулась история.
+No card comes up.	Карточка не появляется.
+The menu still has the list.	Список по-прежнему есть в меню.
+Needs Group menu.	Нужно «Меню группы».
+Taking used cargo back	Возврат израсходованного груза
+Whether a player who used up, recycled, broke or lost a thing of theirs can have it back.	Может ли игрок вернуть свою вещь, которую израсходовал, переработал, сломал или потерял.
+Whoever used up, broke or lost a thing can have it back within a week, once.	Тот, кто израсходовал, сломал или потерял вещь, может один раз вернуть её в течение недели.
+What was used up, broken or lost stays gone.	Израсходованное, сломанное или потерянное пропадает навсегда.
+You are back on your own save.	Вы вернулись к своему сохранению.
+The other one is kept in its history.	Другое остаётся в истории.
+Order In Progress: No. {#1} "{2}" - {#3}	Выполняемый заказ: No. {#1} «{2}» - {#3}
+T (also the game's camera)	T (также камера в игре)
+F4 (also the group panel)	F4 (также групповая панель)
+Mouse 4 (also the game's blow)	Мышь 4 (также удар в игре)
+Mouse 5 (also the game's kind of ammunition)	Мышь 5 (также смена боеприпасов в игре)
+1 item given back to you	Вам возвращён 1 предмет
+{#1} items given back to you	Вам возвращено предметов: {#1}
+{#1} items given back to you ({#2} more when there is room)	Вам возвращено предметов: {#1} (ещё {#2}, когда появится место)
+The items put aside are not confirmed yet; try again in a moment	Отложенные вещи ещё не подтверждены; попробуйте чуть позже
+No items are put aside for you	Для вас нет отложенных вещей
+Steam did not find the host's game. Ask the host to tick "Friends can join through Steam" on the page Host a game and to start the game there, and check that you both are signed in to Steam. Then join again.	Steam не нашёл игру хозяина. Попросите хозяина отметить «Друзья могут присоединиться через Steam» на странице «Создать игру» и запустить игру там же, и проверьте, что вы оба вошли в Steam. Затем присоединитесь снова.
+The host's save was not taken: {1}	Сохранение хозяина не взято: {1}
+it could not be downloaded.	не удалось его скачать.
+Joining the group's server through Steam; using separate co-op saves.	Подключаемся к серверу группы через Steam; используются отдельные кооперативные сохранения.
+It sets the game's own option for them.	Для карточек с советами задаётся настройка самой игры.
+Could not hand the cargo over: {1}	Не удалось передать груз: {1}
+they are too far away	этот игрок слишком далеко
+it is no longer yours to give	этот груз уже не ваш, чтобы его отдавать
+the server does not know it	сервер о нём не знает
+the server refused	сервер отказал
+The items put aside could not be given back: {1}	Отложенные вещи вернуть не удалось: {1}
+Asking your group to finish early: 1 case missing.	Предлагаем группе завершить досрочно: не хватает 1 ящика.
+Asking your group to finish early: {#1} cases missing.	Предлагаем группе завершить досрочно: не хватает ящиков: {#1}.
+Asking your group to finish early: {#1} of {#2} agreed, {#3} s.	Предлагаем группе завершить досрочно: согласны {#1} из {#2}, {#3} с.
+Hold F10 to withdraw.	Удерживайте F10, чтобы отозвать.
+Hold F10 to agree.	Удерживайте F10, чтобы согласиться.
+Hold F10 to agree, tap it to see the question.	Удерживайте F10, чтобы согласиться, нажмите, чтобы увидеть вопрос.
+{*1} wants to finish the order with 1 case missing.	{*1} хочет завершить заказ без 1 ящика.
+{*1} wants to finish the order with {#2} cases missing.	{*1} хочет завершить заказ с недостающими ящиками: {#2}.
+Wait a few seconds before you ask your group again.	Подождите несколько секунд, прежде чем спрашивать группу снова.
+Every case is needed: {#1} still missing.	Нужны все ящики: всё ещё не хватает {#1}.
+You can make a partial delivery.	Можно сдать заказ частично.
+You withdrew your question: your group is not asked any more.	Вы отозвали вопрос: группу больше не спрашивают.
+You declined to finish the order early.	Вы отказались завершать заказ досрочно.
+You agreed to finish the order early.	Вы согласились завершить заказ досрочно.
+You agreed to finish early, waiting for the others	Вы согласились на досрочное завершение, ждём остальных
+Your group did not agree in time.	Группа не успела согласиться.
+A friend declined: your group did not agree to finish early.	Один из друзей отказался: группа не согласилась на досрочное завершение.
+Friends declined: your group did not agree to finish early.	Друзья отказались: группа не согласилась на досрочное завершение.
+Nobody else has this order any more: confirm again to finish.	Этот заказ больше ни у кого: подтвердите ещё раз, чтобы завершить.
+Your group agreed: confirm again to finish.	Группа согласилась: подтвердите ещё раз, чтобы завершить.
+Waiting for your friends: {#1} of {#2} agreed ({#3} s)	Ждём друзей: согласны {#1} из {#2} ({#3} с)
+Keep waiting	Ждать дальше
+Agree to finish early: hold F10 for one second	Согласиться на досрочное завершение: удерживайте F10 одну секунду
+The game is loading.	Игра загружается.
+No shared story order.	Общего сюжетного заказа нет.
+Friends on the same order as you share its cases.	Друзья с тем же заказом, что и у вас, делят с вами его ящики.
+The host is saving the group's checkpoint.	Хозяин сохраняет контрольную точку группы.
+This server is older: some story steps are not shared.	Этот сервер устарел: некоторые шаги истории не общие.
+Go to the destination	Отправляйтесь в место назначения
+Wait for the others at the destination	Ждите остальных в месте назначения
+You can:	Вы можете:
+Skipping for everyone	Пропускаем для всех
+Then confirm again.	Затем подтвердите ещё раз.
+Partial delivery is possible: hand in what you carry.	Возможна частичная доставка: сдайте то, что несёте.
+Confirm again within {#1} s.	Подтвердите ещё раз в течение {#1} с.
+[Order No. {#1}] {*2}	[Заказ № {#1}] {*2}
+Main order	Основной заказ
+Side order	Побочный заказ
+1 delivered	сдан 1
+{#1} delivered	сдано {#1}
+1 of {#1} orders	заказ 1 из {#1}
+You {#1}	У вас {#1}
+stored {#1}	в хранилище {#1}
+on the ground {#1}	на земле {#1}
+delivered {#1}	сдано {#1}
+lost {#1}	потеряно {#1}
+Go to the destination: {#1} of {#2} there	Идите к месту назначения: там {#1} из {#2}
+Asked to finish early: {#1} of {#2} agreed	Досрочная сдача: согласны {#1} из {#2}
+{*1} asks to finish early: hold F10 to agree	{*1} просит сдать досрочно: удерживайте F10, чтобы согласиться
+{*1} asks to finish early	{*1} просит сдать досрочно
+The group agreed: confirm at the terminal again {1}	Группа согласна: подтвердите на терминале ещё раз {1}
+Meet at the destination: {#1} of {#2} there	Встреча в месте назначения: там {#1} из {#2}
+{#1} of {#2} there	там {#1} из {#2}
+waiting for {1}	ждём: {1}
+waiting for you	ждём вас
+waiting for you & {1}	ждём вас и {1}
+Everyone is here: hand in at the terminal {1}	Все здесь: сдавайте на терминале {1}
+Everyone is here	Все здесь
+Still to pick up: 1 case	Осталось подобрать: 1 ящик
+Still to pick up: {#1} cases	Осталось подобрать ящиков: {#1}
+1 on the ground	1 на земле
+{#1} on the ground	{#1} на земле
+Lost: 1 case	Потерян 1 ящик
+Lost: {#1} cases	Потеряно ящиков: {#1}
+Pick up at the destination: 1 case, then hand in	В месте назначения заберите 1 ящик и сдайте
+Pick up at the destination: {#1} cases, then hand in	В месте назначения заберите ящики ({#1}) и сдайте
+Pick up at the destination: 1 case	В месте назначения заберите 1 ящик
+Pick up at the destination: {#1} cases	В месте назначения заберите ящики: {#1}
+No news from {1} for {#2} s	{1}: нет вестей {#2} с
+you	вы
+a friend	друг
+GROUP STORY	ИСТОРИЯ ГРУППЫ
+Server not reachable: what this game knows	Сервер недоступен: что знает эта игра
+Server not reachable	Сервер недоступен
+several destinations	несколько мест
+destination known	место известно
+destination not known	место неизвестно
+and {#1} more cases	и ещё ящиков: {#1}
+and {#1} more lines	и ещё строк: {#1}
+Where the cases are is not known yet.	Где ящики, пока неизвестно.
+Case {#1}	Ящик {#1}
+on your back	у вас на спине
+{*1} carries it	несёт {*1}
+in your vehicle	в вашем транспорте
+in {*1}'s vehicle	в транспорте {*1}
+on your cart	на вашем транспортере
+on {*1}'s cart	на транспортере {*1}
+stored by you	в хранилище (вы)
+stored by {*1}	в хранилище ({*1})
+on the ground, free to take	на земле, можно взять
+delivered	сдан
+delivered by you	сдан вами
+delivered by {*1}	сдан ({*1})
+lost	потерян
+not taken yet	ещё не взят
+Players on this order:	На этом заказе:
+at the destination	в месте назначения
+ready	готовность
+under way	в пути
+carries 1 case	несёт 1 ящик
+carries {#1} cases	несёт ящиков: {#1}
+no news	нет вестей
+You asked to finish early	Вы просили сдать досрочно
+agreed: nobody yet	согласны: пока никто
+agreed	согласны
+You can agree: hold F10 for one second.	Согласиться: удерживайте F10 одну секунду.
+Rules for finishing: finish alone.	Завершение: каждый сам.
+Rules for finishing: meet at the destinations first.	Завершение: сначала встреча в месте назначения.
+Rules for finishing: the host hands in.	Завершение: сдаёт хозяин.
+Early finish: as the game allows.	Досрочно: как позволяет игра.
+Early finish: ask the group first (F10).	Досрочно: сначала спросить группу (F10).
+Early finish: every case is needed.	Досрочно: нужны все ящики.
+Cutscene skip: each skips alone.	Пропуск роликов: каждый сам.
+Cutscene skip: majority skips.	Пропуск роликов: по большинству.
+Cutscene skip: everyone must agree.	Пропуск роликов: только все вместе.
+Cutscene skip: the host decides.	Пропуск роликов: решает хозяин.
+Story cases are not shared in this game.	Сюжетные ящики в этой игре не общие.
+Confirm at the terminal again {1}	Подтвердите на терминале ещё раз {1}
+Hand in at the terminal {1}	Сдайте на терминале {1}
+1 case missing	не хватает 1 ящика
+{#1} cases missing	не хватает ящиков: {#1}
+Ask the group to finish early: confirm at the terminal {1}	Спросить группу о досрочной сдаче: подтвердите на терминале {1}
+already asked	уже спросили
+server not reachable	сервер недоступен
+Hand in what you carry {1}	Сдать то, что несёте {1}
+partial delivery	частичная доставка
+HAND-IN	СДАЧА
+On your back: {#1}	На спине: {#1}
+case {#1}	ящик {#1}
+cases {#1}	ящики {#1}
+Friends delivered: {#1}	Друзья сдали: {#1}
+yours lie here: case {#1}	ваши лежат здесь: ящик {#1}
+yours lie here: cases {#1}	ваши лежат здесь: ящики {#1}
+case {#1} by {*2}	ящик {#1} от {*2}
+cases {#1} by {*2}	ящики {#1} от {*2}
+Missing: {#1}	Не хватает: {#1}
+where they are is not known yet	где они, пока неизвестно
+case {#1} ground	ящик {#1} на земле
+cases {#1} ground	ящики {#1} на земле
+case {#1} lost	ящик {#1} потерян
+cases {#1} lost	ящики {#1} потеряны
+case {#1} stored by {*2}	ящик {#1} в хранилище ({*2})
+cases {#1} stored by {*2}	ящики {#1} в хранилище ({*2})
+case {#1} {*2}	ящик {#1} у {*2}
+cases {#1} {*2}	ящики {#1} у {*2}
+{#1} of {#2} agreed, {#3} s left.	Согласны {#1} из {#2}, осталось {#3} с.
+Pick them up, then confirm {1}	Подберите их и подтвердите {1}
+Confirm {1} hands in everything: nothing is missing.	Подтверждение {1} сдаст всё: всё на месте.
+Confirm {1} finishes: the group agreed.	Подтверждение {1} завершит: группа согласна.
+Confirm {1} waits: you asked the group.	Подтверждение {1} ждёт: вы спросили группу.
+Confirm {1} finishes for you; friends keep theirs.	Подтверждение {1} завершит только у вас; у друзей заказ останется.
+Confirm {1} will not finish: every case is needed.	Подтверждение {1} не завершит: нужны все ящики.
+Confirm {1} asks {2} ({#3} s).	Подтверждение {1} спросит: {2} ({#3} с).
+Hold F10 3 s = alone	F10 3 с = только себе
+Hold F10 3 s = skip just for you	F10 3 с = пропустить лишь у себя
+SKIP?	ПРОПУСТИТЬ?
+You decide, as the host	Решаете вы, как хозяин
+The host decides ({*1})	Решает хозяин ({*1})
+{#1} of {#2} voted	проголосовали {#1} из {#2}
+{#1} needed	нужно: {#1}
+the host is not here	хозяина здесь нет
+Voted: nobody yet	Пока никто не голосовал
+Voted	Проголосовали
+{#1} waiting	ждём: {#1}
+Skip button = skip for everyone	Кнопка пропуска = пропуск для всех
+You voted	Ваш голос учтён
+Skip button = vote	Кнопка пропуска = голос
 Friends can join through Steam	Друзья могут присоединиться через Steam
 For friends who have the game on Steam: nothing to install, no router.	Для друзей, у которых игра в Steam: ничего не нужно устанавливать и настраивать в роутере.
 The invite then names your Steam account, and while you host, Steam shows you as playing.	Тогда в приглашении указан ваш аккаунт Steam, и пока вы хозяин, Steam показывает, что вы в игре.

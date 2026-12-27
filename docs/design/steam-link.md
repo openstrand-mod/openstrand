@@ -1,6 +1,6 @@
 # Friends come in through Steam
 
-Status: in development (built; two PCs with two Steam accounts played through it). Players' page: [Friends who are not at your home](../players/friends-elsewhere.md).
+Status: built and played through by two PCs with two Steam accounts, each as host and as friend; not released. Players' page: [Friends who are not at your home](../players/friends-elsewhere.md).
 
 ## Why
 
@@ -35,7 +35,7 @@ friend's game --> 127.0.0.1:49140 (door) ==== Steam ====> link on the host's PC 
 
 | | the host's side | the friend's side |
 |---|---|---|
-| begins | with *Host and play* on the page Host a game | when no address of the invite answers |
+| begins | when the host starts the game on the page Host a game | when no address of the invite answers |
 | goes on while | the game runs, a friend is connected, or the launcher is open | the game runs, or the launcher still has something to hand in |
 | ends | two minutes after that, or when the box is cleared | two minutes after that |
 

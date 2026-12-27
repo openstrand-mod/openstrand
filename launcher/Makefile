@@ -297,7 +297,7 @@ build/advice-test: $(ADVICE_TEST_SRC) advice.h options_text.h group_features.h |
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(ADVICE_TEST_SRC) -o $@
 advice-test: build/advice-test
 	./build/advice-test
-	python3 -B ../mod/mutants.py --sources "$(ADVICE_TEST_SRC)" --prefix build/mutant-advice- ADVICE_UNFINISHED ADVICE_NO_MARK ADVICE_FRESH ADVICE_FOLLOW_ALL ADVICE_FOLLOW_OWN ADVICE_LEAD ADVICE_FINISH_HOST && echo KILLED 7 launcher advice mutants
+	python3 -B ../mod/mutants.py --sources "$(ADVICE_TEST_SRC)" --prefix build/mutant-advice- ADVICE_UNFINISHED ADVICE_NO_MARK ADVICE_FRESH ADVICE_FOLLOW_ALL ADVICE_FOLLOW_OWN ADVICE_LEAD ADVICE_FINISH_HOST ADVICE_WISH_HOSTS && echo KILLED 8 launcher advice mutants
 test: advice-test
 .PHONY: advice-test
 

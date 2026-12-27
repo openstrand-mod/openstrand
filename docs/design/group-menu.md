@@ -101,6 +101,13 @@ Where the overlay cannot draw, today's panel, question box and **F9** stay as th
 - `group_menu_news`: the card after a start.
 - Rule `cargo_undo`: `on` or `off`.
 
+## The page Settings
+
+The launcher writes `menu-settings.json` beside the game's settings at every start: the choices a player may change in the game, with their names, their texts and which of them the
+host decides (`launcher/advice.h`, `forMenu`; format in `world/menusettings_format.h`). The menu shows them in three parts: *Comfort*, *Only for you*, *For the whole group*.
+A choice goes into `menu-wishes.json`; the launcher takes it over into its own settings while the game runs or at its next start, so both always show the same. What the
+game can change while it runs counts at once (`countsNow` in `mod/groupmenu.cpp`); every other choice says *From the next start on*. A joiner sees the host's choices and cannot change them. The menu's own switch and the drawing are not in the list: turning them off there would take the page away.
+
 ## Tests
 
 Without the game, each with a mutant that must fail: lines of the same kind become one, another player's line is never sent, the caps, a world file
@@ -115,4 +122,4 @@ thing, put it back, fetch all; take back a recycled case; each page with a contr
 1. The journal, the list of what waits, fetching single things, `aside`, `undo`.
 2. The menu's pages and pictures.
 3. In the game: *While you were away* and *Cargo*.
-4. *Story* (built: the page reads the story state document, and answers an early-finish question through `earlyfinish::Finish::reply`), *History* with the launcher's part, then *Settings*. The hand-in card and votes move in; everything is translated.
+4. *Story* (built: the page reads the story state document, and answers an early-finish question through `earlyfinish::Finish::reply`), *History* with the launcher's part, then *Settings* (built, see below). The hand-in card and votes move in.

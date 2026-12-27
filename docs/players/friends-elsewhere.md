@@ -25,7 +25,7 @@ None of this is remote play: each of you runs your own copy of the game, and nob
 ## You all have the game on Steam: nothing to do
 
 1. In **Play**, **Host a game**, leave **Friends can join through Steam** ticked. It is on from the start.
-2. **Copy** the invite, send it, and choose **Host and play**.
+2. **Copy** the invite, send it, and choose **Start the game** (in a shared story: **Start the shared story**).
 3. Your friends choose **Join a friend** and paste it. When your PC cannot be reached at its address, their launcher looks for you through Steam.
 
 Steam has to be running on every PC, each with an account that has the game. You need not be friends on Steam. There is nothing to install, no router and no VPN.

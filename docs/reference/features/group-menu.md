@@ -17,7 +17,8 @@ terminal, in the pause menu, or while Sam is down.
 | **While you were away** | What friends, MULEs and accidents did with your cargo, what came back to you, and how far the group's story got |
 | **Cargo** | Your things by place: waiting for you, with you, in your vehicle, in your private lockers, with others, lying out there, taken by MULEs. Order cargo has the order's name |
 | **Story** | The orders under way: how much is delivered, who is on them, who has the cases, how far the destination is. A question whether to finish an order early stands at the top and can be answered here |
-| **History** | Everything of the last days, newest first |
+| **History** | Everything of the last days, newest first, and the way back to your own save after you went along with the group |
+| **Settings** | The launcher's switches for comfort, for you, and for the whole group. The right side says whether a change counts now or from the next start on. What the host decides is shown to friends, too, but only the host can change it |
 
 ## What can be done
 
@@ -25,6 +26,8 @@ terminal, in the pause menu, or while Sam is down.
 - **Put it back**: something fetched by mistake waits for you again, for as long as it is yours.
 - **Take it back**: something you used up, broke, recycled or lost by mistake waits for you once more, in the condition it had, also when it was a friend's: then give it
   back to them. Whoever did it can do this, up to seven days, once, and only where the server's rule `cargo_undo` allows it: on for friends, off on a server that is open to everybody, because it makes something out of nothing.
+- **Go along** with the group's story at your next start, or stay on your own save: the page **Story** says first which orders are then finished and which are to be done again.
+- **Go back to my own save** on the page **History**, after you went along. The save you leave is kept, too.
 - **Show me the way** to a thing that lies in the part of the map where you are. It ends when you have it.
 
 A finished delivery cannot be taken back: the order is done in somebody's game.

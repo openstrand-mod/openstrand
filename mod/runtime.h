@@ -4,6 +4,7 @@
 #include "runtime_headers.h"
 #include "strandsay.h"
 #include "hudcover.h"
+#include "rowwords.h"
 #include "firststeps.h"
 #include "keyplace.h"
 #include "keytaps.h"

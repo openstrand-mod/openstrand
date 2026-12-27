@@ -35,7 +35,7 @@ int main(){
      CHECK(is(r,4,"Confirm <ds-ficon name=actc_Decide> finishes for you; friends keep theirs."));}  // MUTANT_STORYCARDS_RULE says this for every rule
     {auto r=hand("terminal_ask");print("terminal_ask (rule ask)",r);
      CHECK(is(r,1,"On your back: 3 (cases 1, 2, 5)")&&is(r,2,"Friends delivered: 1 (case 5 by Cy)")&&is(r,3,"Missing: 2")&&is(r,3,"case 3 Bob, case 4 ground"));
-     CHECK(is(r,4,"asks Bob and Cy (60 s).")&&is(r,5,"Then confirm again.")&&!has(r,"finishes for you"));}
+     CHECK(is(r,4,"asks Bob & Cy (60 s).")&&is(r,5,"Then confirm again.")&&!has(r,"finishes for you"));}
     // A friend handed in: what this player has not picked up himself, the terminal does not take (live gs28).
     {auto r=hand("terminal_pick_up");print("terminal_pick_up",r);
      CHECK(is(r,1,"On your back: 1 (case 1)")&&is(r,2,"Friends delivered: 2, <color name=yellow>yours lie here: case 2</color>"));   // MUTANT_STORYCARDS_PICK_UP
@@ -72,7 +72,7 @@ int main(){
     // The vote card.
     {auto r=vote("cutscene_voted");print("cutscene_voted (majority, you voted)",r);
      CHECK(r.size()==3&&is(r,0,"SKIP?")&&is(r,0,"2 of 3 voted . 2 needed . <color name=yellow>38 s</color>"));                    // MUTANT_STORYCARDS_NEEDED says 3 needed
-     CHECK(is(r,1,"Voted: you and Bob . 1 waiting")&&is(r,2,"You voted . Hold F10 3 s = skip just for you"));}
+     CHECK(is(r,1,"Voted: you & Bob . 1 waiting")&&is(r,2,"You voted . Hold F10 3 s = skip just for you"));}
     {auto r=vote("cutscene_majority");print("cutscene_majority (Bob voted, you have not)",r);
      CHECK(is(r,0,"1 of 3 voted . 2 needed")&&is(r,1,"Voted: Bob . 2 waiting")&&is(r,2,"Skip button = vote . Hold F10 3 s = skip just for you"));}
     {auto r=vote("cutscene_host");print("cutscene_host (the host decides)",r);

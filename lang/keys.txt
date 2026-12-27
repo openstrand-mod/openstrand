@@ -3079,7 +3079,463 @@ How friends elsewhere can join
 How friends elsewhere can join...
 Open the guide
 This invite works from anywhere.
-Steam did not find the host's game. Ask the host to start their group (Host a game, then Host and play) with "Friends can join through Steam" ticked, and check that you both are signed in to Steam. Then join again.
+just now
+{#1} min ago
+{#1} h ago
+1 day ago
+{#1} days ago
+Order No. {#1}
+An order
+With you
+Who has it
+What
+Where
+From
+Order
+Brought back
+Waiting for you
+Taken back
+taken back
+Delivered
+On it with you
+At the destination
+Missing cases
+Agreed
+Time left
+You carry more
+The group's save is from
+It is at
+Your save is at
+{*1} picked up your cargo
+{*1} delivered your cargo
+{*1} gave you cargo
+{*1} lost your cargo
+{*1} used up your cargo
+{*1} took the story further
+{*1} played the story another way
+{*1} chose where the group's story goes on
+You picked up cargo
+You picked up {*1}'s cargo
+You delivered cargo
+You delivered {*1}'s cargo
+You gave cargo away
+You gave {*1} cargo
+A MULE took your cargo
+Your cargo was put down
+You lost cargo
+Your cargo was lost
+Your cargo is used up
+Your cargo is gone
+Your own things are with you again
+You fetched what waited for you
+You put cargo back
+You took the story further
+You played the story another way
+You chose where the group's story goes on
+Something happened to your cargo
+They can hand it in, or give it back to you.
+If you still have this order, your own copy lies at its destination.
+It has arrived.
+MULEs bring what they take to their camp.
+You can get it back there.
+You were away for a long time, so it lies where you were last.
+Nobody has it now.
+Whoever finds it can pick it up.
+It was used, recycled or broken.
+After you went on from the group's save, you got your own things back.
+The group's save has these orders finished now.
+There are two versions of the group's story now.
+The owner of the server chooses which one goes on.
+The group goes on from the save that was chosen.
+In the last hour
+In the last day
+In the last week
+Before that
+{#1} wait for you
+The story
+Your cargo
+Your own things
+Leave it as it is
+Your group
+1 thing waits for you
+{#1} things wait for you
+While you were away
+History
+Nothing happened while you were away.
+You have no cargo out there, and nothing waits for you.
+No order is under way.
+Nothing has happened yet.
+Choose, and turn the page
+Turn the page
+{#1} more, and where your cargo is
+More about it, and where your cargo is
+See what waits for you
+See where your cargo is
+Take it back
+Take it back?
+It then waits for you on the page Cargo.
+You fetch it from there.
+It has the condition it had.
+This works once for each thing, within a week.
+If somebody has found it by now, it stays theirs.
+That has changed in the meantime.
+This is what happens at your next start:
+Your next start
+The owner of the server chooses
+{*1} is further on in the story
+The group goes on from another save
+You play on from your own save
+You go along at your next start
+You stay on your own save
+Not decided yet
+At your next start you go on from the group's save.
+Until then nothing changes.
+The group's save is there whenever you want to go along.
+You can decide it here.
+Otherwise you are asked at your next start.
+Finished there: {1}
+Finished there: {#1} more
+Not finished there: {1}
+Not finished there: {#1} more
+Go along at my next start
+Go along
+Go along at your next start?
+Finished then: {1}
+Finished then: {#1} more
+To do again: {1}
+To do again: {#1} more
+Yours waits for you on the page Cargo.
+Your own save is kept.
+You can go back to it from the page History.
+Decide it later
+Your own save
+You went on from the group's save
+You went on from the save of {*1}
+You go back at your next start
+Your own save is kept
+At your next start you are back on your own save.
+Your own save from before is kept.
+You can go back to it.
+Do not go back
+Go back to my own save
+Go back to your own save?
+You go on from your own save, as it was before you went along.
+The save you play now is kept, too.
+Questions
+You asked to finish an order early
+{*1} wants to finish an order early
+{#1} of {#2} agreed
+You have answered
+If everybody agrees, the order ends without the cases that are missing.
+Agree
+Agree to finish early?
+This is what happens:
+Once everybody has agreed, {*1} can hand in without the missing cases.
+The order is then finished for the whole group.
+It cannot be taken back afterwards.
+Do not agree
+Take the question back
+What the others are on
+{#1} of {#2} delivered
+You have not taken this order.
+Everybody plays this order on their own.
+You play it together.
+What one of you delivers counts for all of you.
+Nobody else has taken it yet.
+You have 1 of its cases.
+You have {#1} of its cases.
+{*1} has 1 of its cases.
+{*1} has {#2} of its cases.
+1 of its cases lies out there.
+{#1} of its cases lie out there.
+MULEs have 1 of its cases.
+MULEs have {#1} of its cases.
+The others have handed in your cases too.
+Yours still lie at the destination.
+It goes to several places, so everybody delivers their own cases.
+It has a single case, so everybody delivers their own.
+Orders are not shared on this server.
+It ends once all of you are at the destination: {#1} of {#2} are there.
+Stop showing the way
+Show me the way
+Fetch everything
+Fetch it
+Fetch it?
+Fetch {#1} things?
+Fetch
+Your game is still putting it away.
+Try again in a moment.
+1 thing comes onto your back.
+{#1} things come onto your back.
+1 thing comes to where you wore it.
+{#1} things come to where you wore them.
+1 thing goes back into its private locker.
+{#1} things go back into their private lockers.
+What does not fit lies at your feet.
+You can put it back afterwards.
+You put it back
+From before you went on with the group
+Put aside when you joined
+From a private locker
+The server keeps it for you until you fetch it.
+You carry it.
+It is in your vehicle.
+In your vehicle
+In your private lockers
+Others have it
+You find it at the terminal there.
+Lying out there
+Anybody can pick it up.
+Taken by MULEs
+Your order needs it.
+Put it back
+Put it back?
+It waits for you again, as before you fetched it.
+It leaves your back at once.
+It leaves your locker at once.
+You can fetch it again whenever you like.
+Used up or lost
+For the whole group
+Comfort
+Only for you
+From the next start on
+Switch it on
+Switch it off
+Change to: {1}
+The host of this group decides this.
+It counts from the next start on.
+It counts from now on.
+It is on now.
+It is off now.
+Nothing could be given back right now.
+It is with you now.
+{#1} things are with you now.
+It waits for you again.
+It waits for you now, on the page Cargo.
+You agreed.
+You did not agree.
+The question is taken back.
+Nothing is decided now.
+You go along at your next start.
+You stay on your own save.
+You are back on your own save at your next start.
+That could not be saved.
+The server does not answer.
+The owner of this server does not allow that.
+Somebody has found it already.
+That cannot be taken back any more.
+It is not with you any more.
+Only what you fetched can be put back.
+There is no more room for things that wait.
+The server does not allow that.
+Off: F4 only shows the panel.
+Off: only the menu has it.
+Group menu
+One menu in the game for what the group shares: what waits for you, what you have and who has your things, what happened, and what can be taken back.
+Tap the key of the group panel (F4); held, it shows the panel.
+There is no menu: F4 only shows the group panel, and F9 fetches everything that waits for you at once.
+Tap F4 in the game: what waits for you, what you have and who has your things, what happened, and what can be taken back.
+Held, F4 shows the group panel.
+Needs Drawing over the game.
+What happened while I was away
+When you come back, a card says once what your friends did with your cargo and how far the story got.
+No card comes up.
+The menu still has the list.
+Needs Group menu.
+Taking used cargo back
+Whether a player who used up, recycled, broke or lost a thing of theirs can have it back.
+Whoever used up, broke or lost a thing can have it back within a week, once.
+What was used up, broken or lost stays gone.
+You are back on your own save.
+The other one is kept in its history.
+Order In Progress: No. {#1} "{2}" - {#3}
+T (also the game's camera)
+F4 (also the group panel)
+Mouse 4 (also the game's blow)
+Mouse 5 (also the game's kind of ammunition)
+1 item given back to you
+{#1} items given back to you
+{#1} items given back to you ({#2} more when there is room)
+The items put aside are not confirmed yet; try again in a moment
+No items are put aside for you
+Steam did not find the host's game. Ask the host to tick "Friends can join through Steam" on the page Host a game and to start the game there, and check that you both are signed in to Steam. Then join again.
+The host's save was not taken: {1}
+it could not be downloaded.
+Joining the group's server through Steam; using separate co-op saves.
+It sets the game's own option for them.
+Could not hand the cargo over: {1}
+they are too far away
+it is no longer yours to give
+the server does not know it
+the server refused
+The items put aside could not be given back: {1}
+Asking your group to finish early: 1 case missing.
+Asking your group to finish early: {#1} cases missing.
+Asking your group to finish early: {#1} of {#2} agreed, {#3} s.
+Hold F10 to withdraw.
+Hold F10 to agree.
+Hold F10 to agree, tap it to see the question.
+{*1} wants to finish the order with 1 case missing.
+{*1} wants to finish the order with {#2} cases missing.
+Wait a few seconds before you ask your group again.
+Every case is needed: {#1} still missing.
+You can make a partial delivery.
+You withdrew your question: your group is not asked any more.
+You declined to finish the order early.
+You agreed to finish the order early.
+You agreed to finish early, waiting for the others
+Your group did not agree in time.
+A friend declined: your group did not agree to finish early.
+Friends declined: your group did not agree to finish early.
+Nobody else has this order any more: confirm again to finish.
+Your group agreed: confirm again to finish.
+Waiting for your friends: {#1} of {#2} agreed ({#3} s)
+Keep waiting
+Agree to finish early: hold F10 for one second
+The game is loading.
+No shared story order.
+Friends on the same order as you share its cases.
+The host is saving the group's checkpoint.
+This server is older: some story steps are not shared.
+Go to the destination
+Wait for the others at the destination
+You can:
+Skipping for everyone
+Then confirm again.
+Partial delivery is possible: hand in what you carry.
+Confirm again within {#1} s.
+[Order No. {#1}] {*2}
+Main order
+Side order
+1 delivered
+{#1} delivered
+1 of {#1} orders
+You {#1}
+stored {#1}
+on the ground {#1}
+delivered {#1}
+lost {#1}
+Go to the destination: {#1} of {#2} there
+Asked to finish early: {#1} of {#2} agreed
+{*1} asks to finish early: hold F10 to agree
+{*1} asks to finish early
+The group agreed: confirm at the terminal again {1}
+Meet at the destination: {#1} of {#2} there
+{#1} of {#2} there
+waiting for {1}
+waiting for you
+waiting for you & {1}
+Everyone is here: hand in at the terminal {1}
+Everyone is here
+Still to pick up: 1 case
+Still to pick up: {#1} cases
+1 on the ground
+{#1} on the ground
+Lost: 1 case
+Lost: {#1} cases
+Pick up at the destination: 1 case, then hand in
+Pick up at the destination: {#1} cases, then hand in
+Pick up at the destination: 1 case
+Pick up at the destination: {#1} cases
+No news from {1} for {#2} s
+you
+a friend
+GROUP STORY
+Server not reachable: what this game knows
+Server not reachable
+several destinations
+destination known
+destination not known
+and {#1} more cases
+and {#1} more lines
+Where the cases are is not known yet.
+Case {#1}
+on your back
+{*1} carries it
+in your vehicle
+in {*1}'s vehicle
+on your cart
+on {*1}'s cart
+stored by you
+stored by {*1}
+on the ground, free to take
+delivered
+delivered by you
+delivered by {*1}
+lost
+not taken yet
+Players on this order:
+at the destination
+ready
+under way
+carries 1 case
+carries {#1} cases
+no news
+You asked to finish early
+agreed: nobody yet
+agreed
+You can agree: hold F10 for one second.
+Rules for finishing: finish alone.
+Rules for finishing: meet at the destinations first.
+Rules for finishing: the host hands in.
+Early finish: as the game allows.
+Early finish: ask the group first (F10).
+Early finish: every case is needed.
+Cutscene skip: each skips alone.
+Cutscene skip: majority skips.
+Cutscene skip: everyone must agree.
+Cutscene skip: the host decides.
+Story cases are not shared in this game.
+Confirm at the terminal again {1}
+Hand in at the terminal {1}
+1 case missing
+{#1} cases missing
+Ask the group to finish early: confirm at the terminal {1}
+already asked
+server not reachable
+Hand in what you carry {1}
+partial delivery
+HAND-IN
+On your back: {#1}
+case {#1}
+cases {#1}
+Friends delivered: {#1}
+yours lie here: case {#1}
+yours lie here: cases {#1}
+case {#1} by {*2}
+cases {#1} by {*2}
+Missing: {#1}
+where they are is not known yet
+case {#1} ground
+cases {#1} ground
+case {#1} lost
+cases {#1} lost
+case {#1} stored by {*2}
+cases {#1} stored by {*2}
+case {#1} {*2}
+cases {#1} {*2}
+{#1} of {#2} agreed, {#3} s left.
+Pick them up, then confirm {1}
+Confirm {1} hands in everything: nothing is missing.
+Confirm {1} finishes: the group agreed.
+Confirm {1} waits: you asked the group.
+Confirm {1} finishes for you; friends keep theirs.
+Confirm {1} will not finish: every case is needed.
+Confirm {1} asks {2} ({#3} s).
+Hold F10 3 s = alone
+Hold F10 3 s = skip just for you
+SKIP?
+You decide, as the host
+The host decides ({*1})
+{#1} of {#2} voted
+{#1} needed
+the host is not here
+Voted: nobody yet
+Voted
+{#1} waiting
+Skip button = skip for everyone
+You voted
+Skip button = vote
 Friends can join through Steam
 For friends who have the game on Steam: nothing to install, no router.
 The invite then names your Steam account, and while you host, Steam shows you as playing.

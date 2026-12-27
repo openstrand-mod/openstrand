@@ -15,11 +15,11 @@ struct Doc {
     std::string name(int64_t party,bool mid=false) const {
         if(party&&party==me)return mid?"you":"You";
         auto it=names.find(party);return shortName(it==names.end()?std::string():it->second);}
-    // "Bob", "Bob and Cy", "Bob, Cy and Dee", "Bob, Cy, Dee and 2 more".
+    // "Bob", "Bob & Cy", "Bob, Cy & Dee", "Bob, Cy, Dee & 2 more": a sign every language reads (rowwords.h).
     std::string list(const std::vector<int64_t>& ps,size_t shown=3) const {
         std::string out;
-        for(size_t i=0;i<ps.size()&&i<shown;++i){if(i)out+=(i+1==ps.size()&&ps.size()<=shown)?" and ":", ";out+=name(ps[i],true);}
-        if(ps.size()>shown)out+=" and "+std::to_string(ps.size()-shown)+" more";
+        for(size_t i=0;i<ps.size()&&i<shown;++i){if(i)out+=(i+1==ps.size()&&ps.size()<=shown)?" & ":", ";out+=name(ps[i],true);}
+        if(ps.size()>shown)out+=" & "+std::to_string(ps.size()-shown)+" more";
         return out;}
 };
 std::string num(int64_t n){return std::to_string(n);}

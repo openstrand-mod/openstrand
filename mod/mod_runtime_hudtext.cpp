@@ -239,6 +239,9 @@ void Runtime::tickStoryPanel(uint64_t now){
             note(("STORYPANEL cards terminal="+std::to_string(f.terminal)+" vote_scene="+std::to_string(f.voteScene)+" in_world="+std::to_string(f.inWorld)+" event="+std::to_string(f.cutscene)
                   +" paused="+std::to_string(f.paused)+" "+why+"\n").c_str());}}
     storyHandWanted=!cards.hand.empty();storyVoteWanted=!cards.vote.empty();
+    if(common::tongue::foreign()){
+        const auto say=[](const std::string& t){return common::tongue::say(t,common::tongue::Said::Name);};
+        for(auto* x:{&r.strip,&r.panel,&cards.hand,&cards.vote})*x=mod::rowwords::rows(std::move(*x),say);}
     storyStrip->want(std::move(r.strip));storyBoard->want(std::move(r.panel));(f.cargoPage?storyHand:storyHandLow)->want({});(f.cargoPage?storyHandLow:storyHand)->want(std::move(cards.hand));storyVote->want(std::move(cards.vote));++storyPanelSets;
 #ifdef MOD_FAKE_NETWORK
     storyStrip->apply(1);storyBoard->apply(1);storyHand->apply(1);storyHandLow->apply(1);storyVote->apply(1);statusPanel->apply(1);

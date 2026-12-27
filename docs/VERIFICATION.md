@@ -3476,4 +3476,10 @@ Live on two PCs in one home, each with its own Steam account, with test copies o
 - The link on the friend's PC was ended by force while both played. Once it was open again, the game was connected again by itself.
 - An invite with another group's key was turned away, and nothing of it reached the server.
 
-Not seen yet: two homes on different internet connections, more than one friend, and a long session.
+The same day with a real start by Steam on both sides (an installed copy on one of the PCs, set up with the installer and used through the launcher's window):
+
+- The friend's launcher was connected after 3.2 seconds, showed the server's rules, took the host's save, let go of Steam, and Steam started the game six seconds later. The link was back beside the game; round trip 19 to 25 ms.
+- With the roles changed, the host's launcher said "1 friend is connected through Steam", and its link was back once Steam had started the host's game.
+- The link was ended by force while the game ran: a new one was open within 14 seconds.
+
+Not seen yet: two homes on different internet connections, more than one friend, a long session, and what friends who are already playing notice while the host's game starts.

@@ -55,6 +55,7 @@ there; none of them has been read through by a player who speaks it yet.
 - `common/tongue.h` reads the tables; `tools/lang.py embed` builds them into the mod and the launcher.
 - `python3 tools/lang.py check` (part of `make -C common tongue-test`) refuses a line that is not in `keys.txt` and places that do not
   fit, and says how much of each language is there. `tools/lang.py todo CODE` lists what is missing.
+- The rows drawn with the game's own text elements (the story strip, the cards) are taken apart by `mod/rowwords.h`: a list of numbers ("cases 1, 2, 5") counts as one `{#1}`, a button as `{1}`.
 - A new English line in the code belongs in `lang/keys.txt`. `LANGUAGE_CODE=de MISSES=1 mod/build/overlay-shot SCREEN ...` draws a screen of
   the overlay in a language and prints the lines it did not know.
 - Say a whole line, not pieces: `"{1} wants to play {2}"` can be translated, `" wants to play "` cannot.

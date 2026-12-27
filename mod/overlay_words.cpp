@@ -24,7 +24,7 @@ template<class S,class F> void each(S& s,F f){      // f(text,0), for what is pa
     f(s.catalogue.title,0);for(auto& x:s.catalogue.shelves)f(x.name,0);for(auto& c:s.catalogue.cards)card(c);f(s.catalogue.nothing,0);f(s.catalogue.say,0);
     {auto& m=s.menu;f(m.title,0);f(m.under,'n');f(m.nothing,0);f(m.say,0);for(auto& x:m.pages)f(x.name,0);keys(m.keys);
      for(auto& r:m.rows){f(r.head,'n');f(r.text,'n');f(r.sub,'|');f(r.side,0);}
-     auto& d=m.detail;f(d.title,'n');f(d.text,0);for(auto& x:d.facts){f(x.first,0);f(x.second,'n');}for(auto& x:d.points)f(x,0);for(auto& a:d.acts){cap(a.key);f(a.text,0);}}
+     auto& d=m.detail;f(d.title,'n');f(d.text,0);for(auto& x:d.facts){f(x.first,0);f(x.second,'n');}for(auto& x:d.points)f(x,':');for(auto& a:d.acts){cap(a.key);f(a.text,0);}}
     f(s.tidings.title,0);cap(s.tidings.key);f(s.tidings.more,0);for(auto& r:s.tidings.rows){f(r.text,'n');f(r.sub,'|');}
     f(s.asks,0);keys(s.keys);for(auto& g:s.sheets){f(g.title,0);keys(g.rows);}
     for(auto& w:s.wheel.words)f(w,0);
@@ -35,6 +35,8 @@ template<class S,class F> void each(S& s,F f){      // f(text,0), for what is pa
 }
 void speak(Scene& s){
     each(s,[](std::string& t,char cut){
+        // "Off: Calls are silent.": both sides are lines of their own, where the table has both.
+        if(cut==':'){const auto e=t.find(": ");if(e!=std::string::npos){const auto l=t.substr(0,e),r=t.substr(e+2),a=common::tongue::say(l),b=common::tongue::say(r);if(a!=l&&b!=r){t=a+": "+b;return;}}cut=0;}
         if(cut!='|'){t=common::tongue::say(t,cut=='n'?common::tongue::Said::Name:common::tongue::Said::Line);return;}
         std::string out;for(size_t at=0;at<=t.size();){size_t e=t.find(cut,at);if(e==std::string::npos)e=t.size();out+=(at?std::string(1,cut):std::string())+common::tongue::say(t.substr(at,e-at));at=e+1;}
         t=out;});}

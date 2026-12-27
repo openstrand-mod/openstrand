@@ -3083,7 +3083,463 @@ How friends elsewhere can join	Cómo pueden unirse amigos de otros lugares
 How friends elsewhere can join...	Cómo pueden unirse amigos de otros lugares...
 Open the guide	Abrir la guía
 This invite works from anywhere.	Esta invitación funciona desde cualquier lugar.
-Steam did not find the host's game. Ask the host to start their group (Host a game, then Host and play) with "Friends can join through Steam" ticked, and check that you both are signed in to Steam. Then join again.	Steam no encontró la partida del anfitrión. Pide al anfitrión que inicie su grupo («Crear una partida» y después «Crear y jugar») con «Los amigos pueden unirse por Steam» marcado, y comprobad que los dos tenéis la sesión de Steam iniciada. Después vuelve a unirte.
+just now	ahora mismo
+{#1} min ago	hace {#1} min
+{#1} h ago	hace {#1} h
+1 day ago	hace 1 día
+{#1} days ago	hace {#1} días
+Order No. {#1}	Encargo n.º {#1}
+An order	Un encargo
+With you	Contigo
+Who has it	Quién la tiene
+What	Qué
+Where	Dónde
+From	De
+Order	Encargo
+Brought back	Devuelto
+Waiting for you	Te espera
+Taken back	Recuperado
+taken back	recuperado
+Delivered	Entregado
+On it with you	En esto contigo
+At the destination	En el destino
+Missing cases	Cajas que faltan
+Agreed	De acuerdo
+Time left	Tiempo restante
+You carry more	Peso de más
+The group's save is from	El guardado del grupo es de
+It is at	Va por
+Your save is at	Tu guardado va por
+{*1} picked up your cargo	{*1} ha recogido tu carga
+{*1} delivered your cargo	{*1} ha entregado tu carga
+{*1} gave you cargo	{*1} te ha dado carga
+{*1} lost your cargo	{*1} ha perdido tu carga
+{*1} used up your cargo	{*1} ha gastado tu carga
+{*1} took the story further	{*1} ha hecho avanzar la historia
+{*1} played the story another way	{*1} ha jugado la historia de otra manera
+{*1} chose where the group's story goes on	{*1} ha elegido por dónde sigue la historia del grupo
+You picked up cargo	Has recogido carga
+You picked up {*1}'s cargo	Has recogido la carga de {*1}
+You delivered cargo	Has entregado carga
+You delivered {*1}'s cargo	Has entregado la carga de {*1}
+You gave cargo away	Has regalado carga
+You gave {*1} cargo	Has dado carga a {*1}
+A MULE took your cargo	Una MULA se ha llevado tu carga
+Your cargo was put down	Se ha dejado tu carga en el suelo
+You lost cargo	Has perdido carga
+Your cargo was lost	Se ha perdido tu carga
+Your cargo is used up	Tu carga se ha gastado
+Your cargo is gone	Tu carga ha desaparecido
+Your own things are with you again	Tus propias cosas vuelven a estar contigo
+You fetched what waited for you	Has recogido lo que te esperaba
+You put cargo back	Has devuelto carga
+You took the story further	Has hecho avanzar la historia
+You played the story another way	Has jugado la historia de otra manera
+You chose where the group's story goes on	Has elegido por dónde sigue la historia del grupo
+Something happened to your cargo	Le ha pasado algo a tu carga
+They can hand it in, or give it back to you.	Puede entregarla o devolvértela.
+If you still have this order, your own copy lies at its destination.	Si aún tienes este encargo, tu propia copia está en su destino.
+It has arrived.	Ha llegado.
+MULEs bring what they take to their camp.	Las MULAS llevan a su campamento lo que cogen.
+You can get it back there.	Puedes recuperarla allí.
+You were away for a long time, so it lies where you were last.	Estuviste fuera mucho tiempo, así que está donde estuviste por última vez.
+Nobody has it now.	Ahora no la tiene nadie.
+Whoever finds it can pick it up.	Quien la encuentre puede recogerla.
+It was used, recycled or broken.	Se ha usado, reciclado o roto.
+After you went on from the group's save, you got your own things back.	Al seguir desde el guardado del grupo, recuperaste tus propias cosas.
+The group's save has these orders finished now.	En el guardado del grupo, estos encargos ya están terminados.
+There are two versions of the group's story now.	Ahora hay dos versiones de la historia del grupo.
+The owner of the server chooses which one goes on.	El dueño del servidor elige cuál continúa.
+The group goes on from the save that was chosen.	El grupo sigue desde el guardado elegido.
+In the last hour	En la última hora
+In the last day	En el último día
+In the last week	En la última semana
+Before that	Antes
+{#1} wait for you	{#1} te esperan
+The story	La historia
+Your cargo	Tu carga
+Your own things	Tus propias cosas
+Leave it as it is	Dejarlo como está
+Your group	Tu grupo
+1 thing waits for you	1 cosa te espera
+{#1} things wait for you	{#1} cosas te esperan
+While you were away	Mientras no estabas
+History	Historial
+Nothing happened while you were away.	No ha pasado nada mientras no estabas.
+You have no cargo out there, and nothing waits for you.	No tienes carga ahí fuera y no te espera nada.
+No order is under way.	No hay ningún encargo en marcha.
+Nothing has happened yet.	Aún no ha pasado nada.
+Choose, and turn the page	Elegir y pasar página
+Turn the page	Pasar página
+{#1} more, and where your cargo is	{#1} más, y dónde está tu carga
+More about it, and where your cargo is	Más sobre esto y dónde está tu carga
+See what waits for you	Ver lo que te espera
+See where your cargo is	Ver dónde está tu carga
+Take it back	Recuperar
+Take it back?	¿Recuperarlo?
+It then waits for you on the page Cargo.	Después te espera en la página Carga.
+You fetch it from there.	Desde allí lo recoges.
+It has the condition it had.	Tiene el estado que tenía.
+This works once for each thing, within a week.	Se puede una vez con cada cosa, en el plazo de una semana.
+If somebody has found it by now, it stays theirs.	Si alguien lo ha encontrado ya, se lo queda.
+That has changed in the meantime.	Eso ha cambiado mientras tanto.
+This is what happens at your next start:	Esto es lo que pasa en tu próximo inicio:
+Your next start	Tu próximo inicio
+The owner of the server chooses	El dueño del servidor elige
+{*1} is further on in the story	{*1} va más adelante en la historia
+The group goes on from another save	El grupo sigue desde otro guardado
+You play on from your own save	Sigues jugando desde tu propio guardado
+You go along at your next start	Te sumas en tu próximo inicio
+You stay on your own save	Te quedas con tu propio guardado
+Not decided yet	Aún sin decidir
+At your next start you go on from the group's save.	En tu próximo inicio sigues desde el guardado del grupo.
+Until then nothing changes.	Hasta entonces no cambia nada.
+The group's save is there whenever you want to go along.	El guardado del grupo está ahí para cuando quieras sumarte.
+You can decide it here.	Puedes decidirlo aquí.
+Otherwise you are asked at your next start.	Si no, se te preguntará en tu próximo inicio.
+Finished there: {1}	Terminado allí: {1}
+Finished there: {#1} more	Terminados allí: {#1} más
+Not finished there: {1}	No terminado allí: {1}
+Not finished there: {#1} more	No terminados allí: {#1} más
+Go along at my next start	Sumarme en mi próximo inicio
+Go along	Sumarme
+Go along at your next start?	¿Sumarte en tu próximo inicio?
+Finished then: {1}	Terminado entonces: {1}
+Finished then: {#1} more	Terminados entonces: {#1} más
+To do again: {1}	Por repetir: {1}
+To do again: {#1} more	Por repetir: {#1} más
+Yours waits for you on the page Cargo.	Lo tuyo te espera en la página Carga.
+Your own save is kept.	Tu propio guardado se conserva.
+You can go back to it from the page History.	Puedes volver a él desde la página Historial.
+Decide it later	Decidirlo más tarde
+Your own save	Tu propio guardado
+You went on from the group's save	Has seguido desde el guardado del grupo
+You went on from the save of {*1}	Has seguido desde el guardado de {*1}
+You go back at your next start	Vuelves atrás en tu próximo inicio
+Your own save is kept	Tu propio guardado se conserva
+At your next start you are back on your own save.	En tu próximo inicio vuelves a tu propio guardado.
+Your own save from before is kept.	Tu propio guardado de antes se conserva.
+You can go back to it.	Puedes volver a él.
+Do not go back	No volver
+Go back to my own save	Volver a mi propio guardado
+Go back to your own save?	¿Volver a tu propio guardado?
+You go on from your own save, as it was before you went along.	Sigues desde tu propio guardado, tal como estaba antes de sumarte.
+The save you play now is kept, too.	El guardado que juegas ahora también se conserva.
+Questions	Preguntas
+You asked to finish an order early	Has pedido terminar un encargo antes de tiempo
+{*1} wants to finish an order early	{*1} quiere terminar un encargo antes de tiempo
+{#1} of {#2} agreed	{#1} de {#2} de acuerdo
+You have answered	Ya has respondido
+If everybody agrees, the order ends without the cases that are missing.	Si todos están de acuerdo, el encargo termina sin las cajas que faltan.
+Agree	De acuerdo
+Agree to finish early?	¿Aceptar terminar antes de tiempo?
+This is what happens:	Esto es lo que pasa:
+Once everybody has agreed, {*1} can hand in without the missing cases.	Cuando todos estén de acuerdo, {*1} podrá entregar sin las cajas que faltan.
+The order is then finished for the whole group.	El encargo queda entonces terminado para todo el grupo.
+It cannot be taken back afterwards.	Después no se puede deshacer.
+Do not agree	No estoy de acuerdo
+Take the question back	Retirar la pregunta
+What the others are on	En qué están los demás
+{#1} of {#2} delivered	{#1} de {#2} entregadas
+You have not taken this order.	No has aceptado este encargo.
+Everybody plays this order on their own.	Cada uno juega este encargo por su cuenta.
+You play it together.	Lo jugáis juntos.
+What one of you delivers counts for all of you.	Lo que entrega uno de vosotros cuenta para todos.
+Nobody else has taken it yet.	Aún no lo ha aceptado nadie más.
+You have 1 of its cases.	Tienes 1 de sus cajas.
+You have {#1} of its cases.	Tienes {#1} de sus cajas.
+{*1} has 1 of its cases.	{*1} tiene 1 de sus cajas.
+{*1} has {#2} of its cases.	{*1} tiene {#2} de sus cajas.
+1 of its cases lies out there.	1 de sus cajas está ahí fuera.
+{#1} of its cases lie out there.	{#1} de sus cajas están ahí fuera.
+MULEs have 1 of its cases.	Las MULAS tienen 1 de sus cajas.
+MULEs have {#1} of its cases.	Las MULAS tienen {#1} de sus cajas.
+The others have handed in your cases too.	Los demás también han entregado tus cajas.
+Yours still lie at the destination.	Las tuyas siguen en el destino.
+It goes to several places, so everybody delivers their own cases.	Va a varios sitios, así que cada uno entrega sus propias cajas.
+It has a single case, so everybody delivers their own.	Tiene una sola caja, así que cada uno entrega la suya.
+Orders are not shared on this server.	En este servidor no se comparten los encargos.
+It ends once all of you are at the destination: {#1} of {#2} are there.	Termina cuando estéis todos en el destino: han llegado {#1} de {#2}.
+Stop showing the way	Dejar de mostrar el camino
+Show me the way	Muéstrame el camino
+Fetch everything	Recoger todo
+Fetch it	Recogerlo
+Fetch it?	¿Recogerlo?
+Fetch {#1} things?	¿Recoger {#1} cosas?
+Fetch	Recoger
+Your game is still putting it away.	Tu juego todavía lo está guardando.
+Try again in a moment.	Vuelve a intentarlo en un momento.
+1 thing comes onto your back.	1 cosa pasa a tu espalda.
+{#1} things come onto your back.	{#1} cosas pasan a tu espalda.
+1 thing comes to where you wore it.	1 cosa vuelve a donde la llevabas.
+{#1} things come to where you wore them.	{#1} cosas vuelven a donde las llevabas.
+1 thing goes back into its private locker.	1 cosa vuelve a su taquilla privada.
+{#1} things go back into their private lockers.	{#1} cosas vuelven a sus taquillas privadas.
+What does not fit lies at your feet.	Lo que no quepa queda a tus pies.
+You can put it back afterwards.	Después puedes devolverlo.
+You put it back	Lo devuelves
+From before you went on with the group	De antes de que siguieras con el grupo
+Put aside when you joined	Apartado al unirte
+From a private locker	De una taquilla privada
+The server keeps it for you until you fetch it.	El servidor te lo guarda hasta que lo recojas.
+You carry it.	Lo llevas tú.
+It is in your vehicle.	Está en tu vehículo.
+In your vehicle	En tu vehículo
+In your private lockers	En tus taquillas privadas
+Others have it	Con otros jugadores
+You find it at the terminal there.	Lo encuentras allí, en el terminal.
+Lying out there	Está ahí fuera
+Anybody can pick it up.	Cualquiera puede recogerlo.
+Taken by MULEs	Se lo han llevado las MULAS
+Your order needs it.	Tu encargo lo necesita.
+Put it back	Devolver
+Put it back?	¿Devolverlo?
+It waits for you again, as before you fetched it.	Vuelve a esperarte, como antes de recogerlo.
+It leaves your back at once.	Sale de tu espalda al momento.
+It leaves your locker at once.	Sale de tu taquilla al momento.
+You can fetch it again whenever you like.	Puedes recogerlo de nuevo cuando quieras.
+Used up or lost	Gastado o perdido
+For the whole group	Para todo el grupo
+Comfort	Comodidad
+Only for you	Solo para ti
+From the next start on	Desde el próximo inicio
+Switch it on	Activarlo
+Switch it off	Desactivarlo
+Change to: {1}	Cambiar a: {1}
+The host of this group decides this.	Esto lo decide el anfitrión de este grupo.
+It counts from the next start on.	Se aplica desde el próximo inicio.
+It counts from now on.	Se aplica desde ahora.
+It is on now.	Ahora está activado.
+It is off now.	Ahora está desactivado.
+Nothing could be given back right now.	Ahora mismo no se ha podido devolver nada.
+It is with you now.	Ya lo tienes contigo.
+{#1} things are with you now.	Ya tienes {#1} cosas contigo.
+It waits for you again.	Vuelve a esperarte.
+It waits for you now, on the page Cargo.	Ahora te espera en la página Carga.
+You agreed.	Has aceptado.
+You did not agree.	No has aceptado.
+The question is taken back.	La pregunta se ha retirado.
+Nothing is decided now.	Ahora no hay nada decidido.
+You go along at your next start.	Te sumas en tu próximo inicio.
+You stay on your own save.	Te quedas con tu propio guardado.
+You are back on your own save at your next start.	En tu próximo inicio vuelves a tu propio guardado.
+That could not be saved.	No se ha podido guardar.
+The server does not answer.	El servidor no responde.
+The owner of this server does not allow that.	El dueño de este servidor no lo permite.
+Somebody has found it already.	Alguien ya lo ha encontrado.
+That cannot be taken back any more.	Eso ya no se puede recuperar.
+It is not with you any more.	Ya no lo tienes.
+Only what you fetched can be put back.	Solo se puede devolver lo que has recogido.
+There is no more room for things that wait.	No queda sitio para más cosas en espera.
+The server does not allow that.	El servidor no lo permite.
+Off: F4 only shows the panel.	Desactivado: F4 solo muestra el panel.
+Off: only the menu has it.	Desactivado: la lista solo está en el menú.
+Group menu	Menú de grupo
+One menu in the game for what the group shares: what waits for you, what you have and who has your things, what happened, and what can be taken back.	Un menú en el juego para lo que comparte el grupo: lo que te espera, lo que tienes y quién tiene tus cosas, lo que ha pasado y lo que se puede recuperar.
+Tap the key of the group panel (F4); held, it shows the panel.	Pulsa brevemente la tecla del panel de grupo (F4); si la mantienes, muestra el panel.
+There is no menu: F4 only shows the group panel, and F9 fetches everything that waits for you at once.	No hay menú: F4 solo muestra el panel de grupo y F9 recoge de una vez todo lo que te espera.
+Tap F4 in the game: what waits for you, what you have and who has your things, what happened, and what can be taken back.	Pulsa brevemente F4 en el juego: lo que te espera, lo que tienes y quién tiene tus cosas, lo que ha pasado y lo que se puede recuperar.
+Held, F4 shows the group panel.	Si mantienes F4, muestra el panel de grupo.
+Needs Drawing over the game.	Necesita Dibujo sobre el juego.
+What happened while I was away	Lo que pasó mientras no estaba
+When you come back, a card says once what your friends did with your cargo and how far the story got.	Cuando vuelves, una tarjeta te cuenta una vez qué han hecho tus amigos con tu carga y hasta dónde ha llegado la historia.
+No card comes up.	No aparece ninguna tarjeta.
+The menu still has the list.	El menú sigue teniendo la lista.
+Needs Group menu.	Necesita Menú de grupo.
+Taking used cargo back	Recuperar carga gastada
+Whether a player who used up, recycled, broke or lost a thing of theirs can have it back.	Si un jugador que ha usado, reciclado, roto o perdido una cosa suya puede recuperarla.
+Whoever used up, broke or lost a thing can have it back within a week, once.	Quien haya usado, roto o perdido una cosa puede recuperarla una vez en el plazo de una semana.
+What was used up, broken or lost stays gone.	Lo gastado, roto o perdido no vuelve.
+You are back on your own save.	Has vuelto a tu propio guardado.
+The other one is kept in its history.	El otro se conserva en su historial.
+Order In Progress: No. {#1} "{2}" - {#3}	Encargo en curso: n.º {#1} «{2}» - {#3}
+T (also the game's camera)	T (también la cámara del juego)
+F4 (also the group panel)	F4 (también el panel de grupo)
+Mouse 4 (also the game's blow)	Ratón 4 (también el golpe del juego)
+Mouse 5 (also the game's kind of ammunition)	Ratón 5 (también el tipo de munición del juego)
+1 item given back to you	1 objeto devuelto
+{#1} items given back to you	{#1} objetos devueltos
+{#1} items given back to you ({#2} more when there is room)	{#1} objetos devueltos ({#2} más cuando haya sitio)
+The items put aside are not confirmed yet; try again in a moment	Los objetos apartados aún no están confirmados; vuelve a intentarlo en un momento
+No items are put aside for you	No tienes objetos apartados
+Steam did not find the host's game. Ask the host to tick "Friends can join through Steam" on the page Host a game and to start the game there, and check that you both are signed in to Steam. Then join again.	Steam no encontró la partida del anfitrión. Pide al anfitrión que marque «Los amigos pueden unirse por Steam» en la página Crear una partida y que inicie el juego desde allí, y comprobad que los dos habéis iniciado sesión en Steam. Después vuelve a unirte.
+The host's save was not taken: {1}	No se tomó el guardado del anfitrión: {1}
+it could not be downloaded.	no se pudo descargar.
+Joining the group's server through Steam; using separate co-op saves.	Uniéndote al servidor del grupo por Steam; con guardados cooperativos separados.
+It sets the game's own option for them.	Ajusta para ellas la opción del propio juego.
+Could not hand the cargo over: {1}	No se pudo entregar la carga: {1}
+they are too far away	está demasiado lejos
+it is no longer yours to give	ya no es tuya para darla
+the server does not know it	el servidor no la conoce
+the server refused	el servidor lo ha rechazado
+The items put aside could not be given back: {1}	No se pudieron devolver los objetos apartados: {1}
+Asking your group to finish early: 1 case missing.	Pidiendo a tu grupo terminar antes: falta 1 caja.
+Asking your group to finish early: {#1} cases missing.	Pidiendo a tu grupo terminar antes: faltan {#1} cajas.
+Asking your group to finish early: {#1} of {#2} agreed, {#3} s.	Pidiendo a tu grupo terminar antes: {#1} de {#2} de acuerdo, {#3} s.
+Hold F10 to withdraw.	Mantén F10 para retirarla.
+Hold F10 to agree.	Mantén F10 para aceptar.
+Hold F10 to agree, tap it to see the question.	Mantén F10 para aceptar; pulsa F10 brevemente para ver la pregunta.
+{*1} wants to finish the order with 1 case missing.	{*1} quiere terminar el encargo aunque falta 1 caja.
+{*1} wants to finish the order with {#2} cases missing.	{*1} quiere terminar el encargo aunque faltan {#2} cajas.
+Wait a few seconds before you ask your group again.	Espera unos segundos antes de volver a preguntar a tu grupo.
+Every case is needed: {#1} still missing.	Se necesitan todas las cajas: aún faltan {#1}.
+You can make a partial delivery.	Puedes hacer una entrega parcial.
+You withdrew your question: your group is not asked any more.	Has retirado tu pregunta: ya no se pregunta a tu grupo.
+You declined to finish the order early.	Has rechazado terminar el encargo antes de tiempo.
+You agreed to finish the order early.	Has aceptado terminar el encargo antes de tiempo.
+You agreed to finish early, waiting for the others	Has aceptado terminar antes; esperando a los demás
+Your group did not agree in time.	Tu grupo no ha aceptado a tiempo.
+A friend declined: your group did not agree to finish early.	Un amigo ha dicho que no: tu grupo no ha aceptado terminar antes.
+Friends declined: your group did not agree to finish early.	Varios amigos han dicho que no: tu grupo no ha aceptado terminar antes.
+Nobody else has this order any more: confirm again to finish.	Ya nadie más tiene este encargo: confirma otra vez para terminar.
+Your group agreed: confirm again to finish.	Tu grupo ha aceptado: confirma otra vez para terminar.
+Waiting for your friends: {#1} of {#2} agreed ({#3} s)	Esperando a tus amigos: {#1} de {#2} de acuerdo ({#3} s)
+Keep waiting	Seguir esperando
+Agree to finish early: hold F10 for one second	Para aceptar terminar antes: mantén F10 un segundo
+The game is loading.	El juego se está cargando.
+No shared story order.	No hay ningún encargo de historia compartido.
+Friends on the same order as you share its cases.	Los amigos con el mismo encargo que tú comparten sus cajas.
+The host is saving the group's checkpoint.	El anfitrión está guardando el punto de control del grupo.
+This server is older: some story steps are not shared.	Este servidor es más antiguo: algunos pasos de la historia no se comparten.
+Go to the destination	Ve al destino
+Wait for the others at the destination	Espera a los demás en el destino
+You can:	Puedes:
+Skipping for everyone	Saltando para todos
+Then confirm again.	Después, confirma otra vez.
+Partial delivery is possible: hand in what you carry.	Se puede hacer una entrega parcial: entrega lo que llevas.
+Confirm again within {#1} s.	Confirma otra vez en {#1} s.
+[Order No. {#1}] {*2}	[Encargo n.º {#1}] {*2}
+Main order	Pedido principal
+Side order	Pedido secundario
+1 delivered	1 entregada
+{#1} delivered	{#1} entregadas
+1 of {#1} orders	1 de {#1} encargos
+You {#1}	Tú {#1}
+stored {#1}	guardadas {#1}
+on the ground {#1}	en el suelo {#1}
+delivered {#1}	entregadas {#1}
+lost {#1}	perdidas {#1}
+Go to the destination: {#1} of {#2} there	Ve al destino: {#1} de {#2} allí
+Asked to finish early: {#1} of {#2} agreed	Pedido terminar antes: {#1} de {#2} sí
+{*1} asks to finish early: hold F10 to agree	{*1} pide terminar antes: mantén F10 para aceptar
+{*1} asks to finish early	{*1} pide terminar antes
+The group agreed: confirm at the terminal again {1}	El grupo aceptó: confirma otra vez en el terminal {1}
+Meet at the destination: {#1} of {#2} there	Reunión en el destino: {#1} de {#2}
+{#1} of {#2} there	{#1} de {#2} allí
+waiting for {1}	esperando a {1}
+waiting for you	esperándote a ti
+waiting for you & {1}	esperándote a ti y a {1}
+Everyone is here: hand in at the terminal {1}	Ya estáis todos: entrega en el terminal {1}
+Everyone is here	Ya estáis todos
+Still to pick up: 1 case	Por recoger: 1 caja
+Still to pick up: {#1} cases	Por recoger: {#1} cajas
+1 on the ground	1 en el suelo
+{#1} on the ground	{#1} en el suelo
+Lost: 1 case	Perdida: 1 caja
+Lost: {#1} cases	Perdidas: {#1} cajas
+Pick up at the destination: 1 case, then hand in	Recoge 1 caja en el destino y entrega
+Pick up at the destination: {#1} cases, then hand in	Recoge {#1} cajas en el destino y entrega
+Pick up at the destination: 1 case	Recoge en el destino: 1 caja
+Pick up at the destination: {#1} cases	Recoge en el destino: {#1} cajas
+No news from {1} for {#2} s	Sin noticias de {1} hace {#2} s
+you	tú
+a friend	un amigo
+GROUP STORY	HISTORIA DE GRUPO
+Server not reachable: what this game knows	Sin servidor: lo que sabe este juego
+Server not reachable	Servidor inaccesible
+several destinations	varios destinos
+destination known	destino conocido
+destination not known	destino desconocido
+and {#1} more cases	y {#1} cajas más
+and {#1} more lines	y {#1} líneas más
+Where the cases are is not known yet.	Aún no se sabe dónde están las cajas.
+Case {#1}	Caja {#1}
+on your back	a tu espalda
+{*1} carries it	la lleva {*1}
+in your vehicle	en tu vehículo
+in {*1}'s vehicle	en el vehículo de {*1}
+on your cart	en tu carro
+on {*1}'s cart	en el carro de {*1}
+stored by you	guardada por ti
+stored by {*1}	guardada por {*1}
+on the ground, free to take	en el suelo, libre
+delivered	entregada
+delivered by you	entregada por ti
+delivered by {*1}	entregada por {*1}
+lost	perdida
+not taken yet	sin recoger aún
+Players on this order:	En este encargo:
+at the destination	en el destino
+ready	listo
+under way	en camino
+carries 1 case	lleva 1 caja
+carries {#1} cases	lleva {#1} cajas
+no news	sin noticias
+You asked to finish early	Has pedido terminar antes
+agreed: nobody yet	de acuerdo: nadie aún
+agreed	de acuerdo
+You can agree: hold F10 for one second.	Para aceptar: mantén F10 un segundo.
+Rules for finishing: finish alone.	Para terminar: cada uno por su cuenta.
+Rules for finishing: meet at the destinations first.	Para terminar: reunirse antes en el destino.
+Rules for finishing: the host hands in.	Para terminar: entrega el anfitrión.
+Early finish: as the game allows.	Terminar antes: como permita el juego.
+Early finish: ask the group first (F10).	Terminar antes: preguntar al grupo (F10).
+Early finish: every case is needed.	Terminar antes: hacen falta todas las cajas.
+Cutscene skip: each skips alone.	Saltar escenas: cada uno por su cuenta.
+Cutscene skip: majority skips.	Saltar escenas: decide la mayoría.
+Cutscene skip: everyone must agree.	Saltar escenas: todos de acuerdo.
+Cutscene skip: the host decides.	Saltar escenas: decide el anfitrión.
+Story cases are not shared in this game.	Aquí no se comparten las cajas de historia.
+Confirm at the terminal again {1}	Confirma otra vez en el terminal {1}
+Hand in at the terminal {1}	Entrega en el terminal {1}
+1 case missing	falta 1 caja
+{#1} cases missing	faltan {#1} cajas
+Ask the group to finish early: confirm at the terminal {1}	Preguntar al grupo: confirma en el terminal {1}
+already asked	ya preguntado
+server not reachable	servidor inaccesible
+Hand in what you carry {1}	Entrega lo que llevas {1}
+partial delivery	entrega parcial
+HAND-IN	ENTREGA
+On your back: {#1}	A tu espalda: {#1}
+case {#1}	caja {#1}
+cases {#1}	cajas {#1}
+Friends delivered: {#1}	Entregadas por amigos: {#1}
+yours lie here: case {#1}	tuya aquí: caja {#1}
+yours lie here: cases {#1}	tuyas aquí: cajas {#1}
+case {#1} by {*2}	caja {#1} ({*2})
+cases {#1} by {*2}	cajas {#1} ({*2})
+Missing: {#1}	En falta: {#1}
+where they are is not known yet	aún no se sabe dónde están
+case {#1} ground	caja {#1} en el suelo
+cases {#1} ground	cajas {#1} en el suelo
+case {#1} lost	caja {#1} perdida
+cases {#1} lost	cajas {#1} perdidas
+case {#1} stored by {*2}	caja {#1} guardada: {*2}
+cases {#1} stored by {*2}	cajas {#1} guardadas: {*2}
+case {#1} {*2}	caja {#1}: {*2}
+cases {#1} {*2}	cajas {#1}: {*2}
+{#1} of {#2} agreed, {#3} s left.	{#1} de {#2} de acuerdo, quedan {#3} s.
+Pick them up, then confirm {1}	Recógelas y confirma {1}
+Confirm {1} hands in everything: nothing is missing.	Confirmar {1} entrega todo: no falta nada.
+Confirm {1} finishes: the group agreed.	Confirmar {1} termina: el grupo aceptó.
+Confirm {1} waits: you asked the group.	Confirmar {1} espera: ya preguntaste.
+Confirm {1} finishes for you; friends keep theirs.	Confirmar {1} termina por ti; los amigos conservan las suyas.
+Confirm {1} will not finish: every case is needed.	Confirmar {1} no termina: hacen falta todas.
+Confirm {1} asks {2} ({#3} s).	Confirmar {1} pregunta a {2} ({#3} s).
+Hold F10 3 s = alone	Mantén F10 3 s = solo tú
+Hold F10 3 s = skip just for you	Mantén F10 3 s = saltar solo para ti
+SKIP?	¿SALTAR?
+You decide, as the host	Decides tú, como anfitrión
+The host decides ({*1})	Decide el anfitrión ({*1})
+{#1} of {#2} voted	han votado {#1} de {#2}
+{#1} needed	necesarios: {#1}
+the host is not here	el anfitrión no está
+Voted: nobody yet	Han votado: nadie aún
+Voted	Han votado
+{#1} waiting	pendientes: {#1}
+Skip button = skip for everyone	Botón de saltar = saltar para todos
+You voted	Has votado
+Skip button = vote	Botón de saltar = votar
 Friends can join through Steam	Los amigos pueden unirse por Steam
 For friends who have the game on Steam: nothing to install, no router.	Para amigos que tienen el juego en Steam: nada que instalar, sin tocar el router.
 The invite then names your Steam account, and while you host, Steam shows you as playing.	La invitación indica entonces tu cuenta de Steam, y mientras eres anfitrión, Steam te muestra jugando.

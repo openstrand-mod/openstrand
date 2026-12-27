@@ -339,7 +339,7 @@ std::vector<Menu::Entry> Menu::cargo(uint64_t now) const {
     // Where the rest is.
     struct Place { Thing::Is is;const char* head;uint16_t icon;uint32_t tint;const char* text; };
     static const Place places[]={{Thing::Is::With,"With you",icons::Person,Good,"You carry it."},{Thing::Is::Vehicle,"With you",icons::Truck,Good,"It is in your vehicle."},{Thing::Is::Locker,"In your private lockers",icons::Depot,Sky,"You find it at the terminal there."},
-        {Thing::Is::Other,"With others",icons::People,Gold,"They can hand it in, or give it back to you."},{Thing::Is::Ground,"Lying out there",icons::Pin,Gold,"Anybody can pick it up."},{Thing::Is::Mule,"Taken by MULEs",icons::Mule,Bad,"MULEs bring what they take to their camp. You can get it back there."}};
+        {Thing::Is::Other,"Others have it",icons::People,Gold,"They can hand it in, or give it back to you."},{Thing::Is::Ground,"Lying out there",icons::Pin,Gold,"Anybody can pick it up."},{Thing::Is::Mule,"Taken by MULEs",icons::Mule,Bad,"MULEs bring what they take to their camp. You can get it back there."}};
     const char* last="";
     for(auto& p:places){std::vector<std::pair<std::string,std::vector<const Thing*>>> same;
         for(auto& t:things_)if(t.is==p.is){const auto id="t"+num(int(t.is))+"/"+num(t.hash)+"/"+num(t.order)+"/"+t.who+"/"+t.place+"/"+item(t.hash,t.amount)+(t.is==Thing::Is::Ground?"/"+t.id:std::string());   // what lies about lies in different places
@@ -392,8 +392,15 @@ std::vector<Setting> settingsOf(std::vector<world::menusettings::Choice> all,con
     std::vector<Setting> out;
     for(auto& c:all){
         Setting s;static_cast<world::menusettings::Choice&>(s)=std::move(c);s.later=!countsNow(s.key);
+#ifdef MUTANT_GROUPMENU_SETTING_NOW
+        s.later=false;
+#endif
         // What the host decides, and what this launcher does not know, is no wish.
+#ifndef MUTANT_GROUPMENU_HOSTS_SETTING
         if(const auto i=w.find(s.key);i!=w.end()&&!s.host&&world::menusettings::option(s,i->second))s.value=i->second;
+#else
+        if(const auto i=w.find(s.key);i!=w.end()&&world::menusettings::option(s,i->second))s.value=i->second;
+#endif
         if(const auto i=atStart.find(s.key);s.later&&!s.host&&i!=atStart.end())s.waits=i->second!=s.value;
         out.push_back(std::move(s));}
     return out;}

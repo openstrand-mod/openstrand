@@ -21,8 +21,8 @@ struct Names {
         auto it=byParty.find(party);return shortName(it==byParty.end()?std::string():it->second);}
     std::string list(const std::vector<int64_t>& ps,size_t shown=3) const {
         std::string out;
-        for(size_t i=0;i<ps.size()&&i<shown;++i){if(i)out+=(i+1==ps.size()&&ps.size()<=shown)?" and ":", ";out+=of(ps[i],true);}
-        if(ps.size()>shown)out+=" and "+std::to_string(ps.size()-shown)+" more";
+        for(size_t i=0;i<ps.size()&&i<shown;++i){if(i)out+=(i+1==ps.size()&&ps.size()<=shown)?" & ":", ";out+=of(ps[i],true);}
+        if(ps.size()>shown)out+=" & "+std::to_string(ps.size()-shown)+" more";
         return out;}
 };
 std::string num(int64_t n){return std::to_string(n);}

@@ -3086,7 +3086,463 @@ How friends elsewhere can join	别处的好友如何加入
 How friends elsewhere can join...	别处的好友如何加入...
 Open the guide	打开指南
 This invite works from anywhere.	这个邀请在任何地方都能用。
-Steam did not find the host's game. Ask the host to start their group (Host a game, then Host and play) with "Friends can join through Steam" ticked, and check that you both are signed in to Steam. Then join again.	Steam没有找到主机的游戏。请让主机在勾选“好友可以通过Steam加入”后启动他们的组（“主持游戏”，然后“主持并游玩”），并确认你们都已登录Steam。然后再次加入。
+just now	刚刚
+{#1} min ago	{#1}分钟前
+{#1} h ago	{#1}小时前
+1 day ago	1天前
+{#1} days ago	{#1}天前
+Order No. {#1}	No. {#1}订单
+An order	某个订单
+With you	在你这里
+Who has it	在谁手里
+What	物品
+Where	地点
+From	来自
+Order	订单
+Brought back	已归还
+Waiting for you	等你领取
+Taken back	已拿回
+taken back	已拿回
+Delivered	已交付
+On it with you	与你同接
+At the destination	在目的地
+Missing cases	缺少货箱
+Agreed	已同意
+Time left	剩余时间
+You carry more	背负增加
+The group's save is from	组的存档来自
+It is at	它的进度
+Your save is at	你的存档进度
+{*1} picked up your cargo	{*1}捡起了你的货物
+{*1} delivered your cargo	{*1}交付了你的货物
+{*1} gave you cargo	{*1}给了你货物
+{*1} lost your cargo	{*1}丢失了你的货物
+{*1} used up your cargo	{*1}用掉了你的货物
+{*1} took the story further	{*1}把剧情向前推进了
+{*1} played the story another way	{*1}用另一种方式玩了剧情
+{*1} chose where the group's story goes on	{*1}选定了组的剧情从哪里继续
+You picked up cargo	你捡起了货物
+You picked up {*1}'s cargo	你捡起了{*1}的货物
+You delivered cargo	你交付了货物
+You delivered {*1}'s cargo	你交付了{*1}的货物
+You gave cargo away	你送出了货物
+You gave {*1} cargo	你给了{*1}货物
+A MULE took your cargo	米尔人拿走了你的货物
+Your cargo was put down	你的货物被放下了
+You lost cargo	你丢失了货物
+Your cargo was lost	你的货物丢失了
+Your cargo is used up	你的货物用完了
+Your cargo is gone	你的货物没有了
+Your own things are with you again	你自己的东西又回到你身上了
+You fetched what waited for you	你取回了等着你的东西
+You put cargo back	你把货物放回去了
+You took the story further	你把剧情向前推进了
+You played the story another way	你用另一种方式玩了剧情
+You chose where the group's story goes on	你选定了组的剧情从哪里继续
+Something happened to your cargo	你的货物出了状况
+They can hand it in, or give it back to you.	对方可以代为交付，或把它还给你。
+If you still have this order, your own copy lies at its destination.	如果你还有这个订单，你自己的那一份就放在它的目的地。
+It has arrived.	它已经送到。
+MULEs bring what they take to their camp.	米尔人会把拿走的东西带回营地。
+You can get it back there.	可以在那里拿回来。
+You were away for a long time, so it lies where you were last.	你离开了很久，所以它放在你最后所在的地方。
+Nobody has it now.	现在没有人拿着它。
+Whoever finds it can pick it up.	谁找到它都可以捡起来。
+It was used, recycled or broken.	它已被用掉、回收或损坏。
+After you went on from the group's save, you got your own things back.	你从组的存档继续之后，拿回了自己的东西。
+The group's save has these orders finished now.	组的存档现在已经完成了这些订单。
+There are two versions of the group's story now.	组的剧情现在有两个版本。
+The owner of the server chooses which one goes on.	由服务器所有者选择哪一个继续。
+The group goes on from the save that was chosen.	组从选定的存档继续。
+In the last hour	最近一小时
+In the last day	最近一天
+In the last week	最近一周
+Before that	更早之前
+{#1} wait for you	{#1}件在等你
+The story	剧情
+Your cargo	你的货物
+Your own things	你自己的东西
+Leave it as it is	保持原样
+Your group	你们组
+1 thing waits for you	有1件东西在等你
+{#1} things wait for you	有{#1}件东西在等你
+While you were away	你离开期间
+History	历史记录
+Nothing happened while you were away.	你离开期间什么都没有发生。
+You have no cargo out there, and nothing waits for you.	外面没有你的货物，也没有东西在等你。
+No order is under way.	没有进行中的订单。
+Nothing has happened yet.	还没有发生任何事。
+Choose, and turn the page	选择并翻页
+Turn the page	翻页
+{#1} more, and where your cargo is	还有{#1}条，以及你的货物在哪里
+More about it, and where your cargo is	更多详情，以及你的货物在哪里
+See what waits for you	看看有什么在等你
+See where your cargo is	看看你的货物在哪里
+Take it back	拿回来
+Take it back?	要拿回来吗？
+It then waits for you on the page Cargo.	之后它会在“货物”页等你。
+You fetch it from there.	你从那里取回。
+It has the condition it had.	它保持原来的状态。
+This works once for each thing, within a week.	每件东西只能这样做一次，期限一周。
+If somebody has found it by now, it stays theirs.	如果现在已经有人找到它，它就归对方了。
+That has changed in the meantime.	在此期间情况已经变化。
+This is what happens at your next start:	下次启动时会发生这些：
+Your next start	你的下次启动
+The owner of the server chooses	由服务器所有者选择
+{*1} is further on in the story	{*1}的剧情进度更靠前
+The group goes on from another save	组从另一个存档继续
+You play on from your own save	你从自己的存档继续玩
+You go along at your next start	下次启动时你会跟上
+You stay on your own save	你留在自己的存档
+Not decided yet	尚未决定
+At your next start you go on from the group's save.	下次启动时，你会从组的存档继续。
+Until then nothing changes.	在那之前什么都不会改变。
+The group's save is there whenever you want to go along.	想跟上时，组的存档随时都在。
+You can decide it here.	你可以在这里决定。
+Otherwise you are asked at your next start.	否则下次启动时会询问你。
+Finished there: {1}	那边已完成：{1}
+Finished there: {#1} more	那边已完成：另有{#1}个
+Not finished there: {1}	那边未完成：{1}
+Not finished there: {#1} more	那边未完成：另有{#1}个
+Go along at my next start	下次启动时跟上
+Go along	跟上
+Go along at your next start?	下次启动时跟上吗？
+Finished then: {1}	到时已完成：{1}
+Finished then: {#1} more	到时已完成：另有{#1}个
+To do again: {1}	需要重做：{1}
+To do again: {#1} more	需要重做：另有{#1}个
+Yours waits for you on the page Cargo.	你的东西在“货物”页等你。
+Your own save is kept.	你自己的存档会保留。
+You can go back to it from the page History.	可以从“历史记录”页回到它。
+Decide it later	以后再决定
+Your own save	你自己的存档
+You went on from the group's save	你已从组的存档继续
+You went on from the save of {*1}	你已从{*1}的存档继续
+You go back at your next start	下次启动时你会回去
+Your own save is kept	你自己的存档会保留
+At your next start you are back on your own save.	下次启动时你会回到自己的存档。
+Your own save from before is kept.	你之前的存档已保留。
+You can go back to it.	你可以回到它。
+Do not go back	不回去
+Go back to my own save	回到我自己的存档
+Go back to your own save?	回到你自己的存档吗？
+You go on from your own save, as it was before you went along.	你将从自己的存档继续，状态和你跟上之前一样。
+The save you play now is kept, too.	你现在玩的存档也会保留。
+Questions	问题
+You asked to finish an order early	你提出了提前完成订单
+{*1} wants to finish an order early	{*1}想提前完成一个订单
+{#1} of {#2} agreed	{#2}人中{#1}人已同意
+You have answered	你已经回答过了
+If everybody agrees, the order ends without the cases that are missing.	如果所有人都同意，订单会在缺少货箱的情况下结束。
+Agree	同意
+Agree to finish early?	同意提前完成吗？
+This is what happens:	之后会发生这些：
+Once everybody has agreed, {*1} can hand in without the missing cases.	所有人同意后，{*1}可以在缺少货箱的情况下交付。
+The order is then finished for the whole group.	然后整个组的这个订单就完成了。
+It cannot be taken back afterwards.	之后无法撤销。
+Do not agree	不同意
+Take the question back	撤回问题
+What the others are on	其他人在做什么
+{#1} of {#2} delivered	已交付{#1}/{#2}
+You have not taken this order.	你没有接这个订单。
+Everybody plays this order on their own.	这个订单每个人各做各的。
+You play it together.	你们一起做。
+What one of you delivers counts for all of you.	你们任何一人交付的，都算给所有人。
+Nobody else has taken it yet.	还没有其他人接它。
+You have 1 of its cases.	你有它的1个货箱。
+You have {#1} of its cases.	你有它的{#1}个货箱。
+{*1} has 1 of its cases.	{*1}有它的1个货箱。
+{*1} has {#2} of its cases.	{*1}有它的{#2}个货箱。
+1 of its cases lies out there.	它有1个货箱落在外面。
+{#1} of its cases lie out there.	它有{#1}个货箱落在外面。
+MULEs have 1 of its cases.	米尔人拿着它的1个货箱。
+MULEs have {#1} of its cases.	米尔人拿着它的{#1}个货箱。
+The others have handed in your cases too.	其他人把你的货箱也交付了。
+Yours still lie at the destination.	你的那些还放在目的地。
+It goes to several places, so everybody delivers their own cases.	它要送往几个地点，所以每人交付自己的货箱。
+It has a single case, so everybody delivers their own.	它只有一个货箱，所以每人交付自己的。
+Orders are not shared on this server.	这台服务器上订单不共享。
+It ends once all of you are at the destination: {#1} of {#2} are there.	你们全部到达目的地后订单结束：{#2}人中{#1}人已到。
+Stop showing the way	不再指路
+Show me the way	给我指路
+Fetch everything	全部取回
+Fetch it	取回
+Fetch it?	要取回吗？
+Fetch {#1} things?	要取回{#1}件东西吗？
+Fetch	取回
+Your game is still putting it away.	你的游戏还在收起它。
+Try again in a moment.	请稍后再试。
+1 thing comes onto your back.	1件东西会放到你背上。
+{#1} things come onto your back.	{#1}件东西会放到你背上。
+1 thing comes to where you wore it.	1件东西会回到你原来佩戴它的地方。
+{#1} things come to where you wore them.	{#1}件东西会回到你原来佩戴它们的地方。
+1 thing goes back into its private locker.	1件东西会放回它的私人储物柜。
+{#1} things go back into their private lockers.	{#1}件东西会放回它们的私人储物柜。
+What does not fit lies at your feet.	放不下的会落在你脚边。
+You can put it back afterwards.	之后你可以再放回去。
+You put it back	你把它放回去了
+From before you went on with the group	你跟上组之前的东西
+Put aside when you joined	你加入时搁置的
+From a private locker	来自私人储物柜
+The server keeps it for you until you fetch it.	服务器替你保管着，直到你取回。
+You carry it.	你带着它。
+It is in your vehicle.	它在你的载具里。
+In your vehicle	在你的载具里
+In your private lockers	在你的私人储物柜里
+Others have it	在其他人那里
+You find it at the terminal there.	你可以在那里的集货终端找到它。
+Lying out there	落在外面
+Anybody can pick it up.	任何人都可以捡起来。
+Taken by MULEs	被米尔人拿走
+Your order needs it.	你的订单需要它。
+Put it back	放回去
+Put it back?	要放回去吗？
+It waits for you again, as before you fetched it.	它会重新等你领取，和取回之前一样。
+It leaves your back at once.	它会立刻从你背上消失。
+It leaves your locker at once.	它会立刻从你的储物柜中消失。
+You can fetch it again whenever you like.	你可以随时再次取回。
+Used up or lost	用掉或丢失
+For the whole group	整个组
+Comfort	便利功能
+Only for you	仅你自己
+From the next start on	下次启动起
+Switch it on	开启
+Switch it off	关闭
+Change to: {1}	改为：{1}
+The host of this group decides this.	这由本组的主机决定。
+It counts from the next start on.	从下次启动起生效。
+It counts from now on.	从现在起生效。
+It is on now.	现在已开启。
+It is off now.	现在已关闭。
+Nothing could be given back right now.	现在没有东西可以归还。
+It is with you now.	它现在在你这里了。
+{#1} things are with you now.	现在有{#1}件东西在你这里了。
+It waits for you again.	它又在等你了。
+It waits for you now, on the page Cargo.	它现在在“货物”页等你。
+You agreed.	你同意了。
+You did not agree.	你没有同意。
+The question is taken back.	问题已撤回。
+Nothing is decided now.	现在什么都没有决定。
+You go along at your next start.	下次启动时你会跟上。
+You stay on your own save.	你留在自己的存档。
+You are back on your own save at your next start.	下次启动时你会回到自己的存档。
+That could not be saved.	无法保存。
+The server does not answer.	服务器没有响应。
+The owner of this server does not allow that.	这台服务器的所有者不允许这样做。
+Somebody has found it already.	已经有人找到它了。
+That cannot be taken back any more.	已经无法拿回了。
+It is not with you any more.	它已经不在你这里了。
+Only what you fetched can be put back.	只有你取回的东西才能放回去。
+There is no more room for things that wait.	已经没有空间存放等待领取的东西了。
+The server does not allow that.	服务器不允许这样做。
+Off: F4 only shows the panel.	关：F4只显示面板。
+Off: only the menu has it.	关：这份列表只在小组菜单里。
+Group menu	小组菜单
+One menu in the game for what the group shares: what waits for you, what you have and who has your things, what happened, and what can be taken back.	游戏中一个菜单，管理组内共享的一切：有什么在等你、你有什么和谁拿着你的东西、发生过什么，以及什么可以拿回来。
+Tap the key of the group panel (F4); held, it shows the panel.	点按小组面板的按键（F4）；按住则显示面板。
+There is no menu: F4 only shows the group panel, and F9 fetches everything that waits for you at once.	没有菜单：F4只显示小组面板，F9一次取回所有等你的东西。
+Tap F4 in the game: what waits for you, what you have and who has your things, what happened, and what can be taken back.	在游戏中点按F4：有什么在等你、你有什么和谁拿着你的东西、发生过什么，以及什么可以拿回来。
+Held, F4 shows the group panel.	按住F4显示小组面板。
+Needs Drawing over the game.	需要“游戏上的叠加绘制”。
+What happened while I was away	我离开期间发生了什么
+When you come back, a card says once what your friends did with your cargo and how far the story got.	你回来时，会有一张卡片告诉你一次：好友拿你的货物做了什么，剧情进行到了哪里。
+No card comes up.	不会弹出卡片。
+The menu still has the list.	菜单里仍有这份列表。
+Needs Group menu.	需要“小组菜单”。
+Taking used cargo back	拿回用掉的货物
+Whether a player who used up, recycled, broke or lost a thing of theirs can have it back.	玩家把自己的东西用掉、回收、弄坏或丢失后，能否拿回来。
+Whoever used up, broke or lost a thing can have it back within a week, once.	把东西用掉、弄坏或丢失的人，可在一周内拿回一次。
+What was used up, broken or lost stays gone.	用掉、弄坏或丢失的东西就没了。
+You are back on your own save.	你已回到自己的存档。
+The other one is kept in its history.	另一个保留在历史记录中。
+Order In Progress: No. {#1} "{2}" - {#3}	正在执行的订单：No. {#1} “{2}” - {#3}
+T (also the game's camera)	T（也是游戏的镜头键）
+F4 (also the group panel)	F4（也是小组面板键）
+Mouse 4 (also the game's blow)	鼠标键4（也是游戏的击打键）
+Mouse 5 (also the game's kind of ammunition)	鼠标键5（也是游戏的弹药种类键）
+1 item given back to you	已归还给你1件物品
+{#1} items given back to you	已归还给你{#1}件物品
+{#1} items given back to you ({#2} more when there is room)	已归还给你{#1}件物品（有空间时再给{#2}件）
+The items put aside are not confirmed yet; try again in a moment	搁置的物品尚未确认；请稍后再试
+No items are put aside for you	没有为你搁置的物品
+Steam did not find the host's game. Ask the host to tick "Friends can join through Steam" on the page Host a game and to start the game there, and check that you both are signed in to Steam. Then join again.	Steam没有找到主机的游戏。请让主机在“主持游戏”页面勾选“好友可以通过Steam加入”并在那里启动游戏，并确认你们都已登录Steam。然后再次加入。
+The host's save was not taken: {1}	没有使用主机的存档：{1}
+it could not be downloaded.	无法下载。
+Joining the group's server through Steam; using separate co-op saves.	正在通过Steam加入组的服务器；使用独立的合作存档。
+It sets the game's own option for them.	它会用游戏自带的选项来设置提示卡片。
+Could not hand the cargo over: {1}	无法交接货物：{1}
+they are too far away	对方离得太远
+it is no longer yours to give	它已经不归你交出了
+the server does not know it	服务器不认识它
+the server refused	服务器拒绝了
+The items put aside could not be given back: {1}	无法归还搁置的物品：{1}
+Asking your group to finish early: 1 case missing.	正在请求你的组提前完成：缺1个货箱。
+Asking your group to finish early: {#1} cases missing.	正在请求你的组提前完成：缺{#1}个货箱。
+Asking your group to finish early: {#1} of {#2} agreed, {#3} s.	正在请求你的组提前完成：{#2}人中{#1}人已同意，{#3}秒。
+Hold F10 to withdraw.	按住F10撤回。
+Hold F10 to agree.	按住F10同意。
+Hold F10 to agree, tap it to see the question.	按住F10同意，点按查看问题。
+{*1} wants to finish the order with 1 case missing.	{*1}想在缺1个货箱的情况下完成订单。
+{*1} wants to finish the order with {#2} cases missing.	{*1}想在缺{#2}个货箱的情况下完成订单。
+Wait a few seconds before you ask your group again.	请等几秒再重新询问你的组。
+Every case is needed: {#1} still missing.	需要所有货箱：还缺{#1}个。
+You can make a partial delivery.	你可以进行部分交付。
+You withdrew your question: your group is not asked any more.	你撤回了问题：不再询问你的组。
+You declined to finish the order early.	你拒绝了提前完成订单。
+You agreed to finish the order early.	你同意了提前完成订单。
+You agreed to finish early, waiting for the others	你已同意提前完成，正在等待其他人
+Your group did not agree in time.	你的组没有在时限内同意。
+A friend declined: your group did not agree to finish early.	一位好友拒绝了：你的组没有同意提前完成。
+Friends declined: your group did not agree to finish early.	几位好友拒绝了：你的组没有同意提前完成。
+Nobody else has this order any more: confirm again to finish.	已经没有其他人接着这个订单：请再次确认以完成。
+Your group agreed: confirm again to finish.	你的组同意了：请再次确认以完成。
+Waiting for your friends: {#1} of {#2} agreed ({#3} s)	正在等待好友：{#2}人中{#1}人已同意（{#3}秒）
+Keep waiting	继续等待
+Agree to finish early: hold F10 for one second	同意提前完成：按住F10一秒
+The game is loading.	游戏载入中。
+No shared story order.	没有共享的剧情订单。
+Friends on the same order as you share its cases.	与你接同一订单的好友共享它的货箱。
+The host is saving the group's checkpoint.	主机正在保存组的检查点。
+This server is older: some story steps are not shared.	这台服务器版本较旧：部分剧情步骤不共享。
+Go to the destination	前往目的地
+Wait for the others at the destination	在目的地等待其他人
+You can:	你可以：
+Skipping for everyone	正在为所有人跳过
+Then confirm again.	然后再次确认。
+Partial delivery is possible: hand in what you carry.	可以部分交付：交付你携带的货物。
+Confirm again within {#1} s.	请在{#1}秒内再次确认。
+[Order No. {#1}] {*2}	[No. {#1}订单] {*2}
+Main order	主线订单
+Side order	支线订单
+1 delivered	已交付1
+{#1} delivered	已交付{#1}
+1 of {#1} orders	第1个订单，共{#1}个
+You {#1}	你{#1}
+stored {#1}	寄存{#1}
+on the ground {#1}	地上{#1}
+delivered {#1}	已交付{#1}
+lost {#1}	丢失{#1}
+Go to the destination: {#1} of {#2} there	前往目的地：{#2}人中{#1}人已到
+Asked to finish early: {#1} of {#2} agreed	请求提前完成：{#2}人中{#1}人同意
+{*1} asks to finish early: hold F10 to agree	{*1}请求提前完成：按住F10同意
+{*1} asks to finish early	{*1}请求提前完成
+The group agreed: confirm at the terminal again {1}	组已同意：在终端再次确认{1}
+Meet at the destination: {#1} of {#2} there	在目的地会合：{#2}人中{#1}人已到
+{#1} of {#2} there	{#2}人中{#1}人已到
+waiting for {1}	等待{1}
+waiting for you	等待你
+waiting for you & {1}	等待你和{1}
+Everyone is here: hand in at the terminal {1}	人已到齐：在终端交付{1}
+Everyone is here	人已到齐
+Still to pick up: 1 case	还需拾取：1个货箱
+Still to pick up: {#1} cases	还需拾取：{#1}个货箱
+1 on the ground	1个在地上
+{#1} on the ground	{#1}个在地上
+Lost: 1 case	丢失：1个货箱
+Lost: {#1} cases	丢失：{#1}个货箱
+Pick up at the destination: 1 case, then hand in	在目的地拾取1个货箱，然后交付
+Pick up at the destination: {#1} cases, then hand in	在目的地拾取{#1}个货箱，然后交付
+Pick up at the destination: 1 case	在目的地拾取：1个货箱
+Pick up at the destination: {#1} cases	在目的地拾取：{#1}个货箱
+No news from {1} for {#2} s	{1}已{#2}秒无消息
+you	你
+a friend	一位好友
+GROUP STORY	组的剧情
+Server not reachable: what this game knows	服务器无法连接：以下是本游戏所知
+Server not reachable	服务器无法连接
+several destinations	多个目的地
+destination known	目的地已知
+destination not known	目的地未知
+and {#1} more cases	另有{#1}个货箱
+and {#1} more lines	另有{#1}行
+Where the cases are is not known yet.	货箱在哪里还不清楚。
+Case {#1}	货箱{#1}
+on your back	在你背上
+{*1} carries it	{*1}背着
+in your vehicle	在你的载具里
+in {*1}'s vehicle	在{*1}的载具里
+on your cart	在你的悬浮机上
+on {*1}'s cart	在{*1}的悬浮机上
+stored by you	你寄存了
+stored by {*1}	{*1}寄存了
+on the ground, free to take	在地上，可随意取走
+delivered	已交付
+delivered by you	你已交付
+delivered by {*1}	{*1}已交付
+lost	丢失
+not taken yet	尚未领取
+Players on this order:	接此订单的玩家：
+at the destination	在目的地
+ready	就绪
+under way	在路上
+carries 1 case	背着1个货箱
+carries {#1} cases	背着{#1}个货箱
+no news	无消息
+You asked to finish early	你已请求提前完成
+agreed: nobody yet	已同意：还没有人
+agreed	已同意
+You can agree: hold F10 for one second.	可以同意：按住F10一秒。
+Rules for finishing: finish alone.	完成规则：各自完成。
+Rules for finishing: meet at the destinations first.	完成规则：先在目的地会合。
+Rules for finishing: the host hands in.	完成规则：由主机交付。
+Early finish: as the game allows.	提前完成：按游戏规则。
+Early finish: ask the group first (F10).	提前完成：先问组（F10）。
+Early finish: every case is needed.	提前完成：需要所有货箱。
+Cutscene skip: each skips alone.	跳过动画：各自跳过。
+Cutscene skip: majority skips.	跳过动画：多数决定。
+Cutscene skip: everyone must agree.	跳过动画：须全员同意。
+Cutscene skip: the host decides.	跳过动画：主机决定。
+Story cases are not shared in this game.	本游戏中剧情货箱不共享。
+Confirm at the terminal again {1}	在终端再次确认{1}
+Hand in at the terminal {1}	在终端交付{1}
+1 case missing	缺1个货箱
+{#1} cases missing	缺{#1}个货箱
+Ask the group to finish early: confirm at the terminal {1}	请组同意提前完成：在终端确认{1}
+already asked	已经问过
+server not reachable	服务器无法连接
+Hand in what you carry {1}	交付携带的货物{1}
+partial delivery	部分交付
+HAND-IN	交付
+On your back: {#1}	背上：{#1}
+case {#1}	货箱{#1}
+cases {#1}	货箱{#1}
+Friends delivered: {#1}	好友已交付：{#1}
+yours lie here: case {#1}	你的在这里：货箱{#1}
+yours lie here: cases {#1}	你的在这里：货箱{#1}
+case {#1} by {*2}	{*2}交付货箱{#1}
+cases {#1} by {*2}	{*2}交付货箱{#1}
+Missing: {#1}	缺少：{#1}
+where they are is not known yet	它们在哪里还不清楚
+case {#1} ground	货箱{#1}在地上
+cases {#1} ground	货箱{#1}在地上
+case {#1} lost	货箱{#1}丢失
+cases {#1} lost	货箱{#1}丢失
+case {#1} stored by {*2}	货箱{#1}由{*2}寄存
+cases {#1} stored by {*2}	货箱{#1}由{*2}寄存
+case {#1} {*2}	货箱{#1}在{*2}处
+cases {#1} {*2}	货箱{#1}在{*2}处
+{#1} of {#2} agreed, {#3} s left.	{#2}人中{#1}人已同意，剩{#3}秒。
+Pick them up, then confirm {1}	捡起它们，然后确认{1}
+Confirm {1} hands in everything: nothing is missing.	确认{1}即交付全部：一件不缺。
+Confirm {1} finishes: the group agreed.	确认{1}即完成：组已同意。
+Confirm {1} waits: you asked the group.	确认{1}需等待：你已问过组。
+Confirm {1} finishes for you; friends keep theirs.	确认{1}只为你完成；好友的保留。
+Confirm {1} will not finish: every case is needed.	确认{1}无法完成：需要所有货箱。
+Confirm {1} asks {2} ({#3} s).	确认{1}将询问{2}（{#3}秒）。
+Hold F10 3 s = alone	按住F10 3秒 = 仅自己
+Hold F10 3 s = skip just for you	按住F10 3秒 = 只为自己跳过
+SKIP?	跳过？
+You decide, as the host	你是主机，由你决定
+The host decides ({*1})	由主机决定（{*1}）
+{#1} of {#2} voted	{#2}人中{#1}人已投票
+{#1} needed	需要{#1}票
+the host is not here	主机不在场
+Voted: nobody yet	已投票：还没有人
+Voted	已投票
+{#1} waiting	{#1}人未投
+Skip button = skip for everyone	跳过键 = 为所有人跳过
+You voted	你已投票
+Skip button = vote	跳过键 = 投票
 Friends can join through Steam	好友可以通过Steam加入
 For friends who have the game on Steam: nothing to install, no router.	适用于在Steam上拥有游戏的好友：无需安装任何东西，也不用设置路由器。
 The invite then names your Steam account, and while you host, Steam shows you as playing.	邀请中会包含你的Steam账号；在你主持期间，Steam会显示你正在游戏中。

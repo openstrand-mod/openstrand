@@ -3083,7 +3083,463 @@ How friends elsewhere can join	Comment des amis ailleurs peuvent rejoindre
 How friends elsewhere can join...	Comment des amis ailleurs peuvent rejoindre...
 Open the guide	Ouvrir le guide
 This invite works from anywhere.	Cette invitation fonctionne de partout.
-Steam did not find the host's game. Ask the host to start their group (Host a game, then Host and play) with "Friends can join through Steam" ticked, and check that you both are signed in to Steam. Then join again.	Steam n’a pas trouvé la partie de l’hôte. Demandez à l’hôte de lancer son groupe (« Héberger une partie », puis « Héberger et jouer ») avec « Les amis peuvent rejoindre par Steam » coché, et vérifiez que vous êtes tous deux connectés à Steam. Rejoignez ensuite à nouveau.
+just now	à l’instant
+{#1} min ago	il y a {#1} min
+{#1} h ago	il y a {#1} h
+1 day ago	il y a 1 jour
+{#1} days ago	il y a {#1} jours
+Order No. {#1}	Commande n° {#1}
+An order	Une commande
+With you	Sur vous
+Who has it	Qui l’a
+What	Quoi
+Where	Où
+From	De
+Order	Commande
+Brought back	Objets rendus
+Waiting for you	Vous attend
+Taken back	Reprise
+taken back	reprise
+Delivered	Livrée
+On it with you	Aussi dessus
+At the destination	À destination
+Missing cases	Colis manquants
+Agreed	D’accord
+Time left	Temps restant
+You carry more	Charge en plus
+The group's save is from	La sauvegarde du groupe date de
+It is at	Elle en est à
+Your save is at	Votre sauvegarde en est à
+{*1} picked up your cargo	{*1} a ramassé votre marchandise
+{*1} delivered your cargo	{*1} a livré votre marchandise
+{*1} gave you cargo	{*1} vous a donné de la marchandise
+{*1} lost your cargo	{*1} a perdu votre marchandise
+{*1} used up your cargo	{*1} a consommé votre marchandise
+{*1} took the story further	{*1} a fait avancer l’histoire
+{*1} played the story another way	{*1} a joué l’histoire autrement
+{*1} chose where the group's story goes on	{*1} a choisi d’où continue l’histoire du groupe
+You picked up cargo	Vous avez ramassé de la marchandise
+You picked up {*1}'s cargo	Vous avez ramassé la marchandise de {*1}
+You delivered cargo	Vous avez livré de la marchandise
+You delivered {*1}'s cargo	Vous avez livré la marchandise de {*1}
+You gave cargo away	Vous avez donné de la marchandise
+You gave {*1} cargo	Vous avez donné de la marchandise à {*1}
+A MULE took your cargo	Une MULE a pris votre marchandise
+Your cargo was put down	Votre marchandise a été posée
+You lost cargo	Vous avez perdu de la marchandise
+Your cargo was lost	Votre marchandise a été perdue
+Your cargo is used up	Votre marchandise est consommée
+Your cargo is gone	Votre marchandise a disparu
+Your own things are with you again	Vos affaires sont de nouveau avec vous
+You fetched what waited for you	Vous avez récupéré ce qui vous attendait
+You put cargo back	Vous avez remis de la marchandise en attente
+You took the story further	Vous avez fait avancer l’histoire
+You played the story another way	Vous avez joué l’histoire autrement
+You chose where the group's story goes on	Vous avez choisi d’où continue l’histoire du groupe
+Something happened to your cargo	Il est arrivé quelque chose à votre marchandise
+They can hand it in, or give it back to you.	Cette personne peut la remettre, ou vous la rendre.
+If you still have this order, your own copy lies at its destination.	Si vous avez encore cette commande, votre propre exemplaire est à sa destination.
+It has arrived.	Elle est arrivée.
+MULEs bring what they take to their camp.	Les MULEs emportent dans leur camp ce qu’elles prennent.
+You can get it back there.	Vous pouvez la récupérer là-bas.
+You were away for a long time, so it lies where you were last.	Votre absence a été longue : elle se trouve donc là où vous étiez en dernier.
+Nobody has it now.	Personne ne l’a pour le moment.
+Whoever finds it can pick it up.	Qui la trouve peut la ramasser.
+It was used, recycled or broken.	Elle a été utilisée, recyclée ou cassée.
+After you went on from the group's save, you got your own things back.	Après avoir continué depuis la sauvegarde du groupe, vous avez récupéré vos affaires.
+The group's save has these orders finished now.	La sauvegarde du groupe a maintenant ces commandes terminées.
+There are two versions of the group's story now.	Il y a maintenant deux versions de l’histoire du groupe.
+The owner of the server chooses which one goes on.	Le propriétaire du serveur choisit celle qui continue.
+The group goes on from the save that was chosen.	Le groupe continue à partir de la sauvegarde choisie.
+In the last hour	Dans la dernière heure
+In the last day	Dans les dernières 24 heures
+In the last week	Dans les 7 derniers jours
+Before that	Plus ancien
+{#1} wait for you	{#1} vous attendent
+The story	L’histoire
+Your cargo	Votre marchandise
+Your own things	Vos affaires
+Leave it as it is	Laisser tel quel
+Your group	Votre groupe
+1 thing waits for you	1 objet vous attend
+{#1} things wait for you	{#1} objets vous attendent
+While you were away	Pendant votre absence
+History	Historique
+Nothing happened while you were away.	Rien ne s’est passé pendant votre absence.
+You have no cargo out there, and nothing waits for you.	Vous n’avez aucune marchandise dehors, et rien ne vous attend.
+No order is under way.	Aucune commande en cours.
+Nothing has happened yet.	Il ne s’est encore rien passé.
+Choose, and turn the page	Choisir, et tourner la page
+Turn the page	Tourner la page
+{#1} more, and where your cargo is	Encore {#1}, et où est votre marchandise
+More about it, and where your cargo is	Plus de détails, et où est votre marchandise
+See what waits for you	Voir ce qui vous attend
+See where your cargo is	Voir où est votre marchandise
+Take it back	Reprendre
+Take it back?	La reprendre ?
+It then waits for you on the page Cargo.	Elle vous attend ensuite sur la page Marchandise.
+You fetch it from there.	Vous la récupérez là.
+It has the condition it had.	Elle a l’état qu’elle avait.
+This works once for each thing, within a week.	Cela marche une fois pour chaque objet, pendant une semaine.
+If somebody has found it by now, it stays theirs.	Si quelqu’un l’a trouvée entre-temps, elle reste à cette personne.
+That has changed in the meantime.	Cela a changé entre-temps.
+This is what happens at your next start:	Voici ce qui se passe à votre prochain démarrage :
+Your next start	Votre prochain démarrage
+The owner of the server chooses	Le propriétaire du serveur choisit
+{*1} is further on in the story	{*1} est plus loin dans l’histoire
+The group goes on from another save	Le groupe continue à partir d’une autre sauvegarde
+You play on from your own save	Vous continuez avec votre propre sauvegarde
+You go along at your next start	Vous suivez au prochain démarrage
+You stay on your own save	Vous restez sur votre sauvegarde
+Not decided yet	Pas encore décidé
+At your next start you go on from the group's save.	À votre prochain démarrage, vous continuez depuis la sauvegarde du groupe.
+Until then nothing changes.	D’ici là, rien ne change.
+The group's save is there whenever you want to go along.	La sauvegarde du groupe est là dès que vous voulez suivre.
+You can decide it here.	Vous pouvez décider ici.
+Otherwise you are asked at your next start.	Sinon, on vous le demandera à votre prochain démarrage.
+Finished there: {1}	Terminées là-bas : {1}
+Finished there: {#1} more	Terminées là-bas : {#1} de plus
+Not finished there: {1}	Pas terminées là-bas : {1}
+Not finished there: {#1} more	Pas terminées là-bas : {#1} de plus
+Go along at my next start	Suivre à mon prochain démarrage
+Go along	Suivre
+Go along at your next start?	Suivre à votre prochain démarrage ?
+Finished then: {1}	Terminées alors : {1}
+Finished then: {#1} more	Terminées alors : {#1} de plus
+To do again: {1}	À refaire : {1}
+To do again: {#1} more	À refaire : {#1} de plus
+Yours waits for you on the page Cargo.	Ce qui est à vous vous attend sur la page Marchandise.
+Your own save is kept.	Votre propre sauvegarde est conservée.
+You can go back to it from the page History.	Vous pouvez y revenir depuis la page Historique.
+Decide it later	Décider plus tard
+Your own save	Votre sauvegarde
+You went on from the group's save	Vous avez continué depuis la sauvegarde du groupe
+You went on from the save of {*1}	Vous avez continué depuis la sauvegarde de {*1}
+You go back at your next start	Vous revenez en arrière au prochain démarrage
+Your own save is kept	Votre propre sauvegarde est conservée
+At your next start you are back on your own save.	À votre prochain démarrage, vous êtes de retour sur votre sauvegarde.
+Your own save from before is kept.	Votre sauvegarde d’avant est conservée.
+You can go back to it.	Vous pouvez y revenir.
+Do not go back	Ne pas revenir
+Go back to my own save	Revenir à ma sauvegarde
+Go back to your own save?	Revenir à votre sauvegarde ?
+You go on from your own save, as it was before you went along.	Vous continuez depuis votre sauvegarde, telle qu’elle était avant de suivre.
+The save you play now is kept, too.	La sauvegarde que vous jouez maintenant est aussi conservée.
+Questions	Questions
+You asked to finish an order early	Vous avez demandé à terminer une commande en avance
+{*1} wants to finish an order early	{*1} veut terminer une commande en avance
+{#1} of {#2} agreed	{#1} sur {#2} d’accord
+You have answered	Vous avez répondu
+If everybody agrees, the order ends without the cases that are missing.	Si tout le monde accepte, la commande se termine sans les colis manquants.
+Agree	Accepter
+Agree to finish early?	Accepter de terminer en avance ?
+This is what happens:	Voici ce qui se passe :
+Once everybody has agreed, {*1} can hand in without the missing cases.	Quand tout le monde a accepté, {*1} peut remettre sans les colis manquants.
+The order is then finished for the whole group.	La commande est alors terminée pour tout le groupe.
+It cannot be taken back afterwards.	Impossible de revenir en arrière ensuite.
+Do not agree	Refuser
+Take the question back	Retirer la question
+What the others are on	Les commandes des autres
+{#1} of {#2} delivered	{#1} sur {#2} livrés
+You have not taken this order.	Vous n’avez pas pris cette commande.
+Everybody plays this order on their own.	Chacun joue cette commande de son côté.
+You play it together.	Vous la jouez ensemble.
+What one of you delivers counts for all of you.	Ce que livre l’un de vous compte pour tous.
+Nobody else has taken it yet.	Personne d’autre ne l’a encore prise.
+You have 1 of its cases.	Vous avez 1 de ses colis.
+You have {#1} of its cases.	Vous avez {#1} de ses colis.
+{*1} has 1 of its cases.	{*1} a 1 de ses colis.
+{*1} has {#2} of its cases.	{*1} a {#2} de ses colis.
+1 of its cases lies out there.	1 de ses colis est quelque part dehors.
+{#1} of its cases lie out there.	{#1} de ses colis sont quelque part dehors.
+MULEs have 1 of its cases.	Les MULEs ont 1 de ses colis.
+MULEs have {#1} of its cases.	Les MULEs ont {#1} de ses colis.
+The others have handed in your cases too.	Les autres ont aussi remis vos colis.
+Yours still lie at the destination.	Les vôtres sont encore à destination.
+It goes to several places, so everybody delivers their own cases.	Elle va à plusieurs endroits : chacun livre donc ses propres colis.
+It has a single case, so everybody delivers their own.	Elle n’a qu’un seul colis : chacun livre donc le sien.
+Orders are not shared on this server.	Les commandes ne sont pas partagées sur ce serveur.
+It ends once all of you are at the destination: {#1} of {#2} are there.	Elle se termine quand vous êtes tous à destination : {#1} sur {#2} y sont.
+Stop showing the way	Ne plus montrer le chemin
+Show me the way	Me montrer le chemin
+Fetch everything	Tout récupérer
+Fetch it	Récupérer
+Fetch it?	Récupérer ?
+Fetch {#1} things?	Récupérer {#1} objets ?
+Fetch	Récupérer
+Your game is still putting it away.	Votre jeu est encore en train de la ranger.
+Try again in a moment.	Réessayez dans un instant.
+1 thing comes onto your back.	1 objet arrive sur votre dos.
+{#1} things come onto your back.	{#1} objets arrivent sur votre dos.
+1 thing comes to where you wore it.	1 objet revient là où vous le portiez.
+{#1} things come to where you wore them.	{#1} objets reviennent là où vous les portiez.
+1 thing goes back into its private locker.	1 objet retourne dans son casier privé.
+{#1} things go back into their private lockers.	{#1} objets retournent dans leurs casiers privés.
+What does not fit lies at your feet.	Ce qui ne tient pas est à vos pieds.
+You can put it back afterwards.	Vous pouvez la remettre en attente ensuite.
+You put it back	Vous l’avez remise en attente
+From before you went on with the group	D’avant que vous suiviez le groupe
+Put aside when you joined	Mis de côté à votre arrivée
+From a private locker	D’un casier privé
+The server keeps it for you until you fetch it.	Le serveur la garde jusqu’à ce que vous la récupériez.
+You carry it.	Vous la portez.
+It is in your vehicle.	Elle est dans votre véhicule.
+In your vehicle	Dans votre véhicule
+In your private lockers	Dans vos casiers privés
+Others have it	Chez les autres
+You find it at the terminal there.	Vous la trouverez au terminal là-bas.
+Lying out there	Quelque part dehors
+Anybody can pick it up.	N’importe qui peut la ramasser.
+Taken by MULEs	Prise par les MULEs
+Your order needs it.	Votre commande en a besoin.
+Put it back	Remettre en attente
+Put it back?	La remettre en attente ?
+It waits for you again, as before you fetched it.	Elle vous attend à nouveau, comme avant que vous la récupériez.
+It leaves your back at once.	Elle quitte aussitôt votre dos.
+It leaves your locker at once.	Elle quitte aussitôt votre casier.
+You can fetch it again whenever you like.	Vous pouvez la récupérer à nouveau quand vous voulez.
+Used up or lost	Consommée ou perdue
+For the whole group	Pour tout le groupe
+Comfort	Confort
+Only for you	Seulement pour vous
+From the next start on	À partir du prochain démarrage
+Switch it on	Activer
+Switch it off	Désactiver
+Change to: {1}	Passer à : {1}
+The host of this group decides this.	L’hôte de ce groupe en décide.
+It counts from the next start on.	Cela compte à partir du prochain démarrage.
+It counts from now on.	Cela compte dès maintenant.
+It is on now.	C’est activé.
+It is off now.	C’est désactivé.
+Nothing could be given back right now.	Rien n’a pu être rendu pour l’instant.
+It is with you now.	C’est avec vous maintenant.
+{#1} things are with you now.	{#1} objets sont avec vous maintenant.
+It waits for you again.	Elle vous attend à nouveau.
+It waits for you now, on the page Cargo.	Elle vous attend maintenant, sur la page Marchandise.
+You agreed.	Vous avez accepté.
+You did not agree.	Vous avez refusé.
+The question is taken back.	La question est retirée.
+Nothing is decided now.	Rien n’est décidé pour l’instant.
+You go along at your next start.	Vous suivez à votre prochain démarrage.
+You stay on your own save.	Vous restez sur votre sauvegarde.
+You are back on your own save at your next start.	Vous revenez à votre sauvegarde au prochain démarrage.
+That could not be saved.	Cela n’a pas pu être enregistré.
+The server does not answer.	Le serveur ne répond pas.
+The owner of this server does not allow that.	Le propriétaire de ce serveur ne le permet pas.
+Somebody has found it already.	Quelqu’un l’a déjà trouvée.
+That cannot be taken back any more.	Cela ne peut plus être repris.
+It is not with you any more.	Elle n’est plus avec vous.
+Only what you fetched can be put back.	Seul ce que vous avez récupéré peut être remis en attente.
+There is no more room for things that wait.	Il n’y a plus de place pour des objets en attente.
+The server does not allow that.	Le serveur ne le permet pas.
+Off: F4 only shows the panel.	Désactivé : F4 affiche seulement le panneau.
+Off: only the menu has it.	Désactivé : la liste n’est que dans le menu de groupe.
+Group menu	Menu de groupe
+One menu in the game for what the group shares: what waits for you, what you have and who has your things, what happened, and what can be taken back.	Un seul menu en jeu pour ce que le groupe partage : ce qui vous attend, ce que vous avez et qui a vos affaires, ce qui s’est passé, et ce qui peut être repris.
+Tap the key of the group panel (F4); held, it shows the panel.	Appuyez brièvement sur la touche du panneau de groupe (F4) ; maintenue, elle affiche le panneau.
+There is no menu: F4 only shows the group panel, and F9 fetches everything that waits for you at once.	Il n’y a pas de menu : F4 affiche seulement le panneau de groupe, et F9 récupère d’un coup tout ce qui vous attend.
+Tap F4 in the game: what waits for you, what you have and who has your things, what happened, and what can be taken back.	Appuyez sur F4 en jeu : ce qui vous attend, ce que vous avez et qui a vos affaires, ce qui s’est passé, et ce qui peut être repris.
+Held, F4 shows the group panel.	Maintenue, F4 affiche le panneau de groupe.
+Needs Drawing over the game.	Nécessite l’affichage par-dessus le jeu.
+What happened while I was away	Ce qui s’est passé pendant mon absence
+When you come back, a card says once what your friends did with your cargo and how far the story got.	À votre retour, une carte dit une fois ce que vos amis ont fait de votre marchandise et où en est l’histoire.
+No card comes up.	Aucune carte n’apparaît.
+The menu still has the list.	Le menu garde la liste.
+Needs Group menu.	Nécessite le menu de groupe.
+Taking used cargo back	Reprendre la marchandise consommée
+Whether a player who used up, recycled, broke or lost a thing of theirs can have it back.	Si un joueur qui a consommé, recyclé, cassé ou perdu un de ses objets peut le récupérer.
+Whoever used up, broke or lost a thing can have it back within a week, once.	Qui a consommé, cassé ou perdu un objet peut le récupérer dans la semaine, une fois.
+What was used up, broken or lost stays gone.	Ce qui a été consommé, cassé ou perdu reste perdu.
+You are back on your own save.	Vous êtes de retour sur votre sauvegarde.
+The other one is kept in its history.	L’autre est gardée dans son historique.
+Order In Progress: No. {#1} "{2}" - {#3}	Commande en cours : n° {#1} « {2} » - {#3}
+T (also the game's camera)	T (aussi la caméra du jeu)
+F4 (also the group panel)	F4 (aussi le panneau de groupe)
+Mouse 4 (also the game's blow)	Souris 4 (aussi le coup du jeu)
+Mouse 5 (also the game's kind of ammunition)	Souris 5 (aussi le type de munitions du jeu)
+1 item given back to you	1 objet vous a été rendu
+{#1} items given back to you	{#1} objets vous ont été rendus
+{#1} items given back to you ({#2} more when there is room)	{#1} objets vous ont été rendus ({#2} de plus quand il y aura de la place)
+The items put aside are not confirmed yet; try again in a moment	Les objets mis de côté ne sont pas encore confirmés ; réessayez dans un instant
+No items are put aside for you	Aucun objet n’est mis de côté pour vous
+Steam did not find the host's game. Ask the host to tick "Friends can join through Steam" on the page Host a game and to start the game there, and check that you both are signed in to Steam. Then join again.	Steam n’a pas trouvé la partie de l’hôte. Demandez à l’hôte de cocher « Les amis peuvent rejoindre par Steam » sur la page « Héberger une partie » et d’y lancer le jeu, et vérifiez que vous êtes tous deux connectés à Steam. Rejoignez ensuite à nouveau.
+The host's save was not taken: {1}	La sauvegarde de l’hôte n’a pas été prise : {1}
+it could not be downloaded.	téléchargement impossible.
+Joining the group's server through Steam; using separate co-op saves.	Connexion au serveur du groupe par Steam, avec des sauvegardes coop séparées.
+It sets the game's own option for them.	Cela règle l’option du jeu pour les cartes d’astuces.
+Could not hand the cargo over: {1}	Impossible de remettre la marchandise : {1}
+they are too far away	cette personne est trop loin
+it is no longer yours to give	vous ne pouvez plus la donner, elle n’est plus à vous
+the server does not know it	le serveur ne la connaît pas
+the server refused	le serveur a refusé
+The items put aside could not be given back: {1}	Les objets mis de côté n’ont pas pu être rendus : {1}
+Asking your group to finish early: 1 case missing.	Demande au groupe de terminer en avance : 1 colis manquant.
+Asking your group to finish early: {#1} cases missing.	Demande au groupe de terminer en avance : {#1} colis manquants.
+Asking your group to finish early: {#1} of {#2} agreed, {#3} s.	Demande au groupe de terminer en avance : {#1} sur {#2} d’accord, {#3} s.
+Hold F10 to withdraw.	Maintenez F10 pour retirer la question.
+Hold F10 to agree.	Maintenez F10 pour accepter.
+Hold F10 to agree, tap it to see the question.	Maintenez F10 pour accepter, appuyez brièvement pour voir la question.
+{*1} wants to finish the order with 1 case missing.	{*1} veut terminer la commande avec 1 colis manquant.
+{*1} wants to finish the order with {#2} cases missing.	{*1} veut terminer la commande avec {#2} colis manquants.
+Wait a few seconds before you ask your group again.	Attendez quelques secondes avant de redemander à votre groupe.
+Every case is needed: {#1} still missing.	Tous les colis sont nécessaires : il en manque encore {#1}.
+You can make a partial delivery.	Vous pouvez faire une livraison partielle.
+You withdrew your question: your group is not asked any more.	Vous avez retiré votre question : on ne demande plus rien à votre groupe.
+You declined to finish the order early.	Vous avez refusé de terminer la commande en avance.
+You agreed to finish the order early.	Vous avez accepté de terminer la commande en avance.
+You agreed to finish early, waiting for the others	Vous avez accepté de terminer en avance, en attente des autres
+Your group did not agree in time.	Votre groupe n’a pas accepté à temps.
+A friend declined: your group did not agree to finish early.	Un ami a refusé : votre groupe n’a pas accepté de terminer en avance.
+Friends declined: your group did not agree to finish early.	Des amis ont refusé : votre groupe n’a pas accepté de terminer en avance.
+Nobody else has this order any more: confirm again to finish.	Plus personne d’autre n’a cette commande : confirmez à nouveau pour terminer.
+Your group agreed: confirm again to finish.	Votre groupe a accepté : confirmez à nouveau pour terminer.
+Waiting for your friends: {#1} of {#2} agreed ({#3} s)	En attente de vos amis : {#1} sur {#2} d’accord ({#3} s)
+Keep waiting	Continuer à attendre
+Agree to finish early: hold F10 for one second	Accepter de terminer en avance : maintenez F10 une seconde
+The game is loading.	Le jeu est en cours de chargement.
+No shared story order.	Aucune commande d’histoire partagée.
+Friends on the same order as you share its cases.	Les amis sur la même commande que vous en partagent les colis.
+The host is saving the group's checkpoint.	L’hôte enregistre le point de contrôle du groupe.
+This server is older: some story steps are not shared.	Ce serveur est plus ancien : certaines étapes de l’histoire ne sont pas partagées.
+Go to the destination	Allez à la destination
+Wait for the others at the destination	Attendez les autres à la destination
+You can:	Vous pouvez :
+Skipping for everyone	Passée pour tout le monde
+Then confirm again.	Puis confirmez à nouveau.
+Partial delivery is possible: hand in what you carry.	Livraison partielle possible : remettez ce que vous portez.
+Confirm again within {#1} s.	Confirmez à nouveau dans les {#1} s.
+[Order No. {#1}] {*2}	[Commande n° {#1}] {*2}
+Main order	Commande principale
+Side order	Commande secondaire
+1 delivered	1 livré
+{#1} delivered	{#1} livrés
+1 of {#1} orders	1 commande sur {#1}
+You {#1}	Vous {#1}
+stored {#1}	rangés {#1}
+on the ground {#1}	au sol {#1}
+delivered {#1}	livrés {#1}
+lost {#1}	perdus {#1}
+Go to the destination: {#1} of {#2} there	Allez à destination : {#1} sur {#2} y sont
+Asked to finish early: {#1} of {#2} agreed	Demande de finir tôt : {#1} sur {#2} d’accord
+{*1} asks to finish early: hold F10 to agree	{*1} veut finir tôt : maintenez F10 pour accepter
+{*1} asks to finish early	{*1} veut finir tôt
+The group agreed: confirm at the terminal again {1}	Groupe d’accord : reconfirmez au terminal {1}
+Meet at the destination: {#1} of {#2} there	Rendez-vous à destination : {#1} sur {#2} y sont
+{#1} of {#2} there	{#1} sur {#2} sur place
+waiting for {1}	on attend {1}
+waiting for you	on vous attend
+waiting for you & {1}	on attend vous et {1}
+Everyone is here: hand in at the terminal {1}	Tous sont là : remettez au terminal {1}
+Everyone is here	Tous sont là
+Still to pick up: 1 case	Encore à ramasser : 1 colis
+Still to pick up: {#1} cases	Encore à ramasser : {#1} colis
+1 on the ground	1 au sol
+{#1} on the ground	{#1} au sol
+Lost: 1 case	Perdu : 1 colis
+Lost: {#1} cases	Perdus : {#1} colis
+Pick up at the destination: 1 case, then hand in	Prenez 1 colis à destination, puis remettez
+Pick up at the destination: {#1} cases, then hand in	Prenez {#1} colis à destination, puis remettez
+Pick up at the destination: 1 case	À prendre à destination : 1 colis
+Pick up at the destination: {#1} cases	À prendre à destination : {#1} colis
+No news from {1} for {#2} s	Sans nouvelles de {1} depuis {#2} s
+you	vous
+a friend	un ami
+GROUP STORY	HISTOIRE DU GROUPE
+Server not reachable: what this game knows	Serveur injoignable : ce que sait ce jeu
+Server not reachable	Serveur injoignable
+several destinations	plusieurs destinations
+destination known	destination connue
+destination not known	destination inconnue
+and {#1} more cases	et encore {#1} colis
+and {#1} more lines	et encore {#1} lignes
+Where the cases are is not known yet.	On ne sait pas encore où sont les colis.
+Case {#1}	Colis {#1}
+on your back	sur votre dos
+{*1} carries it	{*1} le porte
+in your vehicle	dans votre véhicule
+in {*1}'s vehicle	dans le véhicule de {*1}
+on your cart	sur votre chariot
+on {*1}'s cart	sur le chariot de {*1}
+stored by you	rangé par vous
+stored by {*1}	rangé par {*1}
+on the ground, free to take	au sol, libre
+delivered	livré
+delivered by you	livré par vous
+delivered by {*1}	livré par {*1}
+lost	perdu
+not taken yet	pas encore pris
+Players on this order:	Joueurs sur cette commande :
+at the destination	à destination
+ready	sur place
+under way	en route
+carries 1 case	porte 1 colis
+carries {#1} cases	porte {#1} colis
+no news	sans nouvelles
+You asked to finish early	Vous avez demandé à finir tôt
+agreed: nobody yet	d’accord : personne encore
+agreed	d’accord
+You can agree: hold F10 for one second.	Pour accepter : maintenez F10 une seconde.
+Rules for finishing: finish alone.	Pour finir : chacun de son côté.
+Rules for finishing: meet at the destinations first.	Pour finir : rendez-vous à destination.
+Rules for finishing: the host hands in.	Pour finir : l’hôte remet.
+Early finish: as the game allows.	Fin anticipée : comme dans le jeu.
+Early finish: ask the group first (F10).	Fin anticipée : avec accord du groupe (F10).
+Early finish: every case is needed.	Fin anticipée : tous les colis requis.
+Cutscene skip: each skips alone.	Cinématiques : chacun passe seul.
+Cutscene skip: majority skips.	Cinématiques : la majorité passe.
+Cutscene skip: everyone must agree.	Cinématiques : accord de tous requis.
+Cutscene skip: the host decides.	Cinématiques : l’hôte décide.
+Story cases are not shared in this game.	Les colis de l’histoire ne sont pas partagés ici.
+Confirm at the terminal again {1}	Reconfirmez au terminal {1}
+Hand in at the terminal {1}	Remettez au terminal {1}
+1 case missing	1 colis manquant
+{#1} cases missing	{#1} colis manquants
+Ask the group to finish early: confirm at the terminal {1}	Demander à finir tôt : confirmez au terminal {1}
+already asked	déjà demandé
+server not reachable	serveur injoignable
+Hand in what you carry {1}	Remettez ce que vous portez {1}
+partial delivery	livraison partielle
+HAND-IN	REMISE
+On your back: {#1}	Sur votre dos : {#1}
+case {#1}	colis {#1}
+cases {#1}	colis {#1}
+Friends delivered: {#1}	Livrés par des amis : {#1}
+yours lie here: case {#1}	les vôtres ici : colis {#1}
+yours lie here: cases {#1}	les vôtres ici : colis {#1}
+case {#1} by {*2}	colis {#1} par {*2}
+cases {#1} by {*2}	colis {#1} par {*2}
+Missing: {#1}	Manquants : {#1}
+where they are is not known yet	on ne sait pas encore où ils sont
+case {#1} ground	colis {#1} au sol
+cases {#1} ground	colis {#1} au sol
+case {#1} lost	colis {#1} perdu
+cases {#1} lost	colis {#1} perdus
+case {#1} stored by {*2}	colis {#1} rangé par {*2}
+cases {#1} stored by {*2}	colis {#1} rangés par {*2}
+case {#1} {*2}	colis {#1} chez {*2}
+cases {#1} {*2}	colis {#1} chez {*2}
+{#1} of {#2} agreed, {#3} s left.	{#1} sur {#2} d’accord, reste {#3} s.
+Pick them up, then confirm {1}	Ramassez-les, puis confirmez {1}
+Confirm {1} hands in everything: nothing is missing.	Confirmer {1} remet tout : rien ne manque.
+Confirm {1} finishes: the group agreed.	Confirmer {1} termine : le groupe est d’accord.
+Confirm {1} waits: you asked the group.	Confirmer {1} attend : demande en cours.
+Confirm {1} finishes for you; friends keep theirs.	Confirmer {1} termine pour vous seul.
+Confirm {1} will not finish: every case is needed.	Confirmer {1} ne termine pas : il faut tout.
+Confirm {1} asks {2} ({#3} s).	Confirmer {1} demande à {2} ({#3} s).
+Hold F10 3 s = alone	F10 3 s = seul
+Hold F10 3 s = skip just for you	F10 3 s = passer pour vous seul
+SKIP?	PASSER ?
+You decide, as the host	À vous de décider, en tant qu’hôte
+The host decides ({*1})	L’hôte décide ({*1})
+{#1} of {#2} voted	{#1} sur {#2} ont voté
+{#1} needed	{#1} requis
+the host is not here	l’hôte n’est pas là
+Voted: nobody yet	Votes : aucun
+Voted	Votes
+{#1} waiting	{#1} en attente
+Skip button = skip for everyone	Bouton Passer = passer pour tous
+You voted	Vous avez voté
+Skip button = vote	Bouton Passer = voter
 Friends can join through Steam	Les amis peuvent rejoindre par Steam
 For friends who have the game on Steam: nothing to install, no router.	Pour les amis qui ont le jeu sur Steam : rien à installer, pas de routeur à régler.
 The invite then names your Steam account, and while you host, Steam shows you as playing.	L’invitation indique alors votre compte Steam, et pendant que vous hébergez, Steam vous montre en train de jouer.

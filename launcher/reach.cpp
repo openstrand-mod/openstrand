@@ -41,7 +41,7 @@ std::string noSteamAnswer(SteamEnd e,const std::string& why){
     case SteamEnd::NoSteam:return "The way through Steam did not open on your PC: "+why;
     case SteamEnd::Refused:return "The host's PC answered through Steam, but this invite is not the one of their group now. Ask for a new one.";
     case SteamEnd::Nobody:break;}
-    return "Steam did not find the host's game. Ask the host to start their group (Host a game, then Host and play) with \"Friends can join through Steam\" ticked, and check that you both are signed in to Steam. Then join again.";}
+    return "Steam did not find the host's game. Ask the host to tick \"Friends can join through Steam\" on the page Host a game and to start the game there, and check that you both are signed in to Steam. Then join again.";}
 std::string steps(){
     return "Do you and your friends all have the game on Steam? Then you need nothing: leave \"Friends can join through Steam\" ticked on the page Host a game, and send the invite.\n\n"
         "For a friend with the Epic or Xbox version, or when you do not want to use Steam: an invite holds the addresses of your PC, and your home address works only inside your home. Friends elsewhere then need one of these two ways.\n\n"
