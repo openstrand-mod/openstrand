@@ -66,6 +66,21 @@ namespace mod_runtime {
     void Runtime::noteLimited(const std::string& key,uint64_t everyMs,const std::string& text){
         {std::lock_guard<std::mutex> guard(noteLimitedLock);const uint64_t now=mod::nowMs();auto& at=noteLimitedAt[key];if(at&&now-at<everyMs)return;at=now;}
         note((text+"\n").c_str());}
+    // A cargo record into the slot of that kind of one of `points` (a MULE post, a facility's locker) with the game's own calls; "" when it is in.
+    std::string Runtime::intoHolder(uint32_t index,uint64_t handle,uint32_t construction,uint8_t kind,const std::vector<mod::worldpost::Point>& points){
+#ifdef _WIN32
+        if(!mod::worldcargo::carrierCallsDiffer(*sampler).empty())return "the game's carrier calls differ from the pinned image";
+        const mod::worldpost::Point* at=nullptr;for(auto& p:points)if(p.construction==construction)at=&p;
+        if(!at)return "it does not stand here";
+        uint64_t manager=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager)return "the cargo manager is not readable";
+        const mod::ImageBase base=sampler->base;mod::worldpost::Calls calls;
+        calls.remove=[base](uint64_t c,uint64_t record,uint8_t k){reinterpret_cast<void(*)(uint64_t,uint64_t,uint8_t,uint8_t,uint64_t)>(base+mod::worldcargo::CarrierRemoveRva)(c,record,k,1,0);};
+        calls.add=[base](uint64_t c,uint8_t k,uint64_t record){return reinterpret_cast<uint8_t(*)(uint64_t,uint32_t,uint64_t,int32_t,uint8_t)>(base+mod::worldcargo::CarrierAddRva)(c,k,record,1,1)!=0;};
+        return mod::worldpost::place(*sampler,manager,index,handle,*at,kind,calls);
+#else
+        (void)index;(void)handle;(void)construction;(void)kind;(void)points;return "the carrier calls need the game";
+#endif
+    }
     // Which records the lost-cargo generators made (worldgen.h): marked with the generator and its seed for the core, and the history of
     // those records written as WCARGO lines for the live check (what a pick-up does to the generator's node, whether and when it makes
     // the item again).
@@ -229,20 +244,8 @@ namespace mod_runtime {
             // Into a MULE post with the game's own calls (worldpost::place): the remove and add of `wcargo take`, bound only when their
             // first bytes are the pinned image's.
             cases->caseIntoPost=[this](uint32_t index,uint64_t handle,const std::string& carrier)->std::string{
-#ifdef _WIN32
                 uint32_t construction=0;uint8_t kind=0;if(!mod::worldpost::parse(carrier,construction,kind))return "not a post";
-                if(!mod::worldcargo::carrierCallsDiffer(*sampler).empty())
-                    return "the game's carrier calls differ from the pinned image";
-                const mod::worldpost::Point* post=nullptr;for(auto& p:cases->mulePostPoints)if(p.construction==construction)post=&p;
-                if(!post)return "that post does not stand here";
-                uint64_t manager=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager)return "the cargo manager is not readable";
-                const mod::ImageBase base=sampler->base;mod::worldpost::Calls calls;
-                calls.remove=[base](uint64_t c,uint64_t record,uint8_t k){reinterpret_cast<void(*)(uint64_t,uint64_t,uint8_t,uint8_t,uint64_t)>(base+mod::worldcargo::CarrierRemoveRva)(c,record,k,1,0);};
-                calls.add=[base](uint64_t c,uint8_t k,uint64_t record){return reinterpret_cast<uint8_t(*)(uint64_t,uint32_t,uint64_t,int32_t,uint8_t)>(base+mod::worldcargo::CarrierAddRva)(c,k,record,1,1)!=0;};
-                return mod::worldpost::place(*sampler,manager,index,handle,*post,kind,calls);
-#else
-                (void)index;(void)handle;(void)carrier;return "the post's calls need the game";
-#endif
+                return intoHolder(index,handle,construction,kind,cases->mulePostPoints);
             };
             cases->caseMakeUnit=[this](const mod::caseledger::Action& a,const std::array<double,3>& at){
                 needOrderCaseCreate();if(!orderCaseCreate)return false;

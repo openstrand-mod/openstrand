@@ -212,6 +212,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "ui.h"
 #include "storyfinish.h"
 #include "groupbook.h"
+#include "worldpost.h"
 #include "cargo.h"
 #include "mulecargo.h"
 #include "modstatus.h"

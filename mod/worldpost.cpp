@@ -61,7 +61,7 @@ size_t annotate(const discovery::Sampler& s,std::vector<cargo::Record>& records,
     }
     return named;
 }
-std::vector<Point> points(const discovery::Sampler& s,std::string* why){
+std::vector<Point> points(const discovery::Sampler& s,std::string* why,uint8_t wanted){
     std::vector<Point> out;uint64_t manager=0,list=0;int32_t count=0;
     if(!s.read(s.base+game::DSConstructionPointManager::Slot,&manager,8)||!manager||manager>=UserLimit
        ||!s.read(manager+game::DSConstructionPointManager::ObjectCount,&count,4)||!s.read(manager+game::DSConstructionPointManager::Objects,&list,8)){
@@ -71,14 +71,21 @@ std::vector<Point> points(const discovery::Sampler& s,std::string* why){
         uint64_t object=0,carrier=0;uint8_t type=0;
         if(!s.read(list+8ull*uint32_t(i),&object,8)||!object||object>=UserLimit)continue;
 #ifndef MUTANT_WORLDPOST_POINT_ANY_CARRIER
-        if(!s.read(object+ObjectCarrierAt,&carrier,8)||!carrier||carrier>=UserLimit||!s.read(carrier,&type,1)||type!=CarrierMulePost)continue;
+        if(!s.read(object+ObjectCarrierAt,&carrier,8)||!carrier||carrier>=UserLimit||!s.read(carrier,&type,1)||type!=wanted)continue;
 #else
-        (void)carrier;(void)type;
+        (void)carrier;(void)type;(void)wanted;
 #endif
-        Point p;p.object=object;p.carrier=carrier;double at[3]{};
+        Point p;p.object=object;p.carrier=carrier;p.type=wanted;double at[3]{};
         if(!s.read(object+ConstructionIdAt,&p.construction,4)||!p.construction||!s.read(object+ObjectPlaceAt,at,sizeof at))continue;
         bool finite=true;for(int k=0;k<3;++k){p.at[size_t(k)]=at[k];finite=finite&&std::isfinite(at[k]);}
         if(finite)out.push_back(p);}
+    return out;
+}
+std::vector<uint8_t> slotKinds(const discovery::Sampler& s,uint64_t carrier){
+    std::vector<uint8_t> out;int32_t count=0;uint64_t slots=0;
+    if(!carrier||carrier>=UserLimit||!s.read(carrier+game::DSBaggage2Carrier::SlotCount,&count,4)||count<=0||count>64||!s.read(carrier+game::DSBaggage2Carrier::Slots,&slots,8)||!slots||slots>=UserLimit)return out;
+    for(int32_t i=0;i<count;++i){uint64_t slot=0;uint8_t kind=0;
+        if(s.read(slots+8ull*uint32_t(i),&slot,8)&&slot&&slot<UserLimit&&s.read(slot+game::DSBaggage2CarrierSlot::SlotType,&kind,1))out.push_back(kind);}
     return out;
 }
 bool parse(const std::string& c,uint32_t& construction,uint8_t& slotKind){
@@ -113,7 +120,7 @@ std::string place(const discovery::Sampler& s,uint64_t manager,uint32_t index,ui
     }else if(where!=1)return "the record is neither on a carrier nor in the world (location "+std::to_string(unsigned(where))+")";
     const bool added=calls.add(post.carrier,slotKind,addr);
     uint64_t now=0;uint8_t type=0,loc=0;
-    const bool in=s.read(addr+game::DSBaggage2::Where,&loc,1)&&loc==2&&s.read(addr+game::DSBaggage2::CarrierType,&type,1)&&type==CarrierMulePost&&s.read(addr+game::DSBaggage2::CarrierSlot,&now,8)&&now==target;
+    const bool in=s.read(addr+game::DSBaggage2::Where,&loc,1)&&loc==2&&s.read(addr+game::DSBaggage2::CarrierType,&type,1)&&type==post.type&&s.read(addr+game::DSBaggage2::CarrierSlot,&now,8)&&now==target;
     if(in)return "";
 #ifndef MUTANT_WORLDPOST_PLACE_NOT_RESTORED
     if(where==2){uint8_t back=0;s.read(addr+game::DSBaggage2::Where,&back,1);if(back!=2)calls.add(fromCarrier,fromKind,addr);}

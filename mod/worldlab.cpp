@@ -4,6 +4,7 @@
 #include "recprobe.h"
 #include "worldgen.h"
 #include "worldpost.h"
+#include <set>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -115,6 +116,15 @@ std::optional<Command> parse(const std::string& text,const std::string& stamp){
         if(w.size()==3)return c;
         double r=0;if(w.size()==5&&w[2]=="near"&&number(w[3],0,1e7,r)){c.radius=r;return c;}
         return std::nullopt;}
+    if(w[1]=="lockers"){
+        c.verb=Command::Verb::Lockers;
+        if(w.size()==3)return c;
+        double r=0;if(w.size()==5&&w[2]=="near"&&number(w[3],0,1e7,r)){c.radius=r;return c;}
+        return std::nullopt;}
+    if(w[1]=="into"&&w.size()==6){
+        unsigned id=0;c.verb=Command::Verb::Into;
+        if(!whole(w[2],Max,c.index)||!whole(w[3],0xffffffffu,id)||!id||!whole(w[4],256,c.slot))return std::nullopt;
+        c.construction=id;return c;}
     if(w[1]=="crystals"){
         c.verb=Command::Verb::Crystals;
         if(w.size()==3)return c;
@@ -223,6 +233,31 @@ void posts(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,const Co
     if(c.radius)o<<" radius="<<*c.radius<<" centre="<<std::fixed<<std::setprecision(1)<<(*porter)[0]<<","<<(*porter)[1]<<","<<(*porter)[2];
     o<<"\n";log(o.str());}
 
+// ---- lockers ----
+void lockers(const discovery::Sampler& s,uint64_t manager,uint64_t vtable,const Command& c,
+             const std::optional<std::array<double,3>>& porter,const Log& log){
+    if(c.radius&&!porter){log("WCARGO refused: porter unknown\n");return;}
+    if(!managerOk(s,manager,vtable)){log("WCARGO row=end lockers unavailable: cargo manager unreadable or different\n");return;}
+    std::string why;const auto all=mod::worldpost::points(s,&why,mod::worldpost::CarrierTerminal);
+    const auto rs=cargo::readRecords(s,manager,vtable,cargo::MaxRecords);
+    size_t shown=0,stored=0,lost=0;std::set<uint64_t> known;for(auto& p:all)known.insert(p.carrier);
+    auto carrierOf=[&](const cargo::Record& r){uint64_t at=0;return r.carrierSlot&&s.read(r.carrierSlot+game::DSBaggage2CarrierSlot::Carrier,&at,8)?at:uint64_t(0);};
+    for(auto& r:rs)if(r.carrier==mod::worldpost::CarrierTerminal&&!known.count(carrierOf(r)))++lost;
+    for(auto& p:all){
+        double d=-1;if(porter){d=0;for(size_t k=0;k<3;++k)d+=(p.at[k]-(*porter)[k])*(p.at[k]-(*porter)[k]);d=std::sqrt(d);}
+        if(c.radius&&d>*c.radius)continue;
+        size_t here=0;for(auto& r:rs)if(r.carrier==mod::worldpost::CarrierTerminal&&carrierOf(r)==p.carrier)++here;
+        auto o=stream();o<<"WCARGO row=terminal construction="<<p.construction<<" slots=";
+        const auto kinds=mod::worldpost::slotKinds(s,p.carrier);for(size_t i=0;i<kinds.size();++i)o<<(i?",":"")<<unsigned(kinds[i]);
+        if(kinds.empty())o<<"?";
+        o<<" records="<<here<<std::fixed<<std::setprecision(1)<<" at="<<p.at[0]<<","<<p.at[1]<<","<<p.at[2];if(d>=0)o<<" d="<<d;
+        o<<"\n";log(o.str());++shown;
+        for(auto& r:rs)if(r.carrier==mod::worldpost::CarrierTerminal&&carrierOf(r)==p.carrier){
+            uint8_t kind=0;s.read(r.carrierSlot+game::DSBaggage2CarrierSlot::SlotType,&kind,1);
+            auto l=stream();l<<"WCARGO row=stored i="<<r.index<<std::hex<<" handle=0x"<<r.slot<<" hash=0x"<<r.hash<<" cid=0x"<<r.carrierId<<std::dec<<" kind="<<unsigned(cargo::kind(r))
+                <<" cat="<<unsigned(r.type)<<" construction="<<p.construction<<" slot="<<unsigned(kind)<<" amount="<<r.amount<<"\n";log(l.str());++stored;}}
+    log("WCARGO row=end lockers="+std::to_string(all.size())+" shown="+std::to_string(shown)+" stored="+std::to_string(stored)+" elsewhere="+std::to_string(lost)+(why.empty()?"":" ("+why+")")+"\n");
+}
 // ---- census ----
 namespace {
 struct Row {unsigned index=0;std::array<uint8_t,Stride> b{};};

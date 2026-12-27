@@ -15,6 +15,7 @@
 #include <vector>
 namespace mod::worldpost {
 constexpr uint8_t CarrierMulePost=9;            // EDSBaggage2CarrierType::MulePost
+constexpr uint8_t CarrierTerminal=7;            // ... and a facility terminal: its lockers and shelves are slots of it (shelfmove.h names their kinds)
 constexpr uint32_t CarrierIdNone=0x1fffff;      // +0x84 when the record is on no carrier
 constexpr uint8_t SlotPrivate=19,SlotPublic=20,SlotSupply=22;   // the slot object's type byte at +1
 constexpr uint64_t Stride=0x710,ArrayBase=0x80,ConstructionIdAt=0x30;
@@ -31,12 +32,15 @@ size_t annotate(const discovery::Sampler&,std::vector<cargo::Record>&,std::strin
 // MULE that kept a stolen case too long takes it home (caseledger.h, Tick::posts). Empty with `why` when the manager is not readable.
 constexpr uint64_t ObjectCarrierAt=0xc8,ObjectPlaceAt=0x40;
 constexpr uint32_t ObjectsMax=20000;
-struct Point { uint32_t construction=0; std::array<double,3> at{}; uint64_t object=0,carrier=0; };
-std::vector<Point> points(const discovery::Sampler&,std::string* why=nullptr);
+struct Point { uint32_t construction=0; std::array<double,3> at{}; uint64_t object=0,carrier=0; uint8_t type=CarrierMulePost; };
+// `type`: the carrier type looked for; CarrierTerminal gives the facilities with their lockers the same way.
+std::vector<Point> points(const discovery::Sampler&,std::string* why=nullptr,uint8_t type=CarrierMulePost);
+// The kinds of the slots a carrier has, in its order; empty when they are not readable.
+std::vector<uint8_t> slotKinds(const discovery::Sampler&,uint64_t carrier);
 // Putting a cargo record into a MULE post's slot with the game's own calls, as the game's queued load moves a piece between carriers
 // (the remove and add `wcargo take` makes from a post onto the porter, here the other way): a record on a carrier (a MULE, its truck)
 // is removed from its slot (record +0x90; the slot's carrier +0x28, its kind +1) and added to the post's slot of that kind (the post
-// carrier's slots: count +0x10, array +0x18); a record lying in the world is only added. Read back: on a type 9 carrier in that slot.
+// carrier's slots: count +0x10, array +0x18); a record lying in the world is only added. Read back: on a carrier of the point's type in that slot.
 // When the add does not take it, a removed record is added back where it was. Game thread only; the calls are bound by the caller.
 struct Calls {
     std::function<void(uint64_t carrier,uint64_t record,uint8_t slotKind)> remove;

@@ -42,6 +42,13 @@
 //        carrier id (+84, per game), the construction id it maps to (construction manager + 0x80 + (id & 0x1fff)*0x710, id at
 //        +0x30; ? when unreadable), the slot kind (slot +1: 19 private, 20 public, 22 supply; ? when unreadable), record index,
 //        id family (w GUID, g generator, m MULE, u order, - other), item hash, place and distance. Phase 5's P0/P1/P5 check.
+//   wcargo lockers [near R] STAMP
+//        the facilities whose carrier is a terminal (type 7), one `WCARGO row=terminal ...` line each: construction id, place, the kinds
+//        of its slots (shelfmove.h: 19 the private locker, 20 the shared one) and how many records lie on it; then `row=stored ...` for each
+//        of those records: index, handle, hash, item kind (+20), construction, slot kind, amount.
+//   wcargo into INDEX CONSTRUCTION SLOT STAMP
+//        Game thread only. Moves the record INDEX (on the porter, in the world or on another carrier) into that facility's slot of
+//        that kind with the game's own remove and add (worldpost::place): what giving a player their own locker back rests on.
 //   wcargo crystals [near R] STAMP
 //        the chiral crystals the game's collectible manager holds in the world (crystals.h): one `WCARGO row=crystal ...`
 //        line each, nearest first (with near R: within R metres of the porter): i (entry index), at (the crystal entity's
@@ -98,13 +105,14 @@ constexpr uint64_t GeneratorManagerRva=0x7c0e468,GeneratorArrayRva=0x7c0dd58;
 const char* refusal(bool puppetProbe,bool release);
 
 struct Command {
-    enum class Verb { Census, Gen, Mule, Posts, Counter, Tag, Untag, MuleFix, Gather, Take, Crystals, PostCheck } verb=Verb::Census;
+    enum class Verb { Census, Gen, Mule, Posts, Counter, Tag, Untag, MuleFix, Gather, Take, Crystals, PostCheck, Lockers, Into } verb=Verb::Census;
     enum class Mode { Guid, Used, Find } mode=Mode::Guid;
     std::array<uint8_t,16> guid{};                    // Find, Tag; Gather: the MULE's locator UUID
     std::optional<double> radius;                     // Census, Posts, Crystals: metres
     std::optional<std::array<double,3>> centre;       // Census: `at`; absent with a radius: the porter
     bool all=false;                                   // Gen
     unsigned index=0;                                 // Tag, Untag, Gather, Take, PostCheck
+    uint32_t construction=0;unsigned slot=0;          // Into: the facility's construction id and the slot kind
     std::string uuid;uint32_t hash=0;                 // MuleFix: the MULE's locator UUID (32 lowercase hex) and the item name hash
     std::optional<double> amount;                     // MuleFix: the amount for the new record (absent: the old record's)
 };
@@ -115,6 +123,7 @@ using Log=std::function<void(const std::string&)>;   // one complete line, with 
 void census(const discovery::Sampler&,uint64_t manager,uint64_t vtable,const Command&,const std::optional<std::array<double,3>>& porter,const Log&);
 void generators(const discovery::Sampler&,uint64_t cargoManager,uint64_t cargoVtable,const Command&,const Log&);
 void mules(const discovery::Sampler&,uint64_t manager,uint64_t vtable,const Command&,const std::optional<std::array<double,3>>& porter,const std::vector<mulecargo::Mule>&,const Log&);
+void lockers(const discovery::Sampler&,uint64_t manager,uint64_t vtable,const Command&,const std::optional<std::array<double,3>>& porter,const Log&);
 void posts(const discovery::Sampler&,uint64_t manager,uint64_t vtable,const Command&,const std::optional<std::array<double,3>>& porter,const Log&);
 void counter(const discovery::Sampler&,const Log&);
 // The `WCARGO row=mulefix` lines: the category 4/5 records of that MULE (already annotated with its uuid), `when` now or later.
