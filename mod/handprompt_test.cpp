@@ -85,6 +85,7 @@ int main(){
     CHECK(decide(desk,good(),{{2,{std::numeric_limits<double>::quiet_NaN(),0,0},true,"Z"}},here,1).kind==Kind::None);
     CHECK(decide(desk,good(),{{2,{1,0,0},true,"Zo\xc3\xab"}},here,1).heading==u"Zoë");
     CHECK(decide(desk,good(),{{2,{1,0,0},true,"Alex",3}},here,1).heading==u"Alex · 3 cases");
+    CHECK(decide(desk,good(),{{2,{1,0,0},true,"Alex",1}},here,1).heading==u"Alex · 1 case");
     CHECK(decide(desk,good(),{{2,{1,0,0},true,"Alex",0}},here,1).heading==u"Alex · 0 cases");
     CHECK(!caseCount(std::nullopt));CHECK(caseCount(carry::Summary{})==0);
     carry::Summary cases(2);cases[0].count=3;cases[1].count=2;CHECK(caseCount(cases)==5);
@@ -100,17 +101,17 @@ int main(){
     // A told offer wins over an own open offer; named-to-me wins over a newer general offer.
     const auto directed=offer("in1","Blair",1),general=offer("in2","Casey",0);
     readOffers(desk,{directed},200);readOffers(desk,{directed,general},300);
-    d=decide(desk,empty(),{},here,1);CHECK(d.kind==Kind::Taker&&d.heading==u"From Blair"&&d.action==u"Take Cargo");
+    d=decide(desk,empty(),{},here,1);CHECK(d.kind==Kind::Taker&&d.heading==u"Cargo from Blair"&&d.action==u"Take Cargo");
     CHECK(decide(desk,empty(),{},here,3).kind==Kind::None);
     // EDSInputDeviceType: 1 QWERTY and 2 AZERTY are keyboards; 0 (none) is not.
     CHECK(decide(desk,empty(),{},here,2).kind==Kind::Taker&&decide(desk,empty(),{},here,0).kind==Kind::None);
     auto accepted=desk.press(empty(),std::nullopt,here,1,301);CHECK(accepted.say.size()==1&&accepted.say[0].op==Op::Accept&&accepted.say[0].id=="in1");
     // The next general offer is selected, then his own withdrawal, using the same press selection.
-    CHECK(decide(desk,empty(),{},here,1).heading==u"From Casey");
+    CHECK(decide(desk,empty(),{},here,1).heading==u"Cargo from Casey");
     desk.press(empty(),std::nullopt,here,1,302);
     auto withdrawn=desk.press(empty(),std::nullopt,here,1,303);CHECK(withdrawn.say.size()==1&&withdrawn.say[0].op==Op::Withdraw&&withdrawn.say[0].id=="o1");
     Desk newest(1,"b");readOffers(newest,{offer("a","Older",0)},10);readOffers(newest,{offer("a","Older",0),offer("b","Newer",0)},11);
-    CHECK(decide(newest,good(),near,here,1).heading==u"From Newer");
+    CHECK(decide(newest,good(),near,here,1).heading==u"Cargo from Newer");
     CHECK(newest.press(good(),nearest(here,near),here,1,12).say.front().id=="b");
     Desk untold(1,"u");Answer ans;ans.read=true;ans.forme={offer("a","Not told",1)};untold.read(ans,100);
     CHECK(decide(untold,empty(),{},here,1).kind==Kind::None);

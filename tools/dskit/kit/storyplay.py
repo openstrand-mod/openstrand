@@ -712,6 +712,9 @@ def after_accept(tag, slot, limit=60):
         line = ui(tag, slot)
         menu, focus, dialog = _field(line, 'menu'), _field(line, 'focus'), _field(line, 'dialog')
         if 'TerminalOperation' not in line or menu in ('', 'unknown'):
+            # The page is gone for a moment between Accept Order(s) and what follows (order 22: straight to the preparation).
+            if wait_ui(tag, slot, lambda x: 'TerminalOperation' in x and _field(x, 'menu') not in ('', 'unknown'), 20):
+                continue
             done.append('left_menu'); break
         if 'Cancel the selected order' in line:
             pad_done(tag, slot, ['tap ESC 150', 'wait 2500'], timeout=30); done.append('cancel_dialog_esc'); continue

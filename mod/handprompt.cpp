@@ -6,9 +6,9 @@ namespace mod::handprompt {
 namespace {
 // All player-facing English for this prompt. Names use the mod's existing UTF-8 sanitation.
 struct Words {const char* log;const char16_t* prefix;const char16_t* action;};
-constexpr struct {Words rows[4];const char16_t *countPrefix,*countSuffix,*anonymous;} english={
-    {{"none",u"",u""},{"giver",u"",u"Hand Over Cargo"},{"taker",u"From ",u"Take Cargo"},
-     {"withdraw",u"Offered to ",u"Take Back"}},u" · ",u" cases",u"A player"};
+constexpr struct {Words rows[4];const char16_t *countPrefix,*countSuffix,*countOne,*anonymous;} english={
+    {{"none",u"",u""},{"giver",u"",u"Hand Over Cargo"},{"taker",u"Cargo from ",u"Take Cargo"},
+     {"withdraw",u"Offered to ",u"Take Back"}},u" · ",u" cases",u" case",u"A player"};
 }
 std::optional<unsigned> caseCount(const std::optional<carry::Summary>& summary){
     if(!summary)return std::nullopt;
@@ -46,7 +46,7 @@ Decision decide(const handover::Desk& desk,const handover::Choice& choice,const 
 #ifndef MUTANT_HANDPROMPT_COUNT
     if(d.kind==Kind::Giver&&target&&target->cases){
         const auto n=std::to_string(*target->cases);d.heading+=english.countPrefix;
-        d.heading.append(n.begin(),n.end());d.heading+=english.countSuffix;
+        d.heading.append(n.begin(),n.end());d.heading+=*target->cases==1?english.countOne:english.countSuffix;
     }
 #endif
     return d;

@@ -3293,6 +3293,13 @@ These are the same switches as in Settings, Group settings, I have played this b
 A start from Steam, Epic or the Xbox app itself has none of them.
 No camera swing at BTs
 No tip cards
+Hand Over Cargo
+Take Cargo
+Take Back
+Cargo from {1}
+Offered to {1}
+{1} · {#2} cases
+{1} · 1 case
 The big cards with tips on the right of the picture stay away, all but a few the game always shows.
 You find every tip in the cuff links.
 Cards with tips come up on the right of the picture.

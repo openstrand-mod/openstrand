@@ -3309,6 +3309,13 @@ These are the same switches as in Settings, Group settings, I have played this b
 A start from Steam, Epic or the Xbox app itself has none of them.	Steam、Epic、Xboxアプリから直接起動した場合は、どれも使えません。
 No camera swing at BTs	BTにカメラを振られない
 No tip cards	Tipsのカードを出さない
+Hand Over Cargo	荷物を渡す
+Take Cargo	荷物を受け取る
+Take Back	取り消す
+Cargo from {1}	{1}の荷物
+Offered to {1}	{1}に渡そうとしている
+{1} · {#2} cases	{1} · 荷物{#2}個
+{1} · 1 case	{1} · 荷物1個
 The big cards with tips on the right of the picture stay away, all but a few the game always shows.	画面右の大きなTipsカードが出なくなります。ゲームが必ず表示する一部だけは残ります。
 You find every tip in the cuff links.	Tipsはすべて手錠端末で読めます。
 Cards with tips come up on the right of the picture.	画面右にTipsのカードが出ます。

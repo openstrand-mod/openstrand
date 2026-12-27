@@ -1079,7 +1079,8 @@ namespace mod_runtime {
         const bool promptLoadOwns=handPressed&&loadDesk?
             !handDesk->keyBusy()&&!choice.gear&&(loadDesk->offerOpen()||mod::vehicleload::aim(here,loadTargets()).has_value()):loadOwns;
         const bool keyOwned=keyFree(config.handoverKey)&&config.handoverKey==mod::handover::Key&&!carryOwns&&!promptLoadOwns;
-        const auto d=mod::handprompt::decide(*handDesk,choice,nearby,here,mod::hudrow::inputSource(*sampler,sampler->base,anchor.entity),keyOwned);
+        auto d=mod::handprompt::decide(*handDesk,choice,nearby,here,mod::hudrow::inputSource(*sampler,sampler->base,anchor.entity),keyOwned);
+        d.heading=feedWords(d.heading);d.action=feedWords(d.action);
         for(const auto& line:handPrompt.tick(config.handoverPrompt,d,picture,now))note((line+"\n").c_str());
     }
     bool Runtime::parkedReady(){
