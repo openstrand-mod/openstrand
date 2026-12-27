@@ -206,6 +206,9 @@ def up_locked(args, places, environ, fd, baseline, extra, server_args, live_fact
         raise Refused(f'a test copy\'s ds.exe is running ({running}; None: Windows could not be asked): stop the copies first')
     for line in clean_configs(places.state, lab, SLOTS, ev):
         print('dskit: ' + line, file=sys.stderr)
+    mods = {s: sha(Path(lab) / f's{s}/redirect-data/mod/mod.dll') for s in SLOTS}
+    if len(set(mods.values())) > 1:   # another build is told apart on the wire: that copy would play alone
+        raise Refused('the copies have different builds of the mod (' + ', '.join(f's{s} {h}' for s, h in mods.items()) + '): dskit trio deploy TAG first')
     if live_factory is None:
         from group_live import Live
         live_factory = lambda: Live('trio', tag, PORT, keys=set(extra), slots=SLOTS)
