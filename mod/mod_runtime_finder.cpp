@@ -52,14 +52,14 @@ void Runtime::tickWelcome(uint64_t now,bool world){
     if(!welcomeGuide){
         std::string kept;{std::ifstream f(file);std::getline(f,kept);}
         const unsigned say=config.quickChat?1u<<S::Say:0;const auto came=mod::finder::cameFor(config.playAs);
-        const unsigned can=say|(open?1u<<S::Find|1u<<S::Play|(editor&&config.strandboxKey&&(came==mod::finder::Came::Build||came==mod::finder::Came::Matches)?1u<<S::Build:0):(config.helpPage?1u<<S::Keys:0)|(config.storyPanel&&config.storyPanelKey?1u<<S::Group:0)|(config.groupPings?1u<<S::Ping:0));
+        const unsigned can=say|(open?1u<<S::Find|1u<<S::Play|(editor&&config.strandboxKey&&(came==mod::finder::Came::Build||came==mod::finder::Came::Matches)?1u<<S::Build:0):(config.helpPage?1u<<S::Keys:0)|(groupKeyHere()?1u<<S::Group:0)|(config.groupPings?1u<<S::Ping:0));
         welcomeGuide=std::make_unique<mod::welcome::Guide>(kept,can);if(open&&came==mod::finder::Came::Build)welcomeGuide->lead(S::Build);if(!welcomeGuide->over())note(open?"WELCOME the card of the first visits\n":"WELCOME the card of the first visits to a group\n");}
     auto& g=*welcomeGuide;if(world&&!inEvent)g.inWorld(now);
     if(open){
         if(finder&&finder->shown())g.saw(S::Find,now);
         if(flyEditing)g.saw(S::Build,now);
         if(const auto* run=jobGlue?jobGlue->runner():nullptr)if(run->state()==mod::jobs::State::Running&&!editorDry)g.saw(S::Play,now);
-    }else{if(helpPage&&helpPage->shown())g.saw(S::Keys,now);if(storyFacts.held)g.saw(S::Group,now);}
+    }else{if(helpPage&&helpPage->shown())g.saw(S::Keys,now);if(storyFacts.held||groupMenuShown())g.saw(S::Group,now);}
     if(g.changed()){std::string why;if(!common::replaceFile(file,g.kept(),why))note(("WELCOME not kept: "+why+"\n").c_str());}}
 void Runtime::finderGo(uint64_t now){
     const auto* run=jobGlue?jobGlue->runner():nullptr;if(!run)return;

@@ -313,12 +313,12 @@ void sheets(const Pen& p,const Scene& s){
 // The first flights: what to try, under the job, ticked off as he does it. How much room it takes there.
 float steps(const Pen& p,const Scene& s){
     static Steps last;const float in=p.ease("steps",s.steps.rows.empty()?0.f:1.f,10,0);if(!s.steps.rows.empty())last=s.steps;if(in<.01f||last.rows.empty())return 0;
-    const float k=p.k,row=34*k,x=40*k-(1-in)*24*k,y=190*k;float cap=0,wide=0;for(auto& r:last.rows){cap=std::max(cap,p.wide(p.f.bold,15,r.key)+14*k);wide=std::max(wide,p.wide(p.f.text,17,r.text));}
-    const float W=std::max(cap+wide+82*k,p.wide(p.f.bold,20,last.title)+48*k),H=float(last.rows.size())*row+58*k;p.glass(x,y,W,H,16*k,in);p.text(p.f.bold,20,x+22*k,y+13*k,fade(Accent,in),last.title);
+    const float k=p.k,row=34*k,y=(last.right?64:190)*k;float cap=0,wide=0;for(auto& r:last.rows){cap=std::max(cap,p.wide(p.f.bold,15,r.key)+14*k);wide=std::max(wide,p.wide(p.f.text,17,r.text));}
+    const float W=std::max(cap+wide+82*k,p.wide(p.f.bold,20,last.title)+48*k),H=float(last.rows.size())*row+58*k,x=last.right?p.w-W-40*k+(1-in)*24*k:40*k-(1-in)*24*k;p.glass(x,y,W,H,16*k,in);p.text(p.f.bold,20,x+22*k,y+13*k,fade(Accent,in),last.title);
     float ry=y+49*k;for(size_t i=0;i<last.rows.size();++i){const auto& r=last.rows[i];const float on=p.ease("step"+std::to_string(i)+(last.rows.size()>1?"":"end"),r.done?1.f:0.f,9,0);
         p.d->AddCircle({x+31*k,ry+11*k},8.5f*k,fade(mix(Faint,Good,on),in),0,1.8f*k);if(on>.02f)p.icon(0xE73E,x+31*k,ry+11*k,12,fade(Good,in*on));
         p.cap(r.key,x+52*k,ry-1*k,in*(1-.55f*on));p.text(p.f.text,17,x+52*k+cap+10*k,ry,fade(mix(Text,Soft,on),in*(1-.35f*on)),r.text);ry+=row;}
-    return (H+14*k)*in;}
+    return last.right?0:(H+14*k)*in;}
 // What the others say and do while he builds, under the job: the newest below, each gone after a while.
 void news(const Pen& p,const Scene& s){
     const float k=p.k;float y=190*k+steps(p,s);

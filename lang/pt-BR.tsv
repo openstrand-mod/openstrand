@@ -1336,6 +1336,7 @@ Hold it and say something: everyone reads it in their own language	Segure e diga
 Play a job from the list	Jogue um trabalho da lista
 Hold it to see every co-op key	Segure: todas as teclas do co-op
 Hold it to see the order you share and who carries what	Segure: o pedido que vocês dividem e quem leva o quê
+Press it for your group's menu: everyone's cargo, what happened, the settings	Aperte: o menu do grupo, com a carga de todos, o que houve e as configurações
 Show the others where you stand; hold it to point at a place	Mostre aos outros onde você está; segure para apontar um lugar
 Build a job of your own, from the air	Crie seu próprio trabalho, do alto
 1st this week	1º desta semana
@@ -1945,6 +1946,10 @@ You host this story	Você hospeda esta história
 Your newest save. Friends can join you at any time.	Seu save mais recente. Os amigos podem entrar a qualquer momento.
 Your newest save. Your friends load in with you.	Seu save mais recente. Seus amigos carregam junto com você.
 Starts the story again. Your friends start it with you.	Recomeça a história. Seus amigos recomeçam com você.
+Starts your co-op story. Friends can join you at any time. Your ordinary saves stay as they are.	Começa a sua história cooperativa. Os amigos podem entrar a qualquer momento. Seus saves comuns ficam como estão.
+Starts your co-op story. Your friends start it with you. Your ordinary saves stay as they are.	Começa a sua história cooperativa. Seus amigos começam com você. Seus saves comuns ficam como estão.
+Starts your co-op story. Your ordinary saves stay as they are.	Começa a sua história cooperativa. Seus saves comuns ficam como estão.
+The story starts from the beginning. You meet the others in the world. Your ordinary saves stay as they are.	A história começa do início. Você encontra os outros no mundo. Seus saves comuns ficam como estão.
 {1} starts a new game	{1} começa um novo jogo
 The host starts a new game	O anfitrião começa um novo jogo
 Choose it now to start together.	Escolha agora para começarem juntos.
@@ -3858,7 +3863,7 @@ EVERYONE ELSE JOINS	TODOS OS OUTROS ENTRAM
 3. Your game starts by itself. The first screen in the game says what to choose there.	3. O seu jogo abre sozinho. A primeira tela do jogo diz o que escolher ali.
 IN THE GAME	NO JOGO
 - The first start takes longer, and the game shows some notices of its own. Confirm them.	- O primeiro início demora mais, e o jogo mostra alguns avisos próprios. Confirme-os.
-- You see your friends' names in the world. Hold F4 to see your group and what to do next.	- Você vê os nomes dos seus amigos no mundo. Segure F4 para ver o seu grupo e o que fazer a seguir.
+- You see your friends' names in the world. Press F4 for your group: everyone's cargo, what happened, the settings.	- Você vê os nomes dos seus amigos no mundo. Aperte F4 para ver o seu grupo: a carga de todos, o que houve e as configurações.
 - Hold F1 to see all the keys. F5 shows what works.	- Segure F1 para ver todas as teclas. F5 mostra o que funciona.
 - To stop, leave the game as always. The next time the host starts, the same invite works again.	- Para parar, saia do jogo como sempre. Na próxima vez que o anfitrião iniciar, o mesmo convite vale de novo.
 IF IT DOES NOT WORK	SE NÃO FUNCIONAR
@@ -3912,6 +3917,8 @@ Choose another server from a list	Escolher outro servidor de uma lista
 ‹  Back	‹  Voltar
 Change...	Mudar...
 Invite your friends	Convide seus amigos
+When you need it	Se você precisar
+The first time, Windows may ask whether openstrand-server may use your network. Choose Allow.	Na primeira vez, o Windows pode perguntar se openstrand-server pode usar a sua rede. Escolha Permitir.
 My friends are not at my home: open my router's port while I host	Meus amigos não estão na minha casa: abrir a porta do meu roteador enquanto hospedo
 Stay on the game's own online service while we play	Continuar no serviço online do jogo enquanto jogamos
 Paste the invite your friend sent you. It starts with DSG- or openstrand://	Cole o convite que seu amigo enviou. Começa com DSG- ou openstrand://

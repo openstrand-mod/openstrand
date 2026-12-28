@@ -166,7 +166,7 @@ const std::pair<int,const char*> ExtraControls[]={{GroupPullFree,"group_pull_fre
       {SkipBtCamera,"skip_bt_camera"},{HideTips,"hide_tips"},{SkipResults,"skip_results"},{SkipLoadingWait,"skip_loading_wait"},{SkipKnownScenes,"skip_known_scenes"},{SkipAllScenes,"skip_all_scenes"},{FewCargoLabels,"few_cargo_labels"},{NoCargoLabels,"no_cargo_labels"}};
 // The comfort switches on the normal game's step: the same choices as under Group settings, I have played this before.
 const std::pair<int,int> NormalControls[]={{NormalBtCamera,SkipBtCamera},{NormalTips,HideTips},{NormalResults,SkipResults},{NormalLoading,SkipLoadingWait},{NormalKnown,SkipKnownScenes},{NormalAll,SkipAllScenes},{NormalFew,FewCargoLabels},{NormalNone,NoCargoLabels}};
-enum {Band=800,HelpLine,ScrollBar,HelpBack,HSaves=810,HTests,HMake,HRun,HRuns,HJobs,HJobImport,HGame,HGroup,HVoice,HLinks,HAbout,HUpdates,HHelp,HStory,HTogether,HOthers,HCutscenes,HMine,HInvite,StepBack=2000,StepTitle,NameFx,HostStyle,HostStyleChange,HostPort,HostSteam,HostWorld,HostShareLine,MainWhat,MainNowLine,PubOther,HOnlineSave,OnlineReady,OnlineOwn,OnlineSaveNote,HOnlineWay,WayMatches,WayDeliver,WayPeople,WayBuild,GameServiceBox,SubGame,SubGroup,SubChallenges,SubJobs,SubAbout,HostReach,HostElsewhere};
+enum {Band=800,HelpLine,ScrollBar,HelpBack,HSaves=810,HTests,HMake,HRun,HRuns,HJobs,HJobImport,HGame,HGroup,HVoice,HLinks,HAbout,HUpdates,HHelp,HStory,HTogether,HOthers,HCutscenes,HMine,HInvite,StepBack=2000,StepTitle,NameFx,HostStyle,HostStyleChange,HostPort,HostSteam,HostWorld,HostShareLine,HostAsks,MainWhat,MainNowLine,PubOther,HOnlineSave,OnlineReady,OnlineOwn,OnlineSaveNote,HOnlineWay,WayMatches,WayDeliver,WayPeople,WayBuild,GameServiceBox,SubGame,SubGroup,SubChallenges,SubJobs,SubAbout,HostReach,HostElsewhere,HWhenNeeded};
 const std::pair<int,int> SubPages[]={{SubGame,PageSettings},{SubGroup,PageGroup},{SubAbout,PageAbout},{SubChallenges,PageChallenges},{SubJobs,PageJobs}};
 constexpr int SubRow=58;   // the height of the row of tiles above the pages of one tab
 int scrollY[Pages]={},contentBottom=0,viewportH=0,contentTop=0,logicalW=0,logicalH=0,maxScroll=0;
@@ -2472,9 +2472,6 @@ void layoutPlay(int W){
          set(HostReach,wtext((routes.empty()&&!steam?std::string():launcher::reach::inviteLine(far,routerNow(),steam))+(now.empty()?"":" "+now)));
          ui::tone(child(HostReach),far.internet||(steam&&hostLink.state()!=sl::State::NoSteam)?th::Tone::Good:launcher::reach::homeOnly(far)&&routerNow()==launcher::reach::Router::Refused?th::Tone::Warn:th::Tone::Normal);if(!routes.empty()||steam)line(HostReach,10);}
         if(steamVersion()){SendMessageW(child(HostSteam),BM_SETCHECK,saved.steamJoin?BST_CHECKED:BST_UNCHECKED,0);const int sh=optionH(HostSteam,W);at(HostSteam,X0,y,W,sh);y+=sh+8;}
-        SendMessageW(child(HostPort),BM_SETCHECK,portMapping?BST_CHECKED:BST_UNCHECKED,0);int oh=optionH(HostPort,W);at(HostPort,X0,y,W,oh);y+=oh+8;
-        at(HostElsewhere,X0,y,330,th::sizes.button);y+=th::sizes.button+12;
-        serviceBox();
         if(hostSet.story==pf::Story::Shared&&!share.line.empty()){set(HostShareLine,wtext(share.line));line(HostShareLine,8);}}
     if(join){
         line(201,8);at(Paste,X0,y,W,th::sizes.field+6);y+=th::sizes.field+16;
@@ -2518,7 +2515,13 @@ void layoutPlay(int W){
     if(!atHome){
         set(Primary,primaryLabel());ui::role(child(Primary),ui::Role::Primary);
         EnableWindow(child(Primary),pub?!otherServers?mainSeen&&mainNow.why.empty():[&]{auto p=publicSelected();return p&&pl::cannotJoin(*p).empty();}():join?!text(child(Paste)).empty():TRUE);
-        at(Primary,X0,y,W,th::sizes.primaryButton+4);}
+        at(Primary,X0,y,W,th::sizes.primaryButton+4);y+=th::sizes.primaryButton+4;}
+    if(host){   // what few groups need, below the button everybody needs: it was cut off at the window's edge
+        if(!ownSave()){y+=10;line(HostAsks,0);}   // the question comes up over the game, where nobody can ask what it means
+        y+=26;at(HWhenNeeded,X0,y,W,26);y+=36;
+        SendMessageW(child(HostPort),BM_SETCHECK,portMapping?BST_CHECKED:BST_UNCHECKED,0);const int oh=optionH(HostPort,W);at(HostPort,X0,y,W,oh);y+=oh+8;
+        at(HostElsewhere,X0,y,330,th::sizes.button);y+=th::sizes.button+12;
+        serviceBox();}
 }
 void layoutSaves(int W){
     int y=0,third=(W-24)/3;
@@ -3395,7 +3398,7 @@ void buildControls(){
     heading(0,HOnlineWay,L"What are you here for?");auto way=[&](size_t i){return wtext(on::Ways[i].title);};
     control(0,WayMatches,L"BUTTON",way(0).c_str(),BS_AUTORADIOBUTTON|WS_GROUP);control(0,WayDeliver,L"BUTTON",way(1).c_str(),BS_AUTORADIOBUTTON);control(0,WayPeople,L"BUTTON",way(2).c_str(),BS_AUTORADIOBUTTON);control(0,WayBuild,L"BUTTON",way(3).c_str(),BS_AUTORADIOBUTTON);
     control(0,PubOther,L"BUTTON",L"Choose another server from a list",BS_AUTOCHECKBOX);
-    control(0,StepBack,L"BUTTON",L"\u2039  Back");label(0,StepTitle,L"");label(0,NameFx,L"");label(0,HostStyle,L"");control(0,HostStyleChange,L"BUTTON",L"Change...");label(0,HostShareLine,L"");label(0,HostReach,L"");control(0,HostElsewhere,L"BUTTON",L"How friends elsewhere can join...");heading(0,HInvite,L"Invite your friends");
+    control(0,StepBack,L"BUTTON",L"\u2039  Back");label(0,StepTitle,L"");label(0,NameFx,L"");label(0,HostStyle,L"");control(0,HostStyleChange,L"BUTTON",L"Change...");label(0,HostShareLine,L"");label(0,HostAsks,L"The first time, Windows may ask whether openstrand-server may use your network. Choose Allow.");label(0,HostReach,L"");control(0,HostElsewhere,L"BUTTON",L"How friends elsewhere can join...");heading(0,HInvite,L"Invite your friends");heading(0,HWhenNeeded,L"When you need it");
     control(0,HostWorld,L"BUTTON",L"More to play: quests, world events, homes and a place to meet, for everyone who joins",BS_AUTOCHECKBOX);
     control(0,HostSteam,L"BUTTON",L"Friends can join through Steam",BS_AUTOCHECKBOX);
     control(0,HostPort,L"BUTTON",L"My friends are not at my home: open my router's port while I host",BS_AUTOCHECKBOX);
@@ -3585,7 +3588,7 @@ void buildControls(){
     for(int id:std::initializer_list<int>{202,203,210,211,212,213,220,222,224,230,240,242,243,244,251,JInfo,JQueued,JNote,PubNote,UpdateNote})dim(id);
     for(int id:std::initializer_list<int>{StyleStory,StyleTogether,StyleOwn})ui::role(child(id),ui::Role::Card);
     for(int id:{int(Host),int(Join),int(Solo),int(PubChoice),int(Normal),int(HostShared),int(HostOwn),int(OnlineReady),int(OnlineOwn),int(WayMatches),int(WayDeliver),int(WayPeople),int(WayBuild)})ui::role(child(id),ui::Role::Card);
-    ui::role(child(StepBack),ui::Role::Quiet);ui::kind(child(StepTitle),ui::Kind::Title);ui::kind(child(NameFx),ui::Kind::Caption);dim(HostShareLine);dim(OnlineSaveNote);
+    ui::role(child(StepBack),ui::Role::Quiet);ui::kind(child(StepTitle),ui::Kind::Title);ui::kind(child(NameFx),ui::Kind::Caption);dim(HostShareLine);dim(HostAsks);dim(OnlineSaveNote);
     for(auto& [id,page]:SubPages)ui::role(child(id),ui::Role::Tile);
     ui::kind(child(Status),ui::Kind::Status);for(int id:{int(PubNote),int(UpdateNote),int(JNote),int(CrashNote),int(MainNowLine)})ui::kind(child(id),ui::Kind::Status);
     ui::role(child(Remove),ui::Role::Danger);

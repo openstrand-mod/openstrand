@@ -1336,6 +1336,7 @@ Hold it and say something: everyone reads it in their own language	Halten und et
 Play a job from the list	Spiel einen Job aus der Liste
 Hold it to see every co-op key	Halten: zeigt alle Koop-Tasten
 Hold it to see the order you share and who carries what	Halten: euer gemeinsamer Auftrag und wer was trägt
+Press it for your group's menu: everyone's cargo, what happened, the settings	Drücken: das Gruppenmenü mit der Fracht von allen, was passiert ist und den Einstellungen
 Show the others where you stand; hold it to point at a place	Zeig den anderen, wo du stehst; halten: auf einen Ort zeigen
 Build a job of your own, from the air	Bau deinen eigenen Job, aus der Luft
 1st this week	1. diese Woche
@@ -1945,6 +1946,10 @@ You host this story	Du hostest diese Story
 Your newest save. Friends can join you at any time.	Dein neuester Spielstand. Freunde können jederzeit beitreten.
 Your newest save. Your friends load in with you.	Dein neuester Spielstand. Deine Freunde laden mit dir.
 Starts the story again. Your friends start it with you.	Startet die Story neu. Deine Freunde starten sie mit dir.
+Starts your co-op story. Friends can join you at any time. Your ordinary saves stay as they are.	Startet deine Koop-Story. Freunde können jederzeit beitreten. Deine normalen Spielstände bleiben, wie sie sind.
+Starts your co-op story. Your friends start it with you. Your ordinary saves stay as they are.	Startet deine Koop-Story. Deine Freunde starten sie mit dir. Deine normalen Spielstände bleiben, wie sie sind.
+Starts your co-op story. Your ordinary saves stay as they are.	Startet deine Koop-Story. Deine normalen Spielstände bleiben, wie sie sind.
+The story starts from the beginning. You meet the others in the world. Your ordinary saves stay as they are.	Die Story beginnt von vorn. Die anderen triffst du in der Welt. Deine normalen Spielstände bleiben, wie sie sind.
 {1} starts a new game	{1} startet ein neues Spiel
 The host starts a new game	Der Host startet ein neues Spiel
 Choose it now to start together.	Wähle es jetzt, um gemeinsam zu starten.
@@ -3858,7 +3863,7 @@ EVERYONE ELSE JOINS	ALLE ANDEREN TRETEN BEI
 3. Your game starts by itself. The first screen in the game says what to choose there.	3. Dein Spiel startet von selbst. Der erste Bildschirm im Spiel sagt dir, was du dort wählst.
 IN THE GAME	IM SPIEL
 - The first start takes longer, and the game shows some notices of its own. Confirm them.	- Der erste Start dauert länger, und das Spiel zeigt ein paar eigene Hinweise. Bestätige sie.
-- You see your friends' names in the world. Hold F4 to see your group and what to do next.	- Du siehst die Namen deiner Freunde in der Welt. Halte F4, um deine Gruppe und den nächsten Schritt zu sehen.
+- You see your friends' names in the world. Press F4 for your group: everyone's cargo, what happened, the settings.	- Du siehst die Namen deiner Freunde in der Welt. Drück F4 für deine Gruppe: die Fracht von allen, was passiert ist, die Einstellungen.
 - Hold F1 to see all the keys. F5 shows what works.	- Halte F1, um alle Tasten zu sehen. F5 zeigt, was funktioniert.
 - To stop, leave the game as always. The next time the host starts, the same invite works again.	- Zum Aufhören verlässt du das Spiel wie immer. Startet der Host das nächste Mal, gilt dieselbe Einladung wieder.
 IF IT DOES NOT WORK	WENN ES NICHT KLAPPT
@@ -3912,6 +3917,8 @@ Choose another server from a list	Anderen Server aus einer Liste wählen
 ‹  Back	‹  Zurück
 Change...	Ändern...
 Invite your friends	Freunde einladen
+When you need it	Wenn du es brauchst
+The first time, Windows may ask whether openstrand-server may use your network. Choose Allow.	Beim ersten Mal fragt Windows vielleicht, ob openstrand-server dein Netzwerk nutzen darf. Wähle Zulassen.
 My friends are not at my home: open my router's port while I host	Meine Freunde sind nicht bei mir zu Hause: Router-Port öffnen, solange ich hoste
 Stay on the game's own online service while we play	Beim Spielen im Online-Dienst des Spiels bleiben
 Paste the invite your friend sent you. It starts with DSG- or openstrand://	Füge die Einladung ein, die du bekommen hast. Sie beginnt mit DSG- oder openstrand://

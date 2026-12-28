@@ -11,7 +11,12 @@ int main(){
     // A guest: waits while the host is on the title, else goes in; the host's new game comes first.
     t.host=false;t.hostSeen=t.hostWaits=true;t.hostName="Ann";g=title(t);CHECK(g.waits&&g.title=="You joined Ann"&&g.rows[0].text.find("When Ann")==0);
     t.newGame=true;g=title(t);CHECK(!g.waits&&g.rows.size()==1&&g.rows[0].name=="New Game");
-    t.newGame=t.hostWaits=false;CHECK(title(t).rows[0].text.find("Go in now. Ann")==0);t.hostSeen=false;t.hostName.clear();CHECK(title(t).title=="You joined a friend");
+    t.newGame=t.hostWaits=false;CHECK(title(t).rows[0].text.find("Ann has gone in already")==0);t.hostSeen=false;t.hostName.clear();CHECK(title(t).title=="You joined a friend");
+    // Nothing saved in this story yet: the game's menu has no Continue, so the card names none, whoever he is; the host's own new game still comes first.
+    for(int i=0;i<16;++i){TitleFacts n;n.noSave=true;n.group=i&1;n.shared=i&2;n.host=i&4;n.hostSeen=n.hostWaits=i&8;n.focus="itm_new_game";const auto c=title(n);
+        CHECK(c.rows.size()==1&&c.rows[0].name=="New Game"&&c.rows[0].now&&!c.waits&&c.rows[0].text.find("ordinary saves stay")!=std::string::npos&&c.rows[0].text.find("again")==std::string::npos);}
+    {TitleFacts n;n.noSave=n.group=n.shared=n.newGame=true;n.hostName="Ann";CHECK(title(n).title=="Ann starts a new game");n.newGame=false;n.hostWaits=true;CHECK(title(n).title=="You joined Ann");}
+    {TitleFacts n;n.groupKey="F4";n.groupMenu=true;CHECK(title(n).tip=="In the game: F4 for your group.");}
     MatchFacts m;m.sides=true;m.rows={{"Orange",1,30,false},{"Blue",0,12,true}};m.to=100;m.timed=true;m.leftMs=65001;m.next="Zone";m.metres=37.4;
     auto s=match(m);CHECK(s.sides.size()==2&&s.sides[0].mine&&s.sides[0].points==12&&s.clock=="1:06"&&!s.hurry&&s.zone=="Zone  37 m"&&s.big.empty());
     {auto c=m;c.next="Your base";c.metres=120;c.has=true;c.rows[0].crate=2;c.rows[1].crate=1;auto q=match(c);CHECK(q.zone=="Bring the crate home  120 m"&&q.beat&&q.sides[0].crate+q.sides[1].crate==3);c.has=false;c.robbed=true;c.next="Your crate";q=match(c);CHECK(q.zone=="Your crate  120 m"&&q.beat);}   // crates to steal (raid.h)

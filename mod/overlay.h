@@ -61,7 +61,7 @@ struct Run {
 struct News { std::string text;uint32_t color=0xffffffff;double at=0; };   // what the others say and do while he builds and the game's own notices are out of the way; at: clock()
 constexpr double NewsSeconds=9;constexpr size_t NewsMost=5;
 struct Sheet { std::string title;std::vector<std::pair<std::string,std::string>> rows; };   // keys of one kind
-struct Steps { std::string title;struct Row { std::string key,text;bool done=false; };std::vector<Row> rows; };   // the first flights: what to try, ticked off (firststeps.h)
+struct Steps { std::string title;struct Row { std::string key,text;bool done=false; };std::vector<Row> rows;bool right=false; };   // the first flights: what to try, ticked off (firststeps.h); right: at the top right, clear of the order on the left
 struct Song { bool on=false;std::string title,artist; };   // what begins to play: its name for a while, low on the left
 struct Gauge { bool on=false;unsigned kmh=0;int metres=-1;float heat=0;bool wings=false; };   // a machine's speed, how high it flies (below 0: it does not), how hard its jets burn, the wings out
 struct Wheel { bool on=false;std::string key;std::vector<std::string> words;int chosen=-1; };   // the quick chat: eight lines around the middle, clockwise from the top; key: held for it

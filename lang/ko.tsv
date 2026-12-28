@@ -1336,6 +1336,7 @@ Hold it and say something: everyone reads it in their own language	길게 눌러
 Play a job from the list	목록에서 임무 하나 하기
 Hold it to see every co-op key	길게 누르기: 협동 키 모두 보기
 Hold it to see the order you share and who carries what	길게 누르기: 함께하는 의뢰와 누가 무엇을 나르는지
+Press it for your group's menu: everyone's cargo, what happened, the settings	누르기: 그룹 메뉴. 모두의 화물, 있었던 일, 설정
 Show the others where you stand; hold it to point at a place	내 위치를 모두에게 알리기, 길게 누르면 장소 가리키기
 Build a job of your own, from the air	하늘에서 나만의 임무 만들기
 1st this week	이번 주 1위
@@ -1945,6 +1946,10 @@ You host this story	이 스토리의 호스트예요
 Your newest save. Friends can join you at any time.	가장 최근 저장 파일이에요. 친구는 언제든 참가할 수 있어요.
 Your newest save. Your friends load in with you.	가장 최근 저장 파일이에요. 친구들도 함께 불러와요.
 Starts the story again. Your friends start it with you.	스토리를 처음부터 다시 시작해요. 친구들도 함께 시작해요.
+Starts your co-op story. Friends can join you at any time. Your ordinary saves stay as they are.	협동 스토리를 시작해요. 친구는 언제든 참가할 수 있어요. 일반 저장 파일은 그대로 남아요.
+Starts your co-op story. Your friends start it with you. Your ordinary saves stay as they are.	협동 스토리를 시작해요. 친구들도 함께 시작해요. 일반 저장 파일은 그대로 남아요.
+Starts your co-op story. Your ordinary saves stay as they are.	협동 스토리를 시작해요. 일반 저장 파일은 그대로 남아요.
+The story starts from the beginning. You meet the others in the world. Your ordinary saves stay as they are.	스토리가 처음부터 시작돼요. 다른 사람과는 월드에서 만나요. 일반 저장 파일은 그대로 남아요.
 {1} starts a new game	{1} 님이 새 게임을 시작해요
 The host starts a new game	호스트가 새 게임을 시작해요
 Choose it now to start together.	지금 선택하면 함께 시작해요.
@@ -3858,7 +3863,7 @@ EVERYONE ELSE JOINS	나머지는 참가해요
 3. Your game starts by itself. The first screen in the game says what to choose there.	3. 게임은 저절로 시작돼요. 게임의 첫 화면이 무엇을 선택할지 알려 줘요.
 IN THE GAME	게임에서
 - The first start takes longer, and the game shows some notices of its own. Confirm them.	- 첫 시작은 더 오래 걸리고, 게임 자체의 안내가 몇 개 나와요. 확인을 누르세요.
-- You see your friends' names in the world. Hold F4 to see your group and what to do next.	- 월드에서 친구의 이름이 보여요. F4를 길게 누르면 그룹과 다음에 할 일이 보여요.
+- You see your friends' names in the world. Press F4 for your group: everyone's cargo, what happened, the settings.	- 월드에서 친구의 이름이 보여요. F4를 누르면 그룹이 나와요. 모두의 화물, 있었던 일, 설정이 있어요.
 - Hold F1 to see all the keys. F5 shows what works.	- F1을 길게 누르면 모든 키가 보여요. F5는 무엇이 작동하는지 보여 줘요.
 - To stop, leave the game as always. The next time the host starts, the same invite works again.	- 그만하려면 평소처럼 게임을 종료하세요. 다음에 호스트가 시작하면 같은 초대 코드를 다시 쓸 수 있어요.
 IF IT DOES NOT WORK	잘 안 될 때
@@ -3912,6 +3917,8 @@ Choose another server from a list	목록에서 다른 서버 고르기
 ‹  Back	‹  뒤로
 Change...	변경...
 Invite your friends	친구 초대
+When you need it	필요할 때
+The first time, Windows may ask whether openstrand-server may use your network. Choose Allow.	처음에는 openstrand-server가 네트워크를 써도 되는지 Windows가 물을 수 있어요. 허용을 선택하세요.
 My friends are not at my home: open my router's port while I host	친구가 우리 집에 있지 않아요: 호스트하는 동안 공유기 포트 열기
 Stay on the game's own online service while we play	함께 플레이하는 동안 게임 자체 온라인 서비스 유지
 Paste the invite your friend sent you. It starts with DSG- or openstrand://	친구가 보낸 초대 코드를 붙여넣어요. DSG- 또는 openstrand://로 시작해요

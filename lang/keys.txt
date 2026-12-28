@@ -1344,6 +1344,7 @@ Hold it and say something: everyone reads it in their own language
 Play a job from the list
 Hold it to see every co-op key
 Hold it to see the order you share and who carries what
+Press it for your group's menu: everyone's cargo, what happened, the settings
 Show the others where you stand; hold it to point at a place
 Build a job of your own, from the air
 1st this week
@@ -1954,6 +1955,10 @@ You host this story
 Your newest save. Friends can join you at any time.
 Your newest save. Your friends load in with you.
 Starts the story again. Your friends start it with you.
+Starts your co-op story. Friends can join you at any time. Your ordinary saves stay as they are.
+Starts your co-op story. Your friends start it with you. Your ordinary saves stay as they are.
+Starts your co-op story. Your ordinary saves stay as they are.
+The story starts from the beginning. You meet the others in the world. Your ordinary saves stay as they are.
 {1} starts a new game
 The host starts a new game
 Choose it now to start together.
@@ -3847,7 +3852,7 @@ EVERYONE ELSE JOINS
 3. Your game starts by itself. The first screen in the game says what to choose there.
 IN THE GAME
 - The first start takes longer, and the game shows some notices of its own. Confirm them.
-- You see your friends' names in the world. Hold F4 to see your group and what to do next.
+- You see your friends' names in the world. Press F4 for your group: everyone's cargo, what happened, the settings.
 - Hold F1 to see all the keys. F5 shows what works.
 - To stop, leave the game as always. The next time the host starts, the same invite works again.
 IF IT DOES NOT WORK
@@ -3899,6 +3904,8 @@ Choose another server from a list
 ‹  Back
 Change...
 Invite your friends
+When you need it
+The first time, Windows may ask whether openstrand-server may use your network. Choose Allow.
 My friends are not at my home: open my router's port while I host
 Stay on the game's own online service while we play
 Paste the invite your friend sent you. It starts with DSG- or openstrand://

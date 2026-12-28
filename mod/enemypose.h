@@ -35,7 +35,7 @@ constexpr uint64_t KeyMax=(uint64_t(1)<<52)-1;
 constexpr size_t OffsetWindow=40;
 // JointsMax: what a snapshot (Board, applyTo) holds; EntryJointsMax: what one wire entry and one Pose carry (u8 joints-1).
 // A skeleton beyond EntryJointsMax goes as parts (partsOf): the story catcher has 342 joints (live, 2026-12-15).
-constexpr size_t JointsMax=512,EntryJointsMax=256,BoardSlots=64,EntryHead=23;
+constexpr size_t JointsMax=512,EntryJointsMax=256,BoardSlots=128,EntryHead=23;
 constexpr float HipsMax=16;   // metres
 constexpr float DeltaDeg=0.6f;
 constexpr uint64_t FullMs=400;

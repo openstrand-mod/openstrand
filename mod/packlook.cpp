@@ -39,15 +39,73 @@ std::array<uint64_t,Children> childrenOf(const discovery::Sampler& s,uint64_t pa
             for(unsigned k=0;k<Children;++k)if(!out[k]&&at==helperOf(Child(k))){out[k]=c;break;}}
         if(!q(s,c+gear::NextSibling,c))break;}
     return out;}
+namespace {
+// A model's skeleton, how many joints it has and where the local ones of the pose just made are.
+struct Skin {Body body;int32_t n=0;uint64_t joints=0;};
+std::optional<Skin> skinOf(const discovery::Sampler& s,uint64_t entity){
+    Skin k;int32_t i=0;
+    if(!q(s,entity+game::Entity::Model,k.body.model)||!k.body.model||!s.read(k.body.model+game::SkinnedModel::PoseIndex,&i,4)||i<0||i>1)return std::nullopt;
+    if(!q(s,k.body.model+game::SkinnedModel::skeletonOf(i),k.body.skeleton)||!k.body.skeleton||!s.read(k.body.skeleton+game::Skeleton::JointCount,&k.n,4))return std::nullopt;
+    if(!q(s,k.body.model+game::SkinnedModel::jointsOf(i),k.joints)||!k.joints)return std::nullopt;
+    return k;}
+constexpr size_t JointFloats=12;
+charfit::Joint jointOf(const float* x){charfit::Joint j;j.q={x[0],x[1],x[2],x[3]};j.t={x[4],x[5],x[6]};j.s={x[8],x[9],x[10]};return j;}
+std::optional<charfit::Frame> localJoints(const discovery::Sampler& s,const Skin& k){
+    std::vector<float> rec(size_t(k.n)*JointFloats);
+    if(!s.read(k.joints,rec.data(),rec.size()*sizeof(float))||!finite(rec.data(),unsigned(rec.size())))return std::nullopt;
+    charfit::Frame f;for(int32_t j=0;j<k.n;++j)f.push_back(jointOf(&rec[JointFloats*size_t(j)]));
+    return f;}
+std::string jointName(const discovery::Sampler& s,uint64_t names,int32_t j){
+    uint64_t at=0;char text[40]{};
+    if(!q(s,names+game::Skeleton::JointBytes*uint64_t(j),at)||!at||!s.read(at,text,sizeof text-1))return {};
+    return text;}
+using Q=enemypose::Quat;using V=enemypose::Vec3f;
+Q times(const Q& a,const Q& b){return {a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]};}
+V turned(const Q& r,const V& v){
+    const V t{2*(r[1]*v[2]-r[2]*v[1]),2*(r[2]*v[0]-r[0]*v[2]),2*(r[0]*v[1]-r[1]*v[0])};
+    return {v[0]+r[3]*t[0]+r[1]*t[2]-r[2]*t[1],v[1]+r[3]*t[1]+r[2]*t[0]-r[0]*t[2],v[2]+r[3]*t[2]+r[0]*t[1]-r[1]*t[0]};}
+bool unit(const Q& r){return std::fabs(r[0]*r[0]+r[1]*r[1]+r[2]*r[2]+r[3]*r[3]-1.f)<0.02f;}
+constexpr int32_t MaxBodyJoints=512;
+}
 std::optional<charfit::Frame> readJoints(const discovery::Sampler& s,uint64_t pack,Body& b){
-    uint64_t model=0,sk=0,at=0;int32_t k=0,n=0;
-    if(!q(s,pack+game::Entity::Model,model)||!model||!s.read(model+game::SkinnedModel::PoseIndex,&k,4)||k<0||k>1)return std::nullopt;
-    if(!q(s,model+game::SkinnedModel::skeletonOf(k),sk)||!sk||!s.read(sk+game::Skeleton::JointCount,&n,4)||n!=int32_t(Joints))return std::nullopt;
-    if(!q(s,model+game::SkinnedModel::jointsOf(k),at)||!at)return std::nullopt;
-    float rec[Joints*12];if(!s.read(at,rec,sizeof rec)||!finite(rec,Joints*12))return std::nullopt;
-    charfit::Frame f(Joints);
-    for(size_t j=0;j<Joints;++j){const float* x=&rec[12*j];f[j].q={x[0],x[1],x[2],x[3]};f[j].t={x[4],x[5],x[6]};f[j].s={x[8],x[9],x[10]};}
-    b.model=model;b.skeleton=sk;return f;}
+    const auto k=skinOf(s,pack);if(!k||k->n!=int32_t(Joints))return std::nullopt;
+    auto f=localJoints(s,*k);if(f)b=k->body;
+    return f;}
+std::optional<Harness> harnessOf(const discovery::Sampler& s,uint64_t belt,uint64_t wearer){
+    Harness h;h.belt=belt;h.wearer=wearer;
+    const auto piece=skinOf(s,belt),body=skinOf(s,wearer);uint64_t names=0;
+    if(!piece||!body||piece->n!=int32_t(HarnessJoints)||body->n<=0||body->n>MaxBodyJoints||!q(s,piece->body.skeleton+game::Skeleton::Joints,names)||!names)return std::nullopt;
+    for(unsigned j=0;j<HarnessJoints;++j)if(jointName(s,names,int32_t(j))!=HarnessNames[j])return std::nullopt;
+    if(!q(s,body->body.skeleton+game::Skeleton::Joints,names)||!names)return std::nullopt;
+    unsigned found=0;
+    for(int32_t j=0;j<body->n&&found<WornJoints;++j){const auto name=jointName(s,names,j);
+        for(unsigned k=0;k<WornJoints;++k)if(name==HarnessNames[WornFirst+k]){h.at[k]=uint16_t(j);++found;}}
+    if(found!=WornJoints)return std::nullopt;
+    const auto own=localJoints(s,*piece);if(!own)return std::nullopt;
+    h.own=*own;h.model=piece->body;h.body=body->body;return h;}
+std::optional<charfit::Frame> harnessPose(const discovery::Sampler& s,const Harness& h){
+    const auto body=skinOf(s,h.wearer);
+    if(!body||body->body.model!=h.body.model||body->body.skeleton!=h.body.skeleton||h.own.size()!=HarnessJoints)return std::nullopt;
+    charfit::Frame f=h.own;
+    for(unsigned k=0;k<WornJoints;++k){float x[JointFloats];
+        if(h.at[k]>=body->n||!s.read(body->joints+sizeof x*h.at[k],x,sizeof x)||!finite(x,JointFloats))return std::nullopt;
+        const auto j=jointOf(x);if(!unit(j.q))return std::nullopt;
+        f[WornFirst+k].q=j.q;f[WornFirst+k].t=j.t;}
+    // from the hips to the pack's joint, which hangs on the fourth of the spine; the hips are the way back
+    Q turn{0,0,0,1};V at{0,0,0};
+#ifndef MUTANT_PACKLOOK_HARNESS_FIFTH
+    constexpr std::array<unsigned,4> way{2,3,4,HarnessPack};
+#else
+    constexpr std::array<unsigned,5> way{2,3,4,5,HarnessPack};
+#endif
+    for(const unsigned j:way){const V step=turned(turn,f[j].t);for(unsigned i=0;i<3;++i)at[i]+=step[i];turn=times(turn,f[j].q);}
+    const Q back{-turn[0],-turn[1],-turn[2],turn[3]};const V away=turned(back,at);
+#ifndef MUTANT_PACKLOOK_HARNESS_STANDS
+    f[HarnessHips].q=back;f[HarnessHips].t={-away[0],-away[1],-away[2]};
+#else
+    (void)away;
+#endif
+    return f;}
 Frame frameOf(const charfit::Frame& f){
     Frame w;if(f.size()!=Joints)return w;
     for(unsigned j=0;j<SentJoints;++j)for(unsigned i=0;i<4;++i)w.q[j][i]=f[FirstJoint+j].q[i];

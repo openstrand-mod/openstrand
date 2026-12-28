@@ -1336,6 +1336,7 @@ Hold it and say something: everyone reads it in their own language	Mantén pulsa
 Play a job from the list	Juega un trabajo de la lista
 Hold it to see every co-op key	Mantén pulsada: todas las teclas cooperativas
 Hold it to see the order you share and who carries what	Mantén pulsada: el encargo que compartes y quién lleva qué
+Press it for your group's menu: everyone's cargo, what happened, the settings	Púlsala: el menú del grupo, con la carga de todos, lo que ha pasado y los ajustes
 Show the others where you stand; hold it to point at a place	Muestra a los demás dónde estás; mantén pulsada para señalar un lugar
 Build a job of your own, from the air	Crea tu propio trabajo, desde el aire
 1st this week	1.º esta semana
@@ -1945,6 +1946,10 @@ You host this story	Tú alojas esta historia
 Your newest save. Friends can join you at any time.	Tu partida más reciente. Tus amigos pueden unirse en cualquier momento.
 Your newest save. Your friends load in with you.	Tu partida más reciente. Tus amigos cargan contigo.
 Starts the story again. Your friends start it with you.	Empieza la historia de nuevo. Tus amigos la empiezan contigo.
+Starts your co-op story. Friends can join you at any time. Your ordinary saves stay as they are.	Empieza tu historia cooperativa. Tus amigos pueden unirse en cualquier momento. Tus guardados normales se quedan como están.
+Starts your co-op story. Your friends start it with you. Your ordinary saves stay as they are.	Empieza tu historia cooperativa. Tus amigos la empiezan contigo. Tus guardados normales se quedan como están.
+Starts your co-op story. Your ordinary saves stay as they are.	Empieza tu historia cooperativa. Tus guardados normales se quedan como están.
+The story starts from the beginning. You meet the others in the world. Your ordinary saves stay as they are.	La historia empieza desde el principio. Te encuentras con los demás en el mundo. Tus guardados normales se quedan como están.
 {1} starts a new game	{1} empieza una nueva partida
 The host starts a new game	El anfitrión empieza una nueva partida
 Choose it now to start together.	Elígela ahora para empezar juntos.
@@ -3858,7 +3863,7 @@ EVERYONE ELSE JOINS	LOS DEMÁS SE UNEN
 3. Your game starts by itself. The first screen in the game says what to choose there.	3. Tu juego se inicia solo. La primera pantalla del juego dice qué elegir allí.
 IN THE GAME	EN EL JUEGO
 - The first start takes longer, and the game shows some notices of its own. Confirm them.	- El primer inicio tarda más, y el juego muestra algunos avisos propios. Confírmalos.
-- You see your friends' names in the world. Hold F4 to see your group and what to do next.	- Ves los nombres de tus amigos en el mundo. Mantén F4 para ver tu grupo y qué hacer a continuación.
+- You see your friends' names in the world. Press F4 for your group: everyone's cargo, what happened, the settings.	- Ves los nombres de tus amigos en el mundo. Pulsa F4 para ver tu grupo: la carga de todos, lo que ha pasado y los ajustes.
 - Hold F1 to see all the keys. F5 shows what works.	- Mantén F1 para ver todas las teclas. F5 muestra qué funciona.
 - To stop, leave the game as always. The next time the host starts, the same invite works again.	- Para parar, sal del juego como siempre. La próxima vez que el anfitrión empiece, la misma invitación vuelve a servir.
 IF IT DOES NOT WORK	SI NO FUNCIONA
@@ -3912,6 +3917,8 @@ Choose another server from a list	Elegir otro servidor de una lista
 ‹  Back	‹  Volver
 Change...	Cambiar...
 Invite your friends	Invita a tus amigos
+When you need it	Si te hace falta
+The first time, Windows may ask whether openstrand-server may use your network. Choose Allow.	La primera vez, Windows puede preguntar si openstrand-server puede usar tu red. Elige Permitir.
 My friends are not at my home: open my router's port while I host	Mis amigos no están en mi casa: abrir el puerto de mi router mientras soy anfitrión
 Stay on the game's own online service while we play	Seguir en el servicio en línea del juego mientras jugamos
 Paste the invite your friend sent you. It starts with DSG- or openstrand://	Pega la invitación que te envió tu amigo. Empieza por DSG- o openstrand://

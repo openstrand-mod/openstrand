@@ -78,7 +78,7 @@ int main(int n,char** a){
     if(what=="stand"){int x=-24;for(const char* f:{"ring","line","grid","scatter"}){s.go("put mule "+std::to_string(x)+" 100 "+std::to_string(8+(x&15)));s.go("set count 7");s.go(*f=='r'||*f=='s'?"set size 6":"set size 3");if(*f!='r')s.go(std::string("set opt.formation ")+f);if(*f=='l')s.go("set yaw 30");x+=17;}s.press(&B::more);}
     if(what=="ghost")s.hand.hold("start:race");
     overlay::Scene card;bool carded=true;
-    if(what=="host"||what=="guest"){cards::TitleFacts t;t.group=t.shared=true;t.focus="itm_continue";t.groupKey="F4";t.statusKey="F5";if(what=="host"){t.host=true;t.here={"Visiting Sam"};}else{t.hostSeen=t.hostWaits=true;t.hostName="Host Sam";t.here={"Host Sam"};}card.greeting=cards::title(t);}
+    if(what=="host"||what=="guest"||what=="hostnew"||what=="guestnew"){cards::TitleFacts t;t.group=t.shared=t.groupMenu=true;t.noSave=what=="hostnew"||what=="guestnew";t.focus=t.noSave?"itm_new_game":"itm_continue";t.groupKey="F4";t.statusKey="F5";if(what=="hostnew")t.host=true;else if(what=="host"){t.host=true;t.here={"Visiting Sam"};}else{t.hostSeen=t.hostWaits=true;t.hostName="Host Sam";t.here={"Host Sam"};}card.greeting=cards::title(t);}
     else if(what=="match"||what=="out"||what=="won"||what=="fire"){cards::MatchFacts m;m.job="Hold the hill";m.sides=true;m.rows={{"Orange",1,64,false},{"Blue",0,41,true}};m.to=100;m.timed=true;m.leftMs=252000;m.zone=cards::MatchFacts::Zone::Holding;
         if(what=="fire"){card.fire={11.93,11.8,1.9f,.12f};card.play=true;}
         if(what=="out"){m.out=5;m.outOf=8;m.by="Host Sam";m.base=true;}if(what=="won"){m.over=m.won=true;m.timed=false;m.rows={{"Blue",0,100,true},{"Orange",1,64,false}};m.outcome="Your side wins, 100 points to 64.";}card.score=cards::match(m);card.play=true;
@@ -127,7 +127,7 @@ int main(int n,char** a){
     else if(what=="wheel"||what=="wheelnone"){card.play=true;card.wheel.on=true;card.wheel.key="X";card.wheel.chosen=what=="wheel"?3:-1;for(auto l:quicklines::Lines)card.wheel.words.push_back(l);}
     else if(what=="welcome"||what=="welcomed"||what=="welcomegroup"){   // the first visits to a server (welcome.h)
         card.play=true;welcome::Guide g;g.inWorld(1);g.inWorld(1+welcome::SettleMs);g.saw(welcome::Find,2+welcome::SettleMs);if(what=="welcomed")for(auto x:{welcome::Say,welcome::Play,welcome::Build})g.saw(x,3+welcome::SettleMs);
-        card.steps.title=g.title();for(auto& r:what=="welcomegroup"?g.rows({"F1","X","F4","B"},true):g.rows({"F11","X","F11","F6"}))card.steps.rows.push_back({r.key,r.text,r.done});}
+        card.steps.title=g.title();card.steps.right=what=="welcomegroup";for(auto& r:what=="welcomegroup"?g.rows({"F1","X","F4","B"},true,true):g.rows({"F11","X","F11","F6"}))card.steps.rows.push_back({r.key,r.text,r.done});}
     else if(what=="find"||what=="ask"||what=="porters"||what=="people"||what=="report"||what=="reportjob"||what=="busy"){
         finder::Finder f(1,"F11");finder::Run r;std::vector<jobclient::Listed> v;
         auto add=[&](const char* id,const char* name,const char* text,const char* by,const char* digest,std::vector<std::string> modes,bool match,const char* tier,int64_t runs,int64_t likes,double length,const char* best){

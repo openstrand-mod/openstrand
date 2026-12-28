@@ -63,4 +63,21 @@ Frame frameOf(const charfit::Frame&);                               // of Joints
 charfit::Frame over(const charfit::Frame& own,const Frame& wanted);
 bool moved(const charfit::Frame& a,const charfit::Frame& b);
 enemypose::Snapshot snapshot(uint64_t entity,const charfit::Frame&);
+
+// The harness: the piece without a helper is skinned to the wearer's back, its joints named as his (hips, four of the spine, both
+// shoulders) and one more, the pack's own place on the fourth of the spine. The game poses it on the porter so that every strap
+// joint stands where the same joint of the body does. A copy's keeps the pose of somebody who stands: with the wearer seated the
+// shoulder straps hung a metre and a half over his head (live gs77). Here the spine and the shoulders are the wearer's own local
+// joints, and the hips stand where they put the pack's joint at the pack's origin.
+constexpr unsigned HarnessJoints=9,HarnessHips=1,HarnessPack=8;
+constexpr std::array<const char*,HarnessJoints> HarnessNames{"JNT_C_B_000_Root","JNT_C_B_001_Hips","JNT_C_B_002_Spine","JNT_C_B_003_Spine",
+    "JNT_C_B_004_Spine","JNT_C_B_005_Spine","JNT_R_B_000_Shoulder","JNT_L_B_000_Shoulder","JNT_C_B_005_Backpack"};
+constexpr unsigned WornFirst=2,WornJoints=6;                        // the joints of it that are the wearer's: spine 2..5 and the shoulders
+struct Harness {
+    uint64_t belt=0,wearer=0;Body model,body;                       // of the piece and of the wearer
+    charfit::Frame own;std::array<uint16_t,WornJoints> at{};        // the piece's own joints; where the wearer keeps each of the six
+};
+// Nothing: the piece or the wearer's skeleton is not one with these joints (it stays as it is then).
+std::optional<Harness> harnessOf(const discovery::Sampler&,uint64_t belt,uint64_t wearer);
+std::optional<charfit::Frame> harnessPose(const discovery::Sampler&,const Harness&);   // as the wearer stands now; nothing: another model by now
 }

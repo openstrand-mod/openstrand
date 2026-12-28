@@ -1339,6 +1339,7 @@ Hold it and say something: everyone reads it in their own language	長押しし�
 Play a job from the list	一覧のジョブを遊ぶ
 Hold it to see every co-op key	長押しで協力プレイのキー一覧
 Hold it to see the order you share and who carries what	長押しで共有中の依頼と、誰が何を運んでいるか
+Press it for your group's menu: everyone's cargo, what happened, the settings	押す：グループメニュー。全員の荷物、出来事、設定
 Show the others where you stand; hold it to point at a place	自分の場所をみんなに知らせる。長押しで場所を指す
 Build a job of your own, from the air	空から自分のジョブを作る
 1st this week	今週1位
@@ -1948,6 +1949,10 @@ You host this story	あなたがこのストーリーを主催している
 Your newest save. Friends can join you at any time.	最新のセーブ。友だちはいつでも参加できる。
 Your newest save. Your friends load in with you.	最新のセーブ。友だちも一緒にロードする。
 Starts the story again. Your friends start it with you.	ストーリーを最初から始める。友だちも一緒に始める。
+Starts your co-op story. Friends can join you at any time. Your ordinary saves stay as they are.	協力プレイのストーリーを始める。友だちはいつでも参加できる。通常のセーブはそのまま残る。
+Starts your co-op story. Your friends start it with you. Your ordinary saves stay as they are.	協力プレイのストーリーを始める。友だちも一緒に始める。通常のセーブはそのまま残る。
+Starts your co-op story. Your ordinary saves stay as they are.	協力プレイのストーリーを始める。通常のセーブはそのまま残る。
+The story starts from the beginning. You meet the others in the world. Your ordinary saves stay as they are.	ストーリーは最初から始まる。仲間とはワールドで会う。通常のセーブはそのまま残る。
 {1} starts a new game	{1}がニューゲームを始める
 The host starts a new game	ホストがニューゲームを始める
 Choose it now to start together.	いま選ぶと一緒に始められる。
@@ -3861,7 +3866,7 @@ EVERYONE ELSE JOINS	ほかの全員が参加する
 3. Your game starts by itself. The first screen in the game says what to choose there.	3. ゲームは自動で起動します。何を選べばいいかは、ゲームの最初の画面に出ます。
 IN THE GAME	ゲームの中で
 - The first start takes longer, and the game shows some notices of its own. Confirm them.	- 初回の起動は時間がかかり、ゲーム自身のお知らせがいくつか出ます。確認して進んでください。
-- You see your friends' names in the world. Hold F4 to see your group and what to do next.	- 友だちの名前がワールドに表示されます。F4を長押しすると、グループと次にすることが見られます。
+- You see your friends' names in the world. Press F4 for your group: everyone's cargo, what happened, the settings.	- 友だちの名前がワールドに表示されます。F4を押すとグループが見られます。全員の荷物、出来事、設定です。
 - Hold F1 to see all the keys. F5 shows what works.	- F1を長押しするとすべてのキーが見られます。F5で何が動いているか分かります。
 - To stop, leave the game as always. The next time the host starts, the same invite works again.	- やめるときは、いつも通りゲームを終了します。次にホストが始めたとき、同じ招待がまた使えます。
 IF IT DOES NOT WORK	うまくいかないとき
@@ -3915,6 +3920,8 @@ Choose another server from a list	一覧から別のサーバーを選ぶ
 ‹  Back	‹  戻る
 Change...	変更...
 Invite your friends	友だちを招待
+When you need it	必要なときに
+The first time, Windows may ask whether openstrand-server may use your network. Choose Allow.	初回は、openstrand-serverにネットワークの使用を許可するかWindowsが聞いてくることがあります。「許可」を選んでください。
 My friends are not at my home: open my router's port while I host	友だちは自宅にいません：ホスト中はルーターのポートを開放する
 Stay on the game's own online service while we play	遊んでいる間はゲーム本来のオンラインサービスに接続したままにする
 Paste the invite your friend sent you. It starts with DSG- or openstrand://	友だちから届いた招待を貼り付けてください。DSG-またはopenstrand://で始まります

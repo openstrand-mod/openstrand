@@ -6,6 +6,7 @@ namespace mod::cards {
 namespace {
 constexpr uint32_t Mine=0xffcbc35c,Other=0xffc6baa9,Coral=0xff6b78ff;constexpr const auto& Sides=mod::jobs::SideColors;   // 0xAABBGGRR
 constexpr size_t RowsMost=4;
+constexpr const char* Begins="The story starts from the beginning. You meet the others in the world. Your ordinary saves stay as they are.";   // (the game asks whether his save may be overwritten: it means this story's)
 }
 uint32_t sideColor(unsigned side){return Sides[side%4];}
 uint32_t mineColor(){return Mine;}
@@ -16,17 +17,22 @@ overlay::Greeting title(const TitleFacts& f){
     auto row=[&](const char* name,std::string text,const char* focus){g.rows.push_back({name,std::move(text),f.focus==focus});};
     if(!f.group){
         g.title="You play on your own";
-        row("Continue","Your newest co-op save.","itm_continue");}
+        if(f.noSave)row("New Game","Starts your co-op story. Your ordinary saves stay as they are.","itm_new_game");else row("Continue","Your newest co-op save.","itm_continue");}
     else if(!f.shared){
         g.title="You are on a group server";
-        row("Continue","The save you chose in the launcher. You meet the others in the world.","itm_continue");}
+        if(f.noSave)row("New Game",Begins,"itm_new_game");else row("Continue","The save you chose in the launcher. You meet the others in the world.","itm_continue");}
     else if(f.host){
         g.title="You host this story";
-        row("Continue",f.here.empty()?"Your newest save. Friends can join you at any time.":"Your newest save. Your friends load in with you.","itm_continue");
-        row("New Game","Starts the story again. Your friends start it with you.","itm_new_game");}
+        if(f.noSave)row("New Game",f.here.empty()?"Starts your co-op story. Friends can join you at any time. Your ordinary saves stay as they are.":"Starts your co-op story. Your friends start it with you. Your ordinary saves stay as they are.","itm_new_game");
+        else{
+            row("Continue",f.here.empty()?"Your newest save. Friends can join you at any time.":"Your newest save. Your friends load in with you.","itm_continue");
+            row("New Game","Starts the story again. Your friends start it with you.","itm_new_game");}}
     else if(f.newGame){
         g.title=(f.hostName.empty()?std::string("The host"):f.hostName)+" starts a new game";
         row("New Game","Choose it now to start together.","itm_new_game");}
+    else if(f.noSave){   // nobody has a save of this story yet: there is no Continue to wait with
+        g.title="You joined "+(f.hostName.empty()?std::string("a friend"):f.hostName);
+        row("New Game",Begins,"itm_new_game");}
     else if(f.hostWaits){
         g.title="You joined "+(f.hostName.empty()?std::string("a friend"):f.hostName);g.waits=true;
         row("Wait here","When "+host+" chooses Continue, your game loads too. Continue does nothing until then.","itm_continue");}
@@ -34,7 +40,7 @@ overlay::Greeting title(const TitleFacts& f){
         g.title="You joined "+(f.hostName.empty()?std::string("a friend"):f.hostName);
         row("Continue",f.hostSeen?(f.hostName.empty()?std::string("The host"):f.hostName)+" has gone in already. Go in now, you meet in the world.":std::string("Go in now. You meet the others in the world."),"itm_continue");}
     std::string keys;const auto say=[&](const std::string& key,const char* before,const char* what){if(!key.empty())keys+=(keys.empty()?"":", ")+(before+key)+what;};
-    say(f.playKey,""," to find something to play");say(f.buildKey,""," to build your own jobs");say(f.groupKey,"hold "," for your group");say(f.statusKey,""," for what works");
+    say(f.playKey,""," to find something to play");say(f.buildKey,""," to build your own jobs");say(f.groupKey,f.groupMenu?"":"hold "," for your group");say(f.statusKey,""," for what works");
     if(!keys.empty())g.tip="In the game: "+keys+".";
     return g;}
 overlay::Score match(const MatchFacts& f){

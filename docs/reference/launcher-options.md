@@ -484,7 +484,7 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `record_animation` | false | lab or research switch | not tracked | n/a |
 | `skeleton_log` | false | lab or research switch | not tracked | n/a |
 | `skeleton_backend` | auto | lab or research switch | not tracked | n/a |
-| `animpose_slots` | 64 | lab or research switch | not tracked | n/a |
+| `animpose_slots` | 128 | lab or research switch | not tracked | n/a |
 | `character_force_ms` | 100 | lab or research switch | not tracked | n/a |
 | `test_fast_timers` | false | lab or research switch | In development | n/a |
 | `discovery` | false | lab or research switch | not tracked | n/a |

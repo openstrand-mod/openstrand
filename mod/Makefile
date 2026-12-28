@@ -199,7 +199,7 @@ gearlook-test: build/gearlook-test
 test: gearlook-test
 # The backpack under its load, on the copies (packlook.h): the parts and the frame, and the events they go out in.
 PACKLOOK_SRC = packlook_test.cpp packlook.cpp gearlook.cpp charlooks.cpp looks.cpp ../common/characters.cpp gear.cpp puppet.cpp pose.cpp discovery.cpp
-PACKLOOK_MUTANTS = PACKLOOK_HIDDEN_DRAWN PACKLOOK_WEAPON_COUNTS PACKLOOK_STRETCH_UNSENT PACKLOOK_OTHER_MODEL PACKLOOK_FOLDED GEARLOOK_PACK_HALF
+PACKLOOK_MUTANTS = PACKLOOK_HIDDEN_DRAWN PACKLOOK_WEAPON_COUNTS PACKLOOK_STRETCH_UNSENT PACKLOOK_OTHER_MODEL PACKLOOK_FOLDED PACKLOOK_HARNESS_FIFTH PACKLOOK_HARNESS_STANDS GEARLOOK_PACK_HALF
 build/packlook-test: $(PACKLOOK_SRC) packlook.h gearlook.h charlooks.h gear.h charfit.h enemypose.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(PACKLOOK_SRC) -o $@
 packlook-test: build/packlook-test

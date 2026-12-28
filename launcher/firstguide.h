@@ -25,7 +25,7 @@ inline std::string firstGuideText(){
         "\n"
         "IN THE GAME\n"
         "- The first start takes longer, and the game shows some notices of its own. Confirm them.\n"
-        "- You see your friends' names in the world. Hold F4 to see your group and what to do next.\n"
+        "- You see your friends' names in the world. Press F4 for your group: everyone's cargo, what happened, the settings.\n"
         "- Hold F1 to see all the keys. F5 shows what works.\n"
         "- To stop, leave the game as always. The next time the host starts, the same invite works again.\n"
         "\n"

@@ -12,9 +12,11 @@ struct TitleFacts {
     bool group=false,shared=false;                       // on a group's server; everyone plays one story (storymode.h)
     bool host=false,hostSeen=false,hostWaits=false;      // this player leads; the host was heard of; he is on the title too
     bool newGame=false;                                  // the host has started a new game: everyone chooses New Game
+    bool noSave=false;                                   // nothing saved in this story yet: the game's menu has no Continue
     std::string hostName;std::vector<std::string> here;  // the others on the title now
     std::string focus;                                   // the menu row chosen, as the game names it ("itm_continue")
     std::string groupKey,statusKey,playKey,buildKey;     // the keys that show the group and what works, find something to play and build jobs, "" none
+    bool groupMenu=false;                                // the group's key opens its menu at a press (held: the panel)
 };
 overlay::Greeting title(const TitleFacts&);
 struct MatchFacts {

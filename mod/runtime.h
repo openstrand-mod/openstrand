@@ -1682,7 +1682,7 @@ struct Runtime final {
     // A draft's or a run's weather (skykinds.h).
     std::optional<mod::weather::Api> jobWeather;std::string jobSkyKey;uint64_t jobSkyAt=0,jobSkyRenewed=0,jobSkyPorter=0;bool jobSkyNoted=false;void tickJobSky(uint64_t now);
     mod::comeback::Back jobBack;bool jobBackNoted=false;void tickJobBack(uint64_t now);uint64_t jobBaseRun=0;std::string jobBaseId;void tickJobBase(uint64_t now);void shotAt(uint64_t player,const mod::shotrules::Shot&,uint64_t now);void shotBlood(uint64_t now);uint64_t shotLast(uint64_t now);uint64_t shotOutBy() const;void shotBack(uint64_t now);void shotBy(uint64_t player,uint64_t now);bool blowReaches(uint64_t by,const std::array<double,3>& at,uint64_t now) const;void shotTest(unsigned what);std::set<uint64_t> unseenFoes() const;bool shotPaint(mod::overlay::Scene&) const;
-    uint64_t cardsAt=0,cardsTitleAt=0,cardsOverAt=0;std::string cardsKey,cardsNoted;std::optional<mod::overlay::Greeting> cardsTitle;void tickCards(uint64_t now);
+    uint64_t cardsAt=0,cardsTitleAt=0,cardsSavesAt=0,cardsOverAt=0;bool cardsNoSave=false;bool groupMenuHere() const;unsigned groupKeyHere() const;std::string cardsKey,cardsNoted;std::optional<mod::overlay::Greeting> cardsTitle;void tickCards(uint64_t now);
     // The best run of the job he plays, run against (rival.h): asked for once it is loaded, a light beside him, the difference at each checkpoint.
     std::optional<mod::rival::Best> rivalBest;mod::rival::Gap rivalGap;std::string rivalAsked,rivalSaid;bool rivalAhead=false,rivalRuns=false;uint64_t rivalSaidAt=0;std::map<std::pair<int,int>,double> rivalGround;
     void rivalTick(uint64_t now);void rivalAnswer(const std::string& tag,const mod::jobclient::Answer&);bool rivalPaint(mod::overlay::Scene&);

@@ -34,10 +34,10 @@ public:
     bool shown(uint64_t now) const {return begun_&&!over_&&now<until_;}
     std::string title() const {return done()?"You know your way around":"Welcome";}
     // keys: of the four steps, in their order.
-    std::vector<Row> rows(const std::vector<std::string>& keys,bool group=false) const {
+    std::vector<Row> rows(const std::vector<std::string>& keys,bool group=false,bool menu=false) const {   // menu: the group's key opens its menu (groupmenu.h)
         static const char* const Open[Steps]={"See who is here and what there is to play","Hold it and say something: everyone reads it in their own language","Play a job from the list","Build a job of your own, from the air"};
         static const char* const Story[Steps]={"Hold it to see every co-op key","Hold it and say something: everyone reads it in their own language","Hold it to see the order you share and who carries what","Show the others where you stand; hold it to point at a place"};
-        std::vector<Row> v;auto add=[&](unsigned i){if(i<keys.size()&&can_>>i&1)v.push_back({keys[i],(group?Story:Open)[i],bool(did_>>i&1)});};add(lead_);for(unsigned i=0;i<Steps;++i)if(i!=lead_)add(i);
+        std::vector<Row> v;auto add=[&](unsigned i){if(i<keys.size()&&can_>>i&1)v.push_back({keys[i],group&&menu&&i==Group?"Press it for your group's menu: everyone's cargo, what happened, the settings":(group?Story:Open)[i],bool(did_>>i&1)});};add(lead_);for(unsigned i=0;i<Steps;++i)if(i!=lead_)add(i);
         return v;}
 private:
     bool done() const {return (did_&can_)==can_;}

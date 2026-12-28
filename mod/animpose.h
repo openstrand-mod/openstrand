@@ -24,7 +24,7 @@
 // Env::read/write (ReadProcessMemory/WriteProcessMemory in the game: a bad page fails instead of faulting). The detour
 // never logs, allocates or locks: atomics only.
 //
-// The table is a few slots (animpose_slots, default 64) of atomics. add() fills a free slot and publishes its model last;
+// The table is a few slots (animpose_slots, default 128) of atomics. add() fills a free slot and publishes its model last;
 // remove() takes the model out and waits (bounded) until no detour is inside the slot, so the registration's data is never
 // read while it changes and the entity may go once it returns true. A body that finds no slot simply keeps its controls
 // and is counted (overflow). Forced updates: the game stops updating a body it does not need (cutscene actors, bodies
@@ -66,7 +66,7 @@ constexpr int32_t StateModel=4;
 constexpr size_t JointBytes=0x30,MatrixBytes=0x40;
 }
 constexpr size_t JointsMax=enemypose::EntryJointsMax;
-constexpr size_t SlotsDefault=64,SlotsMax=512;
+constexpr size_t SlotsDefault=128,SlotsMax=512;
 constexpr uint32_t ForceMsDefault=100,DrainMs=50;
 
 // The pinned sites: prologues of the five functions, the tail's bytes (the two calls), checked by their bytes; the two call

@@ -70,6 +70,36 @@ int main(){
         const auto s=snapshot(copy,f);CHECK(s.entity==copy&&s.joints==Joints&&s.weight==1&&!s.has(0)&&s.has(1)&&s.has(41)&&s.hips==f[1].t);
         auto few=joints(0.3f);few.resize(30);const uint64_t other=m.entity(gear::BackpackVtable,24,1,true);skin(m,other,few);
         const auto l=read(m.sampler,other);CHECK(l&&!l->frame);}    // another skeleton: only its parts
+    // ---- the harness: the straps' joints on the wearer's own, however he sits
+    {
+        const auto named=[&](uint64_t e,const std::vector<std::string>& names){
+            uint64_t model=0,sk=0;m.sampler.read(e+game::Entity::Model,&model,8);int32_t k=0;m.sampler.read(model+game::SkinnedModel::PoseIndex,&k,4);
+            m.sampler.read(model+game::SkinnedModel::skeletonOf(k),&sk,8);const uint64_t arr=m.alloc(game::Skeleton::JointBytes*names.size());m.put(sk+game::Skeleton::Joints,arr);
+            for(size_t j=0;j<names.size();++j)m.put(arr+game::Skeleton::JointBytes*j,m.text(names[j]));};
+        std::vector<std::string> strap(HarnessNames.begin(),HarnessNames.end());
+        // the porter seated, as read live (gs77): his spine and shoulders, and where the game had his own harness' hips
+        charfit::Frame body(12);const std::vector<std::string> bodyNames{"JNT_C_B_000_Root","JNT_C_B_001_Hips","JNT_C_B_002_Spine","JNT_C_B_003_Spine","JNT_C_B_004_Spine","JNT_C_B_005_Spine",
+            "JNT_R_B_000_Shoulder","JNT_R_B_001_Arm","JNT_R_B_002_Hand","JNT_C_B_006_Neck","JNT_L_B_000_Shoulder","JNT_L_B_001_Arm"};
+        const auto unitOf=[](std::array<float,4> q){float n=0;for(float x:q)n+=x*x;for(float& x:q)x/=std::sqrt(n);return q;};
+        body[2].q=unitOf({0.268f,0.042f,0.024f,0.962f});body[2].t={0,0.03f,0};body[3].q=unitOf({0.108f,0.011f,-0.005f,0.994f});body[3].t={0,0.07f,0};
+        body[4].q=unitOf({0.103f,0.022f,-0.003f,0.994f});body[4].t={0,0.07f,0};body[5].q=unitOf({0.081f,0,0.003f,0.997f});body[5].t={0,0.07f,0};
+        body[6].q=unitOf({-0.097f,-0.127f,0.618f,0.770f});body[6].t={-0.02f,0.2f,0.06f};body[10].q=unitOf({0.738f,-0.652f,-0.149f,0.093f});body[10].t={0.02f,0.2f,0.06f};
+        charfit::Frame stands(HarnessJoints);stands[1].t={0,0,1};stands[1].q=unitOf({0,0.707f,0.707f,0});for(unsigned j=2;j<6;++j)stands[j].t={0,j==2?0.03f:0.07f,0};
+        stands[8].t={0.005f,0.0118f,-0.1363f};stands[8].q=unitOf({0,0.688f,0.7255f,0});
+        const uint64_t man=m.entity(gear::EntityVtable,1,1,true),straps=m.entity(gear::EntityVtable,5,11,true);
+        skin(m,man,body);named(man,bodyNames);skin(m,straps,stands,0);named(straps,strap);
+        const auto h=harnessOf(m.sampler,straps,man);CHECK(h&&h->at[0]==2&&h->at[4]==6&&h->at[5]==10&&h->own.size()==HarnessJoints);if(!h)return 1;
+        const auto f=harnessPose(m.sampler,*h);CHECK(f&&f->size()==HarnessJoints);if(!f)return 1;
+        CHECK(near((*f)[1].t[0],0.008f,0.01f)&&near((*f)[1].t[1],0.212f,0.01f)&&near((*f)[1].t[2],-0.150f,0.01f));
+        const auto& r=(*f)[1].q;const float side=r[2]<0?-1.f:1.f;
+        CHECK(near(side*r[0],0.046f,0.02f)&&near(side*r[1],0.272f,0.02f)&&near(side*r[2],0.959f,0.02f)&&near(side*r[3],0.067f,0.02f));
+        CHECK((*f)[2].q==body[2].q&&(*f)[7].q==body[10].q&&(*f)[7].t==body[10].t&&(*f)[8].t==stands[8].t);
+        const auto snap=snapshot(straps,*f);CHECK(snap.joints==HarnessJoints&&snap.hips==(*f)[1].t&&snap.has(8));
+        // a skeleton without these joints, another piece, and a wearer whose model has changed since
+        const uint64_t beast=m.entity(gear::EntityVtable,1,1,true);auto other=bodyNames;other[4]="JNT_C_B_004_Tail";skin(m,beast,body);named(beast,other);
+        CHECK(!harnessOf(m.sampler,straps,beast)&&!harnessOf(m.sampler,man,man)&&!harnessOf(m.sampler,straps,0));
+        const uint64_t odd=m.entity(gear::EntityVtable,5,11,true);auto wrong=strap;std::swap(wrong[6],wrong[7]);skin(m,odd,stands,0);named(odd,wrong);CHECK(!harnessOf(m.sampler,odd,man));
+        skin(m,man,body);CHECK(!harnessPose(m.sampler,*h));}
     // ---- close
     {
         Look a=*real;CHECK(close(a,*real));

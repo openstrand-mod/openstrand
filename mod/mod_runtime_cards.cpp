@@ -58,6 +58,9 @@ bool Runtime::rivalPaint(mod::overlay::Scene& scene){
     if(r.path.size()<2)return false;
     scene.racers.push_back(std::move(r));return true;
 }
+// The group's key: it opens the group's menu, or (without that) shows the panel while it is held.
+bool Runtime::groupMenuHere() const {return config.groupMenu&&(config.caseLedger||config.storyShared)&&(config.groupMenuKey||(config.storyPanel&&config.storyPanelKey));}
+unsigned Runtime::groupKeyHere() const {return groupMenuHere()&&config.groupMenuKey?config.groupMenuKey:config.storyPanel?config.storyPanelKey:0u;}
 void Runtime::tickCards(uint64_t now){
     if(flyEditing){cardsKey="editor";arenaCamera=0;return;}                       // the editor has the picture (flyDraw)
     if(now<cardsAt+100&&!groupMenuFresh())return;   // what he does in the menu is seen at once
@@ -68,11 +71,14 @@ void Runtime::tickCards(uint64_t now){
     if(config.overlay&&!world&&sampler&&now>=cardsTitleAt+200){     // the title menu itself: not its lists or questions
         cardsTitleAt=now;const auto u=mod::ui::read(*sampler,sampler->base,world,true);
         cardsTitle.reset();
-        if(u.pageId==mod::titleflow::TitlePageId&&!u.dialogTag){
+        const bool asks=u.dialogTag&&cardsNoSave&&cardsSavesAt;   // the game says a new game overwrites his save: the card says it does not
+        if(u.pageId==mod::titleflow::TitlePageId&&(!u.dialogTag||asks)){
             mod::cards::TitleFacts f;f.group=!config.onlineServer.empty()&&!config.strandToken.empty();f.shared=config.storyShared;f.focus=u.focusName;
+            if(!cardsSavesAt||now>=cardsSavesAt+3000){cardsSavesAt=now;cardsNoSave=false;try{cardsNoSave=!mod::story::newest(mod::story::account(storyFolder,mod::story::storeOf(sampler->base)).folder);}catch(const std::exception&){}}   // not to be told: the ordinary words
+            f.noSave=cardsNoSave;
             if(config.titleFlow){const auto s=tfCoord.seen(double(now));f.host=s.leader;f.hostSeen=s.hostSeen;f.hostWaits=s.hostWaits;f.newGame=s.newGame;f.hostName=s.hostName;f.here=s.here;}
             else f.shared=false;
-            if(config.storyPanel&&config.storyPanelKey)f.groupKey=keyName(config.storyPanelKey);
+            f.groupMenu=groupMenuHere();if(const unsigned k=groupKeyHere())f.groupKey=keyName(k);
             if(config.statusScreen&&config.statusKey)f.statusKey=keyName(config.statusKey);
             if(config.jobFinder&&config.playKey)f.playKey=keyName(config.playKey);
             if(config.strandbox&&config.strandboxKey)f.buildKey=keyName(config.strandboxKey);
@@ -123,9 +129,9 @@ void Runtime::tickCards(uint64_t now){
         if(welcomeGuide&&welcomeGuide->shown(now)&&!(jobGlue&&jobGlue->runner())&&!scene->hint.ask&&!scene->hint.key.empty())scene->hint=mod::overlay::Hint();   // the card says these keys already; somebody who asks, or an answer, still shows
         if(scene->catalogue.open||scene->hint.on)key+=(key.empty()?"find|":"+find|")+std::to_string(now/100);}
     if(config.overlay&&welcomeGuide&&welcomeGuide->shown(now)&&world&&!inEvent&&!pauseOnlyNow&&!scene->catalogue.open&&!(jobGlue&&jobGlue->runner())){   // the first visits: what there is to do here
-        scene->play=true;scene->steps.title=welcomeGuide->title();key+="+welcome|"+welcomeGuide->title();
+        scene->play=true;scene->steps.title=welcomeGuide->title();scene->steps.right=!config.jobFinder;key+="+welcome|"+welcomeGuide->title();
         const auto say=keyName(mod::quickchat::Key);auto named=[](unsigned k){return k?keyName(k):std::string();};
-        for(auto& r:config.jobFinder?welcomeGuide->rows({named(config.playKey),say,named(config.playKey),named(config.strandboxKey)}):welcomeGuide->rows({named(mod::help::Key),say,named(config.storyPanelKey),named(mod::grouppings::PingKey)},true)){key+=r.done?"*":"-";scene->steps.rows.push_back({r.key,r.text,r.done});}}
+        for(auto& r:config.jobFinder?welcomeGuide->rows({named(config.playKey),say,named(config.playKey),named(config.strandboxKey)}):welcomeGuide->rows({named(mod::help::Key),say,named(groupKeyHere()),named(mod::grouppings::PingKey)},true,groupMenuHere())){key+=r.done?"*":"-";scene->steps.rows.push_back({r.key,r.text,r.done});}}
     if(config.overlay&&world&&!inEvent&&!pauseOnlyNow){const bool places=placesPaint(*scene),runner=rivalPaint(*scene),folk=peoplePaint(*scene),wilds=wildPaint(*scene,now),lies=picksPaint(*scene,key);if(places||runner||wilds||folk||lies){scene->play=true;sightLook(*scene,arenaEye,now);key+=(key.empty()?"arena|":"+arena|")+std::to_string(now/100);}}else arenaCamera=0;
     // While a draft is tried: how to get back to building it, and what was just set off and why.
     if(!editorDry||!jobGlue||!jobGlue->runner()){dryFired.clear();dryTold.clear();}

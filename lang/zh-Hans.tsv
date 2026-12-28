@@ -1339,6 +1339,7 @@ Hold it and say something: everyone reads it in their own language	按住并说�
 Play a job from the list	玩一个列表里的任务
 Hold it to see every co-op key	按住：查看所有合作按键
 Hold it to see the order you share and who carries what	按住：查看共同的订单和谁带着什么
+Press it for your group's menu: everyone's cargo, what happened, the settings	按一下：小组菜单，看所有人的货物、发生过的事和设置
 Show the others where you stand; hold it to point at a place	告诉大家你在哪里；按住可指向某个地点
 Build a job of your own, from the air	从空中制作你自己的任务
 1st this week	本周第1名
@@ -1948,6 +1949,10 @@ You host this story	你是这个剧情的主机
 Your newest save. Friends can join you at any time.	你最新的存档。好友随时可以加入你。
 Your newest save. Your friends load in with you.	你最新的存档。好友会和你一起载入。
 Starts the story again. Your friends start it with you.	重新开始剧情。你的好友会和你一起开始。
+Starts your co-op story. Friends can join you at any time. Your ordinary saves stay as they are.	开始你的合作剧情。好友随时可以加入你。你的普通存档保持不变。
+Starts your co-op story. Your friends start it with you. Your ordinary saves stay as they are.	开始你的合作剧情。你的好友会和你一起开始。你的普通存档保持不变。
+Starts your co-op story. Your ordinary saves stay as they are.	开始你的合作剧情。你的普通存档保持不变。
+The story starts from the beginning. You meet the others in the world. Your ordinary saves stay as they are.	剧情从头开始。你们会在世界里相遇。你的普通存档保持不变。
 {1} starts a new game	{1}开始新游戏
 The host starts a new game	主机开始新游戏
 Choose it now to start together.	现在就选它，一起开始。
@@ -3861,7 +3866,7 @@ EVERYONE ELSE JOINS	其他人加入
 3. Your game starts by itself. The first screen in the game says what to choose there.	3. 你的游戏会自动启动。游戏的第一个画面会告诉你选什么。
 IN THE GAME	在游戏里
 - The first start takes longer, and the game shows some notices of its own. Confirm them.	- 第一次启动会久一些，游戏会显示几条自己的提示，确认即可。
-- You see your friends' names in the world. Hold F4 to see your group and what to do next.	- 你会在世界里看到好友的名字。按住F4可以看到你的小组和下一步要做什么。
+- You see your friends' names in the world. Press F4 for your group: everyone's cargo, what happened, the settings.	- 你会在世界里看到好友的名字。按 F4 打开你的小组：所有人的货物、发生过的事、设置。
 - Hold F1 to see all the keys. F5 shows what works.	- 按住F1查看所有按键。F5显示哪些功能正常。
 - To stop, leave the game as always. The next time the host starts, the same invite works again.	- 想停下时照常退出游戏。下次主机启动时，同一个邀请还能用。
 IF IT DOES NOT WORK	如果不行
@@ -3915,6 +3920,8 @@ Choose another server from a list	从列表中选择另一台服务器
 ‹  Back	‹  返回
 Change...	更改...
 Invite your friends	邀请你的好友
+When you need it	需要时再用
+The first time, Windows may ask whether openstrand-server may use your network. Choose Allow.	第一次时，Windows可能会问是否允许openstrand-server使用网络。请选择“允许”。
 My friends are not at my home: open my router's port while I host	我的好友不在我家：主持时打开我路由器的端口
 Stay on the game's own online service while we play	游玩期间保持使用游戏自带的在线服务
 Paste the invite your friend sent you. It starts with DSG- or openstrand://	粘贴好友发给你的邀请。它以DSG-或openstrand://开头
