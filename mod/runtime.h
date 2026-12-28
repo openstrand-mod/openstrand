@@ -1616,7 +1616,7 @@ struct Runtime final {
     // The camera-stack route (spectate.h StackApi): built once in the background like the camera API; empty when the
     // pinned code differs, then the watch uses the free fallback.
     Background<mod::spectate::StackApi> spectateStackJob;bool spectateStackTried=false;mod::spectate::StackApi spectateStackApi;
-    Background<mod::help::Api> spectateHudJob;bool spectateHudTried=false;std::optional<mod::help::Api> spectateHud;
+    Background<mod::help::Api> spectateHudJob;bool spectateHudTried=false;std::optional<mod::help::Api> spectateHud;std::string watchLine;   // "Watching Bea" while the overlay says it
     std::filesystem::path spectateCommand;mod::marker::KeyEdge spectateEscEdge;std::vector<std::u16string> spectateLines;
     bool spectateWatch(uint64_t relayId,const std::string& name={});
     void spectateStop(const char* reason="stopped");

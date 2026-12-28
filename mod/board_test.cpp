@@ -23,6 +23,13 @@ int main(){
     assert(o.get("id").string()=="ab"&&o.get("number").integer()==12&&o.get("cargo").integer()==2&&o.get("weight").string()=="M/L");assert(o.get("destination").string()=="terminal 4 (area 226)");assert(!o.get("premium").boolean()&&o.get("grade").string()=="unknown");
     auto answer=json::Value::object();answer.set("format",1);answer.set("on",true);auto players=json::Value::array();auto player=json::Value::object();player.set("name","Bob");player.set("orders",v.get("orders"));players.push(player);answer.set("players",players);
     auto l=lines(answer.dump());assert(l.size()==1&&l[0].find("Bob: order 12 to terminal 4")!=std::string::npos&&l[0].find("2 cargo, class M/L")!=std::string::npos);
+    {   // Each order once, with all who are on it; what only he himself is on is left out.
+        const auto one=[](const char* id,int number,int cargo,bool premium){auto o=json::Value::object();o.set("id",id);o.set("number",number);o.set("destination","unknown");o.set("cargo",cargo);o.set("weight","unknown");o.set("premium",premium);o.set("grade","unknown");return o;};
+        const auto player=[](const char* id,const char* name,std::vector<json::Value> v){auto p=json::Value::object();p.set("id",id);p.set("name",name);auto l=json::Value::array();for(auto& o:v)l.push(o);p.set("orders",l);return p;};
+        auto v=json::Value::object();v.set("format",1);v.set("on",true);v.set("self","1");auto all=json::Value::array();
+        all.push(player("1","Me",{one("26",38,9,false),one("d3",211,3,false)}));all.push(player("2","Bea",{one("26",38,9,true)}));all.push(player("3","Cid",{one("26",38,9,false),one("ff",-1,-1,false)}));v.set("players",all);
+        const auto o=orders(v.dump());assert(o.size()==2&&o[0].mission==38&&o[0].number==38&&o[0].cargo==9&&o[0].mine&&o[0].premium&&o[0].who==(std::vector<std::string>{"Bea","Cid"})&&o[1].mission==255&&!o[1].mine&&o[1].who.size()==1);
+        v.set("on",false);assert(orders(v.dump()).empty()&&orders("bad").empty()&&orders("").empty());}
     answer.set("on",false);assert(lines(answer.dump())[0]=="Delivery board is off on this server.");assert(lines("bad")[0].find("did not answer")!=std::string::npos);
     // Zero active orders is a valid clearing snapshot; an unreadable table is not.
     m.put<uint16_t>(0x402c,16);assert(json::parse(*read(s,s.base)).get("orders").items().empty());m.bytes.erase(0x3000);assert(!read(s,s.base));

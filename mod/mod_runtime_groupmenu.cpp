@@ -207,7 +207,7 @@ void Runtime::groupMenuPeople(uint64_t now){
         seen.push_back(std::move(p));}
     if(led&&!found&&now>g.waySeen+LostMs)groupMenuWayEnds();                                  // gone, or in another region
     gm::Server s;s.is=g.server;s.name=g.says.name;s.preset=g.says.preset;s.known=g.says.known;s.limit=g.says.limit;s.online=g.says.onlineKnown?g.says.online:-1;s.rules=g.says.rules;for(auto& t:g.says.players)s.boards.push_back(mod::hudcover::plainLines(t));
-    if(deliveryBoard)s.deliveries=deliveryBoard->picture();
+    if(deliveryBoard)for(auto& o:deliveryBoard->underWay())s.deliveries.push_back({int64_t(o.mission),o.number,long(o.cargo),o.mine,o.premium,std::move(o.who)});
     m.people(gm::peopleOf(std::move(seen),g.says.names,config.nickname),std::move(s),now);if(page)g.dirty=true;}
 void Runtime::groupMenuStatus(uint64_t now){
     auto& g=*groupMenu;auto& m=*g.menu;if(!m.shown()||!m.has(gm::Menu::Page::Status)||now<g.statusAt)return;

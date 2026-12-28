@@ -4,6 +4,7 @@
 #include "../world/board.h"
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <set>
@@ -73,6 +74,12 @@ bool Changes::due(const std::string& snapshot,uint64_t now) const {
 #endif
     return true;
 }
+namespace {
+std::string nameOf(const json::Value& p){
+    std::string name=unicode::first(p.get("name").string(),48);
+    name.erase(std::remove_if(name.begin(),name.end(),[](unsigned char c){return c<32||c==127;}),name.end());
+    return name.empty()?std::string("Player"):name;}
+}
 std::vector<std::string> lines(const std::string& response){
     std::vector<std::string> out;
     try{auto v=json::parse(response);
@@ -81,9 +88,7 @@ std::vector<std::string> lines(const std::string& response){
         if(v.get("players").items().size()>world::board::PlayersMax)throw std::runtime_error("board players");
         for(auto& p:v.get("players").items()){
             auto summary=json::Value::object();summary.set("orders",p.get("orders"));world::board::summary(summary);
-            std::string name=p.get("name").string();name=unicode::first(name,48);
-            name.erase(std::remove_if(name.begin(),name.end(),[](unsigned char c){return c<32||c==127;}),name.end());
-            if(name.empty())name="Player";
+            const std::string name=nameOf(p);
             for(auto& o:p.get("orders").items()){
                 const auto count=o.get("cargo").integer(-1),number=o.get("number").integer(-1);
                 std::string text=name+": order "+(number<0?o.get("id").string():std::to_string(number))+" to "+o.get("destination").string()+", "+(count<0?"unknown":std::to_string(count))+" cargo, class "+o.get("weight").string();
@@ -95,17 +100,36 @@ std::vector<std::string> lines(const std::string& response){
     }catch(const std::exception&){out={"Delivery board: the server did not answer."};}
     return out;
 }
+std::vector<Order> orders(const std::string& response){
+    std::vector<Order> out;
+    try{auto v=json::parse(response);
+        if(v.get("format").integer()!=1||v.get("on").kind()!=json::Value::Bool||!v.get("on").boolean()||!v.get("players").isArray()||v.get("players").items().size()>world::board::PlayersMax)return {};
+        const auto self=v.get("self").string();
+        for(auto& p:v.get("players").items()){
+            auto summary=json::Value::object();summary.set("orders",p.get("orders"));world::board::summary(summary);
+            const bool me=!self.empty()&&p.get("id").string()==self;const auto name=nameOf(p);
+            for(auto& o:p.get("orders").items()){
+                const uint64_t mission=std::strtoull(o.get("id").string().c_str(),nullptr,16);
+                auto i=std::find_if(out.begin(),out.end(),[&](const Order& x){return x.mission==mission;});
+                if(i==out.end()){Order n;n.mission=mission;n.number=o.get("number").integer(-1);n.cargo=o.get("cargo").integer(-1);i=out.insert(out.end(),n);}
+                i->premium|=o.get("premium").boolean();if(me)i->mine=true;else i->who.push_back(name);}}
+    }catch(const std::exception&){return {};}
+#ifndef MUTANT_BOARD_OWN_ORDERS
+    out.erase(std::remove_if(out.begin(),out.end(),[](const Order& o){return o.who.empty();}),out.end());   // his own he knows
+#endif
+    return out;}
 Link::Link(Get get,Post post):get_(std::move(get)),post_(std::move(post)),thread_([this]{run();}){}
 Link::~Link(){{std::lock_guard<std::mutex> g(mutex_);stop_=true;}wake_.notify_all();thread_.join();}
 void Link::publish(std::string snapshot){std::lock_guard<std::mutex> g(mutex_);pending_=std::move(snapshot);}
 std::vector<std::string> Link::picture(){std::lock_guard<std::mutex> g(mutex_);return lines_;}
+std::vector<Order> Link::underWay(){std::lock_guard<std::mutex> g(mutex_);return orders_;}
 void Link::run(){
     Changes changes;const auto start=std::chrono::steady_clock::now();auto next=start;
     std::unique_lock<std::mutex> g(mutex_);
     while(!stop_){
         auto pending=pending_;g.unlock();Result r;
         try{r=get_();}catch(const std::exception&){}
-        auto picture=lines(r.status==200?r.body:std::string());bool on=false;
+        auto picture=lines(r.status==200?r.body:std::string());auto under=orders(r.status==200?r.body:std::string());bool on=false;
         try{auto v=json::parse(r.body);on=r.status==200&&v.get("format").integer()==1&&v.get("on").boolean();
             // A restart, timeout or moderation removed our row: establish it again, still at the same pace.
             const auto self=v.get("self").string();bool listed=false;
@@ -115,7 +139,7 @@ void Link::run(){
         if(on&&pending&&changes.due(*pending,now)){changes.attempted(now);Result sent;
             try{sent=post_(*pending);}catch(const std::exception&){}
             if(sent.status==200)changes.accepted(*pending);}
-        g.lock();lines_=std::move(picture);next=std::chrono::steady_clock::now()+std::chrono::milliseconds(mod::activeTimers().boardWaitMs);
+        g.lock();lines_=std::move(picture);orders_=std::move(under);next=std::chrono::steady_clock::now()+std::chrono::milliseconds(mod::activeTimers().boardWaitMs);
         wake_.wait_until(g,next,[this]{return stop_;});
     }
 }

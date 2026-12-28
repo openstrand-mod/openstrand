@@ -1,4 +1,5 @@
 #include "../common/utf8.h"
+#include "hudcover.h"
 #include "charlooks.h"
 #include "codepins.h"
 #include "labpins.h"
@@ -257,11 +258,12 @@ namespace mod_runtime {
         }
         if(!spectator){
             mod::spectate::HudCaption hud;
-            if(spectateHud){
-                auto api=*spectateHud;mod::help::Place place;place.y=700;
-                hud.show=[api,place](const std::u16string& title,const std::u16string& text){return api.show(title,text,place);};
-                hud.hide=api.hide;
-            }
+            // The overlay's line at the top says it (mod_runtime_cards.cpp); the game's own caption where the overlay cannot draw.
+            mod::help::Api api;if(spectateHud)api=*spectateHud;mod::help::Place place;place.y=700;
+            hud.show=[this,api,place](const std::u16string& title,const std::u16string& text){
+                if(config.overlay&&mod::overlay::trouble().empty()){watchLine=mod::hudcover::plainLines(text);return true;}
+                return api.show&&api.show(title,text,place);};
+            hud.hide=[this,api]{if(!watchLine.empty()){watchLine.clear();return;}if(api.hide)api.hide();};
             spectator=std::make_unique<mod::spectate::Controller>(*spectateCamApi,mod::spectate::nativeInput(),std::move(hud),config.playerId,[this](const std::string& row){note(row.c_str());},spectateStackApi);
             note("SPECTATE ready: use roster watch or puppet.spectate (`spectate <relay id> <stamp>`), Esc returns\n");
         }

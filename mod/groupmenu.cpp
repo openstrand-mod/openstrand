@@ -168,7 +168,7 @@ std::vector<const Line*> Menu::recent() const {
 #endif
                 out.push_back(&l);
     return out;}
-std::set<int64_t> Menu::orders() const {std::set<int64_t> s;for(auto& l:journal_.lines){if(l.order)s.insert(l.order);s.insert(l.orders.begin(),l.orders.end());}for(auto* v:{&turn_.gained,&turn_.lost})s.insert(v->begin(),v->end());if(turn_.back)s.insert(turn_.back->again.begin(),turn_.back->again.end());return s;}
+std::set<int64_t> Menu::orders() const {std::set<int64_t> s;for(auto& l:journal_.lines){if(l.order)s.insert(l.order);s.insert(l.orders.begin(),l.orders.end());}for(auto& d:server_.deliveries)s.insert(d.mission);for(auto* v:{&turn_.gained,&turn_.lost})s.insert(v->begin(),v->end());if(turn_.back)s.insert(turn_.back->again.begin(),turn_.back->again.end());return s;}
 size_t Menu::news() const {size_t n=0;for(auto* l:recent())n+=l->id>told_;return n;}
 size_t Menu::waits() const {size_t n=0;for(auto& b:journal_.waiting)n+=b.items.size();return n;}
 std::vector<Menu::Page> Menu::pages() const {std::vector<Page> v;if(group_)v={Page::Away,Page::Cargo};if(hasStory_)v.push_back(Page::Story);if(hasPeople_)v.push_back(Page::Players);if(group_)v.push_back(Page::History);if(!settings_.empty())v.push_back(Page::Settings);if(hasStatus_)v.push_back(Page::Status);return v;}
@@ -428,9 +428,10 @@ std::vector<Menu::Entry> Menu::players() const {
             q.points={"You must stand on your own feet, not in a vehicle.","This server may let you take only little cargo along."};o.ask=std::move(q);e.offers.push_back(std::move(o));}
         if(p.watch){Offer o;o.text="Watch them";o.act.is=Act::Is::Watch;o.act.ids={p.id};o.act.name=e.row.text;d.points.push_back("While you watch, your own porter stands still. Esc brings you back.");e.offers.push_back(std::move(o));}
         out.push_back(std::move(e));}
-    size_t n=0;
-    for(auto& t:server_.deliveries){Entry e;e.id="d"+num(int64_t(n++));under(e,"Deliveries under way");const auto cut=t.find(": ");e.row.text=cut==std::string::npos?t:t.substr(0,cut);if(cut!=std::string::npos)e.row.sub=t.substr(cut+2);e.row.icon=icons::Delivery;e.row.tint=Gold;
-        e.detail={e.row.text,e.row.sub,icons::Delivery,Gold,{},{},false,{}};out.push_back(std::move(e));}
+    for(auto& t:server_.deliveries){Entry e;e.id="d"+num(t.mission);under(e,"Deliveries under way");e.row.text=order(t.mission);if(e.row.text.empty())e.row.text=t.number>=0?"Order No. "+num(t.number):std::string("An order");e.row.icon=icons::Delivery;e.row.tint=t.premium?Gold:Sky;
+        std::string who;for(auto& w:t.who)who+=(who.empty()?"":" & ")+w;part(e.row.sub,who);if(t.mine)part(e.row.sub,"You are on it too");
+        auto& d=e.detail;d.title=e.row.text;d.icon=icons::Delivery;d.tint=e.row.tint;d.facts.push_back({"Who",who});if(t.cargo>=0)d.facts.push_back({"Cases",num(t.cargo)});if(t.premium)d.facts.push_back({"Premium","yes"});
+        if(t.mine)d.points.push_back("You are on it too");out.push_back(std::move(e));}
     {Entry e;e.id="server";under(e,"This server");using S=groupmenu::Server::Is;auto& s=server_;e.row.icon=icons::Link;e.row.tint=s.is==S::Silent?Bad:Violet;
         e.row.text=s.is==S::None?"No server":s.is==S::Asking?"Asking the server...":s.is==S::Silent?"The server does not answer":s.name.empty()?"This server":s.name;
         if(s.is==S::Read){if(s.online>=0)e.row.side=num(s.online)+" online";}
@@ -438,7 +439,7 @@ std::vector<Menu::Entry> Menu::players() const {
         if(s.is==S::Read){auto& f=e.detail.facts;if(!s.preset.empty())f.push_back({"Kind of rules",s.preset});if(s.online>=0)f.push_back({"Players now",num(s.online)});if(s.limit)f.push_back({"Players known",num(s.known)+" of "+num(s.limit)});}
         out.push_back(std::move(e));}
     // A page of the statistics: its name, what is counted, and a line for each place; his own when the others' are private.
-    n=0;for(auto& t:server_.boards){std::vector<std::string> lines;for(size_t at=0;at<=t.size();){const auto end=std::min(t.find('\n',at),t.size());lines.push_back(t.substr(at,end-at));at=end+1;}
+    size_t n=0;for(auto& t:server_.boards){std::vector<std::string> lines;for(size_t at=0;at<=t.size();){const auto end=std::min(t.find('\n',at),t.size());lines.push_back(t.substr(at,end-at));at=end+1;}
         if(lines.size()<2)continue;
         Entry e;e.id="b"+num(int64_t(n++));under(e,"Statistics");const bool own=lines[0].rfind("Your statistics",0)==0;e.row.text=own?"Your statistics":lines[1];e.row.icon=icons::Trophy;e.row.tint=Gold;
         if(!own&&lines.size()>2)e.row.sub=lines[2];

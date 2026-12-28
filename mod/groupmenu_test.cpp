@@ -76,7 +76,7 @@ void here(){
     cid.id="@8";cid.name="Cid";cid.metres=2400;cid.at=Vec3{4,5,6};far.id="@9";far.name="Dan";far.otherArea=true;
     // The server's list adds whoever nobody sees, once each, and never himself.
     const auto all=peopleOf({bea,cid,far},{"Me","Bea","Cid","Dan","Eve","Bea"},"Me");CHECK(all.size()==5&&all[3].name=="Eve"&&all[3].id.empty()&&all[4].name=="Bea");
-    Server s;s.is=Server::Is::Read;s.name="Bea's group";s.preset="friends";s.online=6;s.known=9;s.limit=64;s.rules={"Everybody sees everything."};s.deliveries={"Cid: order 38 to Lake Knot City"};s.boards={"Players 1 of 1\nDelivered\n1. Cid: 12\nYou: 3 (rank 2)","Your statistics 1 of 1\nPrivate here.\nWalked: 3 km"};
+    Server s;s.is=Server::Is::Read;s.name="Bea's group";s.preset="friends";s.online=6;s.known=9;s.limit=64;s.rules={"Everybody sees everything."};s.deliveries={{38,38,9,true,false,{"Cid","Bea"}},{0,-1,-1,false,true,{"Dan"}}};s.boards={"Players 1 of 1\nDelivered\n1. Cid: 12\nYou: 3 (rank 2)","Your statistics 1 of 1\nPrivate here.\nWalked: 3 km"};
     m.people(all,s,Now);CHECK(m.open(P::Players)&&m.shown());auto p=m.picture(Now);
     CHECK(p.title=="OpenStrand"&&p.under.empty()&&p.pages.size()==1&&p.pages[0].name=="Players"&&p.pages[0].count==5);
     CHECK(p.rows[0].head=="Near you"&&p.rows[0].text=="Bea"&&p.rows[0].sub=="riding|north-east"&&p.rows[0].side=="320 m"&&p.rows[1].head=="On this server"&&p.rows[1].side=="2.4 km"&&p.rows[2].sub=="In another region"&&p.rows[3].quiet);
@@ -90,7 +90,7 @@ void here(){
     m.key(K::Third,Now);CHECK(m.shown());                                                       // nothing there for that key
     m.people({far},s,Now);CHECK(m.picture(Now).detail.acts.empty()&&m.picture(Now).detail.text.find("another region")!=std::string::npos);
     p=m.picture(Now);const auto at=[&](const char* t){const auto i=rowOf(p,t);CHECK(i!=Menu::npos);return i==Menu::npos?size_t(0):i;};
-    CHECK(p.rows[at("Cid")].head=="Deliveries under way"&&p.rows[at("Cid")].sub=="order 38 to Lake Knot City"&&p.rows[at("Bea's group")].side=="6 online"&&p.rows[at("Delivered")].head=="Statistics"&&p.rows[at("Delivered")].sub=="1. Cid: 12"&&p.rows[at("Your statistics")].head.empty()&&p.rows[at("Everybody sees everything.")].head=="Its rules");
+    CHECK(p.rows[at("Order No. 38")].head=="Deliveries under way"&&p.rows[at("Order No. 38")].sub=="Cid & Bea|You are on it too"&&m.orders().count(38)&&p.rows[at("Bea's group")].side=="6 online"&&p.rows[at("Delivered")].head=="Statistics"&&p.rows[at("Delivered")].sub=="1. Cid: 12"&&p.rows[at("Your statistics")].head.empty()&&p.rows[at("Everybody sees everything.")].head=="Its rules");
     to(m,"Delivered");CHECK(m.picture(Now).detail.points==(std::vector<std::string>{"1. Cid: 12","You: 3 (rank 2)"}));
     Server gone;gone.is=Server::Is::Silent;m.people({},gone,Now);CHECK(rowOf(m.picture(Now),"The server does not answer")==0);
     // The mod: what does not work comes first, then what waits, then what is on, by its group.

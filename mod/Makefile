@@ -2119,7 +2119,7 @@ build/fake-board-base.so: $(SRC) $(GENERATED) | build
 	$(CXX) $(FLAGS) -DMUTANT_BOARD_BASE -DMOD_FAKE_NETWORK -fPIC -shared $(SRC) -o $@
 board-test: build/board-test
 	./build/board-test
-	python3 -B mutants.py --sources "board_test.cpp board.cpp discovery.cpp" --prefix build/mutant-board- BOARD_RATE BOARD_REPEAT BOARD_INACTIVE
+	python3 -B mutants.py --sources "board_test.cpp board.cpp discovery.cpp" --prefix build/mutant-board- BOARD_OWN_ORDERS BOARD_RATE BOARD_REPEAT BOARD_INACTIVE
 .PHONY: board-test
 COLOURS_SOURCES = colours_test.cpp colours.cpp nametag.cpp notice.cpp chat.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp ../core/core.cpp
 build/colours-test: $(COLOURS_SOURCES) colours.h ../world/colours.h | build

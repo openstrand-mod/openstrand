@@ -538,7 +538,7 @@ void question(const Pen& p,const Scene& s){
 // What the players say: over the game's own display at the left, the newest at the bottom; what he types himself stands under it.
 void chat(const Pen& p,const Scene& s){
     static Chat last;const float in=p.ease("chat",s.chat.typing?1.f:0.f,18,0);if(s.chat.on)last=s.chat;else if(in<.01f){last={};return;}
-    const float k=p.k,x=40*k,W=560*k,low=p.h*.79f;float y=low;
+    const float k=p.k,x=40*k,W=560*k,low=p.h*.76f;float y=low;
     if(in>.01f){
         const bool caret=s.chat.typing&&std::fmod(p.t,1.)<.55;const std::string typed=broken(p,p.f.text,19,last.text,W/k-52);const float high=std::max(24*k,p.measure(p.f.text,19,typed.empty()?"X":typed).y);
         const float H=high+66*k;y=low-H+(1-in)*10*k;p.glass(x,y,W,H,14*k,in);p.edge(x+12*k,y+12*k,W-24*k,high+16*k,fade(Accent,in),9*k,1.5f*k);
