@@ -87,9 +87,6 @@ struct Session {
     // Other players drawn as full bodies at once (the nearest), the player's choice in Settings: each costs the game frame
     // time; the rest show on the map. At most the mod's 32.
     unsigned othersDrawn=GroupOthers;
-    // A route challenge the player chose in Challenges (../docs/ROUTES.md): "DSR1-..." written into the game's config as
-    // `route`, in every kind of session; "" none.
-    std::string route;
     // Test mode (../mod/README.md "Test mode": material crates on U, unlimited stamina and blood). testMode: the player's
     // own choice for his solo game (the launcher has no box for it any more, so it stays off). serverTestMode: in group play the
     // server's rules decide (the policy setting test_mode, read before the game starts: strand::usePolicy); the

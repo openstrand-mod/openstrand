@@ -21,12 +21,12 @@ static std::string get(const std::string& ini,const std::string& key){return lau
 int main(){
     testsup::TempDir dir("settings");
     auto file=dir.path/"launcher.ini";
-    st::Values v;v.choice=1;v.port=49123;v.groupSecret=77;v.playerNumber=424242;v.groupPolicy="public";v.challenge="DSR1-x";v.quickChat=false;v.styleForAll=false;v.showAll=true;v.crashSeenMs=1796825040123LL;
+    st::Values v;v.choice=1;v.port=49123;v.groupSecret=77;v.playerNumber=424242;v.groupPolicy="public";v.quickChat=false;v.styleForAll=false;v.showAll=true;v.crashSeenMs=1796825040123LL;
 
     // ---- the pairs: every key once, every value as it is read back
     {   auto p=st::pairs(v,"Sam","D:\\Games\\DS");std::set<std::string> keys;
         for(auto& kv:p)keys.insert(kv.first);
-        CHECK(keys.size()==p.size()&&p.size()==26);
+        CHECK(keys.size()==p.size()&&p.size()==25);
         CHECK(p.front().first=="name"&&p.back().first=="crash_seen_ms");
     }
     // ---- a save keeps the other sections and writes the values

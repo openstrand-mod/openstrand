@@ -34,8 +34,6 @@ const StyleText& text(Style s) {
     return styles().front();
 }
 namespace {
-// The options that show a known fault or a missing part (options_text.cpp "Unfinished") are never turned on by a style.
-bool unfinished(const std::string& key){return key=="group_scan";}
 std::string flag(bool b){return b?"1":"0";}
 }
 Set apply(Style style,Set s) {
@@ -51,20 +49,16 @@ Set apply(Style style,Set s) {
     if(style==Style::Own){
         c.cutsceneWatch="off";   // each at their own pace: a friend's cutscene moves nobody
         // company only: the features that were not on before the new ones stay off, loading too
-        c.spectate=c.storyBosses=false;s.quickChat=false;
+        c.spectate=false;s.quickChat=false;
         for(auto& e:extras()){const std::string k=e.key;if(veteran(k)||launcherOnly(k))continue;c.*e.field=k=="group_materials"||k=="group_signs"||k=="story_panel"||onUnlessOff(k);}
         return s;
     }
-    // every new feature on, the shared catcher fights too; the in-development modes and the unfinished stay off (extras() has them off)
+    // every new feature on, the shared catcher fights too; what extras() has off stays off
     c.storyEarly="ask";c.cutsceneSkip="majority";
-    c.spectate=c.storyBosses=true;s.quickChat=true;
+    c.spectate=true;s.quickChat=true;
     for(auto& e:extras()){
         if(veteran(e.key)||launcherOnly(e.key))continue;   // his own, whatever the style
-#ifndef MUTANT_ADVICE_UNFINISHED
-        c.*e.field=e.on&&!unfinished(e.key);
-#else
-        c.*e.field=e.on||unfinished(e.key);
-#endif
+        c.*e.field=e.on;
     }
     if(style==Style::Together){c.storyFinish="together";c.storyEarly="all";c.cutsceneSkip="all";c.cutsceneWatch="anywhere";}
     return s;
@@ -137,16 +131,21 @@ const std::vector<Setting>& settings() {
             {"group_enemy_authority","MULEs and BTs react to every Sam","1",{
                 {"1","On","A camp's MULEs and Homo Demens share themselves out over the players near them, and your hits count for everyone. BTs go for whoever they hear, and you see it."},
                 {"0","Off","Each of you fights your own camp: your MULEs never go for a friend."}}},
+            {"skip_scenes","Skip cutscenes by themselves","off",{
+                {"off","Off","You skip the scenes you know yourself."},
+                {"repeated","Scenes the game repeats","Scenes the game shows again and again (handing in an order, the private room, the lift) are skipped by themselves. New ones play."},
+                {"all","Every cutscene","Every cutscene that can be skipped is skipped by itself, the story too. In a group with a vote, it votes for you."}}},
+            {"cargo_labels","Labels on loaded cargo","all",{
+                {"all","All","Every package on a vehicle has its name and a strand of light."},
+                {"few","One of each kind","On your vehicles and carriers one package of each kind keeps its name and light, the rest have none. Cargo on the ground is marked as before."},
+                {"none","None","Packages on your vehicles and carriers have no name and no light. Cargo on the ground is marked as before, and so is the vehicle."}}},
         };
         struct T {const char* key;const char* label;const char* on;const char* off;};
         static const T toggles[]={
             {"quick_chat","Quick chat wheel","Hold X for eight ready lines. While it is open, keys 1 to 8 belong to it.","You talk by text chat or voice only."},
             {"spectate","Watch other players' deliveries","You can watch a friend's view. Your own porter stands still meanwhile, so stop somewhere safe.","You see friends when they are near you or on the map."},
-            {"group_bosses","Story bosses together","Players near each other fight one boss with one health bar. Those who do not want it should keep away.","Each of you fights your own boss, side by side."},
-            {"group_fights","Fights together","Friends near you may enter your fight with catchers as visitors, and your game joins a friend's fight when you are near. You can be hurt in it.","You fight catchers alone and are left out of friends' fights."},
-            {"group_signals","Signals of players near","Friends near you who are down, caught or calling are told to you by name.","You are not told when a friend near you is down or caught."},
-            {"group_shout","Shouts","A friend's call within 80 m is voiced on their body. Needs signals.","Calls are silent."},
-            {"group_rescue","Blood for a player who is down","Press N next to a friend who is down or caught to give them blood.","You cannot give a friend blood."},
+            {"fights_together","Fights together","Friends near each other fight one story boss with one health bar. They may enter your fight with catchers as visitors, and your game joins theirs. You can be hurt in it.","Each of you fights your own boss, and catchers alone."},
+            {"signals_near","Signals of players near","Friends near you who are down, caught or calling are told to you by name, and a call within 80 m is voiced on their body.","You are not told when a friend near you is down or caught, and calls are silent."},
             {"lost_cargo_notices","Lost cargo notices","You are told when a friend delivers cargo you lost.","You are not told."},
             {"group_materials","Materials and repairs together","Materials and repairs of a structure follow the structure, whoever pays.","Materials and repairs stay in each game."},
             {"group_signs","Signs at once","Signs your friends put up stand in your world within seconds.","Signs reach you only the slow way."},
@@ -165,18 +164,12 @@ const std::vector<Setting>& settings() {
             {"hide_tips","No tip cards","The big cards with tips on the right of the picture stay away, all but a few the game always shows. You find every tip in the cuff links.","Cards with tips come up on the right of the picture."},
             {"skip_results","Pages after a delivery go by themselves","The score, the likes and the grade run through without a key. You still get all of it.","You confirm the pages after each delivery."},
             {"skip_loading_wait","Loading screens close by themselves","A loading screen that is done goes away without a key.","A loading screen that is done waits until you press Resume Game."},
-            {"skip_known_scenes","Skip scenes the game repeats","Scenes the game shows again and again (handing in an order, the private room, the lift) are skipped by themselves. New ones play.","You skip the scenes you know yourself."},
-            {"skip_all_scenes","Skip every cutscene","Every cutscene that can be skipped is skipped by itself, the story too. In a group with a vote, it votes for you.","Cutscenes play."},
-            {"few_cargo_labels","Fewer labels on loaded cargo","On your vehicles and carriers one package of each kind keeps its name and light, the rest have none. Cargo on the ground is marked as before.","Every package on a vehicle has its name and a strand of light."},
-            {"no_cargo_labels","No labels on loaded cargo","Packages on your vehicles and carriers have no name and no light. Cargo on the ground is marked as before, and so is the vehicle.","Every package on a vehicle has its name and a strand of light."},
             {"story_dialogs","Questions as dialogs","A friend's question to finish a story order early opens as a dialog of the game's own, where you agree or decline.","Questions to finish early come as short messages; you answer with the group panel's keys."},
             {"case_markers","Story cases on the map","Cases of a shared story order show where they lie on the ground, and the map marks each one. A friend carrying one is marked on their own marker.","You see shared story cases only in the game's own view and the story panel."},
-            {"group_pull_free","Help a caught player struggle free","Press N next to a caught friend to help them.","A caught player has to struggle free alone."},
-            {"group_carry","Carry a player who is down","Press H next to a friend who is down or caught. H also hands over cargo: while a friend near you is down or caught, or you carry one, H carries; otherwise it hands over.","A player who is down waits for the game to bring them back."},
+            {"help_each_other","Help each other","N next to a friend helps them struggle free when caught, and gives them blood when down. H carries them, and hands over cargo when nobody near you needs carrying.","A friend who is caught or down gets no help from you: no struggling free, no carrying, no blood."},
             {"group_load","Load cargo onto a friend's vehicle","Your hand-over key puts the cargo you hold onto a friend's vehicle. A case that does not fit is left beside it.","Only the owner loads a vehicle."},
             {"gestures","Gestures","Keys 1 to 5 on the number pad. Friends near you see it.","No gestures."},
             {"group_roster","Player list","Hold O to see who is on the server, how far away and in what state.","You find friends on the map only."},
-            {"group_scan","Share Odradek scans","Friends near you are told what your scan found, as a message and marks.","Your scans are yours alone."},
             {"group_markers","Share map pins","Your pins show on your friends' maps with your name, and theirs on yours. The map gets busier.","Your pins are yours alone."},
             {"rider_pose","Seated riders","A friend who rides along sits in the seat.","A friend who rides along stands on the vehicle."},
             {"vehicle_push","Solid vehicles","You cannot walk or drive through a friend's vehicle, and it can block your way.","Friends' vehicles do not block you."},
@@ -186,9 +179,8 @@ const std::vector<Setting>& settings() {
             {"group_wear","Timefall wear in step","A shared structure wears down the same for everyone, following its builder.","A shared structure may be worn in one game and whole in another."},
             {"group_ziplines","Ziplines across players","You can ride on through friends' ziplines. Missing links are repaired and levels raised in your world.","Friends' ziplines may not connect to yours."},
             {"group_board","Shared delivery board","P, then Next page, lists what the others are delivering and where.","You have to ask what the others are delivering."},
-            {"group_replays","Boss Battle replays together","A replay you start also starts for friends in their private rooms who chose this, whatever they are doing there, and you fight one boss together; with story bosses together on, a whale or titan replay is that one shared boss.","Each of you replays alone."},
         };
-        // what the recommended style turns on is recommended ("1"); the modes in development and the unfinished are the player's taste
+        // what the recommended style turns on is recommended ("1"); what it leaves off is the player's taste
         const Set story=apply(Style::Story,Set{});
         for(auto& t:toggles){const bool on=valueOf(story,t.key)=="1";
             o.push_back({t.key,t.label,on?"1":"",{{"1","On",t.on},{"0","Off",t.off}}});}
@@ -253,7 +245,7 @@ bool styleNamed(const std::string& name,Style& out) {
 }
 }
 bool shared(const std::string& key) {
-    for(auto own:{"quick_chat","spectate","gestures","group_roster","rider_pose","vehicle_push","story_dialogs","status_screen","overlay","group_menu","group_menu_news","replace_ruined_cargo","story_finish_myself","people_on_way","keep_own_look","story_catch_up","story_offer","skip_bt_camera","hide_tips","skip_results","skip_loading_wait","skip_known_scenes","skip_all_scenes","few_cargo_labels","no_cargo_labels","suit_color","my_character","show_characters","self_character","joiner_cargo","story_take_gear"})if(key==own)return false;   // personal: never the host's style
+    for(auto own:{"quick_chat","spectate","gestures","group_roster","rider_pose","vehicle_push","story_dialogs","status_screen","overlay","group_menu","group_menu_news","replace_ruined_cargo","story_finish_myself","people_on_way","keep_own_look","story_catch_up","story_offer","skip_bt_camera","hide_tips","skip_results","skip_loading_wait","skip_scenes","cargo_labels","suit_color","my_character","show_characters","self_character","joiner_cargo","story_take_gear"})if(key==own)return false;   // personal: never the host's style
     return setting(key)!=nullptr;
 }
 std::string rule(const Set& s) {
@@ -343,7 +335,7 @@ Upgrade upgradeDefaults(const std::string& ini) {
     if(recorded!="1")
 #endif
     {
-        keys={"spectate","group_bosses","quick_chat","group_enemy_authority"};
+        keys={"spectate","fights_together","quick_chat","group_enemy_authority"};
         for(auto& e:extras())if(e.on)keys.push_back(e.key);
     }
     for(auto& k:keys){

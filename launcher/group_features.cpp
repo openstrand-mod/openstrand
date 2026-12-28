@@ -25,62 +25,28 @@ std::string groupFeaturesConfig(const Session& s) {
     return json;
 }
 
-namespace {
-unsigned metres(const std::string& v,unsigned fallback){
-    if(v.empty()||v.size()>5||v.find_first_not_of("0123456789")!=std::string::npos)return fallback;
-    auto n=unsigned(std::stoul(v));return n>BodyMetresMax?fallback:n;
-}
-}
 const std::vector<Extra>& extras() {
     static const std::vector<Extra> v={
-        {"group_pull_free",&GroupChoices::groupPullFree,true},{"group_carry",&GroupChoices::groupCarry,true},{"group_load",&GroupChoices::groupLoad,true},{"gestures",&GroupChoices::gestures,true},
-        {"group_roster",&GroupChoices::groupRoster,true},{"group_scan",&GroupChoices::groupScan,false},{"group_markers",&GroupChoices::groupMarkers,true},
+        {"help_each_other",&GroupChoices::helpEachOther,true},{"group_load",&GroupChoices::groupLoad,true},{"gestures",&GroupChoices::gestures,true},
+        {"group_roster",&GroupChoices::groupRoster,true},{"group_markers",&GroupChoices::groupMarkers,true},
         {"rider_pose",&GroupChoices::riderPose,true},{"vehicle_push",&GroupChoices::vehiclePush,true},
         {"parked_vehicles",&GroupChoices::parkedVehicles,true},{"group_voidouts",&GroupChoices::groupVoidouts,true},{"group_footpaths",&GroupChoices::groupFootpaths,true},
         {"group_wear",&GroupChoices::groupWear,true},{"group_ziplines",&GroupChoices::groupZiplines,true},{"group_board",&GroupChoices::groupBoard,true},
-        {"group_replays",&GroupChoices::groupReplays,false},
-        {"group_signals",&GroupChoices::groupSignals,true},{"group_shout",&GroupChoices::groupShout,true},{"group_rescue",&GroupChoices::groupRescue,true},
+        {"signals_near",&GroupChoices::groupSignals,true},
         {"lost_cargo_notices",&GroupChoices::lostCargoNotices,true},{"group_materials",&GroupChoices::groupMaterials,true},{"group_signs",&GroupChoices::groupSigns,true},{"story_panel",&GroupChoices::storyPanel,true},
         {"case_markers",&GroupChoices::caseMarkers,true},{"status_screen",&GroupChoices::statusScreen,true},{"overlay",&GroupChoices::overlay,true},{"group_menu",&GroupChoices::groupMenu,true},{"group_menu_news",&GroupChoices::groupMenuNews,true},{"replace_ruined_cargo",&GroupChoices::replaceRuinedCargo,true},{"story_finish_myself",&GroupChoices::storyFinishMyself,false},{"keep_own_look",&GroupChoices::keepOwnLook,true},{"story_catch_up",&GroupChoices::storyCatchUp,true},{"story_offer",&GroupChoices::storyOffer,true},{"people_on_way",&GroupChoices::peopleOnWay,true},
-        {"skip_bt_camera",&GroupChoices::skipBtCamera,false},{"hide_tips",&GroupChoices::hideTips,false},{"skip_results",&GroupChoices::skipResults,false},{"skip_loading_wait",&GroupChoices::skipLoadingWait,false},{"skip_known_scenes",&GroupChoices::skipKnownScenes,false},{"skip_all_scenes",&GroupChoices::skipAllScenes,false},
-        {"few_cargo_labels",&GroupChoices::fewCargoLabels,false},{"no_cargo_labels",&GroupChoices::noCargoLabels,false}};
+        {"skip_bt_camera",&GroupChoices::skipBtCamera,false},{"hide_tips",&GroupChoices::hideTips,false},{"skip_results",&GroupChoices::skipResults,false},{"skip_loading_wait",&GroupChoices::skipLoadingWait,false}};
     return v;
 }
-const std::vector<KeyOption>& keyOptions() {
-    static const std::vector<KeyOption> v=[]{
-        std::vector<KeyOption> o;
-        static const char* letters[]={"A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"};
-        for(unsigned i=0;i<26;++i)o.push_back({'A'+i,letters[i],letters[i]});
-        o.push_back({0x73,"F4","F4"});o.push_back({0x74,"F5","F5"});o.push_back({0x75,"F6","F6"});o.push_back({0x77,"F8","F8"});
-        o.push_back({0x7a,"F11","F11"});o.push_back({0x7b,"F12","F12"});
-        o.push_back({0x2d,"INSERT","Insert"});o.push_back({0x2e,"DELETE","Delete"});o.push_back({0x24,"HOME","Home"});o.push_back({0x23,"END","End"});
-        return o;
-    }();
-    return v;
-}
-unsigned parseKey(const std::string& name,unsigned fallback) {
-    if(name=="off")return 0;
-    for(auto& o:keyOptions())if(name==o.name)return o.vk;
-    return fallback;
-}
-std::string keyName(unsigned vk) {
-    for(auto& o:keyOptions())if(o.vk==vk)return o.name;
-    return "off";
-}
-std::string keyWarning(const common::ownkeys::Board& board,unsigned vk,bool mods,unsigned other) {
+std::string keyWarning(unsigned vk) {
     using namespace common::ownkeys;
     if(!vk)return {};
 #ifndef MUTANT_KEYS_NO_WARNING
-    if(!mods){
-        for(size_t n=0;n<Count;++n)if(of(board,n)==vk)return "One of the keys above is there already: both react.";
-        if(vk==other)return "The job board and the shove are on one key: both react.";}
     switch(gameUse(vk)){
         case Game::Key:return "The game uses this key too: both react.";
         case Game::List:return "The game's own list of its keys opens with it too.";
         case Game::Picture:return "Steam takes a picture with it too.";
         case Game::Nothing:break;}
-#else
-    (void)board;(void)mods;(void)other;
 #endif
     return {};
 }
@@ -99,18 +65,26 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
     {auto w=strand::iniGet(ini,"launcher","cutscene_watch");if(w=="off"||w=="near"||w=="anywhere")c.cutsceneWatch=w;}
     {auto m=strand::iniGet(ini,"launcher","cutscene_watch_metres");if(!m.empty()&&m.size()<=6&&m.find_first_not_of("0123456789")==std::string::npos&&std::stoul(m)<=100000)c.cutsceneWatchMetres=unsigned(std::stoul(m));}
     {auto m=strand::iniGet(ini,"launcher","cutscene_short_seconds");if(!m.empty()&&m.size()<=3&&m.find_first_not_of("0123456789")==std::string::npos&&std::stoul(m)<=600)c.cutsceneShortSeconds=unsigned(std::stoul(m));}
-    auto vote=strand::iniGet(ini,"launcher","cutscene_vote_seconds");
-    if(!vote.empty()&&vote.size()<=3&&vote.find_first_not_of("0123456789")==std::string::npos){auto n=unsigned(std::stoul(vote));if(n>=CutsceneVoteMin&&n<=CutsceneVoteMax)c.cutsceneVote=n;}
-    c.spectate=strand::iniGet(ini,"launcher","spectate")!="0";c.storyBosses=strand::iniGet(ini,"launcher","group_bosses")!="0";   // on unless turned off
-    c.fights=strand::iniGet(ini,"launcher","group_fights")!="0";   // on unless turned off (an old file's host_fights and join_fights lines are ignored)
+    c.spectate=strand::iniGet(ini,"launcher","spectate")!="0";c.fights=strand::iniGet(ini,"launcher","fights_together")!="0";   // on unless turned off
     c.enemyAuthority=strand::iniGet(ini,"launcher","group_enemy_authority")!="0";   // on by default: absent is on
     c.storyDialogs=strand::iniGet(ini,"launcher","story_dialogs")!="0";   // on by default: absent is on
-    c.bodyDetail=metres(strand::iniGet(ini,"launcher","body_detail_metres"),c.bodyDetail);
-    c.bodyHide=metres(strand::iniGet(ini,"launcher","body_hide_metres"),c.bodyHide);
     for(auto& e:extras()){   // the extras: their own key, else their default (the old umbrella new_group_features no longer matters: they are on)
         auto v=strand::iniGet(ini,"launcher",e.key);
         c.*e.field=v.empty()?e.on:v=="1";
     }
+    // A box that took the place of several and was never saved itself starts on unless every one of the old ones was off.
+    auto merged=[&](bool& field,const char* key,std::initializer_list<const char*> old){
+        if(!strand::iniGet(ini,"launcher",key).empty())return;
+        field=false;for(auto k:old)field|=strand::iniGet(ini,"launcher",k)!="0";};
+    merged(c.helpEachOther,"help_each_other",{"group_pull_free","group_carry","group_rescue"});
+    merged(c.groupSignals,"signals_near",{"group_signals","group_shout"});
+    merged(c.fights,"fights_together",{"group_bosses","group_fights"});
+    {auto v=strand::iniGet(ini,"launcher","skip_scenes");   // the wider of the two old boxes
+     if(v=="repeated"||v=="all")c.skipScenes=v;
+     else if(v.empty())c.skipScenes=strand::iniGet(ini,"launcher","skip_all_scenes")=="1"?"all":strand::iniGet(ini,"launcher","skip_known_scenes")=="1"?"repeated":"off";}
+    {auto v=strand::iniGet(ini,"launcher","cargo_labels");
+     if(v=="few"||v=="none")c.cargoLabels=v;
+     else if(v.empty())c.cargoLabels=strand::iniGet(ini,"launcher","no_cargo_labels")=="1"?"none":strand::iniGet(ini,"launcher","few_cargo_labels")=="1"?"few":"all";}
     {auto k=strand::iniGet(ini,"launcher","my_character");   // kept as saved: an unknown or unavailable key is told when it is used
      if(!k.empty()&&k.size()<=64&&k.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_")==std::string::npos)c.myCharacter=k;}
     {auto j=strand::iniGet(ini,"launcher","joiner_cargo");if(j=="host"||j=="order"||j=="merge")c.joinerCargo=j;}   // anything else asks
@@ -118,26 +92,21 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
     {auto g=strand::iniGet(ini,"launcher","suit_color");if(mod::suitcolor::choice(g))c.suitColor=g;}
     c.showCharacters=strand::iniGet(ini,"launcher","show_characters")!="0";   // on by default: absent is on
     c.selfCharacter=strand::iniGet(ini,"launcher","self_character")!="0";     // on by default: absent is on
-    auto window=strand::iniGet(ini,"launcher","cutscene_window_seconds");
-    if(!window.empty()&&window.size()<=3&&window.find_first_not_of("0123456789")==std::string::npos){auto n=unsigned(std::stoul(window));if(n>=CutsceneWindowMin&&n<=CutsceneWindowMax)c.cutsceneWindow=n;}
-    auto key=[&](const char* k){return parseKey(strand::iniGet(ini,"launcher",k),0);};
-    c.ownKeys=common::ownkeys::format(common::ownkeys::parse(strand::iniGet(ini,"launcher","own_keys")));c.jobBoardKey=key("job_board_key");c.hostileKey=key("hostile_key");
+    c.ownKeys=common::ownkeys::format(common::ownkeys::parse(strand::iniGet(ini,"launcher","own_keys")));
     return c;
 }
 std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupChoices& c) {
     auto b=[](bool v){return std::string(v?"1":"0");};
     std::vector<std::pair<std::string,std::string>> pairs{{"story_finish",c.storyFinish},
-            {"cutscene_skip",c.cutsceneSkip},{"cutscene_vote_seconds",std::to_string(c.cutsceneVote)},{"cutscene_watch",c.cutsceneWatch},
+            {"cutscene_skip",c.cutsceneSkip},{"cutscene_watch",c.cutsceneWatch},
             {"cutscene_watch_metres",std::to_string(c.cutsceneWatchMetres)},{"cutscene_short_seconds",std::to_string(c.cutsceneShortSeconds)},
-            {"spectate",b(c.spectate)},{"group_bosses",b(c.storyBosses)},{"group_fights",b(c.fights)},
+            {"spectate",b(c.spectate)},{"fights_together",b(c.fights)},{"skip_scenes",c.skipScenes},{"cargo_labels",c.cargoLabels},
             {"group_enemy_authority",b(c.enemyAuthority)},
-            {"story_dialogs",b(c.storyDialogs)},
-            {"body_detail_metres",std::to_string(c.bodyDetail)},{"body_hide_metres",std::to_string(c.bodyHide)}};
+            {"story_dialogs",b(c.storyDialogs)}};
     for(auto& e:extras())pairs.push_back({e.key,b(c.*e.field)});
     pairs.push_back({"story_early_finish",c.storyEarly});pairs.push_back({"story_lead",c.storyLead});
-    pairs.push_back({"cutscene_window_seconds",std::to_string(c.cutsceneWindow)});
     pairs.push_back({"joiner_cargo",c.joinerCargo});pairs.push_back({"story_take_gear",c.takeGear});pairs.push_back({"suit_color",c.suitColor});pairs.push_back({"my_character",c.myCharacter});pairs.push_back({"show_characters",b(c.showCharacters)});pairs.push_back({"self_character",b(c.selfCharacter)});
-    pairs.push_back({"own_keys",c.ownKeys});pairs.push_back({"job_board_key",keyName(c.jobBoardKey)});pairs.push_back({"hostile_key",keyName(c.hostileKey)});
+    pairs.push_back({"own_keys",c.ownKeys});
     return pairs;
 }
 CharacterPick resolveCharacter(const std::string& saved,const std::string& serverRule) {
@@ -208,19 +177,19 @@ std::string ownLookConfig(const Session& s) {
     return out;
 }
 bool launcherOnly(const std::string& key) {return key=="story_catch_up"||key=="story_offer"||key=="story_take_gear";}
-bool veteran(const std::string& key) {return key=="skip_bt_camera"||key=="hide_tips"||key=="skip_results"||key=="skip_loading_wait"||key=="skip_known_scenes"||key=="skip_all_scenes"||key=="few_cargo_labels"||key=="no_cargo_labels";}
+bool veteran(const std::string& key) {return key=="skip_bt_camera"||key=="hide_tips"||key=="skip_results"||key=="skip_loading_wait"||key=="skip_scenes"||key=="cargo_labels";}
 mod::comfort::Settings comfortOf(const GroupChoices& c) {
     mod::comfort::Settings s;s.btCamera=c.skipBtCamera;s.tips=c.hideTips;s.results=c.skipResults;s.loadingWait=c.skipLoadingWait;
-    s.scenes=c.skipAllScenes?mod::flow::Scenes::All:c.skipKnownScenes?mod::flow::Scenes::Repeated:mod::flow::Scenes::Off;
-    s.labels=c.noCargoLabels?mod::cargolabels::Show::None:c.fewCargoLabels?mod::cargolabels::Show::Few:mod::cargolabels::Show::All;return s;}
+    s.scenes=c.skipScenes=="all"?mod::flow::Scenes::All:c.skipScenes=="repeated"?mod::flow::Scenes::Repeated:mod::flow::Scenes::Off;
+    s.labels=c.cargoLabels=="none"?mod::cargolabels::Show::None:c.cargoLabels=="few"?mod::cargolabels::Show::Few:mod::cargolabels::Show::All;return s;}
 std::string veteranConfig(const Session& s) {
     std::string out;const auto& c=s.choices;
     if(c.skipBtCamera)out+=",\"skip_bt_camera\":true";
     if(c.hideTips)out+=",\"hide_tips\":true";
     if(c.skipResults)out+=",\"skip_results\":true";
     if(c.skipLoadingWait)out+=",\"skip_loading_wait\":true";
-    if(c.skipAllScenes||c.skipKnownScenes)out+=std::string(",\"skip_scenes\":\"")+(c.skipAllScenes?"all":"repeated")+"\"";
-    if(c.noCargoLabels||c.fewCargoLabels)out+=std::string(",\"cargo_labels\":\"")+(c.noCargoLabels?"none":"few")+"\"";
+    if(c.skipScenes=="all"||c.skipScenes=="repeated")out+=",\"skip_scenes\":\""+c.skipScenes+"\"";
+    if(c.cargoLabels=="none"||c.cargoLabels=="few")out+=",\"cargo_labels\":\""+c.cargoLabels+"\"";
     return out;
 }
 std::string joinerConfig(const Session& s) {
@@ -302,23 +271,16 @@ std::string groupChoicesConfig(const Session& s) {
             if(watchUsed!="near")json+=",\"cutscene_watch\":\""+watchUsed+"\"";
             if(c.cutsceneWatchMetres!=dflt.cutsceneWatchMetres&&c.cutsceneWatchMetres<=100000)json+=",\"cutscene_watch_metres\":"+std::to_string(c.cutsceneWatchMetres);
             if(c.cutsceneShortSeconds!=dflt.cutsceneShortSeconds&&c.cutsceneShortSeconds<=600)json+=",\"cutscene_short_seconds\":"+std::to_string(c.cutsceneShortSeconds);}
-        if(c.cutsceneVote!=dflt.cutsceneVote&&c.cutsceneVote>=CutsceneVoteMin&&c.cutsceneVote<=CutsceneVoteMax)json+=",\"cutscene_vote_seconds\":"+std::to_string(c.cutsceneVote);
-#ifndef MUTANT_CHOICES_WINDOW_RANGE
-        if(c.cutsceneWindow!=dflt.cutsceneWindow&&c.cutsceneWindow>=CutsceneWindowMin&&c.cutsceneWindow<=CutsceneWindowMax)
-#else
-        if(c.cutsceneWindow!=dflt.cutsceneWindow)
-#endif
-            json+=",\"cutscene_window_seconds\":"+std::to_string(c.cutsceneWindow);
     }
 #else
-    if(token)json+=",\"cutscene_skip\":\""+c.cutsceneSkip+"\",\"cutscene_vote_seconds\":"+std::to_string(c.cutsceneVote);
+    if(token)json+=",\"cutscene_skip\":\""+c.cutsceneSkip+"\"";
 #endif
 #ifndef MUTANT_CHOICES_NEEDS
     if(c.spectate&&others)json+=",\"spectate\":true";
-    // Story bosses together covers the human bosses too (Higgs, Cliff): the mod turns them on with group_bosses
-    if(c.storyBosses&&others)json+=",\"group_bosses\":true";
+    // Fights together covers the story bosses, the human ones too (Higgs, Cliff): the mod turns them on with group_bosses
+    if(c.fights&&others)json+=",\"group_bosses\":true";
 #ifndef MUTANT_CHOICES_OFF_UNWRITTEN
-    else if(!c.storyBosses)json+=",\"group_bosses\":false";   // the mod's default is on in group play: a turned-off choice is written
+    else if(!c.fights)json+=",\"group_bosses\":false";   // the mod's default is on in group play: a turned-off choice is written
 #endif
     if(c.enemyAuthority&&others&&token){json+=",\"group_enemy_authority\":true";
 #ifndef MUTANT_CHOICES_ENEMY_APPLY
@@ -329,7 +291,7 @@ std::string groupChoicesConfig(const Session& s) {
     }
 #else
     if(c.spectate)json+=",\"spectate\":true";
-    if(c.storyBosses)json+=",\"group_bosses\":true";
+    if(c.fights)json+=",\"group_bosses\":true";
 #ifndef MUTANT_CHOICES_OFF_UNWRITTEN
     else json+=",\"group_bosses\":false";
 #endif
@@ -355,12 +317,9 @@ std::string groupChoicesConfig(const Session& s) {
             if(k=="case_markers"||onUnlessOff(k)||launcherOnly(k)||veteran(k))continue;   // written by the group config itself, true or false, with the case ledger
             if(!(c.*e.field))continue;
             bool met=true;
-            if(k=="group_markers"||k=="parked_vehicles"||k=="group_voidouts"||k=="group_footpaths"||k=="group_wear"||k=="group_board"||k=="group_replays"||k=="lost_cargo_notices"||k=="group_materials"||k=="group_signs")met=token;
+            if(k=="group_markers"||k=="parked_vehicles"||k=="group_voidouts"||k=="group_footpaths"||k=="group_wear"||k=="group_board"||k=="lost_cargo_notices"||k=="group_materials"||k=="group_signs")met=token;
             else if(k=="group_ziplines")met=token&&s.buildReceived;
-            else if(k=="rider_pose"||k=="vehicle_push"||k=="group_pull_free"||k=="group_scan"||k=="group_roster"||k=="group_carry"||k=="group_signals"||k=="group_rescue")met=others;
-#ifndef MUTANT_CHOICES_SHOUT_ALONE
-            else if(k=="group_shout")met=others&&c.groupSignals;   // the mod refuses shouts without signals
-#endif
+            else if(k=="rider_pose"||k=="vehicle_push"||k=="help_each_other"||k=="group_roster"||k=="signals_near")met=others;
             else if(k=="group_load")met=handover;
 #ifdef MUTANT_CHOICES_EXTRA_NEEDS
             met=true;
@@ -368,24 +327,16 @@ std::string groupChoicesConfig(const Session& s) {
 #ifdef MUTANT_CHOICES_EXTRA_OFF
             met=false;
 #endif
-            if(met)json+=",\""+k+"\":true";
-#ifndef MUTANT_CHOICES_REPLAY_BOSS
-            // Boss Battle replays together is one box: with the story bosses the replay is one shared story boss too (the mod's
-            // group_boss_replays, which needs group_bosses); without them the replay's own life share runs.
-            if(met&&k=="group_replays"&&c.storyBosses&&others)json+=",\"group_boss_replays\":true";
-#endif
+            if(!met)continue;
+            // A box that stands for several of the mod's features writes each of them.
+            const std::vector<std::string> written=k=="help_each_other"?std::vector<std::string>{"group_pull_free","group_carry","group_rescue"}
+                :k=="signals_near"?std::vector<std::string>{"group_signals","group_shout"}:std::vector<std::string>{k};
+            for(auto& w:written)json+=",\""+w+"\":true";
 #ifndef MUTANT_CHOICES_DRIVE_APPLY
-            if(met&&others&&k=="parked_vehicles")json+=",\"vehicle_drive_apply\":true";   // the others' vehicles as real ones; the mod needs the parked vehicles for it
+            if(others&&k=="parked_vehicles")json+=",\"vehicle_drive_apply\":true";   // the others' vehicles as real ones; the mod needs the parked vehicles for it
 #endif
         }
     }
-#ifndef MUTANT_CHOICES_BODY_DEFAULT
-    GroupChoices dflt;
-    if(c.bodyDetail!=dflt.bodyDetail&&c.bodyDetail<=BodyMetresMax)json+=",\"body_detail_metres\":"+std::to_string(c.bodyDetail);
-    if(c.bodyHide!=dflt.bodyHide&&c.bodyHide<=BodyMetresMax)json+=",\"body_hide_metres\":"+std::to_string(c.bodyHide);
-#else
-    json+=",\"body_detail_metres\":"+std::to_string(c.bodyDetail)+",\"body_hide_metres\":"+std::to_string(c.bodyHide);
-#endif
     return json;
 }
 std::string openPlayConfig(const Session& s,const std::string& soFar) {
@@ -395,26 +346,17 @@ std::string openPlayConfig(const Session& s,const std::string& soFar) {
     if(!s.jobActions.empty())add("job_actions","\""+s.jobActions+"\"");
     if(s.jobActions=="boss")add("job_arena_bosses","true");
     if(s.openPublish){add("strandbox","true");add("strandbox_key",std::to_string(mod::StrandboxKey));}
-    if(s.jobHostile){add("hostile","true");add("hostile_damage",s.jobHostileDamage=="job"?"\"job\"":"\"stamina\"");if(!s.choices.hostileKey)add("hostile_key",std::to_string(OpenShoveKey));}
+    if(s.jobHostile){add("hostile","true");add("hostile_damage",s.jobHostileDamage=="job"?"\"job\"":"\"stamina\"");}
     add("job_finder","true");add("play_key",std::to_string(PlayKey));if(s.mainServer)add("job_links","true");if(!s.playAs.empty())add("play_as","\""+s.playAs+"\"");if(!s.openJob.empty())add("job_open","\""+s.openJob+"\"");
     return json;}
-std::string keyChoicesConfig(const Session& s,const std::string& soFar) {
+std::string shoveKeyConfig(const Session& s,const std::string& soFar) {
     if(s.group==Group::None)return {};
-    std::string json;
-    // What the mod calls the key the player means: one of its own may have moved there or away.
-    const auto board=common::ownkeys::parse(s.choices.ownKeys);auto c=s.choices;for(unsigned* k:{&c.jobBoardKey,&c.hostileKey})if(*k)*k=common::ownkeys::codeOf(board,*k);
-    auto has=[&](const char* k){return soFar.find(std::string("\"")+k+"\":true")!=std::string::npos;};
-#ifndef MUTANT_CHOICES_BOARD_KEY_ALWAYS
-    if(c.jobBoardKey&&c.jobBoardKey<=0xfe&&has("jobs"))json+=",\"job_board_key\":"+std::to_string(c.jobBoardKey);
-#else
-    if(c.jobBoardKey)json+=",\"job_board_key\":"+std::to_string(c.jobBoardKey);
-#endif
 #ifndef MUTANT_CHOICES_HOSTILE_KEY_ALWAYS
-    if(c.hostileKey&&c.hostileKey<=0xfe&&has("hostile"))json+=",\"hostile_key\":"+std::to_string(c.hostileKey);
+    if(soFar.find("\"hostile\":true")==std::string::npos||soFar.find("\"hostile_key\":")!=std::string::npos)return {};
 #else
-    if(c.hostileKey)json+=",\"hostile_key\":"+std::to_string(c.hostileKey);
+    (void)soFar;
 #endif
-    return json;
+    return ",\"hostile_key\":"+std::to_string(ShoveKey);
 }
 std::string strandboxKeyConfig() {
     return ",\"strandbox_key\":"+std::to_string(mod::StrandboxKey);

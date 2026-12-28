@@ -18,10 +18,8 @@ const std::vector<Option> base{
     {"NormalTips","","No tip cards","The big cards with tips on the right of the picture stay away, all but a few the game always shows. You find every tip in the cuff links. The same switch as in Group settings.",W::NextGame,H::Me,S::New},
     {"NormalResults","","Pages after a delivery go by themselves","The score, the likes and the grade after a delivery run through without a key. You still get all of it. The same switch as in Group settings.",W::NextGame,H::Me,S::New},
     {"NormalLoading","","Loading screens close by themselves","A loading screen that is done goes away without a key. The same switch as in Group settings.",W::NextGame,H::Me,S::New},
-    {"NormalKnown","","Skip scenes the game repeats","Scenes the game shows again and again, as handing in an order, the private room and the lift, are skipped by themselves; new ones play. The same switch as in Group settings.",W::NextGame,H::Me,S::New},
-    {"NormalAll","","Skip every cutscene","Every cutscene that can be skipped is skipped by itself, the story too. The same switch as in Group settings.",W::NextGame,H::Me,S::New},
-    {"NormalFew","","Fewer labels on loaded cargo","On your vehicles and carriers one package of each kind keeps its name and light, the rest have none. Cargo on the ground is marked as before. The same switch as in Group settings.",W::NextGame,H::Me,S::New},
-    {"NormalNone","","No labels on loaded cargo","Packages on your vehicles and carriers have no name and no light. Cargo on the ground is marked as before, and so is the vehicle. The same switch as in Group settings.",W::NextGame,H::Me,S::New},
+    {"NormalScenes","","Skip cutscenes by themselves","Which cutscenes are skipped without you asking: none, the scenes the game repeats, or every one, the story too. The same choice as in Group settings.",W::NextGame,H::Me,S::New},
+    {"NormalLabels","","Labels on loaded cargo","Names and lights on the packages your vehicles and carriers hold: all, one of each kind, or none. The same choice as in Group settings.",W::NextGame,H::Me,S::New},
     {"PubChoice","","Play online","Play on the main OpenStrand server with everyone: your own story and save, and matches and deliveries other players made. No invite is needed.",W::Now,H::Me,S::New},
     {"OnlineReady","online_save","Ready-made: everything unlocked","Online you play a finished save: the whole map is open and you have all the gear. It gives away how the story ends. It is fetched once (2 MB) and kept apart from your own story, which is active again when you stop.",W::NextGame,H::Me,S::Plain},
     {"OnlineOwn","","My own save","Online you go on with your own co-op story. Without one your ordinary save is copied first; the ordinary one is not changed.",W::NextGame,H::Me,S::Plain},
@@ -29,15 +27,9 @@ const std::vector<Option> base{
     {"WayDeliver","","Deliver in peace","F11 opens on the deliveries. Nobody asks you along; what others want to play still stands under Right now.",W::NextGame,H::Me,S::Plain},
     {"WayPeople","","Meet people","F11 opens on who is here, and takes you to them.",W::NextGame,H::Me,S::Plain},
     {"WayBuild","","Build","The first thing the game shows you is the key that opens Strandbox, where you build jobs of your own.",W::NextGame,H::Me,S::Plain},
-    {"PubOther","","Choose another server from a list","Shows servers other people run, from a list whose address you enter, with how quickly each one answers.",W::Now,H::Me,S::InDevelopment},
-    {"","choice","Last mode","Remembers whether you last chose to host, join, play solo or use a public server, so the launcher opens on it.",W::NextStart,H::Me,S::Plain},
+    {"","choice","Last mode","Remembers whether you last chose to host, join, play solo or play online, so the launcher opens on it.",W::NextStart,H::Me,S::Plain},
     {"Paste","","Group invite","Where to join. Paste the group invite your friend sent you, or their OpenStrand link. Join starts your game on their server.",W::Click,H::Me,S::Plain},
-    {"Primary","","Main button","Does what the chosen mode says: hosts a group server and plays, joins a friend's group, starts solo play or joins the selected public server.",W::Click,H::Me,S::Plain},
-    {"PubAddr","directory","List address","The address of the list of public servers. No list is built in: paste the address of one you trust. Only the request for the list is sent.",W::Now,H::Me,S::InDevelopment},
-    {"PubRefresh","","Refresh","Asks the list for its servers again and measures how quickly each one answers.",W::Click,H::Me,S::InDevelopment},
-    {"PubRegion","","Region","Shows only the servers of one region. The best-server button chooses among them.",W::Now,H::Me,S::InDevelopment},
-    {"PubQuick","","Join the best server","Asks the list for the least busy server of your region and joins it.",W::Click,H::Me,S::InDevelopment},
-    {"PubRows","","Public servers","The servers of the list, with their players and how quickly they answered. Select one and use the main button.",W::Click,H::Me,S::InDevelopment},
+    {"Primary","","Main button","Does what the chosen mode says: hosts a group server and plays, joins a friend's group, starts solo play or joins the main server.",W::Click,H::Me,S::Plain},
     {"VoiceMute","","Mute","Stops sending your voice to the others until you click it again. You still hear them.",W::Now,H::Me,S::InDevelopment},
     {"VoiceDeafen","","Deafen","Stops playing the others' voices and your own until you click it again.",W::Now,H::Me,S::InDevelopment},
     {"VoiceStop","","Stop voice","Turns proximity voice off for this game. Choose a voice mode in Settings to use it again.",W::Now,H::Me,S::InDevelopment},
@@ -64,30 +56,6 @@ const std::vector<Option> base{
     {"OpenSaves","","Open co-op save folder","Shows the folder where your co-op saves are kept. Co-op play never writes to your ordinary saves.",W::Click,H::Me,S::Plain},
     {"BackUp","","Back up co-op saves","Copies your co-op saves into a backup folder, so you can go back to them.",W::Click,H::Me,S::Plain},
     {"Import","","Copy my saves into co-op","Copies your ordinary saves into the co-op folder as a starting point. The ordinary saves stay as they are.",W::Click,H::Me,S::New},
-    {"TestList","","Test saves","Saves made for testing: a new game, or a game far along. They are used only for co-op play.",W::Click,H::Me,S::Plain},
-    {"UseTest","","Use this test save","Puts the selected test save in your co-op folder. The save you had there is kept in a backup folder.",W::Click,H::Me,S::Plain},
-    {"GetTest","","Get test saves","Opens the page in your browser where the test saves can be downloaded. Nothing is installed until you choose a save.",W::Click,H::Me,S::Plain},
-    // ---- Challenges
-    {"ChRecorded","","Recorded routes","The routes you recorded in the game with K, newest first. Select one to give it rules.",W::Click,H::Me,S::InDevelopment},
-    {"ChName","","Challenge name","The name other players see for this challenge.",W::Click,H::Me,S::InDevelopment},
-    {"ChWidth","","Corridor","How wide the allowed path around the route is, in metres. Leaving it for too long fails the run.",W::Click,H::Me,S::InDevelopment},
-    {"ChStart","","Start zone","The size of the circle around the start, in metres. The clock starts when you leave it into the corridor.",W::Click,H::Me,S::InDevelopment},
-    {"ChFinish","","Finish zone","The size of the circle around the finish, in metres. Reaching it ends the run.",W::Click,H::Me,S::InDevelopment},
-    {"ChGrace","","Grace","How many seconds you may stay outside the corridor before the run fails.",W::Click,H::Me,S::InDevelopment},
-    {"ChTime","","Time limit","The minutes a run may take. 0 means no limit.",W::Click,H::Me,S::InDevelopment},
-    {"ChCases","","Cases to carry","The fewest cases you must carry during the run. 0 means no rule.",W::Click,H::Me,S::InDevelopment},
-    {"ChVehicles","","No vehicles","Forbids bikes, trucks and riding along on another player's vehicle during the run.",W::Click,H::Me,S::InDevelopment},
-    {"ChCopy","","Copy string","Copies the challenge as a line of text that you can send to anyone, who can then paste it to run it.",W::Click,H::Me,S::InDevelopment},
-    {"ChUse","","Run it next game","Makes this challenge the one your next game runs.",W::NextGame,H::Me,S::InDevelopment},
-    {"ChPublish","","Publish on the group server","Puts the challenge on your group server for its players to run, if the server's rules allow it.",W::Click,H::Me,S::InDevelopment},
-    {"ChPaste","","Paste a challenge","Where you paste the text of a challenge someone sent you.",W::Click,H::Me,S::InDevelopment},
-    {"ChServer","","Server's challenges","The challenges published on your group server. Select one to run it.",W::Click,H::Me,S::InDevelopment},
-    {"ChRefresh","","Refresh the server's challenges","Asks your group server for its challenges again.",W::Click,H::Me,S::InDevelopment},
-    {"ChRun","","Run this challenge next game","Makes the challenge you pasted or selected the one your next game runs.",W::NextGame,H::Me,S::InDevelopment},
-    {"ChClear","","Run no challenge","Your next game runs no challenge.",W::NextGame,H::Me,S::InDevelopment},
-    {"ChResults","","Your runs","Your finished runs. A run of a challenge from the server can be sent to its board.",W::Click,H::Me,S::InDevelopment},
-    {"ChSend","","Send to server","Sends the selected run to the board of its challenge on the group server.",W::Click,H::Me,S::InDevelopment},
-    {"","challenge","Chosen challenge","The challenge your next game runs. It is cleared with Run no challenge.",W::NextGame,H::Me,S::InDevelopment},
     // ---- Jobs
     {"JSort","","Sort jobs","Chooses the order of the job list.",W::Now,H::Me,S::Plain},
     {"JFilter","","Filter jobs","Shows only the jobs of one kind.",W::Now,H::Me,S::Plain},
@@ -122,7 +90,6 @@ const std::vector<Option> base{
     {"HostElsewhere","","How friends elsewhere can join","The steps for friends who are not in your home: your router, or Tailscale.",W::Click,H::Me,S::Plain},
     {"SubGame","","Game and launcher","The game folder, how many players you see, voice chat and links.",W::Now,H::Me,S::Plain},
     {"SubGroup","","Playing together","Your play style, your character and what you share with the players near you.",W::Now,H::Me,S::Plain},
-    {"SubChallenges","","Challenges","Record a route in the game and race others on it.",W::Now,H::Me,S::InDevelopment},
     {"SubJobs","","Jobs","Jobs other players made on your group server.",W::Now,H::Me,S::InDevelopment},
     {"SubAbout","","About and help","The version, updates, the guide and bug reports.",W::Now,H::Me,S::Plain},
     {"BuildReceived","build_received","Build other players' structures","Builds the structures the server hands your game at once, even where the game's own spacing and area checks would stop them. One may overlap something in your world.",W::NextGame,H::Me,S::Plain},
@@ -140,7 +107,7 @@ const std::vector<Option> base{
     {"StyleStory","","Story with friends","Recommended. Friends who play the story together, with every new co-op feature on: cases of a shared order are one set, cargo is handed over and loaded, finishing early needs agreement, cutscenes are voted on.",W::NextGame,H::Group,S::Plain},
     {"StyleTogether","","Stay together","For a group that does everything side by side: every case is needed and everyone votes. One player who is away holds up the others.",W::NextGame,H::Group,S::New},
     {"StyleOwn","","Own pace","Sets the group settings so that you see each other and play your own stories side by side, nobody waits for anybody and the new co-op features are off.",W::NextGame,H::Me,S::Plain},
-    {"StyleReset","","Use the recommended settings","Puts every group setting back to the recommended style. Your keys and distances stay as they are.",W::Click,H::Me,S::Plain},
+    {"StyleReset","","Use the recommended settings","Puts every group setting back to the recommended style. Your keys stay as they are.",W::Click,H::Me,S::Plain},
     {"StyleForAll","style_for_all","Everyone uses my choices","When you host a group server, everyone who joins uses your group settings for that session. Quick chat, gestures, the player list and keys stay theirs. Their saved settings are not changed.",W::AsHost,H::Host,S::Plain},
     {"LanguageBox","language","Language","The language of the launcher and of what is drawn over the game: building, the job finder, matches. Automatic: the launcher takes the one of Windows, the drawing over the game the one your game is set to.",W::Now,H::Me,S::New},
     {"","crash_seen_ms","Crash notice seen","Remembers the time of the newest game crash the launcher told you about, so the notice shows once for each crash.",W::Click,H::Me,S::Plain},
@@ -160,23 +127,15 @@ const std::vector<Option> base{
     {"CutsceneWatch","cutscene_watch","Watching a friend's cutscene","A friend's cutscene starts for you and moves you there: never, near (120 m) or anywhere. Automatic is near in a shared story, never in your own. Private rooms and short cutscenes never move you. The host may have set this.",W::NextGame,H::Group,S::New},
     {"","cutscene_watch_metres","Distance of near","How many metres from a friend's cutscene you still count as near, from 0 (no limit) to 100000. The default is 120.",W::NextGame,H::Group,S::New},
     {"","cutscene_short_seconds","Shortest cutscene that moves you","Cutscenes shorter than this many seconds, from 0 (any length) to 600, never move you; they may still start where you are. The default is 15.",W::NextGame,H::Group,S::New},
-    {"CutsceneVote","cutscene_vote_seconds","Waiting for votes","How many seconds, from 10 to 120, you wait for the others to vote before you can skip alone. Does nothing while everyone skips alone.",W::NextGame,H::Group,S::New},
-    {"CutsceneWindow","cutscene_window_seconds","Players in a cutscene together","How many seconds apart, from 10 to 600, players can enter the same cutscene and still vote together. Does nothing while everyone skips alone.",W::NextGame,H::Group,S::New},
     {"QuickChatBox","quick_chat","Quick chat wheel","Hold X in the game to pick one of eight fixed lines to say to the group. Needs text chat on the server.",W::NextGame,H::Me,S::New},
     {"Spectate","spectate","Watch other players' deliveries","Watch a player near you make a delivery through their view, from the player list (hold O). Needs Player list and other players shown.",W::NextGame,H::Me,S::New},
-    {"StoryBosses","group_bosses","Story bosses together","Players near each other fight a story boss together, with one health bar for all of them.",W::NextGame,H::Group,S::New},
-    {"FightsBox","group_fights","Fights together","A fight with catchers in your game is offered to the players near you, who may join as visitors, and your game joins the fights they offer.",W::NextGame,H::Group,S::New},
+    {"FightsBox","fights_together","Fights together","Players near each other fight a story boss with one health bar. A fight with catchers is offered to them, they may join as visitors, and your game joins theirs. Needs other players shown.",W::NextGame,H::Group,S::New},
     {"EnemyAuth","group_enemy_authority","MULEs and BTs react to every Sam","The MULEs and Homo Demens of a camp go for the player they would fight, in whichever game, and hits count for everyone. BTs go for whoever they hear, and you see it. Needs the server to share enemies and other players shown.",W::NextGame,H::Group,S::New},
-    {"BodyDetail","body_detail_metres","Simple characters beyond","Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies. This saves frame rate.",W::NextGame,H::Me,S::Plain},
-    {"BodyHide","body_hide_metres","Hidden characters beyond","Beyond this distance, in metres, other players' characters are hidden and shown as markers. 0 never hides. This saves frame rate.",W::NextGame,H::Me,S::Plain},
     // ---- Group settings: the built features that had no control (owner, 2026-12-01: every built option is shown; only
     // an unfinished feature is labelled, and the label says what is missing)
-    {"GroupPullFree","group_pull_free","Help a caught player struggle free","Press N next to a player caught by a BT to help them struggle free. Needs other players shown.",W::NextGame,H::Group,S::New},
-    {"GroupCarry","group_carry","Carry a player who is down","Press H next to a player who is down or caught to carry them, and again to set them down. Needs other players shown. H is also the hand-over key: it carries while a player near you is down or caught, and hands over otherwise.",W::NextGame,H::Group,S::New},
+    {"HelpEachOther","help_each_other","Help each other","Next to a friend who is caught or down: N helps them struggle free or gives them blood, H carries them. H carries while you carry one or a friend near you is down or caught, else it hands over cargo. Needs other players shown.",W::NextGame,H::Group,S::New},
     {"GroupLoad","group_load","Load cargo onto a friend's vehicle","Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it. Needs other players shown and a server that keeps the cases.",W::NextGame,H::Group,S::New},
-    {"GroupSignals","group_signals","Signals of players near","Players near you who are down, caught or calling are told to you by name, with their blood and stamina. Needs other players shown.",W::NextGame,H::Group,S::New},
-    {"GroupShout","group_shout","Shouts","A call from a player within 80 m is voiced on their body. Needs Signals of players near.",W::NextGame,H::Group,S::New},
-    {"GroupRescue","group_rescue","Blood for a player who is down","Press N next to a player who is down or caught to give them blood. Needs other players shown.",W::NextGame,H::Group,S::New},
+    {"GroupSignals","signals_near","Signals of players near","Players near you who are down, caught or calling are told to you by name, with their blood and stamina, and a call within 80 m is voiced on their body. Needs other players shown.",W::NextGame,H::Group,S::New},
     {"LostCargoNotices","lost_cargo_notices","Lost cargo notices","You are told when another player delivers cargo you lost. Needs the server's notice key, which a current server gives.",W::NextGame,H::Group,S::New},
     {"GroupMaterials","group_materials","Materials and repairs together","The materials and repairs of a shared structure follow the structure, whoever pays. Needs a group server that shares structures.",W::NextGame,H::Group,S::New},
     {"GroupSigns","group_signs","Signs at once","Signs other players put up stand in your game within seconds. Needs a group server that shares structures.",W::NextGame,H::Group,S::New},
@@ -196,10 +155,8 @@ const std::vector<Option> base{
     {"HideTips","hide_tips","No tip cards","The big cards with tips on the right of the picture stay away, all but a few the game always shows. You find every tip in the cuff links. It sets the game's own option for them. Needs nothing else; works in every mode and alone.",W::NextGame,H::Me,S::New},
     {"SkipResults","skip_results","Pages after a delivery go by themselves","The score, the likes and the grade after a delivery run through without a key. You still get all of it. For players who know the game. Needs nothing else; works in every mode and alone.",W::NextGame,H::Me,S::New},
     {"SkipLoadingWait","skip_loading_wait","Loading screens close by themselves","A loading screen that is done goes away without a key. For players who do not read the tips. Needs nothing else; works in every mode and alone.",W::NextGame,H::Me,S::New},
-    {"SkipKnownScenes","skip_known_scenes","Skip scenes the game repeats","Scenes the game shows again and again, as handing in an order, the private room and the lift, are skipped by themselves; new ones play. In a group with a vote it votes for you. Needs nothing else; works in every mode and alone.",W::NextGame,H::Me,S::New},
-    {"SkipAllScenes","skip_all_scenes","Skip every cutscene","Every cutscene that can be skipped is skipped by itself, the story too. In a group with a vote it votes for you. For players who have seen it all. Needs nothing else; works in every mode and alone.",W::NextGame,H::Me,S::New},
-    {"FewCargoLabels","few_cargo_labels","Fewer labels on loaded cargo","On your vehicles and carriers one package of each kind keeps its name and light, the rest have none. Cargo on the ground is marked as before. For players who know the game. Needs nothing else; works in every mode and alone.",W::NextGame,H::Me,S::New},
-    {"NoCargoLabels","no_cargo_labels","No labels on loaded cargo","Packages on your vehicles and carriers have no name and no light. Cargo on the ground is marked as before, and so is the vehicle. For players who know the game. Needs nothing else; works in every mode and alone.",W::NextGame,H::Me,S::New},
+    {"SkipScenes","skip_scenes","Skip cutscenes by themselves","Which cutscenes are skipped without you asking: none, the scenes the game repeats (an order handed in, the private room, the lift), or every one, the story too. In a group with a vote it votes for you. Needs nothing else; works alone too.",W::NextGame,H::Me,S::New},
+    {"CargoLabels","cargo_labels","Labels on loaded cargo","Names and lights on the packages your vehicles and carriers hold: all, one package of each kind, or none. Cargo on the ground is marked as before. Needs nothing else; works in every mode and alone.",W::NextGame,H::Me,S::New},
     {"MyCharacter","my_character","My character","Others see you as this character, and with See myself as my character on, so do you. A few characters that draw nothing outside their cutscene are not offered, and a server may allow only some. Sam, Fragile and Cliff (naked) are naked on purpose.",W::NextGame,H::Me,S::New},
     {"SuitColor","suit_color","Colour of Sam's suit","All 17 colours of the private room, also those you have not earned yet. Your friends see it too. The group menu changes it while you play. A colour you then pick in the private room stays. A character other than Sam keeps its own clothes.",W::NextGame,H::Me,S::New},
     {"TakeGear","story_take_gear","My gear when I go on from another save","When another player's save takes the place of yours: keep your own gear and lockers, get both, or play with what that save has. Nothing is lost: what you do not play with is kept, and F9 in the game gives it to you.",W::NextGame,H::Me,S::New},
@@ -208,7 +165,6 @@ const std::vector<Option> base{
     {"SelfCharacter","self_character","See myself as my character","See yourself as the character you picked, not only the others. You are Sam again in the private room, while your clothes change, in loads and cutscenes. Off keeps your own Sam.",W::NextGame,H::Me,S::New},
     {"GestureBox","gestures","Gestures","Keys 1 to 5 on the number pad make your character gesture, and the players near you see it. Group play only.",W::NextGame,H::Me,S::New},
     {"GroupRoster","group_roster","Player list","Hold O to list the players on the server with distance and state. [ and ] mark one and show where they are; the camera does not follow them. Needs other players shown.",W::NextGame,H::Me,S::New},
-    {"GroupScan","group_scan","Share Odradek scans","When you scan, the players near you are told what it found, as a message and marks. Needs other players shown.",W::NextGame,H::Group,S::Unfinished,"the game's own scan reveal is not shown for another player's scan"},
     {"GroupMarkers","group_markers","Share map pins","The pins you put on your map show on the other players' maps with your name, and theirs on yours. The server's map rule must allow it.",W::NextGame,H::Group,S::New},
     {"RiderPose","rider_pose","Seated riders","A player who rides along on a truck or bike (J) sits in the seat and is set down beside it, instead of standing on it. Needs other players shown.",W::NextGame,H::Me,S::New},
     {"VehiclePush","vehicle_push","Solid vehicles","Other players' vehicles are solid: you cannot walk through them, and your own vehicle is moved out of theirs. Needs other players shown.",W::NextGame,H::Me,S::New},
@@ -218,11 +174,8 @@ const std::vector<Option> base{
     {"GroupWear","group_wear","Timefall wear in step","A shared structure wears the same in every game: yours follows the builder's. Needs a group server that shares structures.",W::NextGame,H::Group,S::New},
     {"GroupZiplines","group_ziplines","Ziplines across players","The ziplines other players built join your network: broken links are repaired and levels are shared. Needs Build other players' structures in Settings.",W::NextGame,H::Group,S::New},
     {"GroupBoard","group_board","Shared delivery board","Press P, then Next page, to see the other players' active orders with destination and cargo. The server's board rule must allow it.",W::NextGame,H::Group,S::New},
-    {"GroupReplays","group_replays","Boss Battle replays together","A Boss Battle replay you start also starts in the private rooms of players who chose this, and you fight one boss. Needs a group server that shares enemies, and Story bosses together for one shared boss.",W::NextGame,H::Group,S::InDevelopment},
     {"KeysBox","own_keys","Show and change the co-op keys","Every key the mod uses, what it does, and another one for it if you like. A line under a key says when the game uses that one too.",W::NextGame,H::Me,S::New},
-    {"KeysReset","","Back to the usual keys","Puts every co-op key back where it was at first. The job board's key and the one to shove stay as you chose them.",W::NextGame,H::Me,S::New},
-    {"BoardKey","job_board_key","Key for the job board","A key that opens the job board in the game, besides the menu on F7. Off keeps F7 only. Needs jobs: queue one or turn on Publish jobs from Strandbox.",W::NextGame,H::Me,S::InDevelopment},
-    {"HostileKey","hostile_key","Key to shove in a hostile race","A key that shoves a nearby runner in a hostile race. Off leaves only the job's own shove. Needs a job queued as hostile.",W::NextGame,H::Me,S::InDevelopment},
+    {"KeysReset","","Back to the usual keys","Puts every co-op key back where it was at first.",W::NextGame,H::Me,S::New},
     // ---- About
     {"Guide","","How to play with friends","Shows step by step how to play with friends, for the one who hosts and the ones who join. F1 does the same.",W::Click,H::Me,S::Plain},
     {"FirstTime","","First time here?","Shows step by step how to play with friends, for the one who hosts and the ones who join.",W::Click,H::Me,S::Plain},
@@ -233,7 +186,6 @@ const std::vector<Option> base{
     {"UpdateCheck","","Check for updates","Asks the release page whether a newer version exists. Nothing about you is sent.",W::Click,H::Me,S::Plain},
     {"UpdateInstall","","Download and install","Downloads the newer version, checks it and installs it.",W::Click,H::Me,S::Plain},
     {"WhatsNew","","What is new","Shows what this version brought.",W::Click,H::Me,S::Plain},
-    {"UpdateSkip","update_skipped","Skip this version","Stops the launcher from offering this version again. A later one is still offered.",W::Click,H::Me,S::InDevelopment},
     {"UpdateAuto","update_check","Check once a day","Asks the release page for a newer version once a day. Nothing about you is sent.",W::NextStart,H::Me,S::Plain},
     {"UpdatePre","update_prereleases","Offer pre-releases","Also offers release candidates, which are newer but less tested.",W::NextStart,H::Me,S::InDevelopment},
     {"","update_last","Last update check","When the launcher last asked for a newer version. It decides when the daily check is due.",W::NextStart,H::Me,S::Plain},
@@ -265,13 +217,10 @@ const std::vector<Option>& table(){
             if(!std::strcmp(o.control,"StoryFinish"))o.control="StoryFinishBox";
 #endif
 #ifdef MUTANT_OPTIONS_NEW_PLAIN
-            if(!std::strcmp(o.control,"GroupRescue"))o.status=Status::Plain;
+            if(!std::strcmp(o.control,"HelpEachOther"))o.status=Status::Plain;
 #endif
 #ifdef MUTANT_OPTIONS_SHARED_NEW
             if(!std::strcmp(o.control,"HostShared"))o.status=Status::New;
-#endif
-#ifdef MUTANT_OPTIONS_SCAN_NO_MISSING
-            if(!std::strcmp(o.control,"GroupScan"))o.missing="";
 #endif
 #ifdef MUTANT_OPTIONS_TRIED_WORDS
             if(!std::strcmp(o.control,"Spectate"))o.what="Lets you watch a player near you make a delivery. Not yet tried in a real game.";
@@ -286,7 +235,7 @@ const std::vector<Option>& table(){
             if(!std::strcmp(o.control,"GroupLoad"))o.what="Press H next to another player's truck, bike or carrier to load the cargo you hold onto it.";
 #endif
 #ifdef MUTANT_OPTIONS_BUILT_LABELLED
-            if(!std::strcmp(o.control,"GroupCarry")){o.status=Status::Unfinished;o.missing="a part that is not named here";}
+            if(!std::strcmp(o.control,"HelpEachOther")){o.status=Status::Unfinished;o.missing="a part that is not named here";}
 #endif
 #ifdef MUTANT_OPTIONS_FINISH_HOST
             if(!std::strcmp(o.control,"StoryFinish"))o.what="Finish alone, meet at your destinations first, or let the story host hand in and be offered their save at your next start. The host may have set this.";

@@ -1,15 +1,13 @@
 // Game-free check of the launcher's option text (options_text.h): every control of the launcher window and every key of
 // launcher.ini has a plain explanation, and the explanations follow docs/STYLE.md. It reads main.cpp as text for the
 // controls (`control(page,Identifier,L"BUTTON"...)`) and the launcher.ini keys, and asks the portable code for the keys
-// it writes (updates, voice, the public list, the job queue, the challenge, the group choices).
+// it writes (updates, voice, the job queue, the group choices).
 // usage: options-text-test main.cpp
 #include "options_text.h"
 #include "advice.h"
-#include "challenges.h"
 #include "group_features.h"
 #include "jobs.h"
 #include "playflow.h"
-#include "publiclist.h"
 #include "settings.h"
 #include "update.h"
 #include "voice_client.h"
@@ -95,20 +93,18 @@ int main(int argc,char** argv){
     auto add=[&](const std::vector<std::pair<std::string,std::string>>& pairs){for(auto& kv:pairs)keys.insert(kv.first);};
     add(launcher::update::settingsPairs(launcher::update::Settings{}));
     add(ds::voice::settingsPairs(ds::voice::Settings{}));
-    add(launcher::publiclist::settingPairs("http://127.0.0.1:1"));
     add(launcher::groupChoicesPairs(launcher::GroupChoices{}));
     keys.insert(launcher::advice::DefaultsKey);   // written by the one-time upgrade of the defaults (advice.h)
     add(launcher::playflow::hostPairs(launcher::playflow::HostSettings{}));
-    {   // the job queue and the challenge write their own keys into the file's text
+    {   // the job queue writes its own keys into the file's text
         auto ini=launcher::jobs::remember("",launcher::jobs::Queue{"p","s","m",""});
-        ini=launcher::challenges::choose(ini,"");
         for(auto& k:matches(ini,std::regex(R"(\n?([a-z_]+)=)")))keys.insert(k);
     }
     for(auto& k:keys)check_msg(inis.count(k)>0,"launcher.ini key without an explanation: "+k);
     for(auto& k:inis)check_msg(keys.count(k)>0,"explanation for a launcher.ini key nothing writes or reads: "+k);
 
     // ---- the options added with the Group settings page
-    for(auto key:{"cutscene_skip","cutscene_vote_seconds"}){   // built, the whole group must choose the same, no label
+    for(auto key:{"cutscene_skip"}){   // built, the whole group must choose the same, no label
         auto o=op::forIni(key);
         check_msg(o&&o->who==op::Who::Group&&o->status!=op::Status::Unfinished,std::string("the cutscene choices are built and the group's: ")+key);
     }
@@ -127,13 +123,13 @@ int main(int argc,char** argv){
     // Split story cargo is always on in group play (owner, 2026-12-04): it has no control, and no story choice says it needs one.
     check_msg(!op::forIni("share_story_cases")&&!op::forControl("StoryCases"),"split story cargo is not a choice");
     for(auto key:{"story_finish","story_lead","story_early_finish"}){auto o=op::forIni(key);check_msg(o&&std::string(o->what).find("Split story cargo")==std::string::npos,std::string("a story choice does not ask for a switch that is gone: ")+key);}
-    for(auto key:{"cutscene_vote_seconds","cutscene_window_seconds"}){auto o=op::forIni(key);check_msg(o&&std::string(o->what).find("Does nothing while everyone skips alone.")!=std::string::npos,std::string("a vote setting says when it does nothing: ")+key);}
     {std::vector<std::string> order;for(auto& o:op::all())if(std::string(o.ini).rfind("story_",0)==0)order.push_back(o.ini);
      check_msg(order==std::vector<std::string>({"story_finish","story_lead","story_early_finish","story_dialogs","story_panel","story_finish_myself","story_catch_up","story_offer","story_take_gear"}),"the story choices are listed in the order the page shows them");}
-    for(auto key:{"spectate","group_fights","group_bosses","group_enemy_authority"}){
+    for(auto key:{"spectate","fights_together","group_enemy_authority"}){
         auto o=op::forIni(key);check_msg(o&&o->status!=op::Status::Unfinished,std::string("a built group option has no label: ")+key);}
-    check_msg(op::forIni("group_fights")&&!op::forIni("host_fights")&&!op::forIni("join_fights")&&!op::forControl("FightsHost")&&!op::forControl("FightsJoin")&&std::string(op::forIni("group_fights")->control)=="FightsBox","one box for the fights: the mod's host_fights and join_fights have no launcher option of their own");
-    check_msg(op::forIni("body_detail_metres")&&op::forIni("body_hide_metres"),"the far-character distances are explained");
+    check_msg(op::forIni("fights_together")&&!op::forIni("host_fights")&&!op::forIni("join_fights")&&!op::forIni("group_bosses")&&!op::forControl("FightsHost")&&!op::forControl("FightsJoin")&&std::string(op::forIni("fights_together")->control)=="FightsBox","one box for the fights: the story bosses and the catchers have no option of their own");
+    // What the launcher no longer offers: the mod keeps the settings, and writes its own values for them.
+    for(auto k:{"cutscene_vote_seconds","cutscene_window_seconds","body_detail_metres","body_hide_metres","job_board_key","hostile_key","group_scan","group_replays","directory","challenge","update_skipped"})check_msg(!op::forIni(k),std::string("a removed setting has no entry: ")+k);
     {   // My character and Show characters (character choice): personal, new, and the text says what the others see and what is offered
         auto o=op::forIni("my_character");
         check_msg(o&&o->who==op::Who::Me&&o->status==op::Status::New&&o->control==std::string("MyCharacter"),"My character is a personal new option");
@@ -160,8 +156,8 @@ int main(int argc,char** argv){
     for(auto k:{"lan","tailscale","privacy","world","legacy_lobby"})check_msg(!op::forIni(k),std::string("a retired lobby key has no entry: ")+k);
     for(auto c:{"HostShared","HostOwn","PlayChange","PtList","PtStart","PtNew","PtUse","PtUndo","BuildReceived","OthersDrawn"}){auto o=op::forControl(c);check_msg(o&&o->status==op::Status::Plain,std::string("a finished option has no tag: ")+c);}
     // owner, 2026-12-04: the testing focus is story co-op; every other new mode is in development
-    for(auto c:{"StoryFinish","StoryLead","StoryEarly","CutsceneSkip","CutsceneVote","StoryBosses","EnemyAuth","GroupLoad","GroupRoster","RiderPose","GroupSignals","GroupRescue","GroupMaterials","GroupSigns","LostCargoNotices","StoryPanel","CaseMarkers"}){auto o=op::forControl(c);check_msg(o&&o->status==op::Status::New,std::string("a story co-op feature to test: ")+c);}
-    for(auto c:{"ChRecorded","ChRun","PublishJobs","HostileKey","BoardKey","GroupReplays","PubOther","Strand","Owner"}){auto o=op::forControl(c);check_msg(o&&o->status==op::Status::InDevelopment,std::string("a mode that is not ready: ")+c);}
+    for(auto c:{"StoryFinish","StoryLead","StoryEarly","CutsceneSkip","FightsBox","EnemyAuth","GroupLoad","GroupRoster","RiderPose","GroupSignals","HelpEachOther","GroupMaterials","GroupSigns","LostCargoNotices","StoryPanel","CaseMarkers"}){auto o=op::forControl(c);check_msg(o&&o->status==op::Status::New,std::string("a story co-op feature to test: ")+c);}
+    for(auto c:{"PublishJobs","Strand","Owner"}){auto o=op::forControl(c);check_msg(o&&o->status==op::Status::InDevelopment,std::string("a mode that is not ready: ")+c);}
     check_msg(!op::forIni("group"),"the earlier group server key is not an option any more (playflow migrates it)");
     for(auto c:{"HostShared","HostOwn"}){auto o=op::forControl(c);check_msg(o&&o->who==op::Who::Host&&op::help(*o).find("The host decides")!=std::string::npos,std::string("a host choice shows that the host decides: ")+c);}
     {auto o=op::forControl("HostShared");check_msg(o&&o->status==op::Status::Plain&&std::string(o->ini)=="host_story","the shared story is finished (released in 0.3.0)");}
@@ -178,18 +174,15 @@ int main(int argc,char** argv){
             // a feature that needs another choice, the server or other players shown says so in its own text
             if(o)check_msg(std::string(o->what).find("Needs")!=std::string::npos||std::string(o->what).find("must allow")!=std::string::npos||std::string(o->what).find("Group play only")!=std::string::npos,std::string("it says what it needs: ")+e.key);
         }
-        check_msg(listed.size()==42,"forty-two group features have a box, not "+std::to_string(listed.size()));
+        check_msg(listed.size()==33,"thirty-three group features have a box, not "+std::to_string(listed.size()));
         auto load=op::forIni("group_load");check_msg(load&&std::string(load->what).find("keeps the cases")!=std::string::npos,"load needs the server that keeps the cases, and says so");
-        auto br=op::forIni("group_replays");check_msg(br&&std::string(br->what).find("Story bosses together")!=std::string::npos&&!op::forIni("group_boss_replays")&&!op::forControl("BossReplays"),"one box for Boss Battle replays together: it says what the story bosses add, and the boss on demand has no box of its own");
         auto zip=op::forIni("group_ziplines");check_msg(zip&&std::string(zip->what).find("Build other players")!=std::string::npos,"ziplines need the received structures, and say so");
-        for(auto key:{"own_keys","job_board_key","hostile_key"}){auto o=op::forIni(key);check_msg(o&&*o->control&&o->who==op::Who::Me,std::string("a key choice: ")+key);}
-        {auto o=op::forIni("job_board_key");check_msg(o&&std::string(o->what).find("Needs jobs")!=std::string::npos,"the job board key says it needs jobs");}
-        {auto carry=op::forIni("group_carry");check_msg(carry&&std::string(carry->what).find("hands over")!=std::string::npos,"the carry box says how it shares H with the hand-over");}
-        {auto o=op::forIni("hostile_key");check_msg(o&&std::string(o->what).find("hostile")!=std::string::npos,"the shove key says it needs a hostile job");}
-        // what is unfinished, from the code and docs/status/features.toml (the Odradek reveal is not made; the colour is not drawn)
+        for(auto key:{"own_keys"}){auto o=op::forIni(key);check_msg(o&&*o->control&&o->who==op::Who::Me,std::string("a key choice: ")+key);}
+        {auto help=op::forIni("help_each_other");check_msg(help&&std::string(help->what).find("hands over")!=std::string::npos,"the help box says how it shares H with the hand-over");}
+        // nothing half-made is offered
         std::set<std::string> unfinished;
         for(auto& o:op::all())if(o.status==op::Status::Unfinished)unfinished.insert(*o.ini?o.ini:o.control);
-        check_msg(unfinished==std::set<std::string>({"group_scan"}),"the unfinished options are exactly the ones the code says (the Odradek reveal is not shown)");
+        check_msg(unfinished.empty(),"no unfinished option is offered");
         // keys the mod does not read at all are not offered
         for(auto key:{"cutscene_together","share_story_orders"})check_msg(!op::forIni(key),std::string("an option the mod does not act on is not offered: ")+key);
     }

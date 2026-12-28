@@ -45,11 +45,10 @@ struct Release {
 std::vector<Release> parseReleases(const std::string& json);
 
 // The player's settings (launcher.ini [launcher]): update_check (default on), update_prereleases (default off),
-// update_last (UTC seconds of the last check), update_skipped (a version tag the player declined).
+// update_last (UTC seconds of the last check).
 struct Settings {
     bool check=true,prereleases=false;
     int64_t last=0;
-    std::string skipped;
 };
 Settings settingsFromIni(const std::string& ini);
 std::vector<std::pair<std::string,std::string>> settingsPairs(const Settings&);
@@ -58,7 +57,7 @@ std::vector<std::pair<std::string,std::string>> settingsPairs(const Settings&);
 // as due).
 bool due(const Settings&,int64_t now);
 // The newest release newer than `current` that the settings allow: a pre-release version only with
-// `prereleases`, and never the one the player skipped. Empty when there is none.
+// `prereleases`. Empty when there is none.
 std::optional<Release> choose(const std::vector<Release>&,const std::string& current,const Settings&);
 
 // The one-line hash file of a release: "<64 hex>  <name>" (sha256sum format, a "*" before the name allowed) or the
@@ -82,14 +81,14 @@ std::string blocked(bool gameRunning);
 // network or TLS failed.
 using Fetch=std::function<bool(const std::string& url,size_t maxBytes,int& status,std::string& body)>;
 
-enum class State {Off,NotDue,Offline,Current,Available,Skipped,Failed};
+enum class State {Off,NotDue,Offline,Current,Available,Failed};
 struct Outcome {
     State state=State::Off;
     Release release;      // Available: the release offered
     std::string message;  // one sentence for the About page
     bool asked=false;     // a request was made (the caller then records the time)
 };
-// Check once. `force` is About's "Check for updates": it ignores the switch, the day and the skipped version.
+// Check once. `force` is About's "Check for updates": it ignores the switch and the day.
 // Offline (the request did not complete) and a refused or odd answer are different from "no update": the first is
 // silent in the automatic check, the second a message.
 Outcome check(const Fetch&,const std::string& current,const Settings&,int64_t now,bool force);

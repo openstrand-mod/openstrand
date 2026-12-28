@@ -395,7 +395,7 @@ std::vector<Menu::Entry> Menu::switches() const {
     return out;}
 // Those the running game looks at all the time, or takes over by itself (Runtime::settingNow).
 bool countsNow(const std::string& key){
-    static const std::set<std::string> now={"skip_bt_camera","hide_tips","skip_results","skip_loading_wait","skip_known_scenes","skip_all_scenes","few_cargo_labels","no_cargo_labels","case_markers","people_on_way","suit_color"};
+    static const std::set<std::string> now={"skip_bt_camera","hide_tips","skip_results","skip_loading_wait","skip_scenes","cargo_labels","case_markers","people_on_way","suit_color"};
     return now.count(key)!=0;}
 std::vector<Setting> settingsOf(std::vector<world::menusettings::Choice> all,const world::menusettings::Wishes& w,const world::menusettings::Wishes& atStart){
     std::vector<Setting> out;

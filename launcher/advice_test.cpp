@@ -17,8 +17,8 @@ namespace {
 }
 int main(){
     // "I have played this before" is each player's own: no style turns it on or off, and it does not make a mix of a style.
-    for(auto st:{launcher::advice::Style::Story,launcher::advice::Style::Together,launcher::advice::Style::Own}){launcher::advice::Set s;s.choices.skipResults=s.choices.skipAllScenes=true;s=launcher::advice::apply(st,s);
-        if(!(s.choices.skipResults&&s.choices.skipAllScenes&&!s.choices.skipBtCamera&&launcher::advice::styleOf(s)==st&&!launcher::advice::shared("skip_results")&&launcher::advice::rule(s).find("skip_")==std::string::npos)){std::puts("advice: a style touches what the player goes through by himself");return 1;}}
+    for(auto st:{launcher::advice::Style::Story,launcher::advice::Style::Together,launcher::advice::Style::Own}){launcher::advice::Set s;s.choices.skipResults=true;s.choices.skipScenes="all";s=launcher::advice::apply(st,s);
+        if(!(s.choices.skipResults&&s.choices.skipScenes=="all"&&!s.choices.skipBtCamera&&launcher::advice::styleOf(s)==st&&!launcher::advice::shared("skip_results")&&launcher::advice::rule(s).find("skip_")==std::string::npos)){std::puts("advice: a style touches what the player goes through by himself");return 1;}}
     namespace ad=launcher::advice;using S=ad::Style;
     const ad::Set none=ad::apply(S::Own,ad::Set{});   // every choice off (what a defaulted Set has on is on in every style but Own)
     check_msg(ad::styles().size()==3&&ad::styles().front().style==S::Story,"three styles, the recommended one first");
@@ -28,7 +28,6 @@ int main(){
         auto s=ad::apply(t.style,none);
         check_msg(ad::styleOf(s)==t.style,"a style is recognised: "+n);
         check_msg(ad::styleOf(ad::apply(t.style,ad::apply(S::Story,none)))==t.style,"a style clears what another turned on: "+n);
-        check_msg(!s.choices.groupScan,"no style turns on an unfinished option: "+n);
         // saved and read back it is the same style
         std::string ini;for(auto& kv:launcher::groupChoicesPairs(s.choices))ini=launcher::strand::iniSet(ini,"launcher",kv.first,kv.second);
         ad::Set back{launcher::groupChoicesFromIni(ini),s.quickChat};
@@ -54,7 +53,7 @@ int main(){
         check_msg(ad::effect(led,"story_lead").find("leave")!=std::string::npos&&ad::setting("story_lead")->recommended=="each","each is the recommended choice");}
     {   auto s=ad::apply(S::Story,none);
         check_msg(s.choices.storyFinish=="each"&&s.choices.storyEarly=="ask"
-              &&s.choices.cutsceneSkip=="majority"&&s.choices.enemyAuthority&&s.choices.storyBosses&&s.quickChat&&s.choices.groupLoad&&s.choices.groupMaterials&&s.choices.groupSigns&&s.choices.groupSignals,"what Story with friends sets");
+              &&s.choices.cutsceneSkip=="majority"&&s.choices.enemyAuthority&&s.choices.fights&&s.quickChat&&s.choices.groupLoad&&s.choices.groupMaterials&&s.choices.groupSigns&&s.choices.groupSignals,"what Story with friends sets");
         check_msg(ad::differences(s).empty(),"the recommended style differs in nothing");
         s.choices.storyEarly="allow";
         check_msg(ad::styleOf(s)==S::Custom,"one change is Custom");
@@ -67,27 +66,26 @@ int main(){
     }
     {   // owner, 2026-12-04: hand-over and loading are part of Story with friends and Stay together; Own pace has no loading;
         // owner, 2026-12-04: every new feature is on by default and in Story with friends; Own pace is the light preset;
-        // what is in development and what is unfinished is off in every style
+        // nothing in development or unfinished is offered at all
         check_msg(ad::apply(S::Together,none).choices.groupLoad&&!ad::apply(S::Own,none).choices.groupLoad,"loading is in Story and Together, not in Own pace");
         for(auto st:{S::Story,S::Together}){
             auto all=ad::apply(st,none);
-            check_msg(all.choices.groupSignals&&all.choices.groupShout&&all.choices.groupRescue&&all.choices.lostCargoNotices&&all.choices.groupLoad&&all.choices.storyBosses&&all.choices.spectate&&all.choices.groupRoster
-                  &&all.choices.groupZiplines&&all.choices.groupVoidouts&&all.choices.groupWear&&all.choices.groupBoard&&all.choices.groupFootpaths&&all.choices.groupMarkers&&all.choices.gestures&&all.choices.riderPose&&all.choices.vehiclePush&&all.choices.parkedVehicles&&all.choices.groupPullFree&&all.choices.groupCarry&&all.choices.fights&&all.quickChat,"Story and Together turn on every new story co-op feature, the shared catcher fights included");
-            check_msg(!all.choices.groupReplays&&!all.choices.groupScan,"and leave the modes in development and the unfinished off");
+            check_msg(all.choices.groupSignals&&all.choices.lostCargoNotices&&all.choices.groupLoad&&all.choices.spectate&&all.choices.groupRoster
+                  &&all.choices.groupZiplines&&all.choices.groupVoidouts&&all.choices.groupWear&&all.choices.groupBoard&&all.choices.groupFootpaths&&all.choices.groupMarkers&&all.choices.gestures&&all.choices.riderPose&&all.choices.vehiclePush&&all.choices.parkedVehicles&&all.choices.helpEachOther&&all.choices.fights&&all.quickChat,"Story and Together turn on every new story co-op feature, the shared catcher fights included");
         }
         {auto own=ad::apply(S::Own,ad::Set{});
-         check_msg(!own.choices.groupSignals&&!own.choices.storyBosses&&!own.choices.spectate&&!own.choices.gestures&&!own.choices.fights&&!own.quickChat&&own.choices.groupMaterials&&own.choices.groupSigns,"Own pace keeps the new features off");}
+         check_msg(!own.choices.groupSignals&&!own.choices.spectate&&!own.choices.gestures&&!own.choices.fights&&!own.quickChat&&own.choices.groupMaterials&&own.choices.groupSigns,"Own pace keeps the new features off");}
         {launcher::GroupChoices d;ad::Set def{d,true};
-         check_msg(d.spectate&&d.storyBosses&&d.groupSignals&&d.groupShout&&d.groupRoster&&d.groupZiplines&&!d.groupScan&&!d.groupReplays,"the defaults of GroupChoices are everything new on");}
+         check_msg(d.spectate&&d.fights&&d.groupSignals&&d.helpEachOther&&d.groupRoster&&d.groupZiplines,"the defaults of GroupChoices are everything new on");}
         for(auto& t:ad::styles())for(auto m:t.means)check_msg(std::string(m).find("waits at your destination")==std::string::npos,"no pre-ledger wording in a style");
         check_msg(!ad::setting("share_story_cases"),"split story cargo is not a setting: it is always on");
     }
-    {   // keys, distances and the vote's seconds are the player's own
-        ad::Set s;s.choices.ownKeys="ping=G,like=B";s.choices.bodyDetail=75;s.choices.cutsceneVote=45;
-        for(auto& t:ad::styles()){auto r=ad::apply(t.style,s);check_msg(r.choices.ownKeys=="ping=G,like=B"&&r.choices.bodyDetail==75&&r.choices.cutsceneVote==45,"a style leaves keys, distances and seconds alone");}
+    {   // the keys are the player's own
+        ad::Set s;s.choices.ownKeys="ping=G,like=B";
+        for(auto& t:ad::styles()){auto r=ad::apply(t.style,s);check_msg(r.choices.ownKeys=="ping=G,like=B","a style leaves the keys alone");}
     }
     // every group choice that is not a key or a number has an entry, with a consequence for each value
-    std::set<std::string> keys{"quick_chat"},own{"cutscene_vote_seconds","cutscene_watch_metres","cutscene_short_seconds","cutscene_window_seconds","body_detail_metres","body_hide_metres","own_keys","job_board_key","hostile_key","defaults_version","my_character","show_characters","self_character"},seen;   // joiner_cargo has an entry (advice.cpp)
+    std::set<std::string> keys{"quick_chat"},own{"cutscene_watch_metres","cutscene_short_seconds","own_keys","defaults_version","my_character","show_characters","self_character"},seen;   // joiner_cargo has an entry (advice.cpp)
     for(auto& kv:launcher::groupChoicesPairs(launcher::GroupChoices{}))if(!own.count(kv.first))keys.insert(kv.first);
     for(auto& x:ad::settings()){
         check_msg(seen.insert(x.key).second&&keys.count(x.key),"one entry per choice, and only for a choice: "+x.key);
@@ -116,18 +114,18 @@ int main(){
         auto guest=ad::follow(r,none);
         for(auto& x:ad::settings())check_msg(ad::valueOf(guest,x.key)==ad::valueOf(ad::shared(x.key)?host:none,x.key),"a joiner takes what is shared and keeps what is theirs: "+r+" "+x.key);
     }
-    {   ad::Set host=ad::apply(S::Together,none);host.choices.storyBosses=false;host.choices.storyFinish="each";host.quickChat=true;
-        auto r=ad::rule(host);check_msg(r=="together+story_finish=each+group_bosses=0","the host's own changes, never quick chat: "+r);
+    {   ad::Set host=ad::apply(S::Together,none);host.choices.fights=false;host.choices.storyFinish="each";host.quickChat=true;
+        auto r=ad::rule(host);check_msg(r=="together+story_finish=each+fights_together=0","the host's own changes, never quick chat: "+r);
         check_msg(ad::ruleWords(r)=="Stay together, with the host's own changes","the words of a changed style");
-        ad::Set me;me.choices.gestures=true;me.choices.ownKeys="ping=G,like=B";me.choices.bodyDetail=75;me.choices.cutsceneVote=45;
-        auto g=ad::follow(r,me);check_msg(g.choices.storyFinish=="each"&&!g.choices.storyBosses&&g.choices.storyEarly=="all"&&g.choices.gestures&&!g.quickChat,"a joiner follows");
-        check_msg(g.choices.ownKeys=="ping=G,like=B"&&g.choices.bodyDetail==75&&g.choices.cutsceneVote==45,"keys, distances and seconds stay the joiner's");}
+        ad::Set me;me.choices.gestures=true;me.choices.ownKeys="ping=G,like=B";
+        auto g=ad::follow(r,me);check_msg(g.choices.storyFinish=="each"&&!g.choices.fights&&g.choices.storyEarly=="all"&&g.choices.gestures&&!g.quickChat,"a joiner follows");
+        check_msg(g.choices.ownKeys=="ping=G,like=B","the keys stay the joiner's");}
     {   // the host's hand-in is hidden until ready: not a listed value, and a rule that names it changes nothing
         auto x=ad::setting("story_finish");bool listed=false;for(auto& v:x->values)listed=listed||v.value=="host";
         check_msg(x&&x->values.size()==3&&!listed,"Finish story orders lists each, together and one");
         auto g=ad::follow("together+story_finish=host",none);check_msg(g.choices.storyFinish=="together","a rule that names the hidden host hand-in is not followed: the style's own value stays");}
-    for(auto bad:{"","players","Story","nonsense+group_bosses=1","+group_bosses=1"}){ad::Set me;me.choices.storyBosses=false;auto g=ad::follow(bad,me);check_msg(ad::styleOf(g)==ad::styleOf(me)&&!g.choices.storyBosses&&ad::ruleWords(bad).empty(),std::string("not a rule: nothing changes: ")+bad);}
-    {auto g=ad::follow("story+test_mode=1+quick_chat=1+group_bosses=yes+future_thing=1+group_bosses",none);check_msg(!g.quickChat&&g.choices.storyBosses&&g.choices.storyEarly=="ask","only known shared settings with known values");}
+    for(auto bad:{"","players","Story","nonsense+fights_together=1","+fights_together=1"}){ad::Set me;me.choices.fights=false;auto g=ad::follow(bad,me);check_msg(ad::styleOf(g)==ad::styleOf(me)&&!g.choices.fights&&ad::ruleWords(bad).empty(),std::string("not a rule: nothing changes: ")+bad);}
+    {auto g=ad::follow("story+test_mode=1+quick_chat=1+fights_together=yes+future_thing=1+fights_together",none);check_msg(!g.quickChat&&g.choices.fights&&g.choices.storyEarly=="ask","only known shared settings with known values");}
     {   // the settings in the game's menu: everything but what holds the menu itself, in three parts, the host's where he decides
         ad::Set me=none;me.choices.storyEarly="all";me.choices.hideTips=true;ad::Set host=none;host.choices.storyEarly="allow";
         auto at=[](const std::vector<world::menusettings::Choice>& v,const std::string& k)->const world::menusettings::Choice*{for(auto& c:v)if(c.key==k)return &c;return nullptr;};

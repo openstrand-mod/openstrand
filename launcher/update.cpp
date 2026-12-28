@@ -160,14 +160,12 @@ Settings settingsFromIni(const std::string& ini) {
     s.check=on("update_check",true);s.prereleases=on("update_prereleases",false);
     auto last=iniValue(ini,"update_last");
     if(digits(last,12))s.last=int64_t(std::stoull(last));
-    auto skipped=iniValue(ini,"update_skipped");
-    if(!stagedName(skipped).empty())s.skipped=skipped;
     return s;
 }
 
 std::vector<std::pair<std::string,std::string>> settingsPairs(const Settings& s) {
     return {{"update_check",s.check?"1":"0"},{"update_prereleases",s.prereleases?"1":"0"},
-            {"update_last",std::to_string(s.last<0?0:s.last)},{"update_skipped",s.skipped}};
+            {"update_last",std::to_string(s.last<0?0:s.last)}};
 }
 
 bool due(const Settings& s,int64_t now) {
@@ -264,11 +262,7 @@ Outcome check(const Fetch& fetch,const std::string& current,const Settings& s,in
     if(status!=200){o.state=State::Failed;o.message="The release page answered HTTP "+std::to_string(status)+".";return o;}
     std::vector<Release> list;
     try{list=parseReleases(body);}catch(const std::exception&){o.state=State::Failed;o.message="The release page's answer could not be read.";return o;}
-    Settings seen=s;if(force)seen.skipped.clear();
-    auto pick=choose(list,current,seen);
-#ifndef MUTANT_UPDATE_SKIPPED
-    if(pick&&!force&&pick->tag==s.skipped){o.state=State::Skipped;o.release=*pick;o.message="Version "+pick->tag+" was skipped.";return o;}
-#endif
+    auto pick=choose(list,current,s);
     if(!pick){o.state=State::Current;o.message="OpenStrand "+current+" is up to date.";return o;}
     o.state=State::Available;o.release=*pick;o.message="OpenStrand "+pick->tag+" is available (this is "+current+").";
     return o;

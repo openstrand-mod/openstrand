@@ -157,9 +157,9 @@ Action decide(Scene scene,Widget widget,Edge edge,Intent intent,int page) {
         if(scene==Scene::Dialog)return act(K::Focus,intent);
         if(dropped)return act(up?K::ComboKeyUp:K::ComboKeyDown);
 #ifdef MUTANT_PADNAV_LIST_EDGE
-        if(widget==Widget::List||widget==Widget::JoinList)return act(up?K::ListUp:K::ListDown);
+        if(widget==Widget::List)return act(up?K::ListUp:K::ListDown);
 #else
-        if((widget==Widget::List||widget==Widget::JoinList)&&!(up?edge.first:edge.last))return act(up?K::ListUp:K::ListDown);
+        if(widget==Widget::List&&!(up?edge.first:edge.last))return act(up?K::ListUp:K::ListDown);
 #endif
         if(widget==Widget::Text&&!(up?edge.first:edge.last))return act(up?K::ScrollUp:K::ScrollDown);
         return act(K::Focus,intent);
@@ -174,12 +174,7 @@ Action decide(Scene scene,Widget widget,Edge edge,Intent intent,int page) {
         switch(widget){
         case Widget::Button:case Widget::Toggle:return act(K::Click);
         case Widget::Edit:return scene==Scene::Keyboard?act(K::None):act(K::TypeInto);
-#ifdef MUTANT_PADNAV_JOIN_LIST
-        case Widget::List:case Widget::JoinList:return act(K::ListChoose);
-#else
-        case Widget::JoinList:return act(K::ListChoose);
         case Widget::List:return act(K::None);
-#endif
         case Widget::Combo:return act(K::ComboOpen);
         case Widget::ComboOpen:return act(K::ComboAccept);
         case Widget::Text:return act(K::None);
