@@ -16,11 +16,11 @@
 #include <vector>
 namespace mod::groupmenu {
 constexpr uint64_t SayMs=6000,CardMs=20000;constexpr size_t CardRows=5;
-// ---- One key for the menu and for the panel that shows while it is held: a short press is for the menu
+// ---- One chord for the menu and for something else while it is held (both sticks of a controller: Strandbox): a short press is for the menu
 constexpr uint64_t HoldMs=350;
 class OneKey {
 public:
-    struct Now { bool press=false,held=false; };                                          // press: the menu opens, or closes; held: the panel shows
+    struct Now { bool press=false,held=false; };                                          // press: the menu opens, or closes; held: he means the other
     Now look(bool down,bool open,uint64_t now){
         Now r;
         if(down&&!down_){since_=now;done_=open;r.press=open;}                             // it closes at once

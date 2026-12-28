@@ -487,6 +487,54 @@ void tidings(const Pen& p,const Tidings& t){
         if(sub.empty())p.text(p.f.bold,17,x+68*k,ry+9*k,fade(Text,in),p.fit(p.f.bold,17,r.text,room));else{p.text(p.f.bold,17,x+68*k,ry,fade(Text,in),p.fit(p.f.bold,17,r.text,room));p.text(p.f.text,15,x+68*k,ry+21*k,fade(Soft,in),p.fit(p.f.text,15,sub,room));}
         ry+=row;}
     if(cap>0){p.cap(last.key,x+22*k,ry+7*k,in);p.text(p.f.text,16,x+22*k+cap+10*k,ry+9*k,fade(rgb(0xC4D3DD),in),last.more);}}
+std::string broken(const Pen& p,ImFont* font,float size,const std::string& s,float wrap);
+// A row of a note, word by word from x to x+most, on more lines where it is longer. Gives how wide and how high it is; a: 0 only measures.
+ImVec2 flow(const Pen& p,const std::vector<Bit>& row,float x,float y,float most,float size,bool title,float a){
+    using Is=Bit::Is;const float k=p.k,side=22*k,line=(size+(title?10:9))*k;float cx=0,cy=0,wide=0;
+    const auto next=[&]{cx=0;cy+=line;};
+    for(size_t i=0;i<row.size();++i){const auto& b=row[i];
+        if(b.is>=Is::Mine){
+            if(cx>0&&cx+side>most)next();
+            if(a>0){const ImU32 c=b.is==Is::Mine?Accent:b.is==Is::Friend?rgb(0xC09BF4):b.is==Is::Ground?Gold:b.is==Is::Delivered?Good:b.is==Is::Lost?Bad:Faint;const float X=x+cx,Y=y+cy+1*k,m=side/2;const bool full=b.is==Is::Mine||b.is==Is::Friend||b.is==Is::Delivered;
+                p.box(X,Y,side,side,fade(full?c:(c&0xffffff)|0x24000000,a),6*k);if(!full)p.edge(X,Y,side,side,fade(c,a*(b.is==Is::Open?.6f:.9f)),6*k,1.4f*k);
+                if(b.is==Is::Friend)p.text(p.f.bold,15,X+m,Y+.5f*k,fade(Ink,a),b.text,.5f);
+                else if(b.is==Is::Mine)p.icon(icons::Person,X+m,Y+m,14,fade(Ink,a));else if(b.is==Is::Delivered)p.icon(icons::Tick,X+m,Y+m,13,fade(Ink,a));
+                else if(b.is==Is::Ground)p.icon(icons::Down,X+m,Y+m,13,fade(c,a));else if(b.is==Is::Stored)p.icon(icons::Crate,X+m,Y+m,14,fade(Soft,a));else if(b.is==Is::Lost)p.icon(icons::Shut,X+m,Y+m,12,fade(c,a));}
+            cx+=side+5*k;wide=std::max(wide,cx-5*k);continue;}
+        ImFont* font=title||b.is!=Is::Text?p.f.bold:p.f.text;const ImU32 c=b.is==Is::Call?Gold:b.is==Is::Number?Accent:title?Text:rgb(0xC9D7E0);
+        for(size_t at=0;at<b.text.size();){size_t e=at;while(e<b.text.size()&&b.text[e]==' ')++e;const size_t from=e;while(e<b.text.size()&&b.text[e]!=' ')++e;
+            const std::string gap(b.text,at,from-at),word(b.text,from,e-from);at=e;float g=p.wide(font,size,gap);const float w=p.wide(font,size,word);
+            if(cx>0&&cx+g+w>most&&!word.empty()){next();g=0;}
+            if(w>most){const auto lines=broken(p,font,size,word,most/k);const auto m=p.measure(font,size,lines);if(a>0)p.text(font,size,x+cx+g,y+cy,fade(c,a),lines);cy+=m.y-size*1.33f*k;cx=most;wide=most;continue;}   // no spaces to part it at
+            if(a>0)p.text(font,size,x+cx+g,y+cy,fade(c,a),word);
+            cx+=g+w;wide=std::max(wide,cx);}}
+    const bool marked=std::any_of(row.begin(),row.end(),[](auto& b){return b.is>=Is::Mine;});return {wide,cy+line+(marked?5*k:0)};}
+// What the story needs to be seen: the order he is on, what is handed in here, the group's vote on a scene. right: at the right edge, else at the left; y: its upper edge.
+void note(const Pen& p,const char* id,Note& last,const Note& s,bool right,float y,float wide){
+    const float in=p.ease(id,s.on?1.f:0.f,11,0);if(s.on)last=s;if(in<.01f||last.rows.empty())return;
+    const float k=p.k,most=std::min(wide*k,p.w-120*k);float W=0,H=30*k;std::vector<float> high;
+    for(size_t i=0;i<last.rows.size();++i){const auto m=flow(p,last.rows[i],0,0,most,i?17.f:20.f,!i,0);W=std::max(W,m.x);high.push_back(m.y+(i?0:3*k));H+=high.back();}
+    W+=48*k;y=std::max(20*k,std::min(y,p.h-H-24*k));const float x=right?p.w-W-48*k+(1-in)*24*k:40*k-(1-in)*24*k;p.glass(x,y,W,H,14*k,in);p.box(x,y+16*k,3.5f*k,high[0]-6*k,fade(Accent,in),2*k);
+    float ry=y+15*k;for(size_t i=0;i<last.rows.size();++i){flow(p,last.rows[i],x+24*k,ry,most,i?17.f:20.f,!i,in);ry+=high[i];}}
+void notes(const Pen& p,const Scene& s){
+    static Note story,hand,vote;const bool free=!s.menu.open&&!s.catalogue.open&&!s.run.on&&!s.score.on;Note off;
+    note(p,"story",story,free?s.story:off,false,36*p.k,640);note(p,"handin",hand,s.handIn,true,p.h*((s.handIn.on?s.handIn:hand).low?.755f:.54f),640);note(p,"vote",vote,s.vote,true,p.h*.055f,640);}
+// A question: what it is about, what is asked, the answers under it with the one Enter gives lit, and what to press.
+void question(const Pen& p,const Scene& s){
+    static Question last;const float in=p.ease("question",s.question.on?1.f:0.f,18,0);if(s.question.on)last=s.question;if(in<.01f||last.rows.empty())return;
+    const auto& q=last;const auto l=QuestionLayout::of(p.w,p.h,q.rows.size());const float k=p.k,wrap=l.w/k-60,size=q.text.size()>260?18.f:21.f,left=q.left.empty()?0:p.wide(p.f.bold,18,q.left)+28*k;
+    // A line that stands alone is the question itself and is written as such.
+    const bool alone=q.head.empty();ImFont* font=alone?p.f.bold:p.f.text;const std::string lines=broken(p,font,size,q.text,alone&&left>0?wrap-left/k-12:wrap);
+    const float head=alone?0:p.measure(p.f.bold,24,q.head,wrap-left/k).y+12*k,high=q.text.empty()?0:p.measure(font,size,lines).y,y=l.y-22*k-high-head-26*k+(1-in)*14*k,H=l.foot()-y+(1-in)*14*k;
+    p.d->AddRectFilled({0,0},{p.w,p.h},rgb(0x04070A,.42f*in));p.glass(l.x,y,l.w,H,18*k,in);p.box(l.x,y+22*k,4*k,head+high,fade(Accent,in),2*k);
+    if(!alone)p.text(p.f.bold,24,l.x+30*k,y+22*k,fade(Text,in),q.head,0,wrap-left/k);
+    p.text(font,size,l.x+30*k,y+24*k+head,fade(alone?Text:rgb(0xC9D7E0),in),lines);
+    if(left>0){p.box(l.x+l.w-26*k-left,y+20*k,left,30*k,fade((Gold&0xffffff)|0x26000000,in),15*k);p.text(p.f.bold,18,l.x+l.w-26*k-left/2,y+22*k,fade(Gold,in),q.left,.5f);}
+    for(size_t i=0;i<q.rows.size();++i){const auto b=l.row(i);const float by=b.y+(1-in)*14*k,lit=p.ease("question"+std::to_string(i),i==q.row?1.f:0.f,24,i==q.row?1.f:0.f);
+        p.box(b.x,by,b.w,b.h,fade(mix(rgb(0x1C2630,.92f),Accent,lit),in),11*k);p.edge(b.x,by,b.w,b.h,fade(mix(Hair,Accent,lit),in),11*k,k);
+        p.text(p.f.bold,15,b.x+22*k,by+15.5f*k,fade(mix(Faint,Ink,lit*.75f),in),std::to_string(i+1),.5f);p.text(p.f.bold,20,b.x+42*k,by+11.5f*k,fade(mix(Text,Ink,lit),in),p.fit(p.f.bold,20,q.rows[i],b.w-60*k));}
+    float x=l.x+30*k;const float ky=l.foot()-37*k+(1-in)*14*k;for(auto& c:q.keys){x+=p.cap(c.first,x,ky,in)+8*k;p.text(p.f.text,16,x,ky+2*k,fade(Soft,in),c.second);x+=p.wide(p.f.text,16,c.second)+22*k;}
+    if(s.cursor){const auto at=cursorNow();mouse(p,at.first>=0?at.first:s.cx,at.first>=0?at.second:s.cy,in);}}
 void writing(const Pen& p,const Scene& s){
     static std::string asks,typed;static std::vector<std::pair<std::string,std::string>> keys;if(!s.asks.empty()){asks=s.asks;typed=s.typed;keys=s.keys;}
     const float a=p.ease("writing",s.asks.empty()?0.f:1.f,18,0);if(a<.01f)return;
@@ -704,7 +752,7 @@ void drawn(Pen& p,const Scene& s,const Camera& c,float w,float h,const Fonts& f,
     if(s.play)fire(p,s.fire);   // under the cards: they keep their colours
     if(s.score.on)score(p,s.score);
     if(s.play){run(p,s.run,s.hint.on);countdown(p,s.go);}
-    if(s.play){if(s.catalogue.open)catalogue(p,s);else if(s.menu.open)menu(p,s);else{menu(p,s);tidings(p,s.tidings);hint(p,s.hint,s.score.on||s.run.on);steps(p,s);deeds(p,s);boons(p,s.boons,s.gauge.on);wheel(p,s.wheel);}return;}   // not the editor
+    if(s.play){if(s.catalogue.open)catalogue(p,s);else if(s.menu.open)menu(p,s);else{menu(p,s);tidings(p,s.tidings);hint(p,s.hint,s.score.on||s.run.on);steps(p,s);deeds(p,s);boons(p,s.boons,s.gauge.on);wheel(p,s.wheel);}notes(p,s);question(p,s);return;}   // not the editor
     for(auto& l:s.lines)world.path(l);
     for(auto& r:s.rings)world.ring(r);
     for(auto& q:s.signs)world.sign(q);for(auto& g:s.gems)world.gem(g);
@@ -716,7 +764,7 @@ void drawn(Pen& p,const Scene& s,const Camera& c,float w,float h,const Fonts& f,
     panel(p,s.catalogue.open?Panel{}:s.panel);catalogue(p,s);
     if(s.asks.empty())keys(p,s,h-44*p.k,w/2);
     if(!s.catalogue.open)news(p,s);
-    sheets(p,s);writing(p,s);toast(p,s);
+    sheets(p,s);writing(p,s);question(p,s);toast(p,s);
 }
 }
 }

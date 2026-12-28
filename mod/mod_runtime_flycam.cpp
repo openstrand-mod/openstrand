@@ -296,7 +296,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         in.fast=rawKeyDown(0x10);in.slow=rawKeyDown(0x11);
         if(flyEditing){
             if(flyHand&&flyHand->open()&&(in.mouseDx||in.mouseDy)){const float quick=1.5f*std::max(1.f,float(mod::overlay::size().second)/1080);flyCx+=float(in.mouseDx)*quick;flyCy+=float(in.mouseDy)*quick;flyCursor=true;flyPadUsed=false;}
-            if(flyReturn!=FlyReturn::No||flyWriting||(flyHand&&flyHand->open()))in=mod::flycam::Input();   // on the way back: the view waits at Sam's place
+            if(flyReturn!=FlyReturn::No||flyWriting||askUp()||(flyHand&&flyHand->open()))in=mod::flycam::Input();   // on the way back: the view waits at Sam's place
             else{const auto pad=flyPad();
                 auto stick=[](int16_t v){const double x=v/32767.0,d=0.18;return std::fabs(x)<d?0.0:(x>0?x-d:x+d)/(1-d);};
                 in.forward=std::clamp(in.forward+stick(pad.ly),-1.0,1.0);in.right=std::clamp(in.right+stick(pad.lx),-1.0,1.0);
@@ -738,7 +738,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             if((moves(a1)&&tells(a2))||(moves(a2)&&tells(a1))){const auto* from=moves(a1)?a2:a1;const auto* to=moves(a1)?a1:a2;flyAim.moves=true;flyAim.films=to->kind==K::Camera;flyAim.beaten=from->kind==K::Enemy;flyAim.link=mod::flyedit::Link::On;off(from,to);}}
         if(flyWriting){flyType(now);return;}
         uint8_t mouse=0;const auto pad=flyPad(&mouse);auto k=[this](unsigned vk){return tapped(vk);};auto p=[&](uint16_t bit){return (pad.buttons&bit)!=0;};
-        const bool typing=chatTyping.load(),catalogue=flyHand->open(),click=k(0x01)||(mouse&1);
+        const bool typing=chatTyping.load()||askUp(),catalogue=flyHand->open(),click=k(0x01)||(mouse&1);
         if(pad.buttons||std::abs(pad.lx)>8000||std::abs(pad.rx)>8000){flyPadUsed=true;flyCursor=false;}else if(click||(!catalogue&&(k(flyBoard.at('W'))||k(flyBoard.at('A'))||k(flyBoard.at('S'))||k(flyBoard.at('D'))||k('H'))))flyPadUsed=false;
         mod::flyedit::Buttons b;
         if(!typing){
@@ -806,7 +806,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     void Runtime::flyDraw(){
         if(!flyPainter||!flyHand)return;
         solidsLook(flycamView.at);
-        if(config.overlay){auto s=flyPainter->paint(flyView());sightLook(s,flycamView.at,mod::nowMs());if(songTold&&mod::nowMs()<songTold+6500)s.song=songNow;s.news=hudNews;std::string of;filmPaint(s,of);for(auto& x:s.keys)x.first=flyBoard.words(x.first);for(auto& g:s.sheets)for(auto& r:g.rows)r.first=flyBoard.words(r.first);mod::overlay::publish(std::make_shared<mod::overlay::Scene>(std::move(s)));}
+        if(config.overlay){auto s=flyPainter->paint(flyView());sightLook(s,flycamView.at,mod::nowMs());if(songTold&&mod::nowMs()<songTold+6500)s.song=songNow;s.news=hudNews;std::string of;filmPaint(s,of);askPaint(s,of,mod::nowMs());for(auto& x:s.keys)x.first=flyBoard.words(x.first);for(auto& g:s.sheets)for(auto& r:g.rows)r.first=flyBoard.words(r.first);mod::overlay::publish(std::make_shared<mod::overlay::Scene>(std::move(s)));}
         if(!flyOverlayNoted&&(mod::overlay::drawing()||!mod::overlay::trouble().empty())){flyOverlayNoted=true;
             note(("OVERLAY "+(mod::overlay::trouble().empty()?std::string("drawing"):"not drawing: "+mod::overlay::trouble())+"\n").c_str());}
     }

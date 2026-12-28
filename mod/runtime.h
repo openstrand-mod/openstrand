@@ -1163,6 +1163,8 @@ struct Runtime final {
     // The game's own HUD while he builds or is flown along a job (hudcover.h): wanted by the tick, done in the HUD update. Its notices are
     // drawn by the overlay meanwhile.
     std::atomic<bool> hudCoverWanted{false},hudCovered{false};mod::hudcover::Cover hudCover;bool hudCoverNoted=false;std::vector<mod::overlay::News> hudNews;void tickHudCover(uint64_t now);bool overlaySizeRead=false;void overlaySize(int step);void overlayLanguage();std::string gameTongue,overlayTongue="-";uint64_t tongueAt=0;bool hudTold(const std::u16string&,uint32_t rgb);std::u16string feedWords(const std::u16string&) const,pageWords(const std::u16string&) const;mod::help::Api tongued(mod::help::Api);mod::dialog::Api tongued(mod::dialog::Api);
+    // The same rows as cards of the overlay (hudcards.h); the game's text elements are for where it cannot draw.
+    mod::overlay::Note storyNote,storyHandNote,storyVoteNote;uint64_t storyNotesFrom=0;bool storyNotesFailed=false;bool storyOnCards(uint64_t now);void storyPaint(mod::overlay::Scene&,std::string& key);
     bool storyPanelTried=false,storyPanelUp=false;std::string storyPanelWhy;uint64_t storyPanelAt=0;mod::uinative::Tracker storyTracker;
     mod::storypanel::Facts storyFacts;bool storyStripWanted=false,storyBoardWanted=false,storyHandWanted=false,storyVoteWanted=false;uint64_t voteDecidedAt=0;bool voteDecidedSeen=false;bool terminalNow=false;uint64_t gameStateNow=0;std::string storyCardsWhy;uint64_t storyPanelSets=0;int storyLookNotes=0;std::atomic<bool> storyLookFound{false};
     std::atomic<uint64_t> storyLogic{0},storyCanvas{0},storyTaps{0};
@@ -1705,6 +1707,9 @@ struct Runtime final {
     struct GroupMenu;std::shared_ptr<GroupMenu> groupMenu;bool sticksHeld=false,sticksLong=false;bool groupMenuTried=false;bool groupMenuShown() const;bool groupMenuFresh();bool groupPanelHeld() const;void groupMenuStart();void groupMenuStop();void groupMenuHands(bool on);void groupMenuFrame();
     world::menusettings::Wishes groupMenuWishes();void groupMenuSettings();void settingNow(const std::string& key,const std::string& value);
     void groupMenuDo(const mod::groupmenu::Act&,uint64_t now);void groupMenuAnswers(uint64_t now);void groupMenuThings(uint64_t now);void groupMenuStory(uint64_t now);void groupMenuNext(uint64_t now);void groupMenuWayEnds();void tickGroupMenu(uint64_t now);void groupMenuCommand(const std::string& text,uint64_t now);void groupMenuPaint(mod::overlay::Scene&,std::string& key,uint64_t now);
+    // The mod's questions on a card of the overlay (askbox.h, mod_runtime_askbox.cpp).
+    struct AskCard;std::shared_ptr<AskCard> askCardIs;AskCard& askCard();bool askUp() const;bool askFresh();bool askHere();mod::askbox::Way askWay();mod::dialog::Api askPages(mod::dialog::Api native);std::unique_ptr<mod::storydialog::Port> askStory(std::unique_ptr<mod::storydialog::Port> native);
+    void askFrame();void askStop();void tickAskCard(uint64_t now);void askPaint(mod::overlay::Scene&,std::string& key,uint64_t now);
     std::unique_ptr<mod::welcome::Guide> welcomeGuide;void tickWelcome(uint64_t now,bool world);   // welcome.h, kept in mod/welcome.txt
     void finderSignals(const std::vector<ds::broadcast::SignalNews>&,uint64_t now);std::string finderCommand(const std::vector<std::string>&,uint64_t now);
     struct JobVehicle {std::string id;uint64_t at=0,run=0;bool there=false;uint64_t entity=0;};std::map<std::string,JobVehicle> jobVehicles;uint64_t jobVehicleAt=0,jobVehicleSweepAt=0,jobVehiclePorter=0,jobVehicleSerial=0;bool jobVehicleNoted=false;void tickJobVehicles(uint64_t now);

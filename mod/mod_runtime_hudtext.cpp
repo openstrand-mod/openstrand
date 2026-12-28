@@ -182,7 +182,8 @@ void Runtime::tickStoryPanel(uint64_t now){
             note(("STORYPANEL unavailable: "+storyPanelWhy+"\n").c_str());
             if(config.storyPanel)health.unavailable("story_panel","cannot draw the story strip, the group panel and the hand-in cards here (the game's HUD differs); orders and cases still work",mod::nowMs());
             if(config.statusScreen)health.unavailable("status_screen","cannot draw the status screen here (the game's HUD differs); you still get a short message when something stops working",mod::nowMs());}}
-    if(!storyPanelUp)return;
+    const bool onCards=storyOnCards(now);
+    if(!storyPanelUp&&!onCards)return;
     // The facts, every tick (a cutscene or a load hides at once); the rows at most 5 times a second unless a fact changed.
     mod::storypanel::Facts f;
     f.inWorld=cache.available&&!cache.gated;
@@ -246,7 +247,10 @@ void Runtime::tickStoryPanel(uint64_t now){
     if(common::tongue::foreign()){
         const auto say=[](const std::string& t){return common::tongue::say(t,common::tongue::Said::Name);};
         for(auto* x:{&r.strip,&r.panel,&cards.hand,&cards.vote})*x=mod::rowwords::rows(std::move(*x),say);}
-    storyStrip->want(std::move(r.strip));(f.tracker?storyBoard:storyBoardSide)->want({});(f.tracker?storyBoardSide:storyBoard)->want(std::move(r.panel));(f.cargoPage?storyHand:storyHandLow)->want({});(f.cargoPage?storyHandLow:storyHand)->want(std::move(cards.hand));storyVote->want(std::move(cards.vote));++storyPanelSets;
+    if(onCards){storyNote=mod::hudcards::note(r.strip);storyHandNote=mod::hudcards::note(cards.hand);storyHandNote.low=f.cargoPage;storyVoteNote=mod::hudcards::note(cards.vote);r.strip.clear();cards.hand.clear();cards.vote.clear();}
+    else{storyNote={};storyHandNote={};storyVoteNote={};}
+    ++storyPanelSets;if(!storyPanelUp)return;
+    storyStrip->want(std::move(r.strip));(f.tracker?storyBoard:storyBoardSide)->want({});(f.tracker?storyBoardSide:storyBoard)->want(std::move(r.panel));(f.cargoPage?storyHand:storyHandLow)->want({});(f.cargoPage?storyHandLow:storyHand)->want(std::move(cards.hand));storyVote->want(std::move(cards.vote));
 #ifdef MOD_FAKE_NETWORK
     storyStrip->apply(1);storyBoard->apply(1);storyBoardSide->apply(1);storyHand->apply(1);storyHandLow->apply(1);storyVote->apply(1);statusPanel->apply(1);
 #endif
@@ -279,6 +283,17 @@ void Runtime::tickStatusScreen(uint64_t now,const mod::storypanel::Facts& f){
         else statusPanel->want(mod::modstatus::render(statusPages[std::min(next.page,statusPages.size()-1)],std::min(next.page,statusPages.size()-1),statusPages.size(),mod::modstatus::keyLabel(config.statusKey)));
         if(next.open!=statusShown)note(next.open?"STATUS opened\n":"STATUS closed\n");}
 }
+// The overlay has these cards as long as it draws them: with something to show and nothing drawn for a while the game's own text has them from then on.
+bool Runtime::storyOnCards(uint64_t now){
+    if(!config.overlay||storyNotesFailed||!mod::overlay::trouble().empty())return false;
+    if(!(storyNote.on||storyHandNote.on||storyVoteNote.on)||mod::overlay::drawing())storyNotesFrom=0;
+    else if(!storyNotesFrom)storyNotesFrom=now;
+    else if(now>=storyNotesFrom+4000){storyNotesFailed=true;storyPanelAt=0;note("STORYPANEL the overlay does not draw: the game's text shows the story\n");}
+    return !storyNotesFailed;}
+void Runtime::storyPaint(mod::overlay::Scene& scene,std::string& key){
+    if(talkView()||filmOn()||tourAt)return;
+    for(const auto& [from,to]:{std::pair{&storyNote,&scene.story},{&storyHandNote,&scene.handIn},{&storyVoteNote,&scene.vote}})
+        if(from->on){*to=*from;scene.play=true;key+=(key.empty()?"story|":"+story|")+mod::hudcards::key(*from);}}
 void Runtime::shutdownStoryPanel(){
     if(!storyPanelUp)return;
     // Hidden by the next HUD update, then the tap is taken out; the HUD update is not left calling into this module.

@@ -137,7 +137,7 @@ namespace mod_runtime {
         const auto seen=chatLink->counters();
         if(pressed&&seen.reads&&!seen.on){chatLines.emplace_back(u"Text chat is off on this server.");pressed=false;}
         const bool active=pressed||chatBox->typing();
-        const bool allowed=active&&inWorldNow()&&!spectating()&&(!quickWheel||!quickWheel->open())&&(chatBox->typing()||!dialogApi||!config.testMode.on&&!config.serverInfo||dialogApi->free());
+        const bool allowed=active&&inWorldNow()&&!spectating()&&!askUp()&&(!quickWheel||!quickWheel->open())&&(chatBox->typing()||!dialogApi||!config.testMode.on&&!config.serverInfo||dialogApi->free());
         chatBox->tick(pressed,mod::marker::keyDown(common::ownkeys::physical(mod::chat::Key))||mod::marker::keyDown(mod::chat::EnterKey),allowed,scripted);
         chatTyping.store(chatBox->typing(),std::memory_order_relaxed);
     }
@@ -195,7 +195,7 @@ namespace mod_runtime {
         const auto seen=chatLink->counters();
         if(quickOffEdge.pressed(in.held&&seen.reads&&!seen.quick,now))chatLines.push_back(mod::colours::Text(u"Text chat is off on this server."));
         const bool chatAllowed=!seen.reads||seen.quick;
-        in.allowed=chatAllowed&&inWorldNow()&&(!chatBox||!chatBox->typing())&&(!dialogApi||(!config.testMode.on&&!config.serverInfo)||dialogApi->free());
+        in.allowed=chatAllowed&&inWorldNow()&&!askUp()&&(!chatBox||!chatBox->typing())&&(!dialogApi||(!config.testMode.on&&!config.serverInfo)||dialogApi->free());
         const bool wasOpen=quickWheel->open();
         const unsigned picked=quickWheel->tick(now,in);
         digitsNow.store(quickWheel->open()||in.held,std::memory_order_relaxed);   // held: until the key is let go, the digit may still be down

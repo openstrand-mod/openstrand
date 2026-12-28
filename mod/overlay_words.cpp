@@ -27,6 +27,7 @@ template<class S,class F> void each(S& s,F f){      // f(text,0), for what is pa
      for(auto& r:m.rows){f(r.head,'n');f(r.text,'n');f(r.sub,'|');f(r.side,0);}
      auto& d=m.detail;f(d.title,'n');f(d.text,0);for(auto& x:d.facts){f(x.first,0);f(x.second,'n');}for(auto& x:d.points)f(x,':');for(auto& a:d.acts){cap(a.key);f(a.text,0);}}
     f(s.tidings.title,0);cap(s.tidings.key);f(s.tidings.more,0);for(auto& r:s.tidings.rows){f(r.text,'n');f(r.sub,'|');}
+    keys(s.question.keys);
     f(s.asks,0);keys(s.keys);for(auto& g:s.sheets){f(g.title,0);keys(g.rows);}
     cap(s.wheel.key);for(auto& w:s.wheel.words)f(w,0);
     f(s.waiting,0);
@@ -45,6 +46,8 @@ void speak(Scene& s){
 unsigned scriptsOf(const Scene& s){
     unsigned v=0;each(s,[&](const std::string& t,char){v|=common::tongue::scripts(t);});
     v|=common::tongue::scripts(s.typed)|common::tongue::scripts(s.catalogue.search)|common::tongue::scripts(s.song.title)|common::tongue::scripts(s.song.artist)|common::tongue::scripts(s.score.job)|common::tongue::scripts(s.speech.text)|common::tongue::scripts(s.film.title);
+    v|=common::tongue::scripts(s.question.head)|common::tongue::scripts(s.question.text)|common::tongue::scripts(s.question.left);for(auto& r:s.question.rows)v|=common::tongue::scripts(r);
+    for(const auto* n:{&s.story,&s.handIn,&s.vote})for(auto& r:n->rows)for(auto& b:r)v|=common::tongue::scripts(b.text);
     for(auto& a:s.speech.answers)v|=common::tongue::scripts(a);
     for(auto& r:s.run.field)v|=common::tongue::scripts(r.name);
     for(auto& h:s.greeting.here)v|=common::tongue::scripts(h);

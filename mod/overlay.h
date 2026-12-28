@@ -41,6 +41,12 @@ struct Menu {
     struct Act { std::string key,text;bool able=true; };
     struct Detail { std::string title,text;uint16_t icon=0;uint32_t tint=0xffffffff;std::vector<std::pair<std::string,std::string>> facts;std::vector<std::string> points;bool ask=false;std::vector<Act> acts; };
     bool open=false,good=false;std::string title,under,nothing,say;std::vector<Page> pages;size_t page=0;std::vector<Row> rows;size_t row=0,first=0;Detail detail;std::vector<std::pair<std::string,std::string>> keys; };
+// What the story needs to be seen (hudcards.h), in his language already: rows of words, some of which call, and of little marks, one for each case of an
+// order: his, a friend's (by the first letter of the name), put into storage, on the ground, handed in, lost, not taken yet.
+struct Bit { enum class Is : uint8_t { Text,Call,Number,Mine,Friend,Stored,Ground,Delivered,Lost,Open };std::string text;Is is=Is::Text; };
+struct Note { bool on=false,low=false;std::vector<std::vector<Bit>> rows; };   // the first row is its title; low: the hand-in card further down, clear of the pictures on that page
+// A question to him (askbox.h), in his language already. left: the time to answer; row: what Enter does.
+struct Question { bool on=false;std::string head,text,left;std::vector<std::string> rows;size_t row=0;std::vector<std::pair<std::string,std::string>> keys; };
 struct Tidings { struct Row { std::string text,sub;uint16_t icon=0;uint32_t tint=0xffffffff; };bool on=false;std::string title,key,more;std::vector<Row> rows; };   // what happened while he was away, once after a start; key: opens the menu
 struct Hint { bool on=false,ask=false;std::string key,text,sub;uint32_t color=0xffffffff; };   // one line at the top: what a key does now (finder.h)
 struct Greeting { struct Row { std::string name,text;bool now=false; };bool on=false,waits=false;std::string title,tip;std::vector<Row> rows;std::vector<std::string> here; };   // the title screen's card (cards.h); now: the menu row chosen; waits: for someone
@@ -87,7 +93,7 @@ struct Scene {
     std::string action;bool able=false;                     // what the main button does now, and whether it does
     std::string say;bool good=false;uint64_t saidAt=0;      // a message: done, or why not
     std::vector<Card> bar;size_t slot=0;bool barOn=true;    // the things at hand
-    Panel panel;Catalogue catalogue;Menu menu;Tidings tidings;
+    Panel panel;Catalogue catalogue;Menu menu;Tidings tidings;Question question;Note story,handIn,vote;
     std::string asks,typed;                                 // while something is written: what is asked, and the text so far
     std::vector<std::pair<std::string,std::string>> keys;   // a button and what it does
     std::vector<Sheet> sheets;                              // every key there is, on one card; empty: not asked for
@@ -175,6 +181,14 @@ inline MenuLayout MenuLayout::of(float w,float h){
     MenuLayout l;const float k=l.k=scale(h);const float W=std::min(w-120*k,1500*k),H=std::min(h-150*k,840*k);l.window={(w-W)/2,(h-H)/2-10*k,W,H};
     const float p=30*k,top=100*k,foot=62*k,side=248*k,right=std::min(400*k,W*.3f);l.pageH=58*k;l.pages={l.window.x+p,l.window.y+top,side,H-top-foot};
     l.detail={l.window.x+W-p-right,l.window.y+top,right,H-top-foot};l.list={l.pages.x+side+24*k,l.window.y+top,l.detail.x-24*k-(l.pages.x+side+24*k),H-top-foot};return l;}
+// Where a question's answers are, one under the other: what is asked grows upwards from them, so whoever reads a click needs no letters measured.
+struct QuestionLayout {
+    float k=1,x=0,y=0,w=0;size_t rows=0;
+    static constexpr float High=50,Step=58;
+    static QuestionLayout of(float w,float h,size_t rows){QuestionLayout l;l.k=scale(h);l.w=std::min(660*l.k,w-80*l.k);l.x=(w-l.w)/2;l.y=std::min(h*.54f,h-(Step*float(rows)+80)*l.k);l.rows=rows;return l;}
+    Box row(size_t i) const {return i<rows?Box{x+26*k,y+float(i)*Step*k,w-52*k,High*k}:Box{};}
+    float foot() const {return y+float(rows)*Step*k+44*k;}             // its lower edge
+};
 inline size_t MenuLayout::keep(const std::vector<Menu::Row>& rows,size_t row,size_t first,float room){
     if(rows.empty())return 0;
     row=std::min(row,rows.size()-1);first=std::min(first,row);float used=0;for(size_t i=first;i<=row;++i)used+=high(rows[i]);

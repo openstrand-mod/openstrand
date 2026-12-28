@@ -5,6 +5,8 @@
 #include "arena.h"
 #include "finder.h"
 #include "groupmenu.h"
+#include "hudcards.h"
+#include "rowwords.h"
 #include "welcome.h"
 #include "../common/quicklines.h"
 #include "overlay_shot.h"
@@ -112,6 +114,16 @@ int main(int n,char** a){
             overlay::Label t;t.at={34,20,102};t.text="80 m";t.color=0xffffe08b;t.icon=0;card.labels.push_back(t);card.keys={{"Space","Hold, look where you want to go, let go"},{"Space","Again in the air"},{"Space","Hold on the way down to glide"}};}}
     else if(what.rfind("film",0)==0){   // a camera of the job shows something; the opening of a job
         card.play=true;auto& t=card.film;t.on=true;t.from=11.95-3;t.cut=t.from+.26;t.end=t.cut+6;t.textAt=t.cut;t.textTo=t.end;t.text="Their camp. Six of them, at least.";t.keys={{"Esc","Skip"}};if(what=="filmopen"){t.title="A favour";t.sub="Convoy, cargo to deliver";t.text="Nobody has heard from the porter since the rain began.";}}
+    else if(what=="story"){   // the order he is on, the card at a terminal and the vote on a scene
+        card.play=true;const auto say=[](const std::string& t){return common::tongue::say(t,common::tongue::Said::Name);};const auto made=[&](std::vector<std::u16string> r){return mod::hudcards::note(mod::rowwords::rows(std::move(r),say));};
+        card.story=made({u"[Order No. 27] Smart Drugs to Mountain Knot City: 7 cases, 1 delivered",u"[Y][Y][B][C][g][+][ ]   You 2, Bea 1, Cid 1, on the ground 1, delivered 1",u"<color name=yellow>Still to pick up: 2 cases</color>, 1 on the ground"});
+        card.handIn=made({u"HAND-IN: [Order No. 27] Smart Drugs to Mountain Knot City",u"On your back: 2 (1, 2)",u"Friends delivered: 1",u"<color name=yellow>Missing: 4</color> (Bea 1, Cid 1, on the ground 1)",u"Confirm <ds-ficon name=actc_Decide> asks Bea & Cid (60 s)."});
+        card.vote=made({u"<color name=yellow>SKIP?</color>  1 of 3 voted . 2 needed . <color name=yellow>12 s</color>",u"Voted: Bea . 2 waiting",u"Skip button = vote . Hold F10 3 s = skip just for you"});}
+    else if(what.rfind("question",0)==0){   // a question to him: a line with its time, and one with more to read
+        auto in=[](const char* t){return common::tongue::say(t);};
+        card.play=true;auto& q=card.question;q.on=true;q.keys={{"Enter","Choose"},{"Esc","Not now"}};
+        if(what=="question2"){q.head=in("Bea wants to finish Order No. 27 early: 2 cases not delivered (Mountain Knot City). Agree?");q.text=in("Whoever agrees gets the order finished too.");q.left="45 s";q.rows={in("Agree"),in("Decline"),in("Later")};q.row=2;}
+        else{q.text=in("You joined with a copy of another player's cargo (12 items). Keep it, or put it aside? What is put aside is kept safe.");q.left="58 s";q.rows={in("Put it aside (12)"),in("Only what they carry (3)"),in("Keep it")};q.row=2;}}
     else if(what.rfind("speech",0)==0){   // somebody of a job speaks to him: under way, asking, and with nothing asked
         card.play=true;auto& t=card.speech;t.on=true;t.who="Porter";t.color=0xffc09bf4;t.at=11.95-(what=="speech"?1.1:9);t.text=what=="speechask"?"Will you get them back?":"My truck gave up, right here. MULEs came and took the chemicals I was carrying, and nobody has come this way since the rain began.";
         if(what=="speechask")t.answers={"I'll go in right now","I'll wait until it is dark","Tell me more"};t.chosen=1;for(size_t i=0;i<t.text.size();++i)t.when.push_back(float(i)/46);t.keys={{"Enter",what=="speechask"?"Answer":"Go on"},{"Esc","Walk away"}};}

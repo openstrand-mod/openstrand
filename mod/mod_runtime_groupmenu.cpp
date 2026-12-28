@@ -6,7 +6,7 @@
 #include "groupmenu.h"
 #include "icons.h"
 #include "itemnames.h"
-#include "keytaps.h"
+#include "cardhands.h"
 #include <chrono>
 #include <ctime>
 #include <fstream>
@@ -17,27 +17,26 @@ namespace mod_runtime {
 namespace {
 namespace gm=mod::groupmenu;
 constexpr uint64_t ReadMs=30000,OpenReadMs=4000,AfterMs=400,LostMs=15000,ThingsMs=300,StoryMs=1000,NextMs=2000,CalmMs=6000;   // how often the journal is read, and while the menu is open; how long after something was done; again after no answer; his things; what the story is at; what the launcher says of the next start; so long nothing goes on before the card comes
-constexpr unsigned JournalMs=3000;constexpr float QuickMouse=1.5f;
+constexpr unsigned JournalMs=3000;
 constexpr double Reached=4;                                                                     // so near nobody needs to be shown the way
 int64_t seconds(uint64_t now){return int64_t(now/1000);}
 }
 struct Runtime::GroupMenu {
-    std::unique_ptr<gm::Menu> menu;std::unique_ptr<mod::jobclient::Worker> worker;gm::OneKey key,sticks;gm::OneKey::Now pressed;std::optional<mod::dialog::Hold> controls;   // controls: the game's own lock on the player's controls while the menu is open, a controller's buttons among them
+    std::unique_ptr<gm::Menu> menu;std::unique_ptr<mod::jobclient::Worker> worker;gm::OneKey sticks;bool keyWas=false;
     uint64_t readAt=0,thingsAt=0,storyAt=0,nextAt=0,calmFrom=0,nextAsk=1;bool reading=false,told=false,dirty=false;int status=-1;
     // What was asked of the ledger: one act may be several requests, answered one by one.
     struct Open { gm::Act act;size_t left=0;uint64_t moved=0;int status=200;std::string code; };std::vector<std::shared_ptr<Open>> open;std::map<uint64_t,std::shared_ptr<Open>> asked;
     std::map<std::string,gm::Act> posted;uint64_t nextPost=1;
     mod::itemnames::Reader items;std::map<int64_t,std::string> orders;uint64_t ordersAt=0;
-    mod::chat::Keyboard keyboard;mod::spectate::InputGate mouse;mod::keytaps::Reader taps;bool taken=false,click=false,cursor=false;uint16_t pad=0;std::atomic<bool> holds{false};std::atomic<int> wheel{0};std::atomic<float> cx{0},cy{0};std::atomic<bool> moved{false};
+    mod::cardhands::Hands hands;
     std::string way,wayName;std::optional<mod::overlay::Vec3> wayAt;uint64_t waySeen=0;std::filesystem::path command;
     world::menusettings::Wishes set,atStart;                                                       // the settings: what he changed while this game runs, and what it began with
 };
 bool Runtime::groupMenuShown() const {return groupMenu&&groupMenu->menu->shown();}
 bool Runtime::groupMenuFresh(){return groupMenu&&std::exchange(groupMenu->dirty,false);}
-// The panel that shows while the key is held (mod_runtime_hudtext.cpp): with the menu on the same key only once it is clear that he does not mean the menu.
+// The panel of the game's text that shows while the key is held (mod_runtime_hudtext.cpp): only where the menu cannot be drawn, which says all of it and more.
 bool Runtime::groupPanelHeld() const {
-    if(!groupMenu||config.groupMenuKey||!mod::overlay::trouble().empty())return modKey(config.storyPanelKey);
-    return groupMenu->pressed.held;}
+    return (!groupMenu||!mod::overlay::trouble().empty())&&modKey(config.storyPanelKey);}
 void Runtime::groupMenuStart(){
     groupMenuTried=true;
     if(!config.groupMenu||!config.overlay||config.strandToken.empty()||!(config.caseLedger||config.storyShared)||!(config.groupMenuKey||(config.storyPanel&&config.storyPanelKey)))return;
@@ -52,34 +51,18 @@ void Runtime::groupMenuStart(){
     const uint32_t address=at->address;const uint16_t port=at->port;const std::string base=at->base,token=config.strandToken;
     g->worker=std::make_unique<mod::jobclient::Worker>([=](const mod::jobclient::Request& r){
         auto f=r.method=="GET"?mod::strand::get(address,port,base+r.path,token,JournalMs):mod::strand::post(address,port,base+r.path,token,r.body,JournalMs);return mod::jobclient::Answer{f.status,f.body};});
-#ifndef MOD_FAKE_NETWORK
-    g->keyboard=mod::chat::nativeKeyboard();g->mouse=mod::spectate::nativeInput();
-#else
-    g->keyboard.take=[]{return true;};g->keyboard.give=[]{};g->keyboard.presses=[]{return std::vector<mod::chat::Press>{};};g->mouse.take=[]{return true;};g->mouse.give=[]{};g->mouse.poll=[]{return mod::spectate::InputSample{};};
-#endif
     if(!modFolder.empty())g->command=modFolder/"puppet.groupmenu";
     groupMenu=std::move(g);note(("GROUPMENU on: "+name+"\n").c_str());}
 void Runtime::groupMenuHands(bool on){
-    auto& g=*groupMenu;if(on==g.taken)return;
-    if(on){if(!g.controls&&sampler)g.controls.emplace(mod::dialog::nativeLock(*sampler,0x4d475250));if(g.controls)g.controls->opened();}   // 'MGRP'
-    g.taken=on;g.cursor=false;g.click=true;g.moved=false;g.wheel=0;mod::overlay::cursor(-1,-1);
-    if(on){if(g.mouse.take)g.mouse.take();g.keyboard.take();}
-    else{if(!(chatBox&&chatBox->typing()))g.keyboard.give();if(g.mouse.give)g.mouse.give();}
-    g.holds=on;listKey.store(on?(config.groupMenuKey?config.groupMenuKey:config.storyPanelKey):0u,std::memory_order_relaxed);}
+    auto& h=groupMenu->hands;if(on==h.held())return;
+    if(on&&!h.locks()&&sampler)h.lock(mod::dialog::nativeLock(*sampler,0x4d475250));   // 'MGRP'
+    h.hold(on,chatBox&&chatBox->typing());
+    listKey.store(on?(config.groupMenuKey?config.groupMenuKey:config.storyPanelKey):0u,std::memory_order_relaxed);}
 void Runtime::groupMenuStop(){
     if(!groupMenu)return;
     if(groupMenu->menu)groupMenu->menu->close();
-    groupMenuHands(false);if(groupMenu->controls)groupMenu->controls->release();groupMenu.reset();}
-// Every frame: the pointer goes with the mouse, however seldom the mod looks.
-void Runtime::groupMenuFrame(){
-    if(!groupMenu||!groupMenu->holds.load()||!groupMenu->mouse.poll)return;
-    auto& g=*groupMenu;const auto s=g.mouse.poll();if(s.wheel)g.wheel+=s.wheel;
-    if(!s.mouseDx&&!s.mouseDy)return;
-    const auto z=mod::overlay::size();if(!z.first)return;
-    const float quick=QuickMouse*std::max(1.f,float(z.second)/1080);
-    if(!g.moved.exchange(true)){g.cx=float(z.first)/2;g.cy=float(z.second)/2;}
-    g.cx=std::clamp(g.cx.load()+float(s.mouseDx)*quick,0.f,float(z.first));g.cy=std::clamp(g.cy.load()+float(s.mouseDy)*quick,0.f,float(z.second));
-    mod::overlay::cursor(g.cx,g.cy);}
+    groupMenuHands(false);groupMenu->hands.release();groupMenu.reset();}
+void Runtime::groupMenuFrame(){if(groupMenu)groupMenu->hands.frame();}   // every frame
 void Runtime::groupMenuDo(const gm::Act& a,uint64_t now){
     using Is=gm::Act::Is;if(!a)return;
     auto& g=*groupMenu;const auto bodies=gm::bodies(a);
@@ -199,47 +182,35 @@ void Runtime::tickGroupMenu(uint64_t now){
     if(m.shown()||!g.way.empty()||now>=g.thingsAt+ReadMs)groupMenuThings(now);
     if(m.shown()||!g.way.empty())groupMenuStory(now);
     if(m.shown())groupMenuNext(now);
-    const bool other=(debugPanel&&debugPanel->isOpen())||(editor&&editor->shown())||flyEditing||(jobBoard&&jobBoard->shown())||(finder&&finder->shown())||(chatBox&&chatBox->typing())||(helpPage&&helpPage->shown())||(roster&&roster->shown())||statusOpen||spectating()||terminalNow||photoModeNow;
+    const bool other=(debugPanel&&debugPanel->isOpen())||(editor&&editor->shown())||flyEditing||(jobBoard&&jobBoard->shown())||(finder&&finder->shown())||(chatBox&&chatBox->typing())||(helpPage&&helpPage->shown())||(roster&&roster->shown())||statusOpen||spectating()||terminalNow||photoModeNow||askUp();
     const bool may=world&&!other&&!inEvent&&!vitalsSeen.dead&&!vitalsSeen.caught;
     if(m.shown()&&!may)m.close();
     const bool was=m.shown();const unsigned vk=config.groupMenuKey?config.groupMenuKey:config.storyPanelKey;
-    g.pressed=g.key.look(modKey(vk),m.shown(),now);
-    if(g.pressed.press){if(m.shown())m.close();else if(may&&mod::overlay::trouble().empty()&&(!dialogApi||!dialogApi->free||dialogApi->free())){m.open();g.readAt=0;g.thingsAt=0;g.ordersAt=0;g.storyAt=0;g.nextAt=0;groupMenuThings(now);groupMenuStory(now);groupMenuNext(now);note("GROUPMENU opened\n");}}
+    const bool down=modKey(vk),press=down&&!g.keyWas;g.keyWas=down;
+    if(press){if(m.shown())m.close();else if(may&&mod::overlay::trouble().empty()&&(!dialogApi||!dialogApi->free||dialogApi->free())){m.open();g.readAt=0;g.thingsAt=0;g.ordersAt=0;g.storyAt=0;g.nextAt=0;groupMenuThings(now);groupMenuStory(now);groupMenuNext(now);note("GROUPMENU opened\n");}}
     // Both sticks of a controller: a tap is the menu, held it is Strandbox where that is on (mod_runtime_interface.cpp). The lab's debug menu keeps them for itself.
     if(!mod::debugmenu::enabled(config)){
         const auto s=g.sticks.look((flyPad().buttons&mod::debugmenu::PadOpen)==mod::debugmenu::PadOpen,m.shown(),now);
         if(s.held&&!sticksHeld&&!m.shown())sticksLong=true;else if(!s.held)sticksLong=false;
         sticksHeld=s.held;
         if(s.press){if(m.shown())m.close();else if(may&&mod::overlay::trouble().empty()&&(!dialogApi||!dialogApi->free||dialogApi->free())){m.open();m.hands(true);g.readAt=0;g.thingsAt=0;g.ordersAt=0;g.storyAt=0;g.nextAt=0;groupMenuThings(now);groupMenuStory(now);groupMenuNext(now);note("GROUPMENU opened with the sticks\n");}}}
-    if(m.shown()!=g.taken)groupMenuHands(m.shown());
+    if(m.shown()!=g.hands.held())groupMenuHands(m.shown());
     auto act=[&](const gm::Act& a){g.dirty=true;groupMenuDo(a,now);};
-    if(g.taken){
-        const auto z=mod::overlay::size();const auto l=mod::overlay::MenuLayout::of(float(z.first?z.first:1920),float(z.second?z.second:1080));m.room(l.room());
-        for(auto& p:g.keyboard.presses()){using P=mod::chat::Press;std::optional<K> k;
-            switch(p.kind){case P::Up:k=K::Up;break;case P::Down:k=K::Down;break;case P::Left:k=K::Left;break;case P::Right:k=K::Right;break;case P::PageUp:k=K::PageUp;break;case P::PageDown:k=K::PageDown;break;
-                case P::Enter:k=K::Enter;break;case P::Escape:k=K::Back;break;case P::Back:k=K::Back;break;case P::Delete:k=K::More;break;default:break;}
-            if(k){m.hands(false);act(m.key(*k,now));}}
-        for(int n=g.wheel.exchange(0);n;n+=n>0?-1:1)act(m.key(n>0?K::Up:K::Down,now));
-        if(g.moved&&!g.cursor){g.cursor=true;g.dirty=true;}
-        bool click=rawKeyDown(0x01);
-#ifdef _WIN32
-        g.taps.begin(mod::keytaps::taken());click=g.taps.down(0x01,click,GetTickCount());
-#endif
-        if(click&&!g.click&&g.cursor&&z.first){const float x=g.cx,y=g.cy;const auto p=m.picture(now);size_t page=gm::Menu::npos,row=gm::Menu::npos,button=gm::Menu::npos;m.hands(false);
-            for(size_t i=0;i<p.pages.size();++i)if(l.page(i).has(x,y))page=i;
-            for(size_t i=p.first;i<p.rows.size();++i)if(l.row(p,i).has(x,y))row=i;
-            for(size_t i=0;i<p.detail.acts.size();++i)if(l.act(p.detail,i).has(x,y))button=i;
-            if(button!=gm::Menu::npos||page!=gm::Menu::npos||row!=gm::Menu::npos||p.detail.ask)act(m.click(page,row,button,now));
-            else if(!l.window.has(x,y)){m.close();g.dirty=true;}}
-        g.click=click;}
-    {const auto pad=flyPad().buttons;using N=mod::debugmenu::Nav;constexpr uint16_t X=0x4000;
-     if(g.taken&&was&&(pad&uint16_t(~g.pad))){m.hands(true);g.cursor=false;g.moved=false;mod::overlay::cursor(-1,-1);if(pad&uint16_t(~g.pad)&X)act(m.key(K::More,now));}
-     if(g.taken&&was&&!mod::debugmenu::padChord(g.pad,pad))for(auto n:mod::debugmenu::padKeys(g.pad,pad))act(m.key(n==N::Up?K::Up:n==N::Down?K::Down:n==N::Left?K::Left:n==N::Right?K::Right:n==N::Enter?K::Enter:n==N::Back?K::Back:n==N::PageUp?K::PageUp:K::PageDown,now));
-     g.pad=pad;}
+    {const auto z=mod::overlay::size();const auto l=mod::overlay::MenuLayout::of(float(z.first?z.first:1920),float(z.second?z.second:1080));m.room(l.room());
+     const auto did=g.hands.look(flyPad().buttons,rawKeyDown);g.dirty|=did.pointed;using P=mod::cardhands::Press;
+     if(did.click&&z.first){const float x=did.x,y=did.y;const auto p=m.picture(now);size_t page=gm::Menu::npos,row=gm::Menu::npos,button=gm::Menu::npos;m.hands(false);
+        for(size_t i=0;i<p.pages.size();++i)if(l.page(i).has(x,y))page=i;
+        for(size_t i=p.first;i<p.rows.size();++i)if(l.row(p,i).has(x,y))row=i;
+        for(size_t i=0;i<p.detail.acts.size();++i)if(l.act(p.detail,i).has(x,y))button=i;
+        if(button!=gm::Menu::npos||page!=gm::Menu::npos||row!=gm::Menu::npos||p.detail.ask)act(m.click(page,row,button,now));
+        else if(!l.window.has(x,y)){m.close();g.dirty=true;}}
+     for(auto& k:did.keys){if(!m.shown()||k.is==P::Digit)continue;
+        m.hands(k.pad);act(m.key(k.is==P::Up?K::Up:k.is==P::Down?K::Down:k.is==P::Left?K::Left:k.is==P::Right?K::Right:k.is==P::Enter?K::Enter:k.is==P::Back?K::Back:k.is==P::PageUp?K::PageUp:k.is==P::PageDown?K::PageDown:K::More,now));}
+     if(did.pad)m.hands(true);}
     if(!g.command.empty()&&commandWaiting(g.command))groupMenuCommand(takeCommand(g.command,"groupmenu"),now);
     if(m.shown())if(const auto a=m.step())groupMenuDo(a,now);
-    if(m.shown()!=g.taken)groupMenuHands(m.shown());
-    if(g.controls&&g.controls->locked()){bool down=flyPad().buttons!=0;for(const unsigned k:mod::dialog::AnswerKeys)down=down||rawKeyDown(k);g.controls->tick(m.shown(),down,now);}   // given back once nothing is pressed any more: the B that closes the menu is no B in the game
+    if(m.shown()!=g.hands.held())groupMenuHands(m.shown());
+    g.hands.settle(flyPad().buttons,rawKeyDown,now);   // given back once nothing is pressed any more: the B that closes the menu is no B in the game
     if(m.shown()!=was)g.dirty=true;
     // The card once nothing goes on for a while.
     const bool calm=may&&!m.shown()&&!(jobGlue&&jobGlue->runner())&&!(welcomeGuide&&welcomeGuide->shown(now))&&(!dialogApi||!dialogApi->free||dialogApi->free());
@@ -263,7 +234,7 @@ void Runtime::groupMenuPaint(mod::overlay::Scene& scene,std::string& key,uint64_
     if(!groupMenu||!config.overlay)return;
     auto& g=*groupMenu;auto& m=*g.menu;const bool world=inWorldNow()&&!inEvent&&!pauseOnlyNow;if(!world)return;
     if(m.shown()){
-        scene.play=true;scene.menu=m.picture(now);scene.cursor=g.cursor;scene.cx=g.cx;scene.cy=g.cy;scene.hint={};scene.steps={};scene.goal.reset();
+        scene.play=true;scene.menu=m.picture(now);scene.cursor=g.hands.cursor();scene.cx=g.hands.x();scene.cy=g.hands.y();scene.hint={};scene.steps={};scene.goal.reset();
         key+=(key.empty()?"menu|":"+menu|")+std::to_string(now/100);return;}
     if(scene.catalogue.open)return;
     if(auto t=m.tidings(now);t.on){scene.play=true;scene.tidings=std::move(t);key+=(key.empty()?"news|":"+news|")+std::to_string(scene.tidings.rows.size());}

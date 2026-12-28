@@ -1114,7 +1114,8 @@ namespace mod_runtime {
         if(dialogState==0){
 #ifndef MOD_FAKE_NETWORK
             auto* sp=&*sampler;if(!dialogJob.ready([sp]{return mod::dialog::nativeApi(*sp);}))return false;   // checked beside the game
-            try{dialogApi=tongued(dialogJob.job.get());dialogState=1;}catch(const std::exception& e){dialogState=2;note((std::string("DIALOGUE unavailable: ")+e.what()+"\n").c_str());}
+            mod::dialog::Api game;bool has=true;try{game=dialogJob.job.get();}catch(const std::exception& e){has=false;note((std::string("DIALOGUE unavailable: ")+e.what()+"\n").c_str());}
+            if(has||config.overlay){dialogApi=tongued(askPages(std::move(game)));dialogState=1;}else dialogState=2;
 #else
             mod::dialog::Api api;
             api.free=[this]{return !fakeDialogUp;};api.showing=[this]{return fakeDialogUp;};

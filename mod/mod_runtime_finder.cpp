@@ -112,7 +112,7 @@ void Runtime::tickFinder(uint64_t now){
     tickWelcome(now,world);
     const bool eventSoon=finder->event()&&finder->event()->me&&now+60000>finder->event()->at;   // who signed up is wanted fresh while it begins
     if(jobWorker&&world&&now>=finderListAt){finderListAt=now+(finder->shown()||finderAlone||eventSoon?10000:45000);jobWorker->post({"finder","GET",std::string(api::Jobs)+"?sort=new",""});}
-    const bool other=(debugPanel&&debugPanel->isOpen())||(editor&&editor->shown())||flyEditing||(jobBoard&&jobBoard->shown())||(chatBox&&chatBox->typing())||(helpPage&&helpPage->shown())||(roster&&roster->shown())||statusOpen||spectating()||groupMenuShown();
+    const bool other=(debugPanel&&debugPanel->isOpen())||(editor&&editor->shown())||flyEditing||(jobBoard&&jobBoard->shown())||(chatBox&&chatBox->typing())||(helpPage&&helpPage->shown())||(roster&&roster->shown())||statusOpen||spectating()||groupMenuShown()||askUp();
     if(finder->shown()&&(!world||other||inEvent))finder->close();
     const auto run=finderRun(now);finder->saw(run,now);
     {const bool alone=run.is==mod::finder::Run::Is::Ready&&!run.here;if(alone&&!finderAlone)finderListAt=0;finderAlone=alone;}   // are the others in the middle of it already?
@@ -145,7 +145,7 @@ void Runtime::tickFinder(uint64_t now){
          const K k=n==N::Up?K::Up:n==N::Down?K::Down:n==N::Left?K::Left:n==N::Right?K::Right:n==N::Enter?K::Enter:n==N::Back?K::Back:n==N::PageUp?K::PageUp:K::PageDown;
          if(finder->shown())finderDo(finder->key(k,run,now),now);}
      finderPad=pad;}
-    if(!groupMenuShown())listKey.store(finder->shown()&&config.playKey?config.playKey:0u,std::memory_order_relaxed);
+    if(!groupMenuShown()&&!askUp())listKey.store(finder->shown()&&config.playKey?config.playKey:0u,std::memory_order_relaxed);
     if(finder->shown())writesNow|=1u;else writesNow&=~1u;
     if(!finder->shown()&&finderKeysTaken){finderKeysTaken=false;if(!(chatBox&&chatBox->typing()))boardKeys.give();}
 }

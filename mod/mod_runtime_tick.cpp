@@ -190,7 +190,7 @@ namespace mod_runtime {
         TICK_ROW(tickDebugMenu,Game,tickDebugMenu(now)),TICK_ROW(tickDebugPanel,Game,tickDebugPanel(now)),TICK_ROW(tickDebugActions,Game,tickDebugActions(now)),
         TICK_ROW(tickAchievements,Game,tickAchievements(now)),   // after the menus: what is open and what ran this tick
         TICK_ROW(tickVehicleBodies,Game,tickVehicleBodies(now,gameContext)),
-        Stage("server page"),TICK_ROW(tickServerInfo,Game,tickServerInfo(now)),TICK_ROW(tickTravel,Game,tickTravel(now)),
+        Stage("server page"),TICK_ROW(tickServerInfo,Game,tickServerInfo(now)),TICK_ROW(tickTravel,Game,tickTravel(now)),TICK_ROW(tickAskCard,Game,tickAskCard(now)),
     };
     constexpr TickRow TickScreens[]={
         Stage("map"),
@@ -563,7 +563,7 @@ namespace mod_runtime {
         playerColours.reset();
         if(quickWheel){quickWheel->close();if(quickNative.setActive)quickNative.setActive(false);}
         try{endedSave();}catch(...){}
-        try{groupMenuStop();}catch(...){}   // the keys and the mouse back; its thread ends within a read's time-outs
+        try{askStop();}catch(...){}try{groupMenuStop();}catch(...){}   // the keys and the mouse back; its thread ends within a read's time-outs
         if(debugPanel){debugPanel->close();if(panelKeysTaken&&panelKeys.give)panelKeys.give();panelKeysTaken=false;}menuOpenNow=false;menuListening=false;
         if(chatBox)chatBox->close();chatTyping=false;chatLink.reset();   // its thread ends within a read's time-outs
         try{if(flycamCamera&&flycamCamera->held())flycamStop("shutdown");}catch(...){}   // the camera off the stack, the world around Sam again
