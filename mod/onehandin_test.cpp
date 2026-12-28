@@ -31,7 +31,12 @@ int main(){
     CHECK(!quiet(0)&&!quiet(Scenes)&&!quiet(999999));
     // Anna hands it in: said once, after the terminal's scenes, with the state the scenes gave the facility
     { Game a,b;a.run(1000);b.run(1000);
-      a.v.calm=false;a.complete(Quiet);CHECK(a.run(20000).say.empty());
+      a.v.calm=false;a.complete(Quiet);CHECK(a.run(EarlyMs-500).say.empty());
+      // They stay in the terminal: the order is said, its place follows. Bob's is finished meanwhile, the shelter left as it is
+      auto early=a.run(20000);CHECK(early.say.size()==1&&early.say[0].key==int64_t(Quiet)&&early.say[0].data.empty());
+      { Game c;c.run(1000);c.core.hear(from(early,"Anna"));auto s=c.run(6000);CHECK(s.finish&&*s.finish==Quiet);c.complete(Quiet);c.core.finished(Quiet,true,c.v.now);
+        s=c.run(10000);CHECK(s.raise.empty()&&s.tell.size()==1);
+        c.core.hear({done(Quiet,{202,2,0})});s=c.run(10000);CHECK(s.raise.size()==1&&s.raise[0].state==net::Bridges&&s.tell.empty()&&!s.finish); }
       a.v.facilities[202].state=net::Bridges;a.v.calm=true;
       auto said=a.run(10000);CHECK(said.say.size()==1&&said.say[0].key==int64_t(Quiet)&&said.say[0].data==(std::vector<double>{202,net::Bridges,0})&&said.tell.empty()&&!said.finish);
       CHECK(a.run(10000).say.empty());
@@ -41,6 +46,13 @@ int main(){
       s=b.run(10000);CHECK(s.say.empty()&&!s.finish&&s.raise.size()==1&&s.raise[0].unit==202&&s.raise[0].state==net::Bridges);
       CHECK(s.tell.size()==1&&s.tell[0].line==Line::FinishedBy&&s.tell[0].by=="Anna"&&s.tell[0].order=="Smoke");
       b.core.hear(from(said,"Anna"));s=b.run(10000);CHECK(!s.finish&&s.raise.empty()&&s.tell.empty()&&s.say.empty()); }
+    // Anna's game ended before the place was said: the server has the order alone, the next session says the rest, once
+    { Game a;a.complete(Quiet);a.v.facilities[202].state=net::Uca;a.run(1000);auto mine=done(Quiet,{});mine.own=true;a.core.hear({mine});CHECK(a.core.asks(Quiet));
+      auto s=a.run(10000);CHECK(s.say.size()==1&&s.say[0].value==1&&s.say[0].data==(std::vector<double>{202,3,0})&&s.tell.empty()&&!s.finish);
+      mine.data={202,3,0};a.core.hear({mine});CHECK(a.run(10000).say.empty()&&!a.core.asks(Quiet));
+      Game b;b.run(1000);auto open=done(Quiet,{});open.own=true;b.core.hear({open});s=b.run(10000);CHECK(s.say.size()==1&&!s.say[0].value); }   // open again: taken back, no place
+    // An order with no single place: said once, early or not
+    { Game a;a.v.orders[Quiet].facility=-1;a.run(1000);a.v.calm=false;a.complete(Quiet);auto s=a.run(10000);CHECK(s.say.size()==1);a.v.calm=true;CHECK(a.run(10000).say.empty()); }
     // Not while something is in the way, and not in the first moment after it
     { Game b;b.run(1000);b.v.calm=false;b.core.hear({done(Quiet,{202,2,0})});CHECK(!b.run(30000).finish);
       b.v.calm=true;CHECK(!b.run(CalmMs-500).finish);CHECK(b.run(2000).finish); }

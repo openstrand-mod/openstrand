@@ -71,6 +71,9 @@ int main(){
      // The friend had them all: nothing is missing and nothing is in the way, and the order is still this player's to finish.
      auto o=json::parse(d.get("orders").items().at(0).dump());auto units=json::parse(o.get("units").dump());units.set("missing",json::Value::array());o.set("units",units);
      auto orders=json::Value::array();orders.push(o);d.set("orders",orders);d.set("blockers",json::Value::array());d.set("decisions",json::Value::array());CHECK(pendingOrder(d)==0&&has(stripRows(d,pendingOrder(d)),"Pick up at the destination"));
+     // One hand-in for everyone: nothing to fetch, it finishes itself.
+     auto own=o;own.set("by_itself",true);orders=json::Value::array();orders.push(own);d.set("orders",orders);
+     CHECK(has(stripRows(d,0),"finished for you in a moment")&&!has(stripRows(d,0),"Pick up at the destination"));
      units.set("pick_up",json::Value::array());o.set("units",units);orders=json::Value::array();orders.push(o);d.set("orders",orders);CHECK(pendingOrder(d)==-1);}
     // Several orders: the one nearest to finishing first; at most two; each its number.
     {auto d=golden("shared_order_each");auto second=d.get("orders").items()[0];second.set("mission",int64_t(2000));

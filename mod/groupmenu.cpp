@@ -94,7 +94,7 @@ std::optional<Story> storyOf(const std::string& document){
     for(auto& e:d.get("orders").items()){Story::Order o;o.mission=e.get("mission").integer(0);if(o.mission<=0)continue;
         o.number=e.get("number").isInt()?e.get("number").integer():-1;o.name=text(e.get("name"));o.here=e.get("here").boolean();
         const auto& u=e.get("units");std::set<int64_t> in;for(const char* k:{"delivered_here","delivered_group"})for(auto& n:u.get(k).items())in.insert(n.integer(0));
-        o.total=u.get("total").isInt()?int(u.get("total").integer()):-1;o.delivered=int(in.size());o.missing=int(u.get("missing").items().size());o.pickUp=int(u.get("pick_up").items().size());
+        o.total=u.get("total").isInt()?int(u.get("total").integer()):-1;o.delivered=int(in.size());o.missing=int(u.get("missing").items().size());o.pickUp=int(u.get("pick_up").items().size());o.byItself=e.get("by_itself").boolean();
         for(auto& p:e.get("participants").items())o.who.push_back({text(p.get("name")),p.get("you").boolean(),text(p.get("status"))=="ready"});
         for(auto& c:e.get("cases").items()){const auto where=text(c.get("where"));
             if(where=="delivered"||where=="gone")continue;
@@ -294,7 +294,7 @@ std::vector<Menu::Entry> Menu::tale() const {
         for(auto& [n,c]:o.with)d.points.push_back(who(n)+" has"+cases(c)+".");
         if(o.lying)d.points.push_back(o.lying==1?"1 of its cases lies out there.":num(o.lying)+" of its cases lie out there.");
         if(o.mules)d.points.push_back("MULEs have"+cases(o.mules)+".");
-        if(o.pickUp)d.points.push_back("The others have handed in your cases too. Yours still lie at the destination.");
+        if(o.pickUp)d.points.push_back(o.byItself?"The others have handed in your cases too. It is finished for you in a moment.":"The others have handed in your cases too. Yours still lie at the destination.");
         if(here){if(o.why=="multiple_destinations")d.points.push_back("It goes to several places, so everybody delivers their own cases.");
             else if(o.why=="not_shared:single_case")d.points.push_back("It has a single case, so everybody delivers their own.");
             else if(o.why=="not_shared:sharing_off")d.points.push_back("Orders are not shared on this server.");

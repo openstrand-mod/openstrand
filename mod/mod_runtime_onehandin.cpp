@@ -74,6 +74,7 @@ uint64_t Runtime::OneHandinState::place(Runtime& r,uint64_t mission,uint64_t now
     }catch(const std::exception& e){r.noteLimited("onehandin-stars",60000,std::string("ONEHANDIN stars not read: ")+e.what());}
     return it==household.end()?0:it->second;
 }
+bool Runtime::finishesItself(uint64_t mission) const {return !oneHandin->failed&&!config.storyFinishMyself&&oh::quiet(mission)&&!oneHandin->core.waiting().count(mission);}
 void Runtime::hearOneHandin(const mod::groupevents::Answer& a){if(a.read)oneHandin->core.hear(a.events);}
 void Runtime::stepOneHandin(uint64_t now){   // every tick while an order is finished here
     auto& st=*oneHandin;
@@ -103,7 +104,7 @@ void Runtime::tickOneHandin(const mod::storycases::View& v,const mod::storycases
         oh::Order x;x.completed=o.result==mod::orders::Completed;x.running=!x.completed&&o.state==mod::orders::Progress;
         if(!x.running&&!x.completed)continue;
         const auto text=v.texts.find(o.id);if(text!=v.texts.end())x.name=text->second.name;
-        if(st.game&&in.calm&&x.running&&!st.facility.count(o.id)&&!v.multipleGoals.count(o.id)){const auto r=st.game->order(o.id);if(r.read)st.facility[o.id]=r.terminal?int32_t(r.point):-1;}
+        if(st.game&&in.calm&&(x.running||st.core.asks(o.id))&&!st.facility.count(o.id)&&!v.multipleGoals.count(o.id)){const auto r=st.game->order(o.id);if(r.read)st.facility[o.id]=r.terminal?int32_t(r.point):-1;}
         const auto f=st.facility.find(o.id);if(f!=st.facility.end())x.facility=f->second;
         if(on&&in.calm&&x.completed&&st.core.asks(o.id)){
             x.limit=oh::NoLimit;

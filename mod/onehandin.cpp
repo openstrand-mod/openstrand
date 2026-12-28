@@ -47,7 +47,12 @@ void Core::hear(const std::vector<groupevents::Event>& events){
 #ifndef MUTANT_ONEHANDIN_NOT_TAKEN_BACK
         if(!e.value){heard_.erase(uint64_t(e.key));own_.erase(uint64_t(e.key));told_.erase(uint64_t(e.key));tries_.erase(uint64_t(e.key));continue;}   // open again for the one who handed it in
 #endif
-        if(e.own){own_.insert(uint64_t(e.key));heard_.erase(uint64_t(e.key));continue;}
+        if(e.own){
+            own_.insert(uint64_t(e.key));heard_.erase(uint64_t(e.key));
+#ifndef MUTANT_ONEHANDIN_LEFT_BARE
+            if(e.data.empty())bare_.insert(uint64_t(e.key));else bare_.erase(uint64_t(e.key));
+#endif
+            continue;}
         Said s;s.by=e.name;
         if(e.data.size()==3&&e.data[0]>=0&&e.data[0]<=1e6&&e.data[1]>=facilitynet::NotConnected&&e.data[1]<=facilitynet::Uca){
             s.facility=int32_t(e.data[0]);s.state=uint8_t(e.data[1]);
@@ -59,7 +64,7 @@ void Core::hear(const std::vector<groupevents::Event>& events){
         else if(s.facility>=0){at.state=std::max(at.state,s.state);at.limit=std::max(at.limit,s.limit);}
     }
 }
-void Core::reset(){running_.clear();toSay_.clear();mine_.clear();tries_.clear();raisedAt_.clear();levelledAt_.clear();limitedAt_.clear();waiting_.clear();busy_.reset();base_=false;wasCalm_=false;}
+void Core::reset(){running_.clear();toSay_.clear();bare_.clear();mine_.clear();tries_.clear();raisedAt_.clear();levelledAt_.clear();limitedAt_.clear();waiting_.clear();busy_.reset();base_=false;wasCalm_=false;}
 void Core::finished(uint64_t mission,bool ok,uint64_t now){
     if(!busy_||*busy_!=mission)return;
     busy_.reset();
@@ -87,9 +92,23 @@ Step Core::step(const View& v){
 #ifndef MUTANT_ONEHANDIN_ECHO
                 if(mine_.count(m))continue;   // finished here because a friend handed it in: they said it
 #endif
-                toSay_[m]=1;}
+                toSay_[m].since=v.now;}
     running_=std::move(running);base_=true;
     if(!v.on||!v.connected){waiting_.clear();return out;}
+    // The order, soon: the friends need not wait until this player leaves the terminal.
+#ifndef MUTANT_ONEHANDIN_WAITS_FOR_LEAVE
+    if(calmFor<SayAfterMs)for(auto& [m,s]:toSay_)if(!s.early&&v.now-s.since>=EarlyMs){
+        s.early=true;groupevents::Event e;e.kind=EventKind;e.key=int64_t(m);e.value=1;out.say.push_back(e);
+        out.log.push_back("ONEHANDIN said: order "+std::to_string(m)+" handed in here, its place follows");}
+#endif
+    // Its place's new state, once the scenes are over.
+#ifndef MUTANT_ONEHANDIN_SAY_AT_ONCE
+    if(calmFor>=SayAfterMs)
+#endif
+        for(uint64_t m:std::set<uint64_t>(bare_)){
+            const auto o=v.orders.find(m);
+            if(o==v.orders.end()||!o->second.completed||o->second.facility<0){if(o!=v.orders.end()&&!o->second.completed)bare_.erase(m);continue;}
+            toSay_.emplace(m,Say{v.now,true});bare_.erase(m);}
 #ifndef MUTANT_ONEHANDIN_SAY_AT_ONCE
     if(calmFor>=SayAfterMs)
 #endif
@@ -101,7 +120,8 @@ Step Core::step(const View& v){
 #endif
             const auto state=v.facilities.find(f);
             if(state!=v.facilities.end()&&state->second.state>=facilitynet::NotConnected)e.data={double(f),double(state->second.state),double(o==v.orders.end()||o->second.limit>facilitynet::LevelMax?0:std::max(o->second.limit,0))};
-            out.say.push_back(e);out.log.push_back("ONEHANDIN said: order "+std::to_string(it->first)+" handed in here");
+            if(!it->second.early||!e.data.empty()){
+                out.say.push_back(e);out.log.push_back("ONEHANDIN said: order "+std::to_string(it->first)+" handed in here"+(e.data.empty()?"":", with its place"));}
             it=toSay_.erase(it);}
     // Handed in by this player once, and open again: they went back to an older save. Taken back, or it would finish itself
     // for everyone who goes back with them.

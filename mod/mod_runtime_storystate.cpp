@@ -29,7 +29,7 @@ void Runtime::publishStoryState(const mod::storycases::View& v,const mod::storyc
         for(auto& u:v.units)if(u.mission==o.id&&!u.extra){++l.units;if(u.state==mod::orders::Delivered)l.delivered.insert(u.unit);}
         if(caseCore)l.collected=caseCore->withPorter(o.id);
         l.shared=storyCases.underWay().count(o.id)>0;l.destKnown=v.goals.count(o.id)>0;l.destMultiple=v.multipleGoals.count(o.id)>0;
-        l.latched=storyCases.latched(o.id);
+        l.latched=storyCases.latched(o.id);l.byItself=settings.finish=="one"&&finishesItself(o.id);
         auto said=storyCases.saying().find(o.id);l.saying=said==storyCases.saying().end()?0:said->second;
         in.orders.push_back(std::move(l));
         if(in.orders.size()>=ss::OrdersMax)break;

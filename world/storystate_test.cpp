@@ -144,7 +144,9 @@ static std::vector<Scenario> scenarios(){
     all.push_back({"terminal_pick_up",[]{auto in=base();in.orders={order(2)};in.orders[0].collected={0};in.heard={heard(Bob,1)};
             in.units={unit(0,"delivered","",bob),unit(1,"delivered","",bob)};return withIds(in);},
         [](const State& s,const json::Value& d){CHECK(s.orders.at(0).missing.empty()&&s.orders.at(0).pickUp==std::vector<int>({1}));
-            CHECK(d.get("orders").items().at(0).get("units").get("pick_up").dump()=="[1]");}});
+            CHECK(d.get("orders").items().at(0).get("units").get("pick_up").dump()=="[1]"&&d.get("orders").items().at(0).get("by_itself").isNull());
+            auto in=base();in.orders={order(2)};in.orders[0].byItself=true;in.units={unit(0,"delivered","",bob),unit(1,"delivered","",bob)};   // one hand-in for everyone
+            CHECK(document(build(in),Now,At).get("orders").items().at(0).get("by_itself").boolean());}});
     all.push_back({"terminal_alone",[]{auto in=base();in.orders={order(2)};in.units={unit(0,"porter",ann),unit(1,"ground")};return withIds(in);},
         [](const State& s,const json::Value&){CHECK(s.orders.at(0).participants.size()==1&&s.orders.at(0).missing==std::vector<int>({1}));}});
     all.push_back({"terminal_all_rule",[]{auto in=base();in.rules.early="all";in.orders={order(3)};in.heard={heard(Bob,1)};

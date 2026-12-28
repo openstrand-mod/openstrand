@@ -38,7 +38,8 @@ struct Rules {std::string cases="players",finish="each",early="allow",save="off"
 struct Player {int64_t party=0;std::string name;bool host=false;};
 // A story order under way in this game (the mod's own order table). saying: what this game announces (0 nothing, 1 under
 // way, 2 at the destination); collected: the units whose copy this player has with him already; latched: `together` saw everybody at the destination.
-struct Local {uint64_t mission=0;int kind=0;uint32_t number=0;int category=-1;std::string name;unsigned units=0;std::set<int> delivered,collected;bool shared=false,destKnown=false,destMultiple=false,latched=false;int saying=0;};
+struct Local {uint64_t mission=0;int kind=0;uint32_t number=0;int category=-1;std::string name;unsigned units=0;std::set<int> delivered,collected;bool shared=false,destKnown=false,destMultiple=false,latched=false;int saying=0;
+    bool byItself=false;};   // a friend's hand-in finishes it here too (one hand-in for everyone)
 // A readiness announcement (event caseready) as read: at the producer's time it was read, ageMs how old the server said it was.
 // number, category and name are the order text the announcing mod reported (0, "" and "" when it has none).
 struct Heard {uint64_t mission=0;int64_t party=0;int value=0;uint64_t at=0,ageMs=0;bool own=false;uint32_t number=0;std::string category,name;};
@@ -66,7 +67,7 @@ struct Inputs {
 struct Participant {int64_t party=0;bool you=false;int value=1;uint64_t said=0;bool local=false;};
 struct Case {std::string id;int unit=-1;std::string where;int64_t holder=0,by=0;bool mine=false;uint64_t changed=0;};
 struct Order {
-    uint64_t mission=0;int64_t number=-1;std::string category="unknown",name;std::string kind="unknown";bool here=false,shared=false,destKnown=false,destMultiple=false,latched=false;
+    uint64_t mission=0;int64_t number=-1;std::string category="unknown",name;std::string kind="unknown";bool here=false,shared=false,destKnown=false,destMultiple=false,latched=false,byItself=false;
     int total=-1;std::set<int> deliveredHere,deliveredGroup,collected;std::vector<int> missing,pickUp;   // pickUp: a friend handed it in, this player's own copy lies at the destination
     std::vector<Participant> participants;std::vector<Case> cases;
     unsigned ready() const {unsigned n=0;for(auto& p:participants)if(p.value==2)++n;return n;}
@@ -103,7 +104,7 @@ inline State build(const Inputs& in){
         if(l.number)o.number=int64_t(l.number);
         if(l.category>=0)o.category=storycases::categoryName(l.category);
         if(!l.name.empty())o.name=l.name;
-        o.shared=l.shared;o.destKnown=l.destKnown;o.destMultiple=l.destMultiple;o.latched=l.latched;o.total=int(std::min(l.units,unsigned(UnitsMax)));o.deliveredHere=l.delivered;o.collected=l.collected;
+        o.shared=l.shared;o.destKnown=l.destKnown;o.destMultiple=l.destMultiple;o.latched=l.latched;o.byItself=l.byItself;o.total=int(std::min(l.units,unsigned(UnitsMax)));o.deliveredHere=l.delivered;o.collected=l.collected;
         if(l.saying==1||l.saying==2)o.participants.push_back({in.me,true,l.saying,now,true});
     }
     for(auto& h:in.heard){
@@ -304,6 +305,7 @@ inline json::Value document(const State& s,uint64_t now,int64_t at,uint64_t revi
         Value units=Value::object();units.set("total",o.total>=0?Value(int64_t(o.total)):Value());
         auto list=[](const auto& xs){Value a=Value::array();for(int x:xs)a.push(int64_t(x));return a;};
         units.set("delivered_here",list(o.deliveredHere));units.set("delivered_group",list(o.deliveredGroup));units.set("missing",list(o.missing));units.set("pick_up",list(o.pickUp));v.set("units",units);
+        if(o.byItself)v.set("by_itself",true);
         Value ps=Value::array();
         for(auto& p:o.participants){Value x=Value::object();x.set("party",party(p.party));x.set("name",nameOf(p.party));x.set("you",p.you);
             x.set("status",p.value==2?"ready":"under_way");

@@ -52,7 +52,7 @@ inline void put(Thing& t,const std::array<double,3>& there,const std::array<doub
 // ---- What the group's story is at (world/storystate.h document)
 struct Story {
     struct Who { std::string name;bool you=false,ready=false; };                            // name: "" not known; ready: at the destination
-    struct Order { int64_t mission=0,number=-1;std::string name;bool here=false;int total=-1,delivered=0,missing=0,pickUp=0,mine=0,lying=0,mules=0;std::vector<Who> who;std::vector<std::pair<std::string,int>> with;std::string why;std::optional<overlay::Vec3> at={};double metres=-1; };   // here: he has taken it; with: who has how many of its cases; why: what keeps it from ending for all, a code of the document; at: where it goes, when that is one place on this map
+    struct Order { int64_t mission=0,number=-1;std::string name;bool here=false;int total=-1,delivered=0,missing=0,pickUp=0,mine=0,lying=0,mules=0;bool byItself=false;std::vector<Who> who;std::vector<std::pair<std::string,int>> with;std::string why;std::optional<overlay::Vec3> at={};double metres=-1; };   // here: he has taken it; with: who has how many of its cases; why: what keeps it from ending for all, a code of the document; at: where it goes, when that is one place on this map
     struct Ask { int64_t mission=0,party=0,nonce=0,missing=0,agreed=0,of=0,left=0;std::string by,mine; };   // somebody wants to finish an order without all of its cases. mine: "can_answer", "answered", "asker", "not_asked"; left: seconds
     std::vector<Order> orders;std::vector<Ask> asks;
 };

@@ -16,6 +16,7 @@ namespace mod::onehandin {
 constexpr const char* EventKind="orderdone";
 constexpr uint64_t CalmMs=3000;        // so long nothing may be in the way before an order is finished here
 constexpr uint64_t SayAfterMs=2000;    // so long after the terminal's scenes a hand-in is said: the facility has its new state then
+constexpr uint64_t EarlyMs=5000;       // so long after the order is completed it is said in any case, the shelter's state follows (a player can stay in the terminal)
 constexpr uint64_t RetryMs=20000;      // between two tries of the chain
 constexpr unsigned Tries=3;
 // Whether an order may be finished without its scenes: only the ones on the list (game data, docs/design/one-hand-in.md
@@ -79,12 +80,14 @@ public:
     // The orders a friend handed in that wait for this player at the terminal.
     const std::set<uint64_t>& waiting() const {return waiting_;}
     // Whether the stars and the limit of this order's place are needed: a friend handed it in, or this player did just now.
-    bool asks(uint64_t mission) const {return heard_.count(mission)||toSay_.count(mission);}
+    bool asks(uint64_t mission) const {return heard_.count(mission)||toSay_.count(mission)||bare_.count(mission);}
 private:
     struct Said { int32_t facility=-1;uint8_t state=0,limit=0;std::string by; };
     struct Try { unsigned n=0;uint64_t next=0; };
     std::map<uint64_t,Said> heard_;std::map<uint64_t,Try> tries_;
-    std::map<uint64_t,uint8_t> toSay_;              // handed in here, not said yet
+    struct Say { uint64_t since=0;bool early=false; };   // early: said already, without the shelter
+    std::map<uint64_t,Say> toSay_;                  // handed in here, not said to the end yet
+    std::set<uint64_t> bare_;                       // own hand-ins the server has without the shelter's state (this game ended in between)
     std::map<int32_t,uint64_t> raisedAt_,levelledAt_,limitedAt_;
     std::set<uint64_t> running_,mine_,told_,waiting_;
     std::set<uint64_t> own_;                        // handed in by this player, as the server has it
