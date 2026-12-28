@@ -4648,6 +4648,20 @@ Everyone in the group must choose the same.
 The host decides for the group.
 Affects only you.
 Unfinished: the game's own scan reveal is not shown for another player's scan.
+One hand-in for everyone
+When one of you hands in a story order, it is finished for everyone who has it, wherever they are.
+Orders with scenes of their own still wait for you at the terminal.
+Hand in story orders myself
+With one hand-in for everyone, your story orders wait for you all the same: you bring your cargo to the terminal and see every scene.
+What a friend hands in is finished for you too, if the group plays that way.
+The host hands in
+Finish alone, meet at your destinations first, or one hand-in for everyone.
+Needs Finish story orders: One hand-in for everyone.
+What is new seen
+Remembers the version whose news the launcher told you, so it tells you once after an update.
+Online you play a finished save: the whole map is open and you have all the gear.
+F11 opens on what is being played now, else on everything there is.
+Porters and preppers walk the roads of a server, on paths that players walked.
 # ==== Launcher: advice (play styles, their settings and values)
 For 2 to 4 friends at about the same place in the story, with every new co-op feature on.
 Friends with the same story order share its cases through the server: each case is in one porter's hands at a time.
@@ -5948,6 +5962,272 @@ Your {1} is waiting for your answer on {2}: offer it in the launcher.
 {#1} of your builds are waiting for your answer on {2}: offer them in the launcher.
 this server
 The group's server did not answer. Start it first: Play, Host a game.
+{#1} online
+It is finished for you in a moment.
+On this server
+They are in another region. The way there cannot be shown.
+Where they are is not known.
+You are set down next to them at once.
+To
+You must stand on your own feet, not in a vehicle.
+This server may let you take only little cargo along.
+Watch them
+While you watch, your own porter stands still. Esc brings you back.
+Deliveries under way
+You are on it too
+Who
+Premium
+No server
+It is asked again in a moment.
+Kind of rules
+Players now
+Players known
+Statistics
+Your statistics
+Its rules
+Rule
+1 thing does not work
+{#1} things do not work
+Everything works
+Everything works.
+1 thing does not work.
+{#1} things do not work.
+How you play
+Server
+Connected
+Not connected
+Other players
+Not working
+Waiting for something
+Mod status
+Nobody else is here right now.
+They cannot be watched right now.
+On your own
+One story together
+Everyone their own story
+solo
+side by side
+Send
+north
+north-east
+east
+south-east
+south
+south-west
+west
+north-west
+down
+Let go to close
+Decline
+the order
+Your group: cargo, orders, players
+Players near you
+Next to a friend
+Hand over the cargo you hold
+Load it onto their vehicle
+Carry them when they are down, set them down
+Help them struggle free, or give blood
+Give them blood when they are down
+Get on and off their vehicle
+The mod
+Is everything working?
+Orders taken together
+Deliveries together
+Units handed in
+Structures built
+Structures raised to level 1
+Structures raised to level 2
+Structures raised to level 3
+Likes given
+Likes received
+Road materials
+Cargo set down
+Cargo taken
+MULEs downed
+Distance walked
+Distance driven
+Time played
+{#1} h {#2} min
+{1} (you)
+Other players' statistics are private here.
+Nothing counted for you yet.
+Nothing counted on this server yet.
+{1} and {#2} more
+{#1}. {*2} (you): {#3}
+{#1}. {*2} (you): {#3} m
+{#1}. {*2} (you): {#3} km
+{#1}. {*2} (you): {#3} min
+{#1}. {*2} (you): {#3} h {#4} min
+internet address
+Tailscale address
+local network
+Go to them?
+Your server has quests for three sides, world events every 20 minutes, homes that stay and a place to meet, for everyone who joins.
+waiting for the server
+waiting for the game world
+Delivery board: waiting for the server.
+off: a game function differs in this game build ({1}); the rest of OpenStrand keeps running
+stopped after an error ({1}); the rest of OpenStrand keeps running
+{#1} case marked, {#2} map pin
+{#1} case marked, {#2} map pins
+{#1} cases marked, {#2} map pin
+{#1} cases marked, {#2} map pins
+{*1} wants to finish {2} early: 1 case not delivered. Agree? ({#3} s)
+{*1} wants to finish {2} early: {#3} cases not delivered. Agree? ({#4} s)
+{*1} wants to finish {2} early: 1 case not delivered ({3}). Agree? ({#4} s)
+{*1} wants to finish {2} early: {#3} cases not delivered ({4}). Agree? ({#5} s)
+a story order
+{*1} handed in {2}: it is finished for you too.
+A friend handed in {1}: it is finished for you too.
+{*1} handed in {2}. Go to its destination and hand it in for your own scenes.
+A friend handed in {1}. Go to its destination and hand it in for your own scenes.
+{*1} handed in {2}. Please hand it in yourself.
+A friend handed in {1}. Please hand it in yourself.
+one hand-in for everyone is not available in this version of the game; every player hands in their own orders
+Rules for finishing: one hand-in for everyone.
+Handed in: finished for you in a moment
+needs {1}
+needs {1}, which is waiting
+needs {1}, which is not working
+{1} ({#2} times in the last 10 minutes)
+OpenStrand: {1} not working fully - see the log
+OpenStrand: {1} not working fully - {2} for details
+Status
+Map
+World
+Story cases
+A friend's dropped case
+Case markers
+Story panel
+Status screen
+Link to the group server
+Steam sign-in guard
+This server's structures
+Offering your save to the group
+Pings and likes
+Other players' characters
+Other players' gear
+Loading the last save at start
+Your own look
+Names above other players
+Travel through the server page
+Other players on the map
+Other players as HUD markers
+Hand cargo over
+Other players' vehicles
+Driven vehicles
+Other players' carriers
+Other players' structures
+Likes on structures
+Roads and structure levels together
+Standard orders taken together
+Skipping cutscenes together
+Gazers react to every Sam
+Another player's BT hunt
+Catcher events seen (capture only)
+Shared lost cargo
+Lost cargo made once
+MULE loot
+Server: none
+Server: {1}
+group server
+not connected
+ping {#1} ms
+Players: {#1} online
+{#1} near
+Mode: {1}
+not in group play
+{#1} problem: see the next page
+{#1} problems: see the next page
+No problems.
+Problems
+Waiting
+Nothing is on.
+On in this game
+{1} (continued)
+Esc closes
+Press {1} or Esc to close
+Press {1} for the next page, Esc to close
+OPENSTRAND STATUS {#1}: {2}
+remembered; put back {#1} time this game
+remembered; put back {#1} times this game
+nothing remembered yet
+not needed: the {1} copy signs in without Steam
+on, {#1} answers for another game ignored
+one player leads each story order ({#1} led here, {#2} refused calls waiting)
+nobody is refused; the claims are said
+{#1} cases shared
+{#1} order left alone: deleting its duplicate cases broke it
+{#1} orders left alone: deleting its duplicate cases broke it
+ready when a friend drops a case
+{#1} case marked
+{#1} cases marked
+{#1} map pin
+{#1} map pins
+strip, group panel and cards on
+open with {1}
+no key
+no lost cargo known yet
+{#1} lost cargo shared
+MULE loot kept the same for the group
+{#1} player's character is missing for now (the game refused it); tried again by itself
+{#1} players' characters are missing for now (the game refused them); tried again by themselves
+the title Continue/Load gate could not be installed here ({1})
+story orders are not led through the server here (the game's order code differs)
+the cuff's order list does not follow the group here (the game's order code differs)
+subtitles are not relayed here (the game's subtitle code differs)
+you see yourself as Sam: this game's mesh controller differs
+you see yourself as Sam: the game's spawner calls differ
+your character's body was pushing Sam, so you see yourself as Sam here
+story facts are not kept in step here (the game's fact code differs)
+who is in which cutscene is not read here (the game's sequence code differs)
+this server does not share lost cargo
+a case given to you did not appear in the game
+a MULE's cargo could not be replaced
+the game refused to make a friend's case
+removing a duplicate case took order {#1} out of progress; its other copies are left alone
+another player's character could not be placed in your game; it is tried again
+order timers are not kept in step here (the game's timer code differs)
+other players' bodies do not stop you here (the game's collision calls differ)
+Boss Battle replays cannot be started together here (the game's room calls differ)
+other players' vehicles are not driven here (the game's vehicle code differs)
+questions to the group stay short messages here (the game's dialog calls differ)
+your own look is not kept here (it needs the game)
+your own look is not put back after another player's save (the game's inventory code differs)
+a part of your look could not be put back (the game sets it back)
+a write of your look was refused
+the suit keeps the save's colour: this game's inventory differs
+cannot give blood to a friend here (the game's blood call differs)
+your gestures are not shown to the others here (the game's gesture messages differ)
+cannot carry a friend who is down here (the game's carry call differs)
+another game on this Steam account can leave this game's sign-in stuck on connecting ({1})
+likes on structures do not reach the others here (the game's like calls differ)
+other players' signs do not appear at once here (the game's sign calls differ)
+zipline upgrades of other players do not reach you here (the game's level call differs)
+cannot hand cargo over here (the game's cargo calls were not found)
+a vehicle you leave is not offered to the others here (the game's vehicle calls differ)
+other players' vehicles are not shown here (the game's vehicle code differs)
+other players' vehicles are not solid here (the game's entity placement differs)
+other players' carriers are not towed here (the game's link routine differs)
+a passenger keeps the on-foot camera (the game's camera code differs)
+your save cannot be offered to the group here (the game's upload call differs)
+the screen is not faded over a move for a friend's cutscene (the game's fade code differs)
+story cutscenes are not started together here (the game's sequence code differs)
+the mission steps are not recorded here (the game's mission code differs)
+travel through the server page does not work here (the game's move call differs)
+cannot watch a friend's delivery here (the game's camera calls differ)
+your friends' map pins are not shown here (the game's map differs)
+no names above other players here (the game's name tag code differs)
+fights cannot be shared here (the game's fight calls differ)
+story bosses cannot be fought together here (the game's boss calls differ); each of you fights alone
+roads others built do not count in your game here (the game's road calls differ)
+materials and repairs of shared structures stay in each game here (the game's supply calls differ)
+timefall wear is not kept in step with the others here (the game's wear calls differ)
+footpaths other players walked do not reach your game here (the game's code differs)
+structure levels others reached do not reach you here (the game's level call differs)
+the host's weather is not shown here (the game's weather call differs)
+the hands and the tar round another player do not show here (the game's code for them differs)
+a friend's case could not be made here: the game has no item with its id
 
 # ==== What is new: the window after an update (whatsnew.cpp)
 What is new

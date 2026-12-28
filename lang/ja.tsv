@@ -4680,6 +4680,20 @@ Everyone in the group must choose the same.	グループの全員が同じもの
 The host decides for the group.	グループのぶんはホストが決めます。
 Affects only you.	自分にだけ影響します。
 Unfinished: the game's own scan reveal is not shown for another player's scan.	未完成：ほかのプレイヤーのスキャンでは、ゲーム本来のスキャン表示は出ません。
+One hand-in for everyone	全員分まとめて納品
+When one of you hands in a story order, it is finished for everyone who has it, wherever they are.	誰かがストーリー依頼を納品すると、その依頼を持つ全員が、どこにいても完了になります。
+Orders with scenes of their own still wait for you at the terminal.	固有のシーンがある依頼は、引き続きターミナルであなたを待っています。
+Hand in story orders myself	ストーリー依頼は自分で納品
+With one hand-in for everyone, your story orders wait for you all the same: you bring your cargo to the terminal and see every scene.	全員分まとめて納品する設定でも、ストーリー依頼はあなたを待ちます。荷物をターミナルに運び、すべてのシーンを見られます。
+What a friend hands in is finished for you too, if the group plays that way.	グループがその遊び方なら、仲間の納品であなたの分も完了します。
+The host hands in	ホストが納品
+Finish alone, meet at your destinations first, or one hand-in for everyone.	ひとりで完了するか、先に目的地で落ち合うか、全員分まとめて納品するか。
+Needs Finish story orders: One hand-in for everyone.	「ストーリー依頼の完了」を「全員分まとめて納品」にする必要があります。
+What is new seen	新着情報の確認済み
+Remembers the version whose news the launcher told you, so it tells you once after an update.	ランチャーが新着情報を知らせたバージョンを記憶し、更新後に一度だけ知らせます。
+Online you play a finished save: the whole map is open and you have all the gear.	オンラインではクリア済みのセーブで遊びます。全マップが開放され、装備もすべて揃っています。
+F11 opens on what is being played now, else on everything there is.	F11は今遊ばれているものを開き、なければすべての一覧を開きます。
+Porters and preppers walk the roads of a server, on paths that players walked.	配達人やプレッパーが、プレイヤーの歩いた道をたどってサーバーを行き交います。
 
 # ==== Launcher: advice (play styles, their settings and values)
 For 2 to 4 friends at about the same place in the story, with every new co-op feature on.	ストーリーの同じあたりにいる2〜4人の友だち向け。新しいコープ機能がすべてオンです。
@@ -5978,6 +5992,272 @@ Your {1} is waiting for your answer on {2}: offer it in the launcher.	あなた�
 {#1} of your builds are waiting for your answer on {2}: offer them in the launcher.	あなたのビルド{#1}件は{2}で、あなたの答えを待っています：ランチャーで提供してください。
 this server	このサーバー
 The group's server did not answer. Start it first: Play, Host a game.	グループのサーバーが応答しませんでした。先に起動してください：「プレイ」の「ゲームをホスト」。
+{#1} online	{#1}人がオンライン
+It is finished for you in a moment.	まもなくあなたの分も完了します。
+On this server	このサーバーにいる人
+They are in another region. The way there cannot be shown.	相手は別の地域にいます。そこまでの道は表示できません。
+Where they are is not known.	相手の居場所は分かりません。
+You are set down next to them at once.	すぐに相手のそばに降ろされます。
+To	行き先
+You must stand on your own feet, not in a vehicle.	車両に乗らず、自分の足で立っている必要があります。
+This server may let you take only little cargo along.	このサーバーでは、荷物を少ししか持っていけないことがあります。
+Watch them	様子を見る
+While you watch, your own porter stands still. Esc brings you back.	見ている間、自分の配達人は止まったままです。Escで戻ります。
+Deliveries under way	進行中の配達
+You are on it too	あなたも参加中
+Who	担当
+Premium	プレミアム
+No server	サーバーなし
+It is asked again in a moment.	まもなくもう一度問い合わせます。
+Kind of rules	ルールの種類
+Players now	現在のプレイヤー
+Players known	登録プレイヤー
+Statistics	統計
+Your statistics	あなたの統計
+Its rules	サーバーのルール
+Rule	ルール
+1 thing does not work	1件が動作していません
+{#1} things do not work	{#1}件が動作していません
+Everything works	すべて動作中
+Everything works.	すべて動作しています。
+1 thing does not work.	1件が動作していません。
+{#1} things do not work.	{#1}件が動作していません。
+How you play	遊び方
+Server	サーバー
+Connected	接続中
+Not connected	未接続
+Other players	ほかのプレイヤー
+Not working	動作していない
+Waiting for something	待機中
+Mod status	MODステータス
+Nobody else is here right now.	今はほかに誰もいません。
+They cannot be watched right now.	今は様子を見られません。
+On your own	ひとりで
+One story together	ひとつのストーリーを一緒に
+Everyone their own story	それぞれのストーリー
+solo	ソロ
+side by side	それぞれのストーリー
+Send	送信
+north	北
+north-east	北東
+east	東
+south-east	南東
+south	南
+south-west	南西
+west	西
+north-west	北西
+down	ダウン中
+Let go to close	離すと閉じます
+Decline	断る
+the order	依頼
+Your group: cargo, orders, players	グループ：荷物、依頼、プレイヤー
+Players near you	近くのプレイヤー
+Next to a friend	仲間のそばで
+Hand over the cargo you hold	手に持った荷物を渡す
+Load it onto their vehicle	相手の車両に積む
+Carry them when they are down, set them down	倒れた仲間を担ぐ／降ろす
+Help them struggle free, or give blood	振りほどくのを助ける／血液を渡す
+Give them blood when they are down	倒れた仲間に血液を渡す
+Get on and off their vehicle	相手の車両に乗り降りする
+The mod	MOD
+Is everything working?	すべて動いている？
+Orders taken together	一緒に受けた依頼
+Deliveries together	一緒の配達
+Units handed in	納品した荷物
+Structures built	建てた建設物
+Structures raised to level 1	レベル1にした建設物
+Structures raised to level 2	レベル2にした建設物
+Structures raised to level 3	レベル3にした建設物
+Likes given	贈ったいいね
+Likes received	もらったいいね
+Road materials	道路の素材
+Cargo set down	置いた荷物
+Cargo taken	受け取った荷物
+MULEs downed	倒したミュール
+Distance walked	歩いた距離
+Distance driven	車両で移動した距離
+Time played	プレイ時間
+{#1} h {#2} min	{#1}時間{#2}分
+{1} (you)	{1}（あなた）
+Other players' statistics are private here.	ここではほかのプレイヤーの統計は非公開です。
+Nothing counted for you yet.	あなたの記録はまだありません。
+Nothing counted on this server yet.	このサーバーの記録はまだありません。
+{1} and {#2} more	{1}ほか{#2}人
+{#1}. {*2} (you): {#3}	{#1}. {*2}（あなた）：{#3}
+{#1}. {*2} (you): {#3} m	{#1}. {*2}（あなた）：{#3} m
+{#1}. {*2} (you): {#3} km	{#1}. {*2}（あなた）：{#3} km
+{#1}. {*2} (you): {#3} min	{#1}. {*2}（あなた）：{#3}分
+{#1}. {*2} (you): {#3} h {#4} min	{#1}. {*2}（あなた）：{#3}時間{#4}分
+internet address	インターネットのアドレス
+Tailscale address	Tailscaleのアドレス
+local network	ローカルネットワーク
+Go to them?	会いに行きますか？
+Your server has quests for three sides, world events every 20 minutes, homes that stay and a place to meet, for everyone who joins.	サーバーに、3つの陣営のクエスト、20分ごとのワールドイベント、残り続けるホーム、集会所が用意され、参加する全員が遊べます。
+waiting for the server	サーバーを待っています
+waiting for the game world	ゲームの世界を待っています
+Delivery board: waiting for the server.	配達ボード：サーバーを待っています。
+off: a game function differs in this game build ({1}); the rest of OpenStrand keeps running	オフ：このゲームのビルドではゲームの機能が異なります（{1}）。OpenStrandのほかの部分は動き続けます
+stopped after an error ({1}); the rest of OpenStrand keeps running	エラーのため停止しました（{1}）。OpenStrandのほかの部分は動き続けます
+{#1} case marked, {#2} map pin	荷物{#1}個をマーク、マップのピン{#2}個
+{#1} case marked, {#2} map pins	荷物{#1}個をマーク、マップのピン{#2}個
+{#1} cases marked, {#2} map pin	荷物{#1}個をマーク、マップのピン{#2}個
+{#1} cases marked, {#2} map pins	荷物{#1}個をマーク、マップのピン{#2}個
+{*1} wants to finish {2} early: 1 case not delivered. Agree? ({#3} s)	{*1}が{2}を早めに完了したいそうです。未配達の荷物は1個。同意しますか？（{#3}秒）
+{*1} wants to finish {2} early: {#3} cases not delivered. Agree? ({#4} s)	{*1}が{2}を早めに完了したいそうです。未配達の荷物は{#3}個。同意しますか？（{#4}秒）
+{*1} wants to finish {2} early: 1 case not delivered ({3}). Agree? ({#4} s)	{*1}が{2}を早めに完了したいそうです。未配達の荷物は1個（{3}）。同意しますか？（{#4}秒）
+{*1} wants to finish {2} early: {#3} cases not delivered ({4}). Agree? ({#5} s)	{*1}が{2}を早めに完了したいそうです。未配達の荷物は{#3}個（{4}）。同意しますか？（{#5}秒）
+a story order	ストーリー依頼
+{*1} handed in {2}: it is finished for you too.	{*1}が{2}を納品しました。あなたの分も完了です。
+A friend handed in {1}: it is finished for you too.	仲間が{1}を納品しました。あなたの分も完了です。
+{*1} handed in {2}. Go to its destination and hand it in for your own scenes.	{*1}が{2}を納品しました。自分のシーンを見るには、目的地で納品してください。
+A friend handed in {1}. Go to its destination and hand it in for your own scenes.	仲間が{1}を納品しました。自分のシーンを見るには、目的地で納品してください。
+{*1} handed in {2}. Please hand it in yourself.	{*1}が{2}を納品しました。ご自身で納品してください。
+A friend handed in {1}. Please hand it in yourself.	仲間が{1}を納品しました。ご自身で納品してください。
+one hand-in for everyone is not available in this version of the game; every player hands in their own orders	このバージョンのゲームでは、全員分まとめての納品は使えません。各自が自分の依頼を納品します
+Rules for finishing: one hand-in for everyone.	完了のルール：全員分まとめて納品。
+Handed in: finished for you in a moment	納品されました。まもなくあなたの分も完了です
+needs {1}	{1}が必要です
+needs {1}, which is waiting	{1}が必要ですが、待機中です
+needs {1}, which is not working	{1}が必要ですが、動作していません
+{1} ({#2} times in the last 10 minutes)	{1}（直近10分で{#2}回）
+OpenStrand: {1} not working fully - see the log	OpenStrand：{1}が一部動作していません - ログを確認してください
+OpenStrand: {1} not working fully - {2} for details	OpenStrand：{1}が一部動作していません - 詳細は{2}
+Status	ステータス
+Map	マップ
+World	ワールド
+Story cases	ストーリーの荷物
+A friend's dropped case	仲間が落とした荷物
+Case markers	荷物のマーカー
+Story panel	ストーリー表示
+Status screen	ステータス画面
+Link to the group server	グループサーバーとの接続
+Steam sign-in guard	Steamサインインの保護
+This server's structures	このサーバーの建設物
+Offering your save to the group	自分のセーブをグループに提供
+Pings and likes	ピンといいね
+Other players' characters	ほかのプレイヤーのキャラクター
+Other players' gear	ほかのプレイヤーの装備
+Loading the last save at start	起動時に最後のセーブを読み込む
+Your own look	自分の見た目
+Names above other players	ほかのプレイヤーの頭上の名前
+Travel through the server page	サーバー画面から移動
+Other players on the map	マップ上のほかのプレイヤー
+Other players as HUD markers	ほかのプレイヤーをHUDに表示
+Hand cargo over	荷物を手渡す
+Other players' vehicles	ほかのプレイヤーの車両
+Driven vehicles	走行中の車両
+Other players' carriers	ほかのプレイヤーのキャリアー
+Other players' structures	ほかのプレイヤーの建設物
+Likes on structures	建設物へのいいね
+Roads and structure levels together	道路と建設物レベルを共有
+Standard orders taken together	通常依頼を一緒に受注
+Skipping cutscenes together	カットシーンを一緒にスキップ
+Gazers react to every Sam	ゲイザーがすべてのサムに反応
+Another player's BT hunt	ほかのプレイヤーのBT狩り
+Catcher events seen (capture only)	キャッチャーの記録（記録のみ）
+Shared lost cargo	落とし物の共有
+Lost cargo made once	落とし物は一度だけ生成
+MULE loot	ミュールの戦利品
+Server: none	サーバー：なし
+Server: {1}	サーバー：{1}
+group server	グループサーバー
+not connected	未接続
+ping {#1} ms	ping {#1} ms
+Players: {#1} online	プレイヤー：{#1}人がオンライン
+{#1} near	{#1}人が近く
+Mode: {1}	モード：{1}
+not in group play	グループプレイではありません
+{#1} problem: see the next page	問題{#1}件：次のページを確認
+{#1} problems: see the next page	問題{#1}件：次のページを確認
+No problems.	問題はありません。
+Problems	問題
+Waiting	待機中
+Nothing is on.	有効な機能はありません。
+On in this game	このゲームで有効
+{1} (continued)	{1}（続き）
+Esc closes	Escで閉じる
+Press {1} or Esc to close	{1}かEscで閉じる
+Press {1} for the next page, Esc to close	{1}で次のページ、Escで閉じる
+OPENSTRAND STATUS {#1}: {2}	OPENSTRAND ステータス {#1}：{2}
+remembered; put back {#1} time this game	記憶済み。このゲームで{#1}回戻しました
+remembered; put back {#1} times this game	記憶済み。このゲームで{#1}回戻しました
+nothing remembered yet	まだ何も記憶していません
+not needed: the {1} copy signs in without Steam	不要です。{1}版はSteamなしでサインインします
+on, {#1} answers for another game ignored	有効。別のゲーム宛ての応答を{#1}件無視
+one player leads each story order ({#1} led here, {#2} refused calls waiting)	各ストーリー依頼は1人が主導します（ここで主導{#1}件、拒否された呼び出し待ち{#2}件）
+nobody is refused; the claims are said	拒否はされず、担当の宣言だけが伝えられます
+{#1} cases shared	荷物{#1}個を共有
+{#1} order left alone: deleting its duplicate cases broke it	依頼{#1}件を対象外にしました。重複した荷物の削除で壊れたためです
+{#1} orders left alone: deleting its duplicate cases broke it	依頼{#1}件を対象外にしました。重複した荷物の削除で壊れたためです
+ready when a friend drops a case	仲間が荷物を落としたら対応します
+{#1} case marked	荷物{#1}個をマーク
+{#1} cases marked	荷物{#1}個をマーク
+{#1} map pin	マップのピン{#1}個
+{#1} map pins	マップのピン{#1}個
+strip, group panel and cards on	帯表示、グループパネル、カードが有効
+open with {1}	{1}で開きます
+no key	キーなし
+no lost cargo known yet	落とし物はまだありません
+{#1} lost cargo shared	落とし物{#1}個を共有
+MULE loot kept the same for the group	ミュールの戦利品はグループで同じです
+{#1} player's character is missing for now (the game refused it); tried again by itself	{#1}人のキャラクターが今は表示されません（ゲームに拒否されました）。自動で再試行します
+{#1} players' characters are missing for now (the game refused them); tried again by themselves	{#1}人のキャラクターが今は表示されません（ゲームに拒否されました）。自動で再試行します
+the title Continue/Load gate could not be installed here ({1})	タイトルの「続きから／ロード」の制御をここでは組み込めませんでした（{1}）
+story orders are not led through the server here (the game's order code differs)	ここではストーリー依頼はサーバー経由で管理されません（ゲームの依頼コードが異なります）
+the cuff's order list does not follow the group here (the game's order code differs)	ここでは手錠端末の依頼一覧はグループに合わせられません（ゲームの依頼コードが異なります）
+subtitles are not relayed here (the game's subtitle code differs)	ここでは字幕は共有されません（ゲームの字幕コードが異なります）
+you see yourself as Sam: this game's mesh controller differs	自分はサムの姿で表示されます（このゲームのメッシュ制御が異なります）
+you see yourself as Sam: the game's spawner calls differ	自分はサムの姿で表示されます（ゲームの生成処理が異なります）
+your character's body was pushing Sam, so you see yourself as Sam here	キャラクターの体がサムを押していたため、ここではサムの姿で表示されます
+story facts are not kept in step here (the game's fact code differs)	ここではストーリーの進行情報は同期されません（ゲームのコードが異なります）
+who is in which cutscene is not read here (the game's sequence code differs)	ここでは誰がどのカットシーンにいるかを読み取れません（ゲームのコードが異なります）
+this server does not share lost cargo	このサーバーは落とし物を共有しません
+a case given to you did not appear in the game	渡された荷物がゲームに現れませんでした
+a MULE's cargo could not be replaced	ミュールの荷物を差し替えられませんでした
+the game refused to make a friend's case	ゲームが仲間の荷物の生成を拒否しました
+removing a duplicate case took order {#1} out of progress; its other copies are left alone	重複した荷物の削除で依頼{#1}が進行中でなくなりました。ほかのコピーはそのままにします
+another player's character could not be placed in your game; it is tried again	ほかのプレイヤーのキャラクターを配置できませんでした。再試行します
+order timers are not kept in step here (the game's timer code differs)	ここでは依頼の制限時間は同期されません（ゲームのコードが異なります）
+other players' bodies do not stop you here (the game's collision calls differ)	ここではほかのプレイヤーの体にぶつかりません（ゲームの当たり判定が異なります）
+Boss Battle replays cannot be started together here (the game's room calls differ)	ここではボス戦の再戦を一緒に始められません（ゲームの部屋の処理が異なります）
+other players' vehicles are not driven here (the game's vehicle code differs)	ここではほかのプレイヤーの車両は走行しません（ゲームの車両コードが異なります）
+questions to the group stay short messages here (the game's dialog calls differ)	ここではグループへの質問は短いメッセージになります（ゲームのダイアログ処理が異なります）
+your own look is not kept here (it needs the game)	ここでは自分の見た目は保持されません（ゲームが必要です）
+your own look is not put back after another player's save (the game's inventory code differs)	ほかの人のセーブのあと、自分の見た目は戻りません（ゲームの所持品コードが異なります）
+a part of your look could not be put back (the game sets it back)	見た目の一部を戻せませんでした（ゲームが元に戻します）
+a write of your look was refused	見た目の書き込みが拒否されました
+the suit keeps the save's colour: this game's inventory differs	スーツはセーブの色のままです（このゲームの所持品の作りが異なります）
+cannot give blood to a friend here (the game's blood call differs)	ここでは仲間に血液を渡せません（ゲームの処理が異なります）
+your gestures are not shown to the others here (the game's gesture messages differ)	ここでは自分のジェスチャーは相手に表示されません（ゲームの処理が異なります）
+cannot carry a friend who is down here (the game's carry call differs)	ここでは倒れた仲間を担げません（ゲームの処理が異なります）
+another game on this Steam account can leave this game's sign-in stuck on connecting ({1})	このSteamアカウントの別のゲームが原因で、このゲームのサインインが接続中のまま止まることがあります（{1}）
+likes on structures do not reach the others here (the game's like calls differ)	ここでは建設物へのいいねが相手に届きません（ゲームの処理が異なります）
+other players' signs do not appear at once here (the game's sign calls differ)	ここではほかのプレイヤーのサインはすぐに表示されません（ゲームの処理が異なります）
+zipline upgrades of other players do not reach you here (the game's level call differs)	ここではほかのプレイヤーのジップライン強化が反映されません（ゲームの処理が異なります）
+cannot hand cargo over here (the game's cargo calls were not found)	ここでは荷物を手渡せません（ゲームの荷物処理が見つかりません）
+a vehicle you leave is not offered to the others here (the game's vehicle calls differ)	ここでは降りた車両をほかの人に提供できません（ゲームの処理が異なります）
+other players' vehicles are not shown here (the game's vehicle code differs)	ここではほかのプレイヤーの車両は表示されません（ゲームの車両コードが異なります）
+other players' vehicles are not solid here (the game's entity placement differs)	ここではほかのプレイヤーの車両は実体化しません（ゲームの配置処理が異なります）
+other players' carriers are not towed here (the game's link routine differs)	ここではほかのプレイヤーのキャリアーは牽引されません（ゲームの処理が異なります）
+a passenger keeps the on-foot camera (the game's camera code differs)	同乗者のカメラは徒歩のままです（ゲームのカメラコードが異なります）
+your save cannot be offered to the group here (the game's upload call differs)	ここでは自分のセーブをグループに提供できません（ゲームの送信処理が異なります）
+the screen is not faded over a move for a friend's cutscene (the game's fade code differs)	仲間のカットシーンへの移動中、画面は暗転しません（ゲームのフェード処理が異なります）
+story cutscenes are not started together here (the game's sequence code differs)	ここではストーリーのカットシーンは一緒に始まりません（ゲームのコードが異なります）
+the mission steps are not recorded here (the game's mission code differs)	ここではミッションの進行は記録されません（ゲームのコードが異なります）
+travel through the server page does not work here (the game's move call differs)	ここではサーバー画面からの移動は使えません（ゲームの移動処理が異なります）
+cannot watch a friend's delivery here (the game's camera calls differ)	ここでは仲間の配達を見られません（ゲームのカメラ処理が異なります）
+your friends' map pins are not shown here (the game's map differs)	ここでは仲間のマップピンは表示されません（ゲームのマップが異なります）
+no names above other players here (the game's name tag code differs)	ここではほかのプレイヤーの名前は表示されません（ゲームのコードが異なります）
+fights cannot be shared here (the game's fight calls differ)	ここでは戦闘を共有できません（ゲームの戦闘処理が異なります）
+story bosses cannot be fought together here (the game's boss calls differ); each of you fights alone	ここではストーリーのボスと一緒に戦えません（ゲームの処理が異なります）。各自ひとりで戦います
+roads others built do not count in your game here (the game's road calls differ)	ここではほかの人の道路は自分のゲームに反映されません（ゲームの処理が異なります）
+materials and repairs of shared structures stay in each game here (the game's supply calls differ)	ここでは共有建設物の素材と修理は各ゲームごとです（ゲームの処理が異なります）
+timefall wear is not kept in step with the others here (the game's wear calls differ)	ここでは時雨の劣化はほかの人と同期されません（ゲームの処理が異なります）
+footpaths other players walked do not reach your game here (the game's code differs)	ここではほかの人が歩いた道は自分のゲームに届きません（ゲームのコードが異なります）
+structure levels others reached do not reach you here (the game's level call differs)	ここではほかの人が上げた建設物レベルは反映されません（ゲームの処理が異なります）
+the host's weather is not shown here (the game's weather call differs)	ここではホストの天気は反映されません（ゲームの天気処理が異なります）
+the hands and the tar round another player do not show here (the game's code for them differs)	ここではほかのプレイヤーの周りの手とタールは表示されません（ゲームのコードが異なります）
+a friend's case could not be made here: the game has no item with its id	仲間の荷物を生成できませんでした。そのIDのアイテムがゲームにありません
 
 # ==== What is new: the window after an update (whatsnew.cpp)
 What is new	新着情報
