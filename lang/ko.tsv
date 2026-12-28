@@ -2609,7 +2609,6 @@ No invite yet? Your friend gets one when they choose Host a game.	초대 코드�
 # ==== Launcher: play online page
 You opened a link to a job. Your game starts on the main server, and the job is waiting for you there.	임무 링크를 열었어요. 게임이 메인 서버에서 시작되고, 임무가 거기서 기다려요.
 Looking at the main server...	메인 서버 확인 중...
-You have no co-op save yet, so the game would start a new story, and jobs are out in the open world. Copy a save you have first: Saves, Copy my saves into co-op.	아직 협동 저장 파일이 없어서 게임이 새 스토리를 시작하고, 임무는 오픈 월드에 있어요. 먼저 가진 저장 파일을 복사해요: 저장 파일, 내 저장 파일을 협동용으로 복사.
 A world you share with everyone here. In the game, F11 always finds something to do: matches, deliveries and fights that other players made, and who is around.	이곳의 모두와 함께 쓰는 세계입니다. 게임에서 F11을 누르면 다른 플레이어가 만든 대결, 배달, 전투와 지금 있는 사람을 언제든 찾을 수 있습니다.
 Which save do you play with?	어떤 세이브로 플레이할까요?
 Ready-made: everything unlocked	준비된 세이브: 모두 해금
@@ -2803,17 +2802,10 @@ Co-op saves repaired	협동 저장 파일 복구됨
 Episode {#1}	에피소드 {#1}
 {#1} played	{#1} 플레이
 From: {1}	출처: {1}
-No test saves yet.	아직 테스트 저장 파일이 없어요.
-Get test saves... opens the release page: download openstrand-test-saves-<version>.zip and put it beside the launcher (no need to extract it).	테스트 저장 파일 받기...를 누르면 릴리스 페이지가 열려요. openstrand-test-saves-<version>.zip을 받아서 런처 옆에 두어요(압축을 풀 필요는 없어요).
-Choose a test save.	테스트 저장 파일을 골라요.
 Close the game before using a test save.	테스트 저장 파일을 쓰기 전에 게임을 닫아요.
 Use the test save "{1}"?	다음 테스트 저장 파일을 쓸까요? “{1}”
-Your current co-op saves move to a backups folder (never deleted).	현재 협동 저장 파일은 백업 폴더로 옮겨져요(삭제되지 않아요).
 The test save is signed for your {1} account.	테스트 저장 파일은 내 {1} 계정용으로 서명돼요.
 Your ordinary {1} saves are not touched.	일반 {1} 저장 파일은 건드리지 않아요.
-Use this test save	이 테스트 저장 파일 사용
-Start the game with Play solo, Host or Join.	혼자 플레이, 호스트, 참가로 게임을 시작해요.
-Test save ready	테스트 저장 파일 준비됨
 
 # ==== Launcher: installing and removing OpenStrand from the launcher
 OpenStrand cannot be installed into this game folder yet.	이 게임 폴더에는 아직 OpenStrand를 설치할 수 없어요.
@@ -3645,17 +3637,13 @@ Joining the group's server at {1}; {2} using separate co-op saves.	{1}의 그룹
 
 # ==== Launcher: public servers page (status lines and buttons)
 {1} Enter the address of a server directory above (https://HOST), then choose Refresh.	{1} 위에 서버 디렉터리 주소(https://HOST)를 입력한 다음 새로 고침을 눌러요.
-Reading the list and pinging the servers...	목록을 읽고 서버에 핑을 보내는 중...
 {#1} server, {#2} answered.	서버 {#1}개 중 {#2}개가 응답했어요.
 {#1} servers, {#2} answered.	서버 {#1}개 중 {#2}개가 응답했어요.
 {#1} more were not pinged.	{#1}개는 핑을 보내지 않았어요.
 {#1} invalid listings were ignored.	잘못된 항목 {#1}개는 무시했어요.
-Choose a region first. Refresh the list if there is none.	먼저 권역을 골라요. 없으면 목록을 새로 고쳐요.
 Asking the directory for the best server in {1}...	디렉터리에 {1}의 최적 서버를 묻는 중...
 Joining {1} in {2}.	{2}의 {1}에 참가하는 중이에요.
 Looking at the main server. Try again in a moment.	메인 서버를 확인하는 중이에요. 잠시 뒤에 다시 시도해요.
-Choose a server from the list first. Refresh the list if it is empty.	먼저 목록에서 서버를 골라요. 비어 있으면 목록을 새로 고쳐요.
-Join selected server	선택한 서버에 참가
 Play online	온라인 플레이
 Start the normal game	일반 게임 시작
 Play solo	혼자 플레이
@@ -3668,33 +3656,17 @@ Windows system folder is unavailable.	Windows 시스템 폴더를 사용할 수 
 Windows could not start PowerShell (error {#1}).	Windows가 PowerShell을 시작하지 못했어요(오류 {#1}).
 Diagnostics is taking longer than expected. The exporter is still working; check the Desktop for the zip.	진단이 예상보다 오래 걸려요. 내보내기 도구가 아직 작동 중이에요. 바탕 화면에서 zip을 확인해요.
 Clipboard is busy. Try {1} again.	클립보드가 사용 중이에요. 다시 시도해요: {1}.
-Cannot allocate the clipboard.	클립보드를 확보할 수 없어요.
-Cannot write the clipboard.	클립보드에 쓸 수 없어요.
 Cannot copy. Try {1} again.	복사할 수 없어요. 다시 시도해요: {1}.
 
 # ==== Launcher: challenges page
-The next game runs no challenge.	다음 게임에는 챌린지가 없어요.
 The next game runs: {1}	다음 게임의 챌린지: {1}
-Choose a recorded route first (press K in the game to record one).	먼저 기록한 경로를 골라요(게임에서 K를 눌러 기록해요).
 {1} is a whole number.	{1}: 정수여야 해요.
-The corridor's width	통로 너비
-The start zone's radius	출발 구역 반지름
-The finish zone's radius	도착 구역 반지름
-The grace	유예 시간
-The time limit	제한 시간
-The number of cases	화물 개수
 This route cannot be shared so: {1}.	이 경로는 이렇게 공유할 수 없어요: {1}.
-Host or join a group server first: challenges are kept on the group's server.	먼저 그룹 서버를 호스트하거나 참가해요. 챌린지는 그룹 서버에 보관돼요.
-The group server has no challenges yet.	그룹 서버에 아직 챌린지가 없어요.
 Not published: {1}	공개하지 않았어요: {1}
 Published on the group server as {1}. Everyone there can run it.	그룹 서버에 공개했어요: {1}. 거기 있는 모두가 실행할 수 있어요.
-Challenge published	챌린지 공개됨
-Choose a finished run first.	먼저 끝낸 기록을 골라요.
-That challenge is not on the group server: publish it there first, then run it again.	그 챌린지는 그룹 서버에 없어요. 먼저 공개한 다음 다시 실행해요.
 Not counted: {1}	집계되지 않았어요: {1}
 Counted on the test-mode board (apart from the normal one): place {#1} on {2}.	테스트 모드 순위표(일반 순위표와 별도)에 집계됐어요: {2}에서 {#1}위.
 Counted: place {#1} on {2}.	집계됐어요: {2}에서 {#1}위.
-Run sent	기록 전송됨
 
 # ==== Launcher: jobs page
 Jobs on your server	내 서버의 임무
@@ -3787,11 +3759,9 @@ Downloading {1}...	{1} 다운로드 중...
 The download did not finish.	다운로드를 끝내지 못했어요.
 The download is discarded; choose Download and install again afterwards.	다운로드한 파일은 버려요. 나중에 다운로드 및 설치를 다시 선택해요.
 Windows could not start the new Setup. It is saved in {1}.	Windows가 새 설치 프로그램을 시작하지 못했어요. {1}에 저장돼 있어요.
-You chose to skip it; Download and install still works.	건너뛰기를 선택했어요. 다운로드 및 설치는 그래도 쓸 수 있어요.
 Check your internet connection.	인터넷 연결을 확인해요.
 Download it now and run its Setup?	지금 다운로드하고 설치 프로그램을 실행할까요?
 Choose No to decide later: About has the button.	나중에 정하려면 아니요를 골라요. 정보에 버튼이 있어요.
-Skipped. You will be told about a newer version.	건너뛰었어요. 더 새로운 버전이 나오면 알려줘요.
 
 # ==== Launcher: typing with a controller
 Type with the controller	컨트롤러로 입력
@@ -3809,8 +3779,6 @@ The game's own online service	게임 자체 온라인 서비스
 Saved:	저장됨:
 Attach this zip to a bug report. Nothing was uploaded.	이 zip을 버그 신고에 첨부해요. 업로드된 것은 없어요.
 Diagnostics saved	진단 저장됨
-Challenge string copied. Send it to anyone who plays with OpenStrand.	챌린지 문자열을 복사했어요. OpenStrand로 플레이하는 누구에게나 보낼 수 있어요.
-Paste a challenge string, or choose one of the server's.	챌린지 문자열을 붙여넣거나 서버의 챌린지를 골라요.
 This replaces your own mix of settings with "{1}".	내 설정 조합이 다음 스타일로 바뀌어요: “{1}”.
 Continue?	계속할까요?
 Play style	플레이 스타일
@@ -3909,11 +3877,6 @@ You find every tip in the cuff links.	모든 팁은 수갑형 단말기에서 �
 Cards with tips come up on the right of the picture.	화면 오른쪽에 팁 카드가 나와요.
 Pages after a delivery go by themselves	배달 후 페이지가 자동으로 넘어감
 Loading screens close by themselves	로딩 화면이 자동으로 닫힘
-Skip scenes the game repeats	반복되는 장면 건너뛰기
-Skip every cutscene	모든 컷신 건너뛰기
-Fewer labels on loaded cargo	실은 화물 표시 줄이기
-No labels on loaded cargo	실은 화물 표시 없애기
-Choose another server from a list	목록에서 다른 서버 고르기
 ‹  Back	‹  뒤로
 Change...	변경...
 Invite your friends	친구 초대
@@ -3924,14 +3887,10 @@ Stay on the game's own online service while we play	함께 플레이하는 동�
 Paste the invite your friend sent you. It starts with DSG- or openstrand://	친구가 보낸 초대 코드를 붙여넣어요. DSG- 또는 openstrand://로 시작해요
 Your friend chooses Host a game and sends you the invite. Join starts your game on their server.	친구가 게임 호스트를 선택하고 초대 코드를 보내요. 참가하면 친구의 서버에서 게임이 시작돼요.
 Host and play	호스트하고 플레이
-Server directory address (the list is read from it; no address is built in)	서버 디렉터리 주소 (목록을 여기서 읽어요. 기본 주소는 없어요)
-Region	권역
-Join the best server in this region	이 권역의 최적 서버에 참가
 Stop voice	음성 중지
 Group settings	그룹 설정
 Game and launcher	게임과 런처
 About and help	정보와 도움말
-Challenges	챌린지
 Jobs	임무
 
 # ==== Launcher: Saves page (controls)
@@ -3941,34 +3900,13 @@ Close the game before you make a backup. The newest 5 are kept.	백업하기 전
 Open co-op save folder	협동 저장 폴더 열기
 Back up co-op saves	협동 저장 파일 백업
 Copy my saves into co-op	내 저장 파일을 협동용으로 복사
-Ready-made co-op saves to start from (a separate download beside each release)	바로 시작할 수 있는 협동 저장 파일 (릴리스마다 따로 다운로드)
-Get test saves...	테스트 저장 파일 받기...
 Co-op saves	협동 저장 파일
 Test saves	테스트 저장 파일
 
 # ==== Launcher: Challenges page (controls)
 In development	개발 중
 In development — not ready for testing.	개발 중 — 아직 테스트할 수 없어요.
-Recorded routes (press K in the game to start and stop recording; the newest first)	기록한 경로 (게임에서 K로 기록을 시작하고 멈춰요. 최신순)
-Corridor m	통로 m
-Start zone m	출발 구역 m
-Finish zone m	도착 구역 m
-Grace s	유예 s
-Minutes (0 none)	분 (0은 없음)
-Cases (0 none)	화물 개수 (0은 없음)
 No vehicles	차량 금지
-Copy string	문자열 복사
-Run it next game	다음 게임에서 실행
-Publish on the group server	그룹 서버에 공개
-Run a challenge: paste a DSR1- string, or choose one of the group server's (Refresh)	챌린지 실행: DSR1- 문자열을 붙여넣거나 그룹 서버의 챌린지를 골라요(새로 고침)
-Refresh the server's challenges	서버의 챌린지 새로 고침
-Run this challenge next game	다음 게임에서 이 챌린지 실행
-Run no challenge	챌린지 실행 안 함
-Your runs (a finished run of a server's challenge can go on its board)	내 기록 (서버 챌린지의 완료 기록은 순위표에 올릴 수 있어요)
-Send to server	서버로 보내기
-Make a challenge	챌린지 만들기
-Run a challenge	챌린지 실행
-Your runs	내 기록
 
 # ==== Launcher: Jobs page (controls)
 Most liked	좋아요 많은 순
@@ -4019,7 +3957,6 @@ Wire version: {#1}	통신 버전: {#1}
 Project and issue tracker	프로젝트와 이슈 트래커
 Remove OpenStrand from the game	게임에서 OpenStrand 제거
 Check for updates	업데이트 확인
-Skip this version	이 버전 건너뛰기
 Check for updates once a day	하루에 한 번 업데이트 확인
 Also offer pre-releases (release candidates)	프리릴리스(릴리스 후보)도 제안
 About	정보
@@ -4043,31 +3980,19 @@ Leading story orders:	스토리 의뢰 이끌기:
 These settings act in group play, from the next game start.	이 설정은 그룹 플레이에서 다음 게임 시작부터 작동해요.
 Quick chat wheel: hold X	빠른 채팅 휠: X 길게 누르기
 Watch other players' deliveries	다른 플레이어의 배달 보기
-Story bosses together (everyone)	스토리 보스 함께 (모두)
-Fights together: offer mine, join others' (everyone)	함께 싸우기: 내 전투 제공, 남의 전투 참가 (모두)
 Skipping a cutscene:	컷신 건너뛰기:
 Watching a friend's cutscene:	친구의 컷신 보기:
-Waiting for votes (10 to 120 s)	투표 대기 (10~120초)
-Players enter within (10 to 600 s)	플레이어 입장 허용 시간 (10~600초)
-Other players' characters far away (saves frame rate; 0 means never)	멀리 있는 다른 플레이어의 캐릭터 (프레임 절약, 0은 사용 안 함)
-Simplified beyond (m)	이 거리 밖은 단순화 (m)
-Hidden beyond (m)	이 거리 밖은 숨김 (m)
 New — please test	신규 — 테스트해 주세요
 Helping each other	서로 돕기
 Seeing each other	서로 보기
 The shared world	공유 월드
 Fights and bosses	전투와 보스
 Keys	키
-Help a caught player struggle free (everyone)	붙잡힌 플레이어가 빠져나오게 돕기 (모두)
-Carry a player who is down: H (everyone)	쓰러진 플레이어 업기: H (모두)
 Load cargo onto a friend's vehicle: hand-over key (everyone)	친구의 차량에 화물 싣기: 전달 키 (모두)
 Gestures: number pad 1 to 5	제스처: 숫자 패드 1~5
 Player list: hold O	플레이어 목록: O 길게 누르기
-Share Odradek scans (everyone)	오드라덱 스캔 공유 (모두)
 Share map pins (everyone)	지도 핀 공유 (모두)
 Signals of players near (everyone)	근처 플레이어의 신호 (모두)
-Shouts (everyone)	외침 (모두)
-Blood for a player who is down: N (everyone)	쓰러진 플레이어에게 피 주기: N (모두)
 Lost cargo notices (everyone)	분실된 화물 알림 (모두)
 Materials and repairs together (everyone)	자재와 수리를 함께 (모두)
 Signs at once (everyone)	표지판 즉시 반영 (모두)
@@ -4084,9 +4009,6 @@ Footpaths walked together (everyone)	함께 걸은 길 (모두)
 Timefall wear in step (everyone)	타임폴 마모 동기화 (모두)
 Ziplines across players (everyone)	플레이어 간 집라인 (모두)
 Shared delivery board: P (everyone)	공유 배달 게시판: P (모두)
-Boss Battle replays together (everyone)	보스전 다시 하기 함께 (모두)
-Key for the job board:	임무 게시판 키:
-Key to shove in a hostile race:	적대 경주에서 밀치는 키:
 Your group:	내 그룹:
 Something to play:	즐길 거리:
 All the co-op keys (hold):	협동 플레이 키 전체(길게 누르기):
@@ -4112,51 +4034,24 @@ Every key the mod uses, what it does, and another one for it if you like.	모드
 A line under a key says when the game uses that one too.	게임도 쓰는 키라면 그 아래에 알려 줘요.
 Back to the usual keys	원래 키로 되돌리기
 Puts every co-op key back where it was at first.	모든 협동 플레이 키를 처음 상태로 되돌려요.
-The job board's key and the one to shove stay as you chose them.	임무 게시판 키와 밀치는 키는 고른 그대로예요.
 The game uses this key too: both react.	게임도 이 키를 써요. 둘 다 반응해요.
 The game's own list of its keys opens with it too.	게임의 키 목록도 함께 열려요.
 Steam takes a picture with it too.	Steam 스크린샷도 함께 찍혀요.
-One of the keys above is there already: both react.	위의 키 중 하나가 이미 쓰고 있어요. 둘 다 반응해요.
-The job board and the shove are on one key: both react.	임무 게시판과 밀치기가 같은 키예요. 둘 다 반응해요.
 The line under a setting says what your present choice means. "Everyone" means it only works between players who both have it on.	설정 아래의 줄은 현재 선택이 무슨 뜻인지 알려줘요. “모두”는 둘 다 켠 플레이어끼리만 작동한다는 뜻이에요.
 My character	내 캐릭터
 I have played this before	이미 해봤어요
 Story	스토리
 Playing together	함께 플레이
 Cutscenes	컷신
-Other characters	다른 캐릭터들
 In development — not ready for testing	개발 중 — 아직 테스트할 수 없어요
 Unfinished	미완성
 
 # ==== Launcher: public servers (the list, the main server, errors)
-No directory address is set.	디렉터리 주소가 설정되지 않았어요.
-The directory address is too long.	디렉터리 주소가 너무 길어요.
-The directory address must start with http:// or https://.	디렉터리 주소는 http:// 또는 https://로 시작해야 해요.
-The directory address has no usable host name.	디렉터리 주소에 쓸 수 있는 호스트 이름이 없어요.
-The directory address must be a host name or numeric IPv4 address, without a user name.	디렉터리 주소는 사용자 이름 없이 호스트 이름이나 숫자 IPv4 주소여야 해요.
-The directory address has an invalid port.	디렉터리 주소의 포트가 올바르지 않아요.
-The directory address has no query, fragment or odd characters: only the host and a path.	디렉터리 주소에는 쿼리, 프래그먼트, 이상한 문자가 없어야 해요. 호스트와 경로만 써요.
-The directory address has no dot segments or empty path parts.	디렉터리 주소에는 점 구간이나 빈 경로 부분이 없어야 해요.
-That region cannot be asked for.	그 권역은 요청할 수 없어요.
-This launcher's version cannot be sent to a directory.	이 런처의 버전을 디렉터리로 보낼 수 없어요.
-The directory's list is too large.	디렉터리의 목록이 너무 커요.
-The directory's answer is not a server list.	디렉터리의 응답이 서버 목록이 아니에요.
-The directory's list has another format. Update the launcher.	디렉터리의 목록 형식이 달라요. 런처를 업데이트해요.
-The directory's list has more servers than a directory keeps.	디렉터리의 목록에 디렉터리가 보관하는 수보다 많은 서버가 있어요.
 {1} Set the directory address under Settings, or in launcher.ini as directory=https://HOST.	{1} 설정에서 디렉터리 주소를 정하거나, launcher.ini에 directory=https://HOST로 적어요.
-The directory did not answer. Check the address and your connection.	디렉터리가 응답하지 않았어요. 주소와 연결을 확인해요.
 The directory answered {#1} instead of its list. Check the address.	디렉터리가 목록이 아닌 응답을 보냈어요(코드 {#1}). 주소를 확인해요.
-The directory's answer is not a placement.	디렉터리의 응답이 배정이 아니에요.
-The directory's placement has another format. Update the launcher.	디렉터리의 배정 형식이 달라요. 런처를 업데이트해요.
-The directory answered for another region.	디렉터리가 다른 권역에 대해 응답했어요.
-The directory placed a server whose listing is not valid. It is not joined.	디렉터리가 유효하지 않은 항목의 서버를 배정했어요. 참가하지 않아요.
-The directory placed a server whose listing has expired. Try again.	디렉터리가 항목이 만료된 서버를 배정했어요. 다시 시도해요.
-The directory placed a server of another region. It is not joined.	디렉터리가 다른 권역의 서버를 배정했어요. 참가하지 않아요.
-The directory placed a server that runs another version of OpenStrand. It is not joined.	디렉터리가 다른 버전의 OpenStrand를 쓰는 서버를 배정했어요. 참가하지 않아요.
 The directory answered {#1} instead of a placement. Check the address.	디렉터리가 배정이 아닌 응답을 보냈어요(코드 {#1}). 주소를 확인해요.
 No server in {1} has a free place for this version of OpenStrand. Choose another region or refresh the list.	{1}에는 이 버전의 OpenStrand용으로 빈자리가 있는 서버가 없어요. 다른 권역을 고르거나 목록을 새로 고쳐요.
 {#1} ms	{#1} ms
-Oceania	오세아니아
 The server at the main address is another one. Check for an update of OpenStrand.	메인 주소의 서버가 다른 서버예요. OpenStrand 업데이트를 확인해요.
 The main server's rules cannot be used for playing online now.	메인 서버의 규칙으로는 지금 온라인 플레이를 할 수 없어요.
 The main server gave an answer this version cannot read. Check for an update of OpenStrand.	메인 서버가 이 버전이 읽을 수 없는 응답을 보냈어요. OpenStrand 업데이트를 확인해요.
@@ -4168,9 +4063,7 @@ Job of the day	오늘의 임무
 Job of the day. Best: {1}	오늘의 임무. 최고: {1}
 The job of the day: {1}. Your game starts on the main server, and the job is waiting for you there.	오늘의 임무: {1}. 게임이 메인 서버에서 시작되고, 임무가 거기서 기다려요.
 {#1} playing now	지금 {#1}명 플레이 중
-This server did not answer the launcher's ping, so it is not offered. Refresh the list or choose another.	이 서버가 런처의 핑에 응답하지 않아서 제안하지 않아요. 목록을 새로 고치거나 다른 서버를 골라요.
 This server is full.	이 서버는 가득 찼어요.
-This listing is not a public server's. It is not joined.	이 항목은 공용 서버가 아니에요. 참가하지 않아요.
 
 # ==== Launcher: errors when starting a game or reading settings and saves
 Refusing a reparse path.	재분석 경로를 거부해요.
@@ -4379,13 +4272,7 @@ test mode	테스트 모드
 best {1} by {2}	최고 {1} ({2})
 test mode: {#1} run	테스트 모드: 기록 {#1}개
 test mode: {#1} runs	테스트 모드: 기록 {#1}개
-not a challenge list	챌린지 목록이 아님
-a challenge in the list is damaged	목록의 챌린지 하나가 손상됨
 The server did not answer.	서버가 응답하지 않았어요.
-This server has no challenges (it is older than them).	이 서버에는 챌린지가 없어요(챌린지보다 오래된 버전이에요).
-The server's answer has no id.	서버의 응답에 id가 없어요.
-Only a finished run goes to the server.	끝낸 기록만 서버로 보낼 수 있어요.
-The server's answer has no place.	서버의 응답에 순위가 없어요.
 
 # ==== Launcher: the host finished a story order (offers at the next start)
 The staged save is unavailable.	준비된 저장 파일을 사용할 수 없어요.
@@ -4430,7 +4317,6 @@ The same switch as in Group settings.	그룹 설정의 같은 항목이에요.
 The score, the likes and the grade after a delivery run through without a key.	배달 후 점수, 좋아요, 등급이 키 입력 없이 넘어가요.
 You still get all of it.	모두 그대로 받아요.
 A loading screen that is done goes away without a key.	로딩이 끝난 화면이 키 입력 없이 사라져요.
-Scenes the game shows again and again, as handing in an order, the private room and the lift, are skipped by themselves; new ones play.	의뢰 제출, 프라이빗룸, 승강기처럼 게임이 계속 반복해서 보여주는 장면은 자동으로 건너뛰고, 새 장면은 그대로 나와요.
 Every cutscene that can be skipped is skipped by itself, the story too.	건너뛸 수 있는 모든 컷신을 자동으로 건너뛰어요. 스토리도 포함해요.
 On your vehicles and carriers one package of each kind keeps its name and light, the rest have none.	내 차량과 플로팅 캐리어에서는 종류마다 화물 하나만 이름과 빛을 유지하고, 나머지는 없어요.
 Cargo on the ground is marked as before.	바닥의 화물은 전처럼 표시돼요.
@@ -4438,27 +4324,12 @@ Packages on your vehicles and carriers have no name and no light.	내 차량과 
 Cargo on the ground is marked as before, and so is the vehicle.	바닥의 화물과 차량은 전처럼 표시돼요.
 Play on the main OpenStrand server with everyone: your own story and save, and matches and deliveries other players made.	메인 OpenStrand 서버에서 모두와 플레이해요. 내 스토리와 저장 파일로, 다른 플레이어가 만든 대결과 배달을 즐겨요.
 No invite is needed.	초대 코드는 필요 없어요.
-Shows servers other people run, from a list whose address you enter, with how quickly each one answers.	다른 사람이 운영하는 서버를 보여줘요. 내가 주소를 입력한 목록에서 가져오고, 서버별 응답 속도도 표시해요.
 Last mode	마지막 모드
-Remembers whether you last chose to host, join, play solo or use a public server, so the launcher opens on it.	마지막으로 호스트, 참가, 혼자 플레이, 공용 서버 중 무엇을 골랐는지 기억해서 런처가 그 화면으로 열려요.
 Group invite	그룹 초대 코드
 Where to join.	참가할 곳.
 Paste the group invite your friend sent you, or their OpenStrand link.	친구가 보낸 그룹 초대 코드나 OpenStrand 링크를 붙여넣어요.
 Join starts your game on their server.	참가하면 친구의 서버에서 게임이 시작돼요.
 Main button	메인 버튼
-Does what the chosen mode says: hosts a group server and plays, joins a friend's group, starts solo play or joins the selected public server.	고른 모드대로 실행해요. 그룹 서버를 호스트하고 플레이하거나, 친구의 그룹에 참가하거나, 혼자 플레이를 시작하거나, 선택한 공용 서버에 참가해요.
-List address	목록 주소
-The address of the list of public servers.	공용 서버 목록의 주소.
-No list is built in: paste the address of one you trust.	기본 목록은 없어요. 믿을 수 있는 목록의 주소를 붙여넣어요.
-Only the request for the list is sent.	목록 요청만 보내요.
-Asks the list for its servers again and measures how quickly each one answers.	목록에 서버를 다시 묻고 서버별 응답 속도를 재요.
-Shows only the servers of one region.	한 권역의 서버만 보여줘요.
-The best-server button chooses among them.	최적 서버 버튼은 그중에서 골라요.
-Join the best server	최적 서버에 참가
-Asks the list for the least busy server of your region and joins it.	목록에 내 권역에서 가장 한가한 서버를 물어서 참가해요.
-Public servers	공용 서버
-The servers of the list, with their players and how quickly they answered.	목록의 서버와 플레이어 수, 응답 속도예요.
-Select one and use the main button.	하나를 선택하고 메인 버튼을 눌러요.
 Stops sending your voice to the others until you click it again.	다시 누를 때까지 내 목소리를 다른 사람에게 보내지 않아요.
 You still hear them.	상대의 목소리는 계속 들려요.
 Stops playing the others' voices and your own until you click it again.	다시 누를 때까지 다른 사람의 목소리와 내 목소리를 재생하지 않아요.
@@ -4515,50 +4386,6 @@ Co-op play never writes to your ordinary saves.	협동 플레이는 일반 저�
 Copies your co-op saves into a backup folder, so you can go back to them.	협동 저장 파일을 백업 폴더로 복사해서 나중에 되돌아갈 수 있어요.
 Copies your ordinary saves into the co-op folder as a starting point.	일반 저장 파일을 협동 폴더로 복사해서 시작점으로 써요.
 The ordinary saves stay as they are.	일반 저장 파일은 그대로 남아요.
-Saves made for testing: a new game, or a game far along.	테스트용으로 만든 저장 파일이에요. 새 게임이나 많이 진행한 게임이 있어요.
-They are used only for co-op play.	협동 플레이에서만 써요.
-Puts the selected test save in your co-op folder.	선택한 테스트 저장 파일을 협동 폴더에 넣어요.
-The save you had there is kept in a backup folder.	거기 있던 저장 파일은 백업 폴더에 보관돼요.
-Get test saves	테스트 저장 파일 받기
-Opens the page in your browser where the test saves can be downloaded.	테스트 저장 파일을 다운로드할 수 있는 페이지를 브라우저에서 열어요.
-Nothing is installed until you choose a save.	저장 파일을 고르기 전에는 아무것도 설치되지 않아요.
-Recorded routes	기록한 경로
-The routes you recorded in the game with K, newest first.	게임에서 K로 기록한 경로예요. 최신순이에요.
-Select one to give it rules.	하나를 선택해 규칙을 정해요.
-Challenge name	챌린지 이름
-The name other players see for this challenge.	다른 플레이어에게 보이는 이 챌린지의 이름.
-Corridor	통로
-How wide the allowed path around the route is, in metres.	경로 주변의 허용된 길 너비예요(미터).
-Leaving it for too long fails the run.	너무 오래 벗어나면 기록이 실패해요.
-Start zone	출발 구역
-The size of the circle around the start, in metres.	출발점 주변 원의 크기예요(미터).
-The clock starts when you leave it into the corridor.	이 원을 벗어나 통로로 들어서면 시계가 시작돼요.
-Finish zone	도착 구역
-The size of the circle around the finish, in metres.	도착점 주변 원의 크기예요(미터).
-Reaching it ends the run.	여기에 닿으면 기록이 끝나요.
-Grace	유예
-How many seconds you may stay outside the corridor before the run fails.	기록이 실패하기 전에 통로 밖에 머물 수 있는 초예요.
-The minutes a run may take. 0 means no limit.	기록에 걸릴 수 있는 분이에요. 0은 제한 없음이에요.
-Cases to carry	운반할 화물
-The fewest cases you must carry during the run. 0 means no rule.	달리는 동안 최소한 운반해야 하는 화물 수예요. 0은 규칙 없음이에요.
-Forbids bikes, trucks and riding along on another player's vehicle during the run.	달리는 동안 바이크, 트럭, 다른 플레이어 차량 동승을 금지해요.
-Copies the challenge as a line of text that you can send to anyone, who can then paste it to run it.	챌린지를 텍스트 한 줄로 복사해요. 누구에게나 보낼 수 있고, 받은 사람은 붙여넣어 실행해요.
-Makes this challenge the one your next game runs.	이 챌린지를 다음 게임에서 실행할 챌린지로 정해요.
-Puts the challenge on your group server for its players to run, if the server's rules allow it.	서버 규칙이 허용하면 챌린지를 그룹 서버에 올려서 플레이어가 실행할 수 있게 해요.
-Paste a challenge	챌린지 붙여넣기
-Where you paste the text of a challenge someone sent you.	누군가 보낸 챌린지 텍스트를 붙여넣는 곳이에요.
-Server's challenges	서버의 챌린지
-The challenges published on your group server.	그룹 서버에 공개된 챌린지예요.
-Select one to run it.	하나를 선택해 실행해요.
-Asks your group server for its challenges again.	그룹 서버에 챌린지를 다시 물어요.
-Makes the challenge you pasted or selected the one your next game runs.	붙여넣거나 선택한 챌린지를 다음 게임에서 실행할 챌린지로 정해요.
-Your next game runs no challenge.	다음 게임에는 챌린지가 없어요.
-Your finished runs.	내가 끝낸 기록.
-A run of a challenge from the server can be sent to its board.	서버 챌린지의 기록은 그 순위표로 보낼 수 있어요.
-Sends the selected run to the board of its challenge on the group server.	선택한 기록을 그룹 서버의 해당 챌린지 순위표로 보내요.
-Chosen challenge	선택한 챌린지
-The challenge your next game runs.	다음 게임에서 실행할 챌린지.
-It is cleared with Run no challenge.	챌린지 실행 안 함으로 비울 수 있어요.
 Sort jobs	임무 정렬
 Chooses the order of the job list.	임무 목록의 순서를 골라요.
 Filter jobs	임무 필터
@@ -4618,7 +4445,6 @@ Opens the play styles: what is shared, how cutscenes and orders work, for everyo
 Open my router's port	공유기 포트 열기
 The game folder, how many players you see, voice chat and links.	게임 폴더, 보이는 플레이어 수, 음성 채팅, 링크예요.
 Your play style, your character and what you share with the players near you.	플레이 스타일, 내 캐릭터, 근처 플레이어와 공유할 것이에요.
-Record a route in the game and race others on it.	게임에서 경로를 기록하고 다른 사람과 그 경로로 겨뤄요.
 Jobs other players made on your group server.	그룹 서버에서 다른 플레이어가 만든 임무예요.
 The version, updates, the guide and bug reports.	버전, 업데이트, 안내, 버그 신고예요.
 Build other players' structures	다른 플레이어의 구조물 짓기
@@ -4657,7 +4483,6 @@ One player who is away holds up the others.	자리를 비운 플레이어 한 �
 Own pace	각자의 속도
 Sets the group settings so that you see each other and play your own stories side by side, nobody waits for anybody and the new co-op features are off.	서로 보이고 각자의 스토리를 나란히 플레이하도록 그룹 설정을 맞춰요. 아무도 기다리지 않고, 새 협동 기능은 꺼져요.
 Puts every group setting back to the recommended style.	모든 그룹 설정을 추천 스타일로 되돌려요.
-Your keys and distances stay as they are.	키와 거리는 그대로 남아요.
 Everyone uses my choices	모두가 내 선택을 사용
 When you host a group server, everyone who joins uses your group settings for that session.	그룹 서버를 호스트하면 참가하는 모두가 그 세션 동안 내 그룹 설정을 써요.
 Quick chat, gestures, the player list and keys stay theirs.	빠른 채팅, 제스처, 플레이어 목록, 키는 각자의 것이에요.
@@ -4700,46 +4525,63 @@ The default is 120.	기본값은 120이에요.
 Shortest cutscene that moves you	나를 이동시키는 가장 짧은 컷신
 Cutscenes shorter than this many seconds, from 0 (any length) to 600, never move you; they may still start where you are.	이 초보다 짧은 컷신은 나를 이동시키지 않아요(0은 모든 길이, 최대 600). 내가 있는 곳에서는 여전히 시작될 수 있어요.
 The default is 15.	기본값은 15예요.
-Waiting for votes	투표 대기
-How many seconds, from 10 to 120, you wait for the others to vote before you can skip alone.	혼자 건너뛰기 전에 다른 사람의 투표를 기다리는 초예요(10~120).
-Does nothing while everyone skips alone.	모두가 각자 건너뛰는 동안은 아무 영향이 없어요.
-Players in a cutscene together	컷신에 함께 들어가는 플레이어
-How many seconds apart, from 10 to 600, players can enter the same cutscene and still vote together.	같은 컷신에 들어와도 함께 투표할 수 있는 시간 차이예요(10~600초).
 Quick chat wheel	빠른 채팅 휠
 Hold X in the game to pick one of eight fixed lines to say to the group.	게임에서 X를 길게 눌러 그룹에게 할 말을 정해진 여덟 줄 중에서 골라요.
 Needs text chat on the server.	서버에 텍스트 채팅이 있어야 해요.
 Watch a player near you make a delivery through their view, from the player list (hold O).	플레이어 목록(O 길게 누르기)에서 근처 플레이어의 시점으로 그의 배달을 볼 수 있어요.
 Needs Player list and other players shown.	플레이어 목록과 다른 플레이어 표시가 필요해요.
 Story bosses together	스토리 보스 함께
-Players near each other fight a story boss together, with one health bar for all of them.	가까이 있는 플레이어끼리 체력 막대 하나로 스토리 보스와 함께 싸워요.
 Fights together	함께 싸우기
-A fight with catchers in your game is offered to the players near you, who may join as visitors, and your game joins the fights they offer.	내 게임의 캐처 전투가 근처 플레이어에게 제공되고, 그들은 방문자로 참가할 수 있어요. 내 게임도 그들이 제공하는 전투에 참가해요.
 The MULEs and Homo Demens of a camp go for the player they would fight, in whichever game, and hits count for everyone.	캠프의 뮬과 호모 데멘스가 어느 게임에서든 싸울 상대 플레이어를 노리고, 타격은 모두에게 반영돼요.
 Needs the server to share enemies and other players shown.	서버가 적을 공유하고 다른 플레이어가 보여야 해요.
 MULEs and BTs react to every Sam	뮬과 BT가 모든 샘에게 반응
 MULEs and BTs react to every Sam (everyone; recommended)	뮬과 BT가 모든 샘에게 반응 (모두, 추천)
 BTs go for whoever they hear, and you see it.	BT는 소리를 들은 상대를 노리고, 그 모습이 보여요.
-Simple characters beyond	이 거리 밖 단순 캐릭터
-Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies.	이 거리(미터) 밖의 다른 플레이어 캐릭터는 그림자와 천 효과가 없어요. 0은 단순화하지 않아요.
-This saves frame rate.	프레임이 절약돼요.
-Hidden characters beyond	이 거리 밖 숨김 캐릭터
-Beyond this distance, in metres, other players' characters are hidden and shown as markers. 0 never hides.	이 거리(미터) 밖의 다른 플레이어 캐릭터는 숨기고 표시로만 보여줘요. 0은 숨기지 않아요.
 Help a caught player struggle free	붙잡힌 플레이어가 빠져나오게 돕기
-Press N next to a player caught by a BT to help them struggle free.	BT에게 붙잡힌 플레이어 옆에서 N을 눌러 빠져나오게 도와요.
 Needs other players shown.	다른 플레이어 표시가 필요해요.
 Carry a player who is down	쓰러진 플레이어 업기
-Press H next to a player who is down or caught to carry them, and again to set them down.	쓰러지거나 붙잡힌 플레이어 옆에서 H를 눌러 업고, 다시 눌러 내려놓아요.
-H is also the hand-over key: it carries while a player near you is down or caught, and hands over otherwise.	H는 전달 키이기도 해요. 근처 플레이어가 쓰러지거나 붙잡혀 있으면 업고, 아니면 화물을 전달해요.
 Load cargo onto a friend's vehicle	친구의 차량에 화물 싣기
 Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it.	다른 플레이어의 트럭, 바이크, 플로팅 캐리어 옆에서 전달 키를 눌러 들고 있는 화물을 실어요.
 Needs other players shown and a server that keeps the cases.	다른 플레이어 표시와 화물을 보관하는 서버가 필요해요.
 Signals of players near	근처 플레이어의 신호
-Players near you who are down, caught or calling are told to you by name, with their blood and stamina.	근처에서 쓰러졌거나 붙잡혔거나 부르는 플레이어를 이름과 피, 스태미나와 함께 알려줘요.
+A friend who is caught or down gets no help from you: no struggling free, no carrying, no blood.	붙잡히거나 쓰러진 친구를 도울 수 없어요. 빠져나오게 돕기도, 업기도, 피 주기도 안 돼요.
+All	전부
+Does what the chosen mode says: hosts a group server and plays, joins a friend's group, starts solo play or joins the main server.	고른 모드대로 실행해요. 그룹 서버를 호스트하고 플레이하거나, 친구의 그룹에 참가하거나, 혼자 플레이를 시작하거나, 메인 서버에 참가해요.
+Each of you fights your own boss, and catchers alone.	각자 자기 보스와 싸우고, 캐처와는 혼자 싸워요.
+Every cutscene	모든 컷신
+Fights together (everyone)	함께 싸우기 (모두)
+Friends near each other fight one story boss with one health bar.	서로 가까이 있는 친구들은 체력 바 하나인 같은 스토리 보스와 싸워요.
+They may enter your fight with catchers as visitors, and your game joins theirs.	방문자로 내 캐처 전투에 들어올 수 있고, 내 게임도 친구의 전투에 참가해요.
+Friends near you who are down, caught or calling are told to you by name, and a call within 80 m is voiced on their body.	근처에서 쓰러지거나 붙잡히거나 외치는 친구를 이름으로 알려주고, 80 m 안의 외침은 그 캐릭터에서 소리로 나와요.
+Help each other	서로 돕기
+Help each other: N and H (everyone)	서로 돕기: N과 H (모두)
+Labels on loaded cargo	실은 화물 표시
+Labels on loaded cargo:	실은 화물 표시:
+N next to a friend helps them struggle free when caught, and gives them blood when down.	친구 옆에서 N을 누르면 붙잡힌 친구는 빠져나오게 돕고, 쓰러진 친구에게는 피를 줘요.
+H carries them, and hands over cargo when nobody near you needs carrying.	H를 누르면 업고, 근처에 업어야 할 사람이 없으면 화물을 건네요.
+Names and lights on the packages your vehicles and carriers hold: all, one of each kind, or none.	내 차량과 캐리어에 실은 화물의 이름과 빛: 전부, 종류마다 하나, 또는 없음.
+The same choice as in Group settings.	그룹 설정의 같은 선택이에요.
+Names and lights on the packages your vehicles and carriers hold: all, one package of each kind, or none.	내 차량과 캐리어에 실은 화물의 이름과 빛: 전부, 종류마다 화물 하나, 또는 없음.
+Next to a friend who is caught or down: N helps them struggle free or gives them blood, H carries them.	붙잡히거나 쓰러진 친구 옆에서: N은 빠져나오게 돕거나 피를 주고, H는 업어요.
+H carries while you carry one or a friend near you is down or caught, else it hands over cargo.	누군가를 업고 있거나 근처의 친구가 쓰러지거나 붙잡혀 있으면 H는 업기이고, 아니면 화물을 건네요.
+One of each kind	종류마다 하나
+Players near each other fight a story boss with one health bar.	서로 가까이 있는 플레이어들은 체력 바 하나인 스토리 보스와 싸워요.
+A fight with catchers is offered to them, they may join as visitors, and your game joins theirs.	캐처 전투가 그들에게 제안되어 방문자로 들어올 수 있고, 내 게임도 그들의 전투에 참가해요.
+Players near you who are down, caught or calling are told to you by name, with their blood and stamina, and a call within 80 m is voiced on their body.	근처에서 쓰러지거나 붙잡히거나 외치는 플레이어를 이름, 피, 지구력과 함께 알려주고, 80 m 안의 외침은 그 캐릭터에서 소리로 나와요.
+Your keys stay as they are.	키는 그대로 남아요.
+Remembers whether you last chose to host, join, play solo or play online, so the launcher opens on it.	마지막으로 호스트, 참가, 혼자 플레이, 온라인 플레이 중 무엇을 골랐는지 기억해서 런처가 그 화면으로 열려요.
+Scenes the game repeats	게임이 반복하는 장면
+Skip cutscenes by themselves	컷신 자동으로 건너뛰기
+Skip cutscenes by themselves:	컷신 자동으로 건너뛰기:
+The server did not answer the launcher, so it is not offered.	서버가 런처에 응답하지 않아서 제안하지 않아요.
+This is not a public server's address.	공용 서버의 주소가 아니에요.
+It is not joined.	참가하지 않아요.
+Which cutscenes are skipped without you asking: none, the scenes the game repeats (an order handed in, the private room, the lift), or every one, the story too.	누르지 않아도 건너뛰는 컷신: 없음, 게임이 반복하는 장면(의뢰 제출, 프라이빗룸, 승강기), 또는 스토리까지 전부.
+Needs nothing else; works alone too.	다른 것은 필요 없어요. 혼자서도 작동해요.
+Which cutscenes are skipped without you asking: none, the scenes the game repeats, or every one, the story too.	누르지 않아도 건너뛰는 컷신: 없음, 게임이 반복하는 장면, 또는 스토리까지 전부.
+You are not told when a friend near you is down or caught, and calls are silent.	근처의 친구가 쓰러지거나 붙잡혀도 알려주지 않고, 외침은 소리가 나지 않아요.
 Shouts	외침
-A call from a player within 80 m is voiced on their body.	80 m 안에 있는 플레이어의 외침이 그 캐릭터에서 소리로 나와요.
-Needs Signals of players near.	근처 플레이어의 신호가 필요해요.
 Blood for a player who is down	쓰러진 플레이어에게 피 주기
-Press N next to a player who is down or caught to give them blood.	쓰러지거나 붙잡힌 플레이어 옆에서 N을 눌러 피를 줘요.
 Lost cargo notices	분실된 화물 알림
 You are told when another player delivers cargo you lost.	다른 플레이어가 내가 잃은 화물을 배달하면 알려줘요.
 Needs the server's notice key, which a current server gives.	서버의 알림 키가 필요해요. 최신 서버는 제공해요.
@@ -4766,7 +4608,6 @@ For players who know the game.	게임을 아는 플레이어를 위해서예요.
 Needs nothing else; works in every mode and alone.	다른 것은 필요 없어요. 모든 모드와 혼자서도 작동해요.
 For players who do not read the tips.	팁을 읽지 않는 플레이어를 위해서예요.
 In a group with a vote it votes for you.	투표가 있는 그룹에서는 대신 투표해요.
-For players who have seen it all.	다 본 플레이어를 위해서예요.
 Others see you as this character, and with See myself as my character on, so do you.	다른 사람에게 이 캐릭터로 보이고, 나도 내 캐릭터로 보기를 켜면 나에게도 그렇게 보여요.
 A few characters that draw nothing outside their cutscene are not offered, and a server may allow only some.	컷신 밖에서는 아무것도 그리지 않는 캐릭터 몇 개는 제공하지 않고, 서버가 일부만 허용할 수도 있어요.
 Sam, Fragile and Cliff (naked) are naked on purpose.	샘, 프래자일, 클리프(알몸)는 일부러 알몸이에요.
@@ -4786,7 +4627,6 @@ Player list	플레이어 목록
 Hold O to list the players on the server with distance and state.	O를 길게 누르면 서버의 플레이어를 거리와 상태와 함께 보여줘요.
 [ and ] mark one and show where they are; the camera does not follow them.	[와 ]로 한 명을 표시해서 위치를 보여줘요. 카메라는 따라가지 않아요.
 Share Odradek scans	오드라덱 스캔 공유
-When you scan, the players near you are told what it found, as a message and marks.	스캔하면 근처 플레이어에게 찾은 것을 메시지와 표시로 알려줘요.
 Share map pins	지도 핀 공유
 The pins you put on your map show on the other players' maps with your name, and theirs on yours.	내 지도에 꽂은 핀이 내 이름과 함께 다른 플레이어의 지도에 보이고, 그들의 핀도 내 지도에 보여요.
 The server's map rule must allow it.	서버의 지도 규칙이 허용해야 해요.
@@ -4811,16 +4651,6 @@ Shared delivery board	공유 배달 게시판
 Press P, then Next page, to see the other players' active orders with destination and cargo.	P를 누르고 다음 페이지로 가면 다른 플레이어의 진행 중인 의뢰를 목적지와 화물과 함께 볼 수 있어요.
 The server's board rule must allow it.	서버의 게시판 규칙이 허용해야 해요.
 Boss Battle replays together	보스전 다시 하기 함께
-A Boss Battle replay you start also starts in the private rooms of players who chose this, and you fight one boss.	내가 시작한 보스전 다시 하기가 이 기능을 고른 플레이어의 프라이빗룸에서도 시작되고, 하나의 보스와 함께 싸워요.
-Needs a group server that shares enemies, and Story bosses together for one shared boss.	적을 공유하는 그룹 서버가 필요하고, 하나의 보스를 공유하려면 스토리 보스 함께도 필요해요.
-Key for the job board	임무 게시판 키
-A key that opens the job board in the game, besides the menu on F7.	F7 메뉴 외에 게임에서 임무 게시판을 여는 키.
-Off keeps F7 only.	끄면 F7만 써요.
-Needs jobs: queue one or turn on Publish jobs from Strandbox.	임무가 필요해요. 하나를 대기시키거나 Strandbox 임무 공개를 켜요.
-Key to shove in a hostile race	적대 경주에서 밀치는 키
-A key that shoves a nearby runner in a hostile race.	적대 경주에서 가까운 상대를 밀치는 키.
-Off leaves only the job's own shove.	끄면 임무 자체의 밀치기만 남아요.
-Needs a job queued as hostile.	적대로 대기시킨 임무가 필요해요.
 F1 does the same.	F1도 같은 일을 해요.
 Opens the OpenStrand page in your browser, where you can report a problem.	브라우저에서 OpenStrand 페이지를 열어요. 거기서 문제를 신고할 수 있어요.
 Saves a zip of logs for a bug report on your desktop.	버그 신고용 로그 zip을 바탕 화면에 저장해요.
@@ -4828,8 +4658,6 @@ Takes OpenStrand out of the game folder.	게임 폴더에서 OpenStrand를 빼�
 Asks the release page whether a newer version exists.	릴리스 페이지에 새 버전이 있는지 물어요.
 Nothing about you is sent.	나에 대한 정보는 보내지 않아요.
 Downloads the newer version, checks it and installs it.	새 버전을 다운로드하고, 검증하고, 설치해요.
-Stops the launcher from offering this version again.	런처가 이 버전을 다시 제안하지 않게 해요.
-A later one is still offered.	더 나중 버전은 계속 제안해요.
 Check once a day	하루에 한 번 확인
 Asks the release page for a newer version once a day.	하루에 한 번 릴리스 페이지에 새 버전을 물어요.
 Offer pre-releases	프리릴리스 제안
@@ -4940,19 +4768,7 @@ You talk by text chat or voice only.	텍스트 채팅이나 음성으로만 대�
 You can watch a friend's view.	친구의 시점을 볼 수 있어요.
 Your own porter stands still meanwhile, so stop somewhere safe.	그동안 내 포터는 가만히 서 있으니 안전한 곳에서 멈춰요.
 You see friends when they are near you or on the map.	친구는 근처에 있거나 지도에 있을 때만 보여요.
-Players near each other fight one boss with one health bar.	가까이 있는 플레이어끼리 체력 막대 하나로 한 보스와 싸워요.
-Those who do not want it should keep away.	원하지 않는 사람은 떨어져 있어요.
-Each of you fights your own boss, side by side.	각자 자기 보스와 나란히 싸워요.
-Friends near you may enter your fight with catchers as visitors, and your game joins a friend's fight when you are near.	근처의 친구가 방문자로 내 캐처 전투에 들어올 수 있고, 가까이 있으면 내 게임도 친구의 전투에 참가해요.
 You can be hurt in it.	그 안에서 다칠 수 있어요.
-You fight catchers alone and are left out of friends' fights.	캐처는 혼자 상대하고 친구의 전투에는 끼지 않아요.
-Friends near you who are down, caught or calling are told to you by name.	근처에서 쓰러졌거나 붙잡혔거나 부르는 친구를 이름으로 알려줘요.
-You are not told when a friend near you is down or caught.	근처의 친구가 쓰러지거나 붙잡혀도 알려주지 않아요.
-A friend's call within 80 m is voiced on their body.	80 m 안에 있는 친구의 외침이 그 캐릭터에서 소리로 나와요.
-Needs signals.	신호가 필요해요.
-Calls are silent.	외침은 소리가 나지 않아요.
-Press N next to a friend who is down or caught to give them blood.	쓰러지거나 붙잡힌 친구 옆에서 N을 눌러 피를 줘요.
-You cannot give a friend blood.	친구에게 피를 줄 수 없어요.
 You are told when a friend delivers cargo you lost.	친구가 내가 잃은 화물을 배달하면 알려줘요.
 You are not told.	알려주지 않아요.
 Materials and repairs of a structure follow the structure, whoever pays.	구조물의 자재와 수리는 누가 내든 구조물을 따라가요.
@@ -4977,17 +4793,11 @@ Scenes the game shows again and again (handing in an order, the private room, th
 New ones play.	새 장면은 그대로 나와요.
 You skip the scenes you know yourself.	아는 장면은 직접 건너뛰어요.
 In a group with a vote, it votes for you.	투표가 있는 그룹에서는 대신 투표해요.
-Cutscenes play.	컷신이 재생돼요.
 Every package on a vehicle has its name and a strand of light.	차량에 실은 화물마다 이름과 빛줄기가 있어요.
 A friend's question to finish a story order early opens as a dialog of the game's own, where you agree or decline.	스토리 의뢰를 일찍 끝내자는 친구의 질문이 게임 자체의 대화 상자로 열리고, 거기서 동의하거나 거절해요.
 Questions to finish early come as short messages; you answer with the group panel's keys.	일찍 끝내자는 질문은 짧은 메시지로 오고, 그룹 패널의 키로 답해요.
 Cases of a shared story order show where they lie on the ground, and the map marks each one.	공유 스토리 의뢰의 화물이 바닥의 어디에 있는지 보이고, 지도에도 하나씩 표시돼요.
 You see shared story cases only in the game's own view and the story panel.	공유 스토리 화물은 게임 자체 화면과 스토리 패널에서만 보여요.
-Press N next to a caught friend to help them.	붙잡힌 친구 옆에서 N을 눌러 도와요.
-A caught player has to struggle free alone.	붙잡힌 플레이어는 혼자 빠져나와야 해요.
-Press H next to a friend who is down or caught.	쓰러지거나 붙잡힌 친구 옆에서 H를 눌러요.
-H also hands over cargo: while a friend near you is down or caught, or you carry one, H carries; otherwise it hands over.	H는 화물도 전달해요. 근처의 친구가 쓰러지거나 붙잡혀 있거나 이미 누군가를 업고 있으면 H는 업기이고, 아니면 전달이에요.
-A player who is down waits for the game to bring them back.	쓰러진 플레이어는 게임이 되살려 줄 때까지 기다려요.
 Your hand-over key puts the cargo you hold onto a friend's vehicle.	전달 키로 들고 있는 화물을 친구의 차량에 실어요.
 A case that does not fit is left beside it.	들어가지 않는 화물은 옆에 놓여요.
 Only the owner loads a vehicle.	차량에는 주인만 실을 수 있어요.
@@ -4996,8 +4806,6 @@ Friends near you see it.	근처의 친구에게 보여요.
 No gestures.	제스처 없음.
 Hold O to see who is on the server, how far away and in what state.	O를 길게 누르면 서버에 누가 있는지, 얼마나 멀리 있는지, 어떤 상태인지 보여요.
 You find friends on the map only.	친구는 지도에서만 찾을 수 있어요.
-Friends near you are told what your scan found, as a message and marks.	근처의 친구에게 내 스캔 결과를 메시지와 표시로 알려줘요.
-Your scans are yours alone.	내 스캔은 나만 봐요.
 Your pins show on your friends' maps with your name, and theirs on yours.	내 핀이 내 이름과 함께 친구의 지도에 보이고, 친구의 핀도 내 지도에 보여요.
 The map gets busier.	지도가 더 복잡해져요.
 Your pins are yours alone.	내 핀은 나만 봐요.
@@ -5018,8 +4826,6 @@ Missing links are repaired and levels raised in your world.	내 월드에서 빠
 Friends' ziplines may not connect to yours.	친구의 집라인이 내 것과 이어지지 않을 수 있어요.
 P, then Next page, lists what the others are delivering and where.	P를 누르고 다음 페이지로 가면 다른 사람이 무엇을 어디로 배달하는지 나와요.
 You have to ask what the others are delivering.	다른 사람이 무엇을 배달하는지는 직접 물어야 해요.
-A replay you start also starts for friends in their private rooms who chose this, whatever they are doing there, and you fight one boss together; with story bosses together on, a whale or titan replay is that one shared boss.	내가 시작한 다시 하기는 이 기능을 고른 친구의 프라이빗룸에서도, 거기서 뭘 하든 시작되고, 하나의 보스와 함께 싸워요. 스토리 보스 함께를 켜면 고래나 타이탄 다시 하기가 그 하나의 공유 보스예요.
-Each of you replays alone.	각자 따로 다시 해요.
 Off: {1}	끔: {1}
 On: {1}	켬: {1}
 {1} (recommended)	{1} (추천)
@@ -5238,8 +5044,6 @@ This server makes no collections (an OpenStrand server from before them).	이 �
 This server takes no collections (an OpenStrand server from before them).	이 서버는 컬렉션을 받지 않아요(그 기능이 생기기 전의 OpenStrand 서버예요).
 This server does not support job publishing.	이 서버는 임무 공개를 지원하지 않아요.
 This server does not allow that.	이 서버는 그걸 허용하지 않아요.
-Could not reach the directory.	디렉터리에 접속하지 못했어요.
-Enter the address of a server directory above (https://HOST), then choose Refresh.	위에 서버 디렉터리 주소(https://HOST)를 입력한 다음 새로 고침을 눌러요.
 different version {1}	다른 버전 {1}
 Connect to the group server before liking a job.	임무에 좋아요를 누르기 전에 그룹 서버에 연결해요.
 Read this server's job rules first.	먼저 이 서버의 임무 규칙을 읽어요.

@@ -2609,7 +2609,6 @@ No invite yet? Your friend gets one when they choose Host a game.	Приглаш
 # ==== Launcher: play online page
 You opened a link to a job. Your game starts on the main server, and the job is waiting for you there.	Вы открыли ссылку на задание. Игра запустится на главном сервере, и задание уже ждёт вас там.
 Looking at the main server...	Ищем главный сервер...
-You have no co-op save yet, so the game would start a new story, and jobs are out in the open world. Copy a save you have first: Saves, Copy my saves into co-op.	У вас ещё нет кооперативного сохранения, поэтому игра начнёт новую историю, а задания находятся в открытом мире. Сначала скопируйте имеющееся сохранение: «Сохранения», «Скопировать мои сохранения в кооператив».
 A world you share with everyone here. In the game, F11 always finds something to do: matches, deliveries and fights that other players made, and who is around.	Мир, который вы делите со всеми здесь. В игре F11 всегда найдёт занятие: матчи, доставки и бои, созданные другими, и покажет, кто рядом.
 Which save do you play with?	С каким сохранением вы играете?
 Ready-made: everything unlocked	Готовое: всё открыто
@@ -2803,17 +2802,10 @@ Co-op saves repaired	Кооперативные сохранения испра�
 Episode {#1}	Эпизод {#1}
 {#1} played	сыграно: {#1}
 From: {1}	Из: {1}
-No test saves yet.	Тестовых сохранений пока нет.
-Get test saves... opens the release page: download openstrand-test-saves-<version>.zip and put it beside the launcher (no need to extract it).	«Получить тестовые сохранения...» открывает страницу релиза: скачайте openstrand-test-saves-<version>.zip и положите рядом с лаунчером (распаковывать не нужно).
-Choose a test save.	Выберите тестовое сохранение.
 Close the game before using a test save.	Закройте игру перед использованием тестового сохранения.
 Use the test save "{1}"?	Использовать тестовое сохранение «{1}»?
-Your current co-op saves move to a backups folder (never deleted).	Ваши текущие кооперативные сохранения переместятся в папку резервных копий (не удаляются).
 The test save is signed for your {1} account.	Тестовое сохранение подписано для вашего аккаунта {1}.
 Your ordinary {1} saves are not touched.	Ваши обычные сохранения {1} не затрагиваются.
-Use this test save	Использовать это тестовое сохранение
-Start the game with Play solo, Host or Join.	Запустите игру кнопкой «Играть одному», «Создать игру» или «Присоединиться».
-Test save ready	Тестовое сохранение готово
 
 # ==== Launcher: installing and removing OpenStrand from the launcher
 OpenStrand cannot be installed into this game folder yet.	OpenStrand пока нельзя установить в эту папку игры.
@@ -3645,17 +3637,13 @@ Joining the group's server at {1}; {2} using separate co-op saves.	Присое�
 
 # ==== Launcher: public servers page (status lines and buttons)
 {1} Enter the address of a server directory above (https://HOST), then choose Refresh.	{1} Введите адрес каталога серверов выше (https://HOST), затем нажмите «Обновить».
-Reading the list and pinging the servers...	Читаем список и проверяем серверы...
 {#1} server, {#2} answered.	Серверов: {#1}, ответили: {#2}.
 {#1} servers, {#2} answered.	Серверов: {#1}, ответили: {#2}.
 {#1} more were not pinged.	Не проверено ещё: {#1}.
 {#1} invalid listings were ignored.	Неверных записей пропущено: {#1}.
-Choose a region first. Refresh the list if there is none.	Сначала выберите регион. Если его нет, обновите список.
 Asking the directory for the best server in {1}...	Просим каталог найти лучший сервер в регионе {1}...
 Joining {1} in {2}.	Присоединяемся к {1} в {2}.
 Looking at the main server. Try again in a moment.	Ищем главный сервер. Попробуйте через минуту.
-Choose a server from the list first. Refresh the list if it is empty.	Сначала выберите сервер из списка. Если он пуст, обновите список.
-Join selected server	Присоединиться к выбранному серверу
 Play online	Играть онлайн
 Start the normal game	Запустить обычную игру
 Play solo	Играть одному
@@ -3668,33 +3656,17 @@ Windows system folder is unavailable.	Системная папка Windows не
 Windows could not start PowerShell (error {#1}).	Windows не смогла запустить PowerShell (ошибка {#1}).
 Diagnostics is taking longer than expected. The exporter is still working; check the Desktop for the zip.	Диагностика идёт дольше обычного. Экспортёр ещё работает; проверьте рабочий стол на наличие архива.
 Clipboard is busy. Try {1} again.	Буфер обмена занят. Попробуйте «{1}» ещё раз.
-Cannot allocate the clipboard.	Не удалось выделить память под буфер обмена.
-Cannot write the clipboard.	Не удалось записать в буфер обмена.
 Cannot copy. Try {1} again.	Не удалось скопировать. Попробуйте «{1}» ещё раз.
 
 # ==== Launcher: challenges page
-The next game runs no challenge.	В следующей игре испытания нет.
 The next game runs: {1}	В следующей игре: {1}
-Choose a recorded route first (press K in the game to record one).	Сначала выберите записанный маршрут (нажмите K в игре, чтобы записать).
 {1} is a whole number.	{1} — целое число.
-The corridor's width	Ширина коридора
-The start zone's radius	Радиус зоны старта
-The finish zone's radius	Радиус зоны финиша
-The grace	Допуск
-The time limit	Ограничение времени
-The number of cases	Число ящиков
 This route cannot be shared so: {1}.	Этим маршрутом так делиться нельзя: {1}.
-Host or join a group server first: challenges are kept on the group's server.	Сначала создайте групповой сервер или присоединитесь к нему: испытания хранятся на сервере группы.
-The group server has no challenges yet.	На групповом сервере пока нет испытаний.
 Not published: {1}	Не опубликовано: {1}
 Published on the group server as {1}. Everyone there can run it.	Опубликовано на групповом сервере как {1}. Его может пройти любой там.
-Challenge published	Испытание опубликовано
-Choose a finished run first.	Сначала выберите завершённый заезд.
-That challenge is not on the group server: publish it there first, then run it again.	Этого испытания нет на групповом сервере: сначала опубликуйте его там, затем пройдите снова.
 Not counted: {1}	Не засчитано: {1}
 Counted on the test-mode board (apart from the normal one): place {#1} on {2}.	Засчитано в таблице тестового режима (отдельной от обычной): место {#1} из {2}.
 Counted: place {#1} on {2}.	Засчитано: место {#1} из {2}.
-Run sent	Заезд отправлен
 
 # ==== Launcher: jobs page
 Jobs on your server	Задания на вашем сервере
@@ -3787,11 +3759,9 @@ Downloading {1}...	Скачиваем {1}...
 The download did not finish.	Загрузка не завершилась.
 The download is discarded; choose Download and install again afterwards.	Загрузка отбрасывается; потом выберите «Скачать и установить» снова.
 Windows could not start the new Setup. It is saved in {1}.	Windows не смогла запустить новую установку. Она сохранена в {1}.
-You chose to skip it; Download and install still works.	Вы решили пропустить; «Скачать и установить» по-прежнему работает.
 Check your internet connection.	Проверьте подключение к интернету.
 Download it now and run its Setup?	Скачать сейчас и запустить установку?
 Choose No to decide later: About has the button.	Выберите «Нет», чтобы решить позже: кнопка есть в «О программе».
-Skipped. You will be told about a newer version.	Пропущено. Вам сообщат о более новой версии.
 
 # ==== Launcher: typing with a controller
 Type with the controller	Ввод с геймпада
@@ -3809,8 +3779,6 @@ The game's own online service	Собственный онлайн-сервис �
 Saved:	Сохранено:
 Attach this zip to a bug report. Nothing was uploaded.	Приложите этот архив к отчёту об ошибке. Ничего не загружено.
 Diagnostics saved	Диагностика сохранена
-Challenge string copied. Send it to anyone who plays with OpenStrand.	Строка испытания скопирована. Отправьте её любому, кто играет с OpenStrand.
-Paste a challenge string, or choose one of the server's.	Вставьте строку испытания или выберите одну из серверных.
 This replaces your own mix of settings with "{1}".	Это заменит ваш набор настроек на «{1}».
 Continue?	Продолжить?
 Play style	Стиль игры
@@ -3909,11 +3877,6 @@ You find every tip in the cuff links.	Все советы можно найти 
 Cards with tips come up on the right of the picture.	Карточки с советами появляются справа на экране.
 Pages after a delivery go by themselves	Страницы после доставки закрываются сами
 Loading screens close by themselves	Экраны загрузки закрываются сами
-Skip scenes the game repeats	Пропускать повторяющиеся сцены
-Skip every cutscene	Пропускать все ролики
-Fewer labels on loaded cargo	Меньше подписей на загруженном грузе
-No labels on loaded cargo	Без подписей на загруженном грузе
-Choose another server from a list	Выбрать другой сервер из списка
 ‹  Back	‹  Назад
 Change...	Изменить...
 Invite your friends	Пригласите друзей
@@ -3924,14 +3887,10 @@ Stay on the game's own online service while we play	Оставаться в со
 Paste the invite your friend sent you. It starts with DSG- or openstrand://	Вставьте приглашение, которое вам прислали. Оно начинается с DSG- или openstrand://
 Your friend chooses Host a game and sends you the invite. Join starts your game on their server.	Друг выбирает «Создать игру» и присылает вам приглашение. «Присоединиться» запускает вашу игру на его сервере.
 Host and play	Создать и играть
-Server directory address (the list is read from it; no address is built in)	Адрес каталога серверов (список читается с него; встроенного адреса нет)
-Region	Регион
-Join the best server in this region	Присоединиться к лучшему серверу в этом регионе
 Stop voice	Остановить голос
 Group settings	Настройки группы
 Game and launcher	Игра и лаунчер
 About and help	О программе и помощь
-Challenges	Испытания
 Jobs	Задания
 
 # ==== Launcher: Saves page (controls)
@@ -3941,34 +3900,13 @@ Close the game before you make a backup. The newest 5 are kept.	Закройте
 Open co-op save folder	Открыть папку кооперативных сохранений
 Back up co-op saves	Резервная копия кооперативных сохранений
 Copy my saves into co-op	Скопировать мои сохранения в кооператив
-Ready-made co-op saves to start from (a separate download beside each release)	Готовые кооперативные сохранения для старта (отдельная загрузка рядом с каждым релизом)
-Get test saves...	Получить тестовые сохранения...
 Co-op saves	Кооперативные сохранения
 Test saves	Тестовые сохранения
 
 # ==== Launcher: Challenges page (controls)
 In development	В разработке
 In development — not ready for testing.	В разработке — не готово к тестированию.
-Recorded routes (press K in the game to start and stop recording; the newest first)	Записанные маршруты (нажмите K в игре, чтобы начать и закончить запись; сначала новейшие)
-Corridor m	Коридор, м
-Start zone m	Зона старта, м
-Finish zone m	Зона финиша, м
-Grace s	Допуск, с
-Minutes (0 none)	Минут (0 — без лимита)
-Cases (0 none)	Ящиков (0 — без груза)
 No vehicles	Без транспорта
-Copy string	Скопировать строку
-Run it next game	Пройти в следующей игре
-Publish on the group server	Опубликовать на групповом сервере
-Run a challenge: paste a DSR1- string, or choose one of the group server's (Refresh)	Пройти испытание: вставьте строку DSR1- или выберите одно из испытаний группового сервера («Обновить»)
-Refresh the server's challenges	Обновить испытания сервера
-Run this challenge next game	Пройти это испытание в следующей игре
-Run no challenge	Без испытания
-Your runs (a finished run of a server's challenge can go on its board)	Ваши заезды (завершённый заезд испытания сервера можно отправить в его таблицу)
-Send to server	Отправить на сервер
-Make a challenge	Создать испытание
-Run a challenge	Пройти испытание
-Your runs	Ваши заезды
 
 # ==== Launcher: Jobs page (controls)
 Most liked	Самые любимые
@@ -4019,7 +3957,6 @@ Wire version: {#1}	Версия протокола: {#1}
 Project and issue tracker	Проект и трекер ошибок
 Remove OpenStrand from the game	Удалить OpenStrand из игры
 Check for updates	Проверить обновления
-Skip this version	Пропустить эту версию
 Check for updates once a day	Проверять обновления раз в день
 Also offer pre-releases (release candidates)	Предлагать и предварительные версии (кандидаты в релизы)
 About	О программе
@@ -4043,31 +3980,19 @@ Leading story orders:	Ведение сюжетных заказов:
 These settings act in group play, from the next game start.	Эти настройки действуют в групповой игре со следующего запуска игры.
 Quick chat wheel: hold X	Колесо быстрых фраз: удерживайте X
 Watch other players' deliveries	Смотреть доставки других игроков
-Story bosses together (everyone)	Сюжетные боссы вместе (для всех)
-Fights together: offer mine, join others' (everyone)	Бои вместе: предлагать свои, присоединяться к чужим (для всех)
 Skipping a cutscene:	Пропуск роликов:
 Watching a friend's cutscene:	Просмотр ролика друга:
-Waiting for votes (10 to 120 s)	Ожидание голосов (от 10 до 120 с)
-Players enter within (10 to 600 s)	Игроки входят в течение (от 10 до 600 с)
-Other players' characters far away (saves frame rate; 0 means never)	Персонажи других игроков вдали (экономит кадры; 0 — никогда)
-Simplified beyond (m)	Упрощать дальше (м)
-Hidden beyond (m)	Скрывать дальше (м)
 New — please test	Новое — просим проверить
 Helping each other	Помощь друг другу
 Seeing each other	Видеть друг друга
 The shared world	Общий мир
 Fights and bosses	Бои и боссы
 Keys	Клавиши
-Help a caught player struggle free (everyone)	Помочь пойманному игроку вырваться (для всех)
-Carry a player who is down: H (everyone)	Нести упавшего игрока: H (для всех)
 Load cargo onto a friend's vehicle: hand-over key (everyone)	Погрузить груз на транспорт друга: клавиша передачи (для всех)
 Gestures: number pad 1 to 5	Жесты: цифровая клавиатура 1–5
 Player list: hold O	Список игроков: удерживайте O
-Share Odradek scans (everyone)	Делиться сканированием одрадека (для всех)
 Share map pins (everyone)	Делиться метками на карте (для всех)
 Signals of players near (everyone)	Сигналы игроков рядом (для всех)
-Shouts (everyone)	Крики (для всех)
-Blood for a player who is down: N (everyone)	Кровь для упавшего игрока: N (для всех)
 Lost cargo notices (everyone)	Уведомления об утерянном грузе (для всех)
 Materials and repairs together (everyone)	Материалы и ремонт вместе (для всех)
 Signs at once (everyone)	Знаки сразу (для всех)
@@ -4084,9 +4009,6 @@ Footpaths walked together (everyone)	Тропы, протоптанные вме
 Timefall wear in step (everyone)	Износ от темпорального дождя в такт (для всех)
 Ziplines across players (everyone)	Тросы между игроками (для всех)
 Shared delivery board: P (everyone)	Общая доска доставок: P (для всех)
-Boss Battle replays together (everyone)	Повторы схваток с боссами вместе (для всех)
-Key for the job board:	Клавиша доски заданий:
-Key to shove in a hostile race:	Клавиша толчка во враждебной гонке:
 Your group:	Ваша группа:
 Something to play:	Во что поиграть:
 All the co-op keys (hold):	Все клавиши совместной игры (удерживать):
@@ -4112,51 +4034,24 @@ Every key the mod uses, what it does, and another one for it if you like.	Все
 A line under a key says when the game uses that one too.	Строка под клавишей сообщает, если её использует и сама игра.
 Back to the usual keys	Вернуть обычные клавиши
 Puts every co-op key back where it was at first.	Возвращает все клавиши совместной игры на их первоначальные места.
-The job board's key and the one to shove stay as you chose them.	Клавиши доски заданий и толчка остаются такими, как вы выбрали.
 The game uses this key too: both react.	Эту клавишу использует и игра: сработает и то, и другое.
 The game's own list of its keys opens with it too.	Она открывает и список клавиш самой игры.
 Steam takes a picture with it too.	Steam тоже делает ею снимок экрана.
-One of the keys above is there already: both react.	Эта клавиша уже занята одной из верхних: сработают обе.
-The job board and the shove are on one key: both react.	Доска заданий и толчок на одной клавише: сработает и то, и другое.
 The line under a setting says what your present choice means. "Everyone" means it only works between players who both have it on.	Строка под настройкой объясняет, что значит ваш выбор. «Для всех» значит, что оно работает только между игроками, у которых это включено.
 My character	Мой персонаж
 I have played this before	Игра мне знакома
 Story	История
 Playing together	Игра вместе
 Cutscenes	Ролики
-Other characters	Другие персонажи
 In development — not ready for testing	В разработке — не готово к тестированию
 Unfinished	Не завершено
 
 # ==== Launcher: public servers (the list, the main server, errors)
-No directory address is set.	Адрес каталога не задан.
-The directory address is too long.	Адрес каталога слишком длинный.
-The directory address must start with http:// or https://.	Адрес каталога должен начинаться с http:// или https://.
-The directory address has no usable host name.	В адресе каталога нет пригодного имени хоста.
-The directory address must be a host name or numeric IPv4 address, without a user name.	Адрес каталога должен быть именем хоста или числовым адресом IPv4, без имени пользователя.
-The directory address has an invalid port.	В адресе каталога неверный порт.
-The directory address has no query, fragment or odd characters: only the host and a path.	В адресе каталога не должно быть запроса, фрагмента и странных символов: только хост и путь.
-The directory address has no dot segments or empty path parts.	В адресе каталога не должно быть сегментов с точками и пустых частей пути.
-That region cannot be asked for.	Для этого региона нельзя сделать запрос.
-This launcher's version cannot be sent to a directory.	Версию этого лаунчера нельзя отправить в каталог.
-The directory's list is too large.	Список каталога слишком велик.
-The directory's answer is not a server list.	Ответ каталога не является списком серверов.
-The directory's list has another format. Update the launcher.	Список каталога имеет другой формат. Обновите лаунчер.
-The directory's list has more servers than a directory keeps.	В списке каталога больше серверов, чем каталог хранит.
 {1} Set the directory address under Settings, or in launcher.ini as directory=https://HOST.	{1} Задайте адрес каталога в «Настройках» или в launcher.ini как directory=https://HOST.
-The directory did not answer. Check the address and your connection.	Каталог не ответил. Проверьте адрес и подключение.
 The directory answered {#1} instead of its list. Check the address.	Каталог ответил {#1} вместо списка. Проверьте адрес.
-The directory's answer is not a placement.	Ответ каталога не является назначением.
-The directory's placement has another format. Update the launcher.	Назначение каталога имеет другой формат. Обновите лаунчер.
-The directory answered for another region.	Каталог ответил для другого региона.
-The directory placed a server whose listing is not valid. It is not joined.	Каталог назначил сервер с недействительной записью. К нему не присоединяются.
-The directory placed a server whose listing has expired. Try again.	Каталог назначил сервер с просроченной записью. Попробуйте ещё раз.
-The directory placed a server of another region. It is not joined.	Каталог назначил сервер другого региона. К нему не присоединяются.
-The directory placed a server that runs another version of OpenStrand. It is not joined.	Каталог назначил сервер с другой версией OpenStrand. К нему не присоединяются.
 The directory answered {#1} instead of a placement. Check the address.	Каталог ответил {#1} вместо назначения. Проверьте адрес.
 No server in {1} has a free place for this version of OpenStrand. Choose another region or refresh the list.	В регионе {1} нет сервера со свободным местом для этой версии OpenStrand. Выберите другой регион или обновите список.
 {#1} ms	{#1} мс
-Oceania	Океания
 The server at the main address is another one. Check for an update of OpenStrand.	Сервер по главному адресу — другой. Проверьте обновление OpenStrand.
 The main server's rules cannot be used for playing online now.	Правила главного сервера сейчас нельзя использовать для игры онлайн.
 The main server gave an answer this version cannot read. Check for an update of OpenStrand.	Главный сервер дал ответ, который эта версия не может прочитать. Проверьте обновление OpenStrand.
@@ -4168,9 +4063,7 @@ Job of the day	Задание дня
 Job of the day. Best: {1}	Задание дня. Лучший: {1}
 The job of the day: {1}. Your game starts on the main server, and the job is waiting for you there.	Задание дня: {1}. Игра запустится на главном сервере, и задание будет ждать вас там.
 {#1} playing now	Сейчас играют: {#1}
-This server did not answer the launcher's ping, so it is not offered. Refresh the list or choose another.	Этот сервер не ответил на проверку лаунчера, поэтому не предлагается. Обновите список или выберите другой.
 This server is full.	Этот сервер заполнен.
-This listing is not a public server's. It is not joined.	Эта запись не относится к открытому серверу. К нему не присоединяются.
 
 # ==== Launcher: errors when starting a game or reading settings and saves
 Refusing a reparse path.	Путь с точкой повторного разбора отклонён.
@@ -4379,13 +4272,7 @@ test mode	тестовый режим
 best {1} by {2}	лучший {1}, автор {2}
 test mode: {#1} run	тестовый режим: заездов: {#1}
 test mode: {#1} runs	тестовый режим: заездов: {#1}
-not a challenge list	не список испытаний
-a challenge in the list is damaged	испытание в списке повреждено
 The server did not answer.	Сервер не ответил.
-This server has no challenges (it is older than them).	На этом сервере нет испытаний (он старее их).
-The server's answer has no id.	В ответе сервера нет идентификатора.
-Only a finished run goes to the server.	На сервер уходит только завершённый заезд.
-The server's answer has no place.	В ответе сервера нет места.
 
 # ==== Launcher: the host finished a story order (offers at the next start)
 The staged save is unavailable.	Подготовленное сохранение недоступно.
@@ -4430,7 +4317,6 @@ The same switch as in Group settings.	Тот же переключатель, ч
 The score, the likes and the grade after a delivery run through without a key.	Счёт, лайки и оценка после доставки проходят без нажатия клавиши.
 You still get all of it.	Вы по-прежнему получаете всё.
 A loading screen that is done goes away without a key.	Завершённый экран загрузки исчезает без нажатия клавиши.
-Scenes the game shows again and again, as handing in an order, the private room and the lift, are skipped by themselves; new ones play.	Сцены, которые игра показывает снова и снова, вроде сдачи заказа, личного помещения и лифта, пропускаются сами; новые идут как обычно.
 Every cutscene that can be skipped is skipped by itself, the story too.	Каждый ролик, который можно пропустить, пропускается сам, и сюжетные тоже.
 On your vehicles and carriers one package of each kind keeps its name and light, the rest have none.	На вашем транспорте и воздушных транспортерах у одной посылки каждого вида остаётся имя и свет, у остальных их нет.
 Cargo on the ground is marked as before.	Груз на земле отмечен как раньше.
@@ -4438,27 +4324,12 @@ Packages on your vehicles and carriers have no name and no light.	У посыл�
 Cargo on the ground is marked as before, and so is the vehicle.	Груз на земле отмечен как раньше, как и транспорт.
 Play on the main OpenStrand server with everyone: your own story and save, and matches and deliveries other players made.	Играйте на главном сервере OpenStrand со всеми: ваша история и сохранение, а также матчи и доставки других игроков.
 No invite is needed.	Приглашение не нужно.
-Shows servers other people run, from a list whose address you enter, with how quickly each one answers.	Показывает серверы, которые держат другие люди, из списка с введённым вами адресом, и как быстро каждый отвечает.
 Last mode	Последний режим
-Remembers whether you last chose to host, join, play solo or use a public server, so the launcher opens on it.	Запоминает, что вы выбрали в последний раз: создать, присоединиться, играть одному или открытый сервер, и лаунчер открывается на нём.
 Group invite	Приглашение в группу
 Where to join.	Куда присоединиться.
 Paste the group invite your friend sent you, or their OpenStrand link.	Вставьте приглашение в группу, которое вам прислали, или ссылку OpenStrand.
 Join starts your game on their server.	«Присоединиться» запускает вашу игру на его сервере.
 Main button	Главная кнопка
-Does what the chosen mode says: hosts a group server and plays, joins a friend's group, starts solo play or joins the selected public server.	Делает то, что говорит выбранный режим: создаёт групповой сервер и играет, присоединяется к группе друга, запускает одиночную игру или присоединяется к выбранному открытому серверу.
-List address	Адрес списка
-The address of the list of public servers.	Адрес списка открытых серверов.
-No list is built in: paste the address of one you trust.	Встроенного списка нет: вставьте адрес того, которому доверяете.
-Only the request for the list is sent.	Отправляется только запрос списка.
-Asks the list for its servers again and measures how quickly each one answers.	Снова просит у списка его серверы и измеряет, как быстро каждый отвечает.
-Shows only the servers of one region.	Показывает только серверы одного региона.
-The best-server button chooses among them.	Кнопка лучшего сервера выбирает среди них.
-Join the best server	Присоединиться к лучшему серверу
-Asks the list for the least busy server of your region and joins it.	Просит у списка наименее занятый сервер вашего региона и присоединяет к нему.
-Public servers	Открытые серверы
-The servers of the list, with their players and how quickly they answered.	Серверы списка, их игроки и как быстро они ответили.
-Select one and use the main button.	Выберите один и нажмите главную кнопку.
 Stops sending your voice to the others until you click it again.	Перестаёт отправлять ваш голос остальным, пока вы не нажмёте снова.
 You still hear them.	Вы по-прежнему их слышите.
 Stops playing the others' voices and your own until you click it again.	Перестаёт воспроизводить чужие голоса и ваш собственный, пока вы не нажмёте снова.
@@ -4515,50 +4386,6 @@ Co-op play never writes to your ordinary saves.	Кооперативная иг�
 Copies your co-op saves into a backup folder, so you can go back to them.	Копирует ваши кооперативные сохранения в папку резервных копий, чтобы можно было вернуться.
 Copies your ordinary saves into the co-op folder as a starting point.	Копирует ваши обычные сохранения в кооперативную папку как отправную точку.
 The ordinary saves stay as they are.	Обычные сохранения остаются как есть.
-Saves made for testing: a new game, or a game far along.	Сохранения для проверки: новая игра или игра далеко продвинутая.
-They are used only for co-op play.	Они используются только для кооперативной игры.
-Puts the selected test save in your co-op folder.	Кладёт выбранное тестовое сохранение в вашу кооперативную папку.
-The save you had there is kept in a backup folder.	Сохранение, которое там было, остаётся в папке резервных копий.
-Get test saves	Получить тестовые сохранения
-Opens the page in your browser where the test saves can be downloaded.	Открывает в браузере страницу, где можно скачать тестовые сохранения.
-Nothing is installed until you choose a save.	Ничего не устанавливается, пока вы не выберете сохранение.
-Recorded routes	Записанные маршруты
-The routes you recorded in the game with K, newest first.	Маршруты, записанные в игре клавишей K, сначала новейшие.
-Select one to give it rules.	Выберите один, чтобы задать ему правила.
-Challenge name	Название испытания
-The name other players see for this challenge.	Название, которое другие игроки видят у этого испытания.
-Corridor	Коридор
-How wide the allowed path around the route is, in metres.	Насколько широк разрешённый путь вокруг маршрута, в метрах.
-Leaving it for too long fails the run.	Слишком долгое пребывание вне него проваливает заезд.
-Start zone	Зона старта
-The size of the circle around the start, in metres.	Размер круга вокруг старта, в метрах.
-The clock starts when you leave it into the corridor.	Часы запускаются, когда вы выходите из неё в коридор.
-Finish zone	Зона финиша
-The size of the circle around the finish, in metres.	Размер круга вокруг финиша, в метрах.
-Reaching it ends the run.	Достижение её завершает заезд.
-Grace	Допуск
-How many seconds you may stay outside the corridor before the run fails.	Сколько секунд можно находиться вне коридора, прежде чем заезд провалится.
-The minutes a run may take. 0 means no limit.	Сколько минут может длиться заезд. 0 — без лимита.
-Cases to carry	Ящиков для переноски
-The fewest cases you must carry during the run. 0 means no rule.	Наименьшее число ящиков, которое нужно нести во время заезда. 0 — без правила.
-Forbids bikes, trucks and riding along on another player's vehicle during the run.	Запрещает мотоциклы, грузовики и поездку на чужом транспорте во время заезда.
-Copies the challenge as a line of text that you can send to anyone, who can then paste it to run it.	Копирует испытание строкой текста, которую можно отправить любому, и он вставит её, чтобы пройти.
-Makes this challenge the one your next game runs.	Делает это испытание тем, которое пройдёт ваша следующая игра.
-Puts the challenge on your group server for its players to run, if the server's rules allow it.	Выкладывает испытание на ваш групповой сервер, чтобы его проходили игроки, если это разрешают правила сервера.
-Paste a challenge	Вставить испытание
-Where you paste the text of a challenge someone sent you.	Сюда вставляется текст испытания, который вам прислали.
-Server's challenges	Испытания сервера
-The challenges published on your group server.	Испытания, опубликованные на вашем групповом сервере.
-Select one to run it.	Выберите одно, чтобы пройти его.
-Asks your group server for its challenges again.	Снова запрашивает у вашего группового сервера его испытания.
-Makes the challenge you pasted or selected the one your next game runs.	Делает вставленное или выбранное испытание тем, которое пройдёт ваша следующая игра.
-Your next game runs no challenge.	Ваша следующая игра идёт без испытания.
-Your finished runs.	Ваши завершённые заезды.
-A run of a challenge from the server can be sent to its board.	Заезд испытания с сервера можно отправить в его таблицу.
-Sends the selected run to the board of its challenge on the group server.	Отправляет выбранный заезд в таблицу его испытания на групповом сервере.
-Chosen challenge	Выбранное испытание
-The challenge your next game runs.	Испытание, которое пройдёт ваша следующая игра.
-It is cleared with Run no challenge.	Сбрасывается кнопкой «Без испытания».
 Sort jobs	Сортировка заданий
 Chooses the order of the job list.	Выбирает порядок списка заданий.
 Filter jobs	Фильтр заданий
@@ -4618,7 +4445,6 @@ Opens the play styles: what is shared, how cutscenes and orders work, for everyo
 Open my router's port	Открыть порт роутера
 The game folder, how many players you see, voice chat and links.	Папка игры, сколько игроков вы видите, голосовой чат и ссылки.
 Your play style, your character and what you share with the players near you.	Ваш стиль игры, ваш персонаж и чем вы делитесь с игроками рядом.
-Record a route in the game and race others on it.	Запишите маршрут в игре и соревнуйтесь на нём с другими.
 Jobs other players made on your group server.	Задания, которые другие игроки создали на вашем групповом сервере.
 The version, updates, the guide and bug reports.	Версия, обновления, руководство и сообщения об ошибках.
 Build other players' structures	Строить постройки других игроков
@@ -4657,7 +4483,6 @@ One player who is away holds up the others.	Один отошедший игро
 Own pace	Свой темп
 Sets the group settings so that you see each other and play your own stories side by side, nobody waits for anybody and the new co-op features are off.	Задаёт настройки группы так, что вы видите друг друга и играете свои истории бок о бок, никто никого не ждёт, а новые кооперативные функции выключены.
 Puts every group setting back to the recommended style.	Возвращает все настройки группы к рекомендуемому стилю.
-Your keys and distances stay as they are.	Ваши клавиши и расстояния остаются как есть.
 Everyone uses my choices	Все используют мой выбор
 When you host a group server, everyone who joins uses your group settings for that session.	Когда вы ведёте групповой сервер, все, кто присоединяется, на эту сессию используют ваши настройки группы.
 Quick chat, gestures, the player list and keys stay theirs.	Быстрые фразы, жесты, список игроков и клавиши остаются их собственными.
@@ -4700,46 +4525,63 @@ The default is 120.	По умолчанию 120.
 Shortest cutscene that moves you	Самый короткий ролик, который вас переносит
 Cutscenes shorter than this many seconds, from 0 (any length) to 600, never move you; they may still start where you are.	Ролики короче этого числа секунд, от 0 (любой длины) до 600, никогда вас не переносят; они всё равно могут начаться там, где вы.
 The default is 15.	По умолчанию 15.
-Waiting for votes	Ожидание голосов
-How many seconds, from 10 to 120, you wait for the others to vote before you can skip alone.	Сколько секунд, от 10 до 120, вы ждёте голосов остальных, прежде чем сможете пропустить сами.
-Does nothing while everyone skips alone.	Ничего не делает, пока все пропускают сами.
-Players in a cutscene together	Игроки в ролике вместе
-How many seconds apart, from 10 to 600, players can enter the same cutscene and still vote together.	С каким промежутком в секундах, от 10 до 600, игроки могут войти в один ролик и всё же голосовать вместе.
 Quick chat wheel	Колесо быстрых фраз
 Hold X in the game to pick one of eight fixed lines to say to the group.	Удерживайте X в игре, чтобы выбрать одну из восьми готовых фраз для группы.
 Needs text chat on the server.	Нужен текстовый чат на сервере.
 Watch a player near you make a delivery through their view, from the player list (hold O).	Смотрите на доставку игрока рядом его глазами через список игроков (удерживайте O).
 Needs Player list and other players shown.	Нужны «Список игроков» и «Показано других игроков».
 Story bosses together	Сюжетные боссы вместе
-Players near each other fight a story boss together, with one health bar for all of them.	Игроки рядом сражаются с сюжетным боссом вместе, с одной полосой здоровья на всех.
 Fights together	Бои вместе
-A fight with catchers in your game is offered to the players near you, who may join as visitors, and your game joins the fights they offer.	Бой с ловцами в вашей игре предлагается игрокам рядом, которые могут присоединиться гостями, а ваша игра присоединяется к боям, которые предлагают они.
 The MULEs and Homo Demens of a camp go for the player they would fight, in whichever game, and hits count for everyone.	МУЛы и Хомо Деменс лагеря идут за тем игроком, с которым они бы сражались, в любой игре, а удары считаются для всех.
 Needs the server to share enemies and other players shown.	Нужно, чтобы сервер делился врагами, и «Показано других игроков».
 MULEs and BTs react to every Sam	МУЛы и Твари реагируют на каждого Сэма
 MULEs and BTs react to every Sam (everyone; recommended)	МУЛы и Твари реагируют на каждого Сэма (для всех; рекомендуется)
 BTs go for whoever they hear, and you see it.	Твари идут за тем, кого слышат, и вы это видите.
-Simple characters beyond	Простые персонажи дальше
-Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies.	Дальше этого расстояния в метрах персонажи других игроков не отбрасывают тень и без ткани. 0 — не упрощать никогда.
-This saves frame rate.	Это экономит кадры.
-Hidden characters beyond	Скрытые персонажи дальше
-Beyond this distance, in metres, other players' characters are hidden and shown as markers. 0 never hides.	Дальше этого расстояния в метрах персонажи других игроков скрыты и показаны маркерами. 0 — не скрывать никогда.
 Help a caught player struggle free	Помочь пойманному игроку вырваться
-Press N next to a player caught by a BT to help them struggle free.	Нажмите N рядом с игроком, пойманным Тварью, чтобы помочь ему вырваться.
 Needs other players shown.	Нужно «Показано других игроков».
 Carry a player who is down	Нести упавшего игрока
-Press H next to a player who is down or caught to carry them, and again to set them down.	Нажмите H рядом с упавшим или пойманным игроком, чтобы нести его, и снова, чтобы положить.
-H is also the hand-over key: it carries while a player near you is down or caught, and hands over otherwise.	H — это ещё и клавиша передачи: она несёт, пока игрок рядом упал или пойман, а в остальных случаях передаёт.
 Load cargo onto a friend's vehicle	Погрузить груз на транспорт друга
 Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it.	Нажмите клавишу передачи рядом с грузовиком, мотоциклом или воздушным транспортером другого игрока, чтобы погрузить на него груз, который вы держите.
 Needs other players shown and a server that keeps the cases.	Нужны «Показано других игроков» и сервер, хранящий ящики.
 Signals of players near	Сигналы игроков рядом
-Players near you who are down, caught or calling are told to you by name, with their blood and stamina.	Вам называют по имени игроков рядом, которые упали, пойманы или зовут, с их кровью и выносливостью.
+A friend who is caught or down gets no help from you: no struggling free, no carrying, no blood.	Пойманный или упавший друг не получает от вас помощи: ни вырваться, ни нести, ни крови.
+All	Все
+Does what the chosen mode says: hosts a group server and plays, joins a friend's group, starts solo play or joins the main server.	Делает то, что говорит выбранный режим: создаёт групповой сервер и играет, присоединяется к группе друга, запускает одиночную игру или присоединяется к главному серверу.
+Each of you fights your own boss, and catchers alone.	Каждый сражается со своим боссом, а с ловцами — в одиночку.
+Every cutscene	Все ролики
+Fights together (everyone)	Бои вместе (для всех)
+Friends near each other fight one story boss with one health bar.	Друзья, находящиеся рядом, сражаются с одним сюжетным боссом с общей полосой здоровья.
+They may enter your fight with catchers as visitors, and your game joins theirs.	Они могут вступить в ваш бой с ловцами гостями, а ваша игра присоединяется к их бою.
+Friends near you who are down, caught or calling are told to you by name, and a call within 80 m is voiced on their body.	О друзьях рядом, которые упали, пойманы или зовут, вам сообщают по имени, а зов в пределах 80 м озвучивается на их теле.
+Help each other	Помогать друг другу
+Help each other: N and H (everyone)	Помогать друг другу: N и H (для всех)
+Labels on loaded cargo	Подписи на загруженном грузе
+Labels on loaded cargo:	Подписи на загруженном грузе:
+N next to a friend helps them struggle free when caught, and gives them blood when down.	N рядом с другом помогает ему вырваться, если он пойман, и даёт кровь, если он упал.
+H carries them, and hands over cargo when nobody near you needs carrying.	H поднимает его и несёт, а когда рядом некого нести, передаёт груз.
+Names and lights on the packages your vehicles and carriers hold: all, one of each kind, or none.	Названия и огни на грузах ваших машин и носителей: все, по одному каждого вида или никаких.
+The same choice as in Group settings.	Тот же выбор, что и в «Настройки группы».
+Names and lights on the packages your vehicles and carriers hold: all, one package of each kind, or none.	Названия и огни на грузах ваших машин и носителей: все, по одному грузу каждого вида или никаких.
+Next to a friend who is caught or down: N helps them struggle free or gives them blood, H carries them.	Рядом с пойманным или упавшим другом: N помогает вырваться или даёт кровь, H поднимает и несёт.
+H carries while you carry one or a friend near you is down or caught, else it hands over cargo.	H служит для переноски, пока вы кого-то несёте или друг рядом упал или пойман, иначе передаёт груз.
+One of each kind	По одному каждого вида
+Players near each other fight a story boss with one health bar.	Игроки, находящиеся рядом, сражаются с сюжетным боссом с общей полосой здоровья.
+A fight with catchers is offered to them, they may join as visitors, and your game joins theirs.	Бой с ловцами предлагается им, они могут вступить гостями, а ваша игра присоединяется к их бою.
+Players near you who are down, caught or calling are told to you by name, with their blood and stamina, and a call within 80 m is voiced on their body.	Об игроках рядом, которые упали, пойманы или зовут, вам сообщают по имени, с их кровью и выносливостью, а зов в пределах 80 м озвучивается на их теле.
+Your keys stay as they are.	Ваши клавиши остаются как есть.
+Remembers whether you last chose to host, join, play solo or play online, so the launcher opens on it.	Запоминает, что вы выбрали в последний раз: создать, присоединиться, играть одному или играть онлайн, и лаунчер открывается на нём.
+Scenes the game repeats	Повторяющиеся сцены
+Skip cutscenes by themselves	Пропускать ролики самим
+Skip cutscenes by themselves:	Пропускать ролики самим:
+The server did not answer the launcher, so it is not offered.	Сервер не ответил лаунчеру, поэтому не предлагается.
+This is not a public server's address.	Это не адрес открытого сервера.
+It is not joined.	К нему не присоединяются.
+Which cutscenes are skipped without you asking: none, the scenes the game repeats (an order handed in, the private room, the lift), or every one, the story too.	Какие ролики пропускаются без вашей просьбы: никакие, сцены, которые игра повторяет (сдача заказа, личное помещение, лифт), или все, сюжетные тоже.
+Needs nothing else; works alone too.	Больше ничего не нужно; работает и в одиночку.
+Which cutscenes are skipped without you asking: none, the scenes the game repeats, or every one, the story too.	Какие ролики пропускаются без вашей просьбы: никакие, сцены, которые игра повторяет, или все, сюжетные тоже.
+You are not told when a friend near you is down or caught, and calls are silent.	Вам не сообщают, когда друг рядом упал или пойман, а зовы беззвучны.
 Shouts	Крики
-A call from a player within 80 m is voiced on their body.	Зов игрока в пределах 80 м озвучивается на его теле.
-Needs Signals of players near.	Нужны «Сигналы игроков рядом».
 Blood for a player who is down	Кровь для упавшего игрока
-Press N next to a player who is down or caught to give them blood.	Нажмите N рядом с упавшим или пойманным игроком, чтобы отдать ему кровь.
 Lost cargo notices	Уведомления об утерянном грузе
 You are told when another player delivers cargo you lost.	Вам сообщают, когда другой игрок доставляет ваш утерянный груз.
 Needs the server's notice key, which a current server gives.	Нужна клавиша уведомлений сервера, которую даёт текущий сервер.
@@ -4766,7 +4608,6 @@ For players who know the game.	Для игроков, знающих игру.
 Needs nothing else; works in every mode and alone.	Больше ничего не нужно; работает в любом режиме и в одиночку.
 For players who do not read the tips.	Для игроков, которые не читают подсказки.
 In a group with a vote it votes for you.	В группе с голосованием голосует за вас.
-For players who have seen it all.	Для игроков, которые видели всё.
 Others see you as this character, and with See myself as my character on, so do you.	Другие видят вас этим персонажем, а при включённом «Видеть себя своим персонажем» — и вы.
 A few characters that draw nothing outside their cutscene are not offered, and a server may allow only some.	Несколько персонажей, ничего не рисующих вне своего ролика, не предлагаются, а сервер может разрешать лишь некоторых.
 Sam, Fragile and Cliff (naked) are naked on purpose.	Сэм, Фрэджайл и Клифф (голый) нарочно изображены голыми.
@@ -4786,7 +4627,6 @@ Player list	Список игроков
 Hold O to list the players on the server with distance and state.	Удерживайте O, чтобы увидеть список игроков сервера с расстоянием и состоянием.
 [ and ] mark one and show where they are; the camera does not follow them.	[ и ] отмечают одного и показывают, где он; камера за ним не следует.
 Share Odradek scans	Делиться сканированием одрадека
-When you scan, the players near you are told what it found, as a message and marks.	Когда вы сканируете, игроки рядом узнают, что найдено, сообщением и метками.
 Share map pins	Делиться метками на карте
 The pins you put on your map show on the other players' maps with your name, and theirs on yours.	Метки, поставленные вами на карте, показываются на картах других игроков с вашим именем, а их — на вашей.
 The server's map rule must allow it.	Должно разрешать правило карты сервера.
@@ -4811,16 +4651,6 @@ Shared delivery board	Общая доска доставок
 Press P, then Next page, to see the other players' active orders with destination and cargo.	Нажмите P, затем «Следующая страница», чтобы увидеть активные заказы других игроков с местом назначения и грузом.
 The server's board rule must allow it.	Должно разрешать правило доски сервера.
 Boss Battle replays together	Повторы схваток с боссами вместе
-A Boss Battle replay you start also starts in the private rooms of players who chose this, and you fight one boss.	Повтор схватки с боссом, который вы запустили, также запускается в личных помещениях игроков, выбравших это, и вы сражаетесь с одним боссом.
-Needs a group server that shares enemies, and Story bosses together for one shared boss.	Нужны групповой сервер, делящийся врагами, и «Сюжетные боссы вместе» для одного общего босса.
-Key for the job board	Клавиша доски заданий
-A key that opens the job board in the game, besides the menu on F7.	Клавиша, открывающая доску заданий в игре, помимо меню на F7.
-Off keeps F7 only.	«Выкл» оставляет только F7.
-Needs jobs: queue one or turn on Publish jobs from Strandbox.	Нужны задания: поставьте одно в очередь или включите «Публиковать задания из Strandbox».
-Key to shove in a hostile race	Клавиша толчка во враждебной гонке
-A key that shoves a nearby runner in a hostile race.	Клавиша, которая толкает ближайшего бегуна во враждебной гонке.
-Off leaves only the job's own shove.	«Выкл» оставляет только собственный толчок задания.
-Needs a job queued as hostile.	Нужно задание, поставленное в очередь как враждебное.
 F1 does the same.	F1 делает то же.
 Opens the OpenStrand page in your browser, where you can report a problem.	Открывает страницу OpenStrand в браузере, где можно сообщить о проблеме.
 Saves a zip of logs for a bug report on your desktop.	Сохраняет на рабочем столе архив журналов для отчёта об ошибке.
@@ -4828,8 +4658,6 @@ Takes OpenStrand out of the game folder.	Убирает OpenStrand из папк
 Asks the release page whether a newer version exists.	Спрашивает на странице релиза, есть ли новая версия.
 Nothing about you is sent.	О вас ничего не отправляется.
 Downloads the newer version, checks it and installs it.	Скачивает новую версию, проверяет и устанавливает её.
-Stops the launcher from offering this version again.	Лаунчер перестаёт предлагать эту версию.
-A later one is still offered.	Более поздняя по-прежнему предлагается.
 Check once a day	Проверять раз в день
 Asks the release page for a newer version once a day.	Раз в день спрашивает на странице релиза, есть ли новая версия.
 Offer pre-releases	Предлагать предварительные версии
@@ -4940,19 +4768,7 @@ You talk by text chat or voice only.	Вы говорите только текс
 You can watch a friend's view.	Можно смотреть глазами друга.
 Your own porter stands still meanwhile, so stop somewhere safe.	Ваш курьер при этом стоит на месте, поэтому остановитесь в безопасном месте.
 You see friends when they are near you or on the map.	Вы видите друзей, когда они рядом или на карте.
-Players near each other fight one boss with one health bar.	Игроки рядом сражаются с одним боссом с одной полосой здоровья.
-Those who do not want it should keep away.	Тем, кто этого не хочет, стоит держаться подальше.
-Each of you fights your own boss, side by side.	Каждый сражается со своим боссом бок о бок.
-Friends near you may enter your fight with catchers as visitors, and your game joins a friend's fight when you are near.	Друзья рядом могут вступить в ваш бой с ловцами гостями, а ваша игра присоединяется к бою друга, когда вы рядом.
 You can be hurt in it.	В нём вас могут ранить.
-You fight catchers alone and are left out of friends' fights.	Вы сражаетесь с ловцами один и остаётесь вне боёв друзей.
-Friends near you who are down, caught or calling are told to you by name.	Вам называют по имени друзей рядом, которые упали, пойманы или зовут.
-You are not told when a friend near you is down or caught.	Вам не сообщают, когда друг рядом упал или пойман.
-A friend's call within 80 m is voiced on their body.	Зов друга в пределах 80 м озвучивается на его теле.
-Needs signals.	Нужны сигналы.
-Calls are silent.	Зовы беззвучны.
-Press N next to a friend who is down or caught to give them blood.	Нажмите N рядом с упавшим или пойманным другом, чтобы отдать ему кровь.
-You cannot give a friend blood.	Вы не можете отдать другу кровь.
 You are told when a friend delivers cargo you lost.	Вам сообщают, когда друг доставляет ваш утерянный груз.
 You are not told.	Вам не сообщают.
 Materials and repairs of a structure follow the structure, whoever pays.	Материалы и ремонт постройки идут вместе с постройкой, кто бы ни платил.
@@ -4977,17 +4793,11 @@ Scenes the game shows again and again (handing in an order, the private room, th
 New ones play.	Новые идут.
 You skip the scenes you know yourself.	Знакомые сцены вы пропускаете сами.
 In a group with a vote, it votes for you.	В группе с голосованием голосует за вас.
-Cutscenes play.	Ролики идут.
 Every package on a vehicle has its name and a strand of light.	У каждой посылки на транспорте есть имя и нить света.
 A friend's question to finish a story order early opens as a dialog of the game's own, where you agree or decline.	Вопрос друга о досрочном завершении сюжетного заказа открывается собственным диалогом игры, где вы соглашаетесь или отказываете.
 Questions to finish early come as short messages; you answer with the group panel's keys.	Вопросы о досрочном завершении приходят короткими сообщениями; вы отвечаете клавишами групповой панели.
 Cases of a shared story order show where they lie on the ground, and the map marks each one.	Ящики общего сюжетного заказа показывают, где они лежат на земле, а карта отмечает каждый.
 You see shared story cases only in the game's own view and the story panel.	Вы видите общие сюжетные ящики только в собственном виде игры и сюжетной панели.
-Press N next to a caught friend to help them.	Нажмите N рядом с пойманным другом, чтобы помочь ему.
-A caught player has to struggle free alone.	Пойманный игрок должен вырваться сам.
-Press H next to a friend who is down or caught.	Нажмите H рядом с упавшим или пойманным другом.
-H also hands over cargo: while a friend near you is down or caught, or you carry one, H carries; otherwise it hands over.	H ещё и передаёт груз: пока друг рядом упал или пойман, или вы несёте его, H несёт; в остальных случаях передаёт.
-A player who is down waits for the game to bring them back.	Упавший игрок ждёт, пока игра его вернёт.
 Your hand-over key puts the cargo you hold onto a friend's vehicle.	Ваша клавиша передачи кладёт груз, который вы держите, на транспорт друга.
 A case that does not fit is left beside it.	Ящик, который не помещается, остаётся рядом.
 Only the owner loads a vehicle.	Транспорт грузит только владелец.
@@ -4996,8 +4806,6 @@ Friends near you see it.	Друзья рядом это видят.
 No gestures.	Без жестов.
 Hold O to see who is on the server, how far away and in what state.	Удерживайте O, чтобы увидеть, кто на сервере, как далеко и в каком состоянии.
 You find friends on the map only.	Друзей вы находите только на карте.
-Friends near you are told what your scan found, as a message and marks.	Друзьям рядом сообщают, что нашёл ваш скан, сообщением и метками.
-Your scans are yours alone.	Ваши сканы только ваши.
 Your pins show on your friends' maps with your name, and theirs on yours.	Ваши метки показываются на картах друзей с вашим именем, а их — на вашей.
 The map gets busier.	На карте становится оживлённее.
 Your pins are yours alone.	Ваши метки только ваши.
@@ -5018,8 +4826,6 @@ Missing links are repaired and levels raised in your world.	Недостающи
 Friends' ziplines may not connect to yours.	Тросы друзей могут не соединяться с вашими.
 P, then Next page, lists what the others are delivering and where.	P, затем «Следующая страница», перечисляет, что доставляют остальные и куда.
 You have to ask what the others are delivering.	Приходится спрашивать, что доставляют остальные.
-A replay you start also starts for friends in their private rooms who chose this, whatever they are doing there, and you fight one boss together; with story bosses together on, a whale or titan replay is that one shared boss.	Повтор, который вы запустили, запускается и у друзей в их личных помещениях, выбравших это, чем бы они там ни занимались, и вы вместе сражаетесь с одним боссом; при включённых сюжетных боссах вместе повтор с китом или титаном — это один общий босс.
-Each of you replays alone.	Каждый смотрит повтор в одиночку.
 Off: {1}	Выкл: {1}
 On: {1}	Вкл: {1}
 {1} (recommended)	{1} (рекомендуется)
@@ -5238,8 +5044,6 @@ This server makes no collections (an OpenStrand server from before them).	Это
 This server takes no collections (an OpenStrand server from before them).	Этот сервер не принимает коллекции (сервер OpenStrand из времён до них).
 This server does not support job publishing.	Этот сервер не поддерживает публикацию заданий.
 This server does not allow that.	Этот сервер этого не разрешает.
-Could not reach the directory.	Не удалось связаться с каталогом.
-Enter the address of a server directory above (https://HOST), then choose Refresh.	Введите адрес каталога серверов выше (https://HOST), затем нажмите «Обновить».
 different version {1}	другая версия {1}
 Connect to the group server before liking a job.	Подключитесь к групповому серверу, прежде чем ставить лайк заданию.
 Read this server's job rules first.	Сначала прочитайте правила заданий этого сервера.

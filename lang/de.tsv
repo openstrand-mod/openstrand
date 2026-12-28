@@ -2609,7 +2609,6 @@ No invite yet? Your friend gets one when they choose Host a game.	Noch keine Ein
 # ==== Launcher: play online page
 You opened a link to a job. Your game starts on the main server, and the job is waiting for you there.	Du hast einen Link zu einem Job geöffnet. Dein Spiel startet auf dem Hauptserver, und der Job wartet dort auf dich.
 Looking at the main server...	Schaue auf den Hauptserver...
-You have no co-op save yet, so the game would start a new story, and jobs are out in the open world. Copy a save you have first: Saves, Copy my saves into co-op.	Du hast noch keinen Koop-Spielstand, das Spiel würde also eine neue Story beginnen, und Jobs liegen in der offenen Welt. Kopiere zuerst einen vorhandenen Spielstand: Spielstände, Meine Spielstände in den Koop kopieren.
 A world you share with everyone here. In the game, F11 always finds something to do: matches, deliveries and fights that other players made, and who is around.	Eine Welt, die du mit allen hier teilst. Im Spiel findet F11 immer etwas zu tun: Matches, Lieferungen und Kämpfe, die andere gebaut haben, und wer gerade da ist.
 Which save do you play with?	Mit welchem Spielstand spielst du?
 Ready-made: everything unlocked	Fertiger Spielstand: alles frei
@@ -2803,17 +2802,10 @@ Co-op saves repaired	Koop-Spielstände repariert
 Episode {#1}	Episode {#1}
 {#1} played	{#1} gespielt
 From: {1}	Von: {1}
-No test saves yet.	Noch keine Testspielstände.
-Get test saves... opens the release page: download openstrand-test-saves-<version>.zip and put it beside the launcher (no need to extract it).	Testspielstände holen... öffnet die Release-Seite: Lade openstrand-test-saves-<Version>.zip herunter und leg die Datei neben den Launcher (du musst sie nicht entpacken).
-Choose a test save.	Wähle einen Testspielstand.
 Close the game before using a test save.	Schließ das Spiel, bevor du einen Testspielstand nutzt.
 Use the test save "{1}"?	Testspielstand „{1}“ nutzen?
-Your current co-op saves move to a backups folder (never deleted).	Deine jetzigen Koop-Spielstände wandern in einen Sicherungsordner (nie gelöscht).
 The test save is signed for your {1} account.	Der Testspielstand ist für dein {1}-Konto signiert.
 Your ordinary {1} saves are not touched.	Deine normalen {1}-Spielstände bleiben unberührt.
-Use this test save	Diesen Testspielstand nutzen
-Start the game with Play solo, Host or Join.	Starte das Spiel mit Allein spielen, Hosten oder Beitreten.
-Test save ready	Testspielstand bereit
 
 # ==== Launcher: installing and removing OpenStrand from the launcher
 OpenStrand cannot be installed into this game folder yet.	OpenStrand lässt sich noch nicht in diesen Spieleordner installieren.
@@ -3645,17 +3637,13 @@ Joining the group's server at {1}; {2} using separate co-op saves.	Beitritt zum 
 
 # ==== Launcher: public servers page (status lines and buttons)
 {1} Enter the address of a server directory above (https://HOST), then choose Refresh.	{1} Gib oben die Adresse eines Serververzeichnisses ein (https://HOST), dann wähle Aktualisieren.
-Reading the list and pinging the servers...	Die Liste wird gelesen, die Server werden angepingt...
 {#1} server, {#2} answered.	{#1} Server, {#2} haben geantwortet.
 {#1} servers, {#2} answered.	{#1} Server, {#2} haben geantwortet.
 {#1} more were not pinged.	{#1} weitere wurden nicht angepingt.
 {#1} invalid listings were ignored.	{#1} ungültige Einträge wurden ignoriert.
-Choose a region first. Refresh the list if there is none.	Wähle zuerst eine Region. Aktualisiere die Liste, wenn es keine gibt.
 Asking the directory for the best server in {1}...	Das Verzeichnis wird nach dem besten Server in {1} gefragt...
 Joining {1} in {2}.	Beitritt zu {1} in {2}.
 Looking at the main server. Try again in a moment.	Schaue auf den Hauptserver. Versuch es gleich noch mal.
-Choose a server from the list first. Refresh the list if it is empty.	Wähle zuerst einen Server aus der Liste. Aktualisiere die Liste, wenn sie leer ist.
-Join selected server	Gewähltem Server beitreten
 Play online	Online spielen
 Start the normal game	Normales Spiel starten
 Play solo	Allein spielen
@@ -3668,33 +3656,17 @@ Windows system folder is unavailable.	Der Windows-Systemordner ist nicht verfüg
 Windows could not start PowerShell (error {#1}).	Windows konnte PowerShell nicht starten (Fehler {#1}).
 Diagnostics is taking longer than expected. The exporter is still working; check the Desktop for the zip.	Die Diagnose dauert länger als erwartet. Der Exporter arbeitet noch; sieh auf dem Desktop nach dem Zip.
 Clipboard is busy. Try {1} again.	Die Zwischenablage ist belegt. Versuch {1} noch mal.
-Cannot allocate the clipboard.	Die Zwischenablage lässt sich nicht anlegen.
-Cannot write the clipboard.	In die Zwischenablage lässt sich nicht schreiben.
 Cannot copy. Try {1} again.	Kopieren nicht möglich. Versuch {1} noch mal.
 
 # ==== Launcher: challenges page
-The next game runs no challenge.	Das nächste Spiel läuft ohne Herausforderung.
 The next game runs: {1}	Das nächste Spiel läuft mit: {1}
-Choose a recorded route first (press K in the game to record one).	Wähle zuerst eine aufgezeichnete Route (drück im Spiel K, um eine aufzuzeichnen).
 {1} is a whole number.	{1} ist eine ganze Zahl.
-The corridor's width	Die Breite des Korridors
-The start zone's radius	Der Radius der Startzone
-The finish zone's radius	Der Radius der Zielzone
-The grace	Die Toleranz
-The time limit	Das Zeitlimit
-The number of cases	Die Zahl der Kisten
 This route cannot be shared so: {1}.	Diese Route lässt sich so nicht teilen: {1}.
-Host or join a group server first: challenges are kept on the group's server.	Hoste oder betritt zuerst einen Gruppenserver: Herausforderungen liegen auf dem Server der Gruppe.
-The group server has no challenges yet.	Der Gruppenserver hat noch keine Herausforderungen.
 Not published: {1}	Nicht veröffentlicht: {1}
 Published on the group server as {1}. Everyone there can run it.	Auf dem Gruppenserver als {1} veröffentlicht. Alle dort können sie spielen.
-Challenge published	Herausforderung veröffentlicht
-Choose a finished run first.	Wähle zuerst einen abgeschlossenen Lauf.
-That challenge is not on the group server: publish it there first, then run it again.	Diese Herausforderung ist nicht auf dem Gruppenserver: Veröffentliche sie dort zuerst und tritt dann noch mal an.
 Not counted: {1}	Nicht gewertet: {1}
 Counted on the test-mode board (apart from the normal one): place {#1} on {2}.	Auf der Testmodus-Tafel gewertet (getrennt von der normalen): Platz {#1} bei {2}.
 Counted: place {#1} on {2}.	Gewertet: Platz {#1} bei {2}.
-Run sent	Lauf gesendet
 
 # ==== Launcher: jobs page
 Jobs on your server	Jobs auf deinem Server
@@ -3787,11 +3759,9 @@ Downloading {1}...	{1} wird heruntergeladen...
 The download did not finish.	Der Download wurde nicht beendet.
 The download is discarded; choose Download and install again afterwards.	Der Download wird verworfen; wähle danach noch mal Herunterladen und installieren.
 Windows could not start the new Setup. It is saved in {1}.	Windows konnte das neue Setup nicht starten. Es liegt in {1}.
-You chose to skip it; Download and install still works.	Du hast beschlossen, es zu überspringen; Herunterladen und installieren funktioniert weiterhin.
 Check your internet connection.	Prüf deine Internetverbindung.
 Download it now and run its Setup?	Jetzt herunterladen und sein Setup ausführen?
 Choose No to decide later: About has the button.	Wähle Nein, um später zu entscheiden: Info hat die Schaltfläche.
-Skipped. You will be told about a newer version.	Übersprungen. Du erfährst von einer neueren Version.
 
 # ==== Launcher: typing with a controller
 Type with the controller	Mit dem Controller tippen
@@ -3809,8 +3779,6 @@ The game's own online service	Der Online-Dienst des Spiels
 Saved:	Gespeichert:
 Attach this zip to a bug report. Nothing was uploaded.	Hänge dieses Zip an einen Fehlerbericht. Es wurde nichts hochgeladen.
 Diagnostics saved	Diagnose gespeichert
-Challenge string copied. Send it to anyone who plays with OpenStrand.	Herausforderungs-String kopiert. Schick ihn allen, die mit OpenStrand spielen.
-Paste a challenge string, or choose one of the server's.	Füge einen Herausforderungs-String ein oder wähle einen vom Server.
 This replaces your own mix of settings with "{1}".	Das ersetzt deine eigene Mischung der Einstellungen durch „{1}“.
 Continue?	Weiter?
 Play style	Spielstil
@@ -3909,11 +3877,6 @@ You find every tip in the cuff links.	Alle Tipps findest du in den Handschellen.
 Cards with tips come up on the right of the picture.	Tippkarten erscheinen rechts im Bild.
 Pages after a delivery go by themselves	Seiten nach einer Lieferung laufen von allein
 Loading screens close by themselves	Ladebildschirme schließen sich von allein
-Skip scenes the game repeats	Wiederholte Szenen überspringen
-Skip every cutscene	Jede Filmsequenz überspringen
-Fewer labels on loaded cargo	Weniger Beschriftungen an geladener Fracht
-No labels on loaded cargo	Keine Beschriftungen an geladener Fracht
-Choose another server from a list	Anderen Server aus einer Liste wählen
 ‹  Back	‹  Zurück
 Change...	Ändern...
 Invite your friends	Freunde einladen
@@ -3924,14 +3887,10 @@ Stay on the game's own online service while we play	Beim Spielen im Online-Diens
 Paste the invite your friend sent you. It starts with DSG- or openstrand://	Füge die Einladung ein, die du bekommen hast. Sie beginnt mit DSG- oder openstrand://
 Your friend chooses Host a game and sends you the invite. Join starts your game on their server.	Deine Freunde wählen Spiel hosten und schicken dir die Einladung. Beitreten startet dein Spiel auf ihrem Server.
 Host and play	Hosten und spielen
-Server directory address (the list is read from it; no address is built in)	Adresse des Serververzeichnisses (die Liste wird davon gelesen; keine Adresse ist eingebaut)
-Region	Region
-Join the best server in this region	Dem besten Server dieser Region beitreten
 Stop voice	Sprachchat stoppen
 Group settings	Gruppeneinstellungen
 Game and launcher	Spiel und Launcher
 About and help	Info und Hilfe
-Challenges	Herausforderungen
 Jobs	Jobs
 
 # ==== Launcher: Saves page (controls)
@@ -3941,34 +3900,13 @@ Close the game before you make a backup. The newest 5 are kept.	Schließ das Spi
 Open co-op save folder	Koop-Spielstandordner öffnen
 Back up co-op saves	Koop-Spielstände sichern
 Copy my saves into co-op	Meine Spielstände in den Koop kopieren
-Ready-made co-op saves to start from (a separate download beside each release)	Fertige Koop-Spielstände zum Starten (ein eigener Download neben jedem Release)
-Get test saves...	Testspielstände holen...
 Co-op saves	Koop-Spielstände
 Test saves	Testspielstände
 
 # ==== Launcher: Challenges page (controls)
 In development	In Entwicklung
 In development — not ready for testing.	In Entwicklung — noch nicht zum Testen bereit.
-Recorded routes (press K in the game to start and stop recording; the newest first)	Aufgezeichnete Routen (drück im Spiel K, um die Aufnahme zu starten und zu stoppen; die neueste zuerst)
-Corridor m	Korridor m
-Start zone m	Startzone m
-Finish zone m	Zielzone m
-Grace s	Toleranz s
-Minutes (0 none)	Minuten (0 keine)
-Cases (0 none)	Kisten (0 keine)
 No vehicles	Keine Fahrzeuge
-Copy string	String kopieren
-Run it next game	Im nächsten Spiel antreten
-Publish on the group server	Auf dem Gruppenserver veröffentlichen
-Run a challenge: paste a DSR1- string, or choose one of the group server's (Refresh)	Zu einer Herausforderung antreten: Füge einen DSR1-String ein oder wähle eine vom Gruppenserver (Aktualisieren)
-Refresh the server's challenges	Herausforderungen des Servers aktualisieren
-Run this challenge next game	Diese Herausforderung im nächsten Spiel antreten
-Run no challenge	Zu keiner Herausforderung antreten
-Your runs (a finished run of a server's challenge can go on its board)	Deine Läufe (ein abgeschlossener Lauf einer Server-Herausforderung kann auf deren Tafel kommen)
-Send to server	An Server senden
-Make a challenge	Herausforderung erstellen
-Run a challenge	Herausforderung antreten
-Your runs	Deine Läufe
 
 # ==== Launcher: Jobs page (controls)
 Most liked	Beliebteste
@@ -4019,7 +3957,6 @@ Wire version: {#1}	Wire-Version: {#1}
 Project and issue tracker	Projekt und Fehlerverfolgung
 Remove OpenStrand from the game	OpenStrand aus dem Spiel entfernen
 Check for updates	Nach Updates suchen
-Skip this version	Diese Version überspringen
 Check for updates once a day	Einmal am Tag nach Updates suchen
 Also offer pre-releases (release candidates)	Auch Vorabversionen anbieten (Release Candidates)
 About	Info
@@ -4043,31 +3980,19 @@ Leading story orders:	Story-Aufträge anführen:
 These settings act in group play, from the next game start.	Diese Einstellungen wirken im Gruppenspiel, ab dem nächsten Spielstart.
 Quick chat wheel: hold X	Schnellchat-Rad: X halten
 Watch other players' deliveries	Lieferungen anderer ansehen
-Story bosses together (everyone)	Story-Bosse gemeinsam (alle)
-Fights together: offer mine, join others' (everyone)	Kämpfe gemeinsam: meine anbieten, bei anderen mitmachen (alle)
 Skipping a cutscene:	Filmsequenz überspringen:
 Watching a friend's cutscene:	Filmsequenz von Freunden ansehen:
-Waiting for votes (10 to 120 s)	Warten auf Stimmen (10 bis 120 s)
-Players enter within (10 to 600 s)	Eintritt in dieselbe Szene innerhalb von (10 bis 600 s)
-Other players' characters far away (saves frame rate; 0 means never)	Figuren anderer in der Ferne (spart Bildrate; 0 heißt nie)
-Simplified beyond (m)	Vereinfacht ab (m)
-Hidden beyond (m)	Versteckt ab (m)
 New — please test	Neu — bitte testen
 Helping each other	Einander helfen
 Seeing each other	Einander sehen
 The shared world	Die gemeinsame Welt
 Fights and bosses	Kämpfe und Bosse
 Keys	Tasten
-Help a caught player struggle free (everyone)	Gefangenen beim Befreien helfen (alle)
-Carry a player who is down: H (everyone)	Bewusstlose tragen: H (alle)
 Load cargo onto a friend's vehicle: hand-over key (everyone)	Fracht auf das Fahrzeug von Freunden laden: Übergabetaste (alle)
 Gestures: number pad 1 to 5	Gesten: Ziffernblock 1 bis 5
 Player list: hold O	Liste der Spielenden: O halten
-Share Odradek scans (everyone)	Odradek-Scans teilen (alle)
 Share map pins (everyone)	Kartenmarkierungen teilen (alle)
 Signals of players near (everyone)	Signale von Spielenden in der Nähe (alle)
-Shouts (everyone)	Rufe (alle)
-Blood for a player who is down: N (everyone)	Blut für Bewusstlose: N (alle)
 Lost cargo notices (everyone)	Hinweise auf verlorene Fracht (alle)
 Materials and repairs together (everyone)	Materialien und Reparaturen gemeinsam (alle)
 Signs at once (everyone)	Schilder sofort (alle)
@@ -4084,9 +4009,6 @@ Footpaths walked together (everyone)	Gemeinsam gelaufene Pfade (alle)
 Timefall wear in step (everyone)	Zeitregen-Verschleiß im Gleichschritt (alle)
 Ziplines across players (everyone)	Seilrutschen über Spielende hinweg (alle)
 Shared delivery board: P (everyone)	Gemeinsame Lieferungstafel: P (alle)
-Boss Battle replays together (everyone)	Bosskampf-Wiederholungen gemeinsam (alle)
-Key for the job board:	Taste für die Jobtafel:
-Key to shove in a hostile race:	Taste zum Schubsen im Kampfrennen:
 Your group:	Deine Gruppe:
 Something to play:	Etwas zum Spielen:
 All the co-op keys (hold):	Alle Koop-Tasten (halten):
@@ -4112,51 +4034,24 @@ Every key the mod uses, what it does, and another one for it if you like.	Jede T
 A line under a key says when the game uses that one too.	Eine Zeile unter der Taste sagt, wenn das Spiel sie auch benutzt.
 Back to the usual keys	Zurück zu den üblichen Tasten
 Puts every co-op key back where it was at first.	Legt jede Koop-Taste wieder dorthin, wo sie am Anfang war.
-The job board's key and the one to shove stay as you chose them.	Die Tasten für die Jobtafel und zum Schubsen bleiben, wie du sie gewählt hast.
 The game uses this key too: both react.	Das Spiel benutzt diese Taste auch: beide reagieren.
 The game's own list of its keys opens with it too.	Damit öffnet sich auch die Tastenliste des Spiels.
 Steam takes a picture with it too.	Steam macht damit auch ein Bildschirmfoto.
-One of the keys above is there already: both react.	Eine der Tasten oben liegt schon dort: beide reagieren.
-The job board and the shove are on one key: both react.	Jobtafel und Schubsen liegen auf einer Taste: beide reagieren.
 The line under a setting says what your present choice means. "Everyone" means it only works between players who both have it on.	Die Zeile unter einer Einstellung sagt, was deine jetzige Wahl bedeutet. „Alle“ heißt: Es funktioniert nur zwischen Leuten, die es beide an haben.
 My character	Meine Figur
 I have played this before	Ich kenne das schon
 Story	Story
 Playing together	Zusammen spielen
 Cutscenes	Filmsequenzen
-Other characters	Andere Figuren
 In development — not ready for testing	In Entwicklung — noch nicht zum Testen bereit
 Unfinished	Unfertig
 
 # ==== Launcher: public servers (the list, the main server, errors)
-No directory address is set.	Es ist keine Verzeichnisadresse gesetzt.
-The directory address is too long.	Die Verzeichnisadresse ist zu lang.
-The directory address must start with http:// or https://.	Die Verzeichnisadresse muss mit http:// oder https:// beginnen.
-The directory address has no usable host name.	Die Verzeichnisadresse hat keinen brauchbaren Hostnamen.
-The directory address must be a host name or numeric IPv4 address, without a user name.	Die Verzeichnisadresse muss ein Hostname oder eine numerische IPv4-Adresse sein, ohne Benutzernamen.
-The directory address has an invalid port.	Die Verzeichnisadresse hat einen ungültigen Port.
-The directory address has no query, fragment or odd characters: only the host and a path.	Die Verzeichnisadresse hat keine Abfrage, kein Fragment und keine seltsamen Zeichen: nur den Host und einen Pfad.
-The directory address has no dot segments or empty path parts.	Die Verzeichnisadresse hat keine Punktsegmente und keine leeren Pfadteile.
-That region cannot be asked for.	Diese Region lässt sich nicht erfragen.
-This launcher's version cannot be sent to a directory.	Die Version dieses Launchers lässt sich nicht an ein Verzeichnis senden.
-The directory's list is too large.	Die Liste des Verzeichnisses ist zu groß.
-The directory's answer is not a server list.	Die Antwort des Verzeichnisses ist keine Serverliste.
-The directory's list has another format. Update the launcher.	Die Liste des Verzeichnisses hat ein anderes Format. Aktualisiere den Launcher.
-The directory's list has more servers than a directory keeps.	Die Liste des Verzeichnisses hat mehr Server, als ein Verzeichnis führt.
 {1} Set the directory address under Settings, or in launcher.ini as directory=https://HOST.	{1} Setze die Verzeichnisadresse unter Einstellungen oder in launcher.ini als directory=https://HOST.
-The directory did not answer. Check the address and your connection.	Das Verzeichnis hat nicht geantwortet. Prüf die Adresse und deine Verbindung.
 The directory answered {#1} instead of its list. Check the address.	Das Verzeichnis hat {#1} statt seiner Liste geantwortet. Prüf die Adresse.
-The directory's answer is not a placement.	Die Antwort des Verzeichnisses ist keine Zuweisung.
-The directory's placement has another format. Update the launcher.	Die Zuweisung des Verzeichnisses hat ein anderes Format. Aktualisiere den Launcher.
-The directory answered for another region.	Das Verzeichnis hat für eine andere Region geantwortet.
-The directory placed a server whose listing is not valid. It is not joined.	Das Verzeichnis hat einen Server zugewiesen, dessen Eintrag ungültig ist. Es wird nicht beigetreten.
-The directory placed a server whose listing has expired. Try again.	Das Verzeichnis hat einen Server zugewiesen, dessen Eintrag abgelaufen ist. Versuch es noch mal.
-The directory placed a server of another region. It is not joined.	Das Verzeichnis hat einen Server einer anderen Region zugewiesen. Es wird nicht beigetreten.
-The directory placed a server that runs another version of OpenStrand. It is not joined.	Das Verzeichnis hat einen Server zugewiesen, der eine andere OpenStrand-Version nutzt. Es wird nicht beigetreten.
 The directory answered {#1} instead of a placement. Check the address.	Das Verzeichnis hat {#1} statt einer Zuweisung geantwortet. Prüf die Adresse.
 No server in {1} has a free place for this version of OpenStrand. Choose another region or refresh the list.	Kein Server in {1} hat einen freien Platz für diese OpenStrand-Version. Wähle eine andere Region oder aktualisiere die Liste.
 {#1} ms	{#1} ms
-Oceania	Ozeanien
 The server at the main address is another one. Check for an update of OpenStrand.	Der Server unter der Hauptadresse ist ein anderer. Such nach einem Update von OpenStrand.
 The main server's rules cannot be used for playing online now.	Die Regeln des Hauptservers lassen sich jetzt nicht zum Online-Spielen nutzen.
 The main server gave an answer this version cannot read. Check for an update of OpenStrand.	Der Hauptserver hat eine Antwort gegeben, die diese Version nicht lesen kann. Such nach einem Update von OpenStrand.
@@ -4168,9 +4063,7 @@ Job of the day	Job des Tages
 Job of the day. Best: {1}	Job des Tages. Bestes Ergebnis: {1}
 The job of the day: {1}. Your game starts on the main server, and the job is waiting for you there.	Der Job des Tages: {1}. Dein Spiel startet auf dem Hauptserver, und der Job wartet dort auf dich.
 {#1} playing now	{#1} spielen gerade
-This server did not answer the launcher's ping, so it is not offered. Refresh the list or choose another.	Dieser Server hat auf den Ping des Launchers nicht geantwortet und wird deshalb nicht angeboten. Aktualisiere die Liste oder wähle einen anderen.
 This server is full.	Dieser Server ist voll.
-This listing is not a public server's. It is not joined.	Dieser Eintrag gehört keinem öffentlichen Server. Es wird nicht beigetreten.
 
 # ==== Launcher: errors when starting a game or reading settings and saves
 Refusing a reparse path.	Ein Reparse-Pfad wird abgelehnt.
@@ -4379,13 +4272,7 @@ test mode	Testmodus
 best {1} by {2}	beste {1} von {2}
 test mode: {#1} run	Testmodus: {#1} Lauf
 test mode: {#1} runs	Testmodus: {#1} Läufe
-not a challenge list	keine Herausforderungsliste
-a challenge in the list is damaged	eine Herausforderung in der Liste ist beschädigt
 The server did not answer.	Der Server hat nicht geantwortet.
-This server has no challenges (it is older than them).	Dieser Server hat keine Herausforderungen (er ist älter als sie).
-The server's answer has no id.	Die Antwort des Servers hat keine ID.
-Only a finished run goes to the server.	Nur ein abgeschlossener Lauf geht an den Server.
-The server's answer has no place.	Die Antwort des Servers hat keinen Platz.
 
 # ==== Launcher: the host finished a story order (offers at the next start)
 The staged save is unavailable.	Der bereitgestellte Spielstand ist nicht verfügbar.
@@ -4430,7 +4317,6 @@ The same switch as in Group settings.	Derselbe Schalter wie in den Gruppeneinste
 The score, the likes and the grade after a delivery run through without a key.	Punktzahl, Likes und Bewertung nach einer Lieferung laufen ohne Tastendruck durch.
 You still get all of it.	Du bekommst trotzdem alles.
 A loading screen that is done goes away without a key.	Ein fertiger Ladebildschirm verschwindet ohne Tastendruck.
-Scenes the game shows again and again, as handing in an order, the private room and the lift, are skipped by themselves; new ones play.	Szenen, die das Spiel immer wieder zeigt, wie das Abgeben eines Auftrags, der Private Raum und der Aufzug, werden von allein übersprungen; neue laufen ab.
 Every cutscene that can be skipped is skipped by itself, the story too.	Jede überspringbare Filmsequenz wird von allein übersprungen, auch die der Story.
 On your vehicles and carriers one package of each kind keeps its name and light, the rest have none.	An deinen Fahrzeugen und Lastenschwebern behält je ein Paket jeder Art Namen und Licht, die übrigen haben keine.
 Cargo on the ground is marked as before.	Fracht am Boden ist wie bisher markiert.
@@ -4438,27 +4324,12 @@ Packages on your vehicles and carriers have no name and no light.	Pakete an dein
 Cargo on the ground is marked as before, and so is the vehicle.	Fracht am Boden ist wie bisher markiert, ebenso das Fahrzeug.
 Play on the main OpenStrand server with everyone: your own story and save, and matches and deliveries other players made.	Spiele mit allen auf dem Hauptserver von OpenStrand: deine eigene Story und dein eigener Spielstand, dazu Matches und Lieferungen, die andere gebaut haben.
 No invite is needed.	Eine Einladung ist nicht nötig.
-Shows servers other people run, from a list whose address you enter, with how quickly each one answers.	Zeigt Server, die andere betreiben, aus einer Liste, deren Adresse du eingibst, samt der Antwortzeit jedes Servers.
 Last mode	Letzter Modus
-Remembers whether you last chose to host, join, play solo or use a public server, so the launcher opens on it.	Merkt sich, ob du zuletzt gehostet, beigetreten, allein gespielt oder einen öffentlichen Server genutzt hast, damit der Launcher damit öffnet.
 Group invite	Gruppeneinladung
 Where to join.	Wohin du beitrittst.
 Paste the group invite your friend sent you, or their OpenStrand link.	Füge die Gruppeneinladung ein, die du bekommen hast, oder den OpenStrand-Link.
 Join starts your game on their server.	Beitreten startet dein Spiel auf ihrem Server.
 Main button	Hauptknopf
-Does what the chosen mode says: hosts a group server and plays, joins a friend's group, starts solo play or joins the selected public server.	Tut, was der gewählte Modus sagt: hostet einen Gruppenserver und spielt, tritt der Gruppe von Freunden bei, startet ein Einzelspiel oder tritt dem gewählten öffentlichen Server bei.
-List address	Listenadresse
-The address of the list of public servers.	Die Adresse der Liste öffentlicher Server.
-No list is built in: paste the address of one you trust.	Keine Liste ist eingebaut: Füge die Adresse einer ein, der du vertraust.
-Only the request for the list is sent.	Nur die Anfrage nach der Liste wird gesendet.
-Asks the list for its servers again and measures how quickly each one answers.	Fragt die Liste noch mal nach ihren Servern und misst, wie schnell jeder antwortet.
-Shows only the servers of one region.	Zeigt nur die Server einer Region.
-The best-server button chooses among them.	Der Knopf für den besten Server wählt unter ihnen.
-Join the best server	Dem besten Server beitreten
-Asks the list for the least busy server of your region and joins it.	Fragt die Liste nach dem am wenigsten ausgelasteten Server deiner Region und tritt ihm bei.
-Public servers	Öffentliche Server
-The servers of the list, with their players and how quickly they answered.	Die Server der Liste, mit ihren Spielenden und wie schnell sie geantwortet haben.
-Select one and use the main button.	Wähle einen und nutze den Hauptknopf.
 Stops sending your voice to the others until you click it again.	Hört auf, deine Stimme an die anderen zu senden, bis du noch mal klickst.
 You still hear them.	Du hörst sie weiterhin.
 Stops playing the others' voices and your own until you click it again.	Hört auf, die Stimmen der anderen und deine eigene abzuspielen, bis du noch mal klickst.
@@ -4515,50 +4386,6 @@ Co-op play never writes to your ordinary saves.	Koop-Spiel schreibt nie in deine
 Copies your co-op saves into a backup folder, so you can go back to them.	Kopiert deine Koop-Spielstände in einen Sicherungsordner, damit du zu ihnen zurückkehren kannst.
 Copies your ordinary saves into the co-op folder as a starting point.	Kopiert deine normalen Spielstände als Ausgangspunkt in den Koop-Ordner.
 The ordinary saves stay as they are.	Die normalen Spielstände bleiben, wie sie sind.
-Saves made for testing: a new game, or a game far along.	Zum Testen gemachte Spielstände: ein neues Spiel oder ein weit fortgeschrittenes.
-They are used only for co-op play.	Sie werden nur im Koop-Spiel genutzt.
-Puts the selected test save in your co-op folder.	Legt den gewählten Testspielstand in deinen Koop-Ordner.
-The save you had there is kept in a backup folder.	Der Spielstand, den du dort hattest, bleibt in einem Sicherungsordner.
-Get test saves	Testspielstände holen
-Opens the page in your browser where the test saves can be downloaded.	Öffnet in deinem Browser die Seite, auf der sich die Testspielstände herunterladen lassen.
-Nothing is installed until you choose a save.	Nichts wird installiert, bis du einen Spielstand wählst.
-Recorded routes	Aufgezeichnete Routen
-The routes you recorded in the game with K, newest first.	Die Routen, die du im Spiel mit K aufgezeichnet hast, die neueste zuerst.
-Select one to give it rules.	Wähle eine, um ihr Regeln zu geben.
-Challenge name	Name der Herausforderung
-The name other players see for this challenge.	Der Name, den andere für diese Herausforderung sehen.
-Corridor	Korridor
-How wide the allowed path around the route is, in metres.	Wie breit der erlaubte Weg um die Route ist, in Metern.
-Leaving it for too long fails the run.	Zu lange draußen zu bleiben lässt den Lauf scheitern.
-Start zone	Startzone
-The size of the circle around the start, in metres.	Die Größe des Kreises um den Start, in Metern.
-The clock starts when you leave it into the corridor.	Die Uhr startet, wenn du ihn in den Korridor verlässt.
-Finish zone	Zielzone
-The size of the circle around the finish, in metres.	Die Größe des Kreises um das Ziel, in Metern.
-Reaching it ends the run.	Sie zu erreichen beendet den Lauf.
-Grace	Toleranz
-How many seconds you may stay outside the corridor before the run fails.	Wie viele Sekunden du außerhalb des Korridors bleiben darfst, bevor der Lauf scheitert.
-The minutes a run may take. 0 means no limit.	Die Minuten, die ein Lauf dauern darf. 0 heißt kein Limit.
-Cases to carry	Kisten zu tragen
-The fewest cases you must carry during the run. 0 means no rule.	Die wenigsten Kisten, die du während des Laufs tragen musst. 0 heißt keine Regel.
-Forbids bikes, trucks and riding along on another player's vehicle during the run.	Verbietet Bikes, Trucks und Mitfahren auf dem Fahrzeug eines anderen während des Laufs.
-Copies the challenge as a line of text that you can send to anyone, who can then paste it to run it.	Kopiert die Herausforderung als Textzeile, die du an alle schicken kannst, die sie dann einfügen können, um anzutreten.
-Makes this challenge the one your next game runs.	Macht diese Herausforderung zu der, die dein nächstes Spiel laufen lässt.
-Puts the challenge on your group server for its players to run, if the server's rules allow it.	Stellt die Herausforderung auf deinen Gruppenserver, damit seine Spielenden sie antreten können, wenn die Regeln des Servers es erlauben.
-Paste a challenge	Herausforderung einfügen
-Where you paste the text of a challenge someone sent you.	Wo du den Text einer Herausforderung einfügst, die dir jemand geschickt hat.
-Server's challenges	Herausforderungen des Servers
-The challenges published on your group server.	Die auf deinem Gruppenserver veröffentlichten Herausforderungen.
-Select one to run it.	Wähle eine, um sie anzutreten.
-Asks your group server for its challenges again.	Fragt deinen Gruppenserver noch mal nach seinen Herausforderungen.
-Makes the challenge you pasted or selected the one your next game runs.	Macht die eingefügte oder gewählte Herausforderung zu der, die dein nächstes Spiel laufen lässt.
-Your next game runs no challenge.	Dein nächstes Spiel läuft ohne Herausforderung.
-Your finished runs.	Deine abgeschlossenen Läufe.
-A run of a challenge from the server can be sent to its board.	Ein Lauf einer Herausforderung vom Server kann an deren Tafel gesendet werden.
-Sends the selected run to the board of its challenge on the group server.	Sendet den gewählten Lauf an die Tafel seiner Herausforderung auf dem Gruppenserver.
-Chosen challenge	Gewählte Herausforderung
-The challenge your next game runs.	Die Herausforderung, die dein nächstes Spiel laufen lässt.
-It is cleared with Run no challenge.	Mit „Zu keiner Herausforderung antreten“ wird sie geleert.
 Sort jobs	Jobs sortieren
 Chooses the order of the job list.	Wählt die Reihenfolge der Jobliste.
 Filter jobs	Jobs filtern
@@ -4618,7 +4445,6 @@ Opens the play styles: what is shared, how cutscenes and orders work, for everyo
 Open my router's port	Meinen Router-Port öffnen
 The game folder, how many players you see, voice chat and links.	Der Spieleordner, wie viele Spielende du siehst, Sprachchat und Links.
 Your play style, your character and what you share with the players near you.	Dein Spielstil, deine Figur und was du mit den Spielenden in deiner Nähe teilst.
-Record a route in the game and race others on it.	Zeichne im Spiel eine Route auf und tritt darauf gegen andere an.
 Jobs other players made on your group server.	Jobs, die andere auf deinem Gruppenserver gemacht haben.
 The version, updates, the guide and bug reports.	Die Version, Updates, die Anleitung und Fehlerberichte.
 Build other players' structures	Konstruktionen anderer bauen
@@ -4657,7 +4483,6 @@ One player who is away holds up the others.	Wer weg ist, hält die anderen auf.
 Own pace	Eigenes Tempo
 Sets the group settings so that you see each other and play your own stories side by side, nobody waits for anybody and the new co-op features are off.	Stellt die Gruppeneinstellungen so ein, dass ihr euch seht und eure eigenen Stories nebeneinander spielt, niemand auf jemanden wartet und die neuen Koop-Funktionen aus sind.
 Puts every group setting back to the recommended style.	Setzt jede Gruppeneinstellung auf den empfohlenen Stil zurück.
-Your keys and distances stay as they are.	Deine Tasten und Entfernungen bleiben, wie sie sind.
 Everyone uses my choices	Alle nutzen meine Wahl
 When you host a group server, everyone who joins uses your group settings for that session.	Wenn du einen Gruppenserver hostest, nutzen alle, die beitreten, für diese Sitzung deine Gruppeneinstellungen.
 Quick chat, gestures, the player list and keys stay theirs.	Schnellchat, Gesten, die Liste der Spielenden und Tasten bleiben ihre eigenen.
@@ -4700,46 +4525,63 @@ The default is 120.	Der Standard ist 120.
 Shortest cutscene that moves you	Kürzeste Filmsequenz, die dich bewegt
 Cutscenes shorter than this many seconds, from 0 (any length) to 600, never move you; they may still start where you are.	Filmsequenzen, die kürzer als so viele Sekunden sind, von 0 (jede Länge) bis 600, bewegen dich nie; sie können trotzdem dort starten, wo du bist.
 The default is 15.	Der Standard ist 15.
-Waiting for votes	Warten auf Stimmen
-How many seconds, from 10 to 120, you wait for the others to vote before you can skip alone.	Wie viele Sekunden, von 10 bis 120, du auf die Stimmen der anderen wartest, bevor du allein überspringen kannst.
-Does nothing while everyone skips alone.	Tut nichts, solange alle allein überspringen.
-Players in a cutscene together	Spielende in einer Filmsequenz zusammen
-How many seconds apart, from 10 to 600, players can enter the same cutscene and still vote together.	Wie viele Sekunden auseinander, von 10 bis 600, man in dieselbe Filmsequenz eintreten und trotzdem zusammen abstimmen kann.
 Quick chat wheel	Schnellchat-Rad
 Hold X in the game to pick one of eight fixed lines to say to the group.	Halte im Spiel X, um eine von acht festen Zeilen für die Gruppe zu wählen.
 Needs text chat on the server.	Braucht Textchat auf dem Server.
 Watch a player near you make a delivery through their view, from the player list (hold O).	Sieh aus der Liste der Spielenden (O halten) durch ihre Ansicht zu, wie jemand in deiner Nähe eine Lieferung macht.
 Needs Player list and other players shown.	Braucht die Liste der Spielenden und angezeigte andere Spielende.
 Story bosses together	Story-Bosse gemeinsam
-Players near each other fight a story boss together, with one health bar for all of them.	Wer nah beieinander ist, bekämpft einen Story-Boss gemeinsam, mit einer Gesundheitsleiste für alle.
 Fights together	Kämpfe gemeinsam
-A fight with catchers in your game is offered to the players near you, who may join as visitors, and your game joins the fights they offer.	Ein Kampf mit Fängern in deinem Spiel wird den Spielenden in deiner Nähe angeboten, die als Gäste mitmachen können, und dein Spiel macht bei den Kämpfen mit, die sie anbieten.
 The MULEs and Homo Demens of a camp go for the player they would fight, in whichever game, and hits count for everyone.	Die MULEs und Homo Demens eines Lagers gehen auf die Person los, gegen die sie kämpfen würden, in welchem Spiel auch immer, und Treffer zählen für alle.
 Needs the server to share enemies and other players shown.	Braucht einen Server, der Gegner teilt, und angezeigte andere Spielende.
 MULEs and BTs react to every Sam	MULEs und GDs reagieren auf jeden Sam
 MULEs and BTs react to every Sam (everyone; recommended)	MULEs und GDs reagieren auf jeden Sam (alle; empfohlen)
 BTs go for whoever they hear, and you see it.	GDs gehen auf die Person los, die sie hören, und du siehst es.
-Simple characters beyond	Einfache Figuren ab
-Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies.	Ab dieser Entfernung, in Metern, werfen die Figuren anderer keinen Schatten und haben keinen Stoff. 0 vereinfacht nie.
-This saves frame rate.	Das spart Bildrate.
-Hidden characters beyond	Versteckte Figuren ab
-Beyond this distance, in metres, other players' characters are hidden and shown as markers. 0 never hides.	Ab dieser Entfernung, in Metern, sind die Figuren anderer versteckt und werden als Markierungen gezeigt. 0 versteckt nie.
 Help a caught player struggle free	Gefangenen beim Befreien helfen
-Press N next to a player caught by a BT to help them struggle free.	Drück N neben jemandem, den ein GD gefangen hat, um zu helfen, sich zu befreien.
 Needs other players shown.	Braucht angezeigte andere Spielende.
 Carry a player who is down	Bewusstlose tragen
-Press H next to a player who is down or caught to carry them, and again to set them down.	Drück H neben jemandem, der bewusstlos oder gefangen ist, um die Person zu tragen, und noch mal, um sie abzusetzen.
-H is also the hand-over key: it carries while a player near you is down or caught, and hands over otherwise.	H ist auch die Übergabetaste: Sie trägt, solange jemand in deiner Nähe bewusstlos oder gefangen ist, und übergibt sonst.
 Load cargo onto a friend's vehicle	Fracht auf das Fahrzeug von Freunden laden
 Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it.	Drück die Übergabetaste neben dem Truck, Bike oder Lastenschweber eines anderen, um die Fracht, die du hältst, daraufzuladen.
 Needs other players shown and a server that keeps the cases.	Braucht angezeigte andere Spielende und einen Server, der die Kisten behält.
 Signals of players near	Signale von Spielenden in der Nähe
-Players near you who are down, caught or calling are told to you by name, with their blood and stamina.	Spielende in deiner Nähe, die bewusstlos, gefangen oder am Rufen sind, werden dir mit Namen gemeldet, samt Blut und Ausdauer.
+A friend who is caught or down gets no help from you: no struggling free, no carrying, no blood.	Ein gefangener oder bewusstloser Freund bekommt keine Hilfe von dir: kein Befreien, kein Tragen, kein Blut.
+All	Alle
+Does what the chosen mode says: hosts a group server and plays, joins a friend's group, starts solo play or joins the main server.	Tut, was der gewählte Modus sagt: hostet einen Gruppenserver und spielt, tritt der Gruppe von Freunden bei, startet ein Einzelspiel oder tritt dem Hauptserver bei.
+Each of you fights your own boss, and catchers alone.	Ihr bekämpft jeweils euren eigenen Boss, und Fänger allein.
+Every cutscene	Jede Filmsequenz
+Fights together (everyone)	Kämpfe gemeinsam (alle)
+Friends near each other fight one story boss with one health bar.	Freunde, die nah beieinander sind, bekämpfen einen Story-Boss mit einem gemeinsamen Lebensbalken.
+They may enter your fight with catchers as visitors, and your game joins theirs.	Sie können als Gäste in deinen Kampf mit Fängern eintreten, und dein Spiel schließt sich ihrem an.
+Friends near you who are down, caught or calling are told to you by name, and a call within 80 m is voiced on their body.	Freunde in deiner Nähe, die bewusstlos oder gefangen sind oder rufen, werden dir mit Namen gemeldet, und ein Ruf innerhalb von 80 m wird am Körper vertont.
+Help each other	Einander helfen
+Help each other: N and H (everyone)	Einander helfen: N und H (alle)
+Labels on loaded cargo	Beschriftungen an geladener Fracht
+Labels on loaded cargo:	Beschriftungen an geladener Fracht:
+N next to a friend helps them struggle free when caught, and gives them blood when down.	N neben einem Freund hilft beim Befreien, wenn er gefangen ist, und gibt Blut, wenn er bewusstlos ist.
+H carries them, and hands over cargo when nobody near you needs carrying.	H trägt ihn und übergibt Fracht, wenn niemand in der Nähe getragen werden muss.
+Names and lights on the packages your vehicles and carriers hold: all, one of each kind, or none.	Namen und Lichter an den Paketen auf deinen Fahrzeugen und Trägern: alle, eines je Art oder keine.
+The same choice as in Group settings.	Dieselbe Auswahl wie in den Gruppeneinstellungen.
+Names and lights on the packages your vehicles and carriers hold: all, one package of each kind, or none.	Namen und Lichter an den Paketen auf deinen Fahrzeugen und Trägern: alle, ein Paket je Art oder keine.
+Next to a friend who is caught or down: N helps them struggle free or gives them blood, H carries them.	Neben einem gefangenen oder bewusstlosen Freund: N hilft beim Befreien oder gibt Blut, H trägt ihn.
+H carries while you carry one or a friend near you is down or caught, else it hands over cargo.	H trägt, solange du jemanden trägst oder ein Freund in der Nähe bewusstlos oder gefangen ist, sonst übergibt es Fracht.
+One of each kind	Eines je Art
+Players near each other fight a story boss with one health bar.	Spielende, die nah beieinander sind, bekämpfen einen Story-Boss mit einem gemeinsamen Lebensbalken.
+A fight with catchers is offered to them, they may join as visitors, and your game joins theirs.	Ein Kampf mit Fängern wird ihnen angeboten, sie können als Gäste beitreten, und dein Spiel schließt sich ihrem an.
+Players near you who are down, caught or calling are told to you by name, with their blood and stamina, and a call within 80 m is voiced on their body.	Spielende in deiner Nähe, die bewusstlos oder gefangen sind oder rufen, werden dir mit Namen, Blut und Ausdauer gemeldet, und ein Ruf innerhalb von 80 m wird am Körper vertont.
+Your keys stay as they are.	Deine Tasten bleiben, wie sie sind.
+Remembers whether you last chose to host, join, play solo or play online, so the launcher opens on it.	Merkt sich, ob du zuletzt gehostet, beigetreten, allein oder online gespielt hast, damit der Launcher damit öffnet.
+Scenes the game repeats	Szenen, die das Spiel wiederholt
+Skip cutscenes by themselves	Filmsequenzen von allein überspringen
+Skip cutscenes by themselves:	Filmsequenzen von allein überspringen:
+The server did not answer the launcher, so it is not offered.	Der Server hat dem Launcher nicht geantwortet und wird deshalb nicht angeboten.
+This is not a public server's address.	Das ist nicht die Adresse eines öffentlichen Servers.
+It is not joined.	Es wird nicht beigetreten.
+Which cutscenes are skipped without you asking: none, the scenes the game repeats (an order handed in, the private room, the lift), or every one, the story too.	Welche Filmsequenzen ohne dein Zutun übersprungen werden: keine, die Szenen, die das Spiel wiederholt (Auftrag abgegeben, Privater Raum, Aufzug), oder alle, auch die der Story.
+Needs nothing else; works alone too.	Braucht nichts weiter; funktioniert auch allein.
+Which cutscenes are skipped without you asking: none, the scenes the game repeats, or every one, the story too.	Welche Filmsequenzen ohne dein Zutun übersprungen werden: keine, die Szenen, die das Spiel wiederholt, oder alle, auch die der Story.
+You are not told when a friend near you is down or caught, and calls are silent.	Du erfährst nicht, wenn ein Freund in deiner Nähe bewusstlos oder gefangen ist, und Rufe sind stumm.
 Shouts	Rufe
-A call from a player within 80 m is voiced on their body.	Der Ruf von jemandem innerhalb von 80 m wird am Körper vertont.
-Needs Signals of players near.	Braucht Signale von Spielenden in der Nähe.
 Blood for a player who is down	Blut für Bewusstlose
-Press N next to a player who is down or caught to give them blood.	Drück N neben jemandem, der bewusstlos oder gefangen ist, um Blut zu geben.
 Lost cargo notices	Hinweise auf verlorene Fracht
 You are told when another player delivers cargo you lost.	Du erfährst, wenn jemand Fracht liefert, die du verloren hast.
 Needs the server's notice key, which a current server gives.	Braucht den Hinweisschlüssel des Servers, den ein aktueller Server liefert.
@@ -4766,7 +4608,6 @@ For players who know the game.	Für alle, die das Spiel kennen.
 Needs nothing else; works in every mode and alone.	Braucht nichts weiter; funktioniert in jedem Modus und allein.
 For players who do not read the tips.	Für alle, die die Tipps nicht lesen.
 In a group with a vote it votes for you.	In einer Gruppe mit Abstimmung stimmt es für dich ab.
-For players who have seen it all.	Für alle, die schon alles gesehen haben.
 Others see you as this character, and with See myself as my character on, so do you.	Andere sehen dich als diese Figur, und mit „Mich selbst als meine Figur sehen“ an du dich auch.
 A few characters that draw nothing outside their cutscene are not offered, and a server may allow only some.	Einige Figuren, die außerhalb ihrer Filmsequenz nichts zeichnen, werden nicht angeboten, und ein Server erlaubt vielleicht nur einige.
 Sam, Fragile and Cliff (naked) are naked on purpose.	Sam, Fragile und Cliff (nackt) sind absichtlich nackt.
@@ -4786,7 +4627,6 @@ Player list	Liste der Spielenden
 Hold O to list the players on the server with distance and state.	Halte O, um die Spielenden auf dem Server mit Entfernung und Zustand aufzulisten.
 [ and ] mark one and show where they are; the camera does not follow them.	[ und ] markieren jemanden und zeigen, wo die Person ist; die Kamera folgt nicht.
 Share Odradek scans	Odradek-Scans teilen
-When you scan, the players near you are told what it found, as a message and marks.	Wenn du scannst, erfahren die Spielenden in deiner Nähe, was der Scan gefunden hat, als Nachricht und Markierungen.
 Share map pins	Kartenmarkierungen teilen
 The pins you put on your map show on the other players' maps with your name, and theirs on yours.	Die Markierungen auf deiner Karte erscheinen mit deinem Namen auf den Karten der anderen, und ihre auf deiner.
 The server's map rule must allow it.	Die Kartenregel des Servers muss es erlauben.
@@ -4811,16 +4651,6 @@ Shared delivery board	Gemeinsame Lieferungstafel
 Press P, then Next page, to see the other players' active orders with destination and cargo.	Drück P, dann Nächste Seite, um die aktiven Aufträge der anderen mit Ziel und Fracht zu sehen.
 The server's board rule must allow it.	Die Tafelregel des Servers muss es erlauben.
 Boss Battle replays together	Bosskampf-Wiederholungen gemeinsam
-A Boss Battle replay you start also starts in the private rooms of players who chose this, and you fight one boss.	Eine Bosskampf-Wiederholung, die du startest, startet auch in den Privaten Räumen derer, die das gewählt haben, und ihr bekämpft einen Boss.
-Needs a group server that shares enemies, and Story bosses together for one shared boss.	Braucht einen Gruppenserver, der Gegner teilt, und Story-Bosse gemeinsam für einen gemeinsamen Boss.
-Key for the job board	Taste für die Jobtafel
-A key that opens the job board in the game, besides the menu on F7.	Eine Taste, die im Spiel die Jobtafel öffnet, neben dem Menü auf F7.
-Off keeps F7 only.	Aus lässt nur F7.
-Needs jobs: queue one or turn on Publish jobs from Strandbox.	Braucht Jobs: Merke einen Job vor oder schalte „Jobs aus der Strandbox veröffentlichen“ ein.
-Key to shove in a hostile race	Taste zum Schubsen im Kampfrennen
-A key that shoves a nearby runner in a hostile race.	Eine Taste, die im Kampfrennen jemanden in der Nähe schubst.
-Off leaves only the job's own shove.	Aus lässt nur das eigene Schubsen des Jobs.
-Needs a job queued as hostile.	Braucht einen als Kampfrennen vorgemerkten Job.
 F1 does the same.	F1 tut dasselbe.
 Opens the OpenStrand page in your browser, where you can report a problem.	Öffnet die OpenStrand-Seite in deinem Browser, wo du ein Problem melden kannst.
 Saves a zip of logs for a bug report on your desktop.	Speichert ein Zip mit Logs für einen Fehlerbericht auf deinem Desktop.
@@ -4828,8 +4658,6 @@ Takes OpenStrand out of the game folder.	Nimmt OpenStrand aus dem Spieleordner.
 Asks the release page whether a newer version exists.	Fragt die Release-Seite, ob es eine neuere Version gibt.
 Nothing about you is sent.	Nichts über dich wird gesendet.
 Downloads the newer version, checks it and installs it.	Lädt die neuere Version herunter, prüft sie und installiert sie.
-Stops the launcher from offering this version again.	Hält den Launcher davon ab, diese Version noch mal anzubieten.
-A later one is still offered.	Eine spätere wird weiterhin angeboten.
 Check once a day	Einmal am Tag prüfen
 Asks the release page for a newer version once a day.	Fragt die Release-Seite einmal am Tag nach einer neueren Version.
 Offer pre-releases	Vorabversionen anbieten
@@ -4940,19 +4768,7 @@ You talk by text chat or voice only.	Du sprichst nur per Textchat oder Sprachcha
 You can watch a friend's view.	Du kannst die Ansicht eines Freundes ansehen.
 Your own porter stands still meanwhile, so stop somewhere safe.	Dein eigener Bote steht währenddessen still, also halte an einem sicheren Ort.
 You see friends when they are near you or on the map.	Du siehst Freunde, wenn sie in deiner Nähe sind oder auf der Karte.
-Players near each other fight one boss with one health bar.	Wer nah beieinander ist, bekämpft einen Boss mit einer Gesundheitsleiste.
-Those who do not want it should keep away.	Wer das nicht will, sollte sich fernhalten.
-Each of you fights your own boss, side by side.	Ihr bekämpft jeweils euren eigenen Boss, nebeneinander.
-Friends near you may enter your fight with catchers as visitors, and your game joins a friend's fight when you are near.	Freunde in deiner Nähe können als Gäste in deinen Kampf mit Fängern eintreten, und dein Spiel schließt sich dem Kampf eines Freundes an, wenn du in der Nähe bist.
 You can be hurt in it.	Du kannst darin verletzt werden.
-You fight catchers alone and are left out of friends' fights.	Du kämpfst allein gegen Fänger und bist bei den Kämpfen von Freunden außen vor.
-Friends near you who are down, caught or calling are told to you by name.	Freunde in deiner Nähe, die bewusstlos, gefangen oder am Rufen sind, werden dir mit Namen gemeldet.
-You are not told when a friend near you is down or caught.	Du erfährst nicht, wenn ein Freund in deiner Nähe bewusstlos oder gefangen ist.
-A friend's call within 80 m is voiced on their body.	Der Ruf eines Freundes innerhalb von 80 m wird an seinem Körper vertont.
-Needs signals.	Braucht Signale.
-Calls are silent.	Rufe sind stumm.
-Press N next to a friend who is down or caught to give them blood.	Drück N neben einem Freund, der bewusstlos oder gefangen ist, um ihm Blut zu geben.
-You cannot give a friend blood.	Du kannst einem Freund kein Blut geben.
 You are told when a friend delivers cargo you lost.	Du erfährst, wenn ein Freund Fracht liefert, die du verloren hast.
 You are not told.	Du erfährst es nicht.
 Materials and repairs of a structure follow the structure, whoever pays.	Materialien und Reparaturen einer Konstruktion folgen der Konstruktion, egal wer zahlt.
@@ -4977,17 +4793,11 @@ Scenes the game shows again and again (handing in an order, the private room, th
 New ones play.	Neue laufen ab.
 You skip the scenes you know yourself.	Du überspringst die Szenen, die du kennst, selbst.
 In a group with a vote, it votes for you.	In einer Gruppe mit Abstimmung stimmt es für dich ab.
-Cutscenes play.	Filmsequenzen laufen ab.
 Every package on a vehicle has its name and a strand of light.	Jedes Paket an einem Fahrzeug hat seinen Namen und einen Lichtstrang.
 A friend's question to finish a story order early opens as a dialog of the game's own, where you agree or decline.	Die Frage eines Freundes, einen Story-Auftrag vorzeitig abzuschließen, öffnet sich als eigener Dialog des Spiels, in dem du zustimmst oder ablehnst.
 Questions to finish early come as short messages; you answer with the group panel's keys.	Fragen zum vorzeitigen Abschließen kommen als kurze Meldungen; du antwortest mit den Tasten des Gruppenfelds.
 Cases of a shared story order show where they lie on the ground, and the map marks each one.	Kisten eines gemeinsamen Story-Auftrags zeigen, wo sie am Boden liegen, und die Karte markiert jede.
 You see shared story cases only in the game's own view and the story panel.	Du siehst gemeinsame Story-Kisten nur in der eigenen Ansicht des Spiels und im Story-Feld.
-Press N next to a caught friend to help them.	Drück N neben einem gefangenen Freund, um zu helfen.
-A caught player has to struggle free alone.	Wer gefangen ist, muss sich allein befreien.
-Press H next to a friend who is down or caught.	Drück H neben einem Freund, der bewusstlos oder gefangen ist.
-H also hands over cargo: while a friend near you is down or caught, or you carry one, H carries; otherwise it hands over.	H übergibt auch Fracht: Solange ein Freund in deiner Nähe bewusstlos oder gefangen ist oder du jemanden trägst, trägt H; sonst übergibt es.
-A player who is down waits for the game to bring them back.	Wer bewusstlos ist, wartet, bis das Spiel ihn zurückholt.
 Your hand-over key puts the cargo you hold onto a friend's vehicle.	Deine Übergabetaste legt die Fracht, die du hältst, auf das Fahrzeug eines Freundes.
 A case that does not fit is left beside it.	Eine Kiste, die nicht passt, bleibt daneben liegen.
 Only the owner loads a vehicle.	Nur der Besitzer belädt ein Fahrzeug.
@@ -4996,8 +4806,6 @@ Friends near you see it.	Freunde in deiner Nähe sehen es.
 No gestures.	Keine Gesten.
 Hold O to see who is on the server, how far away and in what state.	Halte O, um zu sehen, wer auf dem Server ist, wie weit weg und in welchem Zustand.
 You find friends on the map only.	Freunde findest du nur auf der Karte.
-Friends near you are told what your scan found, as a message and marks.	Freunde in deiner Nähe erfahren, was dein Scan gefunden hat, als Nachricht und Markierungen.
-Your scans are yours alone.	Deine Scans gehören dir allein.
 Your pins show on your friends' maps with your name, and theirs on yours.	Deine Markierungen erscheinen mit deinem Namen auf den Karten deiner Freunde, und ihre auf deiner.
 The map gets busier.	Die Karte wird voller.
 Your pins are yours alone.	Deine Markierungen gehören dir allein.
@@ -5018,8 +4826,6 @@ Missing links are repaired and levels raised in your world.	Fehlende Verbindunge
 Friends' ziplines may not connect to yours.	Die Seilrutschen deiner Freunde verbinden sich vielleicht nicht mit deinen.
 P, then Next page, lists what the others are delivering and where.	P, dann Nächste Seite, listet auf, was die anderen liefern und wohin.
 You have to ask what the others are delivering.	Du musst fragen, was die anderen liefern.
-A replay you start also starts for friends in their private rooms who chose this, whatever they are doing there, and you fight one boss together; with story bosses together on, a whale or titan replay is that one shared boss.	Eine Wiederholung, die du startest, startet auch für Freunde in ihren Privaträumen, die das gewählt haben, was auch immer sie dort tun, und ihr bekämpft zusammen einen Boss; mit „Story-Bosse gemeinsam“ an ist die Wiederholung eines Wals oder Titans genau dieser eine gemeinsame Boss.
-Each of you replays alone.	Ihr wiederholt jeweils allein.
 Off: {1}	Aus: {1}
 On: {1}	An: {1}
 {1} (recommended)	{1} (empfohlen)
@@ -5238,8 +5044,6 @@ This server makes no collections (an OpenStrand server from before them).	Dieser
 This server takes no collections (an OpenStrand server from before them).	Dieser Server nimmt keine Sammlungen an (ein OpenStrand-Server aus der Zeit davor).
 This server does not support job publishing.	Dieser Server unterstützt kein Veröffentlichen von Jobs.
 This server does not allow that.	Dieser Server erlaubt das nicht.
-Could not reach the directory.	Das Verzeichnis ließ sich nicht erreichen.
-Enter the address of a server directory above (https://HOST), then choose Refresh.	Gib oben die Adresse eines Serververzeichnisses ein (https://HOST), dann wähle Aktualisieren.
 different version {1}	andere Version {1}
 Connect to the group server before liking a job.	Verbinde dich mit dem Gruppenserver, bevor du einen Job likest.
 Read this server's job rules first.	Lies zuerst die Job-Regeln dieses Servers.
