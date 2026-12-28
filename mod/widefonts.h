@@ -19,16 +19,18 @@ inline std::vector<char>* file(const std::string& path){
 // Into both fonts what `need` (tongue::Han, Kana, Hangul) asks for and `have` does not have yet; `code`: the language in use, whose shapes come first.
 inline void add(ImFont* text,ImFont* bold,const std::string& folder,unsigned need,unsigned& have,const std::string& code){
     namespace t=common::tongue;need&=~have;if(!need||!text)return;
-    auto merge=[&](const char* plain,const char* heavy){
+    // A font is sized by the height of its line, and Yu Gothic's is 1.10 of a letter where that of the others is 1.32 to 1.33: at the same size its letters were a fifth larger.
+    constexpr float Usual=20,YuGothic=Usual*1.102f/1.33f;
+    auto merge=[&](const char* plain,const char* heavy,float size){
         for(ImFont* to:{text,bold}){if(!to||(to==bold&&bold==text))continue;
             auto* data=to==bold?file(folder+heavy):nullptr;if(!data)data=file(folder+plain);
             if(!data)continue;
-            ImFontConfig c;c.MergeMode=true;c.DstFont=to;c.FontDataOwnedByAtlas=false;ImGui::GetIO().Fonts->AddFontFromMemoryTTF(data->data(),int(data->size()),20,&c);}};
+            ImFontConfig c;c.MergeMode=true;c.DstFont=to;c.FontDataOwnedByAtlas=false;ImGui::GetIO().Fonts->AddFontFromMemoryTTF(data->data(),int(data->size()),size,&c);}};
     // Chinese characters have the shapes of the language in use; what its font does not have (simplified ones in the Japanese font) the other one has.
-    if(code=="ja"&&need&(t::Kana|t::Han))merge("YuGothM.ttc","YuGothB.ttc");
-    if(need&t::Han)merge("msyh.ttc","msyhbd.ttc");
-    if(code!="ja"&&need&t::Kana)merge("YuGothM.ttc","YuGothB.ttc");
-    if(need&t::Hangul){merge("malgun.ttf","malgunbd.ttf");have|=t::Hangul;}
+    if(code=="ja"&&need&(t::Kana|t::Han))merge("YuGothM.ttc","YuGothB.ttc",YuGothic);
+    if(need&t::Han)merge("msyh.ttc","msyhbd.ttc",Usual);
+    if(code!="ja"&&need&t::Kana)merge("YuGothM.ttc","YuGothB.ttc",YuGothic);
+    if(need&t::Hangul){merge("malgun.ttf","malgunbd.ttf",Usual);have|=t::Hangul;}
     have|=need;}
 // The text with its line ends set where Chinese, Japanese and Korean want them (widelines.h); null: the drawing library breaks it well by itself.
 inline const std::string* lines(ImFont* font,float px,float wrap,const std::string& s){
