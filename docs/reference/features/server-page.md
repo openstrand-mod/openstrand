@@ -9,6 +9,9 @@ policy](../../hosting/server-rules.md), [Player statistics](../../hosting/admini
 
 Configuration: `server_info` (off by default; the launcher turns it on).
 
+With the [group menu](group-menu.md) (the default where the overlay draws), **P** opens its **Players** page, which has the players, the deliveries under
+way, the server's name, its statistics and its rules. What follows describes the pages shown without the menu.
+
 P in the world opens the game's common dialogue: the server's display name and preset, how many players are connected
 now and their names (at most 12, then "and N more"), who is near this porter, then the server's rules in plain words, five
 to a page (**Next page**, **Close**, Esc). The page is read when the key is pressed, from `GET .../coop/policy` under the

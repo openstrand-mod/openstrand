@@ -1,29 +1,35 @@
 # Story orders on screen
 
-The order strip and the group panel: what a shared story order is waiting for, drawn with the game's own text. Engineering
+The story strip, the hand-in card and the vote card: what a shared story order is waiting for. Engineering
 reference. Paths are relative to the repository root; a file name without a folder is in `mod/`. The data it shows:
 [group story state](../../design/group-story-state.md). Configuration keys: [configuration.md](../configuration.md). Status:
 [STATUS.md](../../../STATUS.md); evidence: [docs/VERIFICATION.md](../../VERIFICATION.md#the-group-story-display-story_panel).
 
-Configuration: `story_panel` (off by default; the launcher turns it on in group play), `story_panel_key` (F4), `story_card_terminal` and
+Configuration: `story_panel` (off by default; the launcher turns it on in group play), `story_panel_key` (F4: the
+[group menu](group-menu.md)'s key, and the held group panel where there is no menu), `story_card_terminal` and
 `story_card_cutscene` (both on with the display; they exist so a live run can turn one card off).
 
-Requires `game_thread`. Nothing is drawn by the mod itself: every row is a text element of the
-game's HUD, in the game's font, with the game's own button glyph (`<ds-ficon name=actc_Decide>` follows the player's
-binding and device) and one named colour. There is no overlay and no window of its own.
+Requires `game_thread`. The strip and the two cards are drawn by the [overlay](overlay.md#story-cards)
+(`hudcards.h`: the rows of `storypanel.h` and `storycards.h` as cards, without the game's button glyph, with the case
+marks as small icons). Where the overlay cannot draw, every row is a text element of the game's HUD, in the game's
+font, with the game's own button glyph (`<ds-ficon name=actc_Decide>` follows the player's binding and device) and one
+named colour ([How it is drawn as game text](#how-it-is-drawn-as-game-text)).
+
+The group panel is shown only where there is no group menu: `group_menu` off, or an overlay that cannot draw. It is
+always game text. The menu's **Story** page has what it says.
 
 ## What is shown
 
-- **The order strip** (`storypanel.h`): up to three lines top-left, under the game's order tracker (the game's mission name
-  and to-dos end near y 270 of the 1080p canvas with one to-do; the strip starts at y 330, below a second one). It waits while the
-  game's own list of orders is on screen (with three orders under way that list reaches y 430 and stays for half a minute after
+- **The order strip** (`storypanel.h`): up to three lines top left. As game text it stands under the game's order
+  tracker (the game's mission name and to-dos end near y 270 of the 1080p canvas with one to-do; the strip starts at
+  y 330, below a second one). Card or text, it waits while the game's own list of orders is on screen (with three orders under way that list reaches y 430 and stays for half a minute after
   they are taken; `uinative::trackerShown` reads the tracker's own state). Otherwise it is there while a shared order of this game
   has something pending, and gone when nothing is: line 1 names the order and counts its cases and the delivered ones; line 2
   has one letter in brackets for each case (`[Y]` on your back, a friend's initial, `[g]` on the ground, `[s]` stored,
   `[+]` delivered, `[x]` lost) and the count by holder; line 3 is the one thing that matters most now, in this order: a
   question open (with its countdown; "hold F10 to agree" when it is yours to answer), the permission to confirm again, who the
   group waits for at the destination ("2 of 3 there, waiting for Bob"), "Everyone is here", what is still to be picked up and what is lost (a friend's cases are on line 2, not here).
-- **The group panel**: while `story_panel_key` is held (F4 by default; O is the player list's, `PgUp`, `PgDn`, `[`, `]`,
+- **The group panel** (only without the group menu): while `story_panel_key` is held (F4 by default; O is the player list's, `PgUp`, `PgDn`, `[`, `]`,
   H, J, K, F10 and F11 are refused), up to 24 rows at the same corner (the strip is not shown meanwhile): the server and
   load state, then for each of at most two shared orders (the one nearest to finishing first) its destination, one row for
   every case (up to eight) with who has it, the players on the order and whether each is at the destination, the open
@@ -36,7 +42,7 @@ binding and device) and one named colour. There is no overlay and no window of i
   letters or words.
 - **Hidden** in cutscenes, while loading, in photo mode, in the pause menu and when the porter is down or caught. Player-typed names are escaped (`<` becomes `&lt;`), cut to 16 characters.
 
-## How it is drawn
+## How it is drawn as game text
 
 `hudtext.h` is the layer over the technique the native-UI probe proved (the game's calls are `ui_native.h`, in the player
 build; the probe, `uiprobe.h`, is lab only): a row is a `HUDText` made with the
@@ -69,9 +75,10 @@ hands them over; the elements are only touched inside the HUD update, through a 
 
 ## The two cards
 
-Both are built by `storycards.h` from the same document and a few facts, and drawn right of centre (left aligned from x 1180 of
-the 1920 canvas, 56 characters in 680 pixels, layer 1). The hand-in card starts at y 584: under the terminal's own person and order
-block and its cargo pictures, above its usable materials.
+Both are built by `storycards.h` from the same document and a few facts. The overlay draws the hand-in card at the
+right edge (further down on the page with the cargo pictures) and the vote card at the top right. As game text both
+stand right of centre (left aligned from x 1180 of the 1920 canvas, 56 characters in 680 pixels, layer 1), the hand-in
+card from y 584: under the terminal's own person and order block and its cargo pictures, above its usable materials.
 
 - **The hand-in card** is drawn while the terminal's menu is open (`ui::terminalOpen`: the game's `TerminalOperation` flags, not
   while paused, loading or in a cutscene) on one of the two pages where cargo is handed in
@@ -97,7 +104,7 @@ Confirm <glyph> asks Bob and Cy (60 s).
 Then confirm again.
 ```
 
-- **The vote card** is drawn at the top (y 60) while a group cutscene vote runs (the vote's own scene, with more than one
+- **The vote card** is drawn at the top while a group cutscene vote runs (the vote's own scene, with more than one
   player in it, not the game's cutscene flag). Rows: `SKIP?  2 of 3 voted . 2 needed . 38 s` (the clock runs from your own
   vote only), who voted, and the keys: the game's skip button votes, holding F10 for 3 s skips just for you. With the `host`
   rule and the host in the cutscene it says `The host decides (Ann)`; without the host it counts like `majority` and says so.
@@ -117,6 +124,9 @@ terminal from another one, and it does not know which order the terminal shows: 
 something pending, else the first one under way.
 
 ## Lab and status
+
+With the overlay, `mod_status` lists no rows for the strip and the cards (they go to the overlay, log line `CARD story`);
+the rows below are what the game text shows.
 
 - `mod_status` has `story_panel`: `on`, `up`, `key`, `taps` (HUD updates seen), and for `strip` and `panel` the rows now
   shown (markup as written) and the counts (`made`, `sets`, `shows`, `hides`, `rebuilds`, `gone`, `refused`, and `multi`: 1 once the first block was seen placed and the panel uses its blocks).
@@ -140,7 +150,7 @@ One copy of the game is enough: the display reads the mod's group story state, a
 2. Copy `world/testdata/storystate/panel_live.jsonl` beside `mod.json`, then write the stamped lab command
    `puppet.storyview` with `replay panel_live.jsonl` (the file is JSON Lines, five recorded states 20 s apart, shown from
    the moment of the command). `live 1` ends the replay.
-3. Look and hold F4 in each state. Expect, top-left under the order tracker:
+3. With `group_menu` off, look and hold F4 in each state. Expect, at the top left:
    - 0 to 20 s (`shared_order_each`): the strip `Main order: 4 cases, 1 delivered`, `[Y][B][g][+]` with `You 1, Bob 1, on the
      ground 1, delivered 1`, and `Still to pick up: 1 case` in yellow (Bob's case is on its way, so it is not named here). Held F4: the
      strip is replaced by the panel with the four cases and their places, the two players, the rules and "You can: Hand in

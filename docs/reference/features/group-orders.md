@@ -138,8 +138,9 @@ with `EARLYFINISH`.
 #### Dialogs (`story_dialogs`)
 
 With `story_dialogs` (on by default with the split story cargo; `"story_dialogs":false` or `story_dialogs=0` in
-`launcher.ini` turns it off) the two sides of a question are dialogs of the game's own common dialogue
-(`storydialog.h`), opened without a pause, with the buttons in one row (LEFT and RIGHT to choose, ENTER to confirm):
+`launcher.ini` turns it off) the two sides of a question are questions: cards of the [overlay](overlay.md#questions), or, where it cannot draw, dialogs
+of the game's own common dialogue (`storydialog.h`), opened without a pause, with the buttons in one row (LEFT and RIGHT to choose, ENTER to confirm).
+The group menu's **Story** page answers the same question. In the game's dialogue:
 
 - A friend asks: "NAME wants to finish ORDER early: N cases not delivered. Agree? (41 s)" with **Agree**, **Decline** and
   **Later**. The game focuses the last button when the dialog opens, so ENTER alone is Later (the safe answer); LEFT

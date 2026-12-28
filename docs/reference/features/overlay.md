@@ -11,12 +11,56 @@ What OpenStrand draws over the game's finished picture, and when. For players an
 | The best run | A light that runs the best run beside you, with its player's name ([jobs.md](jobs.md#the-best-run-to-run-against)) |
 | A points match | The scoreboard at the top: your side first, the clock, the points to win; under it whether you hold the zone; in the middle the seconds until you play on, and who won. The run's caption is left out while it is drawn. | `mod/cards.h` |
 | Building from the air | The [Strandbox](strandbox.md)'s screens. | `mod/creator.h` |
+| A question to you | A card with the question and its answers ([below](#questions)) | `mod/askbox.h` |
+| A shared story order | The story strip, the hand-in card, the cutscene vote card and the wait for a group's yes ([below](#story-cards)) | `mod/hudcards.h` |
+| In play | The chat lines and the typing box ([chat](chat.md#on-the-screen)) | `mod/chatfeed.h` |
+| F4, P, O, F5 | The [group menu](group-menu.md), and once after a start the card with what happened while you were away | `mod/groupmenu.h` |
+| F1 held | The keys page ([The F1 page](help-page.md)) | `mod/help.cpp` |
+| Watching a friend | A line at the top with **Stop watching** and **Esc** ([watching](spectate.md)) | `mod/mod_runtime_cards.cpp` |
+| X held | The quick chat wheel ([quick chat](chat.md#quick-chat-in-group-play)) | `mod/quickchat.h` |
 
-**Drawing over the game** in the launcher (**Settings**, **Group settings**, **Show every setting**; `overlay` in `mod.json`) turns all of it off; the game's own captions say the rest. It needs the game's DirectX 12 picture;
+**Drawing over the game** in the launcher (**Settings**, **Group settings**, **Show every setting**; `overlay` in `mod.json`) turns all of it off; the game's own captions, text and dialogues say the rest. It needs the game's DirectX 12 picture;
 where it cannot draw, nothing is shown and the log says why (`OVERLAY`). The card is not shown over the title's lists and questions.
 
 How it draws: `mod/overlay.h` (on the game's present thread, no waiting, no game memory read) and `mod/overlay_ui.cpp`. Pictures without the game:
 `build/overlay-shot host|guest|match|out|won`. Tests: `cards-test`.
+
+## Questions
+
+A question that the mod would put on the game's common dialogue comes on a card: its own pages (test mode, travel and
+the like) and the story's questions (finishing an order early, cargo from a friend's save). The card shows what it is
+about, the question, the answers numbered, and the seconds left where there is a limit.
+
+| Input | Choose | Answer | Not now |
+|---|---|---|---|
+| Keyboard | Arrow keys | **Enter**, or the answer's number | **Esc** or **Backspace** |
+| Mouse | Point at an answer | Click | none |
+| Controller | D-pad | **A** | **B** |
+
+Nothing answers for 0.45 s after the card appears. While it is up the game takes no key and no button. It waits while
+Sam is not free to answer: in a scene, the pause menu, photo mode, at a terminal, while down or caught, or while another
+screen of the mod is open. A card that is not drawn for 2 s where it should be is closed, and the game's dialogue asks
+instead for the next 5 minutes.
+
+## Story cards
+
+What [Story orders on screen](story-panel.md) has to say, as cards:
+
+| Card | Where |
+|---|---|
+| Story strip: the order, its cases and what matters now | Top left |
+| Hand-in card, at a terminal | Right edge |
+| Cutscene vote card | Top right |
+| A group's vote on finishing an order early | Top right, when no cutscene vote is there |
+
+With cards to show and nothing drawn for 4 s, the game's text elements take over for the rest of the session.
+
+## Where the overlay cannot draw
+
+`mod::overlay::trouble()` says why it cannot (empty when it can). Then the mod uses the game's own elements: its common
+dialogue for questions, its HUD text for the story strip, panel and cards, its captions for the keys page, the watching
+line, the typed chat line and the player list, and the message log for chat lines. There is no group menu. With
+`overlay` off the same applies.
 
 ## What stands in front
 

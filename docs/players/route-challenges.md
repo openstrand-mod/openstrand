@@ -33,7 +33,8 @@ with default rules (10 m corridor, 10 m zones, 5 s grace, no limits) and your ni
 ## Running a challenge
 
 Jobs have taken the place of route challenges ([Jobs](jobs.md)). The launcher has no Challenges page, so a challenge
-cannot be chosen, published or sent from it. The game still records routes with **K**, and a server still keeps the
+cannot be chosen, published or sent from it. The game records a route only when `route_record_key` is set in `mod.json` (off by default; the steps below use
+**K**, 75), and a server still keeps the
 challenges and boards it has. The rest of this page applies to a game whose `mod.json` names a challenge (`route`).
 
 ## Start together with nearby players

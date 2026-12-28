@@ -48,7 +48,7 @@ refill clears D+0x47f8, as the game's own recoveries do. Only for the entity tha
 The mod writes the real values of blood, stamina and battery, not the status block at player + 0x2b0, which only
 holds copies the game rewrites every frame.
 
-**F3: the switches in the game.** F3 opens the game's own common dialogue with the three switches and what each is set to.
+**F3: the switches in the game.** F3 asks on a [question card](overlay.md#questions) (the game's common dialogue where the overlay cannot draw) with the three switches and what each is set to.
 **Switch** changes the marked one, **Next** marks the next, **Close** or the back button leaves; the dialogue comes back after
 each answer with the new state (`debugmenu.h`, `dialog.h`). It opens only with `test_mode` on (a group server's rule), in
 the world, outside game events and when no other menu or dialogue is up. The choice lasts until the game closes. The

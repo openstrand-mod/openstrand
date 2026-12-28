@@ -71,17 +71,22 @@ Which order is which is read from the game's data and kept as a list of ids. An 
 
 ## What each game does
 
-1. A game that completes a shared story order through a terminal says so once (event `orderdone`: the mission, the units it
-   handed in, and the facility's unit and state once the flow has ended).
+1. A game that completes a shared story order through a terminal says so (event `orderdone`, keyed by the mission): about
+   5 s after the order is completed, so that friends need not wait for the player to leave the terminal, and again, once the
+   terminal and its scenes are over, with the facility's unit and state and the stars the story lets it give (`limit`).
+   The server keeps the furthest state and limit ([server API](../reference/server-api.md#world-events)).
 2. A game that hears it, with the rule on and the same order under way:
    - waits until the player is calm: no scene (its own or a followed one), menu, load, Game Over or open delivery;
-   - **Plain**: marks units that are not in this world as delivered, runs the chain with the ones that are, raises the
-     facility's state to the group's (never lowers it, `mod/facilitynet.h`), raises the counters and says "Anna finished order
-     20 for everyone".
+   - **Plain**: with every case of the order in this world, runs the chain with them. With the cases the group shared only in
+     part or not at all, marks each open unit row delivered and finishes the order as if a terminal took it, and removes what
+     is here of the cases. Then it raises the facility's state to the group's, its star limit to the finisher's and its bandwidth
+     to the player's own stars (never lowering, `mod/facilitynet.h`) and says "Anna handed in "Order": it is finished for you
+     too.".
    - **Scenes**: the order stays open and is marked "Anna handed it in: come to the Elder to finish it". Going there is enough.
      A case the player does not have with them lies at the terminal as an arrived copy, as the case ledger does today for orders
      with two or more cases; an order with one case gets the same.
-3. The order's state is read back. If the chain refuses, nothing is changed and the player hands in as before.
+3. A case that is neither here nor known to the group stops the Plain way, and the player is asked to hand the order in.
+4. The order's state is read back. If the chain refuses, nothing is changed and the player hands in as before.
 
 A game never finishes an order it does not have, and never starts one.
 
