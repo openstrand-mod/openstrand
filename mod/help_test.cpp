@@ -70,6 +70,15 @@ int main(){
     CHECK(safe(u"kind: < 3 > beach\n> yaw: < 90 >")==u"kind: &lt; 3 > beach\n> yaw: &lt; 90 >"&&safe(u"A<B")==u"A&lt;B"&&safe(u"")==u""&&safe(u"<")==u"&lt;"&&safe(u"<3")==u"&lt;3");
     CHECK(safe(u"<color name=yellow>F1</color><br>x<br/>")==u"<color name=yellow>F1</color><br>x<br/>"&&safe(u"<ds-ficon name=actc_Decide>")==u"<ds-ficon name=actc_Decide>");
     CHECK(safe(u"<bridge>")==u"&lt;bridge>"&&safe(u"<color")==u"&lt;color"&&safe(u"<color <br>")==u"&lt;color <br>");
+    // Longer than the screen: on in the next line, set in; short ones, tags and what cannot be broken stay.
+    {const std::u16string word=u"abcdefghi ";std::u16string many;for(int k=0;k<12;++k)many+=word;many+=u"end";
+     const auto f=folded(u"F1  Short\n"+many+u"\nN  Last",140);size_t lines=1,longest=0,run=0;for(auto c:f){if(c==u'\n'){++lines;run=0;}else longest=std::max(longest,++run);}
+     CHECK(lines==4&&longest<=90&&longest>70&&f.compare(0,10,u"F1  Short\n")==0&&f.find(u"\n      abcdefghi")!=std::u16string::npos&&f.substr(f.size()-8)==u"\nN  Last");
+     auto back=f;for(size_t at;(at=back.find(u"\n      "))!=std::u16string::npos;)back.replace(at,7,u" ");CHECK(back==u"F1  Short\n"+many+u"\nN  Last");
+     CHECK(folded(u"",140).empty()&&folded(std::u16string(300,u'x'),140)==std::u16string(300,u'x')&&folded(u"<br>"+many,140)==u"<br>"+many&&folded(many,1000)!=f);
+     const auto zh=folded(std::u16string(60,u'\u4f60'),140);CHECK(zh.find(u"\n      ")==45&&zh.size()==67);}
+    {auto lines=[](size_t n){std::u16string t;for(size_t k=1;k<n;++k)t+=u'\n';return t;};
+     CHECK(risen(lines(5),180)==180&&risen(lines(15),180)==180&&risen(lines(18),180)<80&&risen(lines(18),180)>60&&risen(lines(40),180)==20&&risen(lines(18),30)==30);}
     if(!failures)std::puts("help page checks passed");
     return failures?1:0;
 }

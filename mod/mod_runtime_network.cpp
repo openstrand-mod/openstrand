@@ -84,7 +84,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
         modFolder=path.parent_path();
         config=mod::parseConfig(readConfig(path));
         {using namespace common;const auto board=ownkeys::parse(config.ownKeys);ownkeys::use(board);
-         if(ownkeys::changed()){tongue::finish([](const std::string& english,std::string said){return ownkeys::words(english,std::move(said));});note(("OWNKEYS "+ownkeys::format(board)+"\n").c_str());}else tongue::finish(nullptr);}
+         if(ownkeys::changed()){tongue::finish([](const std::string& english,std::string said){return ownkeys::words(english,std::move(said));});}else tongue::finish(nullptr);}
         mod::setFastTimers(config.testFastTimers);
         diagnostic.Bind(diagnosticHost);
         if(!diagnostic.Open(diag::DefaultLogsDir(),"game",config.maxLogMb))
@@ -97,6 +97,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
             auto filename=path.parent_path()/("mod-"+mod::runStamp()+".log");safePath(filename);if(!log.open(filename))throw std::runtime_error("cannot create mod log");
 #endif
         }
+        if(common::ownkeys::changed())note(("OWNKEYS "+common::ownkeys::format(common::ownkeys::parse(config.ownKeys))+"\n").c_str());
         if(mod::fastTimersEnabled())note("TEST-ONLY test_fast_timers enabled\n");
         for(const auto& k:config.retiredKeys)note(("CONFIG "+k+": a retired feature's key, ignored\n").c_str());
         routeStart();   // a bad challenge string refuses the start with its reason

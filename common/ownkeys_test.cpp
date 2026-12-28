@@ -40,6 +40,9 @@ int main(){
     CHECK(!changed()&&physical('X')=='X'&&words("Hold X","Hold X")=="Hold X");
     use(b);CHECK(changed()&&physical('X')=='G'&&physical(0x1b)==0x1b&&physical(0x79)=='M'&&words("Hold X","Hold X")=="Hold G");
     use(usual());CHECK(!changed());
+    // Six and H have changed places: a count stays a count, a key named by its code is the key.
+    {const Board b=parse("hand_over=6");CHECK(words(b,"Story cargo only (6 put aside, kept safe)","Nur Story-Fracht (6 beiseitegelegt)")=="Nur Story-Fracht (6 beiseitegelegt)");
+     CHECK(words(b,"Hold 6 s","6 s halten")=="6 s halten"&&words(b,"Press H again","Nochmal H")=="Nochmal 6"&&words(b,"6  Job board","6  Auftragstafel")=="H  Auftragstafel"&&words(b,"Press 6 again","Nochmal 6")=="Nochmal H");}
     if(failures)return 1;
     std::puts("ownkeys: ok");return 0;
 }

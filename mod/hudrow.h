@@ -143,7 +143,7 @@ struct RowRenderNative {
     std::function<void(uint64_t,uint64_t)> nativeText; // element, address of native WString handle
     std::function<uint64_t(uint64_t,const std::array<uint32_t,4>&)> key; // manager, binding -> normal UITexture
     std::function<void(uint64_t,uint64_t)> image;
-    std::function<uint64_t()> extraKey; // only after the checked native H lookup misses, on an owned glyph
+    std::function<uint64_t()> extraKey; // only after the checked native lookup misses, on an owned glyph
     std::function<bool(uint64_t)> hideGlyph; // checked 0x3701b80(image,0,0.0f), committed writable image
     std::function<bool(uint64_t,const Fade&)> restoreFade; // exact saved opacity/rate, committed writable image
 };
@@ -194,15 +194,15 @@ public:
     ExtraKeycap()=default;
     ExtraKeycap(const ExtraKeycap&)=delete;
     ExtraKeycap& operator=(const ExtraKeycap&)=delete;
-    uint64_t step(const discovery::Sampler&,mod::ImageBase base,uint64_t world,const KeycapNative&);
+    uint64_t step(const discovery::Sampler&,mod::ImageBase base,uint64_t world,const KeycapNative&,uint32_t key=0x6b);   // an EKeyCode; H unless told
     void sync(const discovery::Sampler&,mod::ImageBase base,uint64_t world,const KeycapNative&);
-    void applied(){if(!applied_){report("applied: owned H texture on action row glyph");applied_=true;}}
+    void applied(){if(!applied_){report("applied: owned key texture on action row glyph");applied_=true;}}
     void reset(const KeycapNative&); // callback serialized; also before DLL unload
     std::vector<std::string> reports(){auto out=std::move(lines_);lines_.clear();return out;}
 private:
     void report(const std::string&);
     KeyEntry entry_{};bool constructed_=false,attempted_=false,loaded_=false,applied_=false;
-    std::array<uint64_t,4> epoch_{};std::string last_;std::vector<std::string> lines_;
+    std::array<uint64_t,4> epoch_{};uint32_t key_=0;std::string last_;std::vector<std::string> lines_;
 };
 std::array<uint32_t,4> keyboardBinding(uint32_t key);
 // Once a valid keyboard table can be read, report its loaded normal keycaps once per hook installation.

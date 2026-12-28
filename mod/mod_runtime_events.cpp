@@ -198,6 +198,7 @@ namespace mod_runtime {
         in.allowed=chatAllowed&&inWorldNow()&&(!chatBox||!chatBox->typing())&&(!dialogApi||(!config.testMode.on&&!config.serverInfo)||dialogApi->free());
         const bool wasOpen=quickWheel->open();
         const unsigned picked=quickWheel->tick(now,in);
+        digitsNow.store(quickWheel->open()||in.held,std::memory_order_relaxed);   // held: until the key is let go, the digit may still be down
         if(wasOpen!=quickWheel->open()&&quickNative.setActive)quickNative.setActive(quickWheel->open());
         if(picked){
             if(const char* text=mod::quickchat::line(picked)){

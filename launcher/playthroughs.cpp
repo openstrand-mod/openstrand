@@ -174,6 +174,10 @@ Summary summaryOf(const std::string& file) {
     if(f.count("Detail")) {   // lines separated by %0A; the last one names the place
         auto detail=pctDecode(f["Detail"]);std::string last;size_t at=0;
         while(at<=detail.size()){auto end=detail.find('\n',at);if(end==std::string::npos)end=detail.size();auto line=printable(detail.substr(at,end-at),saves::TitleMax);if(!line.empty())last=line;at=end+1;}
+        // On the way it is what to do next, a sentence; it goes into sentences of the launcher's own.
+#ifndef MUTANT_PT_FULL_STOP
+        for(const std::string stop:{".","\xe3\x80\x82"})if(last.size()>stop.size()&&last.compare(last.size()-stop.size(),stop.size(),stop)==0&&last[last.size()-stop.size()-1]!='.'){last.erase(last.size()-stop.size());break;}
+#endif
         s.place=last;
     }
     if(f.count("ModificationTime")&&!f["ModificationTime"].empty()&&f["ModificationTime"].size()<=18&&f["ModificationTime"].find_first_not_of("0123456789")==std::string::npos) {

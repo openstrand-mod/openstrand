@@ -63,11 +63,16 @@ std::optional<RowText> rowText(const std::string& h){
 #endif
     return t;}
 std::optional<uint32_t> rowKey(uint32_t vk){
+    // The game's own list of names for EKeyCode (at 0x3b9e6b0): the letters, the digits and F1..F12 stand in order, 0 before 1.
 #ifndef MUTANT_PROMPTLAB_KEY_DOMAIN
-    if(vk==0x48)return 0x6b;
+    if(vk>='A'&&vk<='Z')return 0x64+(vk-'A');
 #else
-    if(vk==0x48)return vk;
+    if(vk>='A'&&vk<='Z')return vk;
 #endif
+    if(vk>='0'&&vk<='9')return 0x5a+(vk-'0');
+    constexpr uint32_t F1=0x70,F12=0x7b,GameF1=0x4e;
+    if(vk>=F1&&vk<=F12)return vk-F1+GameF1;
+    switch(vk){case 0x24:return 0x18;case 0x23:return 0x19;case 0x2d:return 0x1c;case 0x2e:return 0x1d;}   // Home, End, Insert, Delete
     return std::nullopt;}
 // ---- the direct HUD row ----
 Header makeHeader(uint32_t token,uint32_t action,uint32_t label,uint8_t source,uint32_t function){
@@ -455,7 +460,7 @@ std::array<uint32_t,4> keyboardBinding(uint32_t key){
 }
 void ExtraKeycap::report(const std::string& status){
     if(status==last_)return;
-    last_=status;lines_.push_back("PROMPT row H keycap "+status);
+    last_=status;lines_.push_back("PROMPT row keycap "+status);
 }
 void ExtraKeycap::reset(const KeycapNative& n){
     if(constructed_){
@@ -478,7 +483,11 @@ void ExtraKeycap::sync(const discovery::Sampler& s,mod::ImageBase base,uint64_t 
 #endif
     epoch_=epoch;
 }
-uint64_t ExtraKeycap::step(const discovery::Sampler& s,mod::ImageBase base,uint64_t world,const KeycapNative& n){
+uint64_t ExtraKeycap::step(const discovery::Sampler& s,mod::ImageBase base,uint64_t world,const KeycapNative& n,uint32_t wanted){
+#ifndef MUTANT_PROMPTLAB_KEY_CHANGED
+    if(wanted!=key_)reset(n);
+#endif
+    key_=wanted;
     sync(s,base,world,n);
     const uint64_t help=epoch_[3];
     auto refuse=[&](const char* why){report(std::string("refused: ")+why);return uint64_t(0);};
@@ -496,27 +505,27 @@ uint64_t ExtraKeycap::step(const discovery::Sampler& s,mod::ImageBase base,uint6
         const auto key=rd<uint32_t>(s,*resource+0x20);
         if(!key)return refuse("keyboard resource key unreadable");
 #ifndef MUTANT_PROMPTLAB_KEY_MATCH
-        if(*key!=0x6b)continue;
+        if(*key!=wanted)continue;
 #endif
 #ifndef MUTANT_PROMPTLAB_KEY_DUPLICATE
-        if(icon)return refuse("duplicate H resource");
+        if(icon)return refuse("duplicate key resource");
 #endif
         const auto input=ptrAt(s,*resource+0x28);
-        if(!input||!elementType(s,*input,base,InputIconVtable))return refuse("H input-icon resource type differs");
+        if(!input||!elementType(s,*input,base,InputIconVtable))return refuse("the key's input-icon resource type differs");
         icon=*input;
     }
-    if(!icon)return refuse("H absent from keyboard resource list");
+    if(!icon)return refuse("key absent from keyboard resource list");
     // 0x1de1350 dereferences the cptr's indirection, then tests its object's UUID at +0x10/+0x18.
     // Validate both references before the updater can call it; a missing hold UUID is allowed.
 #ifndef MUTANT_PROMPTLAB_KEY_REFERENCE
     for(uint64_t offset:{uint64_t(0x20),uint64_t(0x28)}){
         const auto ref=ptrAt(s,icon+offset);const auto object=ref?rd<uint64_t>(s,*ref):std::nullopt;
-        if(!object)return refuse("H texture reference unreadable");
-        if(!*object){if(offset==0x20)return refuse("H normal texture reference empty");continue;}
-        if(!pointerLike(*object))return refuse("H texture reference invalid");
+        if(!object)return refuse("key texture reference unreadable");
+        if(!*object){if(offset==0x20)return refuse("key normal texture reference empty");continue;}
+        if(!pointerLike(*object))return refuse("key texture reference invalid");
         const auto lo=rd<uint64_t>(s,*object+0x10),hi=rd<uint64_t>(s,*object+0x18);
-        if(!lo||!hi)return refuse("H texture UUID unreadable");
-        if(offset==0x20&&!*lo&&!*hi)return refuse("H normal texture UUID empty");
+        if(!lo||!hi)return refuse("key texture UUID unreadable");
+        if(offset==0x20&&!*lo&&!*hi)return refuse("key normal texture UUID empty");
     }
 #endif
 #ifndef MUTANT_PROMPTLAB_KEY_ONCE
@@ -525,8 +534,8 @@ uint64_t ExtraKeycap::step(const discovery::Sampler& s,mod::ImageBase base,uint6
     {
 #endif
         attempted_=true;constructed_=true; // partial construction is still destructible (null pairs are accepted)
-        n.construct(entry_,keyboardBinding(0x6b));
-        report("requested: EKeyCode 0x6b resource="+hex(icon)+" normal-handle="+hex(entry_[2])+" hold-handle="+hex(entry_[4]));
+        n.construct(entry_,keyboardBinding(wanted));
+        report("requested: EKeyCode "+hex(wanted)+" resource="+hex(icon)+" normal-handle="+hex(entry_[2])+" hold-handle="+hex(entry_[4]));
     }
 #ifndef MUTANT_PROMPTLAB_KEY_ALLOC
     if(!pointerLike(entry_[2])||!pointerLike(entry_[4]))return refuse("stream handle allocation failed");
@@ -618,7 +627,7 @@ std::string renderRow(const discovery::Sampler& s,mod::ImageBase base,uint64_t l
             if(!pointerLike(texture)&&n.extraKey)texture=n.extraKey();
 #endif
 #ifndef MUTANT_PROMPTLAB_RENDER_LOADED
-            if(!pointerLike(texture))return "H normal keycap is not loaded";
+            if(!pointerLike(texture))return "the normal keycap is not loaded";
 #endif
             n.image(*glyph,texture);
             return {};};
@@ -811,7 +820,7 @@ void renderFunction(uint64_t logic,uint64_t context){
         if(!rq.on||!rq.vk||!pic.play||!pic.world)hookExtraKey.reset(hookKeyNative);
         else hookExtraKey.sync(*hookSampler,hookBase,pic.world,hookKeyNative);
         bool extraApplied=false;
-        hookRenderNative.extraKey=[&]{const auto texture=hookExtraKey.step(*hookSampler,hookBase,pic.world,hookKeyNative);extraApplied=pointerLike(texture);return texture;};
+        hookRenderNative.extraKey=[&]{const auto texture=hookExtraKey.step(*hookSampler,hookBase,pic.world,hookKeyNative,rowKey(rq.vk).value_or(0));extraApplied=pointerLike(texture);return texture;};
         const auto why=renderPair(*hookSampler,hookBase,logic,rq,pic,hookRenderNative,hookGlyphs,hookNative,
                                   [&]{hookRenderer(logic,context);});
         if(rq.strict)b->appearance({rq.gen,rq.on&&why.empty(),why});

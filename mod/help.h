@@ -28,6 +28,10 @@ std::u16string body(const Facts&);
 // What the telop may be given: it reads `<` as the beginning of a tag, and shows nothing at all when none of its tags follows
 // ("kind: < 3 >", a job somebody named "A < B"). Those become `&lt;`; the tags the mod writes itself stay.
 std::u16string safe(const std::u16string&);
+// The telop does not break a line: one that is longer than the screen from its left edge at x goes on in the next, set in. Chinese, Japanese and Korean
+// letters are two wide. A line with a tag stays as it is.
+std::u16string folded(const std::u16string&,float x);
+float risen(const std::u16string&,float y);   // where the text begins so that its last line is on the screen too: y, or higher
 class Page {
 public:
     Page(Api api,std::function<void(const std::string&)> log):api_(std::move(api)),log_(std::move(log)) {}

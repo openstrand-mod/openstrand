@@ -1832,11 +1832,12 @@ name = "Every co-op key can be another one: a list in the launcher, two keys alw
 pillar = "both"
 area = "together"
 keys = ["own_keys"]
-status = "In development"
-record = "docs/reference/configuration.md"
+status = "Supported"
+verified = "2026-12-28"
+record = "docs/VERIFICATION.md#own-keys"
 next = "live-test"
-task = "Play with moved keys: the help page, the hint for handing over and the welcome card name them, the usual ones do nothing."
-test = "Setup: launcher, **Settings**, **Group settings**, **Show and change the co-op keys**: put **Show a place** on **U**. Do: host a game, press **U**, then **B**; hold **F1**. Expect: **U** marks a place, **B** does nothing, and the page of keys says **U**."
+task = "Choose keys on a keyboard that is not American, and in the Xbox app's version."
+test = "Setup: launcher, **Settings**, **Group settings**, **Show and change the co-op keys**, on a German or French keyboard: put **Hand over** on **Z** and **Help** on **Insert**. Do: host a game, hold **Insert**, stand next to a friend with a package in hand and press **Z**. Expected: the page of keys names both, the game's prompt shows the key you press, and the package is offered."
 needs = "game"
 
 [[feature]]
@@ -1849,8 +1850,8 @@ status = "Supported"
 verified = "2026-12-28"
 record = "docs/VERIFICATION.md#a-ruined-package-of-a-main-order-2026-12-28"
 next = "live-test"
-task = "Ruin a package of an order shared with a friend, in the friend's game, and one in the Xbox app's version."
-test = "Setup: two games in a group with one main order shared, each with a package of it on the back. Do: the friend falls from a height until their package is ruined; the friend opens any terminal; both hand in. Expected: the order goes on in both games, the friend's terminal gives a new package, and the order can be handed in."
+task = "Ruin a package of a main order in the Xbox app's version, and let one sink into tar by itself."
+test = "Setup: the Xbox app's version (or any, for the tar), a main order taken, its package on the back, a quick save. Do: fall from a height until the package is ruined, or drop it into tar and wait until it is gone; then open any terminal and hand in. Expected: no Game Over, the terminal gives a new package, and the order can be handed in."
 needs = "game"
 
 [[feature]]

@@ -500,12 +500,12 @@ std::vector<std::string> RowLab::run(const Command& c,const Frame& f){
         if(c.rowIndex>1)return refuse("row index must be 0 or 1");
         if(c.row!=RowMode::Key&&c.rowIndex==1&&!q.details)return refuse("add the details row first");
         if(c.row==RowMode::Glyph)(c.rowIndex==1?q.detail.glyphOff:q.glyphOff)=c.glyphOff;
-        else if(c.row==RowMode::Key){if(!rowKey(c.vk))return refuse("unknown Windows VK (only H / 0x48 is supported)");q.vk=c.vk;}
+        else if(c.row==RowMode::Key){if(!rowKey(c.vk))return refuse("unknown Windows VK (letters, digits, F1-F12, Insert, Delete, Home, End)");q.vk=c.vk;}
         else if(c.rowIndex==1)q.detail.text=c.text;
         else q.text=c.text;
         q.gen=++gen_;board_.publish(q);
         if(c.row==RowMode::Glyph)return {"PROMPT row glyph "+std::to_string(c.rowIndex)+(c.glyphOff?" off queued":" on queued: native glyph refresh resumes")};
-        return {c.row==RowMode::Text?"PROMPT row text queued (empty restores the label's text)":"PROMPT row key queued: Windows VK 0x48 -> EKeyCode 0x6b (H; keyboard only)"};}
+        return {c.row==RowMode::Text?"PROMPT row text queued (empty restores the label's text)":"PROMPT row key queued (keyboard only)"};}
     if(c.row==RowMode::Elements||c.row==RowMode::Keycaps){
         if(!bound_||!h_.install||!f.s)return refuse("the renderer hook is not bound");
         if(!f.inWorld||!f.world)return refuse("not in game");

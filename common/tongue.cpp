@@ -189,6 +189,17 @@ std::string inTables(const std::string& s,Said as){
 std::string say(const std::string& s,Said as){
     auto t=inTables(s,as);const auto f=finish_.load(std::memory_order_acquire);
     return f?f(s,std::move(t)):t;}
+std::string sayCells(const std::string& s,Said as){
+    auto t=inTables(s,as);
+    if(t==s&&s.find("  ")!=std::string::npos){t.clear();
+        for(size_t i=0;i<s.size();){size_t w=i;while(w<s.size()&&s[w]==' ')++w;const size_t end=std::min(s.find("  ",w),s.size());t+=s.substr(i,w-i)+inTables(s.substr(w,end-w),as);i=end;}}
+    const auto f=finish_.load(std::memory_order_acquire);
+#ifndef MUTANT_TONGUE_CELLS_UNFINISHED
+    return f?f(s,std::move(t)):t;
+#else
+    (void)f;return t;
+#endif
+}
 std::set<std::string> misses(){
     const auto u=look();std::set<std::string> v;if(u.table){Held g(u.table->hidden().lock);v=u.table->hidden().missed;}return v;}
 unsigned scripts(const std::string& s){

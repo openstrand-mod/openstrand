@@ -3,6 +3,7 @@
 #include "image.h"
 #include "gamelayout.h"
 #include "codepins.h"
+#include <algorithm>
 #include <array>
 #include <stdexcept>
 #include <string_view>
@@ -25,6 +26,32 @@ std::u16string safe(const std::u16string& t){
 #endif
         if(tag)out+=t[i];else out+=u"&lt;";}
     return out;}
+std::u16string folded(const std::u16string& t,float x){
+    constexpr float Letter=19.5f,Right=1900;   // of a 1920 screen: an average letter took 18.3 (live, German)
+    const size_t most=size_t(std::max(20.f,(Right-x)/Letter));std::u16string out;
+    for(size_t at=0;at<=t.size();){
+        const size_t e=std::min(t.find(u'\n',at),t.size());size_t i=at,wide=0,space=0,from=at;
+#ifndef MUTANT_HELP_UNFOLDED
+        if(t.find(u'<',at)>=e)for(;i<e;++i){
+            const auto c=t[i];const bool two=(c>=0x2e80&&c<0xa4d0)||(c>=0xac00&&c<0xd7b0)||(c>=0xff00&&c<0xff61);
+            if(c==u' '&&i&&t[i-1]!=u' '&&wide>most/3)space=i;
+            wide+=two?2:1;
+            if(wide<=most)continue;
+            const size_t cut=space?space:i;if(!space&&!two)continue;   // one endless word stays
+            out.append(t,from,cut-from);out+=u"\n      ";from=cut;while(from<e&&t[from]==u' ')++from;
+            i=from;wide=6;space=0;--i;}
+#endif
+        out.append(t,from,e-from);if(e<t.size())out+=u'\n';
+        at=e+1;}
+    return out;}
+float risen(const std::u16string& t,float y){
+    constexpr float Title=75,Line=51.2f,Bottom=1065,Top=20;   // of a 1080 screen (live: 17 lines from 180 ended at 1075)
+#ifndef MUTANT_HELP_NOT_RISEN
+    return std::min(y,std::max(Top,Bottom-Title-Line*float(1+std::count(t.begin(),t.end(),u'\n'))));
+#else
+    (void)Title;(void)Line;(void)Bottom;(void)Top;(void)t;return y;
+#endif
+}
 std::u16string body(const Facts& f){
     std::u16string out=keyName(Key)+u" (hold)  This page\n"+keyName(0x71)+u"  Mark a bug for the report";
     auto line=[&out](unsigned key,const char16_t* what){if(key)out+=u"\n"+keyName(key)+u"  "+what;};

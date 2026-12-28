@@ -36,6 +36,8 @@ private:
 bool use(const std::string& code,const std::string& more="");  // "en": none. more: a translator's own table on top of it. false: no such language
 std::string code();
 std::string say(const std::string& english,Said as=Said::Line);
+// A line of cells, two spaces or more between them ("P  Text chat"): the line where a table has it, else each cell on its own; the last step once, for all of it.
+std::string sayCells(const std::string& english,Said as=Said::Line);
 // What every finished text goes through last, foreign or not (ownkeys.h: the keys as the player chose them); nullptr: nothing.
 using Finish=std::string(*)(const std::string& english,std::string said);
 void finish(Finish);

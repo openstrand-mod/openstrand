@@ -1,4 +1,5 @@
 // Product prompt selection, checked presentation and lifecycle, without a game client.
+#include "../common/ownkeys.h"
 #include "handprompt.h"
 #include "codepatch_fake.h"
 #include "config.h"
@@ -93,6 +94,7 @@ int main(){
     auto q=request(d,17);CHECK(q.on&&q.gen==17&&q.details&&q.vk==0x48&&q.keyboardOnly&&q.strict);
     CHECK(!q.glyphOff&&q.detail.glyphOff&&text(q.text)==u"Hand Over Cargo"&&text(q.detail.text)==u"Alex");
     CHECK(!request(Decision{},18).on);
+    {using namespace common;ownkeys::use(ownkeys::parse("hand_over=6"));CHECK(request(d,17).vk=='6');ownkeys::use(ownkeys::usual());CHECK(request(d,17).vk==0x48);}   // the key chosen in the launcher is the one drawn
     auto offered=desk.press(good(),nearest(here,near),here,1,100);
     CHECK(offered.say.size()==1&&offered.say[0].op==Op::Offer&&offered.say[0].to==2);
     CHECK(decide(desk,good(),near,here,1).kind==Kind::None); // Asking does not withdraw yet.

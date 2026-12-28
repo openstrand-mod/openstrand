@@ -27,14 +27,15 @@ build/tongue-test: tongue_test.cpp tongue.cpp tongue.h | build
 	$(CXX) $(FLAGS) -DTONGUE_NO_TABLES tongue_test.cpp tongue.cpp -o $@
 tongue-test: build/tongue-test
 	./build/tongue-test ../lang/*.tsv
+	python3 -B ../mod/mutants.py --sources="-DTONGUE_NO_TABLES tongue_test.cpp tongue.cpp" --prefix build/mutant-tongue- TONGUE_CELLS_UNFINISHED && echo KILLED 1 tongue mutant
 	python3 -B ../tools/lang.py check
 .PHONY: tongue-test
-# The player's own keys (ownkeys.h), with 2 mutants.
+# The player's own keys (ownkeys.h), with 3 mutants.
 build/ownkeys-test: ownkeys_test.cpp ownkeys.cpp ownkeys.h test_support.h | build
 	$(CXX) $(FLAGS) ownkeys_test.cpp ownkeys.cpp -o $@
 ownkeys-test: build/ownkeys-test
 	./build/ownkeys-test
-	python3 -B ../mod/mutants.py --sources "ownkeys_test.cpp ownkeys.cpp" --prefix build/mutant-ownkeys- OWNKEYS_ANY_LETTER OWNKEYS_NO_EXCHANGE && echo KILLED 2 own keys mutants
+	python3 -B ../mod/mutants.py --sources "ownkeys_test.cpp ownkeys.cpp" --prefix build/mutant-ownkeys- OWNKEYS_ANY_LETTER OWNKEYS_NO_EXCHANGE OWNKEYS_ANY_DIGIT && echo KILLED 3 own keys mutants
 .PHONY: ownkeys-test
 # The character table and the server rule's grammar (characters.h), with 6 mutants.
 CHARACTERS_MUTANTS = CHAR_ID_REUSED CHAR_KEY_CASE CHAR_GUID_ORDER CHAR_LIST_UNKNOWN_OK CHAR_LIST_DUP CHAR_SAM_REFUSED CHAR_ARM_SPREAD_IGNORED

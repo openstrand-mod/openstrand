@@ -42,11 +42,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 82 | 49 | 0 | 131 |
-| [Working](#working) | 44 | 8 | 0 | 0 | 52 |
+| [New — please test](#new--please-test) | 0 | 82 | 48 | 0 | 130 |
+| [Working](#working) | 45 | 8 | 0 | 0 | 53 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 38 | 30 | 17 | 85 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 45 | 128 | 79 | 17 | 269 |
+| All | 46 | 128 | 78 | 17 | 269 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -160,7 +160,6 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="gestures"></a>Gestures, NumPad 1-5 (`gestures`) | Both | In development | — | [record](docs/VERIFICATION.md#gestures) |
 | <a id="group-scan"></a>Odradek scans shared (`group_scan`) | Both | In development | — | [record](docs/VERIFICATION.md#odradek-scans-shared-with-the-players-near-in) |
 | <a id="group-roster"></a>Player list and watching from it, hold O (`group_roster`) | Both | In development | — | [record](docs/VERIFICATION.md#the-player-list-and-watching-a-player-in-group) |
-| <a id="own-keys"></a>Every co-op key can be another one: a list in the launcher, two keys always change places, every text names the chosen ones (`own_keys`) | Both | In development | — | [reference](docs/reference/configuration.md) |
 | <a id="group-pull-free"></a>Helping a caught player struggle free (`group_pull_free`) | Both | In development | — | [record](docs/VERIFICATION.md#bt-struggle-assistance) |
 | <a id="group-world-cargo"></a>Lost cargo the game generates in the open world: one item for the whole group (`share_world_cargo`; rules `cargo`, `world_cargo`) | Both | In development | — | [reference](docs/reference/features/group-cargo.md#generated-lost-cargo-share_world_cargo) |
 | <a id="group-map-cargo"></a>Map-placed cargo: first take claims it for the group (`share_world_cargo`, `case_ledger`; rules `cargo`, `world_cargo`) | Both | In development | — | [reference](docs/reference/features/group-cargo.md#map-placed-cargo-share_world_cargo) |
@@ -213,6 +212,7 @@ Verified in the real game and part of the normal setup, or verified and needing 
 | <a id="player-map"></a>Other players on the game's map (`player_map`; rule `map`) | Both | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#other-players-on-the-games-map) |
 | <a id="photo-mode"></a>Photo Mode with other players shown | Both | Experimental | 2026-11-22 | [record](docs/VERIFICATION.md#group-play-polish-other-players-death-animation) |
 | <a id="chat"></a>Text chat, Y (`chat`; rule `chat`) | Both | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#text-chat) |
+| <a id="own-keys"></a>Every co-op key can be another one: a list in the launcher, two keys always change places, every text names the chosen ones (`own_keys`) | Both | Supported | 2026-12-28 | [record](docs/VERIFICATION.md#own-keys) |
 | <a id="suit-color"></a>The colour of Sam's suit, chosen in the launcher or the group menu (`suit_color`) | Both | Supported | 2026-12-28 | [record](docs/VERIFICATION.md#the-colour-of-sams-suit-2026-12-28) |
 | <a id="online-server"></a>The game signs in to the OpenStrand server (`online_server`) | Both | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#signed-in-to-a-server-of-our-own) |
 | <a id="build-received"></a>Other players' structures built when received (`build_received`) | Both | Supported | 2026-11-17 | [record](docs/VERIFICATION.md#other-players-structures-built-when-received) |

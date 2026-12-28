@@ -578,7 +578,7 @@ namespace mod_runtime {
         footpathPoller.reset(); // its thread ends within a read's time-outs, before logs and sockets go
         pinsLink.reset();   // the same for the map pins' link
         padShared.enabled=false;{std::lock_guard<std::mutex> l(padShared.lock);padShared.player.stop();}
-        chatTyping=false;spectatingNow=false;listKey=0;writesNow=0;
+        chatTyping=false;spectatingNow=false;listKey=0;writesNow=0;digitsNow=false;
         diagnostic.Close();
 #ifdef _WIN32
         if(wsa)WSACleanup();

@@ -42,7 +42,7 @@
 //   prompt row text [N] [UTF16HEX]    sets at most 256 UTF-16 code units (four hex digits each, valid surrogate pairs, LF allowed).
 //                                    N is the logical mod row (0 action, 1 details; default 0). No payload restores its native label.
 //                                    LF does not grow row spacing: use row 1 for details. Sets both owned text elements after update.
-//   prompt row key VK                H only, action row: Windows VK 0x48 -> EKeyCode 0x6b; binding tag 2 (tag 1 is mouse).
+//   prompt row key VK                action row: a letter, digit, F1..F12, Insert, Delete, Home, End as its Windows VK; binding tag 2 (tag 1 is mouse).
 //                                    Uses the loaded normal keycap or one separately streamed from its native object reference.
 //   prompt row elements              queues a read of all eight renderer items' text/glyph pointers and UTF-16 text on its callback.
 //   prompt row keycaps               logs the loaded native keyboard table again on the renderer callback (no new row).

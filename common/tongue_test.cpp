@@ -51,5 +51,9 @@ int main(int count,char** files){
     {Table t("{*1} has it\t{*1} hat es\n{*1} knocked out {*2}.\t{*2} liegt wegen {*1}.\nYou knocked out {*1}: +{#2} points.\t{*1} liegt: +{#2} Punkte.\n{1} is here\t{1} ist da\nHammer\tEin Hammer\n",&why);
      CHECK(why.empty()&&t.lines()==5&&t.say("Hammer is here")=="Ein Hammer ist da"&&t.say("Hammer has it")=="Hammer hat es"&&t.say("Hammer has it",Said::Name)=="Hammer hat es");
      CHECK(t.say("Ann knocked out Hammer.")=="Hammer liegt wegen Ann."&&t.say("You knocked out Hammer: +50 points.")=="Hammer liegt: +50 Punkte.");}
+    // Cells: each on its own where the line is not known, and what comes last sees the whole line once (a key that was changed is no translation).
+    {use("xx","Text chat\tTextchat\nP  All\tP  Alles\n");finish([](const std::string& english,std::string said){if(english.compare(0,3,"P  ")==0)said[0]='7';return said;});
+     CHECK(sayCells("P  Text chat")=="7  Textchat"&&sayCells("P  All")=="7  Alles"&&sayCells("  P  Text chat")=="  P  Textchat"&&sayCells("P  Not known  Text chat")=="7  Not known  Textchat");
+     finish(nullptr);CHECK(sayCells("P  Text chat")=="P  Textchat"&&sayCells("Text chat")=="Textchat"&&sayCells("")=="");use("en");CHECK(sayCells("P  Text chat")=="P  Text chat");}
     if(failures)return 1;
     std::puts("tongue: ok");return 0;}

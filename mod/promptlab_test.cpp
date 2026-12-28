@@ -1,6 +1,7 @@
 // The interaction-prompt lab verb (promptlab.h) on fake memory: the parser, the 0x40-byte block's bytes, the pins, the
 // register/move/clear/dump/follow state machine against a fake player system that copies a record as 0x26e9ae0 does, the
 // refusals, and what a world change does. One mutant per protection (Makefile PROMPTLAB_MUTANTS).
+#include "../common/ownkeys.h"
 #include "promptlab.h"
 #include <cmath>
 #include <cstdio>
@@ -578,7 +579,9 @@ int main(){
         CHECK(!rowText("d800")&&!rowText("dc00")&&!rowText("d8000041")&&!rowText("d800d800"));
         std::string limit;for(size_t i=0;i<MaxRowText;++i)limit+="0041";
         CHECK(rowText(limit)&&!rowText(limit+"0041"));
-        CHECK(rowKey(0x48)==0x6b&&!rowKey(0x6b)&&!rowKey(0)&&!rowKey(0x41));
+        CHECK(rowKey(0x48)==0x6b&&!rowKey(0x6b)&&!rowKey(0)&&!rowKey(0x41-1)&&!rowKey(0x5b)&&!rowKey(0x7c));
+        CHECK(rowKey('A')==0x64&&rowKey('Z')==0x7d&&rowKey('0')==0x5a&&rowKey('6')==0x60&&rowKey(0x70)==0x4e&&rowKey(0x7b)==0x59&&rowKey(0x2d)==0x1c&&rowKey(0x2e)==0x1d&&rowKey(0x24)==0x18&&rowKey(0x23)==0x19);
+        for(auto& k:common::ownkeys::choices())CHECK(rowKey(k.vk));   // whatever the launcher offers for a key can be drawn
         auto c=parse("prompt row text 00480069000a5c71 S1","S1");CHECK(c&&c->row==RowMode::Text&&c->text[2]==10&&c->text[3]==0x5c71);
         c=parse("prompt row text S1","S1");CHECK(c&&c->row==RowMode::Text&&!c->text[0]);
         CHECK(!parse("prompt row text d800 S1","S1")&&!parse("prompt row key 0x6b S1","S1"));
@@ -897,9 +900,9 @@ int main(){
         constexpr uint64_t Collection=0x61000000,Help=0x62000000,List=0x63000000,Key=0x64000000,Icon=0x65000000;
         constexpr uint64_t Ref=0x66000000,Obj=0x67000000,Normal=0x68000000,Hold=0x69000000,Texture=0x6a000000,Service=0x6b000000;
         World w;auto s=w.sampler();ExtraKeycap extra;KeycapNative n;int constructs=0,updates=0,releases=0;bool pending=true,partial=false;
-        std::vector<uint64_t> released;
+        std::vector<uint64_t> released;uint32_t wanted=0x6b;
         n.construct=[&](KeyEntry& entry,const std::array<uint32_t,4>& binding){
-            CHECK((binding==std::array<uint32_t,4>{2,0,0,0x6b}));++constructs;
+            CHECK((binding==std::array<uint32_t,4>{2,0,0,wanted}));++constructs;
             std::memcpy(entry.data(),binding.data(),16);entry[2]=Normal;entry[4]=partial?0:Hold;};
         n.update=[&](KeyEntry& entry,uint64_t icon){++updates;CHECK(icon==Icon);entry[3]=Texture;
             w.put<uint8_t>(Normal+0x40,pending?6:0);};
@@ -914,7 +917,7 @@ int main(){
         };
         CHECK(extra.step(s,Image,7,n)==0&&constructs==0);
         setup();w.put<uint32_t>(Key+0x20,0x69);CHECK(extra.step(s,Image,7,n)==0&&constructs==0);
-        CHECK(has(extra.reports(),"H absent"));CHECK(extra.step(s,Image,7,n)==0&&extra.reports().empty());setup();
+        CHECK(has(extra.reports(),"key absent"));CHECK(extra.step(s,Image,7,n)==0&&extra.reports().empty());setup();
         w.put<uint64_t>(Key,Image+InputIconVtable);CHECK(!extra.step(s,Image,7,n)&&!constructs);setup();
         w.put<uint64_t>(Help,Image+InputIconVtable);CHECK(!extra.step(s,Image,7,n)&&!constructs);setup();
         w.put<uint64_t>(Icon,Image+KeyCodeVtable);CHECK(!extra.step(s,Image,7,n)&&!constructs);setup();
@@ -948,6 +951,11 @@ int main(){
         CHECK(extra.step(s,Image,8,n)==Texture&&constructs==6);
         CHECK(!extra.step(s,Image,0,n)&&constructs==6&&releases==12);
         extra.reset(n);CHECK(releases==12);
+        // Another key: the picture of the one before is given back, and its own is asked for.
+        w.put<uint32_t>(Key+0x20,0x6b);w.put<uint64_t>(Collection+0x328,Help);CHECK(extra.step(s,Image,8,n)==Texture&&constructs==7);
+        wanted=0x60;CHECK(!extra.step(s,Image,8,n,0x60)&&constructs==7&&releases==14);
+        w.put<uint32_t>(Key+0x20,0x60);CHECK(extra.step(s,Image,8,n,0x60)==Texture&&constructs==8);
+        extra.reset(n);CHECK(releases==16);
     }
     {   // Each renderer token owns its own text; a missing action keycap still allows details to update.
         RowRig r;constexpr uint64_t L=0x50000000,T=0x51000000,H=0x52000000,M=0x53000000;

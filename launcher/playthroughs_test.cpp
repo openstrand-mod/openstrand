@@ -110,6 +110,8 @@ static void header() {
     auto s=summaryOf(mk("Entrega: n\xc2\xba 248 \"A - B\" - 28:51:39","Conecte\nCentro de distribui\xc3\xa7\xc3\xa3o, sul de Lake Knot City",63808113983000000ull));
     CHECK(s.known&&s.playSeconds==28*3600+51*60+39&&s.title.find("n\xc2\xba 248")!=std::string::npos&&s.place=="Centro de distribui\xc3\xa7\xc3\xa3o, sul de Lake Knot City");
     CHECK(s.savedAt>1600000000&&s.savedAt<1700000000);   // 2023
+    for(auto& x:std::vector<std::pair<std::string,std::string>>{{"Find shelter from the rain.","Find shelter from the rain"},{"\xe9\x9b\xa8\xe3\x80\x82","\xe9\x9b\xa8"},{"Wait...","Wait..."},{".","."}})
+        CHECK(summaryOf(mk("Order In Progress: No. 1 \"A\" - 0:09:18","Conecte\n"+x.first,63808113983000000ull)).place==x.second);   // what to do next is a sentence, and stands in ours
     CHECK(summaryOf(mk("Order - 1:10:28","d",63929698044000000ull)).savedAt==1794101244);   // a value read off a real save: microseconds since year 1
     auto longTitle=std::string(300,'x')+" - 99:00:01";   // longer than saves::TitleMax: the header's own title is read, not Info's cut one
     CHECK(summaryOf(mk(longTitle,"d",Ticks)).playSeconds==99*3600+1);

@@ -75,6 +75,7 @@ PadShared padShared;
 std::atomic<bool> chatTyping{false};   // text is being typed: letters are not the mod's keys (chat.h)
 std::atomic<unsigned> flyingKey{0};      // building from the air: its own key, the only one of the mod's that counts then (0: not flying)
 std::atomic<unsigned> listKey{0};     // the job finder is open and takes what is typed: only its own key counts, or its search for "box" would ping (B) and open the quick chat (X)
+std::atomic<bool> digitsNow{false};   // the quick chat is open: a digit picks a line, also where somebody put a key of ours on it
 std::atomic<unsigned> writesNow{0};   // the job finder (1) or the editor (2) takes letters: a key of ours that somebody put on a letter is that letter then
 std::atomic<bool> talkingNow{false};    // somebody of a job speaks to him: the script's keys are the mod's then too
 std::atomic<bool> spectatingNow{false}; // spectating another player: mod hotkeys are held back (spectate.h)
@@ -105,6 +106,7 @@ bool modKey(unsigned vk) {
     // Building from the air has the whole keyboard: only its own key counts (live ow1: K kept a thing and began to record a line as well).
     if(const unsigned own=flyingKey.load(std::memory_order_relaxed);own&&vk!=own)return false;
     if(const unsigned own=listKey.load(std::memory_order_relaxed);own&&vk!=own)return false;
+    if(digitsNow.load(std::memory_order_relaxed)){const unsigned on=common::ownkeys::physical(vk);if(on>='0'&&on<='9')return false;}
     if(writesNow.load(std::memory_order_relaxed)){const unsigned on=common::ownkeys::physical(vk);if(on!=vk&&((on>='0'&&on<='9')||(on>='A'&&on<='Z')))return false;}
     return ownKey(vk);
 }

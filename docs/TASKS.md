@@ -26,8 +26,8 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 131 | 0 | 0 | 0 | 0 | 131 |
-| [Working](#working) | 13 | 0 | 0 | 0 | 1 | 14 |
+| [New — please test](#new--please-test) | 130 | 0 | 0 | 0 | 0 | 130 |
+| [Working](#working) | 14 | 0 | 0 | 0 | 1 | 15 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 56 | 4 | 12 | 6 | 1 | 79 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
 | All | 200 | 4 | 12 | 6 | 2 | 224 |
@@ -325,9 +325,6 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Player list and watching from it, hold O (`group_roster`)** (id `group-roster`): In development; needs two PCs. [status](../STATUS.md#group-roster) · [record](VERIFICATION.md#the-player-list-and-watching-a-player-in-group)
   - Task: Run the player list in the real game and check it is readable at 1280 x 720 and redraws cleanly; its fake-world test also has not been run yet.
   - Test: Setup: both games with `group_roster` on in a hand-written `mod.json` (not in the launcher). Do: hold **O**; page with **PgUp**/**PgDn**; while holding **O** press **]** and **[**; release. Expect: a list of the players on the server with distance, direction and state, and your ping to the server in the title; **]** marks a player and shows a watching line and a HUD marker at their place; releasing stops it.
-- **Every co-op key can be another one: a list in the launcher, two keys always change places, every text names the chosen ones (`own_keys`)** (id `own-keys`): In development; needs the game. [status](../STATUS.md#own-keys) · [reference](reference/configuration.md)
-  - Task: Play with moved keys: the help page, the hint for handing over and the welcome card name them, the usual ones do nothing.
-  - Test: Setup: launcher, **Settings**, **Group settings**, **Show and change the co-op keys**: put **Show a place** on **U**. Do: host a game, press **U**, then **B**; hold **F1**. Expect: **U** marks a place, **B** does nothing, and the page of keys says **U**.
 - **Helping a caught player struggle free (`group_pull_free`)** (id `group-pull-free`): In development; needs two PCs. [status](../STATUS.md#group-pull-free) · [record](VERIFICATION.md#bt-struggle-assistance)
   - Task: Run an assist on a real BT drag; the phase check, the release and the catcher's cleanup are unverified live.
   - Test: Setup: both games with `group_pull_free` on in a hand-written `mod.json` (not in the launcher). Do: B is caught and dragged by BTs; A stands within 3 m and presses **N** every 3 s. Expect: B's struggle advances and they break free through the game's own release; nothing else changes for A.
@@ -437,8 +434,8 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 ### Live tests wanted
 
 - **A ruined package of a main order does not end the order, a terminal gives a new one (`replace_ruined_cargo`)** (id `ruined-cargo`): Supported; needs the game. [status](../STATUS.md#ruined-cargo) · [record](VERIFICATION.md#a-ruined-package-of-a-main-order-2026-12-28)
-  - Task: Ruin a package of an order shared with a friend, in the friend's game, and one in the Xbox app's version.
-  - Test: Setup: two games in a group with one main order shared, each with a package of it on the back. Do: the friend falls from a height until their package is ruined; the friend opens any terminal; both hand in. Expected: the order goes on in both games, the friend's terminal gives a new package, and the order can be handed in.
+  - Task: Ruin a package of a main order in the Xbox app's version, and let one sink into tar by itself.
+  - Test: Setup: the Xbox app's version (or any, for the tar), a main order taken, its package on the back, a quick save. Do: fall from a height until the package is ruined, or drop it into tar and wait until it is gone; then open any terminal and hand in. Expected: no Game Over, the terminal gives a new package, and the order can be handed in.
 - **Other players near you, drawn as Sam with their name (`others`, `relay`)** (id `others`): Supported; needs two PCs. [status](../STATUS.md#others) · [record](VERIFICATION.md#other-players-through-the-relay)
   - Task: Meet a player from another home (behind another router) through a rented server, and check players leaving view and coming back; both are unrun (only two PCs in one home have met).
   - Test: Setup: two players in different homes, same OpenStrand version, one group server on a rented machine. Do: **Play**, **Join a friend**, paste the `DSG-...` invite, **Join group**; walk towards each other, then one walks more than 200 m away and comes back. Expect: within 150 m each sees the other drawn as Sam with the player's name over its head; the body goes when the player is far and comes back when they return. Press **F2** at any problem and send the diagnostics zip.
@@ -448,6 +445,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Other players on the game's map (`player_map`; rule `map`)** (id `player-map`): Supported; needs two PCs. [status](../STATUS.md#player-map) · [record](VERIFICATION.md#other-players-on-the-games-map)
   - Task: Check the map with a crowd (three or more real games on one server); the nearest 128 and the longer waits for a crowd are tested only without a game.
   - Test: Setup: three or more players on one group server whose rules have `map` on (the friends preset). Do: each opens the game's map. Expect: every other player listed under their name at their place; selecting one does nothing harmful; the places follow as players move.
+- **Every co-op key can be another one: a list in the launcher, two keys always change places, every text names the chosen ones (`own_keys`)** (id `own-keys`): Supported; needs the game. [status](../STATUS.md#own-keys) · [record](VERIFICATION.md#own-keys)
+  - Task: Choose keys on a keyboard that is not American, and in the Xbox app's version.
+  - Test: Setup: launcher, **Settings**, **Group settings**, **Show and change the co-op keys**, on a German or French keyboard: put **Hand over** on **Z** and **Help** on **Insert**. Do: host a game, hold **Insert**, stand next to a friend with a package in hand and press **Z**. Expected: the page of keys names both, the game's prompt shows the key you press, and the package is offered.
 - **The colour of Sam's suit, chosen in the launcher or the group menu (`suit_color`)** (id `suit-color`): Supported; needs the game. [status](../STATUS.md#suit-color) · [record](VERIFICATION.md#the-colour-of-sams-suit-2026-12-28)
   - Task: Pick a colour in the private room while a colour is set in the launcher.
   - Test: Setup: one game as Sam with Colour of Sam's suit on Gold, in a private room. Do: choose another suit colour at the locker there, leave the room, save, and start again. Expected: the colour from the private room stays, until another one is chosen in the launcher or the group menu.

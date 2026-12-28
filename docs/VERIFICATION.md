@@ -3518,7 +3518,10 @@ Live, two copies on one PC in a group, Episode 3 save with main orders 19 to 21 
 - A package of order 20 was given up by the game's own routine for cargo out of the world, 677 m below the porter: no Game Over, and the next terminal brought it back, new.
 - With `replace_ruined_cargo` off the same call ended in "Order failed" and Game Over, as without the mod.
 
-Not seen yet: a friend's shared order, the Xbox app's version, and a package that sinks into tar by itself.
+- **In a friend's game** (three main orders shared, both with their packages on the back): the friend's package of order 21 was ruined in a fall and lay on the ground. No Game Over in either game, and the host's own package stayed as it was. At the next
+  terminal, 25 m away, the friend had a new one beside them (900 of 900).
+
+Not seen yet: the Xbox app's version, and a package that sinks into tar by itself.
 
 ## The colour of Sam's suit (2026-12-28)
 
@@ -3539,3 +3542,29 @@ Test without the game: `make -C mod build/online-test`. Research: `mod/game_offs
 On a day when Steam gave no session ticket to the game (its own answer: handle 0), every start of two copies showed "You are not logged in to Steam. Network features cannot be used. Launching in Offline Mode... Error code: 10000", up to
 five times in a session, and neither game was signed in to the group's server. With the change, the same day and with Steam still refusing, both copies were signed in at the first try (one by the Steam id, one by a name in the address), without the message; the
 terminal showed "Online".
+
+<a id="own-keys"></a>
+## Chosen co-op keys (2026-12-28)
+
+Reference: [configuration.md](reference/configuration.md) (`own_keys`). Tests without the game: `make -C common ownkeys-test tongue-test`, `make -C mod promptlab-test handprompt-test help-test`.
+
+Live, two copies on one PC in a group, Episode 3 save; the host with the usual keys, the friend's launcher in German with `ping=U,quick_chat=G,group=F6,build=F4,help=Insert,hand_over=6`:
+
+- **U** marked a place and **B** did nothing; **G** held opened the quick chat, whose line names G; **F6** opened the menu, held it showed the panel, and **F4** did neither; **Insert** held showed the page of keys.
+- The game's own prompt for handing over drew the key **6**; **6** offered the package and took it back, **H** did nothing.
+- It found four faults, fixed the same day: the prompt could draw only H; the lines of the page of keys whose key had changed stayed English; "(6 put aside)" in a question became "(H put aside)", because 6 and H had changed places; and
+  long German lines of the page ran past the edge of the screen. All four were seen right in a second run.
+
+Not seen yet: the launcher's list of keys used by somebody new to it, a keyboard that is not American, the Xbox app's version.
+
+<a id="first-start"></a>
+## The first start of a new player (2026-12-28)
+
+Guide: [first-time.md](players/first-time.md). Live on a second PC that had neither the mod nor a save of the game, with its own Steam account:
+
+- Setup, the launcher's first page, **Host a game**, New Game, the opening film and the first steps in the world, only with what the pages say. The card **Welcome** came in the world, **F4** opened and closed the menu, and after the game was closed the
+  launcher said that the server has the newest save.
+- A friend joined that group from another PC with the invite, through Steam, 3.3 seconds after the launcher began to look. The host's Windows had blocked the server's incoming connections; it made no difference.
+- It found that the button of the page **Host a game** lay below extras, that the title card spoke of Continue where there was no save, that the Welcome card covered the order's lines, and that the first order's packages were called "Cargo" in the menu; all fixed, the last not seen in the game since.
+
+Not seen yet: somebody who has never used a mod doing it, and a host and a friend in two homes.

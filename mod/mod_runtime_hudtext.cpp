@@ -131,14 +131,14 @@ std::u16string Runtime::feedWords(const std::u16string& t) const {
 std::u16string Runtime::pageWords(const std::u16string& t) const {
     std::u16string out;
     for(size_t at=0;at<=t.size();){
-        const size_t e=std::min(t.find(u'\n',at),t.size());const auto line=t.substr(at,e-at);auto said=feedWords(line);
-        if(said==line&&line.find(u"  ")!=std::u16string::npos){said.clear();
-            for(size_t i=0;i<line.size();){size_t w=i;while(w<line.size()&&line[w]==u' ')++w;const size_t end=std::min(line.find(u"  ",w),line.size());said+=line.substr(i,w-i)+feedWords(line.substr(w,end-w));i=end;}}
+        const size_t e=std::min(t.find(u'\n',at),t.size());const auto line=t.substr(at,e-at);auto said=line;
+        if(common::tongue::foreign()&&line.find(u'<')==std::u16string::npos){
+            const std::string english=mod::hudcover::plain(line),told=common::tongue::sayCells(english,common::tongue::Said::Name);if(told!=english)said=wide(told);}
         out+=said;if(e<t.size())out+=u'\n';
         at=e+1;}
     return out;}
 mod::help::Api Runtime::tongued(mod::help::Api a){
-    a.show=[this,show=a.show](const std::u16string& title,const std::u16string& body,const mod::help::Place& p){return show(feedWords(title),pageWords(body),p);};
+    a.show=[this,show=a.show](const std::u16string& title,const std::u16string& body,const mod::help::Place& p){auto said=pageWords(body);auto at=p;if(!p.pivot){said=mod::help::folded(said,p.x);at.y=mod::help::risen(said,p.y);}return show(feedWords(title),said,at);};
     return a;}
 mod::dialog::Api Runtime::tongued(mod::dialog::Api a){
     a.open=[this,open=a.open](const mod::dialog::Request& r){

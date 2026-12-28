@@ -22,6 +22,10 @@ bool meant(const std::string& s,size_t i,const std::string& key){
     if(starts(s,e," is the default")||(!i&&e==s.size()))return false;
     if(key.size()>1&&key[0]=='F')return true;
 #ifndef MUTANT_OWNKEYS_ANY_LETTER
+    // A digit is a number nearly everywhere: "(6 put aside)", "hold 6 s".
+#ifndef MUTANT_OWNKEYS_ANY_DIGIT
+    if(key[0]>='0'&&key[0]<='9')return (ends(s,i,"ress ")||ends(s,i," tap ")||ends(s,i,"Tap "))&&!starts(s,e," s")?true:(!i||ends(s,i,"\n"))&&starts(s,e,"  ");
+#endif
     for(auto* t:{"ress ","old ","olds ","olding "," tap ","Tap ","elease ","Try ","(",": "})if(ends(s,i,t))return !starts(s,e," held")&&!starts(s,e," stick");
     if(i&&!ends(s,i,". ")&&!ends(s,i,"\n"))return false;
     for(auto* t:{"  "," (",", then"," again"," is also"," also "})if(starts(s,e,t))return true;
