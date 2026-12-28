@@ -47,7 +47,7 @@ void marks(){
     CHECK(!charwire::isCharacter(held::encode(h)));
     CHECK(looks::isLooks(looks::encode(l))&&!looks::isLooks(charwire::encode(3))&&!held::isHeld(charwire::encode(3)));
     CHECK(!looks::decode(charwire::encode(3))&&!held::decode(charwire::encode(3)));
-    for(uint8_t mark=1;mark<=5;++mark){ds::CargoEvent e=charwire::encode(3);e.ref=uint64_t(mark)<<32;CHECK(!charwire::isCharacter(e));}   // looks 1, held 2, gear looks 3..5
+    for(uint8_t mark=1;mark<=12;++mark){ds::CargoEvent e=charwire::encode(3);e.ref=uint64_t(mark)<<32;CHECK(charwire::isCharacter(e)==(mark==6));CHECK(int(charwire::isCharacter(e))+int(gearlook::isEvent(e))+int(looks::isLooks(e))+int(held::isHeld(e))==(mark<=9));}   // looks 1, held 2, gear looks 3..5 and 7..9: each mark is one reader's
     gearlook::Looks gl;gearlook::Piece p;p.index=0;p.variations={1};gl.pieces={p};gl.bb=gearlook::Bb{40,gearlook::FlagPod};
     for(auto& e:gearlook::encode(gl,10))CHECK(!charwire::isCharacter(e)&&gearlook::isEvent(e));
     CHECK(!gearlook::isEvent(charwire::encode(3)));

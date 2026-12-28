@@ -38,7 +38,7 @@
 #include <vector>
 namespace mod::gearlook {
 constexpr uint8_t WireType=7;                 // gear::GearWireType (static_assert in gearlook.cpp)
-constexpr uint64_t MarkVariation=3ull<<32,MarkVar=4ull<<32,MarkBb=5ull<<32,MarkPack=6ull<<32,MarkPackTurn=7ull<<32,MarkPackPlace=8ull<<32;
+constexpr uint64_t MarkVariation=3ull<<32,MarkVar=4ull<<32,MarkBb=5ull<<32,MarkPack=7ull<<32,MarkPackTurn=8ull<<32,MarkPackPlace=9ull<<32;   // 6 is the character (charwire.h)
 // The backpack: one event with the parts drawn, eight with three joints' rotations each (11 bits a component, the largest left out), two
 // with two joints' places each (0.1 mm). The frame goes whole or not at all.
 constexpr unsigned PackFrameEvents=10;

@@ -113,9 +113,9 @@ int main(){
         auto few=encode(l,3);CHECK(few.size()==3&&(few[0].ref>>32)==5&&(few[1].ref>>32)==3&&(few[2].ref>>32)==3);
         auto fewBack=decode(few,24);CHECK(fewBack&&fewBack->pieces.size()==1&&fewBack->pieces[0].variations.size()==2&&fewBack->bb);
         CHECK(encode(l,0).empty());
-        // Not ours: gear, looks (high word 1), held items (2), another type, a mark past 8.
+        // Not ours: gear, looks (high word 1), held items (2), the character (6), another type, a mark past 9.
         ds::CargoEvent e;e.type=WireType;e.item=7;e.ref=5;CHECK(!isEvent(e));
-        e.ref=1ull<<32;CHECK(!isEvent(e));e.ref=2ull<<32;CHECK(!isEvent(e));e.ref=9ull<<32;CHECK(!isEvent(e));
+        e.ref=1ull<<32;CHECK(!isEvent(e));e.ref=2ull<<32;CHECK(!isEvent(e));e.ref=6ull<<32;CHECK(!isEvent(e));e.ref=10ull<<32;CHECK(!isEvent(e));
         e.type=6;e.ref=MarkVar;CHECK(!isEvent(e));
         // Malformed: an index at or past the set, a repeat, too many for a piece, a spare value, no values, a NaN half, a second BB.
         Looks one;one.pieces={piece(3,{idOf(9)},{})};auto ev=encode(one,40);

@@ -14,7 +14,7 @@
 #include <optional>
 namespace mod::charwire {
 constexpr uint8_t WireType=7;                 // gear::GearWireType (static_assert in charwire.cpp)
-constexpr uint64_t WireMark=6ull<<32;         // the ref's high word: looks 1, held 2, gear looks 3..5
+constexpr uint64_t WireMark=6ull<<32;         // the ref's high word: looks 1, held 2, gear looks 3..5 and 7..9
 constexpr uint32_t Version=1;                 // item bits 8..15
 // The event for a character id (an id outside the table goes out as Sam's).
 ds::CargoEvent encode(uint8_t id);
