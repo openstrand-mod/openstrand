@@ -36,6 +36,11 @@ int main(){
     {auto r=hand("terminal_ask");print("terminal_ask (rule ask)",r);
      CHECK(is(r,1,"On your back: 3 (cases 1, 2, 5)")&&is(r,2,"Friends delivered: 1 (case 5 by Cy)")&&is(r,3,"Missing: 2")&&is(r,3,"case 3 Bob, case 4 ground"));
      CHECK(is(r,4,"asks Bob & Cy (60 s).")&&is(r,5,"Then confirm again.")&&!has(r,"finishes for you"));}
+    // The page hands them in as a part: nobody is asked, whatever the rule (live gs100).
+    {auto d=golden("terminal_ask");const int i=handOrder(d);auto r=handCardRows(d,i,false,true);
+     CHECK(is(r,4,"hands in what you carry.")&&is(r,5,"The order stays open for the other cases.")&&!has(r,"asks"));                    // MUTANT_STORYCARDS_PARTIAL
+     storypanel::Facts f;f.inWorld=f.terminal=f.handPage=true;f.partial.insert(d.get("orders").items()[size_t(i)].get("mission").integer());
+     CHECK(has(cards(d,f).hand,"hands in what you carry."));}
     // A friend handed in: what this player has not picked up himself, the terminal does not take (live gs28).
     {auto r=hand("terminal_pick_up");print("terminal_pick_up",r);
      CHECK(is(r,1,"On your back: 1 (case 1)")&&is(r,2,"Friends delivered: 2, <color name=yellow>yours lie here: case 2</color>"));   // MUTANT_STORYCARDS_PICK_UP

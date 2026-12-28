@@ -3334,10 +3334,7 @@ Off: F4 only shows the panel.	オフ：F4はパネルを表示するだけです
 Off: only the menu has it.	オフ：一覧はグループメニューでだけ見られます。
 Group menu	グループメニュー
 One menu in the game for what the group shares: what waits for you, what you have and who has your things, what happened, and what can be taken back.	グループで共有しているものをまとめたゲーム内メニュー：受け取り待ち、自分の持ち物と自分のものを持っている人、出来事、取り戻せるもの。
-Tap the key of the group panel (F4); held, it shows the panel.	グループパネルのキー（F4）を短く押すと開き、長押しするとパネルが表示されます。
 There is no menu: F4 only shows the group panel, and F9 fetches everything that waits for you at once.	メニューはありません：F4はグループパネルを表示するだけで、F9は受け取り待ちをまとめてすぐに受け取ります。
-Tap F4 in the game: what waits for you, what you have and who has your things, what happened, and what can be taken back.	ゲーム内でF4を短く押すと表示：受け取り待ち、自分の持ち物と自分のものを持っている人、出来事、取り戻せるもの。
-Held, F4 shows the group panel.	F4を長押しすると、グループパネルが表示されます。
 Needs Drawing over the game.	「ゲーム上への描画」が必要です。
 What happened while I was away	不在中の出来事
 When you come back, a card says once what your friends did with your cargo and how far the story got.	戻ってきたとき、友だちがあなたの荷物をどうしたか、ストーリーがどこまで進んだかを、カードが一度だけ知らせます。
@@ -3389,7 +3386,6 @@ You are back on your own save.	自分のセーブに戻りました。
 The other one is kept in its history.	もう一方は、その履歴に保管されます。
 Order In Progress: No. {#1} "{2}" - {#3}	依頼 No.{#1}「{2}」受注中 - {#3}
 T (also the game's camera)	T（ゲームのカメラと同じキー）
-F4 (also the group panel)	F4（グループパネルと同じキー）
 Mouse 4 (also the game's blow)	マウスボタン4（ゲームの打撃と同じボタン）
 Mouse 5 (also the game's kind of ammunition)	マウスボタン5（ゲームの弾の種類と同じボタン）
 1 item given back to you	アイテム1個が返されました
@@ -3443,6 +3439,25 @@ Wait for the others at the destination	目的地でほかの人を待つ
 You can:	できること：
 Skipping for everyone	全員分をスキップします
 Then confirm again.	そのあと、もう一度確定してください。
+A short card at the top left says what a shared story order waits for, and other cards show what to hand in and how a cutscene vote stands.	左上の小さなカードに、共有のストーリー依頼が何を待っているかが出ます。ほかのカードには、納品するものとカットシーン投票の状況が出ます。
+Press F4.	F4を押します。
+A friend's question to finish a story order early opens on a card, where you agree or decline.	友だちがストーリー依頼を早めに終える許可を求めると、カードが開き、賛成か反対かを選べます。
+Questions to finish early come as short messages; you answer by holding F10 or in the group menu.	早めに終える確認は短いメッセージで届きます。F10を長押しするか、グループメニューで答えます。
+You see shared story cases only in the game's own view, on the story cards and in the group menu.	共有のストーリー荷物は、ゲーム本来の表示、ストーリーカード、グループメニューでだけ確認できます。
+Press O to see who is on the server, how far away and in what state.	Oを押すと、サーバーにいる人と、その距離や状態がわかります。
+P lists what the others are delivering and who is on each order.	Pで、ほかの人が配送しているものと、それぞれの依頼を誰が受けているかがわかります。
+Watch a player near you make a delivery through their view, from the group menu's Players page (press O).	近くのプレイヤーの配送をその人の視点で見ます。グループメニューの「プレイヤー」ページから（Oを押す）。
+A card at the top left says what a shared story order waits for, with cards at the terminal and for a cutscene vote.	左上のカードに、共有のストーリー依頼が何を待っているかが出ます。端末とカットシーン投票のカードもあります。
+F4 opens the group menu with the orders and who has the cases.	F4でグループメニューが開き、依頼と荷物を誰が持っているかがわかります。
+Press F4 in the game: what waits for you, who has your things, what happened, what can be taken back, and who is here.	ゲーム中にF4を押すと、待っているもの、自分の物を持っている人、起きたこと、取り消せること、今いる人がわかります。
+Press O to see who is on the server, how far away and in what state, and be shown the way to them.	Oを押すと、サーバーにいる人とその距離や状態がわかり、そこまでの道も表示できます。
+Without the group menu, hold O.	グループメニューがないときは、Oを長押しします。
+Press P to see the orders the other players are on, and who is on each.	Pを押すと、ほかのプレイヤーが受けている依頼と、それぞれを誰が受けているかがわかります。
+Player list: press O	プレイヤー一覧：Oを押す
+F4 (also the group menu)	F4（グループメニューと同じキー）
+Confirm {1} hands in what you carry.	確定{1}で、運んでいる分を納品します。
+The order stays open for the other cases.	残りの荷物のために、依頼は続きます。
+Delay to the server	サーバーとの遅延
 Partial delivery is possible: hand in what you carry.	一部の納品ができます：運んでいる分を納品してください。
 Confirm again within {#1} s.	{#1}秒以内にもう一度確定してください。
 [Order No. {#1}] {*2}	[依頼No.{#1}] {*2}
@@ -3993,13 +4008,11 @@ Fights and bosses	戦闘とボス
 Keys	キー
 Load cargo onto a friend's vehicle: hand-over key (everyone)	友だちの車両に荷物を積む：受け渡しキー（全員）
 Gestures: number pad 1 to 5	ジェスチャー：テンキーの1〜5
-Player list: hold O	プレイヤー一覧：Oを長押し
 Share map pins (everyone)	マップのピンを共有（全員）
 Signals of players near (everyone)	近くのプレイヤーの合図（全員）
 Lost cargo notices (everyone)	落とし物の通知（全員）
 Materials and repairs together (everyone)	資材と修理を一緒に（全員）
 Signs at once (everyone)	サインをすぐ反映（全員）
-Story orders on screen: strip and group panel	画面上のストーリー依頼：ストリップとグループパネル
 Story cases on the map	マップ上のストーリーの荷物
 Mod status screen (F5)	MODステータス画面（F5）
 Drawing over the game	ゲーム上への描画
@@ -4531,7 +4544,6 @@ The default is 15.	初期値は15です。
 Quick chat wheel	クイックチャットホイール
 Hold X in the game to pick one of eight fixed lines to say to the group.	ゲーム内でXを長押しすると、グループに話す8つの定型文から1つ選べます。
 Needs text chat on the server.	サーバーのテキストチャットが必要です。
-Watch a player near you make a delivery through their view, from the player list (hold O).	プレイヤー一覧（Oを長押し）から、近くのプレイヤーの配達をその人の視点で見ます。
 Needs Player list and other players shown.	「プレイヤー一覧」と他プレイヤーの表示が必要です。
 Story bosses together	ストーリーボスを一緒に
 Fights together	一緒に戦う
@@ -4594,8 +4606,6 @@ Needs a group server that shares structures.	建設物を共有するグルー�
 Signs at once	サインをすぐ反映
 Signs other players put up stand in your game within seconds.	ほかのプレイヤーが立てたサインが、数秒以内にあなたのゲームに立ちます。
 Story orders on screen	画面上のストーリー依頼
-A strip under the order tracker says what a shared story order waits for.	依頼トラッカーの下の帯に、共有されたストーリー依頼が何を待っているかが表示されます。
-Hold F4 for the group panel: every case and who has it, the players, the rules, open questions.	F4を長押しすると、グループパネルが開きます：すべての荷物と持っている人、プレイヤー、ルール、未回答の質問。
 Group play only.	グループプレイのみ。
 The cases of your shared story orders show where they lie on the ground, and the map marks each one.	共有されたストーリー依頼の荷物が、地面にある場所に表示され、マップにもそれぞれ印がつきます。
 A friend carrying one is marked on their own marker.	友だちが運んでいる荷物は、その人自身のマーカーに印がつきます。
@@ -4627,8 +4637,6 @@ Off keeps your own Sam.	オフにすると、自分はサムのままです。
 Gestures	ジェスチャー
 Keys 1 to 5 on the number pad make your character gesture, and the players near you see it.	テンキーの1〜5でキャラクターがジェスチャーをし、近くのプレイヤーにも見えます。
 Player list	プレイヤー一覧
-Hold O to list the players on the server with distance and state.	Oを長押しすると、サーバーのプレイヤーが、距離と状態つきで一覧表示されます。
-[ and ] mark one and show where they are; the camera does not follow them.	[ と ] で1人を選んで位置を表示します。カメラはその人を追いません。
 Share Odradek scans	オドラデクのスキャンを共有
 Share map pins	マップのピンを共有
 The pins you put on your map show on the other players' maps with your name, and theirs on yours.	自分のマップに立てたピンが、あなたの名前つきでほかのプレイヤーのマップに表示され、相手のピンも自分のマップに表示されます。
@@ -4651,7 +4659,6 @@ Ziplines across players	プレイヤー間のジップライン
 The ziplines other players built join your network: broken links are repaired and levels are shared.	ほかのプレイヤーが作ったジップラインがあなたのネットワークにつながります：切れた接続は修復され、レベルも共有されます。
 Needs Build other players' structures in Settings.	「設定」の「他プレイヤーの建設物を建てる」が必要です。
 Shared delivery board	共有の配達ボード
-Press P, then Next page, to see the other players' active orders with destination and cargo.	Pを押してから「次のページ」で、ほかのプレイヤーの進行中の依頼を、目的地と荷物つきで見られます。
 The server's board rule must allow it.	サーバーのボードのルールが許可している必要があります。
 Boss Battle replays together	ボス戦のリプレイを一緒に
 F1 does the same.	F1でも同じです。
@@ -4792,7 +4799,6 @@ Materials and repairs of a structure follow the structure, whoever pays.	建設�
 Materials and repairs stay in each game.	資材と修理は、各ゲームの中にとどまります。
 Signs your friends put up stand in your world within seconds.	友だちが立てたサインが、数秒以内にあなたのワールドに立ちます。
 Signs reach you only the slow way.	サインは、ゆっくりとしか届きません。
-A short strip under the order tracker says what a shared story order waits for, and holding F4 shows the whole group panel with the game's own text.	依頼トラッカーの下の短い帯に、共有されたストーリー依頼が何を待っているかが表示され、F4を長押しすると、ゲーム本来の文言でグループパネル全体が表示されます。
 You see story orders only in the game's own tracker and in short messages.	ストーリー依頼は、ゲーム本来のトラッカーと短いメッセージでだけ確認できます。
 F5 shows what OpenStrand is doing in this game: the server, which features run and which do not work and why.	F5で、このゲームでのOpenStrandの動作を確認できます：サーバー、動作中の機能、動作していない機能とその理由。
 You see nothing of this in the game; the log still has it.	ゲーム内には何も表示されません。ログには残ります。
@@ -4811,17 +4817,13 @@ New ones play.	初めてのものは再生されます。
 You skip the scenes you know yourself.	知っているシーンは、自分でスキップします。
 In a group with a vote, it votes for you.	投票があるグループでは、自動で投票します。
 Every package on a vehicle has its name and a strand of light.	車両のすべての荷物に、名前と一筋の光がつきます。
-A friend's question to finish a story order early opens as a dialog of the game's own, where you agree or decline.	友だちがストーリー依頼の早期完了を求めると、ゲーム本来のダイアログが開き、同意か拒否を選べます。
-Questions to finish early come as short messages; you answer with the group panel's keys.	早期完了の質問は短いメッセージで届き、グループパネルのキーで答えます。
 Cases of a shared story order show where they lie on the ground, and the map marks each one.	共有されたストーリー依頼の荷物が、地面にある場所に表示され、マップにもそれぞれ印がつきます。
-You see shared story cases only in the game's own view and the story panel.	共有されたストーリーの荷物は、ゲーム本来の表示とストーリーパネルでだけ確認できます。
 Your hand-over key puts the cargo you hold onto a friend's vehicle.	受け渡しキーで、持っている荷物を友だちの車両に積みます。
 A case that does not fit is left beside it.	入りきらない荷物は、そのそばに置かれます。
 Only the owner loads a vehicle.	車両に積めるのは、持ち主だけです。
 Keys 1 to 5 on the number pad.	テンキーの1〜5。
 Friends near you see it.	近くの友だちにも見えます。
 No gestures.	ジェスチャーはありません。
-Hold O to see who is on the server, how far away and in what state.	Oを長押しすると、サーバーにいる人と、その距離や状態がわかります。
 You find friends on the map only.	友だちを探せるのは、マップ上だけです。
 Your pins show on your friends' maps with your name, and theirs on yours.	自分のピンが、名前つきで友だちのマップに表示され、友だちのピンも自分のマップに表示されます。
 The map gets busier.	マップがにぎやかになります。
@@ -4841,7 +4843,6 @@ A shared structure may be worn in one game and whole in another.	共有された
 You can ride on through friends' ziplines.	友だちのジップラインを、そのまま乗り継げます。
 Missing links are repaired and levels raised in your world.	足りない接続が修復され、あなたのワールドでレベルが上がります。
 Friends' ziplines may not connect to yours.	友だちのジップラインが、あなたのものにつながらないことがあります。
-P, then Next page, lists what the others are delivering and where.	Pを押してから「次のページ」で、ほかの人が何をどこへ配達中かわかります。
 You have to ask what the others are delivering.	ほかの人が何を配達しているかは、尋ねなければなりません。
 Off: {1}	オフ：{1}
 On: {1}	オン：{1}

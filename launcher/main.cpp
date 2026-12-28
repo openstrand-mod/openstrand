@@ -3254,13 +3254,13 @@ void buildControls(){
     control(PageGroup,HelpEachOther,L"BUTTON",L"Help each other: N and H (everyone)",BS_AUTOCHECKBOX);
     control(PageGroup,GroupLoad,L"BUTTON",L"Load cargo onto a friend's vehicle: hand-over key (everyone)",BS_AUTOCHECKBOX);
     control(PageGroup,GestureBox,L"BUTTON",L"Gestures: number pad 1 to 5",BS_AUTOCHECKBOX);
-    control(PageGroup,GroupRoster,L"BUTTON",L"Player list: hold O",BS_AUTOCHECKBOX);
+    control(PageGroup,GroupRoster,L"BUTTON",L"Player list: press O",BS_AUTOCHECKBOX);
     control(PageGroup,GroupMarkers,L"BUTTON",L"Share map pins (everyone)",BS_AUTOCHECKBOX);
     control(PageGroup,GroupSignals,L"BUTTON",L"Signals of players near (everyone)",BS_AUTOCHECKBOX);
     control(PageGroup,LostCargoNotices,L"BUTTON",L"Lost cargo notices (everyone)",BS_AUTOCHECKBOX);
     control(PageGroup,GroupMaterials,L"BUTTON",L"Materials and repairs together (everyone)",BS_AUTOCHECKBOX);
     control(PageGroup,GroupSigns,L"BUTTON",L"Signs at once (everyone)",BS_AUTOCHECKBOX);
-    control(PageGroup,StoryPanel,L"BUTTON",L"Story orders on screen: strip and group panel",BS_AUTOCHECKBOX);
+    control(PageGroup,StoryPanel,L"BUTTON",L"Story orders on screen",BS_AUTOCHECKBOX);
     control(PageGroup,CaseMarkers,L"BUTTON",L"Story cases on the map",BS_AUTOCHECKBOX);
     control(PageGroup,StatusScreen,L"BUTTON",L"Mod status screen (F5)",BS_AUTOCHECKBOX);
     control(PageGroup,OverlayBox,L"BUTTON",L"Drawing over the game",BS_AUTOCHECKBOX);

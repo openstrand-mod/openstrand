@@ -8,6 +8,7 @@ namespace mod::handin {
 constexpr uint64_t Table=0x3e7d280,Update=0x31a25d0,Destroy=0x3191b80;
 constexpr size_t MaxGroups=256,MaxUnits=64,MaxCommands=32;
 constexpr uint32_t Back=0xb;
+constexpr uint64_t BatchAt=0x815c8;   // in the mission system: what the open hand-in page is about to hand in
 enum class Choice:uint8_t {Complete,Partial,Omitted};
 struct Unit {uint64_t cargo=0;uint8_t index=0,flags=0;};
 struct Group {uint64_t order=0,record=0;Choice choice=Choice::Omitted;std::vector<Unit> units;};

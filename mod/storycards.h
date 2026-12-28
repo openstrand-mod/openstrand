@@ -31,7 +31,7 @@ bool elsewhere(const std::array<double,3>& destination,const std::array<double,3
 // Why the hand-in card or the vote card is not drawn (a word for the log; empty: it is drawn).
 std::string handWhy(const json::Value& doc,const storypanel::Facts&);
 std::string voteWhy(const json::Value& doc,const storypanel::Facts&);
-Rows handCardRows(const json::Value& doc,int order,bool roomy=false);
+Rows handCardRows(const json::Value& doc,int order,bool roomy=false,bool partial=false);   // partial: the terminal takes these cases as a part, the order stays open
 // The vote card for the first cutscene vote of the document; `decidedMs` of the facts (>= 0: this game's vote is decided).
 Rows voteCardRows(const json::Value& doc,const storypanel::Facts&);
 struct Cards {Rows hand,vote;};

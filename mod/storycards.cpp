@@ -114,7 +114,7 @@ std::string voteWhy(const Value& doc,const storypanel::Facts& f){
     return voteCardShown(f)?"":"hidden";
 }
 
-Rows handCardRows(const Value& doc,int index,bool roomy){
+Rows handCardRows(const Value& doc,int index,bool roomy,bool partial){
     const auto& orders=doc.get("orders").items();
     if(index<0||size_t(index)>=orders.size())return {};
     const Value& o=orders[size_t(index)];const Names N(doc);const int64_t mission=o.get("mission").integer();
@@ -174,6 +174,13 @@ Rows handCardRows(const Value& doc,int index,bool roomy){
     const bool allow=true;
 #endif
     const bool all=early=="all"&&missing>0;
+#ifndef MUTANT_STORYCARDS_PARTIAL
+    if(partial&&missing>0){   // the game takes them as a part (live gs100: the card promised a question that never came)
+        Line l(width);l.text("Confirm ").glyph(ConfirmGlyph);l.text(" hands in what you carry.");put(out,l);
+        Line m(width);m.text("The order stays open for the other cases.");put(out,m);
+        if(out.size()>HandRows)out.resize(HandRows);
+        return out;}
+#endif
     {Line l(width);l.text(pick.empty()||missing?"Confirm ":"Pick them up, then confirm ").glyph(ConfirmGlyph);
      if(missing==0&&!pick.empty())l.text("");
      else if(missing==0)l.text(" hands in everything: nothing is missing.");
@@ -231,7 +238,7 @@ Rows voteCardRows(const Value& doc,const storypanel::Facts& f){
 
 Cards cards(const Value& doc,const storypanel::Facts& f){
     Cards c;
-    if(handCardShown(f)){const int i=handOrder(doc,f.elsewhere);if(i>=0)c.hand=handCardRows(doc,i,f.roomy);}
+    if(handCardShown(f)){const int i=handOrder(doc,f.elsewhere);if(i>=0)c.hand=handCardRows(doc,i,f.roomy,f.partial.count(doc.get("orders").items()[size_t(i)].get("mission").integer())!=0);}
     if(voteCardShown(f))c.vote=voteCardRows(doc,f);
     return c;}
 }

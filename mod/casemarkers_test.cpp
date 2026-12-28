@@ -52,6 +52,8 @@ int main(){
         Input nofriend=in;nofriend.friends.clear();CHECK(Tracker{}.update(nofriend).friends.empty());
         // A marker whose name matches the holder's, without the account id (the map names players, the ledger an account).
         Input byName=in;byName.friends[0].id.clear();CHECK(Tracker{}.update(byName).friends.size()==1);
+        // His own cases never stand on a friend of the same name (live gs100: both were "Porter").
+        Input own=byName;for(auto& c:own.cases){c.holder="acctA";c.mine=true;}CHECK(Tracker{}.update(own).friends.empty());                 // MUTANT_CASEMARKERS_MINE
     }
     {   // The log lines: a pin added once with its label and place, the marks line once per change, the removal.
         Tracker t;Input in=base();in.names["acctA"]=u"Ann";in.cases.push_back(groundCase("u1000.1",1,200.4,0,0,"acctA"));

@@ -87,7 +87,7 @@ const std::vector<PttOption>& pttOptions() {
         {0x14, "CAPS", "Caps Lock"},
         {0xA5, "RALT", "Right Alt"},
         {0x54, "T", "T (also the game's camera)"},
-        {0x73, "F4", "F4 (also the group panel)"},
+        {0x73, "F4", "F4 (also the group menu)"},
         {0x05, "MOUSE4", "Mouse 4 (also the game's blow)"},
         {0x06, "MOUSE5", "Mouse 5 (also the game's kind of ammunition)"},
     };

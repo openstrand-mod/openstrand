@@ -452,7 +452,7 @@ std::vector<Menu::Entry> Menu::parts() const {
     {Entry e;e.id="mod";e.row.text=s.version.empty()?"OpenStrand":s.version;e.row.icon=broken?icons::Warn:icons::Tick;e.row.tint=broken?Bad:Good;e.row.sub=broken?broken==1?"1 thing does not work":num(broken)+" things do not work":"Everything works";
         auto& d=e.detail;d.title=e.row.text;d.text=e.row.sub+".";d.icon=e.row.icon;d.tint=e.row.tint;
         d.facts.push_back({"How you play",s.mode});d.facts.push_back({"Server",!s.server?"None":s.online?s.kind.empty()?"Connected":s.kind:"Not connected"});
-        if(s.server&&s.online){if(s.ping>=0)d.facts.push_back({"Ping",num(s.ping)+" ms"});if(s.players>=0)d.facts.push_back({"Other players",num(s.players)});if(s.nearby>=0)d.facts.push_back({"Near you",num(s.nearby)});}
+        if(s.server&&s.online){if(s.ping>=0)d.facts.push_back({"Delay to the server",num(s.ping)+" ms"});if(s.players>=0)d.facts.push_back({"Other players",num(s.players)});if(s.nearby>=0)d.facts.push_back({"Near you",num(s.nearby)});}
         out.push_back(std::move(e));}
     std::string head;
     const auto add=[&](const Part& p,const std::string& h,uint32_t tint,uint16_t icon){Entry e;e.id=p.key;if(head!=h)e.row.head=head=h;e.row.text=p.name;e.row.icon=icon;e.row.tint=tint;e.row.quiet=p.is==P::Waiting;e.row.sub=p.is==P::On?p.now:p.reason;

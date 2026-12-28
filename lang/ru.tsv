@@ -3331,10 +3331,7 @@ Off: F4 only shows the panel.	Выкл.: F4 только показывает п
 Off: only the menu has it.	Выкл.: список есть только в меню группы.
 Group menu	Меню группы
 One menu in the game for what the group shares: what waits for you, what you have and who has your things, what happened, and what can be taken back.	Одно меню в игре для всего, чем делится группа: что вас ждёт, что у вас есть и у кого ваши вещи, что произошло и что можно вернуть.
-Tap the key of the group panel (F4); held, it shows the panel.	Нажмите клавишу групповой панели (F4); при удержании она показывает панель.
 There is no menu: F4 only shows the group panel, and F9 fetches everything that waits for you at once.	Меню нет: F4 только показывает групповую панель, а F9 сразу забирает всё, что вас ждёт.
-Tap F4 in the game: what waits for you, what you have and who has your things, what happened, and what can be taken back.	Нажмите F4 в игре: что вас ждёт, что у вас есть и у кого ваши вещи, что произошло и что можно вернуть.
-Held, F4 shows the group panel.	Удержание F4 показывает групповую панель.
 Needs Drawing over the game.	Нужно «Рисование поверх игры».
 What happened while I was away	Что произошло, пока меня не было
 When you come back, a card says once what your friends did with your cargo and how far the story got.	Когда вы возвращаетесь, карточка один раз сообщает, что друзья делали с вашим грузом и насколько продвинулась история.
@@ -3386,7 +3383,6 @@ You are back on your own save.	Вы вернулись к своему сохр�
 The other one is kept in its history.	Другое остаётся в истории.
 Order In Progress: No. {#1} "{2}" - {#3}	Выполняемый заказ: No. {#1} «{2}» - {#3}
 T (also the game's camera)	T (также камера в игре)
-F4 (also the group panel)	F4 (также групповая панель)
 Mouse 4 (also the game's blow)	Мышь 4 (также удар в игре)
 Mouse 5 (also the game's kind of ammunition)	Мышь 5 (также смена боеприпасов в игре)
 1 item given back to you	Вам возвращён 1 предмет
@@ -3440,6 +3436,25 @@ Wait for the others at the destination	Ждите остальных в мест
 You can:	Вы можете:
 Skipping for everyone	Пропускаем для всех
 Then confirm again.	Затем подтвердите ещё раз.
+A short card at the top left says what a shared story order waits for, and other cards show what to hand in and how a cutscene vote stands.	Небольшая карточка слева вверху говорит, чего ждёт общий сюжетный заказ; другие карточки показывают, что сдать и как идёт голосование о сцене.
+Press F4.	Нажмите F4.
+A friend's question to finish a story order early opens on a card, where you agree or decline.	Когда друг просит завершить сюжетный заказ раньше, открывается карточка, где вы соглашаетесь или отказываетесь.
+Questions to finish early come as short messages; you answer by holding F10 or in the group menu.	Вопросы о досрочном завершении приходят короткими сообщениями; ответьте, удерживая F10, или в меню группы.
+You see shared story cases only in the game's own view, on the story cards and in the group menu.	Вы видите общие сюжетные грузы только в самой игре, на сюжетных карточках и в меню группы.
+Press O to see who is on the server, how far away and in what state.	Нажмите O, чтобы увидеть, кто на сервере, как далеко и в каком состоянии.
+P lists what the others are delivering and who is on each order.	P показывает, что доставляют остальные и кто выполняет каждый заказ.
+Watch a player near you make a delivery through their view, from the group menu's Players page (press O).	Смотрите, как игрок рядом выполняет доставку, его глазами: страница «Игроки» в меню группы (нажмите O).
+A card at the top left says what a shared story order waits for, with cards at the terminal and for a cutscene vote.	Карточка слева вверху говорит, чего ждёт общий сюжетный заказ; есть карточки у терминала и для голосования о сцене.
+F4 opens the group menu with the orders and who has the cases.	F4 открывает меню группы с заказами и тем, у кого грузы.
+Press F4 in the game: what waits for you, who has your things, what happened, what can be taken back, and who is here.	Нажмите F4 в игре: что вас ждёт, у кого ваши вещи, что произошло, что можно отменить и кто здесь.
+Press O to see who is on the server, how far away and in what state, and be shown the way to them.	Нажмите O, чтобы увидеть, кто на сервере, как далеко и в каком состоянии, и показать путь к игроку.
+Without the group menu, hold O.	Без меню группы удерживайте O.
+Press P to see the orders the other players are on, and who is on each.	Нажмите P, чтобы увидеть заказы других игроков и кто выполняет каждый.
+Player list: press O	Список игроков: нажмите O
+F4 (also the group menu)	F4 (также меню группы)
+Confirm {1} hands in what you carry.	Подтвердить {1}: сдать то, что несёте.
+The order stays open for the other cases.	Заказ остаётся открытым для остальных грузов.
+Delay to the server	Задержка до сервера
 Partial delivery is possible: hand in what you carry.	Возможна частичная доставка: сдайте то, что несёте.
 Confirm again within {#1} s.	Подтвердите ещё раз в течение {#1} с.
 [Order No. {#1}] {*2}	[Заказ № {#1}] {*2}
@@ -3990,13 +4005,11 @@ Fights and bosses	Бои и боссы
 Keys	Клавиши
 Load cargo onto a friend's vehicle: hand-over key (everyone)	Погрузить груз на транспорт друга: клавиша передачи (для всех)
 Gestures: number pad 1 to 5	Жесты: цифровая клавиатура 1–5
-Player list: hold O	Список игроков: удерживайте O
 Share map pins (everyone)	Делиться метками на карте (для всех)
 Signals of players near (everyone)	Сигналы игроков рядом (для всех)
 Lost cargo notices (everyone)	Уведомления об утерянном грузе (для всех)
 Materials and repairs together (everyone)	Материалы и ремонт вместе (для всех)
 Signs at once (everyone)	Знаки сразу (для всех)
-Story orders on screen: strip and group panel	Сюжетные заказы на экране: полоса и групповая панель
 Story cases on the map	Сюжетные ящики на карте
 Mod status screen (F5)	Экран состояния мода (F5)
 Drawing over the game	Рисование поверх игры
@@ -4040,7 +4053,7 @@ Steam takes a picture with it too.	Steam тоже делает ею снимок
 The line under a setting says what your present choice means. "Everyone" means it only works between players who both have it on.	Строка под настройкой объясняет, что значит ваш выбор. «Для всех» значит, что оно работает только между игроками, у которых это включено.
 My character	Мой персонаж
 I have played this before	Игра мне знакома
-Story	История
+Story	Сюжет
 Playing together	Игра вместе
 Cutscenes	Ролики
 In development — not ready for testing	В разработке — не готово к тестированию
@@ -4528,7 +4541,6 @@ The default is 15.	По умолчанию 15.
 Quick chat wheel	Колесо быстрых фраз
 Hold X in the game to pick one of eight fixed lines to say to the group.	Удерживайте X в игре, чтобы выбрать одну из восьми готовых фраз для группы.
 Needs text chat on the server.	Нужен текстовый чат на сервере.
-Watch a player near you make a delivery through their view, from the player list (hold O).	Смотрите на доставку игрока рядом его глазами через список игроков (удерживайте O).
 Needs Player list and other players shown.	Нужны «Список игроков» и «Показано других игроков».
 Story bosses together	Сюжетные боссы вместе
 Fights together	Бои вместе
@@ -4591,8 +4603,6 @@ Needs a group server that shares structures.	Нужен групповой се�
 Signs at once	Знаки сразу
 Signs other players put up stand in your game within seconds.	Знаки, которые ставят другие игроки, появляются в вашей игре за секунды.
 Story orders on screen	Сюжетные заказы на экране
-A strip under the order tracker says what a shared story order waits for.	Полоса под списком заказов говорит, чего ждёт общий сюжетный заказ.
-Hold F4 for the group panel: every case and who has it, the players, the rules, open questions.	Удерживайте F4 для групповой панели: каждый ящик и у кого он, игроки, правила, открытые вопросы.
 Group play only.	Только в групповой игре.
 The cases of your shared story orders show where they lie on the ground, and the map marks each one.	Ящики ваших общих сюжетных заказов показывают, где они лежат на земле, а карта отмечает каждый.
 A friend carrying one is marked on their own marker.	Друг, несущий такой, отмечен на собственном маркере.
@@ -4624,8 +4634,6 @@ Off keeps your own Sam.	«Выкл» оставляет вашего Сэма.
 Gestures	Жесты
 Keys 1 to 5 on the number pad make your character gesture, and the players near you see it.	Клавиши 1–5 на цифровой клавиатуре заставляют вашего персонажа жестикулировать, и игроки рядом это видят.
 Player list	Список игроков
-Hold O to list the players on the server with distance and state.	Удерживайте O, чтобы увидеть список игроков сервера с расстоянием и состоянием.
-[ and ] mark one and show where they are; the camera does not follow them.	[ и ] отмечают одного и показывают, где он; камера за ним не следует.
 Share Odradek scans	Делиться сканированием одрадека
 Share map pins	Делиться метками на карте
 The pins you put on your map show on the other players' maps with your name, and theirs on yours.	Метки, поставленные вами на карте, показываются на картах других игроков с вашим именем, а их — на вашей.
@@ -4648,7 +4656,6 @@ Ziplines across players	Тросы между игроками
 The ziplines other players built join your network: broken links are repaired and levels are shared.	Тросы, построенные другими игроками, присоединяются к вашей сети: разорванные звенья чинятся, а уровни общие.
 Needs Build other players' structures in Settings.	Нужна настройка «Строить постройки других игроков» в «Настройках».
 Shared delivery board	Общая доска доставок
-Press P, then Next page, to see the other players' active orders with destination and cargo.	Нажмите P, затем «Следующая страница», чтобы увидеть активные заказы других игроков с местом назначения и грузом.
 The server's board rule must allow it.	Должно разрешать правило доски сервера.
 Boss Battle replays together	Повторы схваток с боссами вместе
 F1 does the same.	F1 делает то же.
@@ -4789,7 +4796,6 @@ Materials and repairs of a structure follow the structure, whoever pays.	Мат�
 Materials and repairs stay in each game.	Материалы и ремонт остаются в каждой игре.
 Signs your friends put up stand in your world within seconds.	Знаки, которые ставят ваши друзья, появляются в вашем мире за секунды.
 Signs reach you only the slow way.	Знаки доходят до вас только медленным путём.
-A short strip under the order tracker says what a shared story order waits for, and holding F4 shows the whole group panel with the game's own text.	Короткая полоса под списком заказов говорит, чего ждёт общий сюжетный заказ, а удержание F4 показывает всю групповую панель с собственным текстом игры.
 You see story orders only in the game's own tracker and in short messages.	Вы видите сюжетные заказы только в собственном списке игры и в коротких сообщениях.
 F5 shows what OpenStrand is doing in this game: the server, which features run and which do not work and why.	F5 показывает, что делает OpenStrand в этой игре: сервер, какие функции работают, а какие нет и почему.
 You see nothing of this in the game; the log still has it.	В игре вы ничего из этого не видите; в журнале оно всё равно есть.
@@ -4808,17 +4814,13 @@ New ones play.	Новые идут.
 You skip the scenes you know yourself.	Знакомые сцены вы пропускаете сами.
 In a group with a vote, it votes for you.	В группе с голосованием голосует за вас.
 Every package on a vehicle has its name and a strand of light.	У каждой посылки на транспорте есть имя и нить света.
-A friend's question to finish a story order early opens as a dialog of the game's own, where you agree or decline.	Вопрос друга о досрочном завершении сюжетного заказа открывается собственным диалогом игры, где вы соглашаетесь или отказываете.
-Questions to finish early come as short messages; you answer with the group panel's keys.	Вопросы о досрочном завершении приходят короткими сообщениями; вы отвечаете клавишами групповой панели.
 Cases of a shared story order show where they lie on the ground, and the map marks each one.	Ящики общего сюжетного заказа показывают, где они лежат на земле, а карта отмечает каждый.
-You see shared story cases only in the game's own view and the story panel.	Вы видите общие сюжетные ящики только в собственном виде игры и сюжетной панели.
 Your hand-over key puts the cargo you hold onto a friend's vehicle.	Ваша клавиша передачи кладёт груз, который вы держите, на транспорт друга.
 A case that does not fit is left beside it.	Ящик, который не помещается, остаётся рядом.
 Only the owner loads a vehicle.	Транспорт грузит только владелец.
 Keys 1 to 5 on the number pad.	Клавиши 1–5 на цифровой клавиатуре.
 Friends near you see it.	Друзья рядом это видят.
 No gestures.	Без жестов.
-Hold O to see who is on the server, how far away and in what state.	Удерживайте O, чтобы увидеть, кто на сервере, как далеко и в каком состоянии.
 You find friends on the map only.	Друзей вы находите только на карте.
 Your pins show on your friends' maps with your name, and theirs on yours.	Ваши метки показываются на картах друзей с вашим именем, а их — на вашей.
 The map gets busier.	На карте становится оживлённее.
@@ -4838,7 +4840,6 @@ A shared structure may be worn in one game and whole in another.	Общая по
 You can ride on through friends' ziplines.	Вы можете ехать дальше по тросам друзей.
 Missing links are repaired and levels raised in your world.	Недостающие звенья чинятся, а уровни поднимаются в вашем мире.
 Friends' ziplines may not connect to yours.	Тросы друзей могут не соединяться с вашими.
-P, then Next page, lists what the others are delivering and where.	P, затем «Следующая страница», перечисляет, что доставляют остальные и куда.
 You have to ask what the others are delivering.	Приходится спрашивать, что доставляют остальные.
 Off: {1}	Выкл: {1}
 On: {1}	Вкл: {1}

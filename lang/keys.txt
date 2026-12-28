@@ -3327,10 +3327,7 @@ Off: F4 only shows the panel.
 Off: only the menu has it.
 Group menu
 One menu in the game for what the group shares: what waits for you, what you have and who has your things, what happened, and what can be taken back.
-Tap the key of the group panel (F4); held, it shows the panel.
 There is no menu: F4 only shows the group panel, and F9 fetches everything that waits for you at once.
-Tap F4 in the game: what waits for you, what you have and who has your things, what happened, and what can be taken back.
-Held, F4 shows the group panel.
 Needs Drawing over the game.
 What happened while I was away
 When you come back, a card says once what your friends did with your cargo and how far the story got.
@@ -3382,7 +3379,6 @@ You are back on your own save.
 The other one is kept in its history.
 Order In Progress: No. {#1} "{2}" - {#3}
 T (also the game's camera)
-F4 (also the group panel)
 Mouse 4 (also the game's blow)
 Mouse 5 (also the game's kind of ammunition)
 1 item given back to you
@@ -3436,6 +3432,25 @@ Wait for the others at the destination
 You can:
 Skipping for everyone
 Then confirm again.
+A short card at the top left says what a shared story order waits for, and other cards show what to hand in and how a cutscene vote stands.
+Press F4.
+A friend's question to finish a story order early opens on a card, where you agree or decline.
+Questions to finish early come as short messages; you answer by holding F10 or in the group menu.
+You see shared story cases only in the game's own view, on the story cards and in the group menu.
+Press O to see who is on the server, how far away and in what state.
+P lists what the others are delivering and who is on each order.
+Watch a player near you make a delivery through their view, from the group menu's Players page (press O).
+A card at the top left says what a shared story order waits for, with cards at the terminal and for a cutscene vote.
+F4 opens the group menu with the orders and who has the cases.
+Press F4 in the game: what waits for you, who has your things, what happened, what can be taken back, and who is here.
+Press O to see who is on the server, how far away and in what state, and be shown the way to them.
+Without the group menu, hold O.
+Press P to see the orders the other players are on, and who is on each.
+Player list: press O
+F4 (also the group menu)
+Confirm {1} hands in what you carry.
+The order stays open for the other cases.
+Delay to the server
 Partial delivery is possible: hand in what you carry.
 Confirm again within {#1} s.
 [Order No. {#1}] {*2}
@@ -3971,13 +3986,11 @@ Fights and bosses
 Keys
 Load cargo onto a friend's vehicle: hand-over key (everyone)
 Gestures: number pad 1 to 5
-Player list: hold O
 Share map pins (everyone)
 Signals of players near (everyone)
 Lost cargo notices (everyone)
 Materials and repairs together (everyone)
 Signs at once (everyone)
-Story orders on screen: strip and group panel
 Story cases on the map
 Mod status screen (F5)
 Drawing over the game
@@ -4499,7 +4512,6 @@ The default is 15.
 Quick chat wheel
 Hold X in the game to pick one of eight fixed lines to say to the group.
 Needs text chat on the server.
-Watch a player near you make a delivery through their view, from the player list (hold O).
 Needs Player list and other players shown.
 Story bosses together
 Fights together
@@ -4562,8 +4574,6 @@ Needs a group server that shares structures.
 Signs at once
 Signs other players put up stand in your game within seconds.
 Story orders on screen
-A strip under the order tracker says what a shared story order waits for.
-Hold F4 for the group panel: every case and who has it, the players, the rules, open questions.
 Group play only.
 The cases of your shared story orders show where they lie on the ground, and the map marks each one.
 A friend carrying one is marked on their own marker.
@@ -4595,8 +4605,6 @@ Off keeps your own Sam.
 Gestures
 Keys 1 to 5 on the number pad make your character gesture, and the players near you see it.
 Player list
-Hold O to list the players on the server with distance and state.
-[ and ] mark one and show where they are; the camera does not follow them.
 Share Odradek scans
 Share map pins
 The pins you put on your map show on the other players' maps with your name, and theirs on yours.
@@ -4619,7 +4627,6 @@ Ziplines across players
 The ziplines other players built join your network: broken links are repaired and levels are shared.
 Needs Build other players' structures in Settings.
 Shared delivery board
-Press P, then Next page, to see the other players' active orders with destination and cargo.
 The server's board rule must allow it.
 Boss Battle replays together
 F1 does the same.
@@ -4759,7 +4766,6 @@ Materials and repairs of a structure follow the structure, whoever pays.
 Materials and repairs stay in each game.
 Signs your friends put up stand in your world within seconds.
 Signs reach you only the slow way.
-A short strip under the order tracker says what a shared story order waits for, and holding F4 shows the whole group panel with the game's own text.
 You see story orders only in the game's own tracker and in short messages.
 F5 shows what OpenStrand is doing in this game: the server, which features run and which do not work and why.
 You see nothing of this in the game; the log still has it.
@@ -4778,17 +4784,13 @@ New ones play.
 You skip the scenes you know yourself.
 In a group with a vote, it votes for you.
 Every package on a vehicle has its name and a strand of light.
-A friend's question to finish a story order early opens as a dialog of the game's own, where you agree or decline.
-Questions to finish early come as short messages; you answer with the group panel's keys.
 Cases of a shared story order show where they lie on the ground, and the map marks each one.
-You see shared story cases only in the game's own view and the story panel.
 Your hand-over key puts the cargo you hold onto a friend's vehicle.
 A case that does not fit is left beside it.
 Only the owner loads a vehicle.
 Keys 1 to 5 on the number pad.
 Friends near you see it.
 No gestures.
-Hold O to see who is on the server, how far away and in what state.
 You find friends on the map only.
 Your pins show on your friends' maps with your name, and theirs on yours.
 The map gets busier.
@@ -4808,7 +4810,6 @@ A shared structure may be worn in one game and whole in another.
 You can ride on through friends' ziplines.
 Missing links are repaired and levels raised in your world.
 Friends' ziplines may not connect to yours.
-P, then Next page, lists what the others are delivering and where.
 You have to ask what the others are delivering.
 Off: {1}
 On: {1}

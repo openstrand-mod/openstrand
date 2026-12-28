@@ -211,7 +211,9 @@ void next(){
 void card(){
     auto m=made(body("a",Two));CHECK(!m.tidings(Now).on);m.calm(Now);const auto t=m.tidings(Now+1);CHECK(t.on&&t.rows.size()==4&&t.key=="F4"&&!m.tidings(Now+CardMs).on);m.calm(Now+2*CardMs);CHECK(!m.tidings(Now+2*CardMs+1).on);   // once
     auto o=made(body("a",Two));o.open();o.close();o.calm(Now);CHECK(!o.tidings(Now+1).on);                                 // he has looked already
-    auto off=made(body("a",Two),false);off.calm(Now);CHECK(!off.tidings(Now+1).on);auto old=made(body("a","[]","[]",31));old.calm(Now);CHECK(!old.tidings(Now+1).on);}
+    auto off=made(body("a",Two),false);off.calm(Now);CHECK(!off.tidings(Now+1).on);auto old=made(body("a","[]","[]",31));old.calm(Now);CHECK(!old.tidings(Now+1).on);
+    // What happens while he plays is no news of his absence (live gs100: the card came for a friend's hand-in).      MUTANT_GROUPMENU_LATE_CARD
+    auto here=made(body("a","[]","[]",31));here.calm(Now);auto later=body("b","[]","[]",31);later.replace(later.find("{\"id\":31"),8,"{\"id\":41");here.read(*journalOf(later,S),Now);here.calm(Now+10);CHECK(!here.tidings(Now+11).on);}
 }
 int main(){
     try{reading();away();fetching();mine();rest();here();why();key();far();tale();next();card();}catch(const std::exception& e){std::fprintf(stderr,TEST_LABEL " oracle: %s\n",e.what());return 1;}

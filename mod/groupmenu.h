@@ -118,7 +118,15 @@ public:
     const std::string& version() const {return journal_.version;}
     const std::vector<Far>& elsewhere() const {return journal_.elsewhere;}
     overlay::Menu picture(uint64_t now) const;
-    void calm(uint64_t now){if(card_&&!cardAt_&&!cardDone_&&known_&&since_&&!recent().empty())cardAt_=now;}   // he stands in the world and nothing goes on: the card may come
+    // He stands in the world and nothing goes on: the card may come. Once: what happens later he was here for.
+    void calm(uint64_t now){
+        if(!card_||cardAt_||cardDone_||!known_||!since_)return;
+#ifndef MUTANT_GROUPMENU_LATE_CARD
+        if(recent().empty()){cardDone_=true;return;}
+#else
+        if(recent().empty())return;
+#endif
+        cardAt_=now;}
     overlay::Tidings tidings(uint64_t now) const;
 private:
     struct Offer { std::string text;Act act;std::string why={};std::optional<overlay::Menu::Detail> ask={};std::optional<Page> to={};std::string yes={}; };   // why: it cannot be done; ask: shown first, with `yes` on the button that does it; to: only leads there

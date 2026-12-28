@@ -1271,7 +1271,7 @@ build/groupmarkers-test: groupmarkers_test.cpp groupmarkers.cpp groupmarkers.h m
 	$(CXX) $(FLAGS) -pthread groupmarkers_test.cpp groupmarkers.cpp mapicons.cpp marker.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp -o $@
 # Story case markers (casemarkers.h, config case_markers): the ground cases on the HUD and their pins on the map, game-free.
 CASEMARKERS_SRC = casemarkers_test.cpp casemarkers.cpp
-CASEMARKERS_MUTANTS = CASEMARKERS_RANGE CASEMARKERS_PIN_KEEP CASEMARKERS_LOG_EVERY
+CASEMARKERS_MUTANTS = CASEMARKERS_RANGE CASEMARKERS_PIN_KEEP CASEMARKERS_LOG_EVERY CASEMARKERS_MINE
 build/casemarkers-test: $(CASEMARKERS_SRC) casemarkers.h | build
 	$(CXX) $(FLAGS) $(CASEMARKERS_SRC) -o $@
 casemarkers-test: build/casemarkers-test
@@ -2239,7 +2239,7 @@ build/groupmenu-test: $(GROUPMENU_SRC) groupmenu.h overlay.h icons.h ../world/js
 	$(CXX) $(FLAGS) $(GROUPMENU_SRC) -o $@
 groupmenu-test: build/groupmenu-test
 	./build/groupmenu-test
-	python3 -B mutants.py --sources "$(GROUPMENU_SRC)" --prefix build/mutant-groupmenu- GROUPMENU_HIMSELF GROUPMENU_PERSON_TWICE GROUPMENU_BROKEN_LAST GROUPMENU_VALUES_APART GROUPMENU_HOSTS_SETTING GROUPMENU_SETTING_NOW GROUPMENU_STALE GROUPMENU_OLD GROUPMENU_OWN_DOING GROUPMENU_ASIDE_ALL GROUPMENU_NO_PREVIEW GROUPMENU_KEY_CLOSES_AND_SHOWS GROUPMENU_QUESTION_LATER GROUPMENU_ANY_ORDER
+	python3 -B mutants.py --sources "$(GROUPMENU_SRC)" --prefix build/mutant-groupmenu- GROUPMENU_HIMSELF GROUPMENU_PERSON_TWICE GROUPMENU_BROKEN_LAST GROUPMENU_VALUES_APART GROUPMENU_HOSTS_SETTING GROUPMENU_SETTING_NOW GROUPMENU_STALE GROUPMENU_LATE_CARD GROUPMENU_OLD GROUPMENU_OWN_DOING GROUPMENU_ASIDE_ALL GROUPMENU_NO_PREVIEW GROUPMENU_KEY_CLOSES_AND_SHOWS GROUPMENU_QUESTION_LATER GROUPMENU_ANY_ORDER
 .PHONY: groupmenu-test
 test: groupmenu-test
 # The mod's questions on a card of the overlay (askbox.h, cardhands.h).
@@ -3774,7 +3774,7 @@ test: storypanel-test
 
 # The two cards of the story display (storycards.h): the hand-in card and the cutscene vote card from the golden states.
 STORYCARDS_SRC = storycards_test.cpp storycards.cpp storypanel.cpp hudtext.cpp
-STORYCARDS_MUTANTS = STORYCARDS_BOX STORYCARDS_ELSEWHERE STORYCARDS_PICK_UP STORYCARDS_EVERY_PAGE STORYCARDS_ALONE STORYCARDS_FRIENDS STORYCARDS_RULE STORYCARDS_NEEDED STORYCARDS_DECIDED STORYCARDS_SHOWN STORYCARDS_SWITCH STORYCARDS_EVENT STORYCARDS_ORDER HUDTEXT_ESCAPE
+STORYCARDS_MUTANTS = STORYCARDS_PARTIAL STORYCARDS_BOX STORYCARDS_ELSEWHERE STORYCARDS_PICK_UP STORYCARDS_EVERY_PAGE STORYCARDS_ALONE STORYCARDS_FRIENDS STORYCARDS_RULE STORYCARDS_NEEDED STORYCARDS_DECIDED STORYCARDS_SHOWN STORYCARDS_SWITCH STORYCARDS_EVENT STORYCARDS_ORDER HUDTEXT_ESCAPE
 build/storycards-test: $(STORYCARDS_SRC) storycards.h storypanel.h hudtext.h ui_native.h ../world/json.h ../world/testdata/storystate/terminal_ask.json ../world/testdata/storystate/live_terminal_ask.json | build
 	$(CXX) $(FLAGS) $(STORYCARDS_SRC) -o $@
 .PHONY: storycards-test

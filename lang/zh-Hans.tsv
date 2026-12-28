@@ -3334,10 +3334,7 @@ Off: F4 only shows the panel.	关：F4只显示面板。
 Off: only the menu has it.	关：这份列表只在小组菜单里。
 Group menu	小组菜单
 One menu in the game for what the group shares: what waits for you, what you have and who has your things, what happened, and what can be taken back.	游戏中一个菜单，管理组内共享的一切：有什么在等你、你有什么和谁拿着你的东西、发生过什么，以及什么可以拿回来。
-Tap the key of the group panel (F4); held, it shows the panel.	点按小组面板的按键（F4）；按住则显示面板。
 There is no menu: F4 only shows the group panel, and F9 fetches everything that waits for you at once.	没有菜单：F4只显示小组面板，F9一次取回所有等你的东西。
-Tap F4 in the game: what waits for you, what you have and who has your things, what happened, and what can be taken back.	在游戏中点按F4：有什么在等你、你有什么和谁拿着你的东西、发生过什么，以及什么可以拿回来。
-Held, F4 shows the group panel.	按住F4显示小组面板。
 Needs Drawing over the game.	需要“游戏上的叠加绘制”。
 What happened while I was away	我离开期间发生了什么
 When you come back, a card says once what your friends did with your cargo and how far the story got.	你回来时，会有一张卡片告诉你一次：好友拿你的货物做了什么，剧情进行到了哪里。
@@ -3389,7 +3386,6 @@ You are back on your own save.	你已回到自己的存档。
 The other one is kept in its history.	另一个保留在历史记录中。
 Order In Progress: No. {#1} "{2}" - {#3}	正在执行的订单：No. {#1} “{2}” - {#3}
 T (also the game's camera)	T（也是游戏的镜头键）
-F4 (also the group panel)	F4（也是小组面板键）
 Mouse 4 (also the game's blow)	鼠标键4（也是游戏的击打键）
 Mouse 5 (also the game's kind of ammunition)	鼠标键5（也是游戏的弹药种类键）
 1 item given back to you	已归还给你1件物品
@@ -3443,6 +3439,25 @@ Wait for the others at the destination	在目的地等待其他人
 You can:	你可以：
 Skipping for everyone	正在为所有人跳过
 Then confirm again.	然后再次确认。
+A short card at the top left says what a shared story order waits for, and other cards show what to hand in and how a cutscene vote stands.	左上角的小卡片说明共享的剧情订单在等什么，其他卡片显示要交付什么以及过场动画投票的情况。
+Press F4.	按F4。
+A friend's question to finish a story order early opens on a card, where you agree or decline.	好友询问是否提前完成剧情订单时，会出现一张卡片，你可以同意或拒绝。
+Questions to finish early come as short messages; you answer by holding F10 or in the group menu.	提前完成的询问以简短消息出现；按住F10或在小组菜单中回答。
+You see shared story cases only in the game's own view, on the story cards and in the group menu.	你只能在游戏自己的画面、剧情卡片和小组菜单中看到共享的剧情货物。
+Press O to see who is on the server, how far away and in what state.	按O查看服务器上有谁、多远、什么状态。
+P lists what the others are delivering and who is on each order.	按P查看其他人在送什么，以及每个订单由谁在做。
+Watch a player near you make a delivery through their view, from the group menu's Players page (press O).	通过附近玩家的视角观看其送货，在小组菜单的“玩家”页面中（按O）。
+A card at the top left says what a shared story order waits for, with cards at the terminal and for a cutscene vote.	左上角的卡片说明共享的剧情订单在等什么，终端处和过场动画投票时也有卡片。
+F4 opens the group menu with the orders and who has the cases.	按F4打开小组菜单，查看订单以及货物在谁那里。
+Press F4 in the game: what waits for you, who has your things, what happened, what can be taken back, and who is here.	在游戏中按F4：什么在等你、谁拿着你的东西、发生了什么、哪些可以撤销，以及谁在这里。
+Press O to see who is on the server, how far away and in what state, and be shown the way to them.	按O查看服务器上有谁、多远、什么状态，还可以显示前往的路。
+Without the group menu, hold O.	没有小组菜单时，按住O。
+Press P to see the orders the other players are on, and who is on each.	按P查看其他玩家正在做的订单，以及每个订单由谁在做。
+Player list: press O	玩家列表：按O
+F4 (also the group menu)	F4（也是小组菜单键）
+Confirm {1} hands in what you carry.	确认{1}：交付你携带的货物。
+The order stays open for the other cases.	订单会为其余货物保持开放。
+Delay to the server	与服务器的延迟
 Partial delivery is possible: hand in what you carry.	可以部分交付：交付你携带的货物。
 Confirm again within {#1} s.	请在{#1}秒内再次确认。
 [Order No. {#1}] {*2}	[No. {#1}订单] {*2}
@@ -3993,13 +4008,11 @@ Fights and bosses	战斗与首领
 Keys	按键
 Load cargo onto a friend's vehicle: hand-over key (everyone)	把货物装到好友的载具上：交接键（所有人）
 Gestures: number pad 1 to 5	手势：小键盘1到5
-Player list: hold O	玩家列表：按住O
 Share map pins (everyone)	共享地图标记（所有人）
 Signals of players near (everyone)	附近玩家的信号（所有人）
 Lost cargo notices (everyone)	遗失货物通知（所有人）
 Materials and repairs together (everyone)	材料和修复一起共享（所有人）
 Signs at once (everyone)	即时标志（所有人）
-Story orders on screen: strip and group panel	屏幕上的剧情订单：条栏和小组面板
 Story cases on the map	地图上的剧情货箱
 Mod status screen (F5)	模组状态界面（F5）
 Drawing over the game	游戏上的叠加绘制
@@ -4531,7 +4544,6 @@ The default is 15.	默认是15。
 Quick chat wheel	快速聊天轮盘
 Hold X in the game to pick one of eight fixed lines to say to the group.	在游戏中按住X，从八条固定的话中选一句对组里说。
 Needs text chat on the server.	需要服务器开启文字聊天。
-Watch a player near you make a delivery through their view, from the player list (hold O).	通过玩家列表（按住O），从他们的视角观看你附近的玩家送货。
 Needs Player list and other players shown.	需要“玩家列表”和“显示其他玩家”。
 Story bosses together	剧情首领一起打
 Fights together	一起战斗
@@ -4594,8 +4606,6 @@ Needs a group server that shares structures.	需要共享建筑的组服务器�
 Signs at once	即时标志
 Signs other players put up stand in your game within seconds.	其他玩家立起的标志会在几秒内出现在你的游戏里。
 Story orders on screen	屏幕上的剧情订单
-A strip under the order tracker says what a shared story order waits for.	订单追踪器下方有一条说明，告诉你共享剧情订单在等什么。
-Hold F4 for the group panel: every case and who has it, the players, the rules, open questions.	按住F4打开小组面板：每个货箱和谁有它、玩家、规则、未决的问题。
 Group play only.	仅限组游玩。
 The cases of your shared story orders show where they lie on the ground, and the map marks each one.	你共享剧情订单的货箱会显示它们在地面的位置，地图也会标出每一个。
 A friend carrying one is marked on their own marker.	携带其中一个的好友会在他自己的标记上标出。
@@ -4627,8 +4637,6 @@ Off keeps your own Sam.	关闭则保持你自己的山姆。
 Gestures	手势
 Keys 1 to 5 on the number pad make your character gesture, and the players near you see it.	小键盘上的1到5键让你的角色做手势，你附近的玩家能看到。
 Player list	玩家列表
-Hold O to list the players on the server with distance and state.	按住O列出服务器上的玩家，附带距离和状态。
-[ and ] mark one and show where they are; the camera does not follow them.	[和]可标记一个并显示他们的位置；镜头不会跟着他们。
 Share Odradek scans	共享奥卓德克扫描
 Share map pins	共享地图标记
 The pins you put on your map show on the other players' maps with your name, and theirs on yours.	你在地图上放的标记会带着你的名字出现在其他玩家的地图上，他们的也会出现在你的上面。
@@ -4651,7 +4659,6 @@ Ziplines across players	玩家之间的高空滑索
 The ziplines other players built join your network: broken links are repaired and levels are shared.	其他玩家建的高空滑索会接入你的网络：断开的链接会被修复，等级共享。
 Needs Build other players' structures in Settings.	需要“设置”里的“建造其他玩家的建筑”。
 Shared delivery board	共享配送板
-Press P, then Next page, to see the other players' active orders with destination and cargo.	按P，再按“下一页”，查看其他玩家进行中的订单及目的地和货物。
 The server's board rule must allow it.	服务器的配送板规则必须允许。
 Boss Battle replays together	一起观看首领战回放
 F1 does the same.	F1的作用相同。
@@ -4792,7 +4799,6 @@ Materials and repairs of a structure follow the structure, whoever pays.	建筑�
 Materials and repairs stay in each game.	材料和修复留在各自的游戏里。
 Signs your friends put up stand in your world within seconds.	好友立起的标志会在几秒内出现在你的世界里。
 Signs reach you only the slow way.	标志只能以慢的方式传到你这里。
-A short strip under the order tracker says what a shared story order waits for, and holding F4 shows the whole group panel with the game's own text.	订单追踪器下方有一条短说明，告诉你共享剧情订单在等什么，按住F4会用游戏自己的文字显示整个小组面板。
 You see story orders only in the game's own tracker and in short messages.	你只在游戏自己的追踪器和简短的消息中看到剧情订单。
 F5 shows what OpenStrand is doing in this game: the server, which features run and which do not work and why.	F5显示OpenStrand在这局游戏里做什么：服务器、哪些功能在运行、哪些不工作以及原因。
 You see nothing of this in the game; the log still has it.	你在游戏中看不到这些；日志里仍有。
@@ -4811,17 +4817,13 @@ New ones play.	新的会播放。
 You skip the scenes you know yourself.	你自己跳过你熟悉的场景。
 In a group with a vote, it votes for you.	在有投票的组里，它替你投票。
 Every package on a vehicle has its name and a strand of light.	载具上的每个包裹都有它的名字和一缕光。
-A friend's question to finish a story order early opens as a dialog of the game's own, where you agree or decline.	好友提前完成剧情订单的请求会以游戏自带的对话框打开，你可以同意或拒绝。
-Questions to finish early come as short messages; you answer with the group panel's keys.	提前完成的请求以简短消息出现；你用小组面板的按键回答。
 Cases of a shared story order show where they lie on the ground, and the map marks each one.	共享剧情订单的货箱会显示它们在地面的位置，地图也会标出每一个。
-You see shared story cases only in the game's own view and the story panel.	你只在游戏自己的视图和剧情面板中看到共享剧情货箱。
 Your hand-over key puts the cargo you hold onto a friend's vehicle.	你的交接键会把你手上的货物放到好友的载具上。
 A case that does not fit is left beside it.	装不下的货箱会放在它旁边。
 Only the owner loads a vehicle.	只有所有者能装载载具。
 Keys 1 to 5 on the number pad.	小键盘上的1到5键。
 Friends near you see it.	你附近的好友会看到。
 No gestures.	没有手势。
-Hold O to see who is on the server, how far away and in what state.	按住O查看服务器上有谁、多远、什么状态。
 You find friends on the map only.	你只能在地图上找到好友。
 Your pins show on your friends' maps with your name, and theirs on yours.	你的标记会带着你的名字出现在好友的地图上，他们的也会出现在你的上面。
 The map gets busier.	地图会更热闹。
@@ -4841,7 +4843,6 @@ A shared structure may be worn in one game and whole in another.	共享建筑可
 You can ride on through friends' ziplines.	你可以继续使用好友的高空滑索。
 Missing links are repaired and levels raised in your world.	缺失的链接会被修复，等级会在你的世界里提高。
 Friends' ziplines may not connect to yours.	好友的高空滑索可能无法与你的连接。
-P, then Next page, lists what the others are delivering and where.	P，再按“下一页”，列出其他人在送什么、送到哪里。
 You have to ask what the others are delivering.	你得自己去问其他人在送什么。
 Off: {1}	关：{1}
 On: {1}	开：{1}

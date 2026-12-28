@@ -47,6 +47,9 @@ std::u16string droppedBy(const Case& c,const Input& in){
     return {};
 }
 bool friendHolds(const Friend& f,const Case& c){
+#ifndef MUTANT_CASEMARKERS_MINE
+    if(c.mine)return false;   // his own, also where a friend has the same name
+#endif
     if(!c.holder.empty()&&!f.id.empty()&&c.holder==f.id)return true;
     if(!c.holderName.empty()&&!f.name.empty()&&f.name==clean(c.holderName))return true;
     return false;

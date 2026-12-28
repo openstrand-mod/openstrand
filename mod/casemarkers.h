@@ -16,6 +16,7 @@ constexpr size_t MaxMarkers=64;
 // One case of the ledger, in game axes (z up).
 struct Case {
     std::string id, where, holder, holderName, owner;
+    bool mine=false;                             // this player carries it
     std::array<double,3> at{};
     uint64_t mission=0; int unit=-1; int64_t area=0;   // area: the map it lies in (0: not known, shown on any)
 };

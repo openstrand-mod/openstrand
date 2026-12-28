@@ -533,7 +533,7 @@ namespace mod_runtime {
                  auto it=view->state.players.find(int64_t(world::storystate::partyOf(c.owner)));
                  if(it!=view->state.players.end()&&!it->second.name.empty())in.names[c.owner]=mod::serverinfo::wide(it->second.name);}}}
         for(auto& c:caseCore->units()){
-            mod::casemarkers::Case x;x.id=c.id;x.where=c.where;x.holder=c.holder;x.holderName=c.holderName;x.owner=c.owner;
+            mod::casemarkers::Case x;x.id=c.id;x.where=c.where;x.holder=c.holder;x.holderName=c.holderName;x.owner=c.owner;x.mine=!caseAccount.empty()&&c.holder==caseAccount;
             x.mission=c.mission;x.unit=c.unit;x.area=c.area;x.at=swapAxes(c.at);   // the ledger's wire place -> the game's axes
             in.cases.push_back(std::move(x));}
         // The other players' HUD markers that exist now (far players on the map, not those drawn as bodies): their names

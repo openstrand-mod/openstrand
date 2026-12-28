@@ -36,6 +36,7 @@ struct Facts {
     bool terminal=false,handPage=true,cargoPage=false,voteScene=false;int64_t voteDecidedMs=-1;bool cardTerminal=true,cardCutscene=true;
     bool box=false;                // a box of the game is open on that page (ui.h dialogOpen): the hand-in card waits, both stand in the same place
     bool roomy=false;              // a card of the overlay shows the rows: it wraps, so names are whole
+    std::set<int64_t> partial;     // the orders the terminal's open page hands in as a part only (handin_gate.h Choice::Partial): nobody is asked
     std::set<int64_t> elsewhere;   // the orders handed in somewhere else than where this porter stands (storycards::elsewhere)
 };
 // Which of the two is shown now.

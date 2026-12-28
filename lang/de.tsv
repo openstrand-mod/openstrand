@@ -794,7 +794,7 @@ Time limit	Zeitlimit
 {#1} km	{#1} km
 When it is over, the most points win.	Am Ende gewinnen die meisten Punkte.
 When it is over, the job is failed.	Am Ende ist der Job gescheitert.
-Players	Spielerzahl
+Players	Spieler
 How many can play it together.	Wie viele ihn zusammen spielen können.
 Everyone begins with	Alle beginnen mit
 {#1} crate	{#1} Kiste
@@ -3331,10 +3331,7 @@ Off: F4 only shows the panel.	Aus: F4 zeigt nur das Feld.
 Off: only the menu has it.	Aus: Die Liste gibt es nur im Menü.
 Group menu	Gruppenmenü
 One menu in the game for what the group shares: what waits for you, what you have and who has your things, what happened, and what can be taken back.	Ein Menü im Spiel für das, was die Gruppe teilt: was auf dich wartet, was du hast und wer deine Sachen hat, was passiert ist und was sich zurückholen lässt.
-Tap the key of the group panel (F4); held, it shows the panel.	Tippe die Taste des Gruppenfelds (F4) an; gehalten zeigt sie das Feld.
 There is no menu: F4 only shows the group panel, and F9 fetches everything that waits for you at once.	Es gibt kein Menü: F4 zeigt nur das Gruppenfeld, und F9 holt alles, was auf dich wartet, auf einmal ab.
-Tap F4 in the game: what waits for you, what you have and who has your things, what happened, and what can be taken back.	Tippe im Spiel F4 an: was auf dich wartet, was du hast und wer deine Sachen hat, was passiert ist und was sich zurückholen lässt.
-Held, F4 shows the group panel.	Gehalten zeigt F4 das Gruppenfeld.
 Needs Drawing over the game.	Braucht Einblendungen im Spiel.
 What happened while I was away	Was in meiner Abwesenheit passiert ist
 When you come back, a card says once what your friends did with your cargo and how far the story got.	Wenn du zurückkommst, sagt dir eine Karte einmal, was deine Freunde mit deiner Fracht gemacht haben und wie weit die Story gekommen ist.
@@ -3386,7 +3383,6 @@ You are back on your own save.	Du bist wieder bei deinem eigenen Spielstand.
 The other one is kept in its history.	Der andere bleibt in dessen Verlauf.
 Order In Progress: No. {#1} "{2}" - {#3}	Laufender Auftrag: Nr. {#1} „{2}“ - {#3}
 T (also the game's camera)	T (auch die Kamera des Spiels)
-F4 (also the group panel)	F4 (auch das Gruppenfeld)
 Mouse 4 (also the game's blow)	Maustaste 4 (auch der Schlag im Spiel)
 Mouse 5 (also the game's kind of ammunition)	Maustaste 5 (auch die Munitionsart im Spiel)
 1 item given back to you	1 Gegenstand an dich zurückgegeben
@@ -3440,6 +3436,25 @@ Wait for the others at the destination	Warte am Ziel auf die anderen
 You can:	Du kannst:
 Skipping for everyone	Wird für alle übersprungen
 Then confirm again.	Dann erneut bestätigen.
+A short card at the top left says what a shared story order waits for, and other cards show what to hand in and how a cutscene vote stands.	Eine kurze Karte oben links sagt, worauf ein geteilter Story-Auftrag wartet; andere Karten zeigen, was abzugeben ist und wie eine Abstimmung über eine Zwischensequenz steht.
+Press F4.	Drücke F4.
+A friend's question to finish a story order early opens on a card, where you agree or decline.	Fragt ein Freund, ob ein Story-Auftrag früher abgeschlossen werden soll, erscheint eine Karte, auf der du zustimmst oder ablehnst.
+Questions to finish early come as short messages; you answer by holding F10 or in the group menu.	Fragen zum früheren Abschließen kommen als kurze Meldungen; du antwortest, indem du F10 hältst, oder im Gruppenmenü.
+You see shared story cases only in the game's own view, on the story cards and in the group menu.	Du siehst geteilte Story-Kisten nur in der eigenen Ansicht des Spiels, auf den Story-Karten und im Gruppenmenü.
+Press O to see who is on the server, how far away and in what state.	Drücke O, um zu sehen, wer auf dem Server ist, wie weit weg und in welchem Zustand.
+P lists what the others are delivering and who is on each order.	P zeigt, was die anderen ausliefern und wer an welchem Auftrag ist.
+Watch a player near you make a delivery through their view, from the group menu's Players page (press O).	Sieh einem Spieler in deiner Nähe bei einer Lieferung aus dessen Sicht zu, über die Seite „Spieler“ im Gruppenmenü (O drücken).
+A card at the top left says what a shared story order waits for, with cards at the terminal and for a cutscene vote.	Eine Karte oben links sagt, worauf ein geteilter Story-Auftrag wartet; dazu kommen Karten am Terminal und bei einer Abstimmung über eine Zwischensequenz.
+F4 opens the group menu with the orders and who has the cases.	F4 öffnet das Gruppenmenü mit den Aufträgen und wer die Kisten hat.
+Press F4 in the game: what waits for you, who has your things, what happened, what can be taken back, and who is here.	Drücke im Spiel F4: was auf dich wartet, wer deine Sachen hat, was passiert ist, was sich zurücknehmen lässt und wer hier ist.
+Press O to see who is on the server, how far away and in what state, and be shown the way to them.	Drücke O, um zu sehen, wer auf dem Server ist, wie weit weg und in welchem Zustand, und um dir den Weg dorthin zeigen zu lassen.
+Without the group menu, hold O.	Ohne Gruppenmenü: O halten.
+Press P to see the orders the other players are on, and who is on each.	Drücke P, um die Aufträge der anderen zu sehen und wer an welchem ist.
+Player list: press O	Liste der Spielenden: O drücken
+F4 (also the group menu)	F4 (auch das Gruppenmenü)
+Confirm {1} hands in what you carry.	Bestätigen {1} gibt ab, was du trägst.
+The order stays open for the other cases.	Der Auftrag bleibt für die übrigen Kisten offen.
+Delay to the server	Verzögerung zum Server
 Partial delivery is possible: hand in what you carry.	Teillieferung ist möglich: Gib ab, was du trägst.
 Confirm again within {#1} s.	Innerhalb von {#1} s erneut bestätigen.
 [Order No. {#1}] {*2}	[Auftrag Nr. {#1}] {*2}
@@ -3990,13 +4005,11 @@ Fights and bosses	Kämpfe und Bosse
 Keys	Tasten
 Load cargo onto a friend's vehicle: hand-over key (everyone)	Fracht auf das Fahrzeug von Freunden laden: Übergabetaste (alle)
 Gestures: number pad 1 to 5	Gesten: Ziffernblock 1 bis 5
-Player list: hold O	Liste der Spielenden: O halten
 Share map pins (everyone)	Kartenmarkierungen teilen (alle)
 Signals of players near (everyone)	Signale von Spielenden in der Nähe (alle)
 Lost cargo notices (everyone)	Hinweise auf verlorene Fracht (alle)
 Materials and repairs together (everyone)	Materialien und Reparaturen gemeinsam (alle)
 Signs at once (everyone)	Schilder sofort (alle)
-Story orders on screen: strip and group panel	Story-Aufträge auf dem Bildschirm: Leiste und Gruppenfeld
 Story cases on the map	Story-Kisten auf der Karte
 Mod status screen (F5)	Mod-Statusanzeige (F5)
 Drawing over the game	Einblendungen im Spiel
@@ -4528,7 +4541,6 @@ The default is 15.	Der Standard ist 15.
 Quick chat wheel	Schnellchat-Rad
 Hold X in the game to pick one of eight fixed lines to say to the group.	Halte im Spiel X, um eine von acht festen Zeilen für die Gruppe zu wählen.
 Needs text chat on the server.	Braucht Textchat auf dem Server.
-Watch a player near you make a delivery through their view, from the player list (hold O).	Sieh aus der Liste der Spielenden (O halten) durch ihre Ansicht zu, wie jemand in deiner Nähe eine Lieferung macht.
 Needs Player list and other players shown.	Braucht die Liste der Spielenden und angezeigte andere Spielende.
 Story bosses together	Story-Bosse gemeinsam
 Fights together	Kämpfe gemeinsam
@@ -4591,8 +4603,6 @@ Needs a group server that shares structures.	Braucht einen Gruppenserver, der Ko
 Signs at once	Schilder sofort
 Signs other players put up stand in your game within seconds.	Schilder, die andere aufstellen, stehen binnen Sekunden in deinem Spiel.
 Story orders on screen	Story-Aufträge auf dem Bildschirm
-A strip under the order tracker says what a shared story order waits for.	Eine Leiste unter der Auftragsübersicht sagt, worauf ein gemeinsamer Story-Auftrag wartet.
-Hold F4 for the group panel: every case and who has it, the players, the rules, open questions.	Halte F4 für das Gruppenfeld: jede Kiste und wer sie hat, die Spielenden, die Regeln, offene Fragen.
 Group play only.	Nur im Gruppenspiel.
 The cases of your shared story orders show where they lie on the ground, and the map marks each one.	Die Kisten deiner gemeinsamen Story-Aufträge zeigen, wo sie am Boden liegen, und die Karte markiert jede.
 A friend carrying one is marked on their own marker.	Wer eine trägt, ist an der eigenen Markierung kenntlich.
@@ -4624,8 +4634,6 @@ Off keeps your own Sam.	Aus behält deinen eigenen Sam.
 Gestures	Gesten
 Keys 1 to 5 on the number pad make your character gesture, and the players near you see it.	Die Tasten 1 bis 5 auf dem Ziffernblock lassen deine Figur gestikulieren, und die Spielenden in deiner Nähe sehen es.
 Player list	Liste der Spielenden
-Hold O to list the players on the server with distance and state.	Halte O, um die Spielenden auf dem Server mit Entfernung und Zustand aufzulisten.
-[ and ] mark one and show where they are; the camera does not follow them.	[ und ] markieren jemanden und zeigen, wo die Person ist; die Kamera folgt nicht.
 Share Odradek scans	Odradek-Scans teilen
 Share map pins	Kartenmarkierungen teilen
 The pins you put on your map show on the other players' maps with your name, and theirs on yours.	Die Markierungen auf deiner Karte erscheinen mit deinem Namen auf den Karten der anderen, und ihre auf deiner.
@@ -4648,7 +4656,6 @@ Ziplines across players	Seilrutschen über Spielende hinweg
 The ziplines other players built join your network: broken links are repaired and levels are shared.	Die Seilrutschen, die andere gebaut haben, schließen sich deinem Netz an: Kaputte Verbindungen werden repariert, und Stufen werden geteilt.
 Needs Build other players' structures in Settings.	Braucht „Konstruktionen anderer bauen“ unter Einstellungen.
 Shared delivery board	Gemeinsame Lieferungstafel
-Press P, then Next page, to see the other players' active orders with destination and cargo.	Drück P, dann Nächste Seite, um die aktiven Aufträge der anderen mit Ziel und Fracht zu sehen.
 The server's board rule must allow it.	Die Tafelregel des Servers muss es erlauben.
 Boss Battle replays together	Bosskampf-Wiederholungen gemeinsam
 F1 does the same.	F1 tut dasselbe.
@@ -4789,7 +4796,6 @@ Materials and repairs of a structure follow the structure, whoever pays.	Materia
 Materials and repairs stay in each game.	Materialien und Reparaturen bleiben in jedem Spiel.
 Signs your friends put up stand in your world within seconds.	Schilder, die deine Freunde aufstellen, stehen binnen Sekunden in deiner Welt.
 Signs reach you only the slow way.	Schilder erreichen dich nur auf dem langsamen Weg.
-A short strip under the order tracker says what a shared story order waits for, and holding F4 shows the whole group panel with the game's own text.	Eine kurze Leiste unter der Auftragsübersicht sagt, worauf ein gemeinsamer Story-Auftrag wartet, und F4 gehalten zeigt das ganze Gruppenfeld mit dem eigenen Text des Spiels.
 You see story orders only in the game's own tracker and in short messages.	Du siehst Story-Aufträge nur in der eigenen Übersicht des Spiels und in kurzen Meldungen.
 F5 shows what OpenStrand is doing in this game: the server, which features run and which do not work and why.	F5 zeigt, was OpenStrand in diesem Spiel tut: den Server, welche Funktionen laufen und welche nicht funktionieren, samt Grund.
 You see nothing of this in the game; the log still has it.	Du siehst davon nichts im Spiel; das Log hat es trotzdem.
@@ -4808,17 +4814,13 @@ New ones play.	Neue laufen ab.
 You skip the scenes you know yourself.	Du überspringst die Szenen, die du kennst, selbst.
 In a group with a vote, it votes for you.	In einer Gruppe mit Abstimmung stimmt es für dich ab.
 Every package on a vehicle has its name and a strand of light.	Jedes Paket an einem Fahrzeug hat seinen Namen und einen Lichtstrang.
-A friend's question to finish a story order early opens as a dialog of the game's own, where you agree or decline.	Die Frage eines Freundes, einen Story-Auftrag vorzeitig abzuschließen, öffnet sich als eigener Dialog des Spiels, in dem du zustimmst oder ablehnst.
-Questions to finish early come as short messages; you answer with the group panel's keys.	Fragen zum vorzeitigen Abschließen kommen als kurze Meldungen; du antwortest mit den Tasten des Gruppenfelds.
 Cases of a shared story order show where they lie on the ground, and the map marks each one.	Kisten eines gemeinsamen Story-Auftrags zeigen, wo sie am Boden liegen, und die Karte markiert jede.
-You see shared story cases only in the game's own view and the story panel.	Du siehst gemeinsame Story-Kisten nur in der eigenen Ansicht des Spiels und im Story-Feld.
 Your hand-over key puts the cargo you hold onto a friend's vehicle.	Deine Übergabetaste legt die Fracht, die du hältst, auf das Fahrzeug eines Freundes.
 A case that does not fit is left beside it.	Eine Kiste, die nicht passt, bleibt daneben liegen.
 Only the owner loads a vehicle.	Nur der Besitzer belädt ein Fahrzeug.
 Keys 1 to 5 on the number pad.	Die Tasten 1 bis 5 auf dem Ziffernblock.
 Friends near you see it.	Freunde in deiner Nähe sehen es.
 No gestures.	Keine Gesten.
-Hold O to see who is on the server, how far away and in what state.	Halte O, um zu sehen, wer auf dem Server ist, wie weit weg und in welchem Zustand.
 You find friends on the map only.	Freunde findest du nur auf der Karte.
 Your pins show on your friends' maps with your name, and theirs on yours.	Deine Markierungen erscheinen mit deinem Namen auf den Karten deiner Freunde, und ihre auf deiner.
 The map gets busier.	Die Karte wird voller.
@@ -4838,7 +4840,6 @@ A shared structure may be worn in one game and whole in another.	Eine geteilte K
 You can ride on through friends' ziplines.	Du kannst durch die Seilrutschen deiner Freunde weiterfahren.
 Missing links are repaired and levels raised in your world.	Fehlende Verbindungen werden repariert und Stufen in deiner Welt angehoben.
 Friends' ziplines may not connect to yours.	Die Seilrutschen deiner Freunde verbinden sich vielleicht nicht mit deinen.
-P, then Next page, lists what the others are delivering and where.	P, dann Nächste Seite, listet auf, was die anderen liefern und wohin.
 You have to ask what the others are delivering.	Du musst fragen, was die anderen liefern.
 Off: {1}	Aus: {1}
 On: {1}	An: {1}
