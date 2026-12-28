@@ -43,7 +43,7 @@ def together(library,world):
             wait_ready(server)
             for name,at,player,challenge in [('Ann',(0,0,5),1,line),('Bob',(3,0,5),2,line),('Cee',(2,3,5),3,other),('Dee',(0,300,5),4,line)]:
                 states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(states[name])
-                games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'notices':True,'route':challenge,'route_together':True}))
+                games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'notices':True,'route':challenge,'route_together':True,'route_record_key':75}))
             a,b,cc,d=games
             broadcast_oracle(run(games,15,lambda:all(others(g.status())['bodies']>=2 for g in (a,b,cc))),('the games never saw each other',[others(g.status()) for g in games]))
             oracle(all(route(g.status())['state']=='ready' for g in (a,b,cc)),('not at the start',[route(g.status()) for g in games]))

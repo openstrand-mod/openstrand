@@ -298,7 +298,7 @@ int main() {
      assert(mod::parseConfig(withKeys(relayed,"\"group_boss_replays\":true")).groupBossReplays);                            // the story bosses are on by default
      assert(refused(withKeys(relayed,"\"group_bosses\":false,\"group_boss_replays\":true"))&&refused(withKeys(relayed,"\"group_bosses\":true,\"group_boss_replays\":1")));
      // A route challenge started together (docs/ROUTES.md "Starting together"): off by default; group play with K.
-     assert(!mod::parseConfig(relayed).routeTogether&&mod::parseConfig(withKeys(relayed,"\"route_together\":true")).routeTogether);
+     assert(!mod::parseConfig(relayed).routeTogether&&mod::parseConfig(withKeys(relayed,"\"route_together\":true,\"route_record_key\":75")).routeTogether);
      assert(refused(withKeys(o,"\"route_together\":true"))&&refused(withKeys(relayed,"\"route_together\":1")));                         // no relay; not a bool
      assert(refused(withKeys(relayed,"\"route_together\":true,\"route_record_key\":0")));                                             // no K
      assert(refused(withKeys(porter,"\"relay\":\"127.0.0.1:8090\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"route_together\":true")));}   // no others
@@ -732,8 +732,8 @@ int main() {
         assert(big.size()==mod::ConfigMax);assert(refused(big));                 // ...but "pad" is an unknown key
     }
     // Route challenges (docs/ROUTES.md): "route" in the string's own form (the mod decodes it whole when it starts) with
-    // the game provider; the recording key K by default, 0 off, never F2 or another co-op key.
-    {   auto c=mod::parseConfig(withKeys(game,"\"route\":\"DSR1-ABCDE-12345\""));assert(c.route=="DSR1-ABCDE-12345"&&c.routeRecordKey==0x4b);
+    // the game provider; the recording key off unless given (the launcher has no page for routes any more), never F2 or another co-op key.
+    {   auto c=mod::parseConfig(withKeys(game,"\"route\":\"DSR1-ABCDE-12345\""));assert(c.route=="DSR1-ABCDE-12345"&&c.routeRecordKey==0);
         assert(mod::parseConfig(game).route.empty());
         for(auto bad:{"\"dsr1-abcde\"","\"DSG-ABCDE-12345\"","\"DSR1-ABCDU-12345\"","\"DSR1-ABCDE 12345\"","\"DSR1-\"","\"DSR1-ABCD\"","1","true"})
             assert(refused(withKeys(game,std::string("\"route\":")+bad)));

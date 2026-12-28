@@ -28,7 +28,7 @@ oracle=oracle_for('route-world')
 
 def game(folder,library,name,state,extra):
     os.environ['XDG_STATE_HOME']=str(state)
-    return Game(folder,library,name,(0,0,5),others=0,extra=dict(dict(virtual_pad=True),**extra))
+    return Game(folder,library,name,(0,0,5),others=0,extra=dict(dict(virtual_pad=True,route_record_key=75),**extra))
 def log(g):return next(g.root.glob('mod-*.log')).read_text()
 def routes(g):return g.root/'routes'   # beside the mod's config (redirect-data\\mod in a game)
 

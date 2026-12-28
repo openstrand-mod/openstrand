@@ -17,7 +17,7 @@ inline constexpr Key Keys[]={
     {"group",0x73,"Your group"},{"play",0x7a,"Something to play"},{"help",0x70,"All the co-op keys (hold)"},{"status",0x74,"What works and what does not"},
     {"quick_chat",'X',"Quick chat (hold)"},{"text_chat",'Y',"Text chat"},{"ping",'B',"Show a place"},{"like",'L',"Like a player"},
     {"players",'O',"Players near you (hold)"},{"server",'P',"The server"},{"hand_over",'H',"Hand over cargo, load it, carry a player"},{"rescue",'N',"Help a caught player, give blood"},
-    {"ride",'J',"Ride along, tow"},{"route",'K',"Record a route"},{"alone",0x79,"Skip a scene alone, agree to finish early (hold)"},{"put_aside",0x78,"Put-aside cargo back"},
+    {"ride",'J',"Ride along, tow"},{"alone",0x79,"Skip a scene alone, agree to finish early (hold)"},{"put_aside",0x78,"Put-aside cargo back"},
     {"build",0x75,"Build jobs (Strandbox)"},{"tools",0x76,"Tools and tests"},{"bug",0x71,"Mark a bug"}};
 inline constexpr size_t Count=sizeof Keys/sizeof*Keys;
 using Board=std::array<uint8_t,256>;                               // for every key of the mod the one that is read for it; an exchange: each appears once

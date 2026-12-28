@@ -1190,9 +1190,9 @@ int main(int argc,char** argv) {
             for(auto group:{Group::None,Group::Host}){
                 launcher::Session s;s.group=group;if(group!=Group::None){s.server="100.70.1.2";s.playerId=77;s.noticeToken="Ab12cd34";}
                 const auto before=cfgOk(s);require_exit_msg(before.find("own_keys")==std::string::npos&&mod::parseConfig(before).ownKeys.empty(),"the usual keys are not written");
-                auto b=usual();for(size_t n=0;n<Count;++n)if(!std::strcmp(Keys[n].id,"route"))choose(b,n,'H');   // K records routes, H hands over: the two change places
+                auto b=usual();for(size_t n=0;n<Count;++n)if(!std::strcmp(Keys[n].id,"ride"))choose(b,n,'H');   // J rides along, H hands over: the two change places
                 s.choices.ownKeys=format(b);const auto c=mod::parseConfig(cfgOk(s));
-                require_exit_msg(c.ownKeys=="hand_over=K,route=H"&&c.routeRecordKey==0x4b&&(group==Group::None||c.handoverKey==0x48),"the chosen keys reach the mod");}
+                require_exit_msg(c.ownKeys=="hand_over=J,ride=H"&&c.routeRecordKey==0&&(group==Group::None||c.handoverKey==0x48),"the chosen keys reach the mod");}
             // the line under a key
             using launcher::keyWarning;
             require_exit_msg(keyWarning('G')=="The game uses this key too: both react."&&keyWarning('B').empty()&&keyWarning(0x77).find("list of its keys")!=std::string::npos&&keyWarning(0x7b).find("Steam")!=std::string::npos&&keyWarning(0).empty(),"a key of the game's is said");}

@@ -135,7 +135,7 @@ ds::voice::VoiceWorker voiceWorker;
 bool voiceMuted=false,voiceDeafened=false,voiceSawGame=false,voiceDevicesLoaded=false;
 std::vector<ds::voice::AudioDevice> voiceInputs,voiceOutputs;
 enum {Name=101,Host,Join,Solo,Primary,Paste,Status,Invite,Copy,BackUp,OpenSaves,GamePath,Port,Protocol,Guide,Home,Diagnose,Import,Remove,GroupPolicy,Strand,Owner,BuildReceived,OthersDrawn,
-      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JIdeas,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,QuickChatBox=300,Spectate,FightsBox,EnemyAuth,CutsceneSkip,PlayChange,HostShared,HostOwn,StoryFinish,StoryEarly,StoryLead,CrashNote,CrashSend,CrashDismiss,LanguageBox,WhatsNew,FirstTime,Discord};
+      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JIdeas,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateAuto,UpdatePre,UpdateNote,PubChoice,QuickChatBox=300,Spectate,FightsBox,EnemyAuth,CutsceneSkip,PlayChange,HostShared,HostOwn,StoryFinish,StoryEarly,StoryLead,CrashNote,CrashSend,CrashDismiss,LanguageBox,WhatsNew,FirstTime,Discord};
 const char* PolicyNames[]={"friends","solo","public"};
 const char* CutsceneRules[]={"each","majority","all","host"};   // the order of the choices of CutsceneSkip
 HWND child(int id){return GetDlgItem(window,id);}
@@ -150,7 +150,7 @@ void error(const std::exception& e){diagnostic.Line(std::string("error: ")+e.wha
 // control(page,id,...) and shown by render().
 // The Group settings page's built features and key choices (group_features.h extras(), the three key pickers), beside the first set.
 enum {HelpEachOther=400,GroupLoad,GestureBox,GroupRoster,GroupMarkers,GroupSignals,LostCargoNotices,GroupMaterials,GroupSigns,StoryPanel,CaseMarkers,StatusScreen,KeepOwnLook,StoryCatchUp,StoryOffer,RiderPose,VehiclePush,ParkedVehicles,GroupVoidouts,GroupFootpaths,GroupWear,GroupZiplines,GroupBoard,
-      KeysBox,CutsceneWatch,KeysReset,MyCharacter,ShowCharacters,SelfCharacter,JoinerCargo,TakeGear,OverlayBox,StyleStory,StyleTogether,StyleOwn,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,PortFx,SkipBtCamera,SkipResults,SkipLoadingWait,SkipScenes,CargoLabels,Normal,NormalWhat,NormalNote,NormalBtCamera,NormalResults,NormalLoading,NormalScenes,NormalLabels,PeopleOnWay,HideTips,NormalTips,GroupMenuBox,GroupMenuNews,RuinedCargo,SuitColor,FinishMyself,HNewTest=869,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,HVeteran,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
+      KeysBox,CutsceneWatch,KeysReset,MyCharacter,ShowCharacters,SelfCharacter,JoinerCargo,TakeGear,OverlayBox,StyleStory,StyleTogether,StyleOwn,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,SkipBtCamera,SkipResults,SkipLoadingWait,SkipScenes,CargoLabels,Normal,NormalWhat,NormalNote,NormalBtCamera,NormalResults,NormalLoading,NormalScenes,NormalLabels,PeopleOnWay,HideTips,NormalTips,GroupMenuBox,GroupMenuNews,RuinedCargo,SuitColor,FinishMyself,HNewTest=869,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,HVeteran,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
 // The mod's keys (common/ownkeys.h), one row each: what it does, the list, and a line when the game does something with the chosen one too.
 enum {OwnKeyName=1000,OwnKeyList=1100,OwnKeyNote=1200};bool showKeys=false;
 const std::pair<int,const char*> ExtraControls[]={{HelpEachOther,"help_each_other"},{GroupLoad,"group_load"},{GestureBox,"gestures"},{GroupRoster,"group_roster"},{GroupMarkers,"group_markers"},
@@ -2389,7 +2389,6 @@ void layoutSettings(int W){
     y+=settingsRow(225,OthersDrawn,y,col,100,W)+0;
     if(adv){y+=settingsRow(221,Port,y,col,100,W);}
     y+=14;place(HGroup,X0,y,W,26);y+=34;
-    option(PortMapBox,0,W);h=wrapH(PortFx,W-30);place(PortFx,X0+30,y-2,W-30,h);y+=h+6;
     option(BuildReceived,0,W);
     if(adv){
         y+=16;place(CoopRules,X0,y,W,26);y+=34;
@@ -3103,7 +3102,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id==UpdateAuto||id==UpdatePre){auto on=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;(id==UpdateAuto?updateSettings.check:updateSettings.prereleases)=on;saveSettings();}
                 if(id==HostSteam){saved.steamJoin=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();if(!saved.steamJoin)closeHostLink();else if(share.active&&gameWasUp)openHostLink(strandSession,false);render();}
                 if(id==HostWorld){hostSet.world=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();}
-                if(id==BuildReceived||id==PublishJobs||id==PortMapBox||id==HostPort){auto checked=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;if(id==BuildReceived)buildReceived=checked;if(id==PublishJobs)publishJobs=checked;if(id==PortMapBox||id==HostPort){portMapping=checked;for(int box:{int(PortMapBox),int(HostPort)})SendMessageW(child(box),BM_SETCHECK,checked?BST_CHECKED:BST_UNCHECKED,0);if(!checked)stopPortMapping();else if(id==HostPort)openPortEarly();}saveSettings();if(id==HostPort)render();}
+                if(id==BuildReceived||id==PublishJobs||id==HostPort){auto checked=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;if(id==BuildReceived)buildReceived=checked;if(id==PublishJobs)publishJobs=checked;if(id==HostPort){portMapping=checked;if(!checked)stopPortMapping();else if(id==HostPort)openPortEarly();}saveSettings();if(id==HostPort)render();}
                 if(id==QuickChatBox||id==Spectate||id==EnemyAuth||id==FightsBox){
                     auto checked=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;auto& g=groupChoices;
                     bool* flag=id==QuickChatBox?&quickChat:id==Spectate?&g.spectate:id==EnemyAuth?&g.enemyAuthority:&g.fights;
@@ -3206,9 +3205,6 @@ void buildControls(){
     label(PageSettings,CoopRules,L"Co-op rules");
     control(PageSettings,PublishJobs,L"BUTTON",L"Publish jobs from Strandbox on group servers (opt-in)",BS_AUTOCHECKBOX);
     SendMessageW(child(PublishJobs),BM_SETCHECK,publishJobs?BST_CHECKED:BST_UNCHECKED,0);
-    control(PageSettings,PortMapBox,L"BUTTON",L"Open my router's port while I host",BS_AUTOCHECKBOX);
-    SendMessageW(child(PortMapBox),BM_SETCHECK,portMapping?BST_CHECKED:BST_UNCHECKED,0);
-    label(PageSettings,PortFx,L"Turn it on when you host and a friend outside your home cannot join, unless you both use Tailscale. Your router then lets players reach this PC while you host.");
     control(PageSettings,AdvancedBox,L"BUTTON",L"Show every setting",BS_AUTOCHECKBOX);SendMessageW(child(AdvancedBox),BM_SETCHECK,showAll?BST_CHECKED:BST_UNCHECKED,0);
     label(PageSettings,223,L"Rules of a new group world:");control(PageSettings,GroupPolicy,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     for(auto name:{L"Friends: everything shared",L"Solo archive: one player",L"Public: members, review, limits"})SendMessageW(child(GroupPolicy),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
@@ -3307,14 +3303,14 @@ void buildControls(){
     for(size_t n=0;n<ad::settings().size();++n){label(PageGroup,EffectBase+int(n),L"");ui::kind(child(EffectBase+int(n)),ui::Kind::Caption);}
     for(auto& l:StyleLists){auto x=ad::setting(l.second);for(auto& v:x->values)SendMessageW(child(l.first),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(wtext(ad::listLabel(*x,v)).c_str()));}
     for(auto& c:NormalChoices){auto x=ad::setting(c.key);for(auto& v:x->values)SendMessageW(child(c.normal),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(wtext(ad::listLabel(*x,v)).c_str()));}
-    showChoices();ui::kind(child(298),ui::Kind::Caption);showCharacter();
+    showChoices();for(int id:{298,281,283})ui::kind(child(id),ui::Kind::Caption);showCharacter();
     // Look: group headings, quiet descriptions, the segmented choice, what the status lines are.
     heading(PageSaves,HSaves,L"Co-op saves");
     heading(PageJobs,HJobs,L"Jobs on your server");heading(PageJobs,HJobImport,L"A job somebody sent you: paste its link or its text");
     heading(PageSettings,HGame,L"Game");heading(PageSettings,HGroup,L"Hosting and joining");heading(PageSettings,HVoice,L"Voice");heading(PageSettings,HLinks,L"Invite links");
     heading(PageGroup,HMine,L"My character");heading(PageGroup,HVeteran,L"I have played this before");heading(PageGroup,HStory,L"Story");heading(PageGroup,HTogether,L"Playing together");heading(PageGroup,HCutscenes,L"Cutscenes");
     for(int id:std::initializer_list<int>{260,263,267,StyleNote})dim(id);
-    ui::kind(child(StyleWho),ui::Kind::Heading);ui::kind(child(PortFx),ui::Kind::Caption);ui::kind(child(StyleForAllFx),ui::Kind::Caption);ui::kind(child(StyleWatch),ui::Kind::Status);ui::tone(child(StyleWatch),th::Tone::Warn);
+    ui::kind(child(StyleWho),ui::Kind::Heading);ui::kind(child(StyleForAllFx),ui::Kind::Caption);ui::kind(child(StyleWatch),ui::Kind::Status);ui::tone(child(StyleWatch),th::Tone::Warn);
     heading(PageAbout,HAbout,L"About");heading(PageAbout,HUpdates,L"Updates");heading(PageAbout,HHelp,L"Help and support");
     ui::kind(child(CoopRules),ui::Kind::Heading);headingIds.push_back(CoopRules);
     for(int id:std::initializer_list<int>{202,203,210,211,220,222,224,230,JInfo,JQueued,JNote,UpdateNote})dim(id);

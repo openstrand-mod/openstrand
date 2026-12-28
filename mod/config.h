@@ -256,8 +256,8 @@ struct Config {
     // Off by default; not run live with the mod.
     bool offerStrand=false;
     // Route challenges (route.h, docs/ROUTES.md): the challenge this game runs ("DSR1-...", checked when the config is
-    // read; empty: none), and the key that starts and stops recording a route (a virtual-key code; 0: off; K by default).
-    std::string route;unsigned routeRecordKey=0x4b;
+    // read; empty: none), and the key that starts and stops recording a route (a virtual-key code; 0, the default: off, as in every start by the launcher).
+    std::string route;unsigned routeRecordKey=0;
     bool routeTogether=false;    // route_together: K at the start of the challenge starts it with the players near who run it too (docs/ROUTES.md "Starting together")
     // Jobs (jobs.h, jobrunner.h, docs/reference/features/jobs.md): the runner, off unless asked for (test mode turns it on). `job`: a
     // job to load at the start (a DSJ1- paste string, a DSR1- route challenge or a file name in the mod folder's jobs\);
