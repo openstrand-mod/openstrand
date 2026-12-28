@@ -3591,3 +3591,21 @@ Guide: [first-time.md](players/first-time.md). Live on a second PC that had neit
 - It found that a host who had copied the invite was asked to join it, that the friend was asked what to do with "another player's cargo" that was the spare boots, and that the friend read "Another game is already signed in" while the line came back. All three are fixed and covered by tests. The new question was seen in the game the same day (in German): two buttons, **Put it aside** put three things of the copy on the server, the menu showed them as waiting, and **F9** gave them back.
 
 Not seen yet: somebody who has never used a mod doing it, and a host and a friend in two homes.
+
+## The mod's own cards and pages (2026-12-28)
+
+Design: [overlay.md](reference/features/overlay.md). Tests without the game: `make -C mod groupmenu-test askbox-test hudcards-test storycards-test chatfeed-test help-test`.
+
+Two games on one PC in one group, Episode 3, order 24 (three cases, all needed):
+
+- **Questions:** the question about cargo from a friend's save and the question to finish an order early came as cards, were answered with the controller and did not come back.
+- **Story strip:** who has which case, a case on the ground ("Still to pick up: 1 case"), two cases delivered, and "Pick up at the destination", each in both games within a second or two.
+- **Hand-in card:** the cases on the back and the missing one. With two of three cases the terminal takes a part: the card says so and nobody is asked.
+- **Finishing early:** order 24 cannot be finished without its third case, so the test made the terminal of one game offer it. The first confirm handed in nothing and asked; the other game showed the question with its 60 seconds, the asking one the count. After the yes the card said "Confirm again within 90 s", and the second confirm finished the order. The friend was told who had handed it in.
+- **Group menu:** opened with F4, P, O and F5 on their pages: the story, players and deliveries under way by the order's name, the status of the mod's parts.
+- **Chat, F1 and watching:** the typing box, lines from both players, the page of keys, and the line with **Stop watching**.
+- **Cutscene vote:** both games accepted the order at the same moment and saw the same scene; the card "SKIP? 0 of 2 voted" stood at the top right in both and went with the scene.
+- **Without the story cards** F4 still opens the menu. **Without Drawing over the game** the keys page, the status pages of F5 and the typing line came as the game's own text.
+- It found that a player's own cases were written on a friend of the same name, that the card promised a question the terminal never asks, that "While you were away" came for something that happened during play, and that an answered question came back for a second. All four are fixed.
+
+Not seen yet: keyboard and mouse in the cards and the menu, 1440p, and three players.

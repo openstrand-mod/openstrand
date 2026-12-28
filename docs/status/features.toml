@@ -2818,10 +2818,10 @@ area = "orders"
 priority = 3
 keys = ["story_early_finish"]
 status = "Experimental"
-verified = "partly 2026-12-01"
-record = "docs/VERIFICATION.md#shared-story-cases"
+verified = "partly 2026-12-28"
+record = "docs/VERIFICATION.md#the-mods-own-cards-and-pages-2026-12-28"
 next = "live-test"
-task = "Verify the early finish with the ledger: the units others delivered are read from the ledger. Passed with the earlier transport (2026-12-01); the ledger path has not run live. Also with a controller, in other menus and on orders other than No. 1."
+task = "Asked, agreed and finished between two games with the ledger (2026-12-28, order 24, answered with the controller). Left: three players, somebody who does not answer, and an order the game itself lets finish early."
 test = "Setup: three players on one group server with **Finishing early** set to ask, the same story order of six cases under way. Do: one player hands in two cases at the destination; the others hold F10; the player confirms again. Then the same with one player who does not answer, and with all. Expect: the first confirm returns to the terminal's menu with nothing handed in, the others are asked, the second confirm finishes the order; without every answer, and under all, it does not, and a partial delivery still works."
 needs = "two-pcs"
 

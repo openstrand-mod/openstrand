@@ -202,7 +202,7 @@ void Runtime::tickStoryPanel(uint64_t now){
     if(terminalNow&&sampler){const int page=mod::ui::terminalPage(*sampler,sampler->base);f.handPage=mod::ui::handInPage(page);f.cargoPage=page==mod::ui::PageHandOver;f.box=f.handPage&&mod::ui::dialogOpen(*sampler,sampler->base);
         if(f.handPage){uint64_t missions=0;const mod::handin::Read read=[this](uint64_t at,void* out,size_t n){return sampler->read(at,out,n);};
             if(sampler->read(sampler->base+mod::game::DSMissionSystem::Slot,&missions,8)&&missions)
-                for(auto& g:mod::handin::readBatch(read,missions+mod::handin::BatchAt).groups)if(g.choice==mod::handin::Choice::Partial)f.partial.insert(int64_t(g.order));}}
+                {const auto b=mod::handin::readBatch(read,missions+mod::handin::BatchAt);f.handing=b.known;for(auto& g:b.groups)if(g.choice==mod::handin::Choice::Partial)f.partial.insert(int64_t(g.order));}}}
 #endif
     if(terminalNow&&f.inWorld)for(auto& [mission,m]:caseMissions)   // where each shared order is handed in, from the last look at the orders
         if(m.hasDestination&&mod::storycards::elsewhere(m.destination,{cache.local.position[0],cache.local.position[1],cache.local.position[2]}))f.elsewhere.insert(int64_t(mission));
@@ -218,7 +218,7 @@ void Runtime::tickStoryPanel(uint64_t now){
     tickStatusScreen(now,f);
     const bool same=statusOpen==statusShown&&f.inWorld==storyFacts.inWorld&&f.cutscene==storyFacts.cutscene&&f.loading==storyFacts.loading&&f.paused==storyFacts.paused
                     &&f.photoMode==storyFacts.photoMode&&f.dead==storyFacts.dead&&f.held==storyFacts.held&&f.tracker==storyFacts.tracker
-                    &&f.elsewhere==storyFacts.elsewhere&&f.partial==storyFacts.partial&&f.box==storyFacts.box&&f.terminal==storyFacts.terminal&&f.handPage==storyFacts.handPage&&f.cargoPage==storyFacts.cargoPage&&f.voteScene==storyFacts.voteScene&&f.voteDecidedMs==storyFacts.voteDecidedMs;
+                    &&f.elsewhere==storyFacts.elsewhere&&f.partial==storyFacts.partial&&f.handing==storyFacts.handing&&f.box==storyFacts.box&&f.terminal==storyFacts.terminal&&f.handPage==storyFacts.handPage&&f.cargoPage==storyFacts.cargoPage&&f.voteScene==storyFacts.voteScene&&f.voteDecidedMs==storyFacts.voteDecidedMs;
     const bool anything=config.storyPanel&&(mod::storypanel::stripShown(f)||mod::storypanel::panelShown(f)||mod::storycards::handCardShown(f)||mod::storycards::voteCardShown(f)
                         ||storyStripWanted||storyBoardWanted||storyHandWanted||storyVoteWanted);
     if(same&&now<storyPanelAt+(f.held?200:500)){

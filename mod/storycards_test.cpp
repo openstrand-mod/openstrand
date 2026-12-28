@@ -40,7 +40,9 @@ int main(){
     {auto d=golden("terminal_ask");const int i=handOrder(d);auto r=handCardRows(d,i,false,true);
      CHECK(is(r,4,"hands in what you carry.")&&is(r,5,"The order stays open for the other cases.")&&!has(r,"asks"));                    // MUTANT_STORYCARDS_PARTIAL
      storypanel::Facts f;f.inWorld=f.terminal=f.handPage=true;f.partial.insert(d.get("orders").items()[size_t(i)].get("mission").integer());
-     CHECK(has(cards(d,f).hand,"hands in what you carry."));}
+     CHECK(has(cards(d,f).hand,"hands in what you carry."));
+     // Before the page has its list nothing is promised (live gs101: "No orders can be completed" stood beside "asks Porter").   MUTANT_STORYCARDS_EARLY_WORD
+     f.partial.clear();f.handing=false;r=cards(d,f).hand;CHECK(r.size()==4&&!has(r,"Confirm")&&has(r,"Missing: 2"));}
     // A friend handed in: what this player has not picked up himself, the terminal does not take (live gs28).
     {auto r=hand("terminal_pick_up");print("terminal_pick_up",r);
      CHECK(is(r,1,"On your back: 1 (case 1)")&&is(r,2,"Friends delivered: 2, <color name=yellow>yours lie here: case 2</color>"));   // MUTANT_STORYCARDS_PICK_UP

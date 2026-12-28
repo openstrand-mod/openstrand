@@ -20,7 +20,9 @@ bool Runtime::chatHeard(const mod::colours::Text& line){
 bool Runtime::chatTyped(const std::u16string& title,const std::u16string& text){
     chatDirty=true;
     if(chatOnCard()){chatOnCaption=false;return true;}
-    chatOnCaption=true;mod::help::Place place;place.y=700;return chatHud->show(title,text,place);}
+    chatOnCaption=true;mod::help::Place place;place.y=700;
+    if(text.size()<=1)return chatHud->show(std::u16string(),title,place);   // nothing typed yet: the small title fades and only a dash stays (live gs104), while every key goes here
+    return chatHud->show(title,text,place);}
 void Runtime::chatTypedAway(){chatDirty=true;if(std::exchange(chatOnCaption,false))chatHud->hide();}
 void Runtime::chatPaint(mod::overlay::Scene& scene,std::string& key,uint64_t now){
     if(!chatBox||!chatOnCard()){chatDrawFrom=0;return;}

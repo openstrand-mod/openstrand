@@ -407,7 +407,7 @@ Step Finish::step(uint64_t now){
     for(auto& line:info_)if(line.rfind("Asking",0)!=0){told_=line;toldUntil_=now+ToldMs;}   // the question has its own line while it is open
     if(out.hud.empty()&&!blocked_){
         for(auto& [m,t]:tokens_)if(view_.orders.count(m)&&!t.passed)out.hud="Your group agreed: confirm again to finish.";
-        if(out.hud.empty()&&now<toldUntil_)out.hud=told_;
+        if(out.hud.empty()&&now<toldUntil_){out.hud=told_;out.told=true;}
     }
     if(now>=toldUntil_)told_.clear();
 #endif

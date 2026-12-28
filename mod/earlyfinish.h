@@ -38,6 +38,7 @@ struct Step {
     std::vector<groupevents::Event> say;
     std::vector<std::string> info,log;   // info: shown to the player
     std::string hud;                 // while it is not empty
+    bool told=false;                 // hud is only what `info` has just said: for a terminal, which shows no notices
     std::vector<storydialog::Want> dialogs;   // the dialogs wanted now (View::dialogs): a friend's question, this player's own wait
 };
 // The unit numbers a complete choice leaves out; nothing when that is not known for certain.

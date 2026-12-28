@@ -114,7 +114,7 @@ std::string voteWhy(const Value& doc,const storypanel::Facts& f){
     return voteCardShown(f)?"":"hidden";
 }
 
-Rows handCardRows(const Value& doc,int index,bool roomy,bool partial){
+Rows handCardRows(const Value& doc,int index,bool roomy,bool partial,bool handing){
     const auto& orders=doc.get("orders").items();
     if(index<0||size_t(index)>=orders.size())return {};
     const Value& o=orders[size_t(index)];const Names N(doc);const int64_t mission=o.get("mission").integer();
@@ -181,6 +181,9 @@ Rows handCardRows(const Value& doc,int index,bool roomy,bool partial){
         if(out.size()>HandRows)out.resize(HandRows);
         return out;}
 #endif
+#ifndef MUTANT_STORYCARDS_EARLY_WORD
+    if(!handing&&missing>0&&!permit&&!all&&!(asked&&asked->get("mine").string()=="asker"))return out;   // the first page: the terminal has not said yet whether the order can be finished
+#endif
     {Line l(width);l.text(pick.empty()||missing?"Confirm ":"Pick them up, then confirm ").glyph(ConfirmGlyph);
      if(missing==0&&!pick.empty())l.text("");
      else if(missing==0)l.text(" hands in everything: nothing is missing.");
@@ -238,7 +241,7 @@ Rows voteCardRows(const Value& doc,const storypanel::Facts& f){
 
 Cards cards(const Value& doc,const storypanel::Facts& f){
     Cards c;
-    if(handCardShown(f)){const int i=handOrder(doc,f.elsewhere);if(i>=0)c.hand=handCardRows(doc,i,f.roomy,f.partial.count(doc.get("orders").items()[size_t(i)].get("mission").integer())!=0);}
+    if(handCardShown(f)){const int i=handOrder(doc,f.elsewhere);if(i>=0)c.hand=handCardRows(doc,i,f.roomy,f.partial.count(doc.get("orders").items()[size_t(i)].get("mission").integer())!=0,f.handing);}
     if(voteCardShown(f))c.vote=voteCardRows(doc,f);
     return c;}
 }

@@ -58,6 +58,7 @@ void Runtime::tickEarlyFinish(uint64_t now){
     if(config.storyDialogs||storyDialogs.up()){auto wants=step.dialogs;for(auto& w:joinerWants)wants.push_back(std::move(w));driveStoryDialogs(wants,now);}
     // The dialog says the same as the caption: while one is up the caption stays down.
     if(storyDialogs.up())step.hud.clear();
+    if(step.told&&!terminalNow)step.hud.clear();   // the message log has just said it; only a terminal hides that
     for(auto& line:step.log)note((line+"\n").c_str());
     for(auto& line:step.info)storyLines.push_back(mod::debugmenu::wide(line));
     if(!step.say.empty())if(auto* courier=groupCourier())courier->send(std::move(step.say));
