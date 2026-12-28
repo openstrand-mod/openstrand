@@ -1,5 +1,6 @@
 // The editor's screens as pictures, without the game: overlay-shot SCREEN BACKGROUND.ppm OUT.ppm FONTS/ (make overlay-shot).
 // The draft, the hand and the picture are the real ones; only the ground is made up.
+#include "help.h"
 #include "creator.h"
 #include "cards.h"
 #include "arena.h"
@@ -120,6 +121,9 @@ int main(int n,char** a){
         card.story=made({u"[Order No. 24] Prototype Bot Delivery: Distribution Center South of Lake Knot City",u"[Y][Y][B][C][g][+][ ]   You 2, Bea 1, Cid 1, on the ground 1, delivered 1",u"<color name=yellow>Still to pick up: 2 cases</color>, 1 on the ground"});
         card.handIn=made({u"HAND-IN: [Order No. 24] Prototype Bot Delivery: Distribution Center South of Lake Knot City",u"On your back: 2 (1, 2)",u"Friends delivered: 1",u"<color name=yellow>Missing: 4</color> (Bea 1, Cid 1, on the ground 1)",u"Confirm <ds-ficon name=actc_Decide> asks Bea & Cid (60 s)."});
         card.vote=made({u"<color name=yellow>SKIP?</color>  1 of 3 voted . 2 needed . <color name=yellow>12 s</color>",u"Voted: Bea . 2 waiting",u"Skip button = vote . Hold F10 3 s = skip just for you"});}
+    else if(what=="helpkeys"){   // F1 held in play: every key that does something
+        card.play=true;mod::help::Facts f;f.group=0x73;f.status=0x74;f.handover=f.carry=f.load='H';f.rescue='N';f.ride='J';f.roster=f.like=f.pingAim=f.gestures=f.pullFree=true;f.ping='B';f.chat='Y';f.quickChat='X';f.play=0x7a;f.build=0x75;f.server='P';f.route='K';
+        for(auto& g:mod::help::groups(f,[](unsigned k){return k>=0x70&&k<=0x7b?"F"+std::to_string(k-0x6f):std::string(1,char(k));}))card.sheets.push_back({g.title,g.rows});card.sheetsEnd={"F1","Let go to close"};}
     else if(what.rfind("question",0)==0){   // a question to him: a line with its time, and one with more to read
         auto in=[](const char* t){return common::tongue::say(t);};
         card.play=true;auto& q=card.question;q.on=true;q.keys={{"Enter","Choose"},{"Esc","Not now"}};

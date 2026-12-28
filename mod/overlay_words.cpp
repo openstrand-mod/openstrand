@@ -28,7 +28,7 @@ template<class S,class F> void each(S& s,F f){      // f(text,0), for what is pa
      auto& d=m.detail;f(d.title,'n');f(d.text,0);for(auto& x:d.facts){f(x.first,0);f(x.second,'n');}for(auto& x:d.points)f(x,':');for(auto& a:d.acts){cap(a.key);f(a.text,0);}}
     f(s.tidings.title,0);cap(s.tidings.key);f(s.tidings.more,0);for(auto& r:s.tidings.rows){f(r.text,'n');f(r.sub,'|');}
     keys(s.question.keys);keys(s.chat.keys);
-    f(s.asks,0);keys(s.keys);for(auto& g:s.sheets){f(g.title,0);keys(g.rows);}
+    f(s.asks,0);keys(s.keys);for(auto& g:s.sheets){f(g.title,0);keys(g.rows);}cap(s.sheetsEnd.first);f(s.sheetsEnd.second,0);
     cap(s.wheel.key);for(auto& w:s.wheel.words)f(w,0);
     f(s.waiting,0);
     for(auto& n:s.news)f(n.text,'n');

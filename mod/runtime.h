@@ -1164,7 +1164,7 @@ struct Runtime final {
     // drawn by the overlay meanwhile.
     std::atomic<bool> hudCoverWanted{false},hudCovered{false};mod::hudcover::Cover hudCover;bool hudCoverNoted=false;std::vector<mod::overlay::News> hudNews;void tickHudCover(uint64_t now);bool overlaySizeRead=false;void overlaySize(int step);void overlayLanguage();std::string gameTongue,overlayTongue="-";uint64_t tongueAt=0;bool hudTold(const std::u16string&,uint32_t rgb);std::u16string feedWords(const std::u16string&) const,pageWords(const std::u16string&) const;mod::help::Api tongued(mod::help::Api);mod::dialog::Api tongued(mod::dialog::Api);
     // The same rows as cards of the overlay (hudcards.h); the game's text elements are for where it cannot draw.
-    mod::overlay::Note storyNote,storyHandNote,storyVoteNote;uint64_t storyNotesFrom=0;bool storyNotesFailed=false;bool storyOnCards(uint64_t now);void storyPaint(mod::overlay::Scene&,std::string& key);
+    mod::overlay::Note storyNote,storyHandNote,storyVoteNote,earlyNote;uint64_t storyNotesFrom=0;bool storyNotesFailed=false;bool storyOnCards(uint64_t now);void storyPaint(mod::overlay::Scene&,std::string& key);
     bool storyPanelTried=false,storyPanelUp=false;std::string storyPanelWhy;uint64_t storyPanelAt=0;mod::uinative::Tracker storyTracker;
     mod::storypanel::Facts storyFacts;bool storyStripWanted=false,storyBoardWanted=false,storyHandWanted=false,storyVoteWanted=false;uint64_t voteDecidedAt=0;bool voteDecidedSeen=false;bool terminalNow=false;uint64_t gameStateNow=0;std::string storyCardsWhy;uint64_t storyPanelSets=0;int storyLookNotes=0;std::atomic<bool> storyLookFound{false};
     std::atomic<uint64_t> storyLogic{0},storyCanvas{0},storyTaps{0};
@@ -1744,7 +1744,7 @@ struct Runtime final {
     std::unique_ptr<mod::serverinfo::Screen> infoScreen;mod::marker::KeyEdge infoEdge;std::future<mod::strand::Fetched> infoRead;
     // Hold F1: the co-op keys on the game's common telop (help.h). puppet.help (lab): "at <pivot> <x> <y> <stamp>" moves
     // it, "show <stamp>" / "hide <stamp>" hold and release the key for an unattended test.
-    std::unique_ptr<mod::help::Page> helpPage;bool helpTried=false,helpHeld=false;Background<mod::help::Api> helpJob;std::filesystem::path helpCommand;
+    std::unique_ptr<mod::help::Page> helpPage;bool helpTried=false,helpHeld=false,helpCard=false;mod::help::Facts helpFacts;Background<mod::help::Api> helpJob;std::filesystem::path helpCommand;
     void tickHelp(uint64_t now);
     void tickNotices(uint64_t now);
     // --- Test mode (testmode.h, config `test_mode`, README "Test mode"): for alpha testers, off by default. The material

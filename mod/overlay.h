@@ -101,6 +101,7 @@ struct Scene {
     std::string asks,typed;                                 // while something is written: what is asked, and the text so far
     std::vector<std::pair<std::string,std::string>> keys;   // a button and what it does
     std::vector<Sheet> sheets;                              // every key there is, on one card; empty: not asked for
+    std::pair<std::string,std::string> sheetsEnd{"H","closes this"};   // what stands under them
     std::vector<News> news;Steps steps;
     bool cursor=false;float cx=0,cy=0;                      // the mouse's own pointer, in the catalogue
     std::string waiting;                                    // instead of everything else: on the way somewhere

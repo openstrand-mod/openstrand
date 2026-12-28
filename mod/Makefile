@@ -1903,7 +1903,7 @@ game-thread-test-2: build/structures-test build/likes-test build/own-strand-test
 	./build/likes-test
 	./build/own-strand-test
 	./build/help-test
-	python3 -B mutants.py --sources "help_test.cpp help.cpp discovery.cpp" --prefix build/mutant-help- HELP_ANY_TAG HELP_UNFOLDED HELP_NOT_RISEN && echo KILLED 3 help page mutants
+	python3 -B mutants.py --sources "help_test.cpp help.cpp discovery.cpp" --prefix build/mutant-help- HELP_ANY_TAG HELP_UNFOLDED HELP_NOT_RISEN HELP_EMPTY_GROUP && echo KILLED 4 help page mutants
 	./build/groupweather-test
 	./build/othervehicles-test
 	$(MAKE) caseledger-test
@@ -2221,8 +2221,8 @@ stageset-test: build/stageset-test
 	./build/stageset-test
 .PHONY: stageset-test
 # The editor's screens as pictures, without the game: build/overlay-shot SCREEN BACKGROUND.ppm OUT.ppm FONTS/
-build/overlay-shot: hudcards.cpp hudcards.h rowwords.h groupmenu.cpp groupmenu.h overlay_words.cpp ../common/tongue.cpp ../common/build/tongue_tables.inc arena.cpp arena.h cards.cpp cards.h finder.cpp finder.h overlay_shot.cpp overlay_shot.h overlay_ui.cpp overlay_ui.h overlay.cpp overlay.h creator.cpp places.cpp creator.h icons.h flyedit.cpp kits.cpp jobeditor.cpp buildmerge.cpp scenejob.cpp scene.cpp commands.cpp jobaction.cpp jobs.cpp raid.cpp picks.cpp ../common/characters.cpp route.cpp | build
-	$(CXX) $(FLAGS) -DOVERLAY_SHOT -w overlay_shot.cpp chatfeed.cpp hudcards.cpp hudtext.cpp groupmenu.cpp overlay_words.cpp ../common/tongue.cpp arena.cpp cards.cpp finder.cpp jobclient.cpp passers.cpp jobrunner.cpp hostile.cpp hostiledmg.cpp overlay_ui.cpp overlay.cpp creator.cpp places.cpp flyedit.cpp kits.cpp jobeditor.cpp buildmerge.cpp scenejob.cpp scene.cpp commands.cpp jobaction.cpp jobs.cpp raid.cpp picks.cpp ../common/characters.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c ../vendor/imgui/imgui.cpp ../vendor/imgui/imgui_draw.cpp ../vendor/imgui/imgui_tables.cpp ../vendor/imgui/imgui_widgets.cpp -o $@
+build/overlay-shot: help.cpp help.h hudcards.cpp hudcards.h rowwords.h groupmenu.cpp groupmenu.h overlay_words.cpp ../common/tongue.cpp ../common/build/tongue_tables.inc arena.cpp arena.h cards.cpp cards.h finder.cpp finder.h overlay_shot.cpp overlay_shot.h overlay_ui.cpp overlay_ui.h overlay.cpp overlay.h creator.cpp places.cpp creator.h icons.h flyedit.cpp kits.cpp jobeditor.cpp buildmerge.cpp scenejob.cpp scene.cpp commands.cpp jobaction.cpp jobs.cpp raid.cpp picks.cpp ../common/characters.cpp route.cpp | build
+	$(CXX) $(FLAGS) -DOVERLAY_SHOT -w overlay_shot.cpp help.cpp discovery.cpp chatfeed.cpp hudcards.cpp hudtext.cpp groupmenu.cpp overlay_words.cpp ../common/tongue.cpp arena.cpp cards.cpp finder.cpp jobclient.cpp passers.cpp jobrunner.cpp hostile.cpp hostiledmg.cpp overlay_ui.cpp overlay.cpp creator.cpp places.cpp flyedit.cpp kits.cpp jobeditor.cpp buildmerge.cpp scenejob.cpp scene.cpp commands.cpp jobaction.cpp jobs.cpp raid.cpp picks.cpp ../common/characters.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c ../vendor/imgui/imgui.cpp ../vendor/imgui/imgui_draw.cpp ../vendor/imgui/imgui_tables.cpp ../vendor/imgui/imgui_widgets.cpp -o $@
 test: stageset-test
 # The game's own names of its items (itemnames.h).
 ITEMNAMES_SRC = itemnames_test.cpp itemnames.cpp ordernames.cpp discovery.cpp

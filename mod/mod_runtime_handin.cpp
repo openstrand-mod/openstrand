@@ -62,9 +62,12 @@ void Runtime::tickEarlyFinish(uint64_t now){
     for(auto& line:step.info)storyLines.push_back(mod::debugmenu::wide(line));
     if(!step.say.empty())if(auto* courier=groupCourier())courier->send(std::move(step.say));
     const bool taken=cutvoteHudUp||(debugPanel&&debugPanel->isOpen())||(editor&&editor->shown())||(jobBoard&&jobBoard->shown())||(chatBox&&chatBox->typing())||(helpPage&&helpPage->shown())||(roster&&roster->shown());
-    if(!step.hud.empty()&&!jobHudReady())return;
+    const bool onCard=storyOnCards(now);
+    if(!step.hud.empty()&&!onCard&&!jobHudReady())return;
     using W=mod::jobrunner::Telop::Who;
     const auto show=earlyCaption.tick(step.hud,taken,now);
+    if(show.hide&&earlyNote.on){earlyNote={};if(!show.show)return;}
+    if(show.show&&onCard){earlyNote=mod::hudcards::note({mod::debugmenu::wide(common::tongue::say("Story order")),mod::debugmenu::wide(common::tongue::say(step.hud))});return;}   // where a vote stands
     if(!jobHud)return;
     if(show.show){const bool other=telopOwner.show(W::Early);if(show.hide||other)jobHud->hide();
         mod::help::Place place;place.y=800;

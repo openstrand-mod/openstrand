@@ -298,8 +298,8 @@ void keys(const Pen& p,const Scene& s,float y,float mid){
     float x=mid-(all-22*k)/2;for(auto& b:s.keys){x+=p.cap(b.first,x,y)+8*k;p.text(p.f.text,16,x,y+2*k,rgb(0xDCE8EF),b.second,0,0,true);x+=p.wide(p.f.text,16,b.second)+22*k;}}
 // Every key, on one card in the middle.
 void sheets(const Pen& p,const Scene& s){
-    static std::vector<Sheet> last;const float in=p.ease("sheets",s.sheets.empty()?0.f:1.f,18,0);if(!s.sheets.empty())last=s.sheets;if(in<.01f||last.empty())return;
-    const float k=p.k,row=33*k,head=46*k,gap=20*k,cap=132*k;float col=0;for(auto& g:last)for(auto& r:g.rows)col=std::max(col,cap+p.wide(p.f.text,17,r.second)+14*k);
+    static std::vector<Sheet> last;static std::pair<std::string,std::string> foot;const float in=p.ease("sheets",s.sheets.empty()?0.f:1.f,18,0);if(!s.sheets.empty()){last=s.sheets;foot=s.sheetsEnd;}if(in<.01f||last.empty())return;
+    const float k=p.k,row=33*k,head=46*k,gap=20*k;float cap=0,col=0;for(auto& g:last)for(auto& r:g.rows)cap=std::max(cap,p.wide(p.f.bold,15,r.first)+34*k);for(auto& g:last)for(auto& r:g.rows)col=std::max(col,cap+p.wide(p.f.text,17,r.second)+14*k);
     // Two columns as even as the groups allow, in their order.
     auto tall=[&](size_t a,size_t b){float h=0;for(size_t i=a;i<b;++i)h+=head+float(last[i].rows.size())*row+(i+1<b?gap:0);return h;};
     size_t cut=1;for(size_t i=1;i<last.size();++i)if(std::max(tall(0,i),tall(i,last.size()))<std::max(tall(0,cut),tall(cut,last.size())))cut=i;
@@ -309,7 +309,7 @@ void sheets(const Pen& p,const Scene& s){
         for(size_t i=c?cut:0;i<(c?last.size():cut);++i){p.text(p.f.bold,20,cx,cy,fade(Accent,in),last[i].title);cy+=head;
             for(auto& r:last[i].rows){p.cap(r.first,cx,cy-4*k,in);p.text(p.f.text,17,cx+cap,cy-2*k,fade(rgb(0xDCE8EF),in),r.second);cy+=row;}cy+=gap;}}
     p.d->AddLine({x+W/2,y+30*k},{x+W/2,y+H-62*k},fade(Hair,in),1);
-    const std::string end=common::tongue::say("closes this");const float w=p.wide(p.f.bold,15,"H")+14*k+8*k+p.wide(p.f.text,16,end),ex=p.w/2-w/2,ey=y+H-42*k;const float c=p.cap("H",ex,ey,in);p.text(p.f.text,16,ex+c+8*k,ey+2.5f*k,fade(Soft,in),end);}
+    const std::string& end=foot.second;const float w=p.wide(p.f.bold,15,foot.first)+14*k+8*k+p.wide(p.f.text,16,end),ex=p.w/2-w/2,ey=y+H-42*k;const float c=p.cap(foot.first,ex,ey,in);p.text(p.f.text,16,ex+c+8*k,ey+2.5f*k,fade(Soft,in),end);}
 // The first flights: what to try, under the job, ticked off as he does it. How much room it takes there.
 float steps(const Pen& p,const Scene& s){
     static Steps last;const float in=p.ease("steps",s.steps.rows.empty()?0.f:1.f,10,0);if(!s.steps.rows.empty())last=s.steps;if(in<.01f||last.rows.empty())return 0;
@@ -769,7 +769,7 @@ void drawn(Pen& p,const Scene& s,const Camera& c,float w,float h,const Fonts& f,
     if(s.play)fire(p,s.fire);   // under the cards: they keep their colours
     if(s.score.on)score(p,s.score);
     if(s.play){run(p,s.run,s.hint.on);countdown(p,s.go);}
-    if(s.play){if(s.catalogue.open)catalogue(p,s);else if(s.menu.open)menu(p,s);else{menu(p,s);tidings(p,s.tidings);hint(p,s.hint,s.score.on||s.run.on);steps(p,s);deeds(p,s);boons(p,s.boons,s.gauge.on);wheel(p,s.wheel);}notes(p,s);if(!s.catalogue.open&&!s.menu.open)chat(p,s);question(p,s);return;}   // not the editor
+    if(s.play){if(s.catalogue.open)catalogue(p,s);else if(s.menu.open)menu(p,s);else{menu(p,s);tidings(p,s.tidings);hint(p,s.hint,s.score.on||s.run.on);steps(p,s);deeds(p,s);boons(p,s.boons,s.gauge.on);wheel(p,s.wheel);}notes(p,s);if(!s.catalogue.open&&!s.menu.open)chat(p,s);sheets(p,s);question(p,s);return;}   // not the editor
     for(auto& l:s.lines)world.path(l);
     for(auto& r:s.rings)world.ring(r);
     for(auto& q:s.signs)world.sign(q);for(auto& g:s.gems)world.gem(g);

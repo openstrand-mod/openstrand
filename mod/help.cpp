@@ -96,6 +96,39 @@ std::u16string body(const Facts& f){
 #endif
     return out;
 }
+std::vector<Group> groups(const Facts& f,const std::function<std::string(unsigned)>& cap){
+    std::vector<Group> out;
+    const auto group=[&out](const char* title){out.push_back({title,{}});};
+    const auto row=[&](unsigned key,const char* what){if(key)out.back().rows.push_back({cap(key),what});};
+    group("Your group");
+    row(f.group,"Your group: cargo, orders, players");
+    row(f.roster?0x4f:0,"Players near you");
+    row(f.ping,f.pingAim?"Ping (hold: where you look)":"Ping");
+    row(f.like?0x4c:0,"Like the nearest player");
+    row(f.server,"This server");
+    group("Next to a friend");
+    row(f.handover,"Hand over the cargo you hold");
+    row(f.load,"Load it onto their vehicle");
+    row(f.carry,"Carry them when they are down, set them down");
+    row(f.rescue,f.pullFree?"Help them struggle free, or give blood":"Give them blood when they are down");
+    row(f.ride,"Get on and off their vehicle");
+    group("Talk");
+    row(f.chat,"Text chat");
+    row(f.quickChat,"Quick chat (hold)");
+    if(f.gestures)out.back().rows.push_back({"NumPad 1-5","Gestures"});
+    group("The mod");
+    row(Key,"This page (hold)");
+    row(f.play,"Find something to play");
+    row(f.build,"Build your own job, from the air");
+    row(f.route,"Record a route");
+    row(f.status,"Is everything working?");
+    row(0x71,"Mark a bug for the report");
+    row(f.materials,"Drop test materials");
+    row(f.debug,"Test mode switches");
+#ifndef MUTANT_HELP_EMPTY_GROUP
+    out.erase(std::remove_if(out.begin(),out.end(),[](const Group& g){return g.rows.empty();}),out.end());
+#endif
+    return out;}
 void Page::close(){
     if(!shown_)return;
     api_.hide();shown_=false;log_("HELP hidden\n");

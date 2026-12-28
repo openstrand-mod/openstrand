@@ -50,6 +50,13 @@ int main(){
         CHECK(has(t,u"\nH  Hand the cargo")&&has(t,u"\nH  Carry a nearby player")&&has(t,u"\nH  Next to another player's vehicle")&&has(t,u"\nO (hold)"));
         f.route='K';CHECK(has(body(f),u"\nK  Record a route")&&!has(body(f),u"start it with the players near"));
         f.routeTogether=true;CHECK(has(body(f),u"\nK  Record a route; at a loaded challenge's start: start it with the players near"));}
+    {   // On the card: by what they are for, only what works here, and no heading over nothing.
+        const auto cap=[](unsigned k){std::string s;for(char16_t c:keyName(k))s+=char(c);return "<"+s+">";};
+        auto g=groups({},cap);CHECK(g.size()==1&&g[0].title=="The mod"&&g[0].rows.size()==2&&g[0].rows[0].first=="<F1>");
+        Facts f;f.group=0x73;f.status=0x74;f.handover='H';f.carry='H';f.gestures=true;g=groups(f,cap);
+        CHECK(g.size()==4&&g[0].rows.size()==1&&g[0].rows[0].first=="<F4>"&&g[1].rows.size()==2&&g[1].rows[1].first=="<H>"&&g[2].rows.size()==1&&g[2].rows[0].first=="NumPad 1-5"&&g[3].rows.size()==3);
+        size_t all=0;f.roster=f.like=f.pingAim=true;f.ping=f.server=f.load=f.rescue=f.ride=f.chat=f.quickChat=f.play=f.build=f.route=f.materials=f.debug='X';for(auto& x:groups(f,cap)){all+=x.rows.size();for(auto& r:x.rows)CHECK(!r.first.empty()&&r.second.size()<=46);}
+        CHECK(all==21);}
     {   // Shown once for a hold, gone on release, and again for the next hold.
         Hud h;auto p=h.page();p.place={2,.5f,.25f};
         p.tick(false,true,{},0);CHECK(!h.shows&&!h.hides&&!p.shown());

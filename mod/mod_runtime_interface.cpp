@@ -797,8 +797,11 @@ namespace mod_runtime {
         if(!helpPage&&!helpTried){
             auto* sp=&*sampler;if(!helpJob.ready([sp]{return mod::help::nativeApi(*sp);}))return;   // checked beside the game
             helpTried=true;
-            try{helpPage=std::make_unique<mod::help::Page>(tongued(helpJob.job.get()),[this](const std::string& row){note(row.c_str());});note("HELP on: hold F1\n");}
-            catch(const std::exception& e){note((std::string("HELP unavailable: ")+e.what()+"\n").c_str());}}
+            mod::help::Api own;try{own=tongued(helpJob.job.get());}catch(const std::exception& e){note((std::string("HELP the game's caption is not there: ")+e.what()+"\n").c_str());}
+            // A card of the overlay (mod_runtime_cards.cpp); the game's caption where the overlay cannot draw.
+            mod::help::Api api;api.show=[this,own](const std::u16string& t,const std::u16string& b,const mod::help::Place& p){if(config.overlay&&mod::overlay::trouble().empty()){helpCard=true;cardsAt=0;return true;}return own.show&&own.show(t,b,p);};
+            api.hide=[this,own]{if(helpCard){helpCard=false;cardsAt=0;}else if(own.hide)own.hide();};
+            helpPage=std::make_unique<mod::help::Page>(std::move(api),[this](const std::string& row){note(row.c_str());});note("HELP on: hold the key page's key\n");}
 #endif
         if(!helpPage)return;
         if(commandWaiting(helpCommand)){
@@ -819,6 +822,7 @@ namespace mod_runtime {
         f.routeTogether=config.routeTogether&&crowd;
         f.materials=config.testMode.on?config.testMode.materialsKey:0;f.debug=config.testMode.on&&debugMenu?mod::debugmenu::Key:0;f.server=infoScreen&&infoKeyFree()?mod::serverinfo::Key:0;f.chat=chatBox&&chatLink&&chatLink->counters().on&&keyFree(mod::chat::Key)?mod::chat::Key:0;
         f.quickChat=quickWheel&&chatLink&&chatLink->counters().on&&keyFree(mod::quickchat::Key)?mod::quickchat::Key:0;
+        f.pullFree=config.groupPullFree&&crowd;f.group=groupKeyHere();f.status=config.statusScreen?config.statusKey:0;f.ride=config.othersVehicles?config.passengerKey:0;helpFacts=f;
         helpPage->tick(helpHeld||modKey(mod::help::Key),cache.available&&!cache.gated&&gameEvent&&!gameEvent(),f,now);
     }
     void Runtime::tickNotices(uint64_t now) {

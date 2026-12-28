@@ -296,7 +296,8 @@ bool Runtime::storyOnCards(uint64_t now){
 void Runtime::storyPaint(mod::overlay::Scene& scene,std::string& key){
     if(talkView()||filmOn()||tourAt)return;
     for(const auto& [from,to]:{std::pair{&storyNote,&scene.story},{&storyHandNote,&scene.handIn},{&storyVoteNote,&scene.vote}})
-        if(from->on){*to=*from;scene.play=true;key+=(key.empty()?"story|":"+story|")+mod::hudcards::key(*from);}}
+        if(from->on){*to=*from;scene.play=true;key+=(key.empty()?"story|":"+story|")+mod::hudcards::key(*from);}
+    if(earlyNote.on&&!scene.vote.on){scene.vote=earlyNote;scene.play=true;key+=(key.empty()?"early|":"+early|")+mod::hudcards::key(earlyNote);}}
 void Runtime::shutdownStoryPanel(){
     if(!storyPanelUp)return;
     // Hidden by the next HUD update, then the tap is taken out; the HUD update is not left calling into this module.
