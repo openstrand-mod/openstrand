@@ -16774,3 +16774,17 @@ Build 13300582 (`mod/flow.h`; live 2026-12-23, `dskit probe veteran`).
   vtable `0x3e8ed10`) advances when its byte `+0x141` is set. The last page is the one the auto-skip leaves to the player.
 - **The scenes it repeats.** 400 scene ids of 16 bytes at `image+0x7c0b010`: the ones the game counts how often they were seen.
 - **A loading screen that waits.** Game state bit `WaitCloseLoadingScreen` with the screen shown and no load pending; `0x3258eb0` is the press (`mod/areachange.h`).
+
+## A facility's connection
+
+Build 13300582 (`mod/facilitynet.h`; live 2026-12-28, lab command `facility`).
+
+- **Where.** Manager `[0x7bfdff0]`: `+0` the entries, `+8` how many, `+0xc` the capacity; entries of 0x80 bytes, open addressing by
+  the CRC of the unit with the top bit set (0: free). Entry: `+8` the unit (the delivery point ids of the orders: 201 the Engineer,
+  202 the Elder, 203 the Craftsman), `+0x4e` the state, `+0x70` the place whose state it follows (null: its own), `+0x79` set when the
+  setter leaves the state alone.
+- **States.** 0 undiscovered, 1 not connected, 2 Bridges, 3 UCA. After order 18: 102 and 104 to 107 are 3, 225 is 3, the shelters 1.
+- **The setter** `0x2f45d90(manager, unit, state)`, the one the scripts' `ChangeQpidState` (`0x33caaa0`) and `ChangeQpidStateById`
+  (`0x33caac0`) call. It does nothing for a unit it does not know or a state already held, and does the rest itself (the area's
+  network, the terminals, the markers). It lowers a state too when asked. The state is in the save.
+- **The Xbox app's build:** not looked up; the mod's address map has the manager and not the setter, so raising is refused there.

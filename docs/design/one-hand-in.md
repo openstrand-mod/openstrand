@@ -48,6 +48,10 @@ A facility's connection is one state in the network manager (`*(image+0x7bfdff0)
 
 So the chain alone is not enough for a main order: a player finished that way keeps a shelter that never joins.
 
+The chain and then the facility's state (`facility raise`) is enough for these three (**live**, orders 19 to 21): the terminal
+shows the inhabitant and Bridges, Claim Materials, Recycle and Share Locker open, cargo there becomes free for delivery by
+others, order 22 is on offer at the Craftsman, and all of it is still so after a save and a restart. Only the scenes are missing.
+
 Many main orders have a single case. The case ledger shares orders with two or more, so the rule cannot rest on the ledger.
 
 Earlier (2026-12-19): the scenes behind order 10 begin order 20. A player who missed them was stuck. A quiet finish is
@@ -58,7 +62,7 @@ therefore allowed only where nothing waits on a scene.
 | Kind | What it is | How a friend's game finishes it |
 |---|---|---|
 | Plain | Nothing in the story waits on the hand-in's scenes | Quietly, at any distance: chain, connection, counters |
-| Scenes | Its scenes start or open something | With the terminal's own flow, at the place |
+| Scenes | Its scenes start or open something | The friend hands in at the terminal, with every scene; the cargo is there for them |
 | No hand-in | Reached, fought or started by walking | Left alone |
 
 Which order is which is read from the game's data and kept as a list of ids. An order that is not on the list counts as
@@ -71,24 +75,27 @@ Which order is which is read from the game's data and kept as a list of ids. An 
 2. A game that hears it, with the rule on and the same order under way:
    - waits until the player is calm: no scene (its own or a followed one), menu, load, Game Over or open delivery;
    - **Plain**: marks units that are not in this world as delivered, runs the chain with the ones that are, raises the
-     facility's state to the group's (never lowers it), raises the counters and says "Anna finished order 20 for everyone".
-   - **Scenes**, near: opens the terminal's flow for the player and runs the hand-in there, so they see the scenes themselves
-     (**check**: whether the flow can be started without the player's key).
-   - **Scenes**, far: the order stays open and is marked "Anna handed it in: come to the Elder to finish it". Going there is
-     enough. The player may travel to the group with the existing travel.
+     facility's state to the group's (never lowers it, `mod/facilitynet.h`), raises the counters and says "Anna finished order
+     20 for everyone".
+   - **Scenes**: the order stays open and is marked "Anna handed it in: come to the Elder to finish it". Going there is enough.
+     A case the player does not have with them lies at the terminal as an arrived copy, as the case ledger does today for orders
+     with two or more cases; an order with one case gets the same.
 3. The order's state is read back. If the chain refuses, nothing is changed and the player hands in as before.
 
 A game never finishes an order it does not have, and never starts one.
 
+Not done: starting the terminal's flow without the player. It needs the current facility, which exists only while the player
+uses a terminal, and a hand-in by the player at the same place gives the same scenes with nothing forced.
+
 ## Choices
 
 - The group: `story_finish` gets the value `one` beside `each` and `together`, as a server rule and a launcher choice.
-- The player: finish plain orders at once wherever they are, or wait until they get there (for those who want every scene).
+- The player: finish plain orders at once wherever they are, or hand in every order themselves (for those who want every scene).
 
 ## Order of work
 
-1. Read a facility's state in both games; raise it in one with the native function and look at its terminal (**check**).
-2. Start the terminal's flow for a player at the place (**check**).
-3. The list of orders from the game's data.
-4. The rule as a game-free core with tests that fail on a broken version; the event on the server.
+1. Done: a facility's state, read and raised (`mod/facilitynet.h`, lab command `facility list | raise UNIT STATE`).
+2. The list of orders from the game's data.
+3. The rule as a game-free core with tests that fail on a broken version; the event on the server.
+4. Arrived copies for orders with one case.
 5. The glue, the texts, the option; then live with three copies: near, far, in a menu, in a scene, offline.

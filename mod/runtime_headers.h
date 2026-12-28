@@ -114,6 +114,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "orders.h"
 #include "delivery.h"
 #include "shelfmove.h"
+#include "facilitynet.h"
 #include "ordernames.h"
 #include "orderload.h"
 #include "story.h"

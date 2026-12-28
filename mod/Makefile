@@ -60,7 +60,7 @@ hostfinish-transfer-test:
 .PHONY: hostfinish-transfer-test
 SRC += cutscene.cpp cutscene_game.cpp cutscene_native.cpp mod_runtime_cutscene.cpp cutstate.cpp cutnames.cpp cutfollow.cpp cutwatch.cpp cutmove.cpp movefade.cpp missionsteps.cpp ordertimers.cpp mod_runtime_timers.cpp mod_runtime_follow.cpp storyfacts.cpp mod_runtime_facts.cpp
 SRC += handin_gate.cpp handin_native.cpp mod_runtime_handin.cpp
-SRC += delivery.cpp shelfmove.cpp
+SRC += delivery.cpp shelfmove.cpp facilitynet.cpp
 SRC += earlyfinish.cpp
 SRC += animpose.cpp charfit.cpp charpose.cpp
 SRC += mod_runtime_storystate.cpp
@@ -1698,6 +1698,16 @@ others-test: build/others-test
 ORDERS_SRC = orders_test.cpp orders.cpp discovery.cpp
 build/orders-test: orders_test.cpp orders.cpp orders.h discovery.cpp | build
 	$(CXX) $(FLAGS) orders_test.cpp orders.cpp discovery.cpp -o $@
+# A facility's connection to the network (facilitynet.h): the table, raising only, the setter's bytes; one mutant per protection.
+FACILITYNET_SRC = facilitynet_test.cpp facilitynet.cpp discovery.cpp
+FACILITYNET_MUTANTS = FACILITY_FREE_ENTRIES FACILITY_COUNT FACILITY_LOWERS FACILITY_FOLLOWS FACILITY_FIXED FACILITY_BELIEVES
+build/facilitynet-test: $(FACILITYNET_SRC) facilitynet.h codepins.h discovery.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) $(FACILITYNET_SRC) -o $@
+facilitynet-test: build/facilitynet-test
+	./build/facilitynet-test
+	python3 -B mutants.py --sources "$(FACILITYNET_SRC)" --prefix build/mutant-facilitynet- $(FACILITYNET_MUTANTS) && echo KILLED $(words $(FACILITYNET_MUTANTS)) facility connection mutants
+.PHONY: facilitynet-test
+
 # The cargo menu's move (shelfmove.h): the classification, the policy, the pins and the post add's code; one mutant per protection.
 SHELFMOVE_SRC = shelfmove_test.cpp shelfmove.cpp discovery.cpp
 SHELFMOVE_MUTANTS = SHELFMOVE_DST SHELFMOVE_NO_STORE SHELFMOVE_UNDO SHELFMOVE_ALL SHELFMOVE_INDEX SHELFMOVE_MASK
@@ -1985,7 +1995,7 @@ game-thread-test-9: build/pad-test build/ride-test build/passenger-test build/pl
 	./build/groupscan-test
 	python3 -B mutants.py --sources "$(GROUPSCAN_SRC)" --prefix build/mutant-groupscan- $(GROUPSCAN_MUTANTS) && echo KILLED $(words $(GROUPSCAN_MUTANTS)) group scan mutants
 	./build/livebuild-test
-game-thread-test-10: build/cargo-test build/stack-test build/roads-test build/carts-test build/orders-test build/delivery-test build/shelfmove-test build/notice-test build/groupmarkers-test build/together-test build/groupsigns-test
+game-thread-test-10: build/cargo-test build/stack-test build/roads-test build/carts-test build/orders-test build/delivery-test build/shelfmove-test build/facilitynet-test build/notice-test build/groupmarkers-test build/together-test build/groupsigns-test
 	./build/cargo-test
 	./build/stack-test
 	./build/roads-test
@@ -1998,6 +2008,8 @@ game-thread-test-10: build/cargo-test build/stack-test build/roads-test build/ca
 	python3 -B mutants.py --sources "$(DELIVERY_SRC)" --prefix build/mutant-delivery- $(DELIVERY_MUTANTS) && echo KILLED $(words $(DELIVERY_MUTANTS)) terminal delivery mutants
 	./build/shelfmove-test
 	python3 -B mutants.py --sources "$(SHELFMOVE_SRC) codepatch.cpp hotload.cpp" --prefix build/mutant-shelfmove- $(SHELFMOVE_MUTANTS) && echo KILLED $(words $(SHELFMOVE_MUTANTS)) cargo menu move mutants
+	./build/facilitynet-test
+	python3 -B mutants.py --sources "$(FACILITYNET_SRC)" --prefix build/mutant-facilitynet- $(FACILITYNET_MUTANTS) && echo KILLED $(words $(FACILITYNET_MUTANTS)) facility connection mutants
 	./build/notice-test
 	./build/groupmarkers-test
 	./build/together-test

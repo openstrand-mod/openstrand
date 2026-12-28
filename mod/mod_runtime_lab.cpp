@@ -1127,6 +1127,15 @@ namespace mod_runtime {
                             note((mod::shelfmove::lab(*sampler,args.value_or(""))+"\n").c_str());
                     }
                     break;}
+                case Lab::Facility:{
+                    // Lab, game thread: "facility list | verify | raise UNIT STATE" (facilitynet.h).
+                    if(config.puppetProbe&&!cargoCommand.empty()&&gameContext&&sampler){
+                        const auto stamp=mod::runStamp();
+                        const auto args=mod::commands::arguments(text,"facility",stamp);
+                        if(args||mod::labreads::parseWord(text,stamp,"facility"))
+                            note((mod::facilitynet::lab(*sampler,args.value_or(""))+"\n").c_str());
+                    }
+                    break;}
                 case Lab::Mule:{
                 if(auto kind=mod::puppet::parseCargoCommand(text,mod::runStamp(),"mule");kind&&anchor.pose.available) {
                     // Test: "mule <kind>" puts the standing MULE nearest to the porter down (0 knocked, 1 fainted, 2 asleep, 3 dead).
