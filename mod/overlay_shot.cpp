@@ -172,9 +172,9 @@ int main(int n,char** a){
          if(what=="menuback"||what=="menubackask")t.back=groupmenu::Turn::Back{"f","Bea","Order No. 20",1000000-90000,{170,180}};m.next(t,what=="menunextyes"?std::optional<groupmenu::Wish>({"p","yes",{},1,2}):std::nullopt,1000000,now);}
         m.room(overlay::MenuLayout::of(1920,1080).room());
         if(what=="tidings"){m.calm(now);card.tidings=m.tidings(now+1);}
-        else{m.open();m.step();const int turns=what=="menuaway"?0:what=="menuhistory"?3:what.rfind("menuset",0)==0?4:what.rfind("menustory",0)==0?0:what=="menuorder"||what.rfind("menunext",0)==0?2:what.rfind("menuback",0)==0?3:1;for(int i=0;i<turns;++i)m.key(K::Right,now);
+        else{m.open();m.step();const int turns=what=="menuaway"?0:what=="menuhistory"?3:what.rfind("menuset",0)==0||what=="menusuit"?4:what.rfind("menustory",0)==0?0:what=="menuorder"||what.rfind("menunext",0)==0?2:what.rfind("menuback",0)==0?3:1;for(int i=0;i<turns;++i)m.key(K::Right,now);
             if(what=="menustoryask"||what=="menunextask"||what=="menubackask")m.key(K::Enter,now);
-            if(what=="menuask")m.key(K::More,now);if(what=="menuhistory")for(int i=0;i<6;++i)m.key(K::Down,now);if(what=="menuset")m.key(K::Down,now);if(what=="menuset2")for(int i=0;i<36;++i)m.key(K::Down,now);
+            if(what=="menuask")m.key(K::More,now);if(what=="menuhistory")for(int i=0;i<6;++i)m.key(K::Down,now);if(what=="menuset")m.key(K::Down,now);if(what=="menusuit")for(int i=0;i<10;++i)m.key(K::Down,now);if(what=="menuset2")for(int i=0;i<36;++i)m.key(K::Down,now);
             if(what=="menumine"){for(int i=0;i<3;++i)m.key(K::Down,now);groupmenu::Act a;a.is=groupmenu::Act::Is::Fetch;m.answered(a,200,"",3,now);}
             card.menu=m.picture(now+1);}}
     else carded=false;

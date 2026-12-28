@@ -18,12 +18,17 @@ verification status is in [STATUS.md](STATUS.md).
 - **The group menu.** Tap **F4** (on a controller both sticks): one menu for everything your group shares. **While you were away** says what friends and MULEs did with your cargo. **Cargo** lists your things by place, with friends who carry them, and shows you the way.
   **Story** has the orders under way, who has the cases, and the open questions. Before you fetch something, go along with the group or go back to your own save, it says what will happen. Hold **F4** for the group panel, as before.
 - **You stay your character in the cargo menu and at terminals.** Whoever plays as Higgs, Fragile or anybody else saw Sam there. The figure of the cargo menu is your character now, with the load on its back, and it no longer turns into Sam at a terminal.
+- **A ruined story package is not the end.** When a package of a main order was ruined, the game ended and you loaded your last save. The order goes on now: walk on, hand in the rest, and open any terminal for a new package, also for one you
+  left behind. Bombs, people you carry and voidouts still end the order. Switch it off with **Ruined story packages can be replaced**.
+- **Choose the colour of Sam's suit.** All 17 colours of the private room, gold and silver too, from the start of the story. **Group settings**, **Colour of Sam's suit**, or in the group menu while you play. Your friends see it. Sam's other clothes are under **My character**.
 - **Friends stay themselves when you close a menu.** After the pause menu or the cargo menu a friend's character stood there as Sam, or without a backpack, for some seconds.
 - **Cargo sits in the backpack.** On a character the load was one wide block with the empty pack's frame around it. It now lies under its cover and straps, as on Sam, for you and on your friends.
 - **One pair of boots.** Sam's boots were drawn over your character's own.
 - **Friends who play as a character are solid, too.** You could walk right through Higgs or Fragile and only their backpack held you up. Now their body stops you, as a friend's Sam does.
 - **Standby does not cut you off any more.** After a quarter of an hour of sleep (the PC, a Steam Deck) or without internet the map, the chat and the orders of the group stayed away until you started the game again. They go on
   by themselves now, for up to twelve hours. This needs the new version on the server.
+- **No more "You are not logged in to Steam" when you play together.** With Steam in offline mode, or when Steam did not answer, the game showed this message again and again, and the group's
+  structures and likes were missing. A group's server does not need that sign-in, so the game no longer asks Steam for it there.
 - **First time here?** The launcher shows step by step how to play with friends: on its first page until you have a co-op save, and with **F1**. The same with more detail: [Your first time](docs/players/first-time.md).
 - **Where does your story start?** You have played before and host or play solo for the first time: the launcher asks whether to bring your own progress along. Until now it began a new story without a word.
 - **Joining is one short window.** It says whose story you play and that your own saves are not touched. The server's rules and what you share are one click behind it.

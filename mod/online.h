@@ -50,10 +50,19 @@ private:
 // A player's Xbox Live token is so never made for, or sent to, a group's server.
 constexpr uint64_t TaskOffline=0x330,TaskStep=0x38,SettingsOffline=0x59;
 void skipToken(uint8_t* task,const uint8_t* settings);
+// The Steam build: its login task's step 1 asks Steam for a session ticket, and without one (Steam in offline mode, or Steam not handing any out) the game
+// says "You are not logged in to Steam ... Error code: 10000" at every sign-in, and the group's shared structures and likes are missing. The group's
+// server needs none: its address names the player, or it reads the Steam id out of the ticket's first 20 bytes, and the rest never leaves this PC
+// (redirect/steam_private.h). For that address the step is done without asking Steam: those 20 bytes with the id and no token, then the game's own
+// handler for a ticket that arrived. False: no valid id, the task is unchanged (the game then asks Steam as it always does).
+constexpr uint64_t TaskTicket=0x360,TaskTicketSize=0x760,TaskTicketHandle=0x764;
+constexpr uint32_t OwnTicketSize=20,OwnTicketHandle=1,PlayerAccount=0x01100001;   // PlayerAccount: a Steam id's upper half for a player in the public universe
+bool ownTicket(uint8_t* task,const uint8_t* settings,uint64_t steamId);
 struct Api {
     std::function<State()> state;
     std::function<bool(const std::string&)> point;   // false: the game's address string is not the one this build has
     std::function<bool()> plain;                     // gateway bodies as plain JSON from now on (never undone)
+    std::function<std::string()> ticketless;         // the sign-in asks Steam for no ticket from now on; why not, or empty
     std::function<bool()> request;                   // false: no login task yet
     std::function<bool()> resume;                    // step 3 -> 7 while the task is done; false: not in that state
 };

@@ -3345,6 +3345,43 @@ Needs Drawing over the game.	「ゲーム上への描画」が必要です。
 What happened while I was away	不在中の出来事
 When you come back, a card says once what your friends did with your cargo and how far the story got.	戻ってきたとき、友だちがあなたの荷物をどうしたか、ストーリーがどこまで進んだかを、カードが一度だけ知らせます。
 No card comes up.	カードは表示されません。
+Ruined story packages can be replaced	壊れた物語の荷物を交換できる
+Open any terminal and you get a new one, also for one you left behind.	どの端末でも開けば新しい荷物を受け取れます。置いてきた荷物の分も受け取れます。
+Bombs, people you carry and voidouts still end the order.	爆弾、背負っている人、対消滅の場合は、これまでどおり依頼が失敗します。
+When a package of a main order is ruined, the order goes on.	メインの依頼の荷物が壊れても、依頼は続きます。
+A ruined package of a main order is Game Over, and you load your last save, as in the game without the mod.	メインの依頼の荷物が壊れるとゲームオーバーになり、最後のセーブをロードします。MODなしのゲームと同じです。
+The order goes on: any terminal gives you a new package.	依頼は続きます。どの端末でも新しい荷物を受け取れます。
+Colour of Sam's suit	サムのスーツの色
+Colour of Sam's suit:	サムのスーツの色：
+As chosen in the private room	プライベート・ルームで選んだ色
+The colour your save has. Choose it in the private room as usual.	セーブデータの色です。いつもどおりプライベート・ルームで選びます。
+Sam wears this colour, for you and for your friends, also when you have not earned it yet.	サムがこの色を着ます。自分にも友だちにもそう見えます。まだ手に入れていない色でも使えます。
+All 17 colours of the private room, also those you have not earned yet.	プライベート・ルームの17色すべて。まだ手に入れていない色も選べます。
+Your friends see it too.	友だちにも同じ色に見えます。
+The group menu changes it while you play.	グループメニューを使えば、プレイ中に変えられます。
+A colour you then pick in the private room stays.	その後プライベート・ルームで選んだ色は、そのまま残ります。
+A character other than Sam keeps its own clothes.	サム以外のキャラクターは、自分の服のままです。
+SDT Blue	SDTブルー
+CDT Orange	CDTオレンジ
+Medic Red	MEDICレッド
+Security Black	SECURITYブラック
+Engineer Ivory	ENGINEERアイボリー
+Porter White	PORTERホワイト
+MULE Brown	MULEブラウン
+MULE Purple	MULEパープル
+MULE Violet	MULEバイオレット
+MULE Yellow	MULEイエロー
+MULE Red	MULEレッド
+MULE Gray	MULEグレイ
+Terrorist Green	TERRORISTグリーン
+Fragile Blue	FRAGILEブルー
+BB Pink	BBピンク
+Silver	シルバー
+You have a new package: {1}.	新しい荷物を受け取りました：{1}。
+You have a new package.	新しい荷物を受け取りました。
+A new package lies next to you: {1}.	新しい荷物がそばにあります：{1}。
+A new package lies next to you.	新しい荷物がそばにあります。
+a ruined package of a main order still ends the order: this game's cargo routine differs	メインの依頼の荷物が壊れると、今までどおり依頼が失敗します。このゲームの荷物の処理が異なるためです
 The menu still has the list.	一覧はメニューで引き続き見られます。
 Needs Group menu.	「グループメニュー」が必要です。
 Taking used cargo back	使った荷物の取り戻し
@@ -6153,17 +6190,20 @@ What is new	新着情報
 What is new in OpenStrand {1}	OpenStrand {1}の新着情報
 OpenStrand {1} is here.	OpenStrand {1}が登場しました。
 Shows what this version brought.	このバージョンで追加されたものを表示します。
-Online with everything unlocked	オンラインで、すべて解放済み
-Play online with a ready-made save: the whole map and all the gear. Your own story is put away meanwhile and comes back afterwards.	用意されたセーブでオンラインへ。全マップと全装備が使えます。自分のストーリーはその間別に保管され、あとで元に戻ります。
-A world that remembers you	あなたを覚えている世界
-Your porter level, your home and your crew stay on the server, whatever save you play. Build the home in the Strandbox (F6).	ポーターレベル、ホーム、クルーは、どのセーブで遊んでもサーバーに残ります。ホームはStrandbox（F6）で建てます。
+Friends join through Steam	Steamで友だちが参加
+Everyone has the game on Steam? Your friends come in from any home: no router to set, nothing else to install. Press Host a game and send the invite.	全員がSteam版ですか？友だちはどの家からでも参加できます。ルーターの設定も、ほかのインストールも要りません。「ゲームをホスト」を押して招待を送りましょう。
+The group plays one story	グループでひとつの物語
+Friends finished orders without you? Go on from their save and keep your own gear. The host's PC is off? Play on alone: your orders reach the group later.	留守の間に友だちが依頼を終えましたか？装備はそのままで、友だちのセーブから続けられます。ホストのPCが切れていても、ひとりで続けられます。終えた依頼はあとでグループに届きます。
+One menu for your group	グループのためのメニュー
+Tap F4, or press both sticks: what happened while you were away, everyone's cargo, the story and the settings. Lost things can be fetched back there.	F4を押すか、両方のスティックを押し込みます。留守の間の出来事、全員の荷物、物語、設定が見られ、なくした物もここで取り戻せます。
+A ruined package is not the end	荷物が壊れても終わりではない
+When a story package breaks, the order goes on. Open any terminal: there you get a new one.	物語の荷物が壊れても、依頼は続きます。どの端末でも、開けば新しい荷物を受け取れます。
+You stay your character	ずっと自分のキャラクターで
+Whoever plays as Higgs, Fragile or another character now also sees them in the menus and at terminals, with the cargo inside the backpack.	ヒッグスやフラジャイルなどで遊ぶと、メニューや端末でもそのキャラクターのままです。荷物もきちんとバックパックに収まります。
+Sam's suit in your colour	サムのスーツを好きな色に
+All 17 colours of the private room, gold and silver too, from the start of the story. Choose one under Group settings or in the group menu.	プライベート・ルームの全17色を、ゴールドもシルバーも物語の最初から使えます。グループ設定かグループメニューで選びましょう。
+The first page and F1 show step by step how to play with friends. No earlier knowledge needed.	最初のページとF1で、友だちと遊ぶ方法を順番に見られます。予備知識は要りません。
 World events	ワールドイベント
-Every 20 minutes something big begins. Press F11 and sign up: you are taken there. The more of you, the more enemies come.	20分ごとに大きなイベントが始まります。F11を押して参加登録すれば、その場所へ運ばれます。人数が多いほど敵も増えます。
-Bridges, the MULEs or The Drowned: each has three quests, one after another, and together you hold the land.	ブリッジズ、ミュール、溺れし者たち。それぞれに続きもののクエストが3つあり、仲間と土地を守ります。
-BTs hunt all of you	BTは全員を狙う
-A BT is in the same place for everybody and goes for whoever it hears. And you see it when a friend is caught.	BTは全員にとって同じ場所にいて、音を聞いた相手に向かいます。仲間が捕まる様子も見えます。
-The same with your friends	友だちとも同じように
-Turn on More to play under Host a game: your own server then has the quests, the events and a place to meet, too.	「ゲームをホスト」で「もっと遊ぶ」をオンにすると、自分のサーバーにもクエスト、イベント、集会所が用意されます。
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
 First steps	はじめの一歩

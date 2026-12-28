@@ -2,6 +2,7 @@
 #include "core.h"
 #include "strand.h"
 #include "../common/characters.h"
+#include "../mod/suitcolor.h"
 #include <algorithm>
 #include <cctype>
 
@@ -40,7 +41,7 @@ const std::vector<Extra>& extras() {
         {"group_replays",&GroupChoices::groupReplays,false},
         {"group_signals",&GroupChoices::groupSignals,true},{"group_shout",&GroupChoices::groupShout,true},{"group_rescue",&GroupChoices::groupRescue,true},
         {"lost_cargo_notices",&GroupChoices::lostCargoNotices,true},{"group_materials",&GroupChoices::groupMaterials,true},{"group_signs",&GroupChoices::groupSigns,true},{"story_panel",&GroupChoices::storyPanel,true},
-        {"case_markers",&GroupChoices::caseMarkers,true},{"status_screen",&GroupChoices::statusScreen,true},{"overlay",&GroupChoices::overlay,true},{"group_menu",&GroupChoices::groupMenu,true},{"group_menu_news",&GroupChoices::groupMenuNews,true},{"keep_own_look",&GroupChoices::keepOwnLook,true},{"story_catch_up",&GroupChoices::storyCatchUp,true},{"story_offer",&GroupChoices::storyOffer,true},{"people_on_way",&GroupChoices::peopleOnWay,true},
+        {"case_markers",&GroupChoices::caseMarkers,true},{"status_screen",&GroupChoices::statusScreen,true},{"overlay",&GroupChoices::overlay,true},{"group_menu",&GroupChoices::groupMenu,true},{"group_menu_news",&GroupChoices::groupMenuNews,true},{"replace_ruined_cargo",&GroupChoices::replaceRuinedCargo,true},{"keep_own_look",&GroupChoices::keepOwnLook,true},{"story_catch_up",&GroupChoices::storyCatchUp,true},{"story_offer",&GroupChoices::storyOffer,true},{"people_on_way",&GroupChoices::peopleOnWay,true},
         {"skip_bt_camera",&GroupChoices::skipBtCamera,false},{"hide_tips",&GroupChoices::hideTips,false},{"skip_results",&GroupChoices::skipResults,false},{"skip_loading_wait",&GroupChoices::skipLoadingWait,false},{"skip_known_scenes",&GroupChoices::skipKnownScenes,false},{"skip_all_scenes",&GroupChoices::skipAllScenes,false},
         {"few_cargo_labels",&GroupChoices::fewCargoLabels,false},{"no_cargo_labels",&GroupChoices::noCargoLabels,false}};
     return v;
@@ -165,6 +166,7 @@ GroupChoices groupChoicesFromIni(const std::string& ini) {
      if(!k.empty()&&k.size()<=64&&k.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_")==std::string::npos)c.myCharacter=k;}
     {auto j=strand::iniGet(ini,"launcher","joiner_cargo");if(j=="host"||j=="order"||j=="merge")c.joinerCargo=j;}   // anything else asks
     {auto g=strand::iniGet(ini,"launcher","story_take_gear");if(g=="both"||g=="save")c.takeGear=g;}
+    {auto g=strand::iniGet(ini,"launcher","suit_color");if(mod::suitcolor::choice(g))c.suitColor=g;}
     c.showCharacters=strand::iniGet(ini,"launcher","show_characters")!="0";   // on by default: absent is on
     c.selfCharacter=strand::iniGet(ini,"launcher","self_character")!="0";     // on by default: absent is on
     auto window=strand::iniGet(ini,"launcher","cutscene_window_seconds");
@@ -186,7 +188,7 @@ std::vector<std::pair<std::string,std::string>> groupChoicesPairs(const GroupCho
     for(auto& e:extras())pairs.push_back({e.key,b(c.*e.field)});
     pairs.push_back({"story_early_finish",c.storyEarly});pairs.push_back({"story_lead",c.storyLead});
     pairs.push_back({"cutscene_window_seconds",std::to_string(c.cutsceneWindow)});
-    pairs.push_back({"joiner_cargo",c.joinerCargo});pairs.push_back({"story_take_gear",c.takeGear});pairs.push_back({"my_character",c.myCharacter});pairs.push_back({"show_characters",b(c.showCharacters)});pairs.push_back({"self_character",b(c.selfCharacter)});
+    pairs.push_back({"joiner_cargo",c.joinerCargo});pairs.push_back({"story_take_gear",c.takeGear});pairs.push_back({"suit_color",c.suitColor});pairs.push_back({"my_character",c.myCharacter});pairs.push_back({"show_characters",b(c.showCharacters)});pairs.push_back({"self_character",b(c.selfCharacter)});
     pairs.push_back({"route_record_key",keyName(c.routeKey)});pairs.push_back({"job_board_key",keyName(c.jobBoardKey)});pairs.push_back({"hostile_key",keyName(c.hostileKey)});
     pairs.push_back({"handover_key",keyName(c.handoverKey)});pairs.push_back({"strandbox_key",keyName(c.strandboxKey)});
     return pairs;
@@ -286,12 +288,18 @@ std::string joinerConfig(const Session& s) {
 #endif
     return out+",\"joiner_origin\":\"host-save\",\"joiner_generation\":\""+s.hostGeneration+"\"";
 }
-bool onUnlessOff(const std::string& k){return k=="status_screen"||k=="overlay"||k=="group_menu"||k=="group_menu_news"||k=="people_on_way"||k=="keep_own_look";}
+bool onUnlessOff(const std::string& k){return k=="status_screen"||k=="overlay"||k=="group_menu"||k=="group_menu_news"||k=="replace_ruined_cargo"||k=="people_on_way"||k=="keep_own_look";}
 std::string statusScreenConfig(const Session& s) {
 #ifndef MUTANT_STATUS_SCREEN_OFF_DROPPED
     return (s.choices.statusScreen?std::string():std::string(",\"status_screen\":false"))+(s.choices.overlay?std::string():std::string(",\"overlay\":false"))
 #ifndef MUTANT_GROUP_MENU_OFF_DROPPED
         +(s.choices.groupMenu?std::string():std::string(",\"group_menu\":false"))+(s.choices.groupMenuNews?std::string():std::string(",\"group_menu_news\":false"))
+#endif
+#ifndef MUTANT_RUINED_CARGO_OFF_DROPPED
+        +(s.choices.replaceRuinedCargo?std::string():std::string(",\"replace_ruined_cargo\":false"))
+#endif
+#ifndef MUTANT_SUIT_COLOR_DROPPED
+        +(s.choices.suitColor=="game"?std::string():",\"suit_color\":\""+s.choices.suitColor+"\"")
 #endif
         +(s.choices.peopleOnWay?std::string():std::string(",\"people_on_way\":false"))+(s.language.empty()?std::string():",\"language\":\""+s.language+"\"");
 #else

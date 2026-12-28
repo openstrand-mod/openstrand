@@ -1752,6 +1752,9 @@ held the copies from deploy to shutdown, with the deployed build's hash checked 
 
 ### Seeing yourself as your character (`self_character`)
 
+> **2026-12-28, live, the same save, group play, as Fragile.** She handed order 21 in at the Craftsman's: the hand-in scene showed Fragile, not Sam, and so did
+> the cargo menu after it. Leaving a private room she stood outside with her backpack, and a friend as Higgs beside her with his.
+>
 > **2026-12-28, live, two copies on one PC, Episode 3 save (the Engineer's shelter), group play, Fragile hosting and Higgs joined.** Fragile stayed Fragile in
 > the pause menu, in the cargo menu (her figure with the load, 248 ms after opening) and at the delivery terminal. Each showed one pair of boots; the
 > memory of both copies read the porter's own boots hidden. Loads lay under the cover and straps on both. Higgs was there, with backpack and cases, in the
@@ -3502,3 +3505,37 @@ The same day with a real start by Steam on both sides (an installed copy on one 
 - The link was ended by force while the game ran: a new one was open within 14 seconds.
 
 Not seen yet: two homes on different internet connections, more than one friend, a long session, and what friends who are already playing notice while the host's game starts.
+
+## A ruined package of a main order (2026-12-28)
+
+Design: [ruined-cargo.md](reference/features/ruined-cargo.md). Test without the game: `make -C mod ruinedcargo-test`.
+
+Live, two copies on one PC in a group, Episode 3 save with main orders 19 to 21 taken:
+
+- A fall ruined the package on the back (contents 0). The game showed its lines about the ruined cargo and the mod's "The order goes on"; no Game Over. The ruined package was still there after saving and loading, and the order was under way.
+- Opening a terminal made it new (0 of 900 to 900 of 900, contents and case), and the line about the new package came as the terminal closed. A ruined package left behind at another place lay next to the porter, new.
+- That package was handed in to the Craftsman: "Delivery Completed!" for order 21, with his words for cargo in good shape.
+- A package of order 20 was given up by the game's own routine for cargo out of the world, 677 m below the porter: no Game Over, and the next terminal brought it back, new.
+- With `replace_ruined_cargo` off the same call ended in "Order failed" and Game Over, as without the mod.
+
+Not seen yet: a friend's shared order, the Xbox app's version, and a package that sinks into tar by itself.
+
+## The colour of Sam's suit (2026-12-28)
+
+Design: [suit-color.md](reference/features/suit-color.md). Test without the game: `make -C mod suitcolor-test`.
+
+Live, two copies on one PC in a group, both as Sam:
+
+- All 17 values written into the porter showed at once, gold and silver too.
+- **Gold** chosen in the group menu: Sam wore it at once, in the cargo menu too, and the friend's game drew him in gold.
+- Without the setting at the next start the save's own colour (0) was back within seconds. With `suit_color` 2 Sam was red from the first picture.
+
+Not seen yet: a colour picked in the private room while the setting is on.
+
+## Signing in to a group's server without a Steam ticket (2026-12-28)
+
+Test without the game: `make -C mod build/online-test`. Research: `mod/game_offsets.md`, "What the mod does (`mod/online.h`)".
+
+On a day when Steam gave no session ticket to the game (its own answer: handle 0), every start of two copies showed "You are not logged in to Steam. Network features cannot be used. Launching in Offline Mode... Error code: 10000", up to
+five times in a session, and neither game was signed in to the group's server. With the change, the same day and with Steam still refusing, both copies were signed in at the first try (one by the Steam id, one by a name in the address), without the message; the
+terminal showed "Online".

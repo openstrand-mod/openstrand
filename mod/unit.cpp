@@ -267,6 +267,9 @@ int main() {
       assert(refused(withKeys(relayed,"\"story_panel\":true,\"group_roster\":true,\"story_panel_key\":79")));    // and the player list's with it
       // The group's menu: on, with the panel's key; a key of its own is one nothing else uses.
       {const auto on=mod::parseConfig(relayed);assert(on.groupMenu&&on.groupMenuNews&&on.groupMenuKey==0);
+       assert(mod::parseConfig(relayed).suitColor==-1&&mod::parseConfig(withKeys(relayed,"\"suit_color\":\"16\"")).suitColor==16&&mod::parseConfig(withKeys(relayed,"\"suit_color\":\"game\"")).suitColor==-1);
+       for(auto bad:{"\"suit_color\":\"17\"","\"suit_color\":3","\"suit_color\":\"red\""}){bool refused=false;try{mod::parseConfig(withKeys(relayed,bad));}catch(const std::exception&){refused=true;}assert(refused);}
+       assert(mod::parseConfig(relayed).replaceRuinedCargo&&!mod::parseConfig(withKeys(relayed,"\"replace_ruined_cargo\":false")).replaceRuinedCargo);
        const auto own=mod::parseConfig(withKeys(relayed,"\"group_menu_key\":120,\"group_menu_news\":false"));assert(own.groupMenuKey==120&&!own.groupMenuNews);assert(!mod::parseConfig(withKeys(relayed,"\"group_menu\":false")).groupMenu);
        for(int key:{255,112,27,66,116})assert(refused(withKeys(relayed,"\"group_menu_key\":"+std::to_string(key))));   // F1, Escape, B, F5
        assert(refused(withKeys(relayed,"\"group_menu\":false,\"group_menu_key\":120")));assert(refused(withKeys(relayed,"\"group_menu\":1")));}

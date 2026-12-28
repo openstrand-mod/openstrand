@@ -1827,6 +1827,34 @@ task = "Bring the hand-in card and the votes into the menu, and play it with thr
 needs = "two-pcs"
 
 [[feature]]
+id = "ruined-cargo"
+name = "A ruined package of a main order does not end the order, a terminal gives a new one"
+pillar = "both"
+area = "story"
+keys = ["replace_ruined_cargo"]
+status = "Supported"
+verified = "2026-12-28"
+record = "docs/VERIFICATION.md#a-ruined-package-of-a-main-order-2026-12-28"
+next = "live-test"
+task = "Ruin a package of an order shared with a friend, in the friend's game, and one in the Xbox app's version."
+test = "Setup: two games in a group with one main order shared, each with a package of it on the back. Do: the friend falls from a height until their package is ruined; the friend opens any terminal; both hand in. Expected: the order goes on in both games, the friend's terminal gives a new package, and the order can be handed in."
+needs = "game"
+
+[[feature]]
+id = "suit-color"
+name = "The colour of Sam's suit, chosen in the launcher or the group menu"
+pillar = "both"
+area = "together"
+keys = ["suit_color"]
+status = "Supported"
+verified = "2026-12-28"
+record = "docs/VERIFICATION.md#the-colour-of-sams-suit-2026-12-28"
+next = "live-test"
+task = "Pick a colour in the private room while a colour is set in the launcher."
+test = "Setup: one game as Sam with Colour of Sam's suit on Gold, in a private room. Do: choose another suit colour at the locker there, leave the room, save, and start again. Expected: the colour from the private room stays, until another one is chosen in the launcher or the group menu."
+needs = "game"
+
+[[feature]]
 id = "story-panel"
 name = "Story orders on screen: the order strip and the group panel, hold F4"
 pillar = "story"

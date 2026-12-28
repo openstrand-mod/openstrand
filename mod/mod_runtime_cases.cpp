@@ -203,6 +203,20 @@ namespace mod_runtime {
         if(is!=handle||!item||head[mod::game::DSBaggage2::Where]!=mod::cargo::InWorld)return false;
         mod::puppet::Transform t;t.position=at;std::memcpy(t.rotation.data(),head+mod::game::DSBaggage2::Rotation,36);
         cargoPlace(manager+mod::game::DSBaggage2Manager::Records+mod::game::DSBaggage2Manager::RecordStride*index,t);return true;}
+    bool Runtime::writeCargo(uint32_t index,uint64_t slot,unsigned offset,const float* values){
+        if(!sampler||index>=mod::cargo::MaxRecords||(offset!=mod::game::DSBaggage2::Life&&offset!=mod::game::DSBaggage2::Amount)||!std::isfinite(values[0])||
+           (offset==mod::game::DSBaggage2::Life&&!std::isfinite(values[1]))||(offset==mod::game::DSBaggage2::Amount&&(values[0]<=0||values[0]>1e6f)))return false;
+        uint64_t manager=0,vtable=0;
+        if(!sampler->read(cargoManagerSlot,&manager,8)||!manager||!sampler->read(manager,&vtable,8)||vtable!=cargoManagerVtable)return false;
+        uint64_t handle=0,item=0;
+        if(!mod::cargo::readRecordField(*sampler,manager,index,mod::game::DSBaggage2::Handle,&handle,8)||!mod::cargo::readRecordField(*sampler,manager,index,mod::game::DSBaggage2::Item,&item,8)||handle!=slot||!item)return false;
+#ifdef _WIN32
+        std::memcpy(reinterpret_cast<void*>(manager+mod::game::DSBaggage2Manager::Records+uint64_t(mod::game::DSBaggage2Manager::RecordStride)*index+offset),values,offset==mod::game::DSBaggage2::Life?8:4);
+        return true;
+#else
+        return false;
+#endif
+    }
     void Runtime::tickCaseLedger(uint64_t now){
         using namespace mod::caseledger;
         if(!config.caseLedger||config.strandToken.empty()||config.onlineServer.empty()||!sampler)return;
@@ -238,20 +252,7 @@ namespace mod_runtime {
             cases->caseMake=[this](uint32_t hash,const std::array<double,3>& p){mod::puppet::Transform t;t.position=p;t.rotation={1,0,0,0,1,0,0,0,1};cargoCreate(hash,t);};
             cases->caseAdd=[this](uint32_t hash){cargoGive(hash);};
             cases->caseRemove=[this](uint32_t index){cargoDelete(index);};
-            cases->caseWrite=[this](uint32_t index,uint64_t slot,unsigned offset,const float* values){
-                if(index>=mod::cargo::MaxRecords||(offset!=mod::game::DSBaggage2::Life&&offset!=mod::game::DSBaggage2::Amount)||!std::isfinite(values[0])||
-                   (offset==mod::game::DSBaggage2::Life&&!std::isfinite(values[1]))||(offset==mod::game::DSBaggage2::Amount&&(values[0]<=0||values[0]>1e6f)))return false;
-                uint64_t manager=0,vtable=0;
-                if(!sampler->read(cargoManagerSlot,&manager,8)||!manager||!sampler->read(manager,&vtable,8)||vtable!=cargoManagerVtable)return false;
-                uint64_t handle=0,item=0;
-                if(!mod::cargo::readRecordField(*sampler,manager,index,mod::game::DSBaggage2::Handle,&handle,8)||!mod::cargo::readRecordField(*sampler,manager,index,mod::game::DSBaggage2::Item,&item,8)||handle!=slot||!item)return false;
-#ifdef _WIN32
-                std::memcpy(reinterpret_cast<void*>(manager+mod::game::DSBaggage2Manager::Records+uint64_t(mod::game::DSBaggage2Manager::RecordStride)*index+offset),values,offset==mod::game::DSBaggage2::Life?8:4);
-                return true;
-#else
-                return false;
-#endif
-            };
+            cases->caseWrite=[this](uint32_t index,uint64_t slot,unsigned offset,const float* values){return writeCargo(index,slot,offset,values);};
             cases->caseMove=[this](uint32_t index,uint64_t slot,const std::array<double,3>& at){return moveCargo(index,slot,at);};
             // Into a MULE post, a locker or a place on Sam with the game's own calls (worldpost::place): the remove and add of `wcargo take`, bound only when their
             // first bytes are the pinned image's.

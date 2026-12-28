@@ -89,6 +89,7 @@ struct Config {
     // players are drawn as theirs, the server's allowed list, and the numbers of the bodies. 0 means no limit where said.
     std::string myCharacter="sam";            // my_character: the table's key (common/characters.h); an unknown, not offered or not allowed key is sent as Sam
     bool showCharacters=true;                 // show_characters: see other players as the characters they chose
+    int suitColor=-1;                         // suit_color: "game" (-1: as the save has it) or 0..16, the colour of Sam's suit (suitcolor.h)
     bool selfCharacter=true;                  // self_character: see yourself as your own character (stage 9, the self view)
     std::string characters="all";             // characters: the server's rule as the launcher writes it (all, recommended, sam or a list of keys; parsed by characters::parseRule)
     unsigned characterBodies=8,characterKinds=4;   // character_bodies, character_kinds: players drawn as characters at once / different characters loaded at once (0: no limit)
@@ -198,6 +199,7 @@ struct Config {
     bool storyPanel=false;       // story_panel: the order strip and the group panel (held key) drawn with the game's HUD text (storypanel.h)
     unsigned storyPanelKey=0x73; // story_panel_key: the held key of the group panel (F4 by default)
     bool groupMenu=true,groupMenuNews=true;unsigned groupMenuKey=0;   // group_menu, group_menu_news, group_menu_key: the group's menu (groupmenu.h), the card after a start, its key (0: a short press of story_panel_key)
+    bool replaceRuinedCargo=true;   // replace_ruined_cargo: a ruined package of a main order does not end the order, a terminal gives a new one (ruinedcargo.h)
     bool keepOwnLook=true;       // keep_own_look: the player's own look is remembered and put back after a start from another player's save (ownlook.h); on in every mode
     uint32_t lookPlayer=0;       // look_player: the Steam account the launcher says is playing (the look file's name); 0: not known
     bool lookFromOther=false;    // look_from_other: this start loads another player's save (the host's, as taken)

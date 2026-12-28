@@ -3342,6 +3342,43 @@ Needs Drawing over the game.	Nécessite l’affichage par-dessus le jeu.
 What happened while I was away	Ce qui s’est passé pendant mon absence
 When you come back, a card says once what your friends did with your cargo and how far the story got.	À votre retour, une carte dit une fois ce que vos amis ont fait de votre marchandise et où en est l’histoire.
 No card comes up.	Aucune carte n’apparaît.
+Ruined story packages can be replaced	Remplacer les colis de l’histoire ruinés
+Open any terminal and you get a new one, also for one you left behind.	Ouvrez n’importe quel terminal pour en recevoir un nouveau, même pour un colis laissé derrière vous.
+Bombs, people you carry and voidouts still end the order.	Les bombes, les personnes portées et les néantisations mettent toujours fin à la commande.
+When a package of a main order is ruined, the order goes on.	Quand un colis d’une commande principale est ruiné, la commande continue.
+A ruined package of a main order is Game Over, and you load your last save, as in the game without the mod.	Un colis ruiné d’une commande principale, c’est le game over : vous chargez votre dernière sauvegarde, comme dans le jeu sans le mod.
+The order goes on: any terminal gives you a new package.	La commande continue : n’importe quel terminal vous donne un nouveau colis.
+Colour of Sam's suit	Couleur de la tenue de Sam
+Colour of Sam's suit:	Couleur de la tenue de Sam :
+As chosen in the private room	Comme choisi dans la chambre privée
+The colour your save has. Choose it in the private room as usual.	La couleur de votre sauvegarde. Choisissez-la comme d’habitude dans la chambre privée.
+Sam wears this colour, for you and for your friends, also when you have not earned it yet.	Sam porte cette couleur, pour vous et vos amis, même si vous ne l’avez pas encore obtenue.
+All 17 colours of the private room, also those you have not earned yet.	Les 17 couleurs de la chambre privée, même celles que vous n’avez pas encore obtenues.
+Your friends see it too.	Vos amis la voient aussi.
+The group menu changes it while you play.	Le menu du groupe la change pendant que vous jouez.
+A colour you then pick in the private room stays.	Une couleur choisie ensuite dans la chambre privée est conservée.
+A character other than Sam keeps its own clothes.	Un personnage autre que Sam garde ses propres vêtements.
+SDT Blue	Bleu SDT
+CDT Orange	Orange CDT
+Medic Red	Rouge médical
+Security Black	Noir sécurité
+Engineer Ivory	Ivoire ingénieur
+Porter White	Blanc porteur
+MULE Brown	Brun MULE
+MULE Purple	Pourpre MULE
+MULE Violet	Violet MULE
+MULE Yellow	Jaune MULE
+MULE Red	Rouge MULE
+MULE Gray	Gris MULE
+Terrorist Green	Vert terroriste
+Fragile Blue	Bleu Fragile
+BB Pink	Rose BB
+Silver	Argent
+You have a new package: {1}.	Vous avez un nouveau colis : {1}.
+You have a new package.	Vous avez un nouveau colis.
+A new package lies next to you: {1}.	Un nouveau colis se trouve à côté de vous : {1}.
+A new package lies next to you.	Un nouveau colis se trouve à côté de vous.
+a ruined package of a main order still ends the order: this game's cargo routine differs	un colis ruiné d’une commande principale met toujours fin à la commande : la routine de fret de ce jeu est différente
 The menu still has the list.	Le menu garde la liste.
 Needs Group menu.	Nécessite le menu de groupe.
 Taking used cargo back	Reprendre la marchandise consommée
@@ -6150,17 +6187,20 @@ What is new	Quoi de neuf
 What is new in OpenStrand {1}	Quoi de neuf dans OpenStrand {1}
 OpenStrand {1} is here.	OpenStrand {1} est là.
 Shows what this version brought.	Montre ce qu’apporte cette version.
-Online with everything unlocked	En ligne, tout débloqué
-Play online with a ready-made save: the whole map and all the gear. Your own story is put away meanwhile and comes back afterwards.	Jouez en ligne avec une sauvegarde toute prête : toute la carte et tout l’équipement. Votre propre histoire est mise de côté pendant ce temps et revient ensuite.
-A world that remembers you	Un monde qui se souvient de vous
-Your porter level, your home and your crew stay on the server, whatever save you play. Build the home in the Strandbox (F6).	Votre niveau de porteur, votre maison et votre équipage restent sur le serveur, quelle que soit votre sauvegarde. La maison se construit dans la Strandbox (F6).
+Friends join through Steam	Vos amis arrivent par Steam
+Everyone has the game on Steam? Your friends come in from any home: no router to set, nothing else to install. Press Host a game and send the invite.	Tout le monde a le jeu sur Steam ? Vos amis vous rejoignent depuis chez eux : pas de box à régler, rien d’autre à installer. Cliquez sur « Héberger une partie » et envoyez l’invitation.
+The group plays one story	Le groupe joue une seule histoire
+Friends finished orders without you? Go on from their save and keep your own gear. The host's PC is off? Play on alone: your orders reach the group later.	Vos amis ont terminé des commandes sans vous ? Reprenez depuis leur sauvegarde en gardant votre équipement. Le PC de l’hôte est éteint ? Continuez seul : vos commandes rejoindront le groupe plus tard.
+One menu for your group	Un menu pour votre groupe
+Tap F4, or press both sticks: what happened while you were away, everyone's cargo, the story and the settings. Lost things can be fetched back there.	Appuyez sur F4 ou sur les deux sticks : ce qui s’est passé en votre absence, le chargement de chacun, l’histoire et les réglages. Vous y récupérez aussi ce qui est perdu.
+A ruined package is not the end	Un colis ruiné n’est pas la fin
+When a story package breaks, the order goes on. Open any terminal: there you get a new one.	Quand un colis de l’histoire est détruit, la commande continue. Ouvrez n’importe quel terminal : vous y recevez un nouveau colis.
+You stay your character	Vous restez votre personnage
+Whoever plays as Higgs, Fragile or another character now also sees them in the menus and at terminals, with the cargo inside the backpack.	Si vous jouez Higgs, Fragile ou un autre personnage, vous le voyez aussi dans les menus et aux terminaux, avec le chargement dans le sac à dos.
+Sam's suit in your colour	La tenue de Sam à votre couleur
+All 17 colours of the private room, gold and silver too, from the start of the story. Choose one under Group settings or in the group menu.	Les 17 couleurs de la chambre privée, or et argent compris, dès le début de l’histoire. Choisissez-en une dans les réglages du groupe ou dans le menu du groupe.
+The first page and F1 show step by step how to play with friends. No earlier knowledge needed.	La première page et F1 montrent étape par étape comment jouer avec des amis. Aucune connaissance préalable n’est nécessaire.
 World events	Événements mondiaux
-Every 20 minutes something big begins. Press F11 and sign up: you are taken there. The more of you, the more enemies come.	Toutes les 20 minutes, quelque chose de grand commence. Appuyez sur F11 et inscrivez-vous : on vous y emmène. Plus vous êtes nombreux, plus il y a d’ennemis.
-Bridges, the MULEs or The Drowned: each has three quests, one after another, and together you hold the land.	Bridges, les MULEs ou les Noyés : chaque camp a trois quêtes, l’une après l’autre, et ensemble vous tenez le terrain.
-BTs hunt all of you	Les Échoués vous chassent tous
-A BT is in the same place for everybody and goes for whoever it hears. And you see it when a friend is caught.	Un Échoué est au même endroit pour tout le monde et s’en prend à celui qu’il entend. Et vous voyez quand quelqu’un se fait attraper.
-The same with your friends	La même chose entre amis
-Turn on More to play under Host a game: your own server then has the quests, the events and a place to meet, too.	Activez « Plus à jouer » sous « Héberger une partie » : votre propre serveur a alors aussi les quêtes, les événements et un lieu de rencontre.
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
 First steps	Premiers pas

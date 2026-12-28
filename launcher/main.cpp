@@ -159,9 +159,9 @@ void error(const std::exception& e){diagnostic.Line(std::string("error: ")+e.wha
 // control(page,id,...) and shown by render().
 // The Group settings page's built features and key choices (group_features.h extras(), the three key pickers), beside the first set.
 enum {GroupPullFree=400,GroupCarry,GroupLoad,GestureBox,GroupRoster,GroupScan,GroupMarkers,GroupSignals,GroupShout,GroupRescue,LostCargoNotices,GroupMaterials,GroupSigns,StoryPanel,CaseMarkers,StatusScreen,KeepOwnLook,StoryCatchUp,StoryOffer,RiderPose,VehiclePush,ParkedVehicles,GroupVoidouts,GroupFootpaths,GroupWear,GroupZiplines,GroupBoard,GroupReplays,
-      RouteKey,BoardKey,HostileKey,CutsceneWindow,CutsceneWatch,HandoverKey,StrandboxKey,MyCharacter,ShowCharacters,SelfCharacter,JoinerCargo,TakeGear,OverlayBox,StyleStory,StyleTogether,StyleOwn,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,PortFx,SkipBtCamera,SkipResults,SkipLoadingWait,SkipKnownScenes,SkipAllScenes,FewCargoLabels,NoCargoLabels,Normal,NormalWhat,NormalNote,NormalBtCamera,NormalResults,NormalLoading,NormalKnown,NormalAll,NormalFew,NormalNone,PeopleOnWay,HideTips,NormalTips,GroupMenuBox,GroupMenuNews,HNewTest=869,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,HVeteran,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
+      RouteKey,BoardKey,HostileKey,CutsceneWindow,CutsceneWatch,HandoverKey,StrandboxKey,MyCharacter,ShowCharacters,SelfCharacter,JoinerCargo,TakeGear,OverlayBox,StyleStory,StyleTogether,StyleOwn,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,PortFx,SkipBtCamera,SkipResults,SkipLoadingWait,SkipKnownScenes,SkipAllScenes,FewCargoLabels,NoCargoLabels,Normal,NormalWhat,NormalNote,NormalBtCamera,NormalResults,NormalLoading,NormalKnown,NormalAll,NormalFew,NormalNone,PeopleOnWay,HideTips,NormalTips,GroupMenuBox,GroupMenuNews,RuinedCargo,SuitColor,HNewTest=869,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,HVeteran,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
 const std::pair<int,const char*> ExtraControls[]={{GroupPullFree,"group_pull_free"},{GroupCarry,"group_carry"},{GroupLoad,"group_load"},{GestureBox,"gestures"},{GroupRoster,"group_roster"},{GroupScan,"group_scan"},{GroupMarkers,"group_markers"},
-      {GroupSignals,"group_signals"},{GroupShout,"group_shout"},{GroupRescue,"group_rescue"},{LostCargoNotices,"lost_cargo_notices"},{GroupMaterials,"group_materials"},{GroupSigns,"group_signs"},{StoryPanel,"story_panel"},{CaseMarkers,"case_markers"},{StatusScreen,"status_screen"},{OverlayBox,"overlay"},{GroupMenuBox,"group_menu"},{GroupMenuNews,"group_menu_news"},{PeopleOnWay,"people_on_way"},{KeepOwnLook,"keep_own_look"},{StoryCatchUp,"story_catch_up"},{StoryOffer,"story_offer"},{RiderPose,"rider_pose"},{VehiclePush,"vehicle_push"},{ParkedVehicles,"parked_vehicles"},{GroupVoidouts,"group_voidouts"},{GroupFootpaths,"group_footpaths"},{GroupWear,"group_wear"},
+      {GroupSignals,"group_signals"},{GroupShout,"group_shout"},{GroupRescue,"group_rescue"},{LostCargoNotices,"lost_cargo_notices"},{GroupMaterials,"group_materials"},{GroupSigns,"group_signs"},{StoryPanel,"story_panel"},{CaseMarkers,"case_markers"},{StatusScreen,"status_screen"},{OverlayBox,"overlay"},{GroupMenuBox,"group_menu"},{GroupMenuNews,"group_menu_news"},{RuinedCargo,"replace_ruined_cargo"},{PeopleOnWay,"people_on_way"},{KeepOwnLook,"keep_own_look"},{StoryCatchUp,"story_catch_up"},{StoryOffer,"story_offer"},{RiderPose,"rider_pose"},{VehiclePush,"vehicle_push"},{ParkedVehicles,"parked_vehicles"},{GroupVoidouts,"group_voidouts"},{GroupFootpaths,"group_footpaths"},{GroupWear,"group_wear"},
       {GroupZiplines,"group_ziplines"},{GroupBoard,"group_board"},{GroupReplays,"group_replays"},
       {SkipBtCamera,"skip_bt_camera"},{HideTips,"hide_tips"},{SkipResults,"skip_results"},{SkipLoadingWait,"skip_loading_wait"},{SkipKnownScenes,"skip_known_scenes"},{SkipAllScenes,"skip_all_scenes"},{FewCargoLabels,"few_cargo_labels"},{NoCargoLabels,"no_cargo_labels"}};
 // The comfort switches on the normal game's step: the same choices as under Group settings, I have played this before.
@@ -235,7 +235,7 @@ namespace ad=launcher::advice;
 ad::Set adviceSet(){return ad::Set{groupChoices,quickChat};}
 void takeStyle(ad::Style st){auto a=ad::apply(st,adviceSet());groupChoices=a.choices;quickChat=a.quickChat;}
 const std::pair<int,ad::Style> StyleTiles[]={{StyleStory,ad::Style::Story},{StyleTogether,ad::Style::Together},{StyleOwn,ad::Style::Own}};
-const std::pair<int,const char*> StyleLists[]={{StoryFinish,"story_finish"},{StoryEarly,"story_early_finish"},{StoryLead,"story_lead"},{CutsceneSkip,"cutscene_skip"},{CutsceneWatch,"cutscene_watch"}};
+const std::pair<int,const char*> StyleLists[]={{StoryFinish,"story_finish"},{StoryEarly,"story_early_finish"},{StoryLead,"story_lead"},{CutsceneSkip,"cutscene_skip"},{CutsceneWatch,"cutscene_watch"},{SuitColor,"suit_color"}};
 const std::pair<int,const char*> StyleSwitches[]={{EnemyAuth,"group_enemy_authority"},{QuickChatBox,"quick_chat"},{Spectate,"spectate"},{StoryBosses,"group_bosses"},{FightsBox,"group_fights"}};
 int effectId(const std::string& key){auto& v=ad::settings();for(size_t i=0;i<v.size();++i)if(v[i].key==key)return EffectBase+int(i);return 0;}
 // The choices as the controls show them (after a style, and when the page is made).
@@ -2654,7 +2654,7 @@ void layoutGroup(int W){
     set(StyleForAllFx,styleForAll?L"On: friends need no settings of their own, and cannot choose differently in your game. Their saved settings stay.":L"Off: each friend's own settings apply, and options marked \"everyone\" work only between players who both turn them on.");
     line(StyleForAllFx,fw::on()?55:30,10);
     head(HMine);showCharacter();
-    row(297,MyCharacter,W-col);y-=2;line(298,col,10);
+    row(297,MyCharacter,W-col);y-=2;line(298,col,10);list(284,SuitColor,"suit_color");
     row(299,JoinerCargo,W-col);y-=2;line(281,col,10);row(282,TakeGear,W-col);y-=2;line(283,col,10);
     show(ShowCharacters,true);{int sh=optionH(ShowCharacters,W);place(ShowCharacters,X0,y,W,sh);y+=sh+8;}
     show(SelfCharacter,true);{int sh=optionH(SelfCharacter,W);place(SelfCharacter,X0,y,W,sh);y+=sh+8;}
@@ -2673,7 +2673,7 @@ void layoutGroup(int W){
         head(HSeeing);box(GroupMarkers,"group_markers");box(GroupBoard,"group_board");box(GroupScan,"group_scan");box(RiderPose,"rider_pose");
         head(HWorld);box(ParkedVehicles,"parked_vehicles");box(VehiclePush,"vehicle_push");box(GroupZiplines,"group_ziplines");box(GroupFootpaths,"group_footpaths");box(GroupWear,"group_wear");box(GroupVoidouts,"group_voidouts");
         head(HFights);box(EnemyAuth,"group_enemy_authority");box(StoryBosses,"group_bosses");box(FightsBox,"group_fights");box(GroupReplays,"group_replays");
-        head(HNewTest);box(GroupSignals,"group_signals");box(GroupShout,"group_shout");box(GroupRescue,"group_rescue");box(LostCargoNotices,"lost_cargo_notices");box(GroupMaterials,"group_materials");box(GroupSigns,"group_signs");box(StoryPanel,"story_panel");box(CaseMarkers,"case_markers");box(StatusScreen,"status_screen");box(OverlayBox,"overlay");box(GroupMenuBox,"group_menu");box(GroupMenuNews,"group_menu_news");box(PeopleOnWay,"people_on_way");box(KeepOwnLook,"keep_own_look");box(StoryCatchUp,"story_catch_up");box(StoryOffer,"story_offer");
+        head(HNewTest);box(GroupSignals,"group_signals");box(GroupShout,"group_shout");box(GroupRescue,"group_rescue");box(LostCargoNotices,"lost_cargo_notices");box(GroupMaterials,"group_materials");box(GroupSigns,"group_signs");box(StoryPanel,"story_panel");box(CaseMarkers,"case_markers");box(StatusScreen,"status_screen");box(OverlayBox,"overlay");box(GroupMenuBox,"group_menu");box(GroupMenuNews,"group_menu_news");box(RuinedCargo,"replace_ruined_cargo");box(PeopleOnWay,"people_on_way");box(KeepOwnLook,"keep_own_look");box(StoryCatchUp,"story_catch_up");box(StoryOffer,"story_offer");
         head(HOthers);line(264,0,8);row(265,BodyDetail,100);row(266,BodyHide,100);
         head(HKeys);
         row(273,RouteKey,160);row(294,HandoverKey,160);row(295,StrandboxKey,160);row(274,BoardKey,160);row(275,HostileKey,160);
@@ -3243,6 +3243,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 render();}
             if(id==TakeGear&&event==CBN_SELCHANGE){auto n=SendMessageW(child(id),CB_GETCURSEL,0,0);groupChoices.takeGear=n==2?"save":n==1?"both":"own";saveSettings();render();}
             if(id==JoinerCargo&&event==CBN_SELCHANGE){auto n=SendMessageW(child(id),CB_GETCURSEL,0,0);groupChoices.joinerCargo=n==3?"merge":n==2?"order":n==1?"host":"ask";saveSettings();render();}
+            if(id==SuitColor&&event==CBN_SELCHANGE){auto i=SendMessageW(child(id),CB_GETCURSEL,0,0);auto x=ad::setting("suit_color");if(x&&i>=0&&size_t(i)<x->values.size()){groupChoices.suitColor=x->values[size_t(i)].value;saveSettings();render();}}
             if(id==StoryLead&&event==CBN_SELCHANGE){auto n=SendMessageW(child(id),CB_GETCURSEL,0,0);groupChoices.storyLead=n==1?"one":"each";saveSettings();render();}
             if(id==StoryEarly&&event==CBN_SELCHANGE){auto n=SendMessageW(child(id),CB_GETCURSEL,0,0);groupChoices.storyEarly=n==2?"all":n==1?"ask":"allow";saveSettings();render();}
             if(id==CutsceneSkip&&event==CBN_SELCHANGE){auto i=SendMessageW(child(id),CB_GETCURSEL,0,0);if(i>=0&&i<4){groupChoices.cutsceneSkip=CutsceneRules[i];saveSettings();render();}}
@@ -3488,6 +3489,7 @@ void buildControls(){
     label(PageGroup,299,L"Host's cargo in my game:");control(PageGroup,JoinerCargo,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);label(PageGroup,281,L"If the server asks, a question appears in the game on the first join. A choice here answers it for you. Items put aside are kept safe; F9 in the game gives them back.");
     label(PageGroup,282,L"My gear when I go on from another save:");control(PageGroup,TakeGear,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);label(PageGroup,283,L"What you do not play with is kept safe; F9 in the game gives it to you.");
     label(PageGroup,297,L"My character:");control(PageGroup,MyCharacter,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);label(PageGroup,298,L"");
+    label(PageGroup,284,L"Colour of Sam's suit:");control(PageGroup,SuitColor,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     control(PageGroup,ShowCharacters,L"BUTTON",L"Show other players as their characters",BS_AUTOCHECKBOX);
     control(PageGroup,SelfCharacter,L"BUTTON",L"See myself as my character",BS_AUTOCHECKBOX);
     label(PageGroup,260,L"The host's server may set these for everyone. Each of you always hands in your own order at the terminal.");
@@ -3531,6 +3533,7 @@ void buildControls(){
     control(PageGroup,OverlayBox,L"BUTTON",L"Drawing over the game",BS_AUTOCHECKBOX);
     control(PageGroup,GroupMenuBox,L"BUTTON",L"Group menu",BS_AUTOCHECKBOX);
     control(PageGroup,GroupMenuNews,L"BUTTON",L"What happened while I was away",BS_AUTOCHECKBOX);
+    control(PageGroup,RuinedCargo,L"BUTTON",L"Ruined story packages can be replaced",BS_AUTOCHECKBOX);
     control(PageGroup,PeopleOnWay,L"BUTTON",L"People on the way",BS_AUTOCHECKBOX);
     control(PageGroup,KeepOwnLook,L"BUTTON",L"Keep my own look in the host's save",BS_AUTOCHECKBOX);
     control(PageGroup,StoryCatchUp,L"BUTTON",L"Tell me when the group is further on",BS_AUTOCHECKBOX);

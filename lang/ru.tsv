@@ -3342,6 +3342,43 @@ Needs Drawing over the game.	Нужно «Рисование поверх игр
 What happened while I was away	Что произошло, пока меня не было
 When you come back, a card says once what your friends did with your cargo and how far the story got.	Когда вы возвращаетесь, карточка один раз сообщает, что друзья делали с вашим грузом и насколько продвинулась история.
 No card comes up.	Карточка не появляется.
+Ruined story packages can be replaced	Замена разрушенных грузов истории
+Open any terminal and you get a new one, also for one you left behind.	Откройте любой терминал, и вы получите новый, в том числе взамен оставленного.
+Bombs, people you carry and voidouts still end the order.	Бомбы, люди, которых вы несёте, и выплески пустоты по-прежнему завершают заказ.
+When a package of a main order is ruined, the order goes on.	Если груз основного заказа разрушен, заказ продолжается.
+A ruined package of a main order is Game Over, and you load your last save, as in the game without the mod.	Разрушенный груз основного заказа завершает игру, и вы загружаете последнее сохранение, как в игре без мода.
+The order goes on: any terminal gives you a new package.	Заказ продолжается: любой терминал выдаст новый груз.
+Colour of Sam's suit	Цвет костюма Сэма
+Colour of Sam's suit:	Цвет костюма Сэма:
+As chosen in the private room	Как выбрано в личном помещении
+The colour your save has. Choose it in the private room as usual.	Цвет из вашего сохранения. Выбирайте его, как обычно, в личном помещении.
+Sam wears this colour, for you and for your friends, also when you have not earned it yet.	Сэм носит этот цвет: его видите и вы, и друзья, даже если вы его ещё не получили.
+All 17 colours of the private room, also those you have not earned yet.	Все 17 цветов личного помещения, даже те, что вы ещё не получили.
+Your friends see it too.	Друзья тоже его видят.
+The group menu changes it while you play.	В меню группы его можно сменить во время игры.
+A colour you then pick in the private room stays.	Цвет, выбранный потом в личном помещении, остаётся.
+A character other than Sam keeps its own clothes.	Персонаж, отличный от Сэма, остаётся в своей одежде.
+SDT Blue	Синий SDT
+CDT Orange	Оранжевый CDT
+Medic Red	Медицинский красный
+Security Black	Охранный черный
+Engineer Ivory	Инженерный бежевый
+Porter White	Курьерский белый
+MULE Brown	МУЛовский коричневый
+MULE Purple	МУЛовский пурпурный
+MULE Violet	МУЛовский фиолетовый
+MULE Yellow	МУЛовский желтый
+MULE Red	МУЛовский красный
+MULE Gray	МУЛовский серый
+Terrorist Green	Террористический зеленый
+Fragile Blue	Фрэджайловский синий
+BB Pink	Розовый ББ
+Silver	Серебро
+You have a new package: {1}.	У вас новый груз: {1}.
+You have a new package.	У вас новый груз.
+A new package lies next to you: {1}.	Новый груз лежит рядом с вами: {1}.
+A new package lies next to you.	Новый груз лежит рядом с вами.
+a ruined package of a main order still ends the order: this game's cargo routine differs	разрушенный груз основного заказа по-прежнему завершает заказ: процедура груза в этой игре другая
 The menu still has the list.	Список по-прежнему есть в меню.
 Needs Group menu.	Нужно «Меню группы».
 Taking used cargo back	Возврат израсходованного груза
@@ -6150,17 +6187,20 @@ What is new	Что нового
 What is new in OpenStrand {1}	Что нового в OpenStrand {1}
 OpenStrand {1} is here.	OpenStrand {1} уже здесь.
 Shows what this version brought.	Показывает, что принесла эта версия.
-Online with everything unlocked	Онлайн, и всё открыто
-Play online with a ready-made save: the whole map and all the gear. Your own story is put away meanwhile and comes back afterwards.	Играйте онлайн с готовым сохранением: вся карта и всё снаряжение. Ваша история на это время откладывается, а потом возвращается.
-A world that remembers you	Мир, который вас помнит
-Your porter level, your home and your crew stay on the server, whatever save you play. Build the home in the Strandbox (F6).	Уровень курьера, дом и команда остаются на сервере с любым сохранением. Дом строится в Strandbox (F6).
+Friends join through Steam	Друзья заходят через Steam
+Everyone has the game on Steam? Your friends come in from any home: no router to set, nothing else to install. Press Host a game and send the invite.	У всех игра в Steam? Друзья заходят из любого дома: не нужно настраивать роутер и что-то ещё устанавливать. Нажмите «Создать игру» и отправьте приглашение.
+The group plays one story	У группы одна история
+Friends finished orders without you? Go on from their save and keep your own gear. The host's PC is off? Play on alone: your orders reach the group later.	Друзья выполнили заказы без вас? Продолжайте с их сохранения со своим снаряжением. ПК хоста выключен? Играйте дальше в одиночку: ваши заказы дойдут до группы позже.
+One menu for your group	Одно меню для всей группы
+Tap F4, or press both sticks: what happened while you were away, everyone's cargo, the story and the settings. Lost things can be fetched back there.	Нажмите F4 или оба стика: что было, пока вас не было, грузы всех, история и настройки. Там же можно вернуть потерянное.
+A ruined package is not the end	Разрушенный груз — ещё не конец
+When a story package breaks, the order goes on. Open any terminal: there you get a new one.	Если груз истории разрушен, заказ продолжается. Откройте любой терминал: там вы получите новый.
+You stay your character	Вы остаётесь своим персонажем
+Whoever plays as Higgs, Fragile or another character now also sees them in the menus and at terminals, with the cargo inside the backpack.	Кто играет за Хиггса, Фрэджайл или другого персонажа, теперь видит его и в меню, и у терминалов, а груз лежит в рюкзаке.
+Sam's suit in your colour	Костюм Сэма вашего цвета
+All 17 colours of the private room, gold and silver too, from the start of the story. Choose one under Group settings or in the group menu.	Все 17 цветов из личного помещения, включая золотой и серебряный, с самого начала истории. Выберите цвет в настройках группы или в меню группы.
+The first page and F1 show step by step how to play with friends. No earlier knowledge needed.	Первая страница и F1 шаг за шагом показывают, как играть с друзьями. Никакой подготовки не нужно.
 World events	Мировые события
-Every 20 minutes something big begins. Press F11 and sign up: you are taken there. The more of you, the more enemies come.	Каждые 20 минут начинается что-то большое. Нажмите F11 и запишитесь: вас туда доставят. Чем вас больше, тем больше врагов.
-Bridges, the MULEs or The Drowned: each has three quests, one after another, and together you hold the land.	«Бриджес», МУЛы или Утонувшие: у каждой стороны три задания одно за другим, и вместе вы удерживаете землю.
-BTs hunt all of you	Твари охотятся на всех
-A BT is in the same place for everybody and goes for whoever it hears. And you see it when a friend is caught.	Тварь стоит в одном месте для всех и идёт за тем, кого слышит. И вы видите, когда кого-то схватили.
-The same with your friends	То же самое с друзьями
-Turn on More to play under Host a game: your own server then has the quests, the events and a place to meet, too.	Включите «Больше игры» в разделе «Создать игру»: тогда и на вашем сервере будут задания, события и место встреч.
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
 First steps	Первые шаги

@@ -80,6 +80,8 @@ Style styleOf(const Set& s) {
     }
     return Style::Custom;
 }
+// The names are the game's own, in the order of its colour list (DSUIUniformCustomizeColorListResource SuitsColorList, live 2026-12-28).
+constexpr const char* SuitWorn="Sam wears this colour, for you and for your friends, also when you have not earned it yet.";
 const std::vector<Setting>& settings() {
     static const std::vector<Setting> v=[]{
         std::vector<Setting> o{
@@ -95,6 +97,25 @@ const std::vector<Setting>& settings() {
                 {"own","Keep my own","Your gear and your lockers stay yours when you go on from another player's save. What that save has instead is put aside, and F9 in the game gives it to you."},
                 {"both","Both","You get the gear of that save and your own besides."},
                 {"save","Use the gear of that save","You play with what that save has. Your own is kept for you, and F9 in the game gives it to you."}}},
+            {"suit_color","Colour of Sam's suit","game",{
+                {"game","As chosen in the private room","The colour your save has. Choose it in the private room as usual."},
+                {"0","SDT Blue",SuitWorn},
+                {"1","CDT Orange",SuitWorn},
+                {"2","Medic Red",SuitWorn},
+                {"3","Security Black",SuitWorn},
+                {"4","Engineer Ivory",SuitWorn},
+                {"5","Porter White",SuitWorn},
+                {"6","MULE Brown",SuitWorn},
+                {"7","MULE Purple",SuitWorn},
+                {"8","MULE Violet",SuitWorn},
+                {"9","MULE Yellow",SuitWorn},
+                {"10","MULE Red",SuitWorn},
+                {"11","MULE Gray",SuitWorn},
+                {"12","Terrorist Green",SuitWorn},
+                {"13","Fragile Blue",SuitWorn},
+                {"14","BB Pink",SuitWorn},
+                {"15","Silver",SuitWorn},
+                {"16","Gold",SuitWorn}}},
             {"story_lead","Leading story orders","each",{
                 {"each","Each player on their own","Nobody is refused: you start and finish your own orders, whoever else has them. The group is still told who is on which."},
                 {"one","One player leads each order","The first player on a main or sub order leads it. The others' games leave its start and finish to that player and take the outcome from the group; if that player leaves, their finish is repeated."}}},
@@ -133,6 +154,7 @@ const std::vector<Setting>& settings() {
             {"overlay","Drawing over the game","The title screen says what to do, matches have a scoreboard, and the Strandbox builds from the air. Turn it off if the picture flickers or the game stops at the start.","None of these are drawn; the game's own captions say the rest."},
             {"group_menu","Group menu","One menu in the game for what the group shares: what waits for you, what you have and who has your things, what happened, and what can be taken back. Tap the key of the group panel (F4); held, it shows the panel.","There is no menu: F4 only shows the group panel, and F9 fetches everything that waits for you at once."},
             {"group_menu_news","What happened while I was away","When you come back, a card says once what your friends did with your cargo and how far the story got.","No card comes up. The menu still has the list."},
+            {"replace_ruined_cargo","Ruined story packages can be replaced","When a package of a main order is ruined, the order goes on. Open any terminal and you get a new one, also for one you left behind. Bombs, people you carry and voidouts still end the order.","A ruined package of a main order is Game Over, and you load your last save, as in the game without the mod."},
             {"people_on_way","People on the way","On a server with people on its roads you meet porters and preppers, on paths that players walked. The way you go on foot becomes one too: its points are sent, without your name.","You meet none of them, and nothing of where you walk is sent."},
             {"keep_own_look","Keep my own look in the host's save","Your own glasses, cap, suit colour and worn hats are put back once the host's save has loaded, and a change at a locker is remembered.","The host's save brings the host's look."},
             {"story_catch_up","Tell me when the group is further on","When others finished orders while you were away, the launcher asks at the start whether you go on from there. Your own save is kept and can be put back.","You are never asked. You go on from your own save."},
@@ -229,7 +251,7 @@ bool styleNamed(const std::string& name,Style& out) {
 }
 }
 bool shared(const std::string& key) {
-    for(auto own:{"quick_chat","spectate","gestures","group_roster","rider_pose","vehicle_push","story_dialogs","status_screen","overlay","group_menu","group_menu_news","people_on_way","keep_own_look","story_catch_up","story_offer","skip_bt_camera","hide_tips","skip_results","skip_loading_wait","skip_known_scenes","skip_all_scenes","few_cargo_labels","no_cargo_labels","my_character","show_characters","self_character","joiner_cargo","story_take_gear"})if(key==own)return false;   // personal: never the host's style
+    for(auto own:{"quick_chat","spectate","gestures","group_roster","rider_pose","vehicle_push","story_dialogs","status_screen","overlay","group_menu","group_menu_news","replace_ruined_cargo","people_on_way","keep_own_look","story_catch_up","story_offer","skip_bt_camera","hide_tips","skip_results","skip_loading_wait","skip_known_scenes","skip_all_scenes","few_cargo_labels","no_cargo_labels","suit_color","my_character","show_characters","self_character","joiner_cargo","story_take_gear"})if(key==own)return false;   // personal: never the host's style
     return setting(key)!=nullptr;
 }
 std::string rule(const Set& s) {

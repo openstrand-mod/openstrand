@@ -34,7 +34,7 @@ SRC += codepatch.cpp
 # What a test or module that patches code links (codepatch.h on the hot-reload patch table).
 CODEPATCH_LIB = codepatch.cpp hotload.cpp
 SRC += bt_identity.cpp bt_authority.cpp bt_snapshot.cpp btworld.cpp mod_runtime_bts.cpp
-SRC += storyfinish.cpp ownlook.cpp mod_runtime_ownlook.cpp groupcleared.cpp ownwear.cpp
+SRC += storyfinish.cpp suitcolor.cpp ownlook.cpp mod_runtime_ownlook.cpp groupcleared.cpp ownwear.cpp
 SRC += drivewire.cpp drivefollow.cpp drivenative.cpp mod_runtime_drive.cpp
 HOSTFINISH_SRC = storyfinish_test.cpp storyfinish.cpp story.cpp ../launcher/saves.cpp orders.cpp discovery.cpp ../core/core.cpp
 HOSTFINISH_MUTANTS = HOSTFINISH_BASELINE HOSTFINISH_OWN HOSTFINISH_QUIET HOSTFINISH_TIMELINE HOSTFINISH_LOADING HOSTFINISH_STALE HOSTFINISH_SETTLE HOSTFINISH_WAIT HOSTFINISH_OFFER_INSTANCE HOSTFINISH_LOOK HOSTFINISH_CLEAR1 HOSTFINISH_COVERED HOSTFINISH_NORESTORE HOSTFINISH_RESTORE_ANY HOSTFINISH_PENDING_PLAYTHROUGH HOSTFINISH_INACTIVE HOSTFINISH_NEWER HOSTFINISH_NIGHT HOSTFINISH_ROOM HOSTFINISH_ROOM_OLD HOSTFINISH_ACCOUNT HOSTFINISH_PUBLISHED HOSTFINISH_ANNOUNCED
@@ -72,6 +72,7 @@ SRC += worldgen.cpp
 SRC += worldpost.cpp
 SRC += worldcargo.cpp
 SRC += catchfeed.cpp
+SRC += ruinedcargo.cpp mod_runtime_ruinedcargo.cpp
 SRC += gazerhook.cpp
 SRC += vehicletackle.cpp mod_runtime_vehicletackle.cpp
 SRC += vehicleextra.cpp
@@ -874,7 +875,7 @@ unit-test: build/unit
 	python3 -B mutants.py --sources "unit.cpp config.cpp providers.cpp pose.cpp discovery.cpp ../core/core.cpp" --prefix build/mutant-unit- CONFIG_GROUP_MENU_KEY CONFIG_SERVICE_KEEPS CONFIG_PARTNER_SKELETON CONFIG_WORLD_CARGO_OFF CONFIG_WORLD_CARGO_ANYWHERE CONFIG_OTHERS_DEATH_POSE CONFIG_QUICK_CHAT CONFIG_GROUP_BOARD CONFIG_GROUP_CARRY CONFIG_PLAYER_COLOURS CONFIG_GROUP_VOIDOUTS CONFIG_TRAVEL CONFIG_SPECTATE CONFIG_GROUP_REPLAYS CONFIG_SERVER_ANY CONFIG_OTHERS_SHOW CONFIG_OTHERS_WEAPON CONFIG_OTHERS_LOOKS CONFIG_RELAY_MODE CONFIG_SHOW_OTHERS CONFIG_STRAND CONFIG_FIGHTS CONFIG_FIGHT_HANDOFF CONFIG_GROUP_BOSSES CONFIG_GROUP_BOSS_REPLAYS CONFIG_RECEIVED CONFIG_OFFER CONFIG_ROUTE CONFIG_TEST_KEYS CONFIG_TEST_DEFAULTS CONFIG_TEST_NEEDS CONFIG_CASE_LEDGER_OFF CONFIG_CASE_LEDGER_KILL CONFIG_CASE_LEDGER_ANYWHERE CONFIG_CASE_LEDGER_REFUSE CONFIG_STORY_CASES_DEFAULT CONFIG_OTHERS_VEHICLES CONFIG_RIDER_POSE CONFIG_VEHICLE_PUSH CONFIG_OTHERS_COLLISION CONFIG_RIDE_CAMERA CONFIG_SAVE_GUARD CONFIG_OTHERS_CARTS CONFIG_GROUP_ENEMIES CONFIG_GROUP_ENEMY_AUTHORITY CONFIG_GROUP_ENEMY_PERCEIVE CONFIG_GROUP_GAZER_AUTHORITY CONFIG_GROUP_ROADS CONFIG_GROUP_PINGS CONFIG_GESTURES CONFIG_GROUP_ZIPLINES CONFIG_PLAYER_STATS CONFIG_SOLO_PRESENCE CONFIG_BUILD_SOCIAL CONFIG_GROUP_MARKERS CONFIG_GROUP_FOOTPATHS CONFIG_GROUP_SIGNALS CONFIG_GROUP_HANDOVER CONFIG_LOST_CARGO CONFIG_GROUP_MATERIALS CONFIG_GROUP_WEAR CONFIG_GROUP_ORDERS CONFIG_STORY_CASES $(STORYCASES_CONFIG_MUTANTS) CONFIG_SIGNS CONFIG_GROUP_RESCUE CONFIG_GROUP_PULL_FREE CONFIG_HANDOVER_KEY_SHARED CONFIG_ROUTE_TOGETHER CONFIG_GROUP_LOAD CONFIG_GROUP_SCAN CONFIG_PARKED_VEHICLES CONFIG_GROUP_TOGETHER CONFIG_GROUP_ROSTER CONFIG_FAST_TIMERS CONFIG_JOBS_DEFAULT_ON CONFIG_STRANDBOX_DEFAULT_ON CONFIG_STRANDBOX_KEY_DEFAULT CONFIG_HOSTILE_DEFAULT_ON CONFIG_LAB_GODMODE CONFIG_ACHIEVEMENT_DEFAULT CONFIG_STORY_PANEL CONFIG_STORY_PANEL_KEY CONFIG_STATUS_KEY CONFIG_STORY_TIMERS CONFIG_VEHICLE_DRIVE_APPLY CONFIG_CATCH_FEED_DEFAULT CONFIG_OTHERS_HELD CONFIG_OTHERS_HELD_APPLY CONFIG_OTHERS_GEARLOOKS CONFIG_OTHERS_GEARLOOKS_APPLY CONFIG_TITLE_FLOW CONFIG_TITLE_FLOW_APPLY CONFIG_TITLE_FLOW_APPLY_DEFAULT CONFIG_STORY_FACTS_APPLY CONFIG_SUBTITLE_RELAY_APPLY CONFIG_TITLE_FLOW_NEWGAME_LAB CONFIG_THROW_PROPS_APPLY CONFIG_THROW_SEND CONFIG_TITLE_FLOW_SESSION CONFIG_GROUP_ENEMY_NATIVE_DAMAGE CONFIG_CUTSCENE_WATCH CONFIG_CUTSCENE_WATCH_RANGE CONFIG_CUTSCENE_MOVE CONFIG_HOSTILE_DAMAGE CONFIG_HOSTILE_AIM CONFIG_LOGIN_TICKET_OFF CONFIG_CHARACTER_DEFAULT CONFIG_CHARACTER_RANGE CONFIG_SELF_CHARACTER_OFF CONFIG_NATIVE_DAMAGE_DEFAULT CONFIG_CORPSE_APPLY_DEFAULT CONFIG_BAGGAGE_GATE_APPLY_DEFAULT CONFIG_WAR_SHELLS_DEFAULT CONFIG_FIGHTS_DEFAULT CONFIG_GROUP_BOSSES_DEFAULT CONFIG_HUMAN_BOSSES_DEFAULT CONFIG_TITLE_FLOW_DEFAULT CONFIG_WAR_SHELLS_DRAW_DEFAULT CONFIG_WAR_SHELLS_FREEZE_DEFAULT && echo KILLED the config mutants
 test: unit-test
 # Targets whose mutants nothing else reached (mutant_audit.py found them).
-test: cargo-test double-test retry-test ownlook-test recprobe-test
+test: suitcolor-test cargo-test double-test retry-test ownlook-test recprobe-test
 # Every mutant guard in the sources is run by `make test`, and the audit itself catches an unlisted one.
 .PHONY: mutant-audit
 mutant-audit:
@@ -931,6 +932,13 @@ retry-test: build/retry-test
 	python3 -B mutants.py --sources "retry_test.cpp" --prefix build/mutant-retry- RETRY_CAP RETRY_WAIT RETRY_WORLD && echo KILLED 3 retry mutants
 .PHONY: retry-test
 
+build/suitcolor-test: suitcolor_test.cpp suitcolor.cpp suitcolor.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) suitcolor_test.cpp suitcolor.cpp -o $@
+suitcolor-test: build/suitcolor-test
+	./build/suitcolor-test
+	python3 -B mutants.py --sources "suitcolor_test.cpp suitcolor.cpp" --prefix build/mutant-suit- $(SUIT_MUTANTS) && echo KILLED $(words $(SUIT_MUTANTS)) suit colour mutants
+SUIT_MUTANTS = SUIT_ROOM_UNSEEN SUIT_BUSY SUIT_FIGHTS SUIT_YIELD_FOREVER SUIT_NOT_BACK SUIT_ROUNDS SUIT_WAS_LOST
+.PHONY: suitcolor-test
 build/ownlook-test: ownlook_test.cpp ownlook.cpp ownlook.h looks.h gamelayout.h discovery.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) ownlook_test.cpp ownlook.cpp -o $@
 ownlook-test: build/ownlook-test
@@ -1106,6 +1114,16 @@ worldcargo-test: build/worldcargo-test
 	python3 -B mutants.py --sources "$(WORLDCARGO_SRC)" --prefix build/mutant-worldcargo- $(WORLDCARGO_MUTANTS)
 test: worldcargo-test
 .PHONY: worldcargo-test
+# A ruined package of a main order (ruinedcargo.h): which cases, what the hooks tell, what a terminal gives.
+RUINED_SRC = ruinedcargo_test.cpp ruinedcargo.cpp discovery.cpp
+RUINED_MUTANTS = RUINED_MAINS_STAY RUINED_VOIDOUT RUINED_BOMB RUINED_PERSON RUINED_ANY_ORDER RUINED_LOOKS_FOREVER RUINED_WHOLE_TOO RUINED_FRIENDS_CASE RUINED_LEFT_THERE RUINED_TOLD_TWICE RUINED_DESK_IN_PLAY_ONLY RUINED_DESK_IN_ROOM
+build/ruinedcargo-test: $(RUINED_SRC) fakexbox.h ruinedcargo.h cargo.h codepins.h discovery.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) $(RUINED_SRC) -o $@
+ruinedcargo-test: build/ruinedcargo-test
+	./build/ruinedcargo-test
+	python3 -B mutants.py --sources "$(RUINED_SRC)" --prefix build/mutant-ruined- $(RUINED_MUTANTS) && echo KILLED $(words $(RUINED_MUTANTS)) ruined cargo mutants
+test: ruinedcargo-test
+.PHONY: ruinedcargo-test
 # The catcher notify feed (catchfeed.h): hashes, ring, record reader, edge rules, pins.
 CATCHFEED_SRC = catchfeed_test.cpp catchfeed.cpp discovery.cpp ../core/core.cpp
 CATCHFEED_MUTANTS = CATCHFEED_XBOX_BYTES CATCHFEED_HASH_SWAPPED CATCHFEED_RING_LOSS_UNCOUNTED CATCHFEED_NO_RECENT CATCHFEED_PENDING_KEPT CATCHFEED_DUPLICATE_SPAWN CATCHFEED_SPAWN_UNCONFIRMED CATCHFEED_LATE_DROPPED CATCHFEED_RECORD_GONE_SILENT CATCHFEED_GONE_FORGETS_REASON CATCHFEED_PINS_UNCHECKED CATCHFEED_ENDED_RESPAWNS CATCHFEED_OUTCOME_STALE_RESPAWN CATCHFEED_ANNIHILATE_OVERRIDDEN CATCHFEED_PLAIN_GONE_DEFEATS CATCHFEED_OUTCOME_EXPIRE_KEPT
@@ -2197,7 +2215,7 @@ build/groupmenu-test: $(GROUPMENU_SRC) groupmenu.h overlay.h icons.h ../world/js
 	$(CXX) $(FLAGS) $(GROUPMENU_SRC) -o $@
 groupmenu-test: build/groupmenu-test
 	./build/groupmenu-test
-	python3 -B mutants.py --sources "$(GROUPMENU_SRC)" --prefix build/mutant-groupmenu- GROUPMENU_HOSTS_SETTING GROUPMENU_SETTING_NOW GROUPMENU_STALE GROUPMENU_OLD GROUPMENU_OWN_DOING GROUPMENU_ASIDE_ALL GROUPMENU_NO_PREVIEW GROUPMENU_KEY_CLOSES_AND_SHOWS GROUPMENU_QUESTION_LATER GROUPMENU_ANY_ORDER
+	python3 -B mutants.py --sources "$(GROUPMENU_SRC)" --prefix build/mutant-groupmenu- GROUPMENU_VALUES_APART GROUPMENU_HOSTS_SETTING GROUPMENU_SETTING_NOW GROUPMENU_STALE GROUPMENU_OLD GROUPMENU_OWN_DOING GROUPMENU_ASIDE_ALL GROUPMENU_NO_PREVIEW GROUPMENU_KEY_CLOSES_AND_SHOWS GROUPMENU_QUESTION_LATER GROUPMENU_ANY_ORDER
 .PHONY: groupmenu-test
 test: groupmenu-test
 build/finder-test: finder_test.cpp finder.cpp finder.h overlay.h jobclient.cpp passers.cpp jobs.cpp raid.cpp picks.cpp ../common/characters.cpp route.cpp | build

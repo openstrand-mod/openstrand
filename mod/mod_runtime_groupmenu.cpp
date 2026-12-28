@@ -1,6 +1,7 @@
 // The group's menu in the game (groupmenu.h, docs/design/group-menu.md): the server's journal read in the background, what the game and the ledger know of his
 // cargo, the names of things and orders, the keys, the mouse and the controller. What it looks like is overlay_ui.cpp's; mod_runtime_cards.cpp puts it in the picture.
 #include "runtime.h"
+#include "suitcolor.h"
 #include "../core/api.h"
 #include "groupmenu.h"
 #include "icons.h"
@@ -170,7 +171,8 @@ void Runtime::settingNow(const std::string& key,const std::string& value){
     else if(key=="no_cargo_labels")config.cargoLabels=on?"none":other("few_cargo_labels")?"few":"all";
     else if(key=="few_cargo_labels")config.cargoLabels=other("no_cargo_labels")?"none":on?"few":"all";
     else if(key=="case_markers")config.caseMarkers=on;
-    else if(key=="people_on_way")config.peopleOnWay=on;}
+    else if(key=="people_on_way")config.peopleOnWay=on;
+    else if(key=="suit_color"){if(auto c=mod::suitcolor::choice(value))config.suitColor=*c;}}
 void Runtime::groupMenuWayEnds(){auto& g=*groupMenu;note("GROUPMENU the way ends\n");g.way.clear();g.wayAt.reset();g.menu->way({});}
 void Runtime::groupMenuThings(uint64_t now){
     auto& g=*groupMenu;if(now<g.thingsAt)return;

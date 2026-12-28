@@ -375,7 +375,16 @@ std::vector<Menu::Entry> Menu::switches() const {
         if(s.waits)e.row.sub=e.row.sub.empty()?"From the next start on":e.row.sub+"|From the next start on";
         e.detail={s.name,now->text,icons::Gear,e.row.tint,{{s.waits?"From the next start on":"Now",onOff?std::string(on?"On":"Off"):now->label}},{},false,{}};
         // What the others of its values would do.
-        for(auto& o:s.options)if(o.value!=s.value)e.detail.points.push_back((onOff?on?"Off: ":"On: ":o.label+": ")+o.text);
+        // Those that do the same are one point (17 suit colours).
+        std::vector<std::pair<std::string,std::string>> others;
+        for(auto& o:s.options)if(o.value!=s.value){
+            auto i=std::find_if(others.begin(),others.end(),[&](auto& x){return x.second==o.text;});
+#ifdef MUTANT_GROUPMENU_VALUES_APART
+            i=others.end();
+#endif
+            const std::string label=onOff?on?"Off":"On":o.label;
+            if(i==others.end())others.push_back({label,o.text});else i->first+=", "+label;}
+        for(auto& [labels,text]:others)e.detail.points.push_back(labels+": "+text);
         if(s.host)e.detail.points.push_back("The host of this group decides this.");
         else{
             const auto at=size_t(now-s.options.data());const auto& next=s.options[(at+1)%s.options.size()];
@@ -386,7 +395,7 @@ std::vector<Menu::Entry> Menu::switches() const {
     return out;}
 // Those the running game looks at all the time, or takes over by itself (Runtime::settingNow).
 bool countsNow(const std::string& key){
-    static const std::set<std::string> now={"skip_bt_camera","hide_tips","skip_results","skip_loading_wait","skip_known_scenes","skip_all_scenes","few_cargo_labels","no_cargo_labels","case_markers","people_on_way"};
+    static const std::set<std::string> now={"skip_bt_camera","hide_tips","skip_results","skip_loading_wait","skip_known_scenes","skip_all_scenes","few_cargo_labels","no_cargo_labels","case_markers","people_on_way","suit_color"};
     return now.count(key)!=0;}
 std::vector<Setting> settingsOf(std::vector<world::menusettings::Choice> all,const world::menusettings::Wishes& w,const world::menusettings::Wishes& atStart){
     std::vector<Setting> out;

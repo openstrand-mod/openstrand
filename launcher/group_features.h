@@ -40,6 +40,7 @@ struct GroupChoices {
          statusScreen=true,   // status_screen: the mod status screen (F5), on in every mode; written only when turned off (the mod defaults to on)
          groupMenu=true,      // group_menu: the menu for the cargo and what happened while the player was away (the group panel's key); written only when turned off
          groupMenuNews=true,  // group_menu_news: the card with it after a start; written only when turned off
+         replaceRuinedCargo=true,  // replace_ruined_cargo: a ruined package of a main order does not end it, a terminal gives a new one; written only when turned off
          peopleOnWay=true,    // people_on_way: people walk the roads of a server, on the ways players went on foot, the own among them; written only when turned off
          overlay=true,        // overlay: what the mod draws over the game (title card, scoreboard, finder, building from the air); written only when turned off
          caseMarkers=true;   // case_markers: the shared story orders' cases on the HUD and the map (needs the case ledger)
@@ -60,6 +61,8 @@ struct GroupChoices {
     // story_take_gear: what becomes of the player's own gear and lockers when another player's save takes the place of theirs (ownthings.h):
     // own (theirs stays, the other player's is put aside), both, or save (they play with what that save has; their own waits). The launcher's own.
     std::string takeGear="own";
+    // suit_color: the colour of Sam's suit: "game" (as in the save) or "0".."16" (mod/suitcolor.h).
+    std::string suitColor="game";
 };
 // One of the features above: its launcher.ini key (also its key in the mod's configuration), its field and whether it is on
 // until the player turns it off.

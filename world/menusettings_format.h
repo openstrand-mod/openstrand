@@ -11,7 +11,7 @@
 namespace world::menusettings {
 inline constexpr const char* SettingsFile="menu-settings.json";    // the launcher's
 inline constexpr const char* WishesFile="menu-wishes.json";        // the game's
-constexpr size_t FileBytes=128u<<10,Most=96,MostOptions=12,TextBytes=800;
+constexpr size_t FileBytes=128u<<10,Most=96,MostOptions=24,TextBytes=800;
 struct Option {std::string value,label,text;};                     // a switch has "0" and "1"
 struct Choice {std::string key,name,part,value;bool host=false;std::vector<Option> options;};   // part: the heading it stands under; host: the host of the group decides it, not this player
 using Wishes=std::map<std::string,std::string>;

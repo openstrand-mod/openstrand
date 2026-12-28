@@ -202,7 +202,9 @@ constexpr uint64_t FadeOut=0x30549a0,FadeIn=0x3054950,ObjectGetter=0x3012450,Sta
 // (callback vtable 0x3ede350, slot 1 = the handler 0x34714a0: rcx the callback object, rdx the answer {u32 handle, i32 result}).
 namespace SteamLogin {
 constexpr uint64_t Vtable=0x3ede370,CallbackVtable=0x3ede350,Handler=0x34714a0,Ask=0x3471590;
+constexpr uint64_t TicketAt=0x34715be,SizeAt=0x34715ca,HandleAt=0x347161a;   // in Ask: where it takes the ticket's bytes, their count and the handle
 constexpr uint64_t State=0x38,TicketHandle=0x764,CallbackAt=0x338,CallbackRun=0x8,AskSlot=0x50;
+constexpr uint64_t Settings=0x4dfa138;   // the game's pointer to the network settings object's pointer (its +0x59: play offline)
 constexpr uint8_t Asked=2,AnswerResult=1;
 }
 // DSMissionSystem (0x81718, RTTI, no reflected members): the order records; +0xa8 the allocator's counter.
@@ -255,7 +257,7 @@ namespace DSBaggage2CarrierSlot { constexpr uint64_t CarrierType=0x0,SlotType=0x
 namespace DSBaggage2Carrier { constexpr uint64_t SlotCount=0x10,Slots=0x18; }
 // DSGameBaggageListItem (0x70, RTTI), a record's item definition: NameCode +0x34, TypeOfCase +0x3b, TypeOfVolume +0x3e,
 // Amount +0x48, MissionId +0x64.
-namespace DSGameBaggageListItem { constexpr uint64_t NameCode=0x34,TypeOfCase=0x3b,TypeOfVolume=0x3e,Amount=0x48,DurabilityOfContents=0x54,MissionId=0x64; }
+namespace DSGameBaggageListItem { constexpr uint64_t NameCode=0x34,TypeOfCase=0x3b,TypeOfVolume=0x3e,Amount=0x48,DurabilityOfContents=0x54,DurabilityOfCase=0x58,MissionId=0x64; }
 namespace DSHoveringCartEntity { constexpr uint64_t Vtable=0x3d5fed0; }
 namespace MsgDSBaggage2SetWorldTransform { constexpr uint64_t Vtable=0x3dd96b8; }
 

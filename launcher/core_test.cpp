@@ -1084,7 +1084,7 @@ int main(int argc,char** argv) {
         // written only where the mod's own parser accepts it, so a session never fails to start because of a choice.
         using launcher::Group;using launcher::GroupChoices;
         auto cfgOk=[&](const launcher::Session& x){try{return launcher::config(x);}catch(const std::exception& e){require_exit_msg(false,std::string("a key choice never makes a config the mod refuses: ")+e.what());}return std::string();};
-        require_exit_msg(launcher::extras().size()==40,"forty features have a box");
+        require_exit_msg(launcher::extras().size()==41,"forty-one features have a box");
         {std::set<std::string> seen;for(auto& e:launcher::extras())require_exit_msg(seen.insert(e.key).second&&(GroupChoices{}.*e.field)==e.on,std::string("one entry each, at its default: ")+e.key);}
         // what each feature needs, written out here independently of the code under test
         auto expected=[&](const std::string& key,bool token,bool handover,bool buildReceived,const GroupChoices& c){
@@ -1148,6 +1148,10 @@ int main(int argc,char** argv) {
                 {const auto t=launcher::config(s);const auto m=mod::parseConfig(t);require_exit_msg(m.groupMenu&&m.groupMenuNews&&t.find("group_menu")==std::string::npos,"the group menu and its card are on by default and not written");}
                 {auto o=s;o.choices.groupMenu=false;const auto m=mod::parseConfig(launcher::config(o));require_exit_msg(!m.groupMenu&&m.groupMenuNews&&m.overlay,"no group menu reaches the mod in every kind of session");}
                 {auto o=s;o.choices.groupMenuNews=false;const auto m=mod::parseConfig(launcher::config(o));require_exit_msg(m.groupMenu&&!m.groupMenuNews,"no card after a start reaches the mod in every kind of session");}
+                {const auto t=launcher::config(s);require_exit_msg(mod::parseConfig(t).replaceRuinedCargo&&t.find("replace_ruined_cargo")==std::string::npos,"ruined story packages can be replaced by default and nothing is written");}
+                {auto o=s;o.choices.replaceRuinedCargo=false;require_exit_msg(!mod::parseConfig(launcher::config(o)).replaceRuinedCargo,"a ruined story package ends the order again in every kind of session");}
+                {const auto t=launcher::config(s);require_exit_msg(mod::parseConfig(t).suitColor==-1&&t.find("suit_color")==std::string::npos,"the suit has the save's colour by default and nothing is written");}
+                {auto o=s;o.choices.suitColor="16";require_exit_msg(mod::parseConfig(launcher::config(o)).suitColor==16,"the suit's colour reaches the mod in every kind of session");}
                 {auto o=s;o.choices.overlay=false;const auto t=launcher::config(o);require_exit_msg(t.find("\"overlay\":false")!=std::string::npos&&!mod::parseConfig(t).overlay&&mod::parseConfig(t).statusScreen,"the overlay turned off reaches the mod in every kind of session");}
                 s.choices.statusScreen=false;
                 const std::string text=launcher::config(s);
@@ -1176,6 +1180,7 @@ int main(int argc,char** argv) {
                     require_exit_msg(mode==0?u.find("joiner_cargo")==std::string::npos:(n.joinerCargo==pick&&n.joinerOrigin.empty()),"the player's standing answer to the joiner question reaches the mod in group play only");}
                 s.choices.joinerCargo="ask";require_exit_msg(launcher::config(s).find("joiner_cargo")==std::string::npos,"asking is the default and is not written");}
             {std::string ini;GroupChoices set;set.joinerCargo="order";for(auto& kv:launcher::groupChoicesPairs(set))ini=launcher::strand::iniSet(ini,"launcher",kv.first,kv.second);
+             require_exit_msg(launcher::groupChoicesFromIni(launcher::strand::iniSet(ini,"launcher","suit_color","13")).suitColor=="13"&&launcher::groupChoicesFromIni(launcher::strand::iniSet(ini,"launcher","suit_color","17")).suitColor=="game"&&launcher::groupChoicesFromIni(ini).suitColor=="game","the suit's colour is kept, and a value that is none is the save's");
              require_exit_msg(launcher::groupChoicesFromIni(ini).joinerCargo=="order"&&launcher::groupChoicesFromIni(launcher::strand::iniSet(ini,"launcher","joiner_cargo","everything")).joinerCargo=="ask"&&launcher::groupChoicesFromIni("").joinerCargo=="ask","the standing answer is kept in launcher.ini; a value that is not one of them asks");}}
         {   // a solo config never gets them
             launcher::Session solo;for(auto& e:launcher::extras())if(!launcher::veteran(e.key))solo.choices.*e.field=true;launcher::Session plain;

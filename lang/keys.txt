@@ -3338,6 +3338,43 @@ Needs Drawing over the game.
 What happened while I was away
 When you come back, a card says once what your friends did with your cargo and how far the story got.
 No card comes up.
+Ruined story packages can be replaced
+Open any terminal and you get a new one, also for one you left behind.
+Bombs, people you carry and voidouts still end the order.
+When a package of a main order is ruined, the order goes on.
+A ruined package of a main order is Game Over, and you load your last save, as in the game without the mod.
+The order goes on: any terminal gives you a new package.
+Colour of Sam's suit
+Colour of Sam's suit:
+As chosen in the private room
+The colour your save has. Choose it in the private room as usual.
+Sam wears this colour, for you and for your friends, also when you have not earned it yet.
+All 17 colours of the private room, also those you have not earned yet.
+Your friends see it too.
+The group menu changes it while you play.
+A colour you then pick in the private room stays.
+A character other than Sam keeps its own clothes.
+SDT Blue
+CDT Orange
+Medic Red
+Security Black
+Engineer Ivory
+Porter White
+MULE Brown
+MULE Purple
+MULE Violet
+MULE Yellow
+MULE Red
+MULE Gray
+Terrorist Green
+Fragile Blue
+BB Pink
+Silver
+You have a new package: {1}.
+You have a new package.
+A new package lies next to you: {1}.
+A new package lies next to you.
+a ruined package of a main order still ends the order: this game's cargo routine differs
 The menu still has the list.
 Needs Group menu.
 Taking used cargo back
@@ -6124,17 +6161,20 @@ What is new
 What is new in OpenStrand {1}
 OpenStrand {1} is here.
 Shows what this version brought.
-Online with everything unlocked
-Play online with a ready-made save: the whole map and all the gear. Your own story is put away meanwhile and comes back afterwards.
-A world that remembers you
-Your porter level, your home and your crew stay on the server, whatever save you play. Build the home in the Strandbox (F6).
+Friends join through Steam
+Everyone has the game on Steam? Your friends come in from any home: no router to set, nothing else to install. Press Host a game and send the invite.
+The group plays one story
+Friends finished orders without you? Go on from their save and keep your own gear. The host's PC is off? Play on alone: your orders reach the group later.
+One menu for your group
+Tap F4, or press both sticks: what happened while you were away, everyone's cargo, the story and the settings. Lost things can be fetched back there.
+A ruined package is not the end
+When a story package breaks, the order goes on. Open any terminal: there you get a new one.
+You stay your character
+Whoever plays as Higgs, Fragile or another character now also sees them in the menus and at terminals, with the cargo inside the backpack.
+Sam's suit in your colour
+All 17 colours of the private room, gold and silver too, from the start of the story. Choose one under Group settings or in the group menu.
+The first page and F1 show step by step how to play with friends. No earlier knowledge needed.
 World events
-Every 20 minutes something big begins. Press F11 and sign up: you are taken there. The more of you, the more enemies come.
-Bridges, the MULEs or The Drowned: each has three quests, one after another, and together you hold the land.
-BTs hunt all of you
-A BT is in the same place for everybody and goes for whoever it hears. And you see it when a friend is caught.
-The same with your friends
-Turn on More to play under Host a game: your own server then has the quests, the events and a place to meet, too.
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
 First steps

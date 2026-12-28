@@ -8,6 +8,13 @@
 #include <stdexcept>
 #include <vector>
 #include "codepatch.h"
+#include "gamelayout.h"
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include "wrapguard.h"
+#endif
 namespace mod::online {
 bool Requester::tick(uint64_t now,const State& s){
     if(!s.present)return false;
@@ -45,8 +52,44 @@ void skipToken(uint8_t* task,const uint8_t* settings){
     task[TaskStep]=2;   // the step that waits for Xbox Live's answer
 #endif
 }
+bool ownTicket(uint8_t* task,const uint8_t* settings,uint64_t steamId){
+#ifndef MUTANT_ONLINE_TICKET_ANY_ID
+    if((steamId>>32)!=PlayerAccount||!uint32_t(steamId))return false;   // as the server asks (world/front.cpp steamIdOf)
+#endif
+    task[TaskOffline]=settings[SettingsOffline];
+    const uint32_t size=OwnTicketSize,handle=OwnTicketHandle;
+    uint8_t ticket[OwnTicketSize]={uint8_t(OwnTicketSize)};   // a 4-byte length, 8 bytes of token (none), the id
+#ifndef MUTANT_ONLINE_TICKET_ID
+    std::memcpy(ticket+12,&steamId,8);
+#else
+    std::memcpy(ticket+4,&steamId,8);
+#endif
+    std::memcpy(task+TaskTicket,ticket,sizeof ticket);
+    std::memcpy(task+TaskTicketSize,&size,4);std::memcpy(task+TaskTicketHandle,&handle,4);
+    task[TaskStep]=game::SteamLogin::Asked;   // what the ticket guard (loginticket.h) lets the answer through for
+    return true;
+}
 #ifdef _WIN32
 namespace {
+const uint8_t* const* settingsSlot=nullptr;   // the network settings object
+// The Steam build's step 1 for a group's server, on the game's own login thread.
+void(*askSteam)(uint8_t*)=nullptr;void(*ticketAnswer)(void*,const void*)=nullptr;
+uint64_t steamId(){
+    using Id=uint64_t(*)(void*);using HUser=int32_t(*)();using Find=void*(*)(int32_t,const char*);
+    HMODULE m=GetModuleHandleW(L"steam_api64.dll");if(!m)return 0;
+    auto user=reinterpret_cast<HUser>(reinterpret_cast<void*>(GetProcAddress(m,"SteamAPI_GetHSteamUser")));
+    auto find=reinterpret_cast<Find>(reinterpret_cast<void*>(GetProcAddress(m,"SteamInternal_FindOrCreateUserInterface")));
+    auto id=reinterpret_cast<Id>(reinterpret_cast<void*>(GetProcAddress(m,"SteamAPI_ISteamUser_GetSteamID")));
+    if(!user||!find||!id)return 0;
+    const int32_t h=user();void* face=h?find(h,"SteamUser021"):nullptr;   // the version the game itself asks for
+    return face?id(face):0;
+}
+void withoutSteam(uint8_t* task){
+    wrapguard::Scope scope;
+    if(!ownTicket(task,*settingsSlot,steamId())){askSteam(task);return;}
+    const struct {uint32_t handle;int32_t result;} answer={OwnTicketHandle,game::SteamLogin::AnswerResult};
+    ticketAnswer(task+game::SteamLogin::CallbackAt,&answer);
+}
 // The game's string assignment (destination, source), and the replacement for both body functions: the body goes
 // through as it is. Same calling convention as the functions it replaces (mode, in, out) -> success.
 void(*assignString)(void*,void*)=nullptr;
@@ -54,7 +97,6 @@ bool plainBody(int,void* in,void* out){assignString(out,in);return true;}
 bool same(discovery::Sampler& s,const codepins::Pin& p){return codepins::differs(s,p).empty();}
 // The Xbox build's places (its login task class, vtable 0x45fcde0; the network settings object's pointer).
 constexpr image::BuildOnly XboxTokenSlot={"xbox",0x45fce30},XboxSettings={"xbox",0x54a4dc8};
-const uint8_t* const* settingsSlot=nullptr;
 void withoutToken(uint8_t* task){skipToken(task,*settingsSlot);}
 // Both body functions become `mov rax, plainBody; jmp rax`, and on the Xbox build the token step's slot becomes withoutToken,
 // all together or not at all. tokenSlot 0: the build has none.
@@ -128,6 +170,20 @@ Api nativeApi(discovery::Sampler& s){
     a.plain=[base,readRva,writeRva,assignRva,tokenSlot,tokenStep]{
         assignString=reinterpret_cast<void(*)(void*,void*)>(base+assignRva);
         return redirectBoth(base+readRva,base+writeRva,tokenSlot,tokenStep);};
+    a.ticketless=[sp,base]()->std::string{
+        if(base.map())return {};   // the other stores' copies have no Steam ticket step (the Xbox app's is done in plain())
+        static const codepins::Table step={{"Steam login ask",game::SteamLogin::Ask,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20},{{"xbox",{}}}},
+                                           {"Steam login: ticket bytes",game::SteamLogin::TicketAt,{0x48,0x81,0xc1,0x60,0x03,0x00,0x00},{{"xbox",{}}}},
+                                           {"Steam login: ticket size",game::SteamLogin::SizeAt,{0xc7,0x86,0x60,0x07,0x00,0x00,0x00,0x00,0x00,0x00},{{"xbox",{}}}},
+                                           {"Steam login: ticket handle",game::SteamLogin::HandleAt,{0x89,0x86,0x64,0x07,0x00,0x00},{{"xbox",{}}}}};
+        static codepins::Once seen;std::string why=seen.verify(*sp,step);if(!why.empty())return why;
+        uint64_t handler=0;
+        if(!sp->read(base+game::SteamLogin::CallbackVtable+game::SteamLogin::CallbackRun,&handler,8)||handler!=base+game::SteamLogin::Handler)return "the Steam ticket answer's place differs";
+        if(!sp->read(base+game::SteamLogin::Settings,&settingsSlot,8)||!settingsSlot)return "the network settings are not where they were";
+        askSteam=reinterpret_cast<void(*)(uint8_t*)>(base+game::SteamLogin::Ask);ticketAnswer=reinterpret_cast<void(*)(void*,const void*)>(handler);
+        static codepatch::Group group("online ticket step");
+        group.apply({codepatch::slot("sign-in ticket step",base+game::SteamLogin::Vtable+game::SteamLogin::AskSlot,reinterpret_cast<uint64_t>(&withoutSteam),base+game::SteamLogin::Ask)},why);
+        return why;};
     a.resume=[sp,base,taskSlot]{
         uint64_t task=0;uint32_t ts=0;uint8_t step=0;
         if(!sp->read(base+taskSlot,&task,8)||!task||!sp->read(task+8,&ts,4)||!sp->read(task+0x38,&step,1)||ts!=3||step!=3)return false;

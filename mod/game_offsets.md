@@ -6651,6 +6651,11 @@ what sends it in a normal game is unknown.
   key string at `0x4593388`. Both are replaced by a pass-through that assigns the input string to the output
   (`0x190adf0`) and returns true.
 - `0x346f690(task, 0)` is called on the game thread while the task is idle.
+- **No Steam ticket (2026-12-28).** The task's steps (`0x346f760`, only at state 2): 0 `0x346f440`, 1 the vtable's `+0x50` (Steam: `0x3471590`, asks
+  `ISteamUser::GetAuthSessionTicket` into `+0x360`, size `+0x760`, handle `+0x764`), 2 `+0x58` (`0x3471640`, the time limit), 3 `+0x60` (`0x346fcf0`,
+  the sign-in request with the hex text `+0x348`), 5 and 6 the answer. A ticket that never comes, or is refused, ends in error 10000 and the game's "You are not
+  logged in to Steam" dialog, once per sign-in the mod asks for. On a group's server slot `+0x50` is the mod's: it writes the 20 bytes the server reads the
+  Steam id from, without a token, and calls the ticket answer's handler `0x34714a0` itself (`online.h` `ownTicket`). Another service keeps the game's own step.
 
 Observed (live, loopback): with these three, the game sent the sign-in request, accepted the answer, asked the
 gateway for its version and reached step 7.

@@ -43,10 +43,10 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 0 | 82 | 48 | 0 | 130 |
-| [Working](#working) | 42 | 8 | 0 | 0 | 50 |
+| [Working](#working) | 44 | 8 | 0 | 0 | 52 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 38 | 30 | 17 | 85 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 128 | 78 | 17 | 266 |
+| All | 45 | 128 | 78 | 17 | 268 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -201,6 +201,7 @@ Verified in the real game and part of the normal setup, or verified and needing 
 
 | Feature | Part | Status | Verified live | Record |
 |---|---|---|---|---|
+| <a id="ruined-cargo"></a>A ruined package of a main order does not end the order, a terminal gives a new one (`replace_ruined_cargo`) | <a id="both-story"></a>Both | Supported | 2026-12-28 | [record](docs/VERIFICATION.md#a-ruined-package-of-a-main-order-2026-12-28) |
 | <a id="others"></a>Other players near you, drawn as Sam with their name (`others`, `relay`) | Both | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#other-players-through-the-relay) |
 | <a id="many-players"></a>Many players at once (broadcast relay; one game showed 16 others) | Both | Supported | 2026-11-16 | [record](docs/VERIFICATION.md#many-players) |
 | <a id="partner-animation"></a>Movement and animation of shown players (`partner_animation`) | Both | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#the-partner-moves-like-their-porter) |
@@ -211,6 +212,7 @@ Verified in the real game and part of the normal setup, or verified and needing 
 | <a id="player-map"></a>Other players on the game's map (`player_map`; rule `map`) | Both | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#other-players-on-the-games-map) |
 | <a id="photo-mode"></a>Photo Mode with other players shown | Both | Experimental | 2026-11-22 | [record](docs/VERIFICATION.md#group-play-polish-other-players-death-animation) |
 | <a id="chat"></a>Text chat, Y (`chat`; rule `chat`) | Both | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#text-chat) |
+| <a id="suit-color"></a>The colour of Sam's suit, chosen in the launcher or the group menu (`suit_color`) | Both | Supported | 2026-12-28 | [record](docs/VERIFICATION.md#the-colour-of-sams-suit-2026-12-28) |
 | <a id="online-server"></a>The game signs in to the OpenStrand server (`online_server`) | Both | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#signed-in-to-a-server-of-our-own) |
 | <a id="build-received"></a>Other players' structures built when received (`build_received`) | Both | Supported | 2026-11-17 | [record](docs/VERIFICATION.md#other-players-structures-built-when-received) |
 | <a id="live-build"></a>Others' builds appear at once, and go when removed | Both | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#what-others-build-at-once) |

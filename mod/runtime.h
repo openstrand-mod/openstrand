@@ -967,6 +967,13 @@ struct Runtime final {
     std::optional<mod::music::Api> musicApi;std::optional<mod::music::Deck> musicDeck;uint64_t musicAt=0;void tickSky(uint64_t now);std::vector<mod::music::Track> musicTracks;mod::overlay::Song songNow;uint64_t songTold=0,songEnds=0,songCardAt=0,songTried=0;unsigned songCard=0;bool songOfJob=false;bool flySongs();void playSong(unsigned id,const char* why,uint64_t now);bool musicNoted=false;bool musicReady();void environmentLine(const std::string& verb);
     std::function<void(uint64_t,const mod::puppet::Transform&)> cargoPlace;   // record address, new place (research H7b)
     bool moveCargo(uint32_t index,uint64_t handle,const std::array<double,3>& at);   // a record that lies in the world, put somewhere else there (game axes)
+    bool writeCargo(uint32_t index,uint64_t handle,unsigned offset,const float* values);   // a record's condition (+30, two values) or amount (+100)
+    // A ruined package of a main order (ruinedcargo.h): config `replace_ruined_cargo`.
+    struct RuinedCargoState;mod::FeatureState<RuinedCargoState> ruinedCargo;
+    void tickRuinedCargo(uint64_t now);
+    // The suit colour of the player's choice (suitcolor.h): config `suit_color`.
+    struct SuitColorState;mod::FeatureState<SuitColorState> suitColorState;
+    void tickSuitColor(uint64_t now);
     std::function<void(uint32_t)> cargoGive,cargoDelete;std::function<void(uint8_t,const mod::puppet::Transform&,bool)> construct;std::function<uint32_t(uint8_t,const mod::puppet::Transform&,const std::vector<uint16_t>&)> constructRequest;std::function<bool(uint64_t,unsigned,bool)> partToggle;
     std::function<void(const std::array<float,4>&,const std::array<float,4>&,const mod::puppet::Transform&,bool,bool,bool)> unconstruct;
     std::function<void()> continueLastSave;mod::AutoContinue autoContinue;bool autoNoted=false,continueAgain=false;
@@ -1151,7 +1158,7 @@ struct Runtime final {
     // drawn by the overlay meanwhile.
     std::atomic<bool> hudCoverWanted{false},hudCovered{false};mod::hudcover::Cover hudCover;bool hudCoverNoted=false;std::vector<mod::overlay::News> hudNews;void tickHudCover(uint64_t now);bool overlaySizeRead=false;void overlaySize(int step);void overlayLanguage();std::string gameTongue,overlayTongue="-";uint64_t tongueAt=0;bool hudTold(const std::u16string&,uint32_t rgb);std::u16string feedWords(const std::u16string&) const,pageWords(const std::u16string&) const;mod::help::Api tongued(mod::help::Api);mod::dialog::Api tongued(mod::dialog::Api);
     bool storyPanelTried=false,storyPanelUp=false;std::string storyPanelWhy;uint64_t storyPanelAt=0;mod::uinative::Tracker storyTracker;
-    mod::storypanel::Facts storyFacts;bool storyStripWanted=false,storyBoardWanted=false,storyHandWanted=false,storyVoteWanted=false;uint64_t voteDecidedAt=0;bool voteDecidedSeen=false;bool terminalNow=false;std::string storyCardsWhy;uint64_t storyPanelSets=0;int storyLookNotes=0;std::atomic<bool> storyLookFound{false};
+    mod::storypanel::Facts storyFacts;bool storyStripWanted=false,storyBoardWanted=false,storyHandWanted=false,storyVoteWanted=false;uint64_t voteDecidedAt=0;bool voteDecidedSeen=false;bool terminalNow=false;uint64_t gameStateNow=0;std::string storyCardsWhy;uint64_t storyPanelSets=0;int storyLookNotes=0;std::atomic<bool> storyLookFound{false};
     std::atomic<uint64_t> storyLogic{0},storyCanvas{0},storyTaps{0};
     std::shared_ptr<mod::uinative::Calls> storyNative;
     // The mod status screen (modstatus.h, config status_screen): a panel on the same HUD tap as the story display, opened by the key.

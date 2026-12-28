@@ -318,6 +318,8 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `story_panel_key` | int | 115 (F4) | Virtual-key code of the held group panel; needs `story_panel` | [doc](features/story-panel.md) |
 | `group_menu` | bool | true | One menu for what the group shares: what waits for the player, their things and who has them, what happened, what can be taken back; needs `overlay` and a server | [doc](features/group-menu.md) |
 | `group_menu_news` | bool | true | A card after a start with what happened while the player was away | [doc](features/group-menu.md#the-card-after-a-start) |
+| `suit_color` | string | "game" | The colour of Sam's suit: "game" (as the save has it) or "0" to "16", also one not earned yet | [doc](features/suit-color.md) |
+| `replace_ruined_cargo` | bool | true | A ruined package of a main order does not end the order; any terminal gives a new one | [doc](features/ruined-cargo.md) |
 | `group_menu_key` | int | 0 | Virtual-key code that opens the menu; 0: a tap on `story_panel_key`, which held shows the group panel; needs `group_menu` | [doc](features/group-menu.md) |
 | `story_card_terminal` | bool | true | The hand-in card at the terminal's menu; needs `story_panel` | [doc](features/story-panel.md#the-two-cards) |
 | `story_card_cutscene` | bool | true | The vote card during a group cutscene vote; needs `story_panel` | [doc](features/story-panel.md#the-two-cards) |

@@ -635,6 +635,9 @@ namespace mod_runtime {
             }else{
             if(!onlineApi->plain()||!onlineApi->point(config.onlineServer)){note("ONLINE unavailable: address or body functions not set\n");health.refuse("online_server","cannot connect the game to the group server (the game's online functions differ); shared structures, signs and the map need it",mod::nowMs());onlineApi.reset();return;}
             note(("ONLINE server "+config.onlineServer+"\n").c_str());
+            // The group's server needs no Steam ticket (online.h ownTicket): none is asked for, and Steam in offline mode is no obstacle.
+            const auto ticket=onlineApi->ticketless?onlineApi->ticketless():std::string();
+            note(ticket.empty()?"ONLINE no Steam ticket is asked for: this server needs none\n":("ONLINE a Steam ticket is still asked for: "+ticket+"\n").c_str());
             freeBuildPatch();receivedPatch();serverWorldPatch();jobSavesPatch();structureSocialPatch();}}   // before the game can sign in or load a save: no answer has arrived yet
         auto st=onlineApi->state();
         if(onlineResume.tick(st)){

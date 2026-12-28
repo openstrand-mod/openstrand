@@ -27,10 +27,10 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 130 | 0 | 0 | 0 | 0 | 130 |
-| [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
+| [Working](#working) | 13 | 0 | 0 | 0 | 1 | 14 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 56 | 4 | 12 | 6 | 1 | 79 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 197 | 4 | 12 | 6 | 2 | 221 |
+| All | 199 | 4 | 12 | 6 | 2 | 223 |
 
 ## New — please test
 
@@ -433,6 +433,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 <a id="working-live-test"></a>
 ### Live tests wanted
 
+- **A ruined package of a main order does not end the order, a terminal gives a new one (`replace_ruined_cargo`)** (id `ruined-cargo`): Supported; needs the game. [status](../STATUS.md#ruined-cargo) · [record](VERIFICATION.md#a-ruined-package-of-a-main-order-2026-12-28)
+  - Task: Ruin a package of an order shared with a friend, in the friend's game, and one in the Xbox app's version.
+  - Test: Setup: two games in a group with one main order shared, each with a package of it on the back. Do: the friend falls from a height until their package is ruined; the friend opens any terminal; both hand in. Expected: the order goes on in both games, the friend's terminal gives a new package, and the order can be handed in.
 - **Other players near you, drawn as Sam with their name (`others`, `relay`)** (id `others`): Supported; needs two PCs. [status](../STATUS.md#others) · [record](VERIFICATION.md#other-players-through-the-relay)
   - Task: Meet a player from another home (behind another router) through a rented server, and check players leaving view and coming back; both are unrun (only two PCs in one home have met).
   - Test: Setup: two players in different homes, same OpenStrand version, one group server on a rented machine. Do: **Play**, **Join a friend**, paste the `DSG-...` invite, **Join group**; walk towards each other, then one walks more than 200 m away and comes back. Expect: within 150 m each sees the other drawn as Sam with the player's name over its head; the body goes when the player is far and comes back when they return. Press **F2** at any problem and send the diagnostics zip.
@@ -442,6 +445,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Other players on the game's map (`player_map`; rule `map`)** (id `player-map`): Supported; needs two PCs. [status](../STATUS.md#player-map) · [record](VERIFICATION.md#other-players-on-the-games-map)
   - Task: Check the map with a crowd (three or more real games on one server); the nearest 128 and the longer waits for a crowd are tested only without a game.
   - Test: Setup: three or more players on one group server whose rules have `map` on (the friends preset). Do: each opens the game's map. Expect: every other player listed under their name at their place; selecting one does nothing harmful; the places follow as players move.
+- **The colour of Sam's suit, chosen in the launcher or the group menu (`suit_color`)** (id `suit-color`): Supported; needs the game. [status](../STATUS.md#suit-color) · [record](VERIFICATION.md#the-colour-of-sams-suit-2026-12-28)
+  - Task: Pick a colour in the private room while a colour is set in the launcher.
+  - Test: Setup: one game as Sam with Colour of Sam's suit on Gold, in a private room. Do: choose another suit colour at the locker there, leave the room, save, and start again. Expected: the colour from the private room stays, until another one is chosen in the launcher or the group menu.
 - **Other players' structures built when received (`build_received`)** (id `build-received`): Supported; needs two PCs. [status](../STATUS.md#build-received) · [record](VERIFICATION.md#other-players-structures-built-when-received)
   - Task: Check whether a structure built when received still stands after the receiving player saves and loads again (unknown).
   - Test: Setup: two players join one group server with **Build other players' structures when they arrive** on (the default). Do: player A builds a ladder or a bridge; player B waits until it stands in their game, saves, quits to the title screen and loads that save. Expect: the structure stands again in B's game after the load.

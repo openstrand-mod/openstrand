@@ -68,7 +68,7 @@ families=[('groupvoidouts',['PAYLOAD','RULE','AREA','TWICE','RETRY','ECHO','NEAR
           ('order',['UNIT_ANY','UNIT_ECHO','WATCH_ANY','GOAL_BYTES','GOAL_NULL','GOAL_FILTER','GOAL_NONE','SNAPSHOT_EVERY'],['orders_test.cpp','orders.cpp','discovery.cpp']),
           ('guard',['ANY_FAULT','IN_IMAGE','CULL_ANY','REPAIR_ANY','WALK_ANY','WALK_WIDE'],['guard_test.cpp']),
           ('vitals',['BIT4','UNREADABLE_DEAD','NO_HOLD','CALL_ANY','CALL_HOLD','QUIET_DOWN'],['vitals_test.cpp','vitals.cpp','discovery.cpp','../core/core.cpp']),
-          ('online',['HOST_ANY','PATH_ANY','ASK_BUSY','ASK_FOREVER','ASK_GAP','RESUME_NEVER_SIGNED','RESUME_ANY_STEP','RESUME_FOREVER','TOKEN_SETTING','TOKEN_STEP'],['online_test.cpp','online.cpp','config.cpp','discovery.cpp']),
+          ('online',['HOST_ANY','PATH_ANY','ASK_BUSY','ASK_FOREVER','ASK_GAP','RESUME_NEVER_SIGNED','RESUME_ANY_STEP','RESUME_FOREVER','TOKEN_SETTING','TOKEN_STEP','TICKET_ANY_ID','TICKET_ID'],['online_test.cpp','online.cpp','config.cpp','discovery.cpp']),
           ('signals',['SCAN_OWNER','LABEL_GAP'],['signals_test.cpp','signals.cpp','discovery.cpp','../core/core.cpp']),
           ('likes',['GAP','CAP'],['likes_test.cpp','likes.cpp','discovery.cpp','../core/core.cpp']),
           ('stack',['FOLLOW_FIRST','PLACED_LAYOUT','EXTRA','LEAK','COLUMN','SET_BUDGET','SET_KEEP','SET_MIX','SET_FORGET'],['cargo_stack_test.cpp','cargo_stack.cpp','puppet.cpp','pose.cpp','discovery.cpp']),

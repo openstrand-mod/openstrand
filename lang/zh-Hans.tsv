@@ -3345,6 +3345,43 @@ Needs Drawing over the game.	需要“游戏上的叠加绘制”。
 What happened while I was away	我离开期间发生了什么
 When you come back, a card says once what your friends did with your cargo and how far the story got.	你回来时，会有一张卡片告诉你一次：好友拿你的货物做了什么，剧情进行到了哪里。
 No card comes up.	不会弹出卡片。
+Ruined story packages can be replaced	剧情货物损坏后可以更换
+Open any terminal and you get a new one, also for one you left behind.	打开任意终端即可获得新的货物，丢在路上的也可以更换。
+Bombs, people you carry and voidouts still end the order.	炸弹、背负的人和虚空噬灭仍会使订单失败。
+When a package of a main order is ruined, the order goes on.	主线订单的货物完全损坏后，订单会继续。
+A ruined package of a main order is Game Over, and you load your last save, as in the game without the mod.	主线订单的货物完全损坏即游戏结束，需要读取上一个存档，与没有模组时一样。
+The order goes on: any terminal gives you a new package.	订单继续：任意终端都会给你新的货物。
+Colour of Sam's suit	山姆制服的颜色
+Colour of Sam's suit:	山姆制服的颜色：
+As chosen in the private room	沿用私人套间里的选择
+The colour your save has. Choose it in the private room as usual.	存档里的颜色。照常在私人套间里选择。
+Sam wears this colour, for you and for your friends, also when you have not earned it yet.	山姆穿这种颜色，你和好友都能看到，还没获得的颜色也可以用。
+All 17 colours of the private room, also those you have not earned yet.	私人套间里的全部17种颜色，还没获得的也可以选。
+Your friends see it too.	好友也能看到。
+The group menu changes it while you play.	在队伍菜单里可以边玩边换。
+A colour you then pick in the private room stays.	之后在私人套间里选的颜色会保留。
+A character other than Sam keeps its own clothes.	山姆以外的角色保留自己的衣服。
+SDT Blue	特殊配送队蓝
+CDT Orange	尸体处理队橙
+Medic Red	医疗红
+Security Black	安保黑
+Engineer Ivory	工程师象牙白
+Porter White	派送员白
+MULE Brown	米尔人褐
+MULE Purple	米尔人紫
+MULE Violet	米尔人蓝紫
+MULE Yellow	米尔人黄
+MULE Red	米尔人红
+MULE Gray	米尔人灰
+Terrorist Green	恐怖分子绿
+Fragile Blue	芙拉吉尔蓝
+BB Pink	BB粉
+Silver	银色
+You have a new package: {1}.	你获得了新的货物：{1}。
+You have a new package.	你获得了新的货物。
+A new package lies next to you: {1}.	新的货物就在你旁边：{1}。
+A new package lies next to you.	新的货物就在你旁边。
+a ruined package of a main order still ends the order: this game's cargo routine differs	主线订单的货物完全损坏后订单仍会失败：此游戏的货物程序不同
 The menu still has the list.	菜单里仍有这份列表。
 Needs Group menu.	需要“小组菜单”。
 Taking used cargo back	拿回用掉的货物
@@ -6153,17 +6190,20 @@ What is new	新内容
 What is new in OpenStrand {1}	OpenStrand {1}的新内容
 OpenStrand {1} is here.	OpenStrand {1}来了。
 Shows what this version brought.	看看这个版本带来了什么。
-Online with everything unlocked	在线游玩，全部解锁
-Play online with a ready-made save: the whole map and all the gear. Your own story is put away meanwhile and comes back afterwards.	用现成存档在线游玩：整张地图和全部装备。你自己的故事会暂时存放好，之后再恢复。
-A world that remembers you	记得你的世界
-Your porter level, your home and your crew stay on the server, whatever save you play. Build the home in the Strandbox (F6).	无论用哪个存档，你的派送员等级、家园和小队都会保留在服务器上。家园在 Strandbox（F6）里建造。
+Friends join through Steam	好友通过 Steam 加入
+Everyone has the game on Steam? Your friends come in from any home: no router to set, nothing else to install. Press Host a game and send the invite.	大家都是 Steam 版？好友在任何地方都能加入：不用设置路由器，也不用另外安装。点“主持游戏”，把邀请发过去就行。
+The group plays one story	小组共玩一条剧情
+Friends finished orders without you? Go on from their save and keep your own gear. The host's PC is off? Play on alone: your orders reach the group later.	好友趁你不在完成了订单？可以从他们的存档继续，装备仍是你自己的。主机的电脑没开？先自己玩下去，完成的订单之后会送到小组。
+One menu for your group	小组专用菜单
+Tap F4, or press both sticks: what happened while you were away, everyone's cargo, the story and the settings. Lost things can be fetched back there.	轻按 F4，或同时按下两个摇杆：你不在时发生的事、所有人的货物、剧情和设置都在这里。丢失的东西也能在这里取回。
+A ruined package is not the end	货物损坏不等于结束
+When a story package breaks, the order goes on. Open any terminal: there you get a new one.	剧情货物损坏后，订单仍会继续。打开任意终端，就能拿到新的货物。
+You stay your character	始终是你的角色
+Whoever plays as Higgs, Fragile or another character now also sees them in the menus and at terminals, with the cargo inside the backpack.	使用希格斯、芙拉吉尔或其他角色时，菜单里和终端前现在也是这个角色，货物也会好好放在背包里。
+Sam's suit in your colour	山姆制服，颜色随你选
+All 17 colours of the private room, gold and silver too, from the start of the story. Choose one under Group settings or in the group menu.	私人套间的全部 17 种颜色，包括金色和银色，从剧情一开始就能用。在小组设置或小组菜单里选择。
+The first page and F1 show step by step how to play with friends. No earlier knowledge needed.	首页和 F1 会一步步教你怎么和好友一起玩，不需要任何基础。
 World events	世界事件
-Every 20 minutes something big begins. Press F11 and sign up: you are taken there. The more of you, the more enemies come.	每 20 分钟就有一场大事件。按 F11 报名，你会被带到那里。人越多，敌人越多。
-Bridges, the MULEs or The Drowned: each has three quests, one after another, and together you hold the land.	布里吉斯、米尔人或溺亡者：每个阵营都有三个接连的任务，大家一起守住地盘。
-BTs hunt all of you	BT 会追猎所有人
-A BT is in the same place for everybody and goes for whoever it hears. And you see it when a friend is caught.	BT 对所有人都在同一位置，会冲向它听到的人。朋友被抓住时，你也看得到。
-The same with your friends	和朋友一起也行
-Turn on More to play under Host a game: your own server then has the quests, the events and a place to meet, too.	在“主持游戏”里打开“更多玩法”：你自己的服务器也会有任务、事件和集会点。
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
 First steps	第一步

@@ -2,6 +2,7 @@
 // asked to sign in only while its login task is idle, a bounded number of times.
 #include "online.h"
 #include <cstdio>
+#include <cstring>
 #include <vector>
 #include "../common/test_support.h"
 using namespace mod::online;
@@ -46,6 +47,16 @@ int main(){
     std::vector<uint8_t> task(0x400,0xee),settings(0x60,0x11);settings[SettingsOffline]=1;task[TaskStep]=1;
     skipToken(task.data(),settings.data());CHECK(task[TaskStep]==3&&task[TaskOffline]==1);
     size_t moved=0;for(size_t i=0;i<task.size();++i)moved+=task[i]!=0xee;CHECK(moved==2);
+    // The Steam build's ticket step done without Steam: the 20 bytes the server reads the account from, no token, waiting for the answer the mod gives.
+    const uint64_t id=76561197960265728ull+4242;
+    std::vector<uint8_t> steam(0x800,0xee);steam[TaskStep]=1;
+    CHECK(ownTicket(steam.data(),settings.data(),id)&&steam[TaskStep]==2&&steam[TaskOffline]==1);
+    uint32_t size=0,handle=0;uint64_t got=0,token=1;std::memcpy(&size,&steam[TaskTicketSize],4);std::memcpy(&handle,&steam[TaskTicketHandle],4);
+    std::memcpy(&token,&steam[TaskTicket+4],8);std::memcpy(&got,&steam[TaskTicket+12],8);
+    CHECK(size==20&&handle!=0&&steam[TaskTicket]==20&&steam[TaskTicket+1]==0&&token==0&&got==id&&steam[TaskTicket+20]==0xee);
+    // No account, or not a player's: the task stays as it is and the game asks Steam itself.
+    for(uint64_t none_:{uint64_t(0),uint64_t(1),uint64_t(0x01100001)<<32,(uint64_t(0x01400001)<<32)|5}){
+        std::vector<uint8_t> left(0x800,0xee);CHECK(!ownTicket(left.data(),settings.data(),none_)&&left==std::vector<uint8_t>(0x800,0xee));}
     if(failures)return 1;
     std::puts("online tests passed");return 0;
 }

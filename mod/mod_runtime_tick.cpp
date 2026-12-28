@@ -1,6 +1,7 @@
 #include "runtime.h"
 #include "board.h"
 #include "catchfeed.h"
+#include "ruinedcargo.h"
 #include "body.h"
 #include "environment.h"
 #include "commands.h"
@@ -175,11 +176,11 @@ namespace mod_runtime {
         TICK_ROW(tickGroupPings,Game,tickGroupPings(now)),TICK_ROW(tickGroupSignals,Game,tickGroupSignals(now)),
         TICK_ROW(routeHandKey,Game,routeHandKey(now)),   // H: carrying or the hand-over, before either tick looks at it
         TICK_ROW(tickGroupHandover,Game,tickGroupHandover(now)),TICK_ROW(tickGroupRescue,Game,tickGroupRescue(now)),
-        TICK_ROW(tickGestures,Game,tickGestures(now)),TICK_ROW(tickOwnLook,Game,tickOwnLook(now)),TICK_ROW(tickOwnWear,Game,tickOwnWear(now)),TICK_ROW(tickGroupScan,Game,tickGroupScan(now)),TICK_ROW(tickGroupCarry,Game,tickGroupCarry(now)),
+        TICK_ROW(tickGestures,Game,tickGestures(now)),TICK_ROW(tickOwnLook,Game,tickOwnLook(now)),TICK_ROW(tickSuitColor,Game,tickSuitColor(now)),TICK_ROW(tickOwnWear,Game,tickOwnWear(now)),TICK_ROW(tickGroupScan,Game,tickGroupScan(now)),TICK_ROW(tickGroupCarry,Game,tickGroupCarry(now)),
         Stage("online"),TICK_ROW(tickOnline,Game,tickOnline(now)),
         Stage("received"),
         TICK_ROW(tickReceived,Game,tickReceived()),TICK_ROW(tickLiveBuild,Game,tickLiveBuild(now)),TICK_ROW(tickStrandSay,Game,tickStrandSay(now)),TICK_ROW(tickGroupSigns,Game,tickGroupSigns(now)),
-        TICK_ROW(tickCaseLedger,Game,tickCaseLedger(now)),TICK_ROW(tickHealth,Game,tickHealth(now)),TICK_ROW(tickParked,Game,tickParked(now)),
+        TICK_ROW(tickCaseLedger,Game,tickCaseLedger(now)),TICK_ROW(tickRuinedCargo,Game,tickRuinedCargo(now)),TICK_ROW(tickHealth,Game,tickHealth(now)),TICK_ROW(tickParked,Game,tickParked(now)),
     };
     constexpr TickRow TickPanels[]={
         Stage("ziplines"),TICK_ROW(tickGroupZiplines,Game,tickGroupZiplines(now)),
@@ -325,9 +326,9 @@ namespace mod_runtime {
                 {mod::ui::State fake;fake.flagsKnown=true;fake.flags=fakeUiFlags.load();pauseOnlyNow=mod::photomode::pausedOnly(fake);terminalNow=mod::ui::terminalOpen(fake);}
 #else
                 // Photo Mode, or a pause menu with nothing else going on (photo_mode.h): the others stay, frozen.
-                pauseOnlyNow=false;terminalNow=false;
+                pauseOnlyNow=false;terminalNow=false;gameStateNow=0;
                 if(sampler){auto ui=mod::ui::read(*sampler,sampler->base,cache.available);
-                    nextPhoto=mod::photomode::active(ui);pauseOnlyNow=mod::photomode::pausedOnly(ui);terminalNow=mod::ui::terminalOpen(ui);}
+                    nextPhoto=mod::photomode::active(ui);pauseOnlyNow=mod::photomode::pausedOnly(ui);terminalNow=mod::ui::terminalOpen(ui);gameStateNow=ui.flagsKnown?ui.flags:0;}
 #endif
                 nextPhoto=nextPhoto||pauseOnlyNow;
                 if(nextPhoto!=photoModeNow){
@@ -417,6 +418,15 @@ namespace mod_runtime {
                 if(auto l=mod::commands::arguments(command,"flow",mod::runStamp())){flowLine(*l);return;}
                 if(auto l=mod::commands::arguments(command,"labels",mod::runStamp())){labelsLine(*l);return;}   // `labels all|few|none|crates N|load` (mod_runtime_labels.cpp)
                 if(auto l=mod::commands::arguments(command,"scenery",mod::runStamp())){sceneryLine(*l);return;}   // `scenery put|move|clear|list` (mod_runtime_scenery.cpp)
+                if(auto l=mod::commands::arguments(command,"cargoput",mod::runStamp())){   // lab: `cargoput INDEX X Y Z` (game axes): a record that lies in the world, put somewhere else
+                    std::istringstream in(*l);uint32_t index=0;std::array<double,3> at{};uint64_t manager=0,slot=0;bool ok=false;
+                    if(in>>index>>at[0]>>at[1]>>at[2]&&sampler->read(cargoManagerSlot,&manager,8)&&manager&&mod::cargo::readRecordField(*sampler,manager,index,mod::game::DSBaggage2::Handle,&slot,8))ok=moveCargo(index,slot,at);
+                    note(("CARGOPUT record "+std::to_string(index)+(ok?" moved":" not moved")+"\n").c_str());return;}
+                if(auto l=mod::commands::arguments(command,"cargolose",mod::runStamp())){   // lab: `cargolose INDEX`: the game's own "this case is out of the world" for a record
+                    std::istringstream in(*l);uint32_t index=0;uint64_t manager=0,slot=0;namespace rc=mod::ruinedcargo;
+                    const bool ok=in>>index&&index<mod::game::DSBaggage2Manager::RecordCount&&sampler->read(cargoManagerSlot,&manager,8)&&manager&&mod::cargo::readRecordField(*sampler,manager,index,mod::game::DSBaggage2::Handle,&slot,8)&&slot;
+                    if(ok)reinterpret_cast<void(*)(uint64_t,uint32_t,int)>(uint64_t(sampler->base+rc::DestroyRva))(manager+mod::game::DSBaggage2Manager::Records+index*mod::game::DSBaggage2Manager::RecordStride,rc::OutOfWorld,2);
+                    note(("CARGOLOSE record "+std::to_string(index)+(ok?" given up\n":" is no case\n")).c_str());return;}
                 if(auto l=mod::commands::arguments(command,"sky",mod::runStamp())){environmentLine(*l);return;}   // `sky music list|play ID|stop`
                 if(!mod::environment::readCommand(command,mod::runStamp())){note("ENVIRONMENT ignored command for another process or malformed command\n");return;}
                 std::array<double,3> position{cache.local.position[0],cache.local.position[2],cache.local.position[1]};
@@ -509,6 +519,7 @@ namespace mod_runtime {
         // Capsules out of the world while their bodies still exist; the camera detours and the save kick's slot back before this module goes.
         try{if(collide&&collideApi)collide->releaseAll(*collideApi);}catch(...){}
         try{mod::ridecam::uninstall();mod::saveguard::uninstall();std::this_thread::sleep_for(std::chrono::milliseconds(50));}catch(...){}
+        mod::ruinedcargo::uninstall(); // an order's destroyed case is the game's again
         mod::catchfeed::uninstall();   // the notify's entry back (its trampoline stays mapped for a thread still inside)
         vehicleTackleReset(nullptr);
         {std::string ignore;mod::loginticket::uninstall(ignore);}   // the Steam ticket guard's detour back

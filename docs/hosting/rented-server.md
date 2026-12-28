@@ -254,7 +254,8 @@ other, as read from `world/`, `core/relay.h` and `launcher/core.cpp`.
   relay join.
 - **Steam id:** nothing is stored or answered by Steam id (`reverseLookup` of Steam IDs finds no player). Since
   v0.8.1 the players' games send none here either: the proxy takes the Steam session ticket out of the sign-in and blanks the
-  Steam ids in friend lookups (`redirect/steam_private.h`). A server without player keys still gets the player's Steam id, which is
+  Steam ids in friend lookups (`redirect/steam_private.h`). From v0.12.0 the game does not ask Steam for a ticket at all when it plays on a group's server
+  (`mod/online.h`, `ownTicket`). A server without player keys still gets the player's Steam id, which is
   his account there, and those of his Steam friends.
 - **Windows username, real name, email, location:** never sent by the mod or the launcher.
 

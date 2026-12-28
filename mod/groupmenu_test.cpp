@@ -90,6 +90,11 @@ void rest(){
         m.key(K::Down,Now);a=m.key(K::Enter,Now);CHECK(a.key=="hide_tips"&&a.value=="1");m.answered(a,200,"",0,Now);CHECK(m.picture(Now).say=="It is on now.");
         m.key(K::Down,Now);a=m.key(K::Enter,Now);CHECK(a.key=="early"&&a.value=="all");a=m.key(K::More,Now);CHECK(a.value=="allow"&&m.picture(Now).detail.points.size()==2);
         p=with({{"early","all"}});CHECK(p.rows[2].sub=="Only with every case|From the next start on");m.answered(a,500,"",0,Now);CHECK(m.picture(Now).say=="That could not be saved. Try again in a moment.");
+        // Values that do the same are one point, in their order.
+        {   const std::vector<ms::Choice> suit={{"suit","Suit","Only for you","game",false,{{"game","As in the save","S."},{"0","Blue","W."},{"1","Red","W."},{"2","None","N."},{"3","Gold","W."}}}};
+            const ms::Wishes none;auto n=made(body("a","[]"));n.open();n.settings(settingsOf(suit,none,none));n.picture(Now);for(int i=0;i<3;++i)n.key(K::Right,Now);
+            CHECK(n.picture(Now).detail.points==(std::vector<std::string>{"Blue, Red, Gold: W.","None: N."}));
+            n.settings(settingsOf(suit,{{"suit","1"}},none));CHECK(n.picture(Now).detail.points==(std::vector<std::string>{"As in the save: S.","Blue, Gold: W.","None: N."}));}
         // What the host decides is only shown.
         m.key(K::Down,Now);CHECK(!m.key(K::Enter,Now)&&m.picture(Now).detail.points.back()=="The host of this group decides this."&&m.picture(Now).detail.acts.empty());}
     m.key(K::Right,Now);CHECK(m.picture(Now).page==0);m.hands(true);CHECK(m.picture(Now).keys[1].first=="B");CHECK(!m.key(K::Back,Now)&&!m.shown()&&!m.picture(Now).open);

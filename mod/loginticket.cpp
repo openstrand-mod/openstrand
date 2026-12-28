@@ -65,7 +65,7 @@ bool install(discovery::Sampler& s,std::string& why){
     // build by design (codepins.h), never read there.
     static const codepins::Table pins={{"Steam login ask",game::SteamLogin::Ask,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20},{{"xbox",{}}}},
                                        {"Steam login: ticket state 2",0x34715d4,{0xc6,0x46,0x38,0x02},{{"xbox",{}}}},
-                                       {"Steam login: ticket handle",0x347161a,{0x89,0x86,0x64,0x07,0x00,0x00},{{"xbox",{}}}},
+                                       {"Steam login: ticket handle",game::SteamLogin::HandleAt,{0x89,0x86,0x64,0x07,0x00,0x00},{{"xbox",{}}}},
                                        {"Steam login: ticket ready state 3",0x3471534,{0xc6,0x43,0x38,0x03},{{"xbox",{}}}}};
     static codepins::Once checked;
     why=checked.verify(s,pins);if(!why.empty())return false;
