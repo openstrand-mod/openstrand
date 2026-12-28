@@ -97,6 +97,17 @@ int main(){
     // One order at a time
     { Game b;Order o;o.running=true;o.facility=201;b.v.orders[142]=o;b.run(1000);b.core.hear({done(Quiet,{202,2,0}),done(142,{201,3,0})});auto s=b.run(20000);CHECK(s.finish&&*s.finish==142);
       b.complete(142);b.core.finished(142,true,b.v.now);s=b.run(5000);CHECK(s.finish&&*s.finish==Quiet); }
+    // How it is finished here: with all its cases the terminal's steps, else the rows in the condition the group's cases had
+    { const std::vector<UnitCargo> none,two={{0,{900,400},false},{1,{900,300},false}},given={{0,{800,350},true},{1,{700,250},true}};
+      const std::vector<UnitRow> open={{0,false},{1,false}};
+      CHECK(planFinish(open,two,none).way==FinishPlan::Chain&&planFinish(open,two,given).way==FinishPlan::Chain);
+      auto p=planFinish(open,none,given);CHECK(p.way==FinishPlan::Rows&&p.fill.size()==2&&p.fill[1].unit==1&&p.fill[1].life[0]==700&&p.fill[1].life[1]==250);
+      p=planFinish(open,{{1,{900,300},false}},given);CHECK(p.way==FinishPlan::Rows&&p.fill.size()==2&&p.fill[1].life[0]==700);   // one copy here: the group's counts
+      p=planFinish(open,{{1,{900,300},false}},{{0,{800,350},true}});CHECK(p.way==FinishPlan::Rows&&p.fill.size()==2&&p.fill[1].life[1]==300);
+      p=planFinish({{0,true},{1,false}},two,none);CHECK(p.way==FinishPlan::Rows&&p.fill.size()==1&&p.fill[0].unit==1);   // one handed in here before
+      p=planFinish(open,none,{{0,{800,350},true},{1,{700,250},false}});CHECK(p.way==FinishPlan::Rows&&p.fill.size()==2&&p.fill[1].life[0]==0&&p.fill[1].life[1]==0);   // never brought
+      p=planFinish(open,none,{{0,{800,350},true}});CHECK(p.way==FinishPlan::No&&p.fill.empty()&&!p.why.empty());
+      CHECK(planFinish({},two,given).way==FinishPlan::No); }
     if(failures)return 1;
     std::puts("one hand-in checks passed");
 }

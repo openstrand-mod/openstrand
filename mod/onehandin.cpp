@@ -15,6 +15,32 @@ bool quiet(uint64_t mission){
     return mission!=0;
 #endif
 }
+FinishPlan planFinish(const std::vector<UnitRow>& rows,const std::vector<UnitCargo>& here,const std::vector<UnitCargo>& shared){
+    FinishPlan p;
+    if(rows.empty()){p.why="the order has no cargo rows";return p;}
+    const auto of=[](const std::vector<UnitCargo>& v,uint8_t unit)->const UnitCargo*{for(auto& x:v)if(x.unit==unit)return &x;return nullptr;};
+    bool all=true;
+    for(auto& r:rows)
+#ifndef MUTANT_ONEHANDIN_CHAIN_IN_PART
+        if(r.delivered||!of(here,r.unit))all=false;
+#else
+        if(!r.delivered&&here.empty())all=false;
+#endif
+    if(all){p.way=FinishPlan::Chain;return p;}
+    for(auto& r:rows){
+        if(r.delivered)continue;
+        Fill f;f.unit=r.unit;
+        const auto* group=of(shared,r.unit);const auto* own=of(here,r.unit);
+        // The case the group handed in counts, not a copy of it here.
+        const auto* from=group&&group->delivered?group:own;
+        if(!from&&!group){p.why="case "+std::to_string(r.unit)+" is neither here nor known to the group";p.fill.clear();return p;}
+#ifndef MUTANT_ONEHANDIN_CONDITION_LOST
+        if(from)for(int k=0;k<2;++k)f.life[k]=from->life[k];
+#endif
+        p.fill.push_back(f);}
+    p.way=FinishPlan::Rows;
+    return p;
+}
 void Core::hear(const std::vector<groupevents::Event>& events){
     for(const auto& e:events){
         if(e.kind!=EventKind||e.key<1)continue;

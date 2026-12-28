@@ -73,6 +73,7 @@ Why decide(const Facts& f){
 #ifndef MUTANT_DELIVERY_HELD
     if(heldOpen(f.counts))return Why::Held;
 #endif
+    if(f.byRows)return Why::Ok;
     if(!f.pieces)return Why::NoPieces;
 #ifndef MUTANT_DELIVERY_MISSING
     if(f.unitRows>f.pieces)return Why::Missing;
@@ -107,8 +108,38 @@ bool onlyOurs(const std::vector<uint64_t>& v,uint64_t k){
 }
 std::string countsText(const Counts& c){std::ostringstream o;o<<"counts";for(unsigned i=0;i<ListCount;++i)o<<' '<<c.n[i];return o.str();}
 }
-void Job::start(uint64_t order,uint64_t now){
-    order_=order;since_=phase_=now;state_=State::Waiting;why_=Why::Ok;ran_=incomplete_=deleted_=successZero_=false;log_.clear();
+void Job::start(uint64_t order,uint64_t now,Rows rows){
+    rows_=std::move(rows);order_=order;since_=phase_=now;state_=State::Waiting;why_=Why::Ok;ran_=incomplete_=deleted_=successZero_=false;log_.clear();
+}
+void Job::success(Game& g){
+    int mode=g.success(order_);
+    if(mode) say(std::string("DELIVERY the order's success queued (")+(mode==1?"result screen":"other mode")+")");
+    else{
+        // 0 is not proof of a refusal: both result-screen success functions answer 0 when the order is already
+        // queued for completion (the guard 0x33b0bc0 ends in 0x33a1890, which finds the key in the released or
+        // event list) or the order record is absent. The live C1 run (order 120) completed with a 0 returned.
+        // Only the order's own completed state is strong positive readback, so Completing decides; a genuine
+        // refusal still fails there when the order never reports completed.
+#ifndef MUTANT_DELIVERY_SUCCESS_ZERO_REFUSED
+        successZero_=true;
+        if(has(g.keys(List::Events),order_))say("DELIVERY the order's success is already queued by the game");
+        else say("DELIVERY the result screen did not take the order's success; waiting for the order's own state");
+#else
+        incomplete_=true;if(why_==Why::Ok)why_=Why::NoSuccess;say("DELIVERY the game refused the order's success");
+#endif
+    }
+}
+// The order's cases are not all in this world: its rows are marked and its completion queued (rows_), then the result screen's
+// success, as after an evaluation. Without that call the game opens its results page by itself, wherever the player is.
+void Job::byRows(Game& g,uint64_t now){
+    std::string why;
+    if(!rows_(why))return fail(Why::Fault,"DELIVERY refused by the order's rows: "+why);
+    ran_=true;say("DELIVERY order "+hex(order_)+" by its rows");
+#ifndef MUTANT_DELIVERY_ROWS_NO_SUCCESS
+    success(g);
+#endif
+    leaves(g,false);
+    state_=State::Completing;phase_=now;
 }
 void Job::chain(Game& g,const OrderRead& o,uint64_t now){
     const std::vector<uint64_t> bags=g.bags(order_);
@@ -138,22 +169,7 @@ void Job::chain(Game& g,const OrderRead& o,uint64_t now){
     const bool listed=has(completed,order_);
 #endif
     if(listed){
-        int mode=g.success(order_);
-        if(mode) say(std::string("DELIVERY the order's success queued (")+(mode==1?"result screen":"other mode")+")");
-        else{
-            // 0 is not proof of a refusal: both result-screen success functions answer 0 when the order is already
-            // queued for completion (the guard 0x33b0bc0 ends in 0x33a1890, which finds the key in the released or
-            // event list) or the order record is absent. The live C1 run (order 120) completed with a 0 returned.
-            // Only the order's own completed state is strong positive readback, so Completing decides; a genuine
-            // refusal still fails there when the order never reports completed.
-#ifndef MUTANT_DELIVERY_SUCCESS_ZERO_REFUSED
-            successZero_=true;
-            if(has(g.keys(List::Events),order_))say("DELIVERY the order's success is already queued by the game");
-            else say("DELIVERY the result screen did not take the order's success; waiting for the order's own state");
-#else
-            incomplete_=true;if(why_==Why::Ok)why_=Why::NoSuccess;say("DELIVERY the game refused the order's success");
-#endif
-        }
+        success(g);
     }else{incomplete_=true;if(why_==Why::Ok)why_=Why::NotCompleted;say("DELIVERY the evaluation did not list the order as completed");}
     leaves(g,false);
     state_=incomplete_?State::Settling:State::Completing;phase_=now;
@@ -201,7 +217,7 @@ void Job::settle(Game& g,uint64_t now){
 State Job::step(Game& g,uint64_t now){
     switch(state_){
         case State::Waiting:{
-            Facts f;f.on=cfg_.on;f.ready=g.ready();OrderRead o;
+            Facts f;f.on=cfg_.on;f.ready=g.ready();f.byRows=bool(rows_);OrderRead o;
             if(f.ready){
                 f.counts=g.counts();o=g.order(order_);
                 f.orderRead=o.read;f.running=o.running;f.completed=o.completed;f.terminal=o.terminal;
@@ -213,7 +229,7 @@ State Job::step(Game& g,uint64_t now){
                 return state_;
             }
             if(w!=Why::Ok){fail(w,std::string("DELIVERY refused: ")+whyText(w));return state_;}
-            chain(g,o,now);
+            if(rows_)byRows(g,now);else chain(g,o,now);
             return state_;}
         case State::Completing:{
             const OrderRead o=g.order(order_);
@@ -425,11 +441,11 @@ std::unique_ptr<Game> nativeGame(discovery::Sampler& s,std::string* why){
 std::unique_ptr<Game> nativeGame(discovery::Sampler&,std::string* why){if(why)*why="the terminal's delivery chain needs Windows";return nullptr;}
 #endif
 // ---- the lab's job -------------------------------------------------------------------------------------------------------
-bool Lab::start(discovery::Sampler& s,uint64_t order,uint64_t now,std::string* why){
+bool Lab::start(discovery::Sampler& s,uint64_t order,uint64_t now,std::string* why,Job::Rows rows){
     if(active()){if(why)*why="a delivery is running";return false;}
     std::string reason;auto g=nativeGame(s,&reason);
     if(!g){if(why)*why=reason;return false;}
-    game_=std::move(g);job_=std::make_unique<Job>();job_->start(order,now);return true;
+    game_=std::move(g);job_=std::make_unique<Job>();job_->start(order,now,std::move(rows));return true;
 }
 void Lab::tick(const std::function<void(const std::string&)>& say,uint64_t now){
     if(!game_||!job_)return;

@@ -22,6 +22,7 @@ struct Fake final:Game {
     bool otherMode=false,refuseSuccess=false,deferSuccess=false,evalPartialOnly=false,builderDrops=false,otherEntry=false,partialEntry=false,takeOnlyFirst=false,
          forceComplete=false,stuckEvents=false,notReady=false,terminal=true,running=true,completed=false,queuedAlready=false;
     int framesToComplete=1;
+    bool rowsQueued=false,page=false;                       // finished by its rows: queued, and the results page the game opens without a success
     unsigned units=3;uint32_t point=77;
     // the world
     std::vector<Bag> bag;
@@ -77,6 +78,7 @@ struct Fake final:Game {
     int success(uint64_t key) override {
         calls.push_back("success");
         auto& c=list[unsigned(List::Completed)];
+        if(rowsQueued&&key==Order){rowsQueued=false;page=false;c.push_back(key);list[unsigned(List::Events)].push_back(key);eventAge=0;return 1;}   // the drain lists it once more after
         if(queuedAlready)return 0;   // already in Events (0x33a1890): both result-screen functions answer 0 and leave Completed
         if(refuseSuccess||std::find(c.begin(),c.end(),key)==c.end())return 0;
         c.erase(std::find(c.begin(),c.end(),key));
@@ -186,6 +188,23 @@ int main(){
       CHECK(j.chainRan()&&says(j,"done"));
       // the order id and the point are the order's, the request was reset once built and once after the post
       CHECK(g.req.entries.empty()); }
+    // By its rows: no piece here, no request, the success asked for (no page opens), the lists empty so that the game saves again.
+    { Fake g;g.bag.clear();Job j;bool asked=false;
+      auto drive=[&](Job::Rows rows){j.start(Order,1000,std::move(rows));uint64_t now=1000;
+          for(int i=0;i<400&&j.state()!=State::Done&&j.state()!=State::Failed;++i){j.step(g,now);g.frame();now+=100;}return j.state();};
+      CHECK(drive([&](std::string&){asked=true;g.rowsQueued=g.page=true;return true;})==State::Done);
+      CHECK(asked&&g.completed&&!g.page&&saveOpen(g.counts())&&!g.did("build")&&!g.did("evaluate")&&!g.did("post"));
+      // a piece or two here, fewer than the order has: the rows are asked all the same, and what is here goes first
+      g=Fake{};g.bag.resize(1);
+      CHECK(drive([&](std::string&){g.bag[0].use=false;g.rowsQueued=true;return true;})==State::Done&&g.live(Order)==0);
+      // a refusal is told, and nothing was asked of the game
+      g=Fake{};g.bag.clear();CHECK(drive([](std::string& why){why="not in progress";return false;})==State::Failed);
+      CHECK(says(j,"not in progress")&&!g.did("success"));
+      // at another delivery's lists the rows wait too
+      g=Fake{};g.bag.clear();g.list[unsigned(List::Deferred)].push_back(Other);asked=false;
+      CHECK(drive([&](std::string&){asked=true;return true;})==State::Failed&&!asked);
+      // the next start without rows is the chain again
+      g=Fake{};CHECK(run(j,g)==State::Done&&g.did("evaluate")); }
     // The other game mode's success.
     { Fake g;g.otherMode=true;Job j;CHECK(run(j,g)==State::Done&&g.completed&&saveOpen(g.counts())); }
     // The result-screen success answers 0 when the mission system already queued the order (live C1, order 120):

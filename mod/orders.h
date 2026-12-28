@@ -65,6 +65,11 @@ struct Unit { uint64_t mission=0; uint8_t unit=0; uint16_t state=0; uint64_t sta
 constexpr uint16_t NotDelivered=1,Delivered=2;
 constexpr uint8_t UnitBase=100;                      // an order change's `what` for "unit N delivered" is UnitBase+N
 std::vector<Unit> readUnits(const discovery::Sampler&,mod::ImageBase base);
+// What the evaluation of a hand-in writes into a unit's row, from its state on (0x33b28e0): delivered; 0x6000 with the case's
+// place in the cargo list, here NoCase; its contents and its container; a cleared byte.
+constexpr uint16_t RowTaken=0x6000,RowNoCase=0x1fff;
+constexpr size_t RowPackedAt=4,RowContentsAt=0x10,RowContainerAt=0x14,RowByteAt=0x18;
+void markDelivered(uint8_t* row,float contents,float container);
 // How many cases a main or sub order asks for: the length of its resource's cargo list (count and capacity at CargoList).
 // 0: an order without one, another kind of order, or unreadable. A story order can have a unit row beyond that list: one
 // story order has nine cases and a tenth unit, a hidden bomb the game puts into the porter's private locker, and the terminal
@@ -125,7 +130,9 @@ std::function<bool(uint64_t id,uint8_t what)> nativeRequest(discovery::Sampler&)
 // ordinary branch (+0x74 bit 3 clear, +0x44 not 2 unless +0x48 is 3, not bit 7 with +0x48 3), the graph manager readable.
 // "finish N": graph event, then the mark, then the entry. "finish N + 1000000000": no graph event (and no graph question).
 constexpr uint32_t FinishNoGraph=1000000000u;
-struct FinishAsk { uint64_t id=0; bool graph=true; };
+// atTerminal: the completion entry says a terminal took it, as a hand-in's does: the order waits in the completed list for the result
+// screen's success (delivery.h calls it) and no page opens by itself. Without it the game shows the results page wherever the player is.
+struct FinishAsk { uint64_t id=0; bool graph=true,atTerminal=false; };
 inline FinishAsk finishAsk(uint32_t argument){
 #ifdef MUTANT_FINISH_VARIANT
     return {argument%FinishNoGraph,true};

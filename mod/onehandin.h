@@ -22,6 +22,22 @@ constexpr unsigned Tries=3;
 // "Three kinds of orders"). Anything unknown is handed in by the player.
 bool quiet(uint64_t mission);
 const std::vector<uint64_t>& quietOrders();
+// ---- how an order is finished here ---------------------------------------------------------------------------------------
+// One unit row of the order, one piece of it in this world, and one of its shared cases as the case ledger has it (caseledger.h).
+// Conditions in the cargo record's order: the container, then what is in it.
+struct UnitRow { uint8_t unit=0;bool delivered=false; };
+struct UnitCargo { uint8_t unit=0;float life[2]{};bool delivered=false; };
+struct Fill { uint8_t unit=0;float life[2]{}; };
+struct FinishPlan {
+    enum Way:uint8_t{No,Chain,Rows} way=No;
+    std::vector<Fill> fill;            // Rows: what to write into the rows still open
+    std::string why;                   // No
+};
+// Chain: every case of the order is in this world, the terminal's own steps take them (delivery.h). Rows: the group shared the
+// cases and this game has them only in part or not at all; each open row is marked delivered in the condition the case had, and
+// the order is finished with nothing to take (orders.h, finishOrder). A case the group never brought (an early hand-in) counts as
+// arrived empty, as good as the terminal rates it.
+FinishPlan planFinish(const std::vector<UnitRow>&,const std::vector<UnitCargo>& here,const std::vector<UnitCargo>& shared);
 constexpr int NoLimit=99;                // as the game answers for a place without one
 struct Order {
     bool running=false,completed=false;

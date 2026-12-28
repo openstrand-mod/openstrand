@@ -46,6 +46,11 @@ std::vector<Unit> readUnits(const discovery::Sampler& s,mod::ImageBase base){
     }
     return out;
 }
+void markDelivered(uint8_t* row,float contents,float container){
+    const uint32_t packed=RowTaken|RowNoCase;const uint16_t state=Delivered;
+    std::memcpy(row+RowPackedAt,&packed,4);std::memcpy(row+RowContentsAt,&contents,4);std::memcpy(row+RowContainerAt,&container,4);
+    row[RowByteAt]=0;std::memcpy(row,&state,2);
+}
 int32_t cargoCount(const discovery::Sampler& s,uint64_t resource){
     uint8_t category=255;int32_t n[2]{};   // count, capacity
     if(!resource||!s.read(resource+ResourceCategory,&category,1))return 0;
@@ -294,6 +299,7 @@ bool finishSitesOk(const discovery::Sampler& s){
 #endif
     return tableWhy(s,FinishSites).empty()&&(xboxBuild(s)||tableWhy(s,FinishGraphSites).empty());
 }
+constexpr size_t FinishAtTerminal=0x10;   // of a completion entry: bit 0, "a facility took it"
 FinishResult finishOrder(const discovery::Sampler& s,mod::ImageBase base,const FinishAsk& ask,const FinishCalls& calls){
     FinishResult r;auto refuse=[&](const std::string& why){r.reason=why;r.steps.push_back("refused: "+why);return r;};
     const uint64_t id=ask.id;
@@ -354,6 +360,7 @@ FinishResult finishOrder(const discovery::Sampler& s,mod::ImageBase base,const F
         calls.trigger(graphs,rec,terminal,actors);r.steps.push_back("graph event sent (baggage args: order id, empty actor list, terminal -1)");
 #ifndef MUTANT_FINISH_ASK
         if(flags>>11&1){allowed=calls.decides(graphs,rec);r.steps.push_back(allowed?"the order's graph accepts the completion":"the order's graph declines: the instance is not marked");}
+        if(!allowed&&ask.atTerminal)return refuse("the order's own program declines");
 #endif
     }
     if(allowed){
@@ -366,6 +373,9 @@ FinishResult finishOrder(const discovery::Sampler& s,mod::ImageBase base,const F
     }
 #ifndef MUTANT_FINISH_ORDER
     uint8_t entry[0x18]{};std::memcpy(entry,&key,8);std::memcpy(entry+8,&terminal,4);entry[0xc]=2;
+#ifndef MUTANT_FINISH_PAGE
+    entry[FinishAtTerminal]=ask.atTerminal;
+#endif
     if(!calls.push(system,entry))return refuse("the game refused the completion entry");
     r.steps.push_back("completion entry queued: the mission system's next update completes the order");
 #endif

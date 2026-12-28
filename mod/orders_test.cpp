@@ -228,6 +228,12 @@ int main(){
       CHECK(r.done&&w.get<uint16_t>(FinishWorld::inst(9)+0x20)==0&&w.entry.size()==0x18);
       FinishWorld y;y.graphAccepts=true;auto cy=y.fake();auto ry=finishOrder(y.sampler,FinishWorld::Base,{0x3000a,true},cy);
       CHECK(ry.done&&y.get<uint16_t>(FinishWorld::inst(9)+0x20)==2); }
+    // For a delivery with no terminal (delivery.h): the entry says a terminal took it, so no results page opens by itself; an order whose
+    // own program declines is refused, not queued.
+    { FinishWorld w;auto c=w.fake();auto r=finishOrder(w.sampler,FinishWorld::Base,{0x30001,true,true},c);
+      CHECK(r.done&&w.entry.size()==0x18&&w.entry[0xc]==2&&w.entry[0x10]==1);
+      FinishWorld n;n.graphAccepts=false;auto cn=n.fake();auto rn=finishOrder(n.sampler,FinishWorld::Base,{0x3000a,true,true},cn);
+      CHECK(!rn.done&&rn.reason.find("declines")!=std::string::npos&&n.entry.empty()); }
     // Unwritable instance memory or a refused entry is a refusal, not a pretence.
     { FinishWorld w;w.markOk=false;auto c=w.fake();auto r=finishOrder(w.sampler,FinishWorld::Base,{0x30001,true},c);CHECK(!r.done&&w.entry.empty());
       FinishWorld x;x.pushOk=false;auto cx=x.fake();auto rx=finishOrder(x.sampler,FinishWorld::Base,{0x30001,true},cx);CHECK(!rx.done&&rx.reason.find("refused the completion entry")!=std::string::npos); }
@@ -270,6 +276,12 @@ int main(){
         ret.clear();CHECK(!goalByVirtuals(&holder,out,call,read));                                                      // no delivery point at all
         ret[{object,0xd0}]=0x2000;ret[{0x2000,0x80}]=0x7100;CHECK(!goalByVirtuals(&holder,out,call,read));             // unreadable position
         const uint64_t none=0;asked.clear();CHECK(!goalByVirtuals(&none,out,call,read)&&asked.empty()&&!goalByVirtuals(nullptr,out,call,read)); } }
+    { // what a hand-in writes into a unit's row, and nothing beside it
+      std::array<uint8_t,0x20> row;row.fill(0xaa);markDelivered(row.data(),900.f,400.f);
+      uint16_t state=0;uint32_t packed=0;float contents=0,container=0;
+      std::memcpy(&state,row.data(),2);std::memcpy(&packed,row.data()+4,4);std::memcpy(&contents,row.data()+0x10,4);std::memcpy(&container,row.data()+0x14,4);
+      CHECK(state==Delivered&&packed==0x7fff&&contents==900.f&&container==400.f&&row[0x18]==0);
+      for(size_t k:{2,3,8,15,0x19,0x1f})CHECK(row[k]==0xaa); }
     if(!failures)std::puts("order table, unit, story and finish checks passed");
     return failures?1:0;
 }

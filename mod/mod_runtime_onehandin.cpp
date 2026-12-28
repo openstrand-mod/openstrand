@@ -13,12 +13,55 @@ struct Runtime::OneHandinState {
     std::map<uint64_t,int32_t> facility;              // an order's one delivery point: asked once per order
     std::unique_ptr<mod::delivery::Game> game;
     mod::delivery::Lab chain;std::optional<uint64_t> running;
+    std::vector<mod::cargo::Record> pieces(Runtime& r,uint64_t mission,uint64_t now);
+    bool byRows(Runtime& r,uint64_t mission,const std::vector<oh::Fill>& fill,std::string& why);
     std::map<uint64_t,uint64_t> household;            // of an order, as the game answers it; dropped with the world
     mod::storyfacts::Api facts;                       // set with `game`
     uint64_t place(Runtime& r,uint64_t mission,uint64_t now);
     std::optional<int64_t> limit(const mod::discovery::Sampler& s,const mod::facilitynet::Limit& l){
         return mod::storyfacts::readIntFact(s,l.guid.data(),l.least,mod::facilitynet::ResidentsContext);}
 };
+// The order's cases in this world that no hand-in has taken yet.
+std::vector<mod::cargo::Record> Runtime::OneHandinState::pieces(Runtime& r,uint64_t mission,uint64_t now){
+    std::vector<mod::cargo::Record> out;uint64_t manager=0;
+    if(r.cargoManagerSlot&&r.sampler->read(r.cargoManagerSlot,&manager,8)&&manager)
+        for(const auto& x:r.cargoSnap.take(*r.sampler,manager,r.cargoManagerVtable,now,0))
+            if(x.mission==mission&&!(x.flags&mod::delivery::BagDelivered))out.push_back(x);
+    return out;
+}
+// Finishes an order whose cases the group shared and this game does not all have: the open rows get what the evaluation of a
+// hand-in writes (game_offsets.md, "Delivery rewards": state, the case's place in the cargo list, contents, container), then the
+// terminal's own last steps (orders.h, finishOrder), then what is here of the cases goes (their count must reach zero before the
+// game saves again). Refused: the rows are as they were. The rest of a delivery is the chain's (delivery.h, Job::Rows).
+bool Runtime::OneHandinState::byRows(Runtime& r,uint64_t mission,const std::vector<oh::Fill>& fill,std::string& why){
+#ifdef _WIN32
+    constexpr size_t RowBytes=0x1c;
+    struct Row { uint64_t at;std::array<uint8_t,RowBytes> was; };
+    std::vector<Row> rows;
+    try{
+        auto calls=mod::orders::nativeFinish(*r.sampler);
+        for(const auto& u:mod::orders::readUnits(*r.sampler,r.sampler->base)){
+            if(u.mission!=mission||u.state!=mod::orders::NotDelivered)continue;
+            const auto f=std::find_if(fill.begin(),fill.end(),[&](const oh::Fill& x){return x.unit==u.unit;});
+            if(f==fill.end())continue;
+            Row row{u.stateAt,{}};
+            if(!r.sampler->read(u.stateAt,row.was.data(),RowBytes)){why="a cargo row is unreadable";break;}
+            rows.push_back(row);
+            mod::orders::markDelivered(reinterpret_cast<uint8_t*>(u.stateAt),f->life[1],f->life[0]);}
+        if(why.empty()){
+            const auto result=mod::orders::finishOrder(*r.sampler,r.sampler->base,{mission,true,true},calls);
+            for(const auto& step:result.steps)r.note(("ONEHANDIN order "+std::to_string(mission)+" by its rows: "+step+"\n").c_str());
+            if(result.done){
+                if(r.cargoDelete)for(const auto& x:pieces(r,mission,mod::nowMs()))r.cargoDelete(x.index);
+                return true;}
+            why=result.reason;}
+    }catch(const std::exception& e){why=e.what();}
+    for(const auto& row:rows)std::memcpy(reinterpret_cast<void*>(row.at),row.was.data(),RowBytes);
+#else
+    (void)r;(void)mission;(void)fill;why="needs Windows";
+#endif
+    return false;
+}
 // The household an order is for; 0: none, or not known.
 uint64_t Runtime::OneHandinState::place(Runtime& r,uint64_t mission,uint64_t now){
     auto it=household.find(mission);
@@ -87,7 +130,14 @@ void Runtime::tickOneHandin(const mod::storycases::View& v,const mod::storycases
     }catch(const std::exception& e){noteLimited("onehandin-raise",60000,std::string("ONEHANDIN facility not raised: ")+e.what());}
     if(step.finish){
         std::string why;
-        if(st.chain.start(*sampler,*step.finish,now,&why))st.running=*step.finish;
+        std::vector<oh::UnitRow> rows;std::vector<oh::UnitCargo> here,shared;
+        for(const auto& u:orderSnap.units(*sampler,sampler->base,now))if(u.mission==*step.finish&&!u.extra)rows.push_back({u.unit,u.state==mod::orders::Delivered});
+        for(const auto& r:st.pieces(*this,*step.finish,now))here.push_back({r.unit,{r.life[0],r.life[1]},false});
+        if(caseCore)for(const auto& c:caseCore->units())if(c.mission==*step.finish&&c.unit>=0)shared.push_back({uint8_t(c.unit),{c.life[0],c.life[1]},c.where=="delivered"});
+        const auto plan=oh::planFinish(rows,here,shared);why=plan.why;
+        mod::delivery::Job::Rows byRows;
+        if(plan.way==oh::FinishPlan::Rows)byRows=[this,&st,mission=*step.finish,fill=plan.fill](std::string& no){return st.byRows(*this,mission,fill,no);};
+        if(plan.way!=oh::FinishPlan::No&&st.chain.start(*sampler,*step.finish,now,&why,std::move(byRows)))st.running=*step.finish;
         else{note(("ONEHANDIN order "+std::to_string(*step.finish)+" not started: "+why+"\n").c_str());st.core.finished(*step.finish,false,now);}}
     for(const auto& t:step.tell){
         const std::string who=t.by.empty()?"A friend":t.by,what=t.order.empty()?"a story order":"\""+t.order+"\"";

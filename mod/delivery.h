@@ -98,6 +98,7 @@ struct Facts {
     bool on=true,ready=false,orderRead=false,running=false,completed=false,terminal=false;
     Counts counts;
     unsigned unitRows=0,pieces=0;   // the order's unit rows, and its pieces in this world (in use, not taken)
+    bool byRows=false;              // finished through its rows: no piece has to be here
 };
 Why decide(const Facts&);
 // ---- the game's side ---------------------------------------------------------------------------------------------------
@@ -132,7 +133,10 @@ enum class State:uint8_t{Idle,Waiting,Completing,Settling,Done,Failed};
 class Job {
 public:
     explicit Job(Config c={}):cfg_(c){}
-    void start(uint64_t order,uint64_t now);
+    // `rows`: what runs in place of the request, its evaluation and its post, for an order whose cases are not all in this world: it
+    // marks the order's rows and queues the completion (orders.h finishOrder, atTerminal), or says why not. The rest is the same.
+    using Rows=std::function<bool(std::string& why)>;
+    void start(uint64_t order,uint64_t now,Rows rows={});
     State step(Game&,uint64_t now);                           // one game-thread frame
     State state() const {return state_;}
     Why why() const {return why_;}
@@ -144,10 +148,12 @@ private:
     void say(const std::string& line){log_.push_back(line);}
     void fail(Why w,const std::string& line){why_=w;state_=State::Failed;say(line);}
     void chain(Game&,const OrderRead&,uint64_t now);
+    void byRows(Game&,uint64_t now);
+    void success(Game&);
     void leaves(Game&,bool deletion);
     void settle(Game&,uint64_t now);
     Config cfg_;State state_=State::Idle;Why why_=Why::Ok;uint64_t order_=0,since_=0,phase_=0;
-    bool ran_=false,incomplete_=false,deleted_=false,deferredNoted_=false,keptNoted_=false,successZero_=false;std::vector<std::string> log_;
+    bool ran_=false,incomplete_=false,deleted_=false,deferredNoted_=false,keptNoted_=false,successZero_=false;std::vector<std::string> log_;Rows rows_;
 };
 // ---- which game delivers: the case ledger's answer --------------------------------------------------------------------
 // One unit of an order under way in this game. deliveredByOther: the ledger says another porter handed it in; here: this game has
@@ -169,7 +175,7 @@ const std::vector<codepins::Pin>& pinTable(const std::string& build);   // the p
 // The lab's one job (puppet.cargo "deliver ID"): started on a game thread, stepped by tick().
 class Lab {
 public:
-    bool start(discovery::Sampler&,uint64_t order,uint64_t now,std::string* why);
+    bool start(discovery::Sampler&,uint64_t order,uint64_t now,std::string* why,Job::Rows rows={});
     // Steps the job; the lines it logged go to say. The job's final state is kept for status() until the next start.
     void tick(const std::function<void(const std::string&)>& say,uint64_t now);
     bool ok() const {return job_&&job_->state()==State::Done;}
