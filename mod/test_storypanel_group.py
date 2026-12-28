@@ -42,7 +42,7 @@ def has(rows,part):return any(part in r for r in rows)
 
 def game(folder,library,story_panel=True,extra_config=None):
     sink=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);sink.bind(('127.0.0.1',0));relay=sink.getsockname()[1]   # nobody answers: one game, no server
-    extra={'virtual_pad':True}
+    extra={'virtual_pad':True,'overlay':False}   # the game's own text is what is tested: with the overlay it only comes after the overlay has had its time to draw
     if story_panel:extra['story_panel']=True
     extra.update(extra_config or {})
     g=Game(folder,library,'Ann',(10,20,30),1,0,relay,extra)
