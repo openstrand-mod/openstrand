@@ -59,8 +59,8 @@ bool Runtime::rivalPaint(mod::overlay::Scene& scene){
     scene.racers.push_back(std::move(r));return true;
 }
 // The group's key: it opens the group's menu, or (without that) shows the panel while it is held.
-bool Runtime::groupMenuHere() const {return config.groupMenu&&(config.caseLedger||config.storyShared)&&(config.groupMenuKey||(config.storyPanel&&config.storyPanelKey));}
-unsigned Runtime::groupKeyHere() const {return groupMenuHere()&&config.groupMenuKey?config.groupMenuKey:config.storyPanel?config.storyPanelKey:0u;}
+bool Runtime::groupMenuHere() const {return config.groupMenu&&(config.caseLedger||config.storyShared)&&(config.groupMenuKey||config.storyPanelKey);}
+unsigned Runtime::groupKeyHere() const {return groupMenuHere()?config.groupMenuKey?config.groupMenuKey:config.storyPanelKey:config.storyPanel?config.storyPanelKey:0u;}
 void Runtime::tickCards(uint64_t now){
     if(flyEditing){cardsKey="editor";arenaCamera=0;return;}                       // the editor has the picture (flyDraw)
     if(now<cardsAt+100&&!groupMenuFresh()&!askFresh()&!chatFresh())return;   // what he does in the menu is seen at once

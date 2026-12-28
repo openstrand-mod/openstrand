@@ -47,7 +47,7 @@ void Runtime::groupMenuStart(){
     groupMenuTried=true;
     if(!config.groupMenu||!config.overlay)return;
     // Without a group there is no cargo of his to tell of: only who is here, the settings and what the mod does.
-    const auto at=serverAt();const bool group=at&&!config.strandToken.empty()&&(config.caseLedger||config.storyShared)&&(config.groupMenuKey||(config.storyPanel&&config.storyPanelKey));
+    const auto at=serverAt();const bool group=at&&!config.strandToken.empty()&&(config.caseLedger||config.storyShared)&&(config.groupMenuKey||config.storyPanelKey);
     const bool people=at&&(config.serverInfo||config.groupBoard||config.groupRoster);if(!group&&!people&&!config.statusScreen)return;
     auto g=std::make_shared<GroupMenu>();g->group=group;const auto name=group?keyName(config.groupMenuKey?config.groupMenuKey:config.storyPanelKey):std::string();
     g->menu=std::make_unique<gm::Menu>(name,group&&config.groupMenuNews,group);

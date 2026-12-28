@@ -801,7 +801,7 @@ namespace mod_runtime {
             // A card of the overlay (mod_runtime_cards.cpp); the game's caption where the overlay cannot draw.
             mod::help::Api api;api.show=[this,own](const std::u16string& t,const std::u16string& b,const mod::help::Place& p){if(config.overlay&&mod::overlay::trouble().empty()){helpCard=true;cardsAt=0;return true;}return own.show&&own.show(t,b,p);};
             api.hide=[this,own]{if(helpCard){helpCard=false;cardsAt=0;}else if(own.hide)own.hide();};
-            helpPage=std::make_unique<mod::help::Page>(std::move(api),[this](const std::string& row){note(row.c_str());});note("HELP on: hold the key page's key\n");}
+            helpPage=std::make_unique<mod::help::Page>(std::move(api),[this](const std::string& row){note(row.c_str());});note("HELP on: hold F1\n");}
 #endif
         if(!helpPage)return;
         if(commandWaiting(helpCommand)){
