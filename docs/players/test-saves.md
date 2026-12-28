@@ -1,7 +1,7 @@
 # Co-op saves and test saves
 
 How OpenStrand keeps co-op saves separate from your ordinary Steam saves, how to copy or back up saves, and how to use
-test saves in the launcher. For players and testers.
+test saves. For players and testers.
 
 - [Co-op saves and ordinary saves](#co-op-saves-and-ordinary-saves)
 - [Copying your Steam saves into co-op](#copying-your-steam-saves-into-co-op)
@@ -50,11 +50,13 @@ launcher, or anything else you put there.
 Test saves let you jump to a chosen point in the story without playing there first. They are distributed as a separate
 zip beside each release (`openstrand-test-saves-<version>.zip`) and are never stored in this repository.
 
-1. In the launcher, open **Saves** and choose **Get test saves...** to open the releases page.
-2. Download `openstrand-test-saves-<version>.zip` and place it beside `openstrand.exe` (do not
+The launcher has no buttons for them (they are for testers): use its command line.
+
+1. Download `openstrand-test-saves-<version>.zip` from the releases page and place it beside `openstrand.exe` (do not
    extract it; an extracted `test-saves\` folder beside the launcher is also accepted).
-3. Close the game. Select a save set in **Saves** and choose **Use this test save**.
-4. Start the game from the launcher and choose **Continue**.
+2. Close the game. In PowerShell, in that folder, run `.\openstrand.exe --list-test-saves` and then
+   `.\openstrand.exe --use-test-save <id>`.
+3. Start the game from the launcher and choose **Continue**.
 
 What happens when you install a test save:
 
@@ -76,7 +78,7 @@ files. Other saves are never changed.
 
 ## Command-line flags for test saves
 
-To list or install test saves without opening the launcher window:
+All the ways to call it:
 
 ```powershell
 .\openstrand.exe --list-test-saves

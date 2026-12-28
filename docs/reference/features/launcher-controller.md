@@ -9,14 +9,13 @@ code that carries them. Engineering reference. Paths are relative to the reposit
 - [Buttons](#buttons)
 - [Focus and controls](#focus-and-controls)
 - [Typing](#typing)
-- [Public servers page](#public-servers-page)
 - [Popups and message boxes](#popups-and-message-boxes)
 - [Steam Deck](#steam-deck)
 - [Code and tests](#code-and-tests)
 
 ## What it does
 
-Every page (**Play**, **Saves**, **Challenges**, **Jobs**, **Settings**, **About**), every popup the launcher opens
+Every page (**Play**, **Saves**, **Jobs**, **Settings**, **About**), every popup the launcher opens
 (group server views, owner window, choices screen) and every message box can be used with an XInput controller. The
 launcher polls the first connected pad every 33 ms, **only while one of its own windows is in front**. A game, or any
 other program, in front never receives the launcher's reading and the launcher never reads the pad then.
@@ -96,25 +95,6 @@ moves over it like over any control (`Osk` in `launcher/padnav.h`).
 keyboard, which is not reliable under Wine or Proton. On a Steam Deck, Steam's own keyboard (Steam + X) works in any
 text field as well, and the launcher does not interfere with it. Read-only text is read, not typed into.
 
-## Public servers page
-
-**Play**, choice **Public servers** ([list](public-servers-list.md), [quick join](public-servers-list.md#quick-join)).
-Every control is reachable and usable with the pad:
-
-| Control | Pad |
-|---|---|
-| **Public servers** (radio button) | **A** chooses it and reads the list when an address is set |
-| Directory address | **A** opens the on-screen keyboard (`:` `/` `.` `-` and, with Shift, `_` are on it); **Paste** adds an address copied elsewhere; **Done** writes the box |
-| **Refresh** | **A** reads and pings the list. While it runs the button is off; the focus comes back to it when the list is shown |
-| **Region** drop-down | Left and Right change the region; **A** opens the list, Up and Down choose, **A** accepts, **B** puts the old one back |
-| **Join the best server in this region** | **A** asks the directory for a server and joins it (off until a list names regions) |
-| The list | Up and Down move the selection and leave at its first and last row; **A** joins the selected server |
-| **Join selected server** | **A**, or **Start** from anywhere on **Play**; off until a server that answered and is not full is selected |
-
-Down from the address, or from **Refresh**, reaches the region row before the list; Down from the list's last row
-reaches **Join selected server**. The list's rows are the same as with the mouse: **A** on a row does exactly what the
-button does, so a server that did not answer or is full is not joined.
-
 ## Popups and message boxes
 
 Popups (`runPopup` in `launcher/main.cpp`) use the same focus rules, each over its own controls; the launcher behind
@@ -137,7 +117,7 @@ mapping never sees a pad.
 | File | Role |
 |---|---|
 | `launcher/padnav.h`, `launcher/padnav.cpp` | The portable core: `Mapper` (buttons, stick, repeat timing), `pageStep`, `moveFocus`, `firstFocus`, `focusAfterLoss`, `decide` (what each button does in each scene on each kind of control, `Widget::JoinList` for a list that **A** joins) and `Osk` (the on-screen keyboard). |
-| `launcher/padnav_test.cpp` | The game-free test: `make -C launcher padnav-test`. It runs the core against scripted pad states and rectangle layouts (including the Public servers page as `render` lays it out) and kills 20 mutants (`MUTANT_PADNAV_*`). |
+| `launcher/padnav_test.cpp` | The game-free test: `make -C launcher padnav-test`. It runs the core against scripted pad states and rectangle layouts and kills 19 mutants (`MUTANT_PADNAV_*`). |
 | `launcher/padnav_win.h` | The thin Windows side: XInput loaded by name, the kind of a control, the focusable controls and their rectangles, the focus frame. |
 | `launcher/main.cpp` | The glue (`padPoll`, `padAct`, `typeWithPad`): the 33 ms timer, the choice of scene, and carrying out each `Action` with window messages. |
 

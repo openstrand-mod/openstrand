@@ -66,7 +66,7 @@ running or is not build 13300582.
 The launcher checks the [Releases page](https://github.com/openstrand-mod/openstrand/releases) for a newer version once
 a day. When there is one it asks before doing anything; **Yes** downloads the new Setup, checks that the file is the one
 we published, starts it and closes the launcher. Choose **Update** there: your co-op saves and settings stay. It never
-updates while the game runs and sends nothing about you. In the launcher, **More**, **About and help** has **Check for updates**, **Skip this version** and two checkboxes: the
+updates while the game runs and sends nothing about you. In the launcher, **More**, **About and help** has **Check for updates** and two checkboxes: the
 daily check, and pre-releases (off by default). Details: [Automatic updates](../reference/features/auto-updates.md).
 
 To update by hand, download the new `OpenStrand-Setup.exe` and run it. One button shows the action needed:

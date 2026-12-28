@@ -103,7 +103,7 @@ Security and safety: [encryption](../STATUS.md#encryption), [no Steam ids throug
 `lookup`](../STATUS.md#lookup-steam-ids), [rate limits](../STATUS.md#rate-limits),
 [moderation](../STATUS.md#moderation), [hosting that withstands attacks](../STATUS.md#attack-resistant-hosting),
 [code signing](../STATUS.md#code-signing). Service: [a server directory](../STATUS.md#server-directory),
-[a Public servers list](../STATUS.md#public-servers-list), [automatic updates](../STATUS.md#auto-updates),
+[automatic updates](../STATUS.md#auto-updates),
 [router port mapping](../STATUS.md#port-mapping), [controller navigation](../STATUS.md#launcher-controller),
 [chain-loading another mod's `avrt.dll`](../STATUS.md#avrt-chain-load).
 

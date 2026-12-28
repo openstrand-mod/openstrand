@@ -1,21 +1,21 @@
 # Using the launcher
 
 How to use the OpenStrand launcher (`openstrand.exe`) to join or host a
-group server, manage your structures and settings, run route challenges and jobs, and send bug reports. For players and testers.
+group server, manage your structures and settings, run jobs, and send bug reports. For players and testers.
 New here? [Your first time](first-time.md) is the short way, step by step.
 For saves and test saves, see [test-saves.md](test-saves.md). For proximity voice chat, see [voice.md](voice.md).
 
 - [First launch and keyboard controls](#first-launch-and-keyboard-controls)
 - [Using a controller](#using-a-controller)
 - [Joining a group server](#joining-a-group-server)
-- [Joining a public server](#joining-a-public-server)
+- [Playing on the main server](#playing-on-the-main-server)
 - [Managing your strand and who you see](#managing-your-strand-and-who-you-see)
 - [Hosting a group server](#hosting-a-group-server)
 - [Staying on the game's own online service](#staying-on-the-games-own-online-service)
 - [Solo play](#solo-play)
 - [The normal game](#the-normal-game)
 - [Playthroughs](#playthroughs)
-- [Challenges and collections](#challenges-and-collections)
+- [Collections](#collections)
 - [Jobs](#jobs)
 - [Settings](#settings)
 - [Group settings](#group-settings)
@@ -123,7 +123,7 @@ the launcher asks whether you go on from there. It names who finished which orde
 Two switches under **Group settings** are yours alone: **Tell me when the group is further on** (off: you are never asked) and **Offer my story to the
 group** (off: your saves stay on your PC). The server's rule is [`group_story`](../hosting/server-rules.md).
 
-## Joining a public server
+## Playing on the main server
 
 **Play online** joins the main OpenStrand server: no invite, and the matches and deliveries everyone made. In
 the game press **F11** ([Something to play](../reference/features/job-finder.md)). The first time, the launcher shows the server's rules and your two choices.
@@ -153,28 +153,6 @@ Your ordinary save is never changed, and what you do online never goes back into
 | **Deliver in peace** | Deliveries and races | No |
 | **Meet people** | Who is here | Yes |
 | **Build** | As the first; the game tells you the key of [Strandbox](strandbox.md) first | Yes |
-
-Other people's servers: tick **Choose another server from a list**. You play there with your own story.
-
-**Public servers** lists servers that opted in to a server directory, with the launcher's own ping to each. The
-launcher has no directory address built in: you need one from a directory operator.
-
-1. In **Play**, choose **Play online** and tick **Choose another server from a list**.
-2. Enter the directory address (`https://HOST`) and choose **Refresh**. The launcher remembers it (`directory` in
-   `launcher.ini`).
-3. The list shows each server's name, region, players and capacity, rules preset, version and ping, nearest first.
-   A server that did not answer the ping is listed last and cannot be joined, nor can a full one.
-4. Select a server and choose **Join selected server**. The steps after that are those of
-   [Joining a group server](#joining-a-group-server).
-
-To skip the choosing, pick a **Region** (it starts on the region of the nearest server) and choose **Join the best
-server in this region**: the directory names the least full server there that runs your version of OpenStrand, the
-launcher pings it and joins it like a listed one, or says why it cannot (nothing has a free place, the server did not
-answer). Both need a list: choose **Refresh** first.
-
-The list is read when you choose **Refresh**, so players and ping are as of then. The directory's entries are reported
-by the servers themselves: read a server's rules before joining. Details:
-[Public servers list](../reference/features/public-servers-list.md).
 
 ## Managing your strand and who you see
 
@@ -298,12 +276,10 @@ The window shows the history count and why a button is off (the game is running)
 the window says so and changes nothing, and the launcher does not start the game. After the game closes, the launcher
 reads the saves again and updates the line. Reference: [Playthroughs](../reference/launcher.md#playthroughs).
 
-## Challenges and collections
+## Collections
 
-- **Challenges tab:** edit rules on routes you recorded in the game (**K**), copy or paste `DSR1-` strings, pick a
-  challenge with **Run it next game** or **Run no challenge**, view the last group server's challenge boards, and send
-  finished runs with **Send to server**. Details: [Route challenges](route-challenges.md).
-- **Collections (in My strand on this server):**
+In **My strand on this server**:
+
   - **Make a collection of selected** or **Collect near me** (radius 1–2000 m, default 100 m; requires the game running
     and having moved within 10 minutes) copies a `DSK1-...` string to the clipboard and saves a `.dsk` file in
     `%LOCALAPPDATA%\OpenStrand\collections\`.
@@ -323,7 +299,7 @@ Settings save immediately when changed. Tick **Show every setting** for the ones
 
 Every option carries a tag, in its caption and in its help line: **New — please test** (a story co-op feature that is built and not yet tried live
 with players), **In development — not ready for testing**
-(Strandbox, jobs, challenges, public servers, voice, fights and similar), **Unfinished** (a part is missing; the tag says what),
+(Strandbox, jobs, voice and similar), **Unfinished** (a part is missing; the tag says what),
 and no tag for a finished feature.
 
 - **Rules of a new group world:** the preset for a new world a group server starts.
@@ -362,7 +338,7 @@ over your own mix asks first. The owner of a server can set the story and cutsce
 
 **Show every setting** opens the settings one by one. Values are marked "(recommended)", and the line under each setting says
 what your present choice means, and for a box that is off also what turning it on would do. A choice marked "everyone" works
-between players who both turn it on. Settings that cannot act are hidden (the vote times while everyone skips alone), and one that cannot work in a session is left out of it without an error. The
+between players who both turn it on. A setting that cannot work in a session is left out of it without an error. The
 tag of each option is described under Settings above. A key that the game or OpenStrand
 already uses is named under the key lists.
 
@@ -374,30 +350,21 @@ already uses is named under the key lists.
 | **No tip cards** | The big cards with tips on the right of the picture stay away, all but a few the game always shows. You find every tip in the cuff links |
 | **Pages after a delivery go by themselves** | The score, the likes and the grade run through without a key. You still get all of it |
 | **Loading screens close by themselves** | A loading screen that is done does not wait for Resume Game |
-| **Skip scenes the game repeats** | Scenes you see again and again are skipped, new ones play |
-| **Skip every cutscene** | Every scene that can be skipped is skipped, the story too. In a group with a vote it votes for you |
-| **Fewer labels on loaded cargo** | On your vehicles and carriers one package of each kind keeps its name and light, the rest have none |
-| **No labels on loaded cargo** | Packages on your vehicles and carriers have no name and no light. Cargo on the ground is marked as before |
+| **Skip cutscenes by themselves** | **Off**; **Scenes the game repeats**: scenes you see again and again are skipped, new ones play; **Every cutscene**: every scene that can be skipped, the story too. In a group with a vote it votes for you |
+| **Labels on loaded cargo** | **All**; **One of each kind**: on your vehicles and carriers one package of each kind keeps its name and light; **None**: no package on them has a name or light. Cargo on the ground is marked as before |
 
 | Choice | What it does | Who | Label |
 |---|---|---|---|
 | **Finish story orders** | Finish alone, or meet at your destinations first. The host may have set this. | everyone | New — please test |
 | **Finishing early** | Handing in a story order with cases missing: as the game allows, only when every friend with the order agrees (hold F10), or only with every case. The host may have set this. | everyone | New — please test |
 | **Skipping cutscenes** | Players in the same cutscene vote to skip it, or each skips alone. Holding F10 for 3 seconds always skips it for you alone. The host may have set this. | everyone | New — please test |
-| **Waiting for votes** | How many seconds, from 10 to 120, you wait for the others to vote before you can skip alone. Does nothing while everyone skips alone. | everyone | New — please test |
-| **Players in a cutscene together** | How many seconds apart, from 10 to 600, players can enter the same cutscene and still vote together. Does nothing while everyone skips alone. | everyone | New — please test |
 | **Quick chat wheel** | Hold X in the game to pick one of eight fixed lines to say to the group. Needs text chat on the server. | you | New — please test |
 | **Watch other players' deliveries** | Watch a player near you make a delivery through their view, from the player list (hold O). Needs Player list and other players shown. | you | New — please test |
-| **Story bosses together** | Players near each other fight a story boss together, with one health bar for all of them. | everyone | New — please test |
-| **Fights together** | A fight with catchers in your game is offered to the players near you, who may join as visitors, and your game joins the fights they offer. | everyone | New — please test |
-| **Simple characters beyond** | Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies. This saves frame rate. | you | none |
-| **Hidden characters beyond** | Beyond this distance, in metres, other players' characters are hidden and shown as markers. 0 never hides. This saves frame rate. | you | none |
-| **Help a caught player struggle free** | Press N next to a player caught by a BT to help them struggle free. Needs other players shown. | everyone | New — please test |
-| **Carry a player who is down** | Press H next to a player who is down or caught to carry them, and again to set them down. Needs other players shown. H is also the hand-over key: it carries while a player near you is down or caught, and hands over otherwise. | everyone | New — please test |
+| **Fights together** | Players near each other fight a story boss with one health bar. A fight with catchers is offered to them, they may join as visitors, and your game joins theirs. Needs other players shown. | everyone | New — please test |
+| **Help each other** | Next to a friend who is caught or down: N helps them struggle free or gives them blood, H carries them. H carries while you carry one or a friend near you is down or caught, else it hands over cargo. Needs other players shown. | everyone | New — please test |
 | **Load cargo onto a friend's vehicle** | Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it. Needs other players shown and a server that keeps the cases. | everyone | New — please test |
 | **Gestures** | Keys 1 to 5 on the number pad make your character gesture, and the players near you see it. Group play only. | you | New — please test |
 | **Player list** | Hold O to list the players on the server with distance and state. [ and ] mark one and show where they are; the camera does not follow them. Needs other players shown. | you | New — please test |
-| **Share Odradek scans** | When you scan, the players near you are told what it found, as a message and marks. Needs other players shown. | everyone | Unfinished: the game's own scan reveal is not shown for another player's scan |
 | **Share map pins** | The pins you put on your map show on the other players' maps with your name, and theirs on yours. The server's map rule must allow it. | everyone | New — please test |
 | **Seated riders** | A player who rides along on a truck or bike (J) sits in the seat and is set down beside it, instead of standing on it. Needs other players shown. | you | New — please test |
 | **Solid vehicles** | Other players' vehicles are solid: you cannot walk through them, and your own vehicle is moved out of theirs. Needs other players shown. | you | New — please test |
@@ -407,17 +374,12 @@ already uses is named under the key lists.
 | **Timefall wear in step** | A shared structure wears the same in every game: yours follows the builder's. Needs a group server that shares structures. | everyone | New — please test |
 | **Ziplines across players** | The ziplines other players built join your network: broken links are repaired and levels are shared. Needs Build other players' structures in Settings. | everyone | New — please test |
 | **Shared delivery board** | Press P, then Next page, to see the other players' active orders with destination and cargo. The server's board rule must allow it. | everyone | New — please test |
-| **Signals of players near** | Players near you who are down, caught or calling are told to you by name, with their blood and stamina. Needs other players shown. | everyone | New — please test |
-| **Shouts** | A call from a player within 80 m is voiced on their body. Needs Signals of players near. | everyone | New — please test |
-| **Blood for a player who is down** | Press N next to a player who is down or caught to give them blood. Needs other players shown. | everyone | New — please test |
+| **Signals of players near** | Players near you who are down, caught or calling are told to you by name, with their blood and stamina, and a call within 80 m is voiced on their body. Needs other players shown. | everyone | New — please test |
 | **Lost cargo notices** | You are told when another player delivers cargo you lost. Needs the server's notice key, which a current server gives. | everyone | New — please test |
 | **Materials and repairs together** | The materials and repairs of a shared structure follow the structure, whoever pays. Needs a group server that shares structures. | everyone | New — please test |
 | **Signs at once** | Signs other players put up stand in your game within seconds. Needs a group server that shares structures. | everyone | New — please test |
-| **Boss Battle replays together** | A Boss Battle replay you start also starts in the private rooms of players who chose this, and you fight one boss. Needs a group server that shares enemies, and Story bosses together for one shared boss. | everyone | In development — not ready for testing |
-| **Key to record a route** | The key that records a route in the game and starts a challenge at its start. K is the default. F2, J, F9 and the hand-over key cannot be used, and a key the mod already uses is warned about. | you | none |
-| **Key for the job board** | A key that opens the job board in the game, besides the menu on F7. Off keeps F7 only. Needs jobs: queue one or turn on Publish jobs from Strandbox. | you | In development — not ready for testing |
+| **Key to record a route** | The key that records a route in the game. K is the default. F2, J, F9 and the hand-over key cannot be used, and a key the mod already uses is warned about. | you | none |
 | **Key to hand cargo over** | The key that hands your cargo to the player next to you, takes what they offer and loads cargo onto a friend's vehicle. H is the default; it also carries a player who is down or caught, otherwise it hands over. J, F9 and the route key cannot be used. | you | New — please test |
-| **Key to shove in a hostile race** | A key that shoves a nearby runner in a hostile race. Off leaves only the job's own shove. Needs a job queued as hostile. | you | In development — not ready for testing |
 | **Key for Strandbox** | A key that opens Strandbox, the job editor, in the game, besides the menu on F7. F6 is the default. Off keeps F7 only. Needs Publish jobs from Strandbox in Settings. | you | In development — not ready for testing |
 
 A choice that needs something the server does not give (a

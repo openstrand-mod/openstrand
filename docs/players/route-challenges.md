@@ -30,30 +30,11 @@ to your save. Carry whatever cargo you choose. Cargo damage and total carried we
 The mod saves the line as a `DSR1-...` string in `%LOCALAPPDATA%\OpenStrand\redirect-data\mod\routes\recorded-<time>.txt`
 with default rules (10 m corridor, 10 m zones, 5 s grace, no limits) and your nickname as author.
 
-## Edit, share and publish
+## Running a challenge
 
-Open the launcher's **Challenges** tab (between **Saves** and **Settings**):
-
-- Under **Recorded**, select a recorded line and edit its name, corridor width, start and finish radius, grace, time
-  limit, no-vehicles rule and minimum cases.
-- Choose **Copy string** to copy the `DSR1-...` string to the clipboard and share it anywhere.
-- Choose **Publish** to upload the challenge to the group OpenStrand server you last hosted or joined (subject to that
-  server's `challenges` rule).
-
-## Run a challenge
-
-1. In the launcher's **Challenges** tab under **Run**, either paste a `DSR1-...` string or select a challenge from the
-   server list.
-2. Choose **Run this challenge** (or **Clear** to remove a selected challenge), then start the game.
-3. Follow the info-log prompts to the start zone. When you meet any carrying rule and leave the start zone into the
-   corridor, the clock starts.
-4. Stay inside the corridor. If you step outside, the info log shows the remaining grace seconds and which side the
-   corridor lies on. Return before grace expires to keep running.
-5. Reach the finish zone after following the route. A run fails if you stay outside the corridor past grace, teleport
-   or fast-travel, use a vehicle when forbidden, move too fast on foot under no-vehicles, drop below the required cases
-   past grace, or exceed the time limit.
-6. After finishing, open **Challenges** → **Results** in the launcher and choose **Send to server** to submit your time
-   to the server's board (only for challenges published on that server).
+Jobs have taken the place of route challenges ([Jobs](jobs.md)). The launcher has no Challenges page, so a challenge
+cannot be chosen, published or sent from it. The game still records routes with **K**, and a server still keeps the
+challenges and boards it has. The rest of this page applies to a game whose `mod.json` names a challenge (`route`).
 
 ## Start together with nearby players
 
@@ -68,7 +49,7 @@ In group play on a server, nearby players running the same challenge can start o
 
 ## Limits
 
-- One attempt per game launch; restart the game from the launcher to run again.
+- One attempt per game launch.
 - Map pins along the route are not shown yet.
-- A run made in a game with test mode on is marked (the launcher's list says "test mode") and counts on the challenge's separate test-mode board, never on the normal one. Runs from before this change carry no mark and count as normal.
+- A run made in a game with test mode on is marked (its result file says so) and counts on the challenge's separate test-mode board, never on the normal one. Runs from before this change carry no mark and count as normal.
 - Pasted strings from outside your current server run locally and cannot be submitted to that server's board.

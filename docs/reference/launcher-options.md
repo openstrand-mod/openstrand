@@ -28,8 +28,8 @@ The default of every option is the one in [configuration.md](configuration.md) a
 
 | Group | Count |
 |---|---|
-| Launcher controls with an explanation | 161 |
-| `launcher.ini` keys with an explanation | 89 |
+| Launcher controls with an explanation | 154 |
+| `launcher.ini` keys with an explanation | 95 |
 | Mod configuration keys listed | 133 |
 | Keys with a control of their own | 57 |
 | Keys the launcher writes automatically | 44 |
@@ -56,18 +56,13 @@ Every row is a control of the launcher window or a key of `launcher.ini`, or bot
 | No tip cards |  | The big cards with tips on the right of the picture stay away, all but a few the game always shows. You find every tip in the cuff links. The same switch as in Group settings. | next game start | me | New — please test |
 | Pages after a delivery go by themselves |  | The score, the likes and the grade after a delivery run through without a key. You still get all of it. The same switch as in Group settings. | next game start | me | New — please test |
 | Loading screens close by themselves |  | A loading screen that is done goes away without a key. The same switch as in Group settings. | next game start | me | New — please test |
-| Skip scenes the game repeats |  | Scenes the game shows again and again, as handing in an order, the private room and the lift, are skipped by themselves; new ones play. The same switch as in Group settings. | next game start | me | New — please test |
-| Skip every cutscene |  | Every cutscene that can be skipped is skipped by itself, the story too. The same switch as in Group settings. | next game start | me | New — please test |
-| Fewer labels on loaded cargo |  | On your vehicles and carriers one package of each kind keeps its name and light, the rest have none. Cargo on the ground is marked as before. The same switch as in Group settings. | next game start | me | New — please test |
-| No labels on loaded cargo |  | Packages on your vehicles and carriers have no name and no light. Cargo on the ground is marked as before, and so is the vehicle. The same switch as in Group settings. | next game start | me | New — please test |
-| Public servers |  | The servers of the list, with their players and how quickly they answered. Select one and use the main button. | when clicked | me | In development — not ready for testing |
+| Skip cutscenes by themselves |  | Which cutscenes are skipped without you asking: none, the scenes the game repeats, or every one, the story too. The same choice as in Group settings. | next game start | me | New — please test |
+| Labels on loaded cargo |  | Names and lights on the packages your vehicles and carriers hold: all, one of each kind, or none. The same choice as in Group settings. | next game start | me | New — please test |
 | Invite or address |  | Where to join. Paste a friend's group invite (`DSG-...`) code or an OpenStrand link. An old `DS-` invite, an address or empty text gives "paste a group invite (DSG-)". | when clicked | me | none |
-| Main button |  | Does what the chosen mode says: hosts, joins, starts solo play or joins the selected public server. | when clicked | me | none |
-| List address | `directory` | The address of the list of public servers. No list is built in: paste the address of one you trust. Only the request for the list is sent. | now | me | In development — not ready for testing |
+| Main button |  | Does what the chosen mode says: hosts a group server and plays, joins a friend's group, starts solo play or joins the main server. | when clicked | me | none |
 | Refresh |  | Asks the list for its servers again and measures how quickly each one answers. | when clicked | me | In development — not ready for testing |
 | Region |  | Shows only the servers of one region. The best-server button chooses among them. | now | me | In development — not ready for testing |
 | Join the best server |  | Asks the list for the least busy server of your region and joins it. | when clicked | me | In development — not ready for testing |
-| Public servers |  | The servers of the list, with their players and how quickly they answered. Select one and use the main button. | when clicked | me | In development — not ready for testing |
 | Mute |  | Stops sending your voice to the others until you click it again. You still hear them. | now | me | In development — not ready for testing |
 | Deafen |  | Stops playing the others' voices and your own until you click it again. | now | me | In development — not ready for testing |
 | Stop voice |  | Turns proximity voice off for this game. Choose a voice mode in Settings to use it again. | now | me | In development — not ready for testing |
@@ -87,33 +82,6 @@ Every row is a control of the launcher window or a key of `launcher.ini`, or bot
 | Open co-op save folder |  | Shows the folder where your co-op saves are kept. Co-op play never writes to your ordinary saves. | when clicked | me | none |
 | Back up co-op saves |  | Copies your co-op saves into a backup folder, so you can go back to them. | when clicked | me | none |
 | Copy my saves into co-op |  | Copies your ordinary saves into the co-op folder as a starting point. The ordinary saves stay as they are. | when clicked | me | New — please test |
-| Test saves |  | Saves made for testing: a new game, or a game far along. They are used only for co-op play. | when clicked | me | none |
-| Use this test save |  | Puts the selected test save in your co-op folder. The save you had there is kept in a backup folder. | when clicked | me | none |
-| Get test saves |  | Opens the page in your browser where the test saves can be downloaded. Nothing is installed until you choose a save. | when clicked | me | none |
-
-### Challenges
-
-| Option | Key | What it does | Applies | Who | Label |
-|---|---|---|---|---|---|
-| Recorded routes |  | The routes you recorded in the game with K, newest first. Select one to give it rules. | when clicked | me | In development — not ready for testing |
-| Challenge name |  | The name other players see for this challenge. | when clicked | me | In development — not ready for testing |
-| Corridor |  | How wide the allowed path around the route is, in metres. Leaving it for too long fails the run. | when clicked | me | In development — not ready for testing |
-| Start zone |  | The size of the circle around the start, in metres. The clock starts when you leave it into the corridor. | when clicked | me | In development — not ready for testing |
-| Finish zone |  | The size of the circle around the finish, in metres. Reaching it ends the run. | when clicked | me | In development — not ready for testing |
-| Grace |  | How many seconds you may stay outside the corridor before the run fails. | when clicked | me | In development — not ready for testing |
-| Time limit |  | The minutes a run may take. 0 means no limit. | when clicked | me | In development — not ready for testing |
-| Cases to carry |  | The fewest cases you must carry during the run. 0 means no rule. | when clicked | me | In development — not ready for testing |
-| No vehicles |  | Forbids bikes, trucks and riding along on another player's vehicle during the run. | when clicked | me | In development — not ready for testing |
-| Copy string |  | Copies the challenge as a line of text that you can send to anyone, who can then paste it to run it. | when clicked | me | In development — not ready for testing |
-| Run it next game |  | Makes this challenge the one your next game runs. | next game start | me | In development — not ready for testing |
-| Publish on the group server |  | Puts the challenge on your group server for its players to run, if the server's rules allow it. | when clicked | me | In development — not ready for testing |
-| Paste a challenge |  | Where you paste the text of a challenge someone sent you. | when clicked | me | In development — not ready for testing |
-| Server's challenges |  | The challenges published on your group server. Select one to run it. | when clicked | me | In development — not ready for testing |
-| Refresh the server's challenges |  | Asks your group server for its challenges again. | when clicked | me | In development — not ready for testing |
-| Run this challenge next game |  | Makes the challenge you pasted or selected the one your next game runs. | next game start | me | In development — not ready for testing |
-| Run no challenge |  | Your next game runs no challenge. | next game start | me | In development — not ready for testing |
-| Your runs |  | Your finished runs. A run of a challenge from the server can be sent to its board. | when clicked | me | In development — not ready for testing |
-| Send to server |  | Sends the selected run to the board of its challenge on the group server. | when clicked | me | In development — not ready for testing |
 
 ### Playthroughs window
 
@@ -177,7 +145,7 @@ Opened by **Change...** on **Play**.
 | Story with friends |  | Recommended. Friends who play the story together, with every new co-op feature on: cases of a shared order are one set, cargo is handed over and loaded, finishing early needs agreement, cutscenes are voted on. | next game start | everyone in the group | none |
 | Stay together |  | For a group that does everything side by side: every case is needed and everyone votes. One player who is away holds up the others. | next game start | everyone in the group | New — please test |
 | Own pace |  | Sets the group settings so that you see each other and play your own stories side by side, nobody waits for anybody and the new co-op features are off. | next game start | me | none |
-| Use the recommended settings |  | Puts every group setting back to the recommended style. Your keys and distances stay as they are. | when clicked | me | none |
+| Use the recommended settings |  | Puts every group setting back to the recommended style. Your keys stay as they are. | when clicked | me | none |
 | Everyone uses my choices | `style_for_all` | When you host a group server, everyone who joins uses your group settings for that session. Quick chat, gestures, the player list and keys stay theirs. Their saved settings are not changed. | only as host | host | none |
 | More to play was turned on | `world_was_set` | Remembers that this launcher turned on more to play on your server, so that turning it off can take it back. | only as host | host | none |
 | Style set on the server | `style_was_set` | Remembers that this launcher set the play style of your server, so that turning it off can take it back. | only as host | host | none |
@@ -190,21 +158,14 @@ Opened by **Change...** on **Play**.
 | Distance of near | `cutscene_watch_metres` | How many metres from a friend's cutscene you still count as near, from 0 (no limit) to 100000. The default is 120. | next game start | everyone in the group | New — please test |
 | Shortest cutscene that moves you | `cutscene_short_seconds` | Cutscenes shorter than this many seconds, from 0 (any length) to 600, never move you; they may still start where you are. The default is 15. | next game start | everyone in the group | New — please test |
 | Skipping cutscenes | `cutscene_skip` | Players in the same cutscene vote to skip it, or each skips alone. Holding F10 for 3 seconds always skips it for you alone. The host may have set this. | next game start | everyone in the group | New — please test |
-| Waiting for votes | `cutscene_vote_seconds` | How many seconds, from 10 to 120, you wait for the others to vote before you can skip alone. Does nothing while everyone skips alone. | next game start | everyone in the group | New — please test |
-| Players in a cutscene together | `cutscene_window_seconds` | How many seconds apart, from 10 to 600, players can enter the same cutscene and still vote together. Does nothing while everyone skips alone. | next game start | everyone in the group | New — please test |
 | Quick chat wheel | `quick_chat` | Hold X in the game to pick one of eight fixed lines to say to the group. Needs text chat on the server. | next game start | me | New — please test |
 | Watch other players' deliveries | `spectate` | Watch a player near you make a delivery through their view, from the player list (hold O). Needs Player list and other players shown. | next game start | me | New — please test |
-| Story bosses together | `group_bosses` | Players near each other fight a story boss together, with one health bar for all of them. | next game start | everyone in the group | New — please test |
-| Fights together | `group_fights` | A fight with catchers in your game is offered to the players near you, who may join as visitors, and your game joins the fights they offer. One box writes the mod keys `host_fights` and `join_fights` with the same value. | next game start | everyone in the group | New — please test |
+| Fights together | `fights_together` | Players near each other fight a story boss with one health bar. A fight with catchers is offered to them, they may join as visitors, and your game joins theirs. Needs other players shown. | next game start | everyone in the group | New — please test |
 | MULEs and BTs react to every Sam | `group_enemy_authority` | The MULEs and Homo Demens of a camp go for the player they would fight, in whichever game, and hits count for everyone. BTs go for whoever they hear, and you see it. Needs the server to share enemies and other players shown. | next game start | everyone in the group | New — please test |
-| Simple characters beyond | `body_detail_metres` | Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies. This saves frame rate. | next game start | me | none |
-| Hidden characters beyond | `body_hide_metres` | Beyond this distance, in metres, other players' characters are hidden and shown as markers. 0 never hides. This saves frame rate. | next game start | me | none |
-| Help a caught player struggle free | `group_pull_free` | Press N next to a player caught by a BT to help them struggle free. Needs other players shown. | next game start | everyone in the group | New — please test |
-| Carry a player who is down | `group_carry` | Press H next to a player who is down or caught to carry them, and again to set them down. Needs other players shown. H is also the hand-over key: it carries while a player near you is down or caught, and hands over otherwise. | next game start | everyone in the group | New — please test |
+| Help each other | `help_each_other` | Next to a friend who is caught or down: N helps them struggle free or gives them blood, H carries them. H carries while you carry one or a friend near you is down or caught, else it hands over cargo. Needs other players shown. | next game start | everyone in the group | New — please test |
 | Load cargo onto a friend's vehicle | `group_load` | Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it. Needs other players shown and a server that keeps the cases. | next game start | everyone in the group | New — please test |
 | Gestures | `gestures` | Keys 1 to 5 on the number pad make your character gesture, and the players near you see it. Group play only. | next game start | me | New — please test |
 | Player list | `group_roster` | Hold O to list the players on the server with distance and state. [ and ] mark one and show where they are; the camera does not follow them. Needs other players shown. | next game start | me | New — please test |
-| Share Odradek scans | `group_scan` | When you scan, the players near you are told what it found, as a message and marks. Needs other players shown. | next game start | everyone in the group | Unfinished: the game's own scan reveal is not shown for another player's scan |
 | Share map pins | `group_markers` | The pins you put on your map show on the other players' maps with your name, and theirs on yours. The server's map rule must allow it. | next game start | everyone in the group | New — please test |
 | Seated riders | `rider_pose` | A player who rides along on a truck or bike (J) sits in the seat and is set down beside it, instead of standing on it. Needs other players shown. | next game start | me | New — please test |
 | Solid vehicles | `vehicle_push` | Other players' vehicles are solid: you cannot walk through them, and your own vehicle is moved out of theirs. Needs other players shown. | next game start | me | New — please test |
@@ -214,9 +175,7 @@ Opened by **Change...** on **Play**.
 | Timefall wear in step | `group_wear` | A shared structure wears the same in every game: yours follows the builder's. Needs a group server that shares structures. | next game start | everyone in the group | New — please test |
 | Ziplines across players | `group_ziplines` | The ziplines other players built join your network: broken links are repaired and levels are shared. Needs Build other players' structures in Settings. | next game start | everyone in the group | New — please test |
 | Shared delivery board | `group_board` | Press P, then Next page, to see the other players' active orders with destination and cargo. The server's board rule must allow it. | next game start | everyone in the group | New — please test |
-| Signals of players near | `group_signals` | Players near you who are down, caught or calling are told to you by name, with their blood and stamina. Needs other players shown. | next game start | everyone in the group | New — please test |
-| Shouts | `group_shout` | A call from a player within 80 m is voiced on their body. Needs Signals of players near. | next game start | everyone in the group | New — please test |
-| Blood for a player who is down | `group_rescue` | Press N next to a player who is down or caught to give them blood. Needs other players shown. | next game start | everyone in the group | New — please test |
+| Signals of players near | `signals_near` | Players near you who are down, caught or calling are told to you by name, with their blood and stamina, and a call within 80 m is voiced on their body. Needs other players shown. | next game start | everyone in the group | New — please test |
 | Lost cargo notices | `lost_cargo_notices` | You are told when another player delivers cargo you lost. Needs the server's notice key, which a current server gives. | next game start | everyone in the group | New — please test |
 | Materials and repairs together | `group_materials` | The materials and repairs of a shared structure follow the structure, whoever pays. Needs a group server that shares structures. | next game start | everyone in the group | New — please test |
 | Signs at once | `group_signs` | Signs other players put up stand in your game within seconds. Needs a group server that shares structures. | next game start | everyone in the group | New — please test |
@@ -234,10 +193,8 @@ Opened by **Change...** on **Play**.
 | No tip cards | `hide_tips` | The big cards with tips on the right of the picture stay away, all but a few the game always shows. You find every tip in the cuff links. It sets the game's own option for them. For players who know the game. Needs nothing else; works in every mode and alone. | next game start | me | New — please test |
 | Pages after a delivery go by themselves | `skip_results` | The score, the likes and the grade after a delivery run through without a key. You still get all of it. For players who know the game. Needs nothing else; works in every mode and alone. | next game start | me | New — please test |
 | Loading screens close by themselves | `skip_loading_wait` | A loading screen that is done goes away without a key. For players who do not read the tips. Needs nothing else; works in every mode and alone. | next game start | me | New — please test |
-| Skip scenes the game repeats | `skip_known_scenes` | Scenes the game shows again and again, as handing in an order, the private room and the lift, are skipped by themselves; new ones play. In a group with a vote it votes for you. Needs nothing else; works in every mode and alone. | next game start | me | New — please test |
-| Skip every cutscene | `skip_all_scenes` | Every cutscene that can be skipped is skipped by itself, the story too. In a group with a vote it votes for you. For players who have seen it all. Needs nothing else; works in every mode and alone. | next game start | me | New — please test |
-| Fewer labels on loaded cargo | `few_cargo_labels` | On your vehicles and carriers one package of each kind keeps its name and light, the rest have none. Cargo on the ground is marked as before. For players who know the game. Needs nothing else; works in every mode and alone. | next game start | me | New — please test |
-| No labels on loaded cargo | `no_cargo_labels` | Packages on your vehicles and carriers have no name and no light. Cargo on the ground is marked as before, and so is the vehicle. For players who know the game. Needs nothing else; works in every mode and alone. | next game start | me | New — please test |
+| Skip cutscenes by themselves | `skip_scenes` | Which cutscenes are skipped without you asking: none, the scenes the game repeats (an order handed in, the private room, the lift), or every one, the story too. In a group with a vote it votes for you. Needs nothing else; works alone too. | next game start | me | New — please test |
+| Labels on loaded cargo | `cargo_labels` | Names and lights on the packages your vehicles and carriers hold: all, one package of each kind, or none. Cargo on the ground is marked as before. Needs nothing else; works in every mode and alone. | next game start | me | New — please test |
 | My character | `my_character` | Others see you as this character, and with See myself as my character on, so do you. A few characters that draw nothing outside their cutscene are not offered, and a server may allow only some. Sam, Fragile and Cliff (naked) are naked on purpose. | next game start | me | New — please test |
 | Colour of Sam's suit | `suit_color` | All 17 colours of the private room, also those you have not earned yet. Your friends see it too. The group menu changes it while you play. A colour you then pick in the private room stays. A character other than Sam keeps its own clothes. | next game start | me | New — please test |
 | My gear when I go on from another save | `story_take_gear` | When another player's save takes the place of yours: keep your own gear and lockers, get both, or play with what that save has. What you do not play with is kept; F9 in the game gives it to you. Needs a server that shares cargo and keeps the group's story save. | next game start | me | New — please test |
@@ -246,10 +203,7 @@ Opened by **Change...** on **Play**.
 | See myself as my character | `self_character` | See yourself as the character you picked, not only the others. You are Sam again in the private room, while your clothes change, in loads and cutscenes. Off keeps your own Sam. | next game start | me | New — please test |
 | Story orders on screen | `story_panel` | A strip under the order tracker says what a shared story order waits for. Hold F4 for the group panel: every case and who has it, the players, the rules, open questions. Group play only. | next game start | me | New — please test |
 | Story cases on the map | `case_markers` | The cases of your shared story orders show where they lie on the ground, and the map marks each one. A friend carrying one is marked on their own marker. Group play only. | next game start | me | New — please test |
-| Boss Battle replays together | `group_replays` | A Boss Battle replay you start also starts in the private rooms of players who chose this, and you fight one boss. Needs a group server that shares enemies, and Story bosses together for one shared boss. | next game start | everyone in the group | In development — not ready for testing |
 | Show and change the co-op keys | `own_keys` | Every key the mod uses, what it does, and another one for it if you like. A line under a key says when the game uses that one too. | next game start | me | New — please test |
-| Key for the job board | `job_board_key` | A key that opens the job board in the game, besides the menu on F7. Off keeps F7 only. Needs jobs: queue one or turn on Publish jobs from Strandbox. | next game start | me | In development — not ready for testing |
-| Key to shove in a hostile race | `hostile_key` | A key that shoves a nearby runner in a hostile race. Off leaves only the job's own shove. Needs a job queued as hostile. | next game start | me | In development — not ready for testing |
 
 ### About
 
@@ -263,7 +217,6 @@ Opened by **Change...** on **Play**.
 | Remove OpenStrand |  | Takes OpenStrand out of the game folder. Your co-op saves and settings stay. | when clicked | me | none |
 | Check for updates |  | Asks the release page whether a newer version exists. Nothing about you is sent. | when clicked | me | In development — not ready for testing |
 | Download and install |  | Downloads the newer version, checks it and installs it. | when clicked | me | In development — not ready for testing |
-| Skip this version | `update_skipped` | Stops the launcher from offering this version again. A later one is still offered. | when clicked | me | In development — not ready for testing |
 | Check once a day | `update_check` | Asks the release page for a newer version once a day. Nothing about you is sent. | next launcher start | me | In development — not ready for testing |
 | Offer pre-releases | `update_prereleases` | Also offers release candidates, which are newer but less tested. | next launcher start | me | In development — not ready for testing |
 
@@ -271,8 +224,7 @@ Opened by **Change...** on **Play**.
 
 | Option | Key | What it does | Applies | Who | Label |
 |---|---|---|---|---|---|
-| Last mode | `choice` | Remembers whether you last chose to host, join, play solo or use a public server, so the launcher opens on it. | next launcher start | me | none |
-| Chosen challenge | `challenge` | The challenge your next game runs. It is cleared with Run no challenge. | next game start | me | In development — not ready for testing |
+| Last mode | `choice` | Remembers whether you last chose to host, join, play solo or play online, so the launcher opens on it. | next launcher start | me | none |
 | Queued job | `queued_job` | The job your next game on a group server starts. It is cleared once the game has started. | next game start | me | In development — not ready for testing |
 | Server of the queued job | `queued_job_server` | The server the queued job was chosen on. The job starts only there. | next game start | me | In development — not ready for testing |
 | Mode of the queued job | `queued_job_mode` | How the queued job is played: together, as a race or as a hostile race. | next game start | me | In development — not ready for testing |
@@ -329,7 +281,7 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `nickname` | required | Play: Your name | not tracked | me |
 | `max_log_mb` | 200 | launcher.ini only (no control) | not tracked | me |
 | `test_mode` | absent (off) | the server rule in group play; the launcher has no box (removed 2026-12-04) | Experimental 2026-11-19 | host |
-| `route` | absent | Challenges: Run it next game | Experimental 2026-11-18 | me |
+| `route` | absent | not exposed: route challenges are replaced by jobs; a hand-written configuration only | Experimental 2026-11-18 | me |
 | `jobs` | false; true in test mode | Settings: Publish jobs from Strandbox | Experimental 2026-11-23 | me |
 | `job` | absent | Jobs: Begin my next game with it | not tracked | me |
 | `job_mode` | the job's first mode | Jobs: Begin my next game with it | not tracked | me |
@@ -341,12 +293,12 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `quick_chat` | false | Group settings: Quick chat wheel | In development | me |
 | `show_others` | 'everyone' | My strand on this server: Who I see (kept on the server) | not tracked | me |
 | `others` | 0 | Settings: Other players shown | Supported 2026-11-18 | me |
-| `body_detail_metres` | 30 | Group settings: Simplified / Hidden beyond (m) | not tracked | me |
-| `body_hide_metres` | 0 | Group settings: Simplified / Hidden beyond (m) | not tracked | me |
+| `body_detail_metres` | 30 | automatic: always the default value | not tracked | me |
+| `body_hide_metres` | 0 | automatic: always the default value | not tracked | me |
 | `spectate` | false | Group settings: Watch other players' deliveries | Experimental 2026-11-22 | me |
 | `group_handover` | on (launcher) | written with the server\'s notice token and other players drawn; no setting | Experimental 2026-11-21 | everyone |
 | `group_enemy_authority` | false (launcher: on) | Group settings: MULEs and BTs react to every Sam | Experimental 2026-12-02 | everyone |
-| `group_bosses` | false | Group settings: Story bosses together | Experimental 2026-11-23 | everyone |
+| `group_bosses` | false | Group settings: Fights together (one switch with `host_fights` and `join_fights`) | Experimental 2026-11-23 | everyone |
 | `group_materials` | on (launcher) | Group settings: its own box under New — please test | In development | everyone |
 | `group_signs` | on (launcher) | Group settings: its own box under New — please test | In development | everyone |
 | `status_screen` | on (mod and launcher); written only when off | Group settings: its own box under New — please test | Experimental 2026-12-05 | me |
@@ -363,10 +315,10 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `hide_tips` | false; written only when on | Group settings: its own box under I have played this before | Experimental 2026-12-27 | me |
 | `skip_results` | false; written only when on | Group settings: its own box under I have played this before | Experimental 2026-12-23 | me |
 | `skip_loading_wait` | false; written only when on | Group settings: its own box under I have played this before | Experimental 2026-12-23 | me |
-| `skip_known_scenes` | false; written only when on, as `skip_scenes: repeated` | Group settings: its own box under I have played this before | Experimental 2026-12-23 | me |
-| `skip_all_scenes` | false; written only when on, as `skip_scenes: all` | Group settings: its own box under I have played this before | Experimental 2026-12-23 | me |
-| `few_cargo_labels` | false; written only when on, as `cargo_labels: few` | Group settings: its own box under I have played this before | Experimental 2026-12-23 | me |
-| `no_cargo_labels` | false; written only when on, as `cargo_labels: none` | Group settings: its own box under I have played this before | Experimental 2026-12-23 | me |
+| `skip_known_scenes` | false; written only when on, as `skip_scenes: repeated` | Group settings: Skip cutscenes by themselves (the launcher's key is `skip_scenes`) | Experimental 2026-12-23 | me |
+| `skip_all_scenes` | false; written only when on, as `skip_scenes: all` | Group settings: Skip cutscenes by themselves (the launcher's key is `skip_scenes`) | Experimental 2026-12-23 | me |
+| `few_cargo_labels` | false; written only when on, as `cargo_labels: few` | Group settings: Labels on loaded cargo (the launcher's key is `cargo_labels`) | Experimental 2026-12-23 | me |
+| `no_cargo_labels` | false; written only when on, as `cargo_labels: none` | Group settings: Labels on loaded cargo (the launcher's key is `cargo_labels`) | Experimental 2026-12-23 | me |
 | `my_character` | sam (mod and launcher); written only for a character that is offered and allowed by the server's rule | Group settings: My character drop-down (Recommended, then All characters sorted by name; a character not offered or not allowed is grey with its reason) | not tracked | me |
 | `suit_color` | game (game, or 0 to 16); written only when a colour is chosen | Group settings: Colour of Sam's suit drop-down | In development 2026-12-28 | me |
 | `story_take_gear` | own (own, both or save; launcher only, never in `mod.json`) | Group settings: My gear when I go on from another save drop-down | In development 2026-12-27 | me |
@@ -386,15 +338,15 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `cutscene_skip` | 'each' | Group settings: Skipping cutscenes | Experimental | everyone |
 | `cutscene_watch` | 'auto' | Group settings: Watching a friend's cutscene | Experimental | everyone |
 | `cutscene_watch_metres`, `cutscene_short_seconds` | 120, 15 | launcher.ini only (no box) | Experimental | everyone |
-| `cutscene_vote_seconds` | 60 | Group settings: Waiting for votes | In development | everyone |
-| `group_signals` | false | Group settings: its own box under New — please test | In development | everyone |
-| `group_shout` | false | Group settings: its own box under New — please test | In development | everyone |
-| `group_rescue` | false | Group settings: its own box under New — please test | In development | everyone |
-| `host_fights` | true (group play, since 2026-12-16; written as false when turned off) | Group settings: Fights together (one box with `join_fights`; the launcher's own key is `group_fights`) | Experimental 2026-11-23 | everyone |
-| `join_fights` | true (group play, since 2026-12-16; written as false when turned off) | Group settings: Fights together (the same box as `host_fights`) | Experimental 2026-11-23 | everyone |
+| `cutscene_vote_seconds` | 60 | automatic: always the default value | In development | everyone |
+| `group_signals` | false | Group settings: Signals of players near (one switch) | In development | everyone |
+| `group_shout` | false | Group settings: Signals of players near (one switch) | In development | everyone |
+| `group_rescue` | false | Group settings: Help each other (one switch) | In development | everyone |
+| `host_fights` | true (group play, since 2026-12-16; written as false when turned off) | Group settings: Fights together (the launcher's own key is `fights_together`) | Experimental 2026-11-23 | everyone |
+| `join_fights` | true (group play, since 2026-12-16; written as false when turned off) | Group settings: Fights together (the launcher's own key is `fights_together`) | Experimental 2026-11-23 | everyone |
 | `route_record_key` | 75 (K) | Group settings: Key to record a route | not tracked | me |
-| `job_board_key` | 0 (off) | Group settings: Key for the job board | Experimental 2026-11-23 | me |
-| `hostile_key` | 0 (off) | Group settings: Key to shove in a hostile race | not tracked | me |
+| `job_board_key` | 0 (off) | not exposed: the job finder is on F11 | Experimental 2026-11-23 | me |
+| `hostile_key` | 0 (off) | automatic: U when hostile mode is on | not tracked | me |
 | `group_markers` | false | Group settings: Share map pins | In development | everyone |
 | `rider_pose` | false | Group settings: Seated riders | In development | me |
 | `vehicle_push` | false | Group settings: Solid vehicles | In development | me |
@@ -407,17 +359,17 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `group_load` | on (launcher) | Group settings: Load cargo onto a friend's vehicle | In development partly 2026-11-22 | everyone |
 | `parked_vehicles` | false | Group settings: Vehicles left for the others | In development | everyone |
 | `group_voidouts` | false | Group settings: Share voidout craters | In development | everyone |
-| `group_replays` | false | Group settings: Boss Battle replays together | In development | everyone |
-| `group_boss_replays` | false | automatic: written with `group_replays` (Group settings: Boss Battle replays together) while Story bosses together is on; its own box was merged into that one in v0.4.2 | In development | everyone |
+| `group_replays` | false | not exposed: not finished | In development | everyone |
+| `group_boss_replays` | false | not exposed: goes with `group_replays` | In development | everyone |
 | `group_footpaths` | false | Group settings: Footpaths walked together | In development | everyone |
 | `group_wear` | false | Group settings: Timefall wear in step | In development | everyone |
 | `group_ziplines` | false | Group settings: Ziplines across players | In development | everyone |
 | `group_board` | false | Group settings: Shared delivery board | In development | everyone |
-| `group_pull_free` | false | Group settings: Help a caught player struggle free | In development | everyone |
-| `group_scan` | false | Group settings: Share Odradek scans | In development | everyone |
+| `group_pull_free` | false | Group settings: Help each other (one switch) | In development | everyone |
+| `group_scan` | false | not exposed: not finished | In development | everyone |
 | `group_roster` | false | Group settings: Player list | In development | me |
-| `group_carry` | false | Group settings: Carry a player who is down | In development | everyone |
-| `cutscene_window_seconds` | 120 | Group settings: Players in a cutscene together | Experimental 2026-12-01 | everyone |
+| `group_carry` | false | Group settings: Help each other (one switch) | In development | everyone |
+| `cutscene_window_seconds` | 120 | automatic: always the default value | Experimental 2026-12-01 | everyone |
 
 ### Keys the launcher writes automatically
 
@@ -435,7 +387,6 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `help_page` | false | always on in group play (hold F1, P) | Supported 2026-11-19 | me |
 | `server_info` | false | always on in group play (hold F1, P) | Supported 2026-11-19 | me |
 | `player_stats` | false | on with the notice token; the server rule decides whose | In development | me |
-| `route_together` | false | on in group play | In development | everyone |
 | `job_actions` | 'enemies'; 'boss' in test mode | written from the server rules (job_actions, job_saves, job_fallback, hostile) | not tracked | host |
 | `job_saves` | false | written from the server rules (job_actions, job_saves, job_fallback, hostile) | not tracked | host |
 | `job_arena_fallback` | false | written from the server rules (job_actions, job_saves, job_fallback, hostile) | not tracked | host |
@@ -526,7 +477,7 @@ The keys of the two-player link were retired on 2026-12-07 ([Retired keys](confi
 
 ### Exposed and fine
 
-The controls of Play, Saves, Challenges, Jobs, About, and in Settings: **Your name**, **Game folder**, **Game port**, **Other players shown**, **Rules of a new group world**, **Build other players' structures**, **Publish jobs from Strandbox** and the voice controls. Each says in the help line what it does, to whom and when. Server rules are all in **Server owner**, each with the server's own explanation.
+The controls of Play, Saves, Jobs, About, and in Settings: **Your name**, **Game folder**, **Game port**, **Other players shown**, **Rules of a new group world**, **Build other players' structures**, **Publish jobs from Strandbox** and the voice controls. Each says in the help line what it does, to whom and when. Server rules are all in **Server owner**, each with the server's own explanation.
 
 ### Exposed but unclear (now explained, with open points)
 
@@ -536,22 +487,34 @@ The controls of Play, Saves, Challenges, Jobs, About, and in Settings: **Your na
 - **The two-player lobby** was retired on 2026-12-07: **Two players, direct connection (legacy)**, the lobby list, **Leave lobby**, **Ready**, **Start from the host's save**, **Find games on my network**, **Find friends on Tailscale**, **Invite only** and **Shared world** are gone. Their `launcher.ini` keys (`legacy_lobby`, `lan`, `tailscale`, `privacy`, `world`) are ignored and left in the file; `legacy_lobby=1` lands on group **Host a game**. An earlier `group` setting is read once.
 - **Superseded options removed in v0.4.2** ([the audit](../design/launcher-options-audit.md)): **Fights carry on when a player leaves** (`fight_handoff`; the shared catchers' mirror already turns the hand-off on), **Story boss on demand** (merged into **Boss Battle replays together**, which writes `group_boss_replays` with the story bosses) **Show advanced settings** (merged into **Show every setting**, one switch with a box on Settings and on Group settings) and **Offer my fights** with **Join offered fights** (merged into **Fights together**, whose one box writes the mod keys `host_fights` and `join_fights` with the same value; the launcher's key is `group_fights`). Old `fight_handoff`, `group_boss_replays`, `show_advanced`, `host_fights` and `join_fights` lines in `launcher.ini` are ignored.
 - **Your colour** and **Death animation of others** were removed (2026-12-04): the game draws neither. Old `your_colour` and `others_death_pose` lines are ignored; the launcher sends the automatic colour.
-- **Share Odradek scans** is labelled Unfinished: the other players get a message and marks on their screen, not the game's own scan reveal ([Odradek scans in group play](features/odradek-scan.md)).
-- **Public servers** has no list built in: the player pastes the address of a directory ([Public servers list](features/public-servers-list.md)); the help line says so.
 - `max_log_mb` is read from `launcher.ini` and has no control; it is explained for people who edit the file.
 
 ### Not exposed, and should be (added)
 
-Owner decision, 2026-12-01: the launcher is for testers to try everything built, so every built option has a control. Added since the first audit:
+Owner decision, 2026-12-01: the launcher is for testers to try everything built. Narrowed on 2026-12-28: a control that only confuses a player is removed and what is not finished is not offered (below). What is left:
 
-- The 19 features that were "not exposed yet", one check box each on Group settings, in four sections (**Helping each other**: `group_pull_free`, `group_carry`, `group_load`, `gestures`; **Seeing each other**: `group_roster`, `group_scan`, `group_markers`, `rider_pose`, `vehicle_push`; **The shared world**: `parked_vehicles`, `group_voidouts`, `group_footpaths`, `group_wear`, `group_ziplines`, `group_board`; **Fights and bosses**: `group_replays`, `group_boss_replays`, `fight_handoff`). All are off by default. The launcher writes a feature only where the mod's configuration accepts it: those that need the group server's notice token, other players shown, hand-over, received structures, story bosses or offered fights are left out of a session that lacks them, never refused. Each explanation names what it needs.
-- The five key choices, **Key to record a route** (`route_record_key`, K by default, never off: the group's race start needs it), **Key to hand cargo over** (`handover_key`, H by default, never off), **Key for Strandbox** (`strandbox_key`, F6 by default; off is F7 only), **Key for the job board** (`job_board_key`, off by default) and **Key to shove in a hostile race** (`hostile_key`, off by default), as drop-down lists of letters, F4, F5, F6, F8, F11, F12, Insert, Delete, Home and End (no mouse button, modifier or Esc, which the mod does not read as a key press). A key the mod or the game already uses is named in a note under the lists, because both would react. The route key is not written when the mod would refuse it (F2, J, F9 and, with hand-over on, the hand-over key); the game then keeps K. The hand-over key is written only with hand-over on, and not when the mod would refuse it (J, F9, the route key, the keys the mod reserves such as N, B, L, P, X and Y, and U while test mode is on); the game then keeps H, and a hand-over key equal to the route key goes back to H. The Strandbox key is written with the publishing opt-in (0 for off); a note under the lists names a refused key, two choices on one key, and a key already used. The job board key is written only with jobs on, and the shove key only with hostile mode on.
-- `cutscene_window_seconds`: **Players in a cutscene together** (10 to 600; the first audit missed it).
-- Earlier: `share_story_cases`, `story_take_cases`, `story_finish`, `story_last_case`, `story_delivered_cargo`, `story_early_finish` (**Split story cargo**, a switch until 2026-12-04, now always on, and five choices; `story_early_finish` is `allow`, `ask` or `all`; `story_finish` is `each` or `together`, and `host` is hidden until it is ready; participation, waiting and the host's save in [Shared story cases](features/group-orders.md#shared-story-cases)), `cutscene_skip`, `cutscene_vote_seconds`, `quick_chat`, `spectate`, `group_bosses`, `host_fights`, `join_fights`, `group_enemy_positions`, `body_detail_metres`, `body_hide_metres`.
+- The built features have a box or a list on Group settings. The launcher writes a feature only where the mod's configuration accepts it: those that need the group server's notice token, other players shown, hand-over or received structures are left out of a session that lacks them, never refused. Each explanation names what it needs.
+- The key choices that remain (**Key to hand cargo over**, `handover_key`, H; **Key for Strandbox**, `strandbox_key`, F6, off is F7 only; **Key to record a route**, `route_record_key`, K) are on the keys page with every other co-op key. A key the mod or the game already uses is named in a note, because both would react.
+- Split story cargo and its choices (`share_story_cases`, `story_finish`, `story_early_finish`; [Shared story cases](features/group-orders.md#shared-story-cases)), `cutscene_skip`, `quick_chat`, `spectate`.
 
 ### Not exposed, and should be later
 
 - None: the keys that were under **New group-play features** have a box each.
+
+### Removed from the launcher (2026-12-28)
+
+The features stay in the mod and the server, and their keys are still accepted in a hand-written configuration.
+
+| What | Instead |
+|---|---|
+| The Challenges page | Jobs |
+| The list of other public servers (directory address, region, best server) | **Play online** and **Join a friend** |
+| Test saves | The command line ([test-saves.md](../players/test-saves.md)) |
+| Share Odradek scans, Boss Battle replays together | Not finished: not offered |
+| Key for the job board, Key to shove in a hostile race | F11 finds jobs; hostile mode has U |
+| Skip this version | **Check once a day** can be turned off |
+| Vote wait, cutscene window, character detail distances | The default values, always |
+| Help, carry and blood; story bosses and fights; signals and shouts; the two cutscene skips; the two label boxes | One control each. An older `launcher.ini` is read once: on unless all the old boxes were off; the stronger of two skips or label choices wins |
 
 ### What the launcher leaves out
 

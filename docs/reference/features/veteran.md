@@ -11,10 +11,10 @@ Configuration: `skip_bt_camera`, `hide_tips`, `skip_results`, `skip_loading_wait
 | `hide_tips` | No tip cards | The big cards with tips on the right of the picture stay away |
 | `skip_results` | Pages after a delivery go by themselves | The likes, the score and the grade after a delivery run through without a key |
 | `skip_loading_wait` | Loading screens close by themselves | A loading screen that is done does not wait for "Resume Game" |
-| `skip_scenes: "repeated"` | Skip scenes the game repeats | The scenes on the game's own list of repeated ones are skipped once they begin |
-| `skip_scenes: "all"` | Skip every cutscene | Every scene the game lets a player skip is skipped |
-| `cargo_labels: "few"` | Fewer labels on loaded cargo | Of the packages on a vehicle or a floating carrier one of each kind keeps its name, box and strand of light |
-| `cargo_labels: "none"` | No labels on loaded cargo | None of them has any |
+| `skip_scenes: "repeated"` | Skip cutscenes by themselves: Scenes the game repeats | The scenes on the game's own list of repeated ones are skipped once they begin |
+| `skip_scenes: "all"` | Skip cutscenes by themselves: Every cutscene | Every scene the game lets a player skip is skipped |
+| `cargo_labels: "few"` | Labels on loaded cargo: One of each kind | Of the packages on a vehicle or a floating carrier one of each kind keeps its name, box and strand of light |
+| `cargo_labels: "none"` | Labels on loaded cargo: None | None of them has any |
 
 ## How it works
 
@@ -40,7 +40,7 @@ The code is `mod/flow.{h,cpp}` (pure, `flow_test.cpp`) and `Runtime::tickFlow` (
 
 ## On the other stores' versions
 
-The Epic Games Store's version has all of it. On the Xbox app's version the camera, the loading screens and **Skip every cutscene** are there; the pages after a delivery and the list of
+The Epic Games Store's version has all of it. On the Xbox app's version the camera, the loading screens and skipping **Every cutscene** are there; the pages after a delivery and the list of
 repeated scenes are not found in that build yet, so those two do nothing.
 
 ## What it does not do
