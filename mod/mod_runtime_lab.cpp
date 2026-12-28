@@ -1128,7 +1128,7 @@ namespace mod_runtime {
                     }
                     break;}
                 case Lab::Facility:{
-                    // Lab, game thread: "facility list | verify | raise UNIT STATE" (facilitynet.h).
+                    // Lab, game thread: "facility list | verify | raise UNIT STATE | level UNIT LEVEL" (facilitynet.h).
                     if(config.puppetProbe&&!cargoCommand.empty()&&gameContext&&sampler){
                         const auto stamp=mod::runStamp();
                         const auto args=mod::commands::arguments(text,"facility",stamp);

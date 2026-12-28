@@ -842,6 +842,11 @@ struct Runtime final {
     void tickMenuFigure(uint64_t now);
     void menuFigureFrame();
     void menuFigureDrop();
+    // One hand-in for the whole group (onehandin.h; mod_runtime_onehandin.cpp).
+    struct OneHandinState;mod::FeatureState<OneHandinState> oneHandin;std::map<uint64_t,std::string> orderTitles;   // the orders' names, kept past their end
+    void hearOneHandin(const mod::groupevents::Answer&);
+    void stepOneHandin(uint64_t now);
+    void tickOneHandin(const mod::storycases::View&,const mod::storycases::Settings&,uint64_t now);
     // The copies of the backpack under their load (packlook.h; mod_runtime_packlook.cpp).
     struct PackLookState;mod::FeatureState<PackLookState> packLook;
     void tickPackLooks(uint64_t now);

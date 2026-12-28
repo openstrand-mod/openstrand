@@ -223,7 +223,7 @@ struct Config {
     bool groupOrders=false;      // group_orders: standard orders taken together by the players at one terminal, through the server (grouporders.h)
     bool shareWorldCargo=false;  // share_world_cargo: the lost cargo the game generates in the open world is one case for the group (caseledger.h `g` cases, worldgen.h); on with case_ledger, "share_world_cargo":false keeps each game's own
     bool shareStoryCases=false;  // share_story_cases: the orders under way here are shared through the group (storycases.h) and their cases through the case ledger
-    std::string storyFinish="each",storyEarlyFinish="allow";
+    std::string storyFinish="each",storyEarlyFinish="allow";bool storyFinishMyself=false;   // myself: with story_finish one, this player still hands in every order themselves
     std::string storyLead="each";   // story_lead: each | one. each: nobody is refused a story order; one: one player leads each main or sub order (the order gate refuses the others; it also needs order_gate_apply). The server's rule story_lead may override it
     bool storyDialogs=false;     // story_dialogs: the early-finish questions as dialogs of the game's own (storydialog.h); on with share_story_cases unless "story_dialogs":false
     bool skipBtCamera=false,hideTips=false,skipResults=false,skipLoadingWait=false;std::string skipScenes="off",cargoLabels="all";   // skip_bt_camera, hide_tips, skip_results, skip_loading_wait, skip_scenes off | repeated | all: gone through by themselves for a player who knows them (flow.h)

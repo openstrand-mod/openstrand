@@ -1162,6 +1162,15 @@ json::Value World::snapshot(uint64_t* generation) const {
         Value v=Value::object();v.set("key",std::get<1>(key));v.set("value",e.value);v.set("by",e.by);v.set("at",e.at);v.set("leader",!e.data.empty()&&e.data[0]==1);facts.push(v);}
     if(!facts.items().empty())out.set("facts",facts);
 #endif
+    // The story orders handed in for the whole group (orderdone.h).
+#ifndef MUTANT_ORDERDONE_SAVE_LOST
+    Value handed=Value::array();
+    for(auto& [key,e]:events_){
+        if(std::get<0>(key)!="orderdone")continue;
+        Value v=Value::object();v.set("key",std::get<1>(key));v.set("value",e.value);v.set("by",e.by);v.set("at",e.at);
+        Value p=Value::array();for(double x:e.data)p.push(int64_t(x));v.set("data",p);handed.push(v);}
+    if(!handed.items().empty())out.set("orders_done",handed);
+#endif
     // Voidouts are terrain history, kept across server restarts like the game's crater list.
 #ifndef MUTANT_VOIDOUT_SAVE
     Value voidouts=Value::array();
@@ -1305,6 +1314,12 @@ void World::restore(const json::Value& v){
         Event e;e.by=f.get("by").string();if(!playerById(e.by))e.by.clear();   // the player may have left; the fact stays
         e.value=value;e.at=f.get("at").integer();e.stamp=++stamps_;e.data={f.get("leader").boolean()?1.0:0.0};
         if(!events_.emplace(std::make_tuple(std::string("fact"),key,0),e).second)throw std::runtime_error("world file: bad story fact");}
+    for(auto& f:v.get("orders_done").items()){
+        Event e;e.by=f.get("by").string();if(!playerById(e.by))e.by.clear();
+        e.value=f.get("value").integer();e.at=f.get("at").integer();e.stamp=++stamps_;for(auto& x:f.get("data").items())e.data.push_back(x.real(std::nan("")));
+        const int64_t key=f.get("key").integer();
+        if(!f.get("key").isInt()||!f.get("value").isInt()||!f.get("at").isInt()||e.at<0||!orderdone::valid(key,e.value,e.data)||
+            !events_.emplace(std::make_tuple(std::string("orderdone"),key,0),e).second)throw std::runtime_error("world file: bad finished order");}
     handovers_.load(v.get("handovers"));reports_.load(v.get("reports"));
     cases_.load(v.get("cases"));journal_.load(v.get("journal"));casePlaces_.clear();
     lockers_.load(v.get("lockers"),[&](const std::string& p){return playerById(p)!=nullptr;});
@@ -1864,7 +1879,7 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="cargo_undo")pick(p.cargoUndo,{"on","off"});
     else if(key=="joiner_cargo_gear")pick(p.joinerCargoGear,{"keep","aside"});
     else if(key=="joiner_cargo_timeout_seconds")number(p.joinerCargoTimeout,10,600);
-    else if(key=="story_finish")pick(p.storyFinish,{"players","each","together","host"});
+    else if(key=="story_finish")pick(p.storyFinish,{"players","each","together","host","one"});
     else if(key=="story_early_finish")pick(p.storyEarlyFinish,{"players","allow","ask","all"});
     else if(key=="story_lead")pick(p.storyLead,{"players","each","one"});
     else if(key=="cutscene_skip")pick(p.cutsceneSkip,{"players","each","majority","all","host"});

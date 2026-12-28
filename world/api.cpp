@@ -125,7 +125,8 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
         value=="off"?"Story cargo: nobody shares story cases.":"Story cargo: every player with group orders enabled shares story cases, without a local sharing setting.";
     if(key=="story_finish")return value=="players"?"Story cargo: each player's own finish style applies.":
         value=="host"?"Story cargo: the story host hands in; friends can choose the host's finished save at their next start. Everyone can still finish independently.":
-        value=="together"?"Story cargo: wait for players with the order at their destinations, then hand in together.":"Story cargo: each player finishes independently.";
+        value=="together"?"Story cargo: wait for players with the order at their destinations, then hand in together.":
+        value=="one"?"Story orders: one player's hand-in finishes the order for everyone who has it.":"Story cargo: each player finishes independently.";
 #ifdef MUTANT_STORY_LEAD_TEXT
     if(key=="story_lead")return key+" "+value;
 #endif
@@ -482,9 +483,9 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
     if(!me)return noticeTokenRefused();
     Value d;try{d=json::parseBody(body);}catch(const std::exception&){return refuse(400,"event","not JSON");}
     const std::string kind=d.get("kind").string();
-    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","caseready","finishask","finishvote","replay","bosslife","supply","voidout","cleared","wear","cutscene","timer","cutplan","step","fact","orderclaim","orderhide","setting","subtitle","titleflow"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||
+    if(!oneOf(kind,{"mule","camp","gazer","level","rain","order","unit","caseready","finishask","finishvote","replay","bosslife","supply","voidout","cleared","wear","cutscene","timer","cutplan","step","fact","orderdone","orderclaim","orderhide","setting","subtitle","titleflow"})||!d.get("key").isInt()||!d.get("value").isInt()||d.get("value").integer()<0||
         d.get("value").integer()>(storycases::finishKind(kind)?storycases::NonceMax:kind=="fact"?storyfacts::ValueMax:1000))
-        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, caseready, finishask, finishvote, replay, bosslife, supply, voidout, cleared, wear, cutscene, timer, cutplan, step, fact, orderclaim, orderhide, setting, subtitle or titleflow, an integer key, a value 0..1000 (a fact: 0..1000000)");
+        return refuse(400,"event","kind mule, camp, gazer, level, rain, order, unit, caseready, finishask, finishvote, replay, bosslife, supply, voidout, cleared, wear, cutscene, timer, cutplan, step, fact, orderdone, orderclaim, orderhide, setting, subtitle or titleflow, an integer key, a value 0..1000 (a fact: 0..1000000)");
     const int64_t key=d.get("key").integer(),value=d.get("value").integer();
     // An order taken together (README, "Orders taken together"): kept per party, with where it was taken and what a
     // unit's hand-in left in its row; the rule `cargo` decides.
@@ -760,10 +761,24 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
         says.push_back(now);
 #endif
     }
+    // A story order handed in, for everyone who has it (orderdone.h, docs/design/one-hand-in.md). The rule `cargo` decides.
+    if(kind=="orderdone"){
+#ifndef MUTANT_ORDERDONE_RULE
+        if(policy_.cargo!="on")return refuse(403,"orders-off","orders are each player's own on this server");
+#endif
+        const Value& v=d.get("data");
+        if(v.kind()!=Value::Null&&!v.isArray())return refuse(400,"orderdone","data is a facility and its state");
+        for(auto& x:v.items())data.push_back(x.real(std::nan("")));
+#ifndef MUTANT_ORDERDONE_PAYLOAD
+        if(!orderdone::valid(key,value,data))return refuse(400,"orderdone","a mission, 1 handed in or 0 taken back, and the facility with its state are needed");
+#endif
+        size_t held=0;for(auto& e:events_)held+=std::get<0>(e.first)=="orderdone";
+        if(held>=orderdone::Most&&!events_.count(std::make_tuple(kind,key,int64_t(0))))return refuse(429,"event-limit","too many finished orders");
+    }
 #ifndef MUTANT_EVENTS_OFF
     // A structure's level, what was put into it and its wear follow the structure (shared as the policy shares it);
     // orders the cargo rule; the others are the enemies' rule.
-    if(kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"&&kind!="timer"&&kind!="cutplan"&&kind!="step"&&kind!="fact"&&kind!="orderclaim"&&kind!="orderhide"&&kind!="setting"&&kind!="subtitle"&&kind!="titleflow"&&!orderKind(kind)&&policy_.enemies!="on")return refuse(403,"enemies-off","enemies are each player's own on this server");
+    if(kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"&&kind!="timer"&&kind!="cutplan"&&kind!="step"&&kind!="fact"&&kind!="orderdone"&&kind!="orderclaim"&&kind!="orderhide"&&kind!="setting"&&kind!="subtitle"&&kind!="titleflow"&&!orderKind(kind)&&policy_.enemies!="on")return refuse(403,"enemies-off","enemies are each player's own on this server");
 #endif
     if(kind=="cleared"){
         for(auto& x:d.get("place").items())place.push_back(x.real(std::nan("")));
@@ -886,6 +901,14 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
         auto& e=events_[at];e.by=me->id;e.value=value;e.at=now;e.stamp=++stamps_;e.data={leader?1.0:0.0};
         dirty_=true;++changes_;
         out.set("kept",value);out.set("why",verdict.why);return ok(out);
+    }
+    if(kind=="orderdone"){
+        orderdone::Held held;if(found!=events_.end()&&found->second.value==1){held.have=true;held.own=found->second.by==me->id;held.data=found->second.data;}
+        const auto act=orderdone::merge(held,value,data);
+        if(act!=orderdone::Act::Keep){
+            auto& e=events_[at];if(!held.have||act==orderdone::Act::Drop)e.by=me->id;
+            e.value=value;e.at=now;e.stamp=++stamps_;e.data=data;dirty_=true;++changes_;}   // taken back: kept as a 0, so that everyone reads it
+        Value out=Value::object();out.set("format",1);return ok(out);
     }
     if(kind=="timer"){
         size_t mine=0;for(auto& e:events_)if(std::get<0>(e.first)=="timer"&&e.second.by==me->id)++mine;
@@ -1063,7 +1086,7 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
     Value list=Value::array();uint64_t cursor=stamps_;bool more=false;
     for(auto it:ordered){const auto& e=*it;
         const std::string& kind=std::get<0>(e.first);
-        if(orderKind(kind)?!orders:(!on&&kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"&&kind!="timer"&&kind!="cutplan"&&kind!="step"&&kind!="fact"&&kind!="orderclaim"&&kind!="orderhide"&&kind!="setting"&&kind!="subtitle"&&kind!="titleflow"))continue;
+        if(orderKind(kind)?!orders:(!on&&kind!="level"&&kind!="supply"&&kind!="wear"&&kind!="cutscene"&&kind!="timer"&&kind!="cutplan"&&kind!="step"&&kind!="fact"&&kind!="orderdone"&&kind!="orderclaim"&&kind!="orderhide"&&kind!="setting"&&kind!="subtitle"&&kind!="titleflow"))continue;
 #ifndef MUTANT_CUTPLAN_READ_RULE
         if(kind=="cutplan"&&policy_.cutsceneSkip=="each")continue;
 #endif
@@ -1075,6 +1098,9 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
 #endif
 #ifndef MUTANT_FACTS_READ_RULE
         if(kind=="fact"&&!orders)continue;
+#endif
+#ifndef MUTANT_ORDERDONE_READ_RULE
+        if(kind=="orderdone"&&!orders)continue;
 #endif
 #ifndef MUTANT_ORDERFLAGS_READ_RULE
         if((kind=="orderclaim"||kind=="orderhide")&&!orders)continue;
@@ -1097,6 +1123,9 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
         if(e.second.by==myId&&!e.second.everyone&&kind!="caseready"&&!storycases::finishKind(kind)
 #ifndef MUTANT_FACTS_OWN
            &&kind!="fact"
+#endif
+#ifndef MUTANT_ORDERDONE_OWN
+           &&kind!="orderdone"    // who said it hears it too: a later session of theirs takes it back when the order is open again
 #endif
 #ifndef MUTANT_ORDERFLAGS_OWN
            &&kind!="orderclaim"   // a claimant hears his own claim too: the holder is worked out from every claim
@@ -1166,6 +1195,10 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
             v.set("age",std::max<int64_t>(0,now-e.second.at));v.set("stamp",int64_t(e.second.stamp));
             if(auto* player=playerById(e.second.by))v.set("name",player->name);
             v.set("own",e.second.by==myId);v.set("leader",!e.second.data.empty()&&e.second.data[0]==1);}
+        if(kind=="orderdone"){
+            v.set("age",std::max<int64_t>(0,now-e.second.at));v.set("own",e.second.by==myId);
+            if(auto* player=playerById(e.second.by))v.set("name",player->name);
+            Value p=Value::array();for(double x:e.second.data)p.push(exact(x));v.set("data",p);}
         if(kind=="timer"){
             v.set("party",std::get<2>(e.first));v.set("age",std::max<int64_t>(0,now-e.second.at));v.set("stamp",int64_t(e.second.stamp));
             if(auto* player=playerById(e.second.by))v.set("name",player->name);

@@ -16787,4 +16787,10 @@ Build 13300582 (`mod/facilitynet.h`; live 2026-12-28, lab command `facility`).
 - **The setter** `0x2f45d90(manager, unit, state)`, the one the scripts' `ChangeQpidState` (`0x33caaa0`) and `ChangeQpidStateById`
   (`0x33caac0`) call. It does nothing for a unit it does not know or a state already held, and does the rest itself (the area's
   network, the terminals, the markers). It lowers a state too when asked. The state is in the save.
-- **The Xbox app's build:** not looked up; the mod's address map has the manager and not the setter, so raising is refused there.
+- **Its bandwidth.** `+0x50` six amounts (i32: the Elder 0, 280, 440, 600, 760, 880) and `+0x68` the level that picks one (u8). The
+  network's total is the sum over places with state 2 or 3 (`0x2f48d90(manager, area)`, 0xffff: every area). The level setter
+  `0x2f45c30(manager, unit, level)` is what the scripts call after a hand-in's scenes (`0x33caa30`, by order `0x33caa50`); it also
+  prepares the numbers of the map's coverage page. The level equals the player's stars at that place: the order's household is
+  `0x33cd880(order resource)`, its stars the record's level ("Delivery rewards"). An order finished without its scenes raises the
+  stars and leaves this level at 0.
+- **The Xbox app's build:** not looked up; the mod's address map has the manager and not the setters, so raising is refused there.

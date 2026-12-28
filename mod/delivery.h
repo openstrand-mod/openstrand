@@ -172,6 +172,7 @@ public:
     bool start(discovery::Sampler&,uint64_t order,uint64_t now,std::string* why);
     // Steps the job; the lines it logged go to say. The job's final state is kept for status() until the next start.
     void tick(const std::function<void(const std::string&)>& say,uint64_t now);
+    bool ok() const {return job_&&job_->state()==State::Done;}
     bool active() const {return job_&&(job_->state()==State::Waiting||job_->state()==State::Completing||job_->state()==State::Settling);}
     std::string status() const;
 private:

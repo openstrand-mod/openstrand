@@ -337,7 +337,7 @@ namespace mod_runtime {
             if(config.groupOrders)note("GROUPORDER on: standard orders are taken together by the players at one terminal, through the server\n");}
         for(auto& a:enemyCourier->reads()){
             {cutvote.hear(a,mod::nowMs());cutvoteGroup.hear(a,double(mod::nowMs()));}
-            if(config.groupOrders){if(a.read)storyCasesOn=a.orders;storyCases.hear(a,mod::nowMs());
+            if(config.groupOrders){if(a.read)storyCasesOn=a.orders;storyCases.hear(a,mod::nowMs());hearOneHandin(a);
                 std::lock_guard<std::mutex> guard(earlyLock);earlyFinish.hear(a,mod::nowMs());}
             if(config.groupVoidouts)voidReads.push_back(a);
             if(clearedOn())clearedReads.push_back(a);
@@ -440,6 +440,7 @@ namespace mod_runtime {
         caseOrderNumbers.clear();
         for(auto& [m,text]:v.texts)if(text.number)caseOrderNumbers[m]=text.number;
         lookEarlyFinish(v,settings,now);
+        tickOneHandin(v,settings,now);
         publishStoryState(v,settings,now);
         for(auto& line:step.info)storyLines.push_back(mod::debugmenu::wide(line));
         for(auto& line:step.log)note((line+"\n").c_str());

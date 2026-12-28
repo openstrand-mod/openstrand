@@ -60,7 +60,7 @@ hostfinish-transfer-test:
 .PHONY: hostfinish-transfer-test
 SRC += cutscene.cpp cutscene_game.cpp cutscene_native.cpp mod_runtime_cutscene.cpp cutstate.cpp cutnames.cpp cutfollow.cpp cutwatch.cpp cutmove.cpp movefade.cpp missionsteps.cpp ordertimers.cpp mod_runtime_timers.cpp mod_runtime_follow.cpp storyfacts.cpp mod_runtime_facts.cpp
 SRC += handin_gate.cpp handin_native.cpp mod_runtime_handin.cpp
-SRC += delivery.cpp shelfmove.cpp facilitynet.cpp
+SRC += delivery.cpp shelfmove.cpp facilitynet.cpp onehandin.cpp mod_runtime_onehandin.cpp
 SRC += earlyfinish.cpp
 SRC += animpose.cpp charfit.cpp charpose.cpp
 SRC += mod_runtime_storystate.cpp
@@ -1700,13 +1700,23 @@ build/orders-test: orders_test.cpp orders.cpp orders.h discovery.cpp | build
 	$(CXX) $(FLAGS) orders_test.cpp orders.cpp discovery.cpp -o $@
 # A facility's connection to the network (facilitynet.h): the table, raising only, the setter's bytes; one mutant per protection.
 FACILITYNET_SRC = facilitynet_test.cpp facilitynet.cpp discovery.cpp
-FACILITYNET_MUTANTS = FACILITY_FREE_ENTRIES FACILITY_COUNT FACILITY_LOWERS FACILITY_FOLLOWS FACILITY_FIXED FACILITY_BELIEVES
+FACILITYNET_MUTANTS = FACILITY_FREE_ENTRIES FACILITY_COUNT FACILITY_LOWERS FACILITY_FOLLOWS FACILITY_FIXED FACILITY_BELIEVES FACILITY_LEVEL_LOWERS FACILITY_LEVEL_UNCONNECTED FACILITY_STARS_FREE
 build/facilitynet-test: $(FACILITYNET_SRC) facilitynet.h codepins.h discovery.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(FACILITYNET_SRC) -o $@
 facilitynet-test: build/facilitynet-test
 	./build/facilitynet-test
 	python3 -B mutants.py --sources "$(FACILITYNET_SRC)" --prefix build/mutant-facilitynet- $(FACILITYNET_MUTANTS) && echo KILLED $(words $(FACILITYNET_MUTANTS)) facility connection mutants
 .PHONY: facilitynet-test
+
+# One hand-in for the whole group (onehandin.h): games played against each other; one mutant per protection.
+ONEHANDIN_SRC = onehandin_test.cpp onehandin.cpp
+ONEHANDIN_MUTANTS = ONEHANDIN_UNKNOWN_QUIET ONEHANDIN_NO_BASELINE ONEHANDIN_ECHO ONEHANDIN_SAY_AT_ONCE ONEHANDIN_RAISES_ANY ONEHANDIN_MYSELF ONEHANDIN_NOT_CALM ONEHANDIN_NOT_TAKEN_BACK ONEHANDIN_NO_BANDWIDTH
+build/onehandin-test: $(ONEHANDIN_SRC) onehandin.h facilitynet.h groupevents.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) $(ONEHANDIN_SRC) -o $@
+onehandin-test: build/onehandin-test
+	./build/onehandin-test
+	python3 -B mutants.py --sources "$(ONEHANDIN_SRC)" --prefix build/mutant-onehandin- $(ONEHANDIN_MUTANTS) && echo KILLED $(words $(ONEHANDIN_MUTANTS)) one hand-in mutants
+.PHONY: onehandin-test
 
 # The cargo menu's move (shelfmove.h): the classification, the policy, the pins and the post add's code; one mutant per protection.
 SHELFMOVE_SRC = shelfmove_test.cpp shelfmove.cpp discovery.cpp
@@ -1782,7 +1792,7 @@ build/roadshare-test: roadshare_test.cpp roadshare.cpp roadshare.h roads.h disco
 	$(CXX) $(FLAGS) roadshare_test.cpp roadshare.cpp discovery.cpp -o $@
 build/groupsupply-test: groupsupply_test.cpp groupsupply.cpp groupsupply.h groupevents.cpp groupevents.h own_strand.cpp own_strand.h structures.cpp discovery.cpp ../world/json.h | build
 	$(CXX) $(FLAGS) -pthread groupsupply_test.cpp groupsupply.cpp groupevents.cpp own_strand.cpp structures.cpp discovery.cpp -o $@
-GROUPEVENTS_MUTANTS = GROUPEVENTS_BOSSLIFE
+GROUPEVENTS_MUTANTS = GROUPEVENTS_BOSSLIFE GROUPEVENTS_ORDERDONE_DATA
 groupevents-mutants: build/groupevents-test
 	python3 -B mutants.py --sources "groupevents_test.cpp groupevents.cpp" --prefix build/mutant-groupevents- $(GROUPEVENTS_MUTANTS) && echo KILLED $(words $(GROUPEVENTS_MUTANTS)) groupevents mutants
 .PHONY: groupevents-mutants
@@ -1995,7 +2005,7 @@ game-thread-test-9: build/pad-test build/ride-test build/passenger-test build/pl
 	./build/groupscan-test
 	python3 -B mutants.py --sources "$(GROUPSCAN_SRC)" --prefix build/mutant-groupscan- $(GROUPSCAN_MUTANTS) && echo KILLED $(words $(GROUPSCAN_MUTANTS)) group scan mutants
 	./build/livebuild-test
-game-thread-test-10: build/cargo-test build/stack-test build/roads-test build/carts-test build/orders-test build/delivery-test build/shelfmove-test build/facilitynet-test build/notice-test build/groupmarkers-test build/together-test build/groupsigns-test
+game-thread-test-10: build/cargo-test build/stack-test build/roads-test build/carts-test build/orders-test build/delivery-test build/shelfmove-test build/facilitynet-test build/onehandin-test build/notice-test build/groupmarkers-test build/together-test build/groupsigns-test
 	./build/cargo-test
 	./build/stack-test
 	./build/roads-test
@@ -2010,6 +2020,8 @@ game-thread-test-10: build/cargo-test build/stack-test build/roads-test build/ca
 	python3 -B mutants.py --sources "$(SHELFMOVE_SRC) codepatch.cpp hotload.cpp" --prefix build/mutant-shelfmove- $(SHELFMOVE_MUTANTS) && echo KILLED $(words $(SHELFMOVE_MUTANTS)) cargo menu move mutants
 	./build/facilitynet-test
 	python3 -B mutants.py --sources "$(FACILITYNET_SRC)" --prefix build/mutant-facilitynet- $(FACILITYNET_MUTANTS) && echo KILLED $(words $(FACILITYNET_MUTANTS)) facility connection mutants
+	./build/onehandin-test
+	python3 -B mutants.py --sources "$(ONEHANDIN_SRC)" --prefix build/mutant-onehandin- $(ONEHANDIN_MUTANTS) && echo KILLED $(words $(ONEHANDIN_MUTANTS)) one hand-in mutants
 	./build/notice-test
 	./build/groupmarkers-test
 	./build/together-test

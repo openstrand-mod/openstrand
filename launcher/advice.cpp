@@ -87,7 +87,8 @@ const std::vector<Setting>& settings() {
         std::vector<Setting> o{
             {"story_finish","Finish story orders","each",{
                 {"each","Each player on their own","Nobody waits for the others to finish. Your stories drift apart if someone delivers much later."},
-                {"together","Everyone meets at their destinations","Missing cases appear when everyone with the order is within 60 m of their destination. One player who is away holds up the rest."}}},
+                {"together","Everyone meets at their destinations","Missing cases appear when everyone with the order is within 60 m of their destination. One player who is away holds up the rest."},
+                {"one","One hand-in for everyone","When one of you hands in a story order, it is finished for everyone who has it, wherever they are. Orders with scenes of their own still wait for you at the terminal."}}},
             {"joiner_cargo","Host's cargo in my game","ask",{
                 {"ask","Ask me in the game","On your first join of a shared story, a question in the game asks what to do with your copy of the host's loose cargo."},
                 {"host","Keep the host's cargo","Your game keeps its copy of the host's loose cargo."},

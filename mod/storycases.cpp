@@ -18,7 +18,7 @@ void Policy::read(const std::string& body,uint64_t now){
             const auto key=s.get("key").string(),value=s.get("value").string();
             if(key!="story_early_finish"&&key!="story_finish"&&key!="story_cases"&&key!="story_lead")continue;
             if(!seen.insert(key).second)throw std::runtime_error("duplicate story rule");
-            if(key=="story_finish"&&(value=="players"||value=="each"||value=="together"||value=="host"))finish=value;
+            if(key=="story_finish"&&(value=="players"||value=="each"||value=="together"||value=="host"||value=="one"))finish=value;
             if(key=="story_early_finish"&&(value=="players"||value=="allow"||value=="ask"||value=="all"))early=value;
             if(key=="story_cases"&&(value=="players"||value=="off"||value=="on"))cases=value;
             if(key=="story_lead"&&(value=="players"||value=="each"||value=="one"))lead=value;

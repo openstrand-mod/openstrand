@@ -87,6 +87,7 @@ std::string keyWarning(const common::ownkeys::Board& board,unsigned vk,bool mods
 GroupChoices groupChoicesFromIni(const std::string& ini) {
     GroupChoices c;
     if(strand::iniGet(ini,"launcher","story_finish")=="together")c.storyFinish="together";
+    if(strand::iniGet(ini,"launcher","story_finish")=="one")c.storyFinish="one";
     // "host" is hidden until the host-finish flow is ready: a launcher.ini that says it reads as the default each
 #ifdef MUTANT_CHOICES_FINISH_HOST_READ
     if(strand::iniGet(ini,"launcher","story_finish")=="host")c.storyFinish="host";
@@ -272,7 +273,7 @@ std::string groupChoicesConfig(const Session& s) {
 #endif
 #ifndef MUTANT_CHOICES_STORY_OPTIONS
 #ifndef MUTANT_CHOICES_STORY_FINISH
-        json+=",\"story_finish\":\""+std::string(c.storyFinish=="host"?"host":c.storyFinish=="together"?"together":"each")+"\"";
+        json+=",\"story_finish\":\""+std::string(c.storyFinish=="host"?"host":c.storyFinish=="together"?"together":c.storyFinish=="one"?"one":"each")+"\"";
 #endif
 #ifndef MUTANT_CHOICES_STORY_LEAD
         json+=",\"story_lead\":\""+std::string(c.storyLead=="one"?"one":"each")+"\"";   // nobody is refused unless one player leads each order

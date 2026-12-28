@@ -28,6 +28,7 @@
 #include "link_events.h"
 #include "together.h"
 #include "storyfacts.h"
+#include "orderdone.h"
 #include "clearedareas.h"
 #include "orderflags.h"
 #include "board.h"
@@ -661,6 +662,9 @@ private:
 #endif
 #ifndef MUTANT_FACTS_KEEP
         if(kind=="fact")return storyfacts::KeepSeconds;   // the group's story progress stays with the server
+#endif
+#ifndef MUTANT_ORDERDONE_KEEP
+        if(kind=="orderdone")return orderdone::KeepSeconds;
 #endif
 #ifndef MUTANT_ORDERFLAGS_KEEP
         if(kind=="orderclaim")return orderflags::ClaimKeepSeconds;

@@ -72,7 +72,7 @@ std::vector<Rule> build() {
     r.push_back(choice("story_cases","Shared story cases",G::Story,"Story cargo: whether players with group orders enabled share cases of story orders already under way.",
         {{"players","each player's own sharing setting applies"},{"off","nobody shares story cases"},{"on","everyone with group orders enabled shares, without a local sharing setting"}}));
     r.push_back(choice("story_finish","Finish story orders",G::Story,"Story cargo: finish independently or wait at each player's own destination.",
-        {{"players","each player's own finish setting applies"},{"each","each player finishes independently"},{"together","wait for everyone with the order at their destinations, then hand in"}}));
+        {{"players","each player's own finish setting applies"},{"each","each player finishes independently"},{"together","wait for everyone with the order at their destinations, then hand in"},{"one","one player's hand-in finishes the order for everyone who has it"}}));
     r.push_back(choice("joiner_cargo","Host's cargo for a joining player",G::Story,"A player who joins from the host's save gets a copy of the host's cargo in their game. This decides what is done with it. Anything put aside is kept safe on the server and the player can take it back.",
         {{"ask","ask the player in the game"},{"host","they keep the copy"},{"order","keep story cargo and gear, put the rest aside"},{"merge","put aside what the host already carries"}}));
     r.push_back(choice("joiner_cargo_fallback","When nobody can be asked",G::Story,"What happens to the copy when the player cannot be asked or does not answer in time.",

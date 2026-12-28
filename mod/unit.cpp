@@ -538,7 +538,7 @@ int main() {
        // Dialogs for the questions to the group: on with the split story cargo, off by "story_dialogs":false, never alone.
        assert(defaults.storyDialogs&&!mod::parseConfig(withKeys(cases,"\"story_dialogs\":false")).storyDialogs&&mod::parseConfig(withKeys(cases,"\"story_dialogs\":true")).storyDialogs);
        assert(refused(withKeys(cases,"\"story_dialogs\":\"true\""))&&refused(withKeys(token,"\"story_dialogs\":true"))&&!mod::parseConfig(token).storyDialogs);
-       for(auto mode:{"each","together","host"})assert(mod::parseConfig(withKeys(cases,std::string("\"story_finish\":\"")+mode+"\"")).storyFinish==mode);
+       for(auto mode:{"each","together","host","one"})assert(mod::parseConfig(withKeys(cases,std::string("\"story_finish\":\"")+mode+"\"")).storyFinish==mode);
        assert(refused(withKeys(cases,"\"story_finish\":\"unknown\"")));
        // login_ticket_guard: on by default (a game alone on its Steam account is never affected), a switch only.
        assert(defaults.loginTicketGuard&&!mod::parseConfig(withKeys(cases,"\"login_ticket_guard\":false")).loginTicketGuard&&mod::parseConfig(withKeys(cases,"\"login_ticket_guard\":true")).loginTicketGuard);

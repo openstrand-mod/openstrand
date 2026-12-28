@@ -150,7 +150,7 @@ bool blockerLine(const Doc& D,const Value& order,Line& l){
     if(!stale.isNull()){l.text("No news from "+D.list(partiesOf(stale.get("detail").get("players")))+" for 30 s");return true;}
     return false;}
 
-const char* finishWords(const std::string& v){return v=="each"?"finish alone":v=="together"?"meet at the destinations first":v=="host"?"the host hands in":nullptr;}
+const char* finishWords(const std::string& v){return v=="each"?"finish alone":v=="together"?"meet at the destinations first":v=="host"?"the host hands in":v=="one"?"one hand-in for everyone":nullptr;}
 const char* earlyWords(const std::string& v){return v=="allow"?"as the game allows":v=="ask"?"ask the group first (F10)":v=="all"?"every case is needed":nullptr;}
 const char* cutsceneWords(const std::string& v){return v=="each"?"each skips alone":v=="majority"?"majority skips":v=="all"?"everyone must agree":v=="host"?"the host decides":nullptr;}
 }

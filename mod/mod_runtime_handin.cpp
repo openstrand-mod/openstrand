@@ -10,6 +10,7 @@ void Runtime::tickHandin(){
     }
     const uint64_t now=mod::nowMs();
     if(mod::delivery::lab().active())mod::delivery::lab().tick([this](const std::string& line){note((line+"\n").c_str());},now);
+    stepOneHandin(now);
     tickEarlyFinish(now);
     bool early=false;{std::lock_guard<std::mutex> guard(earlyLock);early=config.groupOrders&&earlyFinish.needed(now);}
     const bool needed=handinLab.needed()||early;

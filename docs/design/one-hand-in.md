@@ -32,7 +32,8 @@ Not a goal: writing story facts or order records by hand. Each game finishes its
 
 A facility's connection is one state in the network manager (`*(image+0x7bfdff0)`): 0 undiscovered, 1 not connected, 2 Bridges,
 3 UCA. The game's scripts change it with `ChangeQpidStateById`, which ends in `0x2f45d90(manager, unit, state)`. An entry is
-0x80 bytes: unit +0x8, state +0x4e.
+0x80 bytes: unit +0x8, state +0x4e, bandwidth level +0x68. The scenes also set that level to the player's stars at the place
+(`0x2f45c30`); an order finished quietly gives the stars and not the level, so it is raised to this player's own stars.
 
 ## What was seen
 
@@ -94,7 +95,7 @@ uses a terminal, and a hand-in by the player at the same place gives the same sc
 
 ## Order of work
 
-1. Done: a facility's state, read and raised (`mod/facilitynet.h`, lab command `facility list | raise UNIT STATE`).
+1. Done: a facility's state, read and raised (`mod/facilitynet.h`, lab command `facility list | raise UNIT STATE | level UNIT LEVEL`).
 2. The list of orders from the game's data.
 3. The rule as a game-free core with tests that fail on a broken version; the event on the server.
 4. Arrived copies for orders with one case.

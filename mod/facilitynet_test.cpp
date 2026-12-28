@@ -22,12 +22,18 @@ struct World {
         mem.put<uint32_t>(e+EntryHash,0x80000000u|at);mem.put(e+EntryUnit,unit);mem.put(e+EntryState,state);mem.put(e+EntryFollows,follows);mem.put(e+EntryFixed,fixed);
         mem.put<uint32_t>(manager+TableCount,mem.get<uint32_t>(manager+TableCount)+1);
     }
+    void level(uint32_t at,uint8_t to){mem.put(Table+at*EntrySize+EntryLevel,to);}
+    uint8_t level(uint32_t at){return mem.get<uint8_t>(Table+at*EntrySize+EntryLevel);}
     uint8_t state(uint32_t at){return mem.get<uint8_t>(Table+at*EntrySize+EntryState);}
     // The game's setter: writes any state it is given, up or down, unless the entry is fixed.
     Setter setter(){return [this](uint64_t m,int32_t unit,uint8_t to){
         ++calls;CHECK(m==manager);
         for(uint32_t i=0;i<Capacity;++i){const uint64_t e=Table+i*EntrySize;
             if(mem.get<uint32_t>(e+EntryHash)&&mem.get<int32_t>(e+EntryUnit)==unit&&!mem.get<uint8_t>(e+EntryFixed))mem.put(e+EntryState,to);}};}
+    // Its level setter: any level it is given.
+    Setter leveller(){return [this](uint64_t m,int32_t unit,uint8_t to){
+        ++calls;CHECK(m==manager);
+        for(uint32_t i=0;i<Capacity;++i)if(mem.get<uint32_t>(Table+i*EntrySize+EntryHash)&&mem.get<int32_t>(Table+i*EntrySize+EntryUnit)==unit)level(i,to);};}
 };
 }
 int main(){
@@ -51,21 +57,43 @@ int main(){
       CHECK(w.calls==0&&w.state(2)==NotConnected); }
     // the game did not take it
     { World w;w.add(2,202,NotConnected);const auto r=raise(w.s,202,Bridges,[](uint64_t,int32_t,uint8_t){});CHECK(!r.done&&!r.why.empty()&&r.after==NotConnected); }
+    // the level: raised on a connected place only, never lowered, in the list after the state
+    { World w;w.add(2,202,Bridges);w.add(3,203,NotConnected);w.add(4,204,Uca,Heap+0x2000);
+      auto r=raiseLevel(w.s,202,1,w.leveller());CHECK(r.done&&r.why.empty()&&r.before==0&&r.after==1&&w.level(2)==1&&w.state(2)==Bridges&&w.calls==1);
+      CHECK(lab(w.s,"")=="FACILITY list: 202=2/1 203=1 204=3f"&&places(w.s)[0].level==1);
+      w.level(2,3);r=raiseLevel(w.s,202,2,w.leveller());CHECK(r.done&&w.level(2)==3&&w.calls==1);
+      for(int32_t unit:{201,203,204}){r=raiseLevel(w.s,unit,1,w.leveller());CHECK(!r.done&&!r.why.empty());}
+      for(int to:{0,6,200}){r=raiseLevel(w.s,202,uint8_t(to),w.leveller());CHECK(!r.done&&!r.why.empty());}
+      CHECK(w.calls==1&&lab(w.s,"level 202").find("usage")!=std::string::npos);
+      r=raiseLevel(w.s,202,4,[](uint64_t,int32_t,uint8_t){});CHECK(!r.done&&r.after==3); }
+    // the player's stars at a household: by its name, held to 0..5; no record or nothing readable: none
+    { testsup::FlatMemory mem{Heap,0x4000};const uint64_t residents=Heap+0x40,records=Heap+0x100,data=Heap+0x1000,house=Heap+0x2000;
+      constexpr uint64_t Image=0x140000000;uint64_t root=residents;
+      mod::discovery::Sampler s([&](uint64_t a,void* o,size_t n){if(a==Image+Residents&&n==8){std::memcpy(o,&root,8);return true;}return mem.read(a,o,n);},Image);
+      mem.put(residents+ResidentsRecords,records);mem.put(records+RecordsData,data);mem.put<uint32_t>(records+RecordsCapacity,8);
+      const auto add=[&](uint32_t at,uint32_t hash,uint32_t name,int32_t v){mem.put(data+at*RecordSize+RecordHash,hash);mem.put(data+at*RecordSize+RecordName,name);mem.put(data+at*RecordSize+RecordStars,v);};
+      add(1,0,0x748fa7a0,4);add(3,0x80000003,0x748fa7a0,1);add(5,0x80000005,0x1234,77);add(6,0x80000006,0x99,-2);
+      const auto at=[&](uint32_t name){mem.put(house+HouseholdName,name);return stars(s,house);};
+      CHECK(at(0x748fa7a0)==uint8_t(1)&&at(0x1234)==uint8_t(5)&&at(0x99)==uint8_t(0)&&!at(0x77)&&!stars(s,0));
+      mem.put<uint32_t>(records+RecordsCapacity,CapacityMax+1);CHECK(!at(0x748fa7a0));mem.put<uint32_t>(records+RecordsCapacity,8);
+      root=0;CHECK(!at(0x748fa7a0)); }
     // a table that is not one: refused, never guessed
     { World w;w.add(2,202,NotConnected);w.mem.put<uint32_t>(w.manager+TableCount,2);CHECK(!raise(w.s,202,Bridges,w.setter()).done&&w.calls==0);
       w.mem.put<uint32_t>(w.manager+TableCount,1);w.mem.put<uint32_t>(w.manager+TableCapacity,CapacityMax+1);CHECK(!raise(w.s,202,Bridges,w.setter()).done);
       w.mem.put<uint32_t>(w.manager+TableCapacity,Capacity);w.mem.deny(Table+0x80,8);CHECK(!raise(w.s,202,Bridges,w.setter()).done);
       w.manager=0;CHECK(lab(w.s,"list").find("refused")!=std::string::npos&&w.calls==0); }
-    // the setter's bytes: this build's pass, any other are refused by name
-    { const auto image=[](uint64_t base,size_t flip){return mod::discovery::Sampler([=](uint64_t a,void* o,size_t n){
-            const auto& p=pinTable()[0];
-            for(size_t i=0;i<n;++i){const uint64_t k=a+i-base-p.rva;if(k>=p.bytes.size())return false;
-                static_cast<uint8_t*>(o)[i]=uint8_t((p.bytes[k]<0?0x5a:p.bytes[k])^(k==flip?0x40:0));}
-            return true;},base);};
-      auto good=image(0x140000000,9999);good.sections={{0x140001000,0x4000000,true}};
-      auto bad=image(0x180000000,2);bad.sections={{0x180001000,0x4000000,true}};
-      CHECK(verify(good).empty()&&lab(good,"verify")=="FACILITY verify: ok");
-      CHECK(verify(bad).find("facility state setter")!=std::string::npos); }
+    // the functions' bytes: this build's pass, any other are refused by name
+    for(size_t broken=0;broken<=pinTable().size();++broken){   // the last round: none
+      const uint64_t base=broken<pinTable().size()?0x180000000+broken*0x10000000:0x140000000;
+      auto s=mod::discovery::Sampler([=](uint64_t a,void* o,size_t n){
+            for(size_t i=0;i<n;++i){bool in=false;
+                for(size_t k=0;k<pinTable().size();++k){const auto& p=pinTable()[k];const uint64_t d=a+i-base-p.rva;
+                    if(d<p.bytes.size()){in=true;static_cast<uint8_t*>(o)[i]=uint8_t((p.bytes[d]<0?0x5a:p.bytes[d])^(k==broken&&d==2?0x40:0));}}
+                if(!in)return false;}
+            return true;},base);
+      s.sections={{base+0x1000,0x4000000,true}};
+      if(broken==pinTable().size())CHECK(verify(s).empty()&&lab(s,"verify")=="FACILITY verify: ok");
+      else CHECK(verify(s).find(pinTable()[broken].name)!=std::string::npos); }
     if(failures)return 1;
     std::puts("facility connection checks passed");
 }
