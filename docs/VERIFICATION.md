@@ -3578,6 +3578,6 @@ Guide: [first-time.md](players/first-time.md). Live on a second PC that had neit
 
 - Repeated the same day with a later build, the host on the second PC: the menu named the first order's packages (Smart Drugs, with the order, the weight and how far away each lies). The friend came in through Steam from the first PC, with no co-op save, and stood next to the host in the new story.
 - The host's game was closed: the friend stayed connected and played on, because server and Steam link belong to the launcher. When the host started the game again the friend's line was gone for some 15 seconds and came back by itself; both saw each other again.
-- It found that a host who had copied the invite was asked to join it, that the friend was asked what to do with "another player's cargo" that was the spare boots, and that the friend read "Another game is already signed in" while the line came back. All three are fixed and covered by tests; the fixes were not yet seen in the game.
+- It found that a host who had copied the invite was asked to join it, that the friend was asked what to do with "another player's cargo" that was the spare boots, and that the friend read "Another game is already signed in" while the line came back. All three are fixed and covered by tests. The new question was seen in the game the same day (in German): two buttons, **Put it aside** put three things of the copy on the server, the menu showed them as waiting, and **F9** gave them back.
 
 Not seen yet: somebody who has never used a mod doing it, and a host and a friend in two homes.
