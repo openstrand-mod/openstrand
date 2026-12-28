@@ -3608,4 +3608,10 @@ Two games on one PC in one group, Episode 3, order 24 (three cases, all needed):
 - **Without the story cards** F4 still opens the menu. **Without Drawing over the game** the keys page, the status pages of F5 and the typing line came as the game's own text.
 - It found that a player's own cases were written on a friend of the same name, that the card promised a question the terminal never asks, that "While you were away" came for something that happened during play, and that an answered question came back for a second. All four are fixed.
 
-Not seen yet: keyboard and mouse in the cards and the menu, 1440p, and three players.
+Three games, two on one PC and one on a laptop that joined through Steam and draws about 10 frames a second:
+
+- **Keyboard and mouse:** on the laptop, with the window in front, the menu's pages, rows and buttons were clicked and chosen with the arrows, Enter and Esc; a question was answered with a click and one with the keys; a line was typed, sent with Enter, and another left with Esc. Esc never opened the game's own menu.
+- **Three players:** the order taken by all three, one case on the ground: the same strip in each. A player who has not taken the order finds it in the menu under "What the others are on". The question to finish early reached both friends ("0 of 2 agreed") and passed once both had agreed.
+- **It found** that on a computer below 20 frames a second everything that moves between the mod's main steps stood still, because every frame had such a step: the pointer, flying, moving platforms, ropes and jets. These now go on in every frame. The question about a friend's cargo also named all of it (16 items) where only 4 were asked about.
+
+Not seen yet: a question while the job editor is open, and 1440p.

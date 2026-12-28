@@ -6195,7 +6195,7 @@ ready when a friend drops a case	仲間が荷物を落としたら対応しま�
 {#1} cases marked	荷物{#1}個をマーク
 {#1} map pin	マップのピン{#1}個
 {#1} map pins	マップのピン{#1}個
-strip, group panel and cards on	帯表示、グループパネル、カードが有効
+strip and cards on	帯表示とカードが有効
 open with {1}	{1}で開きます
 no key	キーなし
 no lost cargo known yet	落とし物はまだありません

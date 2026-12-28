@@ -1,8 +1,9 @@
 #include "joinerask.h"
 namespace mod::joinerask {
+// The number is what he decides about: the cargo of orders the group shares is not among it.
 std::string title(const caseledger::Core::Question& q,uint64_t now){
     const uint64_t left=q.deadline>now?(q.deadline-now+999)/1000:0;
-    return "You joined with a copy of another player's cargo ("+std::to_string(q.have)+(q.have==1?" item":" items")+"). Keep it, or put it aside? What is put aside is kept safe. ("+std::to_string(left)+" s)";
+    return "You joined with a copy of another player's cargo ("+std::to_string(q.order)+(q.order==1?" item":" items")+"). Keep it, or put it aside? What is put aside is kept safe. ("+std::to_string(left)+" s)";
 }
 std::vector<std::string> rows(const caseledger::Core::Question& q){
     std::vector<std::string> out{"Put it aside ("+std::to_string(q.order)+")"};

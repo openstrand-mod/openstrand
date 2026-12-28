@@ -58,6 +58,7 @@ verification status is in [STATUS.md](STATUS.md).
 - The line for handing cargo to a friend is in your language now, and says "1 case" instead of "1 cases".
 - When players stand in one spot, their names are above each other instead of on top of each other. No name stands on the game's own order text any more.
 - A server no longer refuses the story number of a finished save, over and over.
+- **Smoother on slow computers.** Below 20 frames a second, flying, jets, ropes, moving platforms and other things the mod moves stood still most of the time. They now move in every frame.
 
 ## v0.11.1 (2026-12-27, alpha)
 

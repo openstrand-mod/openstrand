@@ -6165,7 +6165,7 @@ ready when a friend drops a case
 {#1} cases marked
 {#1} map pin
 {#1} map pins
-strip, group panel and cards on
+strip and cards on
 open with {1}
 no key
 no lost cargo known yet

@@ -123,7 +123,7 @@ int main(int n,char** a){
         card.vote=made({u"<color name=yellow>SKIP?</color>  1 of 3 voted . 2 needed . <color name=yellow>12 s</color>",u"Voted: Bea . 2 waiting",u"Skip button = vote . Hold F10 3 s = skip just for you"});}
     else if(what=="helpkeys"){   // F1 held in play: every key that does something
         card.play=true;mod::help::Facts f;f.group=0x73;f.status=0x74;f.handover=f.carry=f.load='H';f.rescue='N';f.ride='J';f.roster=f.like=f.pingAim=f.gestures=f.pullFree=true;f.ping='B';f.chat='Y';f.quickChat='X';f.play=0x7a;f.build=0x75;f.server='P';f.route='K';
-        for(auto& g:mod::help::groups(f,[](unsigned k){return k>=0x70&&k<=0x7b?"F"+std::to_string(k-0x6f):std::string(1,char(k));}))card.sheets.push_back({g.title,g.rows});card.sheetsEnd={"F1","Let go to close"};}
+        for(auto& g:mod::help::groups(f,[](unsigned k){constexpr unsigned F1=0x70;return k>=F1&&k<=0x7b?"F"+std::to_string(k-F1+1):std::string(1,char(k));}))card.sheets.push_back({g.title,g.rows});card.sheetsEnd={"F1","Let go to close"};}
     else if(what.rfind("question",0)==0){   // a question to him: a line with its time, and one with more to read
         auto in=[](const char* t){return common::tongue::say(t);};
         card.play=true;auto& q=card.question;q.on=true;q.keys={{"Enter","Choose"},{"Esc","Not now"}};

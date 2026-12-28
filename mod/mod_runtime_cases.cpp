@@ -159,7 +159,7 @@ namespace mod_runtime {
         if(caseCore)health.nowText("case_ledger",std::to_string(caseCore->mapped())+" cases shared");
         health.nowText("order_cargo",orderStrip.blockedCount()?std::to_string(orderStrip.blockedCount())+(orderStrip.blockedCount()==1?" order":" orders")+" left alone: deleting its duplicate cases broke it":orderCaseCreate?"ready":"ready when a friend drops a case");
         health.nowText("case_markers",std::to_string(caseMarksNow.size())+(caseMarksNow.size()==1?" case marked, ":" cases marked, ")+std::to_string(casePinsNow.size())+(casePinsNow.size()==1?" map pin":" map pins"));
-        health.nowText("story_panel",storyPanelUp?"strip, group panel and cards on":"");
+        health.nowText("story_panel",storyPanelUp?"strip and cards on":"");
         health.nowText("status_screen",config.statusKey?"open with "+mod::modstatus::keyLabel(config.statusKey):"no key");
         health.waiting("status_screen",config.statusScreen&&!storyPanelUp&&storyPanelWhy.empty()?"waiting for the game world":"",now);
         // The one-time notice (modstatus.h): a feature that stops working says so once through the game's own notice line.
