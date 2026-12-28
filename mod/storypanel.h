@@ -18,7 +18,7 @@
 #include <vector>
 namespace mod::storypanel {
 constexpr unsigned DefaultKey=0x73;          // F4 held: unused by the game's recorded bindings and by the mod's keys (O is the player list's)
-constexpr size_t StripVisible=78,PanelVisible=84;   // characters a reader sees in one row
+constexpr size_t StripVisible=78,PanelVisible=84,Roomy=220;   // characters a reader sees in one row
 constexpr size_t PanelRows=24,StripRows=3;
 constexpr const char* Attention="yellow";    // the one colour: a named style the game defines
 constexpr const char* ConfirmGlyph="actc_Decide";   // the player's own confirm button (proven live)
@@ -35,6 +35,7 @@ struct Facts {
     // switches that decide whether each card is drawn at all (config story_card_terminal, story_card_cutscene).
     bool terminal=false,handPage=true,cargoPage=false,voteScene=false;int64_t voteDecidedMs=-1;bool cardTerminal=true,cardCutscene=true;
     bool box=false;                // a box of the game is open on that page (ui.h dialogOpen): the hand-in card waits, both stand in the same place
+    bool roomy=false;              // a card of the overlay shows the rows: it wraps, so names are whole
     std::set<int64_t> elsewhere;   // the orders handed in somewhere else than where this porter stands (storycards::elsewhere)
 };
 // Which of the two is shown now.
@@ -44,14 +45,14 @@ bool panelShown(const Facts&);
 // Does a shared order of this game have something pending (a blocker, a question, a missing case)? -1: none, else its index.
 int pendingOrder(const json::Value& doc);
 // The strip's rows for order index `order` of the document (empty: none). The panel's rows (at most PanelRows).
-std::vector<std::u16string> stripRows(const json::Value& doc,int order);
+std::vector<std::u16string> stripRows(const json::Value& doc,int order,bool roomy=false);
 std::vector<std::u16string> panelRows(const json::Value& doc);
 // Both for a document and the facts: empty when not shown.
 struct Rows {std::vector<std::u16string> strip,panel;};
 Rows rows(const json::Value& doc,const Facts&);
 
 // The order as the game's own menus title it ("[Order No. 1] Smart Drug Delivery", else its kind), for the cards.
-std::string orderTitle(const json::Value& order);
+std::string orderTitle(const json::Value& order,bool whole=false);
 // A name for display: cut to 16 characters, "a friend" when unknown.
 std::string shortName(const std::string& name);
 }

@@ -18,6 +18,8 @@ static void flow(){
     auto result=[&](sd::Outcome o,int row){sd::Result r;r.id="joiner:ask:7";r.outcome=o;r.row=row;return r;};
     CHECK(a.answered(result(sd::Outcome::Row,0),11000)=="order"&&a.answered(result(sd::Outcome::Row,1),11000)=="merge"&&a.answered(result(sd::Outcome::Row,2),11000)=="host");
     CHECK(a.answered(result(sd::Outcome::Timeout,-1),11000)=="timeout");
+    // Answered: the card does not come back while the server's word is under way.
+    CHECK(a.wants(q,11001).empty()&&a.wants(q,11000+LaterMs).size()==1);
     sd::Result other;other.id="early:ask:1:2:3";other.outcome=sd::Outcome::Row;other.row=0;CHECK(a.answered(other,0).empty()&&!Asker::ours(other.id));
     // Put off: not asked again for a while, then asked again; another question is asked at once.
     CHECK(a.answered(result(sd::Outcome::Later,-1),20000).empty()&&a.wants(q,21000).empty()&&a.wants(q,20000+LaterMs-1).empty()&&a.wants(q,20000+LaterMs).size()==1);

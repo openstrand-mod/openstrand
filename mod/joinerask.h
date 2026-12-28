@@ -14,7 +14,7 @@ std::string title(const caseledger::Core::Question&,uint64_t now);
 std::vector<std::string> rows(const caseledger::Core::Question&);   // first: put it aside (order); then only the copies of what the others have (merge), when there are any; last: keep (host)
 class Asker {
 public:
-    // The dialogs wanted now: none when nothing is asked, or the player put it off a moment ago.
+    // The dialogs wanted now: none when nothing is asked, or the player answered it or put it off a moment ago.
     std::vector<storydialog::Want> wants(const caseledger::Core::Question&,uint64_t now);
     // The outcome of a dialog of ours: the answer for Core::answer ("" when it was only put off or is not ours).
     std::string answered(const storydialog::Result&,uint64_t now);

@@ -35,6 +35,9 @@ def digest(d):
         p=f'{d}/{n}/checkpoint.dat'
         if SAVE.match(n) and os.path.isfile(p): h.update(n.encode()); h.update(__import__('pathlib').Path(p).read_bytes())
     return h.hexdigest()[:16]
+def sizes(d):
+    """The checkpoint files' names and sizes: what digest() reads, told apart without reading them."""
+    return [(n,os.path.getsize(f'{d}/{n}/checkpoint.dat')) for n in sorted(os.listdir(d)) if SAVE.match(n) and os.path.isfile(f'{d}/{n}/checkpoint.dat')]
 def names():
     return os.listdir(BASE) if os.path.isdir(BASE) else []
 def status():
@@ -71,7 +74,8 @@ def switch(slot, name, only=None):
     if not os.path.isdir(a) and os.path.isdir(os.path.dirname(a)):   # a copy that never saved: its account folder is made (a test copy's own redirect-data)
         os.makedirs(a); print('made the account folder of', slot, a)
     assert os.path.isdir(a), a
-    cur=digest(a); known=[n for n in names() if digest(f'{BASE}/{n}')==cur]
+    cur=digest(a); mine=sizes(a)   # thousands of kept states: only those of the same sizes are read
+    known=any(sizes(f'{BASE}/{n}')==mine and digest(f'{BASE}/{n}')==cur for n in names())
     if not known:  # never lose a state: keep it as its own baseline
         keep=f'{BASE}/{slot}-auto-{cur}'; os.makedirs(keep, exist_ok=True)
         for n in os.listdir(a):

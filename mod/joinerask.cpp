@@ -23,6 +23,9 @@ std::vector<storydialog::Want> Asker::wants(const caseledger::Core::Question& q,
 std::string Asker::answered(const storydialog::Result& r,uint64_t now){
     if(!ours(r.id))return {};
     using storydialog::Outcome;
+#ifndef MUTANT_JOINERASK_TWICE
+    laterId_=std::stoull(r.id.substr(11));laterUntil_=now+LaterMs;   // answered: not asked again while the server has not said so yet (or put off: Esc, or something else closed it)
+#endif
     if(r.outcome==Outcome::Timeout)return "timeout";
 #ifndef MUTANT_JOINERASK_ROWS
     if(r.outcome==Outcome::Row){
@@ -32,7 +35,6 @@ std::string Asker::answered(const storydialog::Result& r,uint64_t now){
 #else
     if(r.outcome==Outcome::Row){if(r.row==0)return "host";if(r.row==1)return "merge";if(r.row==2)return "order";return {};}
 #endif
-    laterId_=std::stoull(r.id.substr(11));laterUntil_=now+LaterMs;   // put off (Esc, or something else closed it)
     return {};
 }
 }

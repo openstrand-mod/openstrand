@@ -42,11 +42,11 @@ void seconds(Line& l,const Value& v){
 const char* kindName(const std::string& k){return k=="main"?"Main order":k=="sub"?"Side order":"Order";}
 // The order as the game's own menus title it, "[Order No. 1] Smart Drug Delivery", when the mod read its number and name
 // (ordernames.h); otherwise its kind. The name is cut at 40 characters (one row holds 150).
-std::string titleOf(const Value& o){
+std::string titleOf(const Value& o,bool whole=false){
     const std::string name=o.get("name").isString()?o.get("name").string():std::string();
 #ifndef MUTANT_STORYPANEL_TITLE
     if(!name.empty()){
-        size_t chars=0,i=0;while(i<name.size()&&chars<40){const unsigned char c=static_cast<unsigned char>(name[i]);i+=c<0x80?1:c<0xe0?2:c<0xf0?3:4;++chars;}
+        size_t chars=0,i=0;while(i<name.size()&&(whole||chars<40)){const unsigned char c=static_cast<unsigned char>(name[i]);i+=c<0x80?1:c<0xe0?2:c<0xf0?3:4;++chars;}
         const std::string cut=i<name.size()?name.substr(0,i)+"..":name;
         return o.get("number").isInt()&&o.get("number").integer()>0?"[Order No. "+std::to_string(o.get("number").integer())+"] "+cut:cut;}
 #endif
@@ -158,7 +158,7 @@ const char* earlyWords(const std::string& v){return v=="allow"?"as the game allo
 const char* cutsceneWords(const std::string& v){return v=="each"?"each skips alone":v=="majority"?"majority skips":v=="all"?"everyone must agree":v=="host"?"the host decides":nullptr;}
 }
 
-std::string orderTitle(const Value& order){return titleOf(order);}
+std::string orderTitle(const Value& order,bool whole){return titleOf(order,whole);}
 std::string shortName(const std::string& name){
     if(name.empty())return "a friend";
     // 16 characters, counting UTF-8 code points.
@@ -213,22 +213,24 @@ int pendingOrder(const Value& doc){
         if(best<0)best=int(i);}
     return best;}
 
-std::vector<std::u16string> stripRows(const Value& doc,int index){
+std::vector<std::u16string> stripRows(const Value& doc,int index,bool roomy){
     const auto& orders=doc.get("orders").items();
     if(index<0||size_t(index)>=orders.size())return {};
     const Value& o=orders[size_t(index)];const Doc D(doc);
-    std::vector<std::u16string> out;
-    {Line l(StripVisible);
+    std::vector<std::u16string> out;const size_t width=roomy?Roomy:StripVisible;
+    {Line l(width);
      const int64_t total=o.get("units").get("total").isInt()?o.get("units").get("total").integer():int64_t(o.get("cases").items().size());
-     l.text(titleOf(o)).text(": "+plural(total,"case","cases"));
-     const int64_t done=int64_t(o.get("units").get("delivered_group").items().size());if(done)l.text(", "+num(done)+" delivered");
+     l.text(titleOf(o,roomy));
+     const bool marks=roomy&&total<=12&&!o.get("cases").items().empty();   // the row under it shows a mark for each case, and how many are where
+     if(!marks)l.text(": "+plural(total,"case","cases"));
+     const int64_t done=int64_t(o.get("units").get("delivered_group").items().size());if(done&&!marks)l.text(", "+num(done)+" delivered");
      if(orders.size()>1){int n=0;for(auto& x:orders)if(x.get("here").boolean()&&x.get("shared").boolean())++n;if(n>1)l.text(" (1 of "+num(n)+" orders)");}
      out.push_back(l.str());}
-    {Line l(StripVisible);const auto& cases=o.get("cases").items();
+    {Line l(width);const auto& cases=o.get("cases").items();
      if(cases.size()<=12){std::string pips;for(auto& c:cases)pips+=pip(D,c);l.text(pips);}
      const std::string c=counts(D,o);if(!c.empty())l.text(cases.size()<=12?"   "+c:c);
      if(!l.str().empty())out.push_back(l.str());}
-    {Line l(StripVisible);if(blockerLine(D,o,l))out.push_back(l.str());}
+    {Line l(width);if(blockerLine(D,o,l))out.push_back(l.str());}
     if(out.size()>StripRows)out.resize(StripRows);
     return out;}
 
@@ -339,6 +341,10 @@ std::vector<std::u16string> panelRows(const Value& doc){
 Rows rows(const Value& doc,const Facts& f){
     Rows r;
     if(panelShown(f))r.panel=panelRows(doc);
+#ifndef MUTANT_STORYPANEL_ROOMY
+    if(stripShown(f)){const int i=pendingOrder(doc);if(i>=0)r.strip=stripRows(doc,i,f.roomy);}
+#else
     if(stripShown(f)){const int i=pendingOrder(doc);if(i>=0)r.strip=stripRows(doc,i);}
+#endif
     return r;}
 }

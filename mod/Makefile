@@ -3730,7 +3730,7 @@ test: ui-native-test
 # The joiner's question dialog (joinerask.h): the words, the safe answer last, each button to its answer, later and timeout.
 SRC += joinerask.cpp
 JOINERASK_SRC = joinerask_test.cpp joinerask.cpp caseledger.cpp worldpost.cpp discovery.cpp storydialog.cpp dialog.cpp
-JOINERASK_MUTANTS = JOINERASK_ROWS JOINERASK_IDLE_ROW
+JOINERASK_MUTANTS = JOINERASK_ROWS JOINERASK_IDLE_ROW JOINERASK_TWICE
 build/joinerask-test: $(JOINERASK_SRC) joinerask.h caseledger.h storydialog.h | build
 	$(CXX) $(FLAGS) $(JOINERASK_SRC) -o $@
 .PHONY: joinerask-test
@@ -3763,7 +3763,7 @@ hudtext-test: build/hudtext-test
 	python3 -B mutants.py --sources "$(HUDTEXT_SRC)" --prefix build/mutant-hudtext- $(HUDTEXT_MUTANTS) && echo KILLED $(words $(HUDTEXT_MUTANTS)) hudtext mutants
 test: hudtext-test
 STORYPANEL_SRC = storypanel_test.cpp storypanel.cpp hudtext.cpp
-STORYPANEL_MUTANTS = STORYPANEL_SINGLE STORYPANEL_TITLE STORYPANEL_FACTS STORYPANEL_COUNTDOWN STORYPANEL_YOU STORYPANEL_PICKUP STORYPANEL_BY_ITSELF STORYPANEL_PICK_UP_UNSAID STORYPANEL_TRACKER STORYPANEL_ORDER STORYPANEL_OPTIONS STORYPANEL_STRIP_HELD STORYPANEL_PAUSE STORYPANEL_QUESTION STORYPANEL_PERMIT HUDTEXT_ESCAPE
+STORYPANEL_MUTANTS = STORYPANEL_ROOMY STORYPANEL_SINGLE STORYPANEL_TITLE STORYPANEL_FACTS STORYPANEL_COUNTDOWN STORYPANEL_YOU STORYPANEL_PICKUP STORYPANEL_BY_ITSELF STORYPANEL_PICK_UP_UNSAID STORYPANEL_TRACKER STORYPANEL_ORDER STORYPANEL_OPTIONS STORYPANEL_STRIP_HELD STORYPANEL_PAUSE STORYPANEL_QUESTION STORYPANEL_PERMIT HUDTEXT_ESCAPE
 build/storypanel-test: $(STORYPANEL_SRC) storypanel.h hudtext.h ui_native.h ../world/json.h ../world/testdata/storystate/shared_order_each.json | build
 	$(CXX) $(FLAGS) $(STORYPANEL_SRC) -o $@
 .PHONY: storypanel-test

@@ -114,14 +114,14 @@ std::string voteWhy(const Value& doc,const storypanel::Facts& f){
     return voteCardShown(f)?"":"hidden";
 }
 
-Rows handCardRows(const Value& doc,int index){
+Rows handCardRows(const Value& doc,int index,bool roomy){
     const auto& orders=doc.get("orders").items();
     if(index<0||size_t(index)>=orders.size())return {};
     const Value& o=orders[size_t(index)];const Names N(doc);const int64_t mission=o.get("mission").integer();
     const auto& cases=o.get("cases").items();
     if(onlyMine(o))return {};
-    Rows out;
-    {Line l(CardVisible);l.text("HAND-IN: "+storypanel::orderTitle(o));put(out,l);}
+    Rows out;const size_t width=roomy?storypanel::Roomy:CardVisible;
+    {Line l(width);l.text("HAND-IN: "+storypanel::orderTitle(o,roomy));put(out,l);}
     // What a friend handed in lies here once more for this player (the game wants the cases from him too): on his back already, or still to be picked up.
     const Value& all_=o.get("units");std::set<int64_t> pick,here;
 #ifndef MUTANT_STORYCARDS_PICK_UP
@@ -132,7 +132,7 @@ Rows handCardRows(const Value& doc,int index){
     {std::vector<int64_t> mine;for(auto& c:cases){const int64_t u=c.get("unit").integer();
          const bool copy=!all_.get("pick_up").isNull()&&c.get("where").string()=="delivered"&&!pick.count(u)&&!here.count(u);
          if(c.get("mine").boolean()||copy)mine.push_back(u);}
-     Line l(CardVisible);l.text("On your back: "+num(int64_t(mine.size())));if(!mine.empty())l.text(" ("+caseNumbers(mine)+")");put(out,l);}
+     Line l(width);l.text("On your back: "+num(int64_t(mine.size())));if(!mine.empty())l.text(" ("+caseNumbers(mine)+")");put(out,l);}
     // Delivered by friends, with whom.
     {std::vector<std::pair<std::string,std::vector<int64_t>>> by;std::vector<int64_t> units;   // by whom, in order: "cases 1, 2 by Cy, case 4 by Bob"
      for(auto& c:cases){
@@ -144,7 +144,7 @@ Rows handCardRows(const Value& doc,int index){
         const int64_t unit=c.get("unit").integer();const auto who=N.of(c.get("delivered_by").integer());units.push_back(unit);
         bool found=false;for(auto& g:by)if(g.first==who){g.second.push_back(unit);found=true;}
         if(!found)by.push_back({who,{unit}});}
-     if(!units.empty()){Line l(CardVisible);l.text("Friends delivered: "+num(int64_t(units.size())));
+     if(!units.empty()){Line l(width);l.text("Friends delivered: "+num(int64_t(units.size())));
      if(!pick.empty()){l.text(", ").colour(Attention,"yours lie here: "+caseNumbers({pick.begin(),pick.end()}));}
      else if(by.size()>1||by[0].first!=N.of(-1)){std::string t;for(size_t i=0;i<by.size()&&i<3;++i)t+=(i?", ":"")+caseNumbers(by[i].second)+" by "+by[i].first;if(by.size()>3)t+=" ..";l.text(" ("+t+")");}   // a friend who is not here has no name: the count says it all
      put(out,l);}}
@@ -159,7 +159,7 @@ Rows handCardRows(const Value& doc,int index){
          bool found=false;for(auto& g:groups)if(g.first==at){g.second.push_back(u.integer());found=true;}
          if(!found)groups.push_back({at,{u.integer()}});}
      size_t n=0;for(auto& g:groups){if(n++==3){where+=" ..";break;}where+=(n>1?", ":"")+caseNumbers(g.second)+" "+g.first;}
-     Line l(CardVisible);
+     Line l(width);
      if(missing)l.colour(Attention,"Missing: "+num(missing));else l.text("Missing: 0");
      if(cases.empty()&&missing)l.text(" (where they are is not known yet)");
      else if(!where.empty())l.text(" ("+where+")");
@@ -174,7 +174,7 @@ Rows handCardRows(const Value& doc,int index){
     const bool allow=true;
 #endif
     const bool all=early=="all"&&missing>0;
-    {Line l(CardVisible);l.text(pick.empty()||missing?"Confirm ":"Pick them up, then confirm ").glyph(ConfirmGlyph);
+    {Line l(width);l.text(pick.empty()||missing?"Confirm ":"Pick them up, then confirm ").glyph(ConfirmGlyph);
      if(missing==0&&!pick.empty())l.text("");
      else if(missing==0)l.text(" hands in everything: nothing is missing.");
      else if(permit)l.text(" finishes: the group agreed.");
@@ -183,7 +183,7 @@ Rows handCardRows(const Value& doc,int index){
      else if(all)l.text(" will not finish: every case is needed.");
      else l.text(" asks "+N.list(others)+" ("+num(world::storycases::AskSeconds)+" s).");
      put(out,l);
-     Line m(CardVisible);
+     Line m(width);
      if(missing==0||permit||allow||(asked&&asked->get("mine").string()=="asker")){
          if(permit&&permit->get("deadline_s").isInt())m.text("Confirm again within "+num(permit->get("deadline_s").integer())+" s.");
          else if(asked&&asked->get("mine").string()=="asker"&&asked->get("deadline_s").isInt())m.text(num(asked->get("agreed").integer())+" of "+num(asked->get("of").integer())+" agreed, "+num(asked->get("deadline_s").integer())+" s left.");}
@@ -231,7 +231,7 @@ Rows voteCardRows(const Value& doc,const storypanel::Facts& f){
 
 Cards cards(const Value& doc,const storypanel::Facts& f){
     Cards c;
-    if(handCardShown(f)){const int i=handOrder(doc,f.elsewhere);if(i>=0)c.hand=handCardRows(doc,i);}
+    if(handCardShown(f)){const int i=handOrder(doc,f.elsewhere);if(i>=0)c.hand=handCardRows(doc,i,f.roomy);}
     if(voteCardShown(f))c.vote=voteCardRows(doc,f);
     return c;}
 }

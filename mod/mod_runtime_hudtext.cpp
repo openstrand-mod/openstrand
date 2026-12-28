@@ -188,7 +188,7 @@ void Runtime::tickStoryPanel(uint64_t now){
     mod::storypanel::Facts f;
     f.inWorld=cache.available&&!cache.gated;
     f.cutscene=gameEvent?gameEvent():inEvent;
-    f.loading=!f.inWorld;
+    f.loading=!f.inWorld;f.roomy=onCards;
     f.paused=pauseOnlyNow;f.photoMode=photoModeNow&&!pauseOnlyNow;
     f.dead=vitalsSeen.dead||vitalsSeen.caught;
     f.held=config.storyPanel&&f.inWorld&&groupPanelHeld();
