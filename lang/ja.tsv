@@ -3783,7 +3783,7 @@ Download and install {1}	{1}をダウンロードしてインストール
 Download and install	ダウンロードしてインストール
 Checking the release page...	リリースページを確認中...
 Download OpenStrand {1} and run its Setup?	OpenStrand {1}をダウンロードして、セットアップを実行しますか？
-The download is checked against the SHA-256 published with the release.	ダウンロードは、リリースと一緒に公開されているSHA-256で検証されます。
+The download is checked before it runs.	ダウンロードしたファイルは、実行する前に確認されます。
 This launcher closes when Setup starts; choose Update there.	セットアップが始まるとこのランチャーは閉じます。そこで「更新」を選んでください。
 OpenStrand update	OpenStrandの更新
 Downloading {1}...	{1}をダウンロード中...
@@ -5578,12 +5578,10 @@ Play on alone	一人で続ける
 Not joined: the group's server did not answer.	参加していません。グループのサーバーが応答しませんでした。
 You play on alone in {1}.	{1}を一人で続けます。
 The orders you finish go to the group when its server is back.	終えた依頼は、サーバーが戻るとグループに届きます。
-You joined with a copy of another player's cargo ({#1} items). What should happen to it? ({#2} s)	ほかのプレイヤーの荷物の写し（{#1}個）を持っています。どうしますか？（{#2}秒）
-You joined with a copy of another player's cargo ({#1} item). What should happen to it? ({#2} s)	ほかのプレイヤーの荷物の写し（{#1}個）を持っています。どうしますか？（{#2}秒）
-Story cargo only ({#1} put aside, kept safe)	ストーリーの荷物だけ（{#1}個を安全に保管）
-Story cargo only (nothing to put aside)	ストーリーの荷物だけ（保管するものなし）
-Remove the copies of theirs ({#1} put aside, kept safe)	相手の荷物の写しを外す（{#1}個を安全に保管）
-Remove the copies of theirs (nothing to put aside)	相手の荷物の写しを外す（保管するものなし）
+You joined with a copy of another player's cargo ({#1} items). Keep it, or put it aside? What is put aside is kept safe. ({#2} s)	ほかのプレイヤーの荷物の写し（{#1}個）を持っています。そのまま持ちますか、よけておきますか？よけた荷物は安全に保管されます。（{#2}秒）
+You joined with a copy of another player's cargo ({#1} item). Keep it, or put it aside? What is put aside is kept safe. ({#2} s)	ほかのプレイヤーの荷物の写し（{#1}個）を持っています。そのまま持ちますか、よけておきますか？よけた荷物は安全に保管されます。（{#2}秒）
+Put it aside ({#1})	よけておく（{#1}個）
+Only what they carry ({#1})	重複分だけ（{#1}個）
 No answer in time: you keep the copy of the other player's cargo.	時間切れです。ほかのプレイヤーの荷物の写しはそのまま残ります。
 Your other game has already answered this for this save.	このセーブについては、もう一方のゲームですでに答えています。
 That answer stands.	その答えが有効です。

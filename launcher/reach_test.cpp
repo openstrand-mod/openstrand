@@ -30,6 +30,8 @@ int main(){
     for(auto text:{"DSG-21CSA-4KGSJ","DSG-1 192.168.0.4","DSG-1 1.2.3","DSG-1 1.2.3.4.5","DSG-1 1.2.3.400","DSG-1 0.1.2.3","DSG-1 224.0.0.1","DSG-1 v1.2.3.4","DSG-1 1.2.3.4a",""}){auto w=v;CHECK(!addTyped(w,text)&&w.n==1);}
     for(auto text:{"DSG-21CSA-4KGSJ 203.0.113.5","203.0.113.5 DSG-1","DSG-1 address: 203.0.113.5.","DSG-1\n(203.0.113.5)"}){auto w=v;CHECK(addTyped(w,text)&&w.n==2&&w.route[1].kind==CI_INTERNET&&w.route[1].ip[0]==203&&w.route[1].ip[3]==5&&!addTyped(w,text)&&w.n==2);}
     {auto w=v;w.n=CI_MAX_ROUTES;for(int i=0;i<w.n;++i)w.route[i]=route(192,168,0,i+1);CHECK(addTyped(w,"DSG-1 203.0.113.5")&&w.n==CI_MAX_ROUTES&&w.route[CI_MAX_ROUTES-1].ip[0]==203&&w.route[0].ip[3]==1);}
+    // His own invite, copied for a friend, is not offered to himself.
+    CHECK(own(v,1)&&!own(v,2)&&!own(v,0));{auto w=v;w.secret=0;CHECK(!own(w,0));}
     if(failures)return 1;
     std::puts("reach: how far an invite goes, what is said about it, and an address typed behind it");return 0;
 }

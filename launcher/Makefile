@@ -250,7 +250,7 @@ build/reach-test: $(REACH_SRC) reach.h vendor/coop_invite.h ../common/test_suppo
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(REACH_SRC) -o $@
 reach-test: build/reach-test
 	./build/reach-test
-	python3 -B ../mod/mutants.py --sources "$(REACH_SRC)" --prefix build/mutant-reach- REACH_VPN REACH_ALWAYS_FIREWALL REACH_STEAM_UNSAID
+	python3 -B ../mod/mutants.py --sources "$(REACH_SRC)" --prefix build/mutant-reach- REACH_VPN REACH_ALWAYS_FIREWALL REACH_STEAM_UNSAID REACH_OWN_ASKED
 test: reach-test
 .PHONY: reach-test
 STEAMLINK_SRC = steamlink_test.cpp steamlink.cpp

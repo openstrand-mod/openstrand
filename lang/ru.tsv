@@ -3780,7 +3780,7 @@ Download and install {1}	Скачать и установить {1}
 Download and install	Скачать и установить
 Checking the release page...	Проверяем страницу релиза...
 Download OpenStrand {1} and run its Setup?	Скачать OpenStrand {1} и запустить его установку?
-The download is checked against the SHA-256 published with the release.	Загрузка проверяется по SHA-256, опубликованному вместе с релизом.
+The download is checked before it runs.	Загруженный файл проверяется перед запуском.
 This launcher closes when Setup starts; choose Update there.	Этот лаунчер закроется при запуске установки; выберите там «Обновить».
 OpenStrand update	Обновление OpenStrand
 Downloading {1}...	Скачиваем {1}...
@@ -5575,12 +5575,10 @@ Play on alone	Играть дальше одному
 Not joined: the group's server did not answer.	Вы не присоединились: сервер группы не ответил.
 You play on alone in {1}.	Вы играете дальше без остальных в {1}.
 The orders you finish go to the group when its server is back.	Выполненные вами заказы попадут к группе, когда её сервер вернётся.
-You joined with a copy of another player's cargo ({#1} items). What should happen to it? ({#2} s)	У тебя копия груза другого игрока (предметов: {#1}). Что с ней сделать? ({#2} с)
-You joined with a copy of another player's cargo ({#1} item). What should happen to it? ({#2} s)	У тебя копия груза другого игрока (предметов: {#1}). Что с ней сделать? ({#2} с)
-Story cargo only ({#1} put aside, kept safe)	Только сюжетный груз (отложить: {#1}, сохранятся)
-Story cargo only (nothing to put aside)	Только сюжетный груз (откладывать нечего)
-Remove the copies of theirs ({#1} put aside, kept safe)	Убрать копии чужого груза (отложить: {#1}, сохранятся)
-Remove the copies of theirs (nothing to put aside)	Убрать копии чужого груза (откладывать нечего)
+You joined with a copy of another player's cargo ({#1} items). Keep it, or put it aside? What is put aside is kept safe. ({#2} s)	У тебя копия груза другого игрока (предметов: {#1}). Оставить или отложить? Отложенное сохранится. ({#2} с)
+You joined with a copy of another player's cargo ({#1} item). Keep it, or put it aside? What is put aside is kept safe. ({#2} s)	У тебя копия груза другого игрока (предметов: {#1}). Оставить или отложить? Отложенное сохранится. ({#2} с)
+Put it aside ({#1})	Отложить ({#1})
+Only what they carry ({#1})	Только повторы ({#1})
 No answer in time: you keep the copy of the other player's cargo.	Ответа не было: копия груза другого игрока остаётся у тебя.
 Your other game has already answered this for this save.	Другая твоя игра уже ответила на это для этого сохранения.
 That answer stands.	Тот ответ остаётся в силе.

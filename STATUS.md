@@ -43,10 +43,10 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 0 | 82 | 48 | 0 | 130 |
-| [Working](#working) | 45 | 8 | 0 | 0 | 53 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 38 | 30 | 17 | 85 |
+| [Working](#working) | 46 | 8 | 0 | 0 | 54 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 38 | 29 | 17 | 84 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 46 | 128 | 78 | 17 | 269 |
+| All | 47 | 128 | 77 | 17 | 269 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -237,6 +237,7 @@ Verified in the real game and part of the normal setup, or verified and needing 
 | <a id="graphics-settings"></a>Graphics settings kept between launches | Foundation | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#graphics-settings-kept) |
 | <a id="overlays"></a>Overlays and capture tools (such as Discord's) no longer end the game | Foundation | Supported | 2026-11-19 | [record](docs/VERIFICATION.md#discords-overlay-and-clips) |
 | <a id="extra-modules"></a>A refused module no longer ends the game; `extra-modules.txt` | Foundation | Supported | 2026-11-15 | [record](docs/VERIFICATION.md#a-refused-module-no-longer-ends-the-game-and-a) |
+| <a id="auto-updates"></a>Automatic updates: the launcher checks the release page | Foundation | Supported | 2026-12-28 | [record](docs/VERIFICATION.md#updating-from-inside-the-launcher-2026-12-28) |
 | <a id="player-proxy"></a>Player proxy `avrt.dll`: adds a file, replaces none | <a id="foundation-engineering"></a>Foundation | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#release-proxy-name-avrtdll) |
 | <a id="network-policy"></a>Network policy: no contact with the publisher's online service | Foundation | Supported | Yes (undated) | [record](docs/VERIFICATION.md#modded-copies-stay-off-the-publishers-service) |
 | <a id="coop-saves"></a>Co-op saves kept apart from ordinary saves | Foundation | Supported | Yes (undated) | [record](docs/VERIFICATION.md#disposable-test-copies-with-their-own-saves) |
@@ -338,7 +339,6 @@ Built or planned, outside this release's testing focus (story co-op). Kept; do n
 | <a id="test-mode"></a>Test mode: unlimited materials (U), stamina and blood; F3 switches (`test_mode`) | Foundation | Experimental | 2026-11-19 | [record](docs/VERIFICATION.md#test-mode-for-alpha-testers) |
 | <a id="debug-menu"></a>Debug menu, F7 (`debug_menu`) | Foundation | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#debug-menu) |
 | <a id="debug-vehicles"></a>Spawning and driving a truck or trike from the debug menu (`vehicles.truck`, `vehicles.bike`) | Foundation | Experimental | 2026-11-23 | [record](docs/verification/tools.md#debug-menu) |
-| <a id="auto-updates"></a>Automatic updates: the launcher checks the release page | Foundation | In development | — | [reference](docs/reference/features/auto-updates.md) |
 | <a id="launcher-controller"></a>Controller navigation in the launcher; Steam Deck | Foundation | In development | — | [reference](docs/reference/features/launcher-controller.md) |
 | <a id="avrt-chain-load"></a>Chain-loading another mod's `avrt.dll` instead of refusing to install beside it | Foundation | Planned | — | [reference](docs/players/install.md#conflicts) |
 | <a id="test-fast-timers"></a>Fast timers for automated checks (`test_fast_timers`; `--test-fast-timers`; refused in release builds) | Foundation | In development | — | [reference](docs/reference/fast-timers.md) |

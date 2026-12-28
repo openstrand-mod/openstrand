@@ -3772,7 +3772,7 @@ Download and install {1}
 Download and install
 Checking the release page...
 Download OpenStrand {1} and run its Setup?
-The download is checked against the SHA-256 published with the release.
+The download is checked before it runs.
 This launcher closes when Setup starts; choose Update there.
 OpenStrand update
 Downloading {1}...
@@ -5548,12 +5548,10 @@ Play on alone
 Not joined: the group's server did not answer.
 You play on alone in {1}.
 The orders you finish go to the group when its server is back.
-You joined with a copy of another player's cargo ({#1} items). What should happen to it? ({#2} s)
-You joined with a copy of another player's cargo ({#1} item). What should happen to it? ({#2} s)
-Story cargo only ({#1} put aside, kept safe)
-Story cargo only (nothing to put aside)
-Remove the copies of theirs ({#1} put aside, kept safe)
-Remove the copies of theirs (nothing to put aside)
+You joined with a copy of another player's cargo ({#1} items). Keep it, or put it aside? What is put aside is kept safe. ({#2} s)
+You joined with a copy of another player's cargo ({#1} item). Keep it, or put it aside? What is put aside is kept safe. ({#2} s)
+Put it aside ({#1})
+Only what they carry ({#1})
 No answer in time: you keep the copy of the other player's cargo.
 Your other game has already answered this for this save.
 That answer stands.

@@ -3780,7 +3780,7 @@ Download and install {1}	Baixar e instalar {1}
 Download and install	Baixar e instalar
 Checking the release page...	Consultando a página da versão...
 Download OpenStrand {1} and run its Setup?	Baixar o OpenStrand {1} e executar o Setup dele?
-The download is checked against the SHA-256 published with the release.	O download é conferido com o SHA-256 publicado com a versão.
+The download is checked before it runs.	O download é conferido antes de ser executado.
 This launcher closes when Setup starts; choose Update there.	Este launcher fecha quando o Setup começa; escolha Atualizar lá.
 OpenStrand update	Atualização do OpenStrand
 Downloading {1}...	Baixando {1}...
@@ -5575,12 +5575,10 @@ Play on alone	Continuar sozinho
 Not joined: the group's server did not answer.	Você não entrou: o servidor do grupo não respondeu.
 You play on alone in {1}.	Você continua jogando sozinho em {1}.
 The orders you finish go to the group when its server is back.	Os pedidos que você concluir vão para o grupo quando o servidor voltar.
-You joined with a copy of another player's cargo ({#1} items). What should happen to it? ({#2} s)	Você tem uma cópia da carga de outra pessoa ({#1} itens). O que fazer com ela? ({#2} s)
-You joined with a copy of another player's cargo ({#1} item). What should happen to it? ({#2} s)	Você tem uma cópia da carga de outra pessoa ({#1} item). O que fazer com ela? ({#2} s)
-Story cargo only ({#1} put aside, kept safe)	Só carga da história ({#1} à parte, em segurança)
-Story cargo only (nothing to put aside)	Só carga da história (nada a separar)
-Remove the copies of theirs ({#1} put aside, kept safe)	Tirar as cópias do que é da outra pessoa ({#1} à parte, em segurança)
-Remove the copies of theirs (nothing to put aside)	Tirar as cópias do que é da outra pessoa (nada a separar)
+You joined with a copy of another player's cargo ({#1} items). Keep it, or put it aside? What is put aside is kept safe. ({#2} s)	Você tem uma cópia da carga de outra pessoa ({#1} itens). Ficar com ela ou deixar à parte? O que fica à parte é guardado em segurança. ({#2} s)
+You joined with a copy of another player's cargo ({#1} item). Keep it, or put it aside? What is put aside is kept safe. ({#2} s)	Você tem uma cópia da carga de outra pessoa ({#1} item). Ficar com ela ou deixar à parte? O que fica à parte é guardado em segurança. ({#2} s)
+Put it aside ({#1})	Deixar à parte ({#1})
+Only what they carry ({#1})	Só o repetido ({#1})
 No answer in time: you keep the copy of the other player's cargo.	Sem resposta a tempo: você fica com a cópia da carga da outra pessoa.
 Your other game has already answered this for this save.	Seu outro jogo já respondeu isso para este save.
 That answer stands.	Essa resposta vale.

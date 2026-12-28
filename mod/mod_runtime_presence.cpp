@@ -86,10 +86,10 @@ namespace mod_runtime {
         if(client.online()!=othersState->relayOnline){othersState->relayOnline=client.online();
             note(othersState->relayOnline?"RELAY online (broadcast)\n":"RELAY offline: everybody near has left\n");}
         if(client.refusal()!=othersState->refusalTold){   // once per refusal: it stays until the server takes the player
-            othersState->refusalTold=client.refusal();
-            if(client.refusal()!=ds::broadcast::Refusal::None){
-                note(("RELAY refused this player: "+ds::netstats::refusalText(client.refusal())+"\n").c_str());
-                storyLines.push_back(mod::debugmenu::wide("OpenStrand: "+ds::netstats::refusalText(client.refusal())));}}
+            othersState->refusalTold=client.refusal();othersState->refusalShown=false;
+            if(client.refusal()!=ds::broadcast::Refusal::None)note(("RELAY refused this player: "+ds::netstats::refusalText(client.refusal())+"\n").c_str());}
+        if(!othersState->refusalShown&&ds::netstats::worthSaying(client.refusal(),(now-std::min(now,othersState->linkSince))/1000)){
+            othersState->refusalShown=true;storyLines.push_back(mod::debugmenu::wide("OpenStrand: "+ds::netstats::refusalText(client.refusal())));}
         if(linkChanged||now-othersState->linkWritten>=mod::activeTimers().relayStatusLogMs)linkStateWrite(now);
         if(now-othersState->relayNotedAt>=mod::activeTimers().relayStatusLogMs){othersState->relayNotedAt=now;auto& k=client.counters();std::ostringstream o;
             o<<"RELAY broadcast "<<(othersState->relayOnline?"online":"offline")<<" near "<<client.nearby().size()<<" taken "<<crowd->size()<<" in "<<k.received<<" ("<<k.receivedBytes<<" bytes) out "<<k.sent<<" ("<<k.sentBytes

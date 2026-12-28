@@ -3780,7 +3780,7 @@ Download and install {1}	{1} 다운로드 및 설치
 Download and install	다운로드 및 설치
 Checking the release page...	릴리스 페이지 확인 중...
 Download OpenStrand {1} and run its Setup?	다운로드하고 설치 프로그램을 실행할까요? OpenStrand {1}
-The download is checked against the SHA-256 published with the release.	다운로드한 파일은 릴리스와 함께 공개된 SHA-256으로 검증해요.
+The download is checked before it runs.	다운로드한 파일은 실행하기 전에 확인해요.
 This launcher closes when Setup starts; choose Update there.	설치 프로그램이 시작되면 이 런처는 닫혀요. 거기서 업데이트를 선택해요.
 OpenStrand update	OpenStrand 업데이트
 Downloading {1}...	{1} 다운로드 중...
@@ -5575,12 +5575,10 @@ Play on alone	혼자 이어서 플레이
 Not joined: the group's server did not answer.	참가하지 않았어요. 그룹 서버가 응답하지 않았어요.
 You play on alone in {1}.	{1}에서 혼자 이어서 플레이해요.
 The orders you finish go to the group when its server is back.	완료한 의뢰는 서버가 다시 켜지면 그룹에 전해져요.
-You joined with a copy of another player's cargo ({#1} items). What should happen to it? ({#2} s)	다른 플레이어의 화물 사본({#1}개)이 있어요. 어떻게 할까요? ({#2}초)
-You joined with a copy of another player's cargo ({#1} item). What should happen to it? ({#2} s)	다른 플레이어의 화물 사본({#1}개)이 있어요. 어떻게 할까요? ({#2}초)
-Story cargo only ({#1} put aside, kept safe)	스토리 화물만 ({#1}개는 안전하게 보관)
-Story cargo only (nothing to put aside)	스토리 화물만 (따로 둘 것 없음)
-Remove the copies of theirs ({#1} put aside, kept safe)	상대 화물의 사본 빼기 ({#1}개는 안전하게 보관)
-Remove the copies of theirs (nothing to put aside)	상대 화물의 사본 빼기 (따로 둘 것 없음)
+You joined with a copy of another player's cargo ({#1} items). Keep it, or put it aside? What is put aside is kept safe. ({#2} s)	다른 플레이어의 화물 사본({#1}개)이 있어요. 그대로 둘까요, 따로 둘까요? 따로 둔 화물은 안전하게 보관돼요. ({#2}초)
+You joined with a copy of another player's cargo ({#1} item). Keep it, or put it aside? What is put aside is kept safe. ({#2} s)	다른 플레이어의 화물 사본({#1}개)이 있어요. 그대로 둘까요, 따로 둘까요? 따로 둔 화물은 안전하게 보관돼요. ({#2}초)
+Put it aside ({#1})	따로 두기 ({#1}개)
+Only what they carry ({#1})	겹치는 것만 ({#1}개)
 No answer in time: you keep the copy of the other player's cargo.	시간이 지나서 다른 플레이어의 화물 사본을 그대로 둬요.
 Your other game has already answered this for this save.	이 세이브에 대해서는 다른 게임에서 이미 답했어요.
 That answer stands.	그 답이 유지돼요.

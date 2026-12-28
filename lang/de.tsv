@@ -3780,7 +3780,7 @@ Download and install {1}	{1} herunterladen und installieren
 Download and install	Herunterladen und installieren
 Checking the release page...	Release-Seite wird geprüft...
 Download OpenStrand {1} and run its Setup?	OpenStrand {1} herunterladen und sein Setup ausführen?
-The download is checked against the SHA-256 published with the release.	Der Download wird mit dem SHA-256 abgeglichen, das beim Release veröffentlicht wurde.
+The download is checked before it runs.	Der Download wird vor dem Start geprüft.
 This launcher closes when Setup starts; choose Update there.	Dieser Launcher schließt sich, wenn das Setup startet; wähle dort Aktualisieren.
 OpenStrand update	OpenStrand-Update
 Downloading {1}...	{1} wird heruntergeladen...
@@ -5575,12 +5575,10 @@ Play on alone	Allein weiterspielen
 Not joined: the group's server did not answer.	Nicht beigetreten: Der Server der Gruppe hat nicht geantwortet.
 You play on alone in {1}.	Du spielst allein weiter in {1}.
 The orders you finish go to the group when its server is back.	Die Aufträge, die du abschließt, gehen an die Gruppe, wenn ihr Server wieder da ist.
-You joined with a copy of another player's cargo ({#1} items). What should happen to it? ({#2} s)	Du hast eine Kopie der Fracht einer anderen Person dabei ({#1} Teile). Was soll damit passieren? ({#2} s)
-You joined with a copy of another player's cargo ({#1} item). What should happen to it? ({#2} s)	Du hast eine Kopie der Fracht einer anderen Person dabei ({#1} Teil). Was soll damit passieren? ({#2} s)
-Story cargo only ({#1} put aside, kept safe)	Nur Story-Fracht ({#1} beiseitegelegt, sicher verwahrt)
-Story cargo only (nothing to put aside)	Nur Story-Fracht (nichts beiseitezulegen)
-Remove the copies of theirs ({#1} put aside, kept safe)	Doppelte Fracht entfernen ({#1} beiseitegelegt, sicher verwahrt)
-Remove the copies of theirs (nothing to put aside)	Doppelte Fracht entfernen (nichts beiseitezulegen)
+You joined with a copy of another player's cargo ({#1} items). Keep it, or put it aside? What is put aside is kept safe. ({#2} s)	Du hast eine Kopie der Fracht einer anderen Person dabei ({#1} Teile). Behalten oder beiseitelegen? Beiseitegelegtes wird sicher verwahrt. ({#2} s)
+You joined with a copy of another player's cargo ({#1} item). Keep it, or put it aside? What is put aside is kept safe. ({#2} s)	Du hast eine Kopie der Fracht einer anderen Person dabei ({#1} Teil). Behalten oder beiseitelegen? Beiseitegelegtes wird sicher verwahrt. ({#2} s)
+Put it aside ({#1})	Beiseitelegen ({#1})
+Only what they carry ({#1})	Nur Doppeltes ({#1})
 No answer in time: you keep the copy of the other player's cargo.	Keine Antwort: Du behältst die Kopie der Fracht der anderen Person.
 Your other game has already answered this for this save.	Dein anderes Spiel hat das für diesen Spielstand schon beantwortet.
 That answer stands.	Diese Antwort gilt.

@@ -70,4 +70,11 @@ bool addTyped(ci_invite& v,const std::string& text){
         const int slot=v.n<CI_MAX_ROUTES?v.n++:v.n-1;v.route[slot].kind=placeOf(ip)==Place::Vpn?CI_VPN:CI_INTERNET;for(int k=0;k<4;++k)v.route[slot].ip[k]=uint8_t(ip>>(24-8*k));
         return true;}
     return false;}
+bool own(const ci_invite& invite,uint32_t key){
+#ifndef MUTANT_REACH_OWN_ASKED
+    return key&&invite.secret==key;
+#else
+    return false;
+#endif
+}
 }

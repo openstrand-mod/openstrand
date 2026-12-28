@@ -3780,7 +3780,7 @@ Download and install {1}	Télécharger et installer {1}
 Download and install	Télécharger et installer
 Checking the release page...	Consultation de la page des versions…
 Download OpenStrand {1} and run its Setup?	Télécharger OpenStrand {1} et lancer son installateur ?
-The download is checked against the SHA-256 published with the release.	Le téléchargement est vérifié avec le SHA-256 publié avec la version.
+The download is checked before it runs.	Le téléchargement est vérifié avant d'être lancé.
 This launcher closes when Setup starts; choose Update there.	Ce lanceur se ferme au démarrage de l’installateur ; choisissez Mettre à jour dedans.
 OpenStrand update	Mise à jour d’OpenStrand
 Downloading {1}...	Téléchargement de {1}…
@@ -5575,12 +5575,10 @@ Play on alone	Continuer sans les autres
 Not joined: the group's server did not answer.	Tu n’as pas rejoint : le serveur du groupe n’a pas répondu.
 You play on alone in {1}.	Tu continues sans les autres dans {1}.
 The orders you finish go to the group when its server is back.	Les commandes que tu termines vont au groupe quand son serveur est de retour.
-You joined with a copy of another player's cargo ({#1} items). What should happen to it? ({#2} s)	Tu as une copie de la cargaison d’une autre personne ({#1} objets). Qu’en faire ? ({#2} s)
-You joined with a copy of another player's cargo ({#1} item). What should happen to it? ({#2} s)	Tu as une copie de la cargaison d’une autre personne ({#1} objet). Qu’en faire ? ({#2} s)
-Story cargo only ({#1} put aside, kept safe)	Cargaison de l’histoire seulement ({#1} de côté, en sécurité)
-Story cargo only (nothing to put aside)	Cargaison de l’histoire seulement (rien à mettre de côté)
-Remove the copies of theirs ({#1} put aside, kept safe)	Retirer les copies de ses affaires ({#1} de côté, en sécurité)
-Remove the copies of theirs (nothing to put aside)	Retirer les copies de ses affaires (rien à mettre de côté)
+You joined with a copy of another player's cargo ({#1} items). Keep it, or put it aside? What is put aside is kept safe. ({#2} s)	Tu as une copie de la cargaison d’une autre personne ({#1} objets). La garder ou la mettre de côté ? Ce qui est mis de côté reste en sécurité. ({#2} s)
+You joined with a copy of another player's cargo ({#1} item). Keep it, or put it aside? What is put aside is kept safe. ({#2} s)	Tu as une copie de la cargaison d’une autre personne ({#1} objet). La garder ou la mettre de côté ? Ce qui est mis de côté reste en sécurité. ({#2} s)
+Put it aside ({#1})	Mettre de côté ({#1})
+Only what they carry ({#1})	Seulement les doubles ({#1})
 No answer in time: you keep the copy of the other player's cargo.	Pas de réponse à temps : tu gardes la copie de la cargaison de l’autre personne.
 Your other game has already answered this for this save.	Ton autre jeu a déjà répondu pour cette sauvegarde.
 That answer stands.	Cette réponse reste valable.

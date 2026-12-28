@@ -25,7 +25,7 @@ struct Runtime::OthersState {
     int shotSocketLastError=0;
     // The link in words (core/netstats.h): the counters of the last stats line, the state the launcher is told and since when,
     // and the refusal the player has been told.
-    ds::netstats::Counters netPrev;uint64_t netPrevAt=0;std::string linkState;uint64_t linkSince=0,linkWritten=0;ds::broadcast::Refusal refusalTold=ds::broadcast::Refusal::None;
+    ds::netstats::Counters netPrev;uint64_t netPrevAt=0;std::string linkState;uint64_t linkSince=0,linkWritten=0;bool refusalShown=false;ds::broadcast::Refusal refusalTold=ds::broadcast::Refusal::None;
     mod::others::Nearest othersNearest;
     // Between the ticks (othersFrame, glide.h): each driven Sam body's places, shown a little in the past; Want::goal points at shown
     // for the tick's drive, and its backpack copy's place against the body moves the cases on its back with it.

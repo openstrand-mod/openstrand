@@ -41,8 +41,9 @@ group gets duplicates.
 
 With the rule `ask` and something to put aside, the server answers the first hello with a question (how many items, how
 many each answer would put aside, the seconds left). The mod holds those items out of every report and shows the game's own
-dialog (`joinerask.h`, drawn by `storydialog.h`) with three buttons: Story cargo only, Remove the copies of theirs,
-Keep it. Keep it is the last button, the one the game focuses, and backing out only asks again after 15 s. The question
+dialog (`joinerask.h`, drawn by `storydialog.h`): **Put it aside**, **Only what they carry** (left out when the others carry
+none of it) and **Keep it**. Gear is not counted: weapons and equipment, and whatever sits in a gear place on the body, such as the
+spare boots on their clip, so a friend who joins at the first steps of a new story is asked nothing. Keep it is the last button, the one the game focuses, and backing out only asks again after 15 s. The question
 ends with the answer, with the time running out (`joiner_cargo_timeout_seconds`, then the rule's fallback
 `joiner_cargo_fallback`, with a notice), or when the player's other game of the same account answers first. A reload during the
 question asks again and repeats nothing. If the game's dialogs are off or refused, the fallback decides at once.

@@ -229,13 +229,13 @@ const std::vector<Option> base{
     {"Home","","Project and issue tracker","Opens the OpenStrand page in your browser, where you can report a problem.",W::Click,H::Me,S::Plain},
     {"Diagnose","","Send diagnostics","Saves a zip of logs for a bug report on your desktop. Nothing is uploaded. Look inside before you share it.",W::Click,H::Me,S::Plain},
     {"Remove","","Remove OpenStrand","Takes OpenStrand out of the game folder. Your co-op saves and settings stay.",W::Click,H::Me,S::Plain},
-    {"UpdateCheck","","Check for updates","Asks the release page whether a newer version exists. Nothing about you is sent.",W::Click,H::Me,S::InDevelopment},
-    {"UpdateInstall","","Download and install","Downloads the newer version, checks it and installs it.",W::Click,H::Me,S::InDevelopment},
+    {"UpdateCheck","","Check for updates","Asks the release page whether a newer version exists. Nothing about you is sent.",W::Click,H::Me,S::Plain},
+    {"UpdateInstall","","Download and install","Downloads the newer version, checks it and installs it.",W::Click,H::Me,S::Plain},
     {"WhatsNew","","What is new","Shows what this version brought.",W::Click,H::Me,S::Plain},
     {"UpdateSkip","update_skipped","Skip this version","Stops the launcher from offering this version again. A later one is still offered.",W::Click,H::Me,S::InDevelopment},
-    {"UpdateAuto","update_check","Check once a day","Asks the release page for a newer version once a day. Nothing about you is sent.",W::NextStart,H::Me,S::InDevelopment},
+    {"UpdateAuto","update_check","Check once a day","Asks the release page for a newer version once a day. Nothing about you is sent.",W::NextStart,H::Me,S::Plain},
     {"UpdatePre","update_prereleases","Offer pre-releases","Also offers release candidates, which are newer but less tested.",W::NextStart,H::Me,S::InDevelopment},
-    {"","update_last","Last update check","When the launcher last asked for a newer version. It decides when the daily check is due.",W::NextStart,H::Me,S::InDevelopment},
+    {"","update_last","Last update check","When the launcher last asked for a newer version. It decides when the daily check is due.",W::NextStart,H::Me,S::Plain},
     {"","max_log_mb","Log size limit","The most disk space, in megabytes, that the launcher's and the game's logs may use. Only this file sets it.",W::NextStart,H::Me,S::Plain},
 };
 #else

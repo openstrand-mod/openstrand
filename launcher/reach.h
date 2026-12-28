@@ -24,4 +24,6 @@ std::string steps();
 inline constexpr const char* Guide="https://github.com/openstrand-mod/openstrand/blob/main/docs/players/friends-elsewhere.md";
 // "DSG-... 203.0.113.5": the invite and, behind it, the internet address of a host who forwards the port by hand. The address joins the invite's.
 bool addTyped(ci_invite&,const std::string& text);
+// The invite on the clipboard is this launcher's own (the host copied it for a friend): nothing to join. `key`: the group's, 0 none yet.
+bool own(const ci_invite&,uint32_t key);
 }

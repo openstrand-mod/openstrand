@@ -28,9 +28,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 |---|---:|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 130 | 0 | 0 | 0 | 0 | 130 |
 | [Working](#working) | 14 | 0 | 0 | 0 | 1 | 15 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 56 | 4 | 12 | 6 | 1 | 79 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 55 | 4 | 12 | 6 | 1 | 78 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 200 | 4 | 12 | 6 | 2 | 224 |
+| All | 199 | 4 | 12 | 6 | 2 | 223 |
 
 ## New — please test
 
@@ -587,8 +587,6 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
   - Task: Run the debug menu entries not yet checked live: a real gamepad's navigation and its both-sticks chord, `porter.material` pickup credit, `cargo.bytype` with other keys, and `bosses.replay_here` through the menu.
 - **Spawning and driving a truck or trike from the debug menu (`vehicles.truck`, `vehicles.bike`)** (id `debug-vehicles`): Experimental; needs the game. [status](../STATUS.md#debug-vehicles) · [record](verification/tools.md#debug-menu)
   - Task: Check whether a vehicle spawned from the debug menu is kept by a save and reload, and that it changes nothing else in the save (both unknown).
-- **Automatic updates: the launcher checks the release page** (id `auto-updates`): In development; needs no game. [status](../STATUS.md#auto-updates) · [reference](reference/features/auto-updates.md)
-  - Task: Run the launcher on Windows against the real release page and a test release: the offer, the download, the checksum refusal and the Setup start.
 - **Controller navigation in the launcher; Steam Deck** (id `launcher-controller`): In development; needs no game. [status](../STATUS.md#launcher-controller) · [reference](reference/features/launcher-controller.md)
   - Task: Run the launcher on Windows with a real controller, then on a Steam Deck (untested; whether the mod runs there is unknown): every page, popup, message box and the on-screen keyboard, and the Public servers page.
 - **Fast timers for automated checks (`test_fast_timers`; `--test-fast-timers`; refused in release builds)** (id `test-fast-timers`): In development; needs the game. [status](../STATUS.md#test-fast-timers) · [reference](reference/fast-timers.md)

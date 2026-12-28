@@ -43,11 +43,15 @@ bool shares(uint8_t kind){
     return kind==cargo::KindMaterial;
 #endif
 }
-// Worn and carried equipment: a weapon, a piece of equipment, a PCC, a ladder or a climbing anchor. Said in every hello (`gear`) so the
+// Worn and carried equipment: a weapon, a piece of equipment, a PCC, a ladder or a climbing anchor, and whatever sits in a place
+// of Sam's for gear (the spare boots on their clip are no other kind of thing than a crate is). Said in every hello (`gear`) so the
 // server never puts it aside by default (joiner_cargo_gear): a player stripped of their weapons cannot play. The case type is read
 // only for the records of the kinds that can be gear (the runtime), so a record whose type is not known is not named gear by it.
 bool isGear(const cargo::Record& r){
     const uint8_t k=cargo::kind(r);
+#ifndef MUTANT_CASELEDGER_GEAR_BY_KIND_ONLY
+    if(cargo::location(r)==OnPorter&&r.carrier==worldpost::CarrierSam&&worldpost::gearPlace(r.postSlot))return true;
+#endif
     return k==cargo::KindMainWeapon||k==cargo::KindSubWeapon||k==6||r.caseType==cargo::CaseWeapon||r.caseType==cargo::CaseEquipment||r.caseType==cargo::CaseMachine||r.caseType==cargo::CaseLadder||r.caseType==cargo::CaseRope;
 }
 bool stored(const std::string& where){return where=="vehicle"||where=="cart"||where=="shelf";}

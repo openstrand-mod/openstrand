@@ -1834,6 +1834,10 @@ static void ownGround(){
     for(auto& m:a.core.mine())CHECK(m.is!=Core::Mine::Ground);
 }
 static void joinerAside(){
+    // The first steps of a new story: nothing on him but the spare boots on their clip, which are a crate by their kind. Nothing is asked. In the backpack they are cargo.
+    for(int place:{15,10,18,1,9,19}){JoinerLab L("ask");L.g.rs.clear();const auto boots=L.g.add(Crate+9,0,2,100,100,20);if(auto* r=L.g.rec(boots)){r->carrier=mod::worldpost::CarrierSam;r->postSlot=uint8_t(place);}
+        for(int i=0;i<4;++i)L.pump();
+        CHECK(L.g.core.question().active==(place<10||place>18)&&L.g.count(Crate+9)==1&&L.server.stashedItems("bob")==0);}
     {JoinerLab L("order");L.pump();CHECK(L.g.count(Crate)==1);L.pump();   // hello out and answered; the next tick deletes the crates, the weapon stays
      CHECK(L.g.count(Crate)==0&&L.g.count(Crate+1)==0&&L.g.count(Other)==1);
      CHECK(L.server.stashedItems("bob")==2&&L.server.stashOf("bob")->at(0).items[0].amount==4);

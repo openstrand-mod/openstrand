@@ -43,6 +43,8 @@ std::vector<Point> points(const discovery::Sampler&,std::string* why=nullptr,uin
 // Sam himself as such a point (his actor's carrier component): construction 0, type 1. His slots are the places on his body (EDSBaggage2SlotType:
 // 1 back, 2..5 arms and waist, 11..13 weapon and utility pouches, 15 the boot clip, 16 the suit). Nothing when it is not readable.
 constexpr uint8_t CarrierSam=1;
+constexpr uint8_t FirstGearPlace=10,LastGearPlace=18;   // main weapon .. mask
+constexpr bool gearPlace(uint8_t kind){return kind>=FirstGearPlace&&kind<=LastGearPlace;}
 std::optional<Point> onSam(const discovery::Sampler&,uint64_t entity);
 // The kind of the slot a record on a carrier lies in; 0 when it is on none.
 uint8_t slotOf(const discovery::Sampler&,const cargo::Record&);

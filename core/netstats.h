@@ -147,6 +147,16 @@ inline std::string refusalText(broadcast::Refusal r) {
     return "The server refused this player (reason " + std::to_string(unsigned(r)) + "). Ask the host to look at the server's log.";
 }
 
+// When a refusal is worth a player's attention. "Signed in already" is what a returning player meets for a moment whenever his line comes back by
+// another way (the host's game was started again): the server lets go of his old line after some seconds and takes him. Said only when it lasts.
+constexpr uint32_t InUseS = 25;   // the server's own patience is 10 s
+inline bool worthSaying(broadcast::Refusal r, uint64_t lastedS) {
+#ifndef MUTANT_NETSTATS_IN_USE_AT_ONCE
+    if (r == broadcast::Refusal::IdInUse && lastedS < InUseS) return false;
+#endif
+    return r != broadcast::Refusal::None;
+}
+
 // ---- What the game tells the launcher -------------------------------------------------------------------------------------
 // The game writes `link-state.txt` in its folder every few seconds while it holds a relay address:
 //     openstrand-link 1
@@ -254,6 +264,7 @@ inline std::string launcherNote(const LinkState& s, int64_t nowSeconds) {
         if (s.reason == "full") r = broadcast::Refusal::Full;
         else if (s.reason == "in_use") r = broadcast::Refusal::IdInUse;
         else if (s.reason == "build") r = broadcast::Refusal::Build;
+        if (r != broadcast::Refusal::None && !worthSaying(r, s.seconds)) return std::string();
         const std::string text = refusalText(r);
         return text.empty() ? std::string("The server refused this player. Ask the host to look at the server's log.") : text;
     }

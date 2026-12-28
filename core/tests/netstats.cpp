@@ -99,9 +99,12 @@ int main() {
         check_msg(launcherNote(s, now).empty(), "a file from the future is not shown");
         s.updated = now - 40;
         check_msg(!launcherNote(s, now).empty(), "40 s old is still shown");
-        s.state = "refused"; s.seconds = 3; s.updated = now; s.reason = "in_use";
+        s.state = "refused"; s.seconds = InUseS - 1; s.updated = now; s.reason = "in_use";
+        check_msg(launcherNote(s, now).empty(), "a player whose line came back is not told about his own old one");
+        check_msg(!worthSaying(Refusal::IdInUse, 0) && worthSaying(Refusal::IdInUse, InUseS) && worthSaying(Refusal::Full, 0) && worthSaying(Refusal::Build, 0) && !worthSaying(Refusal::None, 100), "only that one waits");
+        s.seconds = InUseS;
         check_msg(launcherNote(s, now) == refusalText(Refusal::IdInUse), "a refusal is said in its own words");
-        s.reason = "full";
+        s.reason = "full"; s.seconds = 3;
         check_msg(launcherNote(s, now) == refusalText(Refusal::Full), "the server being full");
         s.reason = "build";
         check_msg(launcherNote(s, now) == refusalText(Refusal::Build), "another version");

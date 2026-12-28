@@ -2848,12 +2848,13 @@ void copyInvite(){
 void offerClipboard(){
     static DWORD lastClipboard=0;
     auto sequence=GetClipboardSequenceNumber();
-    if(sequence==lastClipboard||!OpenClipboard(window))return;
+    if(sequence==lastClipboard||updateDownloading||!OpenClipboard(window))return;   // while a new version is fetched: later
     lastClipboard=sequence;
     auto h=GetClipboardData(CF_UNICODETEXT);std::string value;
     if(h&&GlobalSize(h)<=CI_SCAN_MAX*2){auto p=static_cast<const wchar_t*>(GlobalLock(h));if(p){auto cap=GlobalSize(h)/sizeof(wchar_t);size_t n=0;while(n<cap&&p[n])++n;if(n<cap)value=utf8(std::wstring(p,n));GlobalUnlock(h);}}CloseClipboard();
     ci_invite invite{};char name[33],prompt[256];const char* prefix=GroupPrefix;   // a group invite (DSG-...)
     if(!ci_find_invite(value.data(),value.size(),prefix,&invite,name))return;
+    if(launcher::reach::own(invite,groupSecret))return;   // the host's own, copied for a friend
     ci_clipboard_prompt(name,prompt,sizeof(prompt));
     if(say(window,wtext(prompt).c_str(),L"OpenStrand invite",MB_YESNO|MB_ICONQUESTION)==IDYES){char code[CI_CODE_MAX];ci_encode(&invite,prefix,code,sizeof(code));set(Paste,wtext(code));goStep(1);switchTab(PagePlay);}
 }
@@ -2917,7 +2918,7 @@ void startUpdateDownload(bool confirmed){
     auto why=update::blocked(gameBusy());
     if(!why.empty()){say(window,wtext(why).c_str(),L"OpenStrand update",MB_OK|MB_ICONINFORMATION);return;}
     auto release=*updateOffer;
-    if(!confirmed&&say(window,wtext("Download OpenStrand "+release.tag+" and run its Setup?\n\nThe download is checked against the SHA-256 published with the release. This launcher closes when Setup starts; choose Update there. Your co-op saves and settings are kept.").c_str(),L"OpenStrand update",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
+    if(!confirmed&&say(window,wtext("Download OpenStrand "+release.tag+" and run its Setup?\n\nThe download is checked before it runs. This launcher closes when Setup starts; choose Update there. Your co-op saves and settings are kept.").c_str(),L"OpenStrand update",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
     updateDownloading=true;updateNote="Downloading "+release.tag+"...";
     updateJob.start([release]{updateGot=update::download(update::winhttpFetch,release);});
     updateShow();
@@ -2950,7 +2951,7 @@ void updateTick(){
     else if(o.state==S::Offline&&updateManual)updateNote=o.message+" Check your internet connection.";
     diagnostic.Line("update check: "+(updateNote.empty()?std::string("nothing to report"):updateNote));
     updateShow();
-    if(o.state==S::Available&&!updateManual&&!gameBusy()&&say(window,wtext("OpenStrand "+o.release.tag+" is available (this is "+COOP_VERSION+").\n\nDownload it now and run its Setup? The download is checked against the SHA-256 published with the release. Choose No to decide later: About has the button.").c_str(),L"OpenStrand update",MB_YESNO|MB_ICONQUESTION)==IDYES)
+    if(o.state==S::Available&&!updateManual&&!gameBusy()&&say(window,wtext("OpenStrand "+o.release.tag+" is available (this is "+COOP_VERSION+").\n\nDownload it now and run its Setup? The download is checked before it runs. Choose No to decide later: About has the button.").c_str(),L"OpenStrand update",MB_YESNO|MB_ICONQUESTION)==IDYES)
         startUpdateDownload(true);
 }
 // ---- Controller (padnav.h). A timer polls the pad while one of this launcher's windows is in front; the core decides

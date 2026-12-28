@@ -3558,6 +3558,15 @@ Live, two copies on one PC in a group, Episode 3 save; the host with the usual k
 Not seen yet: the launcher's list of keys used by somebody new to it, a keyboard that is not American, the Xbox app's version.
 
 <a id="first-start"></a>
+## Updating from inside the launcher (2026-12-28)
+
+Live on a second PC against the project's real release page, with the public v0.11.0 freshly installed:
+
+- The launcher offered v0.11.1 by itself soon after its start, with a question; after **Yes** it downloaded the Setup, checked it, started it and closed. Setup offered **Update**, and afterwards v0.11.1 was installed and started.
+- A newer test build's Setup over that install said "Your co-op saves and settings stay"; the player's name and settings were kept.
+
+Not seen live: a download that does not match its checksum and a line that breaks off (both covered by tests), and **What is new** after an update.
+
 ## The first start of a new player (2026-12-28)
 
 Guide: [first-time.md](players/first-time.md). Live on a second PC that had neither the mod nor a save of the game, with its own Steam account:
@@ -3566,5 +3575,9 @@ Guide: [first-time.md](players/first-time.md). Live on a second PC that had neit
   launcher said that the server has the newest save.
 - A friend joined that group from another PC with the invite, through Steam, 3.3 seconds after the launcher began to look. The host's Windows had blocked the server's incoming connections; it made no difference.
 - It found that the button of the page **Host a game** lay below extras, that the title card spoke of Continue where there was no save, that the Welcome card covered the order's lines, and that the first order's packages were called "Cargo" in the menu; all fixed, the last not seen in the game since.
+
+- Repeated the same day with a later build, the host on the second PC: the menu named the first order's packages (Smart Drugs, with the order, the weight and how far away each lies). The friend came in through Steam from the first PC, with no co-op save, and stood next to the host in the new story.
+- The host's game was closed: the friend stayed connected and played on, because server and Steam link belong to the launcher. When the host started the game again the friend's line was gone for some 15 seconds and came back by itself; both saw each other again.
+- It found that a host who had copied the invite was asked to join it, that the friend was asked what to do with "another player's cargo" that was the spare boots, and that the friend read "Another game is already signed in" while the line came back. All three are fixed and covered by tests; the fixes were not yet seen in the game.
 
 Not seen yet: somebody who has never used a mod doing it, and a host and a friend in two homes.

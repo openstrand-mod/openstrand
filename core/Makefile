@@ -161,6 +161,6 @@ $(BUILD)/netstats-tests: tests/netstats.cpp netstats.h broadcast.h relay.h | $(B
 	$(CXX) $(CXXFLAGS) tests/netstats.cpp -o $@
 netstats-test: $(BUILD)/netstats-tests
 	./$(BUILD)/netstats-tests
-	python3 -B ../mod/mutants.py --sources tests/netstats.cpp --prefix $(BUILD)/mutant-netstats- NETSTATS_REST NETSTATS_WRAP NETSTATS_STALE NETSTATS_REFUSAL NETSTATS_PARSE NETSTATS_SLOW
-	@echo netstats mutants killed: 6
+	python3 -B ../mod/mutants.py --sources tests/netstats.cpp --prefix $(BUILD)/mutant-netstats- NETSTATS_REST NETSTATS_WRAP NETSTATS_STALE NETSTATS_REFUSAL NETSTATS_PARSE NETSTATS_SLOW NETSTATS_IN_USE_AT_ONCE
+	@echo netstats mutants killed: 7
 .PHONY: netstats-test
