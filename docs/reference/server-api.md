@@ -581,6 +581,14 @@ The mod carries no private key; the launcher fetches a notice token (`POST .../c
   - Special rules: Cap: 256 structures/player (`429`). Authority chosen per structure among reports `< 60 s` old:
     builder (`built==1`, lowest `party` on tie), else lowest `party`. Only authority's entry is served, never back to
     authority.
+- `orderdone` ([One hand-in for everyone](features/one-hand-in.md))
+  - Payload: `key` a mission id (`1..2^32-1`), `value` (`1` handed in, `0` taken back), `data` empty or `[facility, state, limit]` (only with `value` 1;
+    whole numbers: the facility's unit `0..1000000`, its connection `1..3`, the stars it may give `0..5`, `0` not known)
+  - Rule: `cargo` (`403` `orders-off` when off; nothing is handed out then)
+  - Expiry / persistence: 90 days, saved in the world file (`orders_done`)
+  - Special rules: One entry per mission, party 0. The first to say it stays the sender. A later `1` adds the data: for the same facility the
+    higher `state` and `limit` are kept, another facility or empty data changes nothing. `0` is taken only from that sender and stays as a `0` entry,
+    so that everyone reads it. Read gives `age`, `name`, `own` and `data`; the sender's own entry comes back too. Cap: 1024 missions (`429` `event-limit`).
 - `timer`
   - Payload: `key` (mission id shifted left 20 bits, or the timer id in the low 20 bits), `value` (the timer's state plus one:
     `0` not started, `1` running, `2` paused, `3` stand-by, `4` ended), `data: [timer id, limit s, elapsed s, display]`;

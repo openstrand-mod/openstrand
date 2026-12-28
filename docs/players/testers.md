@@ -81,7 +81,7 @@ one of you hosts.
 - **Two or more players, the way to test:** a group server. One player hosts it from the launcher, or on a rented machine, and sends
   the `DSG-...` invite. Hosting from the launcher: **Play**, **Host a game**, **Shared story** or **Each our own story**, then
   **Start the shared story**; the host's Windows Firewall must allow the server's port, and players in other
-  homes need a route to the host (**Friends can join through Steam** when all have the Steam version, the launcher's **Open my router's port while I host** setting, a port forwarded by hand,
+  homes need a route to the host (**Friends can join through Steam** when all have the Steam version, the box **My friends are not at my home: open my router's port while I host** on **Host a game**, a port forwarded by hand,
   or a VPN: [friends who are not in your home](friends-elsewhere.md)). A rented machine avoids this:
   [group-server.md](../hosting/group-server.md#hosting-from-the-launcher),
   [rented-server.md](../hosting/rented-server.md).
@@ -97,7 +97,7 @@ under **Live tests wanted** the steps and the expected result.
 
 - **By group.** Start with **New — please test**: the story co-op tasks of this release, most important first. Play
   the story together on a group server and check cargo (set down, picked up, handed over, story cargo, cargo lying in the
-  world and MULE cargo, finishing an order early), the story panel (F4), the status screen (F5), story cases on the map, cutscenes together, fights and bosses, signals, rescue, lockers and vehicles. **The main server and the Strandbox** are for testing too: matches, races and jobs with **F11**, building with **F6**, several people building one job, and above all more than two players
+  world and MULE cargo, finishing an order early), the group menu (F4), its mod status page (F5), story cases on the map, cutscenes together, fights and bosses, signals, rescue, lockers and vehicles. **The main server and the Strandbox** are for testing too: matches, races and jobs with **F11**, building with **F6**, several people building one job, and above all more than two players
   at once, which nobody has tried yet. **Working** lists
   features that already pass; a run on another PC or in another home is still useful. **In development — not ready for
   testing** (voice and the server directory) is not for testers yet: do not report these as bugs. The two-player lobby was retired on 2026-12-07. Terms:
@@ -197,12 +197,15 @@ player.
 | Hold F1 | The co-op keys that work in your session |
 | F11 | On a server open to everyone: what there is to play and who is here; **Del** there silences or reports somebody |
 | F6 | On such a server and in **Play solo**: build a job from the air |
-| P | The server, who is online, who is near, the server's rules |
-| Y | Text chat, where the rules allow it: type, Enter sends to everyone on the server, Esc cancels |
+| F4 | The group menu: what happened while you were away, everyone's cargo, the story, who is here, the history, the settings and what does not work. A press, not held. On a controller: both sticks |
+| P or O | The group menu's **Players** page: who is near and on the server, the deliveries under way, the server's rules and statistics |
+| Y or Enter | Text chat, where the rules allow it: type, Enter sends to everyone on the server, Esc cancels. The lines stand at the left |
 | Hold X | Eight ready lines to say, also where there is no text chat; move the mouse or press 1 to 8, let go to send |
 | F2 | Mark a problem in the logs |
-| Hold F4 | The group panel of a shared story order: every case and who has it, the players, the rules and open questions |
-| F5 | The mod status screen: what OpenStrand does in your game and what is not working. F5 turns the page, Esc closes it. A screenshot of it helps a report |
+| F5 | The group menu's **Mod status** page: what OpenStrand does in your game and what is not working. A screenshot of it helps a report |
+
+With **Group menu** off, F4 is held for the group panel of a shared story order, P opens the server page, O is held for
+the player list, and F5 turns the pages of the status screen (Esc closes it).
 
 Where the rules allow it, the game's map shows the other players on the same part of the world.
 

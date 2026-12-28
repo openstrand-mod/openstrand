@@ -7,8 +7,9 @@ board](../server-api.md#chat-map-pins-travel-board-colours-and-statistics). Conf
 [docs/verification/mod.md](../../verification/mod.md).
 
 Opt in with `"group_board": true` beside `online_server`, `strand_notices` with its `strand_token`, `game_thread` and
-`puppet_probe`. Each player keeps their own save and orders. P opens the existing server/player page; Next page reaches the
-delivery board. No new key is assigned. This also enables that page when `server_info` is off. The board uses its own
+`puppet_probe`. Each player keeps their own save and orders. P opens the group menu's **Players** page, which lists the deliveries under way by the
+order's name, with who is on each and the number of cases. Without the [group menu](group-menu.md), P opens the server/player page and Next page reaches the
+delivery board, which also has the destination and cargo classes. No new key is assigned. This also enables that page when `server_info` is off. The board uses its own
 worker for GET/POST `…/coop/board`, under the server URL's prefix, with the notice token in `X-Coop-Token`.
 
 The mod reads the static mission table once a second while in the world. Only orders in progress are listed. A changed

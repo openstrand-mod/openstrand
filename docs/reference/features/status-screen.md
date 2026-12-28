@@ -10,6 +10,9 @@ box "Mod status screen" under Group settings; it writes `"status_screen":false` 
 
 ## What the player sees
 
+With the [group menu](group-menu.md) (the default where the overlay draws), F5 opens its **Mod status** page. The rest of this section describes the
+screen shown without the menu.
+
 - **The key.** In play, F5 opens page 1 and each press turns the page; after the last page it closes. Escape closes it. A cutscene, a load,
   the pause menu and photo mode close it (the HUD is not drawn over the pause menu), and it does not come back by itself.
 - **Pages.** Summary (version and build, server, play mode, the number of problems in yellow); Problems ("Not working": features asked for

@@ -74,7 +74,7 @@ The eight discovery RVA keys: `discovery_player_rva`, `discovery_worldnode_rva`,
 | `test_mode.materials` | integer 0..254 | 85 (U) | The key that drops a set of material crates; 0: none | [doc](features/test-mode.md) |
 | `test_mode.stamina`, `test_mode.blood`, `test_mode.battery` | bool | true | Keeps that gauge full; F3 switches it for the session | [doc](features/test-mode.md) |
 | `route` | string `DSR1-...`, at most 4000 characters | absent | The route challenge this game runs | [doc](features/route-challenges.md) |
-| `route_record_key` | integer 0..254 | 75 (K) | The key that starts and stops recording a route; 0: off | [doc](features/route-challenges.md) |
+| `route_record_key` | integer 0..254 | 0 (off) | The key that starts and stops recording a route; 0: off | [doc](features/route-challenges.md) |
 | `own_keys` | string `ping=G,like=B` | absent | Where the player put the mod's keys (`common/ownkeys.h` has the names). Everywhere else in this file a key is its usual one; this says which key on the board is read for it. Two keys always change places, so none of them meet | [doc](launcher-options.md) |
 | `route_together` | bool | false | K at the start starts the challenge with the players near who run it too | [doc](features/route-challenges.md) |
 
@@ -292,8 +292,8 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `group_rescue` | bool | false | N gives a downed or caught player within 3 m blood | [doc](features/rescue.md#blood-for-a-downed-or-caught-player) |
 | `group_pull_free` | bool | false | N assists an active BT struggle before giving blood | [doc](features/rescue.md#helping-a-caught-player-struggle-free) |
 | `group_scan` | bool | false | Odradek scans sent to the players near, theirs told and shown | [doc](features/odradek-scan.md) |
-| `group_roster` | bool | false | Hold O for the player list | [doc](features/roster.md) |
-| `story_panel` | bool | false (launcher: on in group play) | Story order strip and held group panel, drawn with the game's own text | [doc](features/story-panel.md) |
+| `group_roster` | bool | false | O: the player list (the group menu's **Players** page) | [doc](features/roster.md) |
+| `story_panel` | bool | false (launcher: on in group play) | Story strip, hand-in card and vote card; the F4 key of the group menu | [doc](features/story-panel.md) |
 | `job_finder` | bool | false | Something to play from the server's jobs, on one key; needs `jobs`, `online_server` and `job_token` | [doc](features/job-finder.md) |
 | `play_key` | int | 122 (F11) | The finder's key; needs `job_finder` | [doc](features/job-finder.md) |
 | `play_as` | string | empty | What the player came for, chosen in the launcher: `matches` (also when empty), `deliver`, `people` or `build`. It decides the shelf the finder opens on, whether he is asked along, and what the first cards tell | [doc](features/job-finder.md#what-you-came-for) |
@@ -301,7 +301,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `job_tour` | bool | true | Before a server's job is played for the first time the camera flies along it once; any key ends it | [doc](features/overlay.md#the-flight-along-a-job) |
 | `job_links` | bool | false | On the main server: a published job's web link goes to the clipboard | [doc](features/job-finder.md) |
 | `people_on_way` | bool | true | People walk the roads of a server that has them, and the player's own ways on foot are sent to it as paths. `false`: neither | [doc](features/passers.md) |
-| `overlay` | bool | true | Drawing over the game's picture: the card on the title screen, the scoreboard of a points match and the Strandbox's building screens. `false`: the game's own captions only | [doc](features/overlay.md) |
+| `overlay` | bool | true | Drawing over the game's picture: cards, chat, the keys page, questions, the group menu, the scoreboard of a points match and the Strandbox's building screens. `false`: the game's own text and dialogues only | [doc](features/overlay.md) |
 | `status_screen` | bool | true | The mod status screen: what runs, what is not working and why; a short notice when a feature stops working | [doc](features/status-screen.md) |
 | `skip_bt_camera` | bool | false | The camera does not swing round to the scanner when BTs come near (the game's own option for it) | [doc](features/veteran.md) |
 | `hide_tips` | bool | false | The cards with tips stay away (the game's own option for them, Tips Display, at never) | [doc](features/veteran.md) |
@@ -316,13 +316,13 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `joiner_cargo` | string | `ask` | The player's standing answer to the joiner question: `ask`, `host`, `order`, `merge` | [doc](features/joiner-cargo.md) |
 | `joiner_restore_key` | int | 120 (F9) with `case_ledger`, else 0| Virtual-key code that gives back the items put aside at the join; 0 turns it off; needs `case_ledger` | [doc](features/joiner-cargo.md) |
 | `status_key` | int | 116 (F5) | Virtual-key code that opens the status screen and turns its pages; 0: no key; needs `status_screen` | [doc](features/status-screen.md) |
-| `story_panel_key` | int | 115 (F4) | Virtual-key code of the held group panel; needs `story_panel` | [doc](features/story-panel.md) |
+| `story_panel_key` | int | 115 (F4) | Virtual-key code that opens the group menu at a press; without the menu, the held group panel; needs `story_panel` | [doc](features/story-panel.md) |
 | `group_menu` | bool | true | One menu for what the group shares: what waits for the player, their things and who has them, what happened, what can be taken back; needs `overlay` and a server | [doc](features/group-menu.md) |
 | `group_menu_news` | bool | true | A card after a start with what happened while the player was away | [doc](features/group-menu.md#the-card-after-a-start) |
 | `suit_color` | string | "game" | The colour of Sam's suit: "game" (as the save has it) or "0" to "16", also one not earned yet | [doc](features/suit-color.md) |
 | `story_finish_myself` | bool | false | With `story_finish` = `one`, this player still hands in every story order themselves | [doc](features/one-hand-in.md) |
 | `replace_ruined_cargo` | bool | true | A ruined package of a main order does not end the order; any terminal gives a new one | [doc](features/ruined-cargo.md) |
-| `group_menu_key` | int | 0 | Virtual-key code that opens the menu; 0: a tap on `story_panel_key`, which held shows the group panel; needs `group_menu` | [doc](features/group-menu.md) |
+| `group_menu_key` | int | 0 | Virtual-key code that opens the menu; 0: `story_panel_key`; needs `group_menu` | [doc](features/group-menu.md) |
 | `story_card_terminal` | bool | true | The hand-in card at the terminal's menu; needs `story_panel` | [doc](features/story-panel.md#the-two-cards) |
 | `story_card_cutscene` | bool | true | The vote card during a group cutscene vote; needs `story_panel` | [doc](features/story-panel.md#the-two-cards) |
 | `group_carry` | bool | false | H carries a player near who is down or caught | [doc](features/carrying-players.md) |
@@ -646,14 +646,14 @@ A config names the players' own server; the players of a group meet on it:
   your existing strand](features/strand-server-client.md#offering-your-existing-strand)); off by default; the launcher
   writes it on in group play with `strand_token`, so the player's `offer_old` on that server decides; live: all 26 own
   structures of an Episode 3 save offered in about 3 minutes
-- `help_page`: hold F1: the co-op keys on the game's common telop ([The F1 page](features/help-page.md)). The launcher
+- `help_page`: hold F1: the co-op keys on a card (the game's common telop where the overlay cannot draw) ([The F1 page](features/help-page.md)). The launcher
   turns it on
 - `chat`: Y: text chat through the server ([Text chat](features/chat.md#text-chat)); requires `online_server` and
   `strand_token`. The launcher turns it on with the notice token
 - `quick_chat`: hold X: quick-chat wheel of eight fixed lines ([Quick chat in group
   play](features/chat.md#quick-chat-in-group-play); Y is taken by text chat); requires `chat`. Off by default; the
   launcher writes it beside `chat` when the player turned on **Quick chat wheel** under **Group settings** (`quick_chat=1` in `launcher.ini`)
-- `server_info`: P: the server, who is online and its rules on the game's common dialogue ([The server
+- `server_info`: P: the server, who is online and its rules (the group menu's **Players** page; without the menu the game's common dialogue) ([The server
   page](features/server-page.md#the-server-page)). The launcher turns it on
 - `player_map`: the other players on the game's map ([Players on the map](features/player-map.md#players-on-the-map));
   requires `online_server`, `strand_token`, the game provider and `game_thread`. The launcher turns it on with the
@@ -747,15 +747,15 @@ A config names the players' own server; the players of a group meet on it:
   play](features/deliveries-together.md)); requires `others`, `game_thread`, `puppet_probe`,
   `online_server` and `strand_token`. Off by default; the launcher writes it in group play with the notice
   token
-- `story_panel`: the order strip (under the game's order tracker, while a shared story order has something pending) and,
-  while `story_panel_key` is held, the group panel, drawn with the game's own HUD text ([Story orders on
-  screen](features/story-panel.md)); requires `game_thread`. `story_panel_key` is a virtual-key code
+- `story_panel`: the story strip (top left, while a shared story order has something pending), the hand-in card and the
+  vote card ([Story orders on screen](features/story-panel.md)); requires `game_thread`. `story_panel_key` opens the
+  [group menu](features/group-menu.md) at a press; without the menu, the group panel is shown while it is held. `story_panel_key` is a virtual-key code
   (default 115, F4); it refuses the keys this game and co-op use (the player list's O, PgUp, PgDn, [ and ] when
   `group_roster` is on, H, J, K, B, F1, F10, F11). Off by default; the launcher writes `story_panel` in group play.
   `story_card_terminal` and `story_card_cutscene` (both on with `story_panel`) draw the hand-in card at the terminal's menu and
   the vote card during a group cutscene vote; `false` turns one off
-- `group_roster`: hold O for the players on this server (near and far, distance, direction, state) and, while it is
-  held, ] and [ to watch one ([The player list in group play](features/roster.md)); the rule of `group_pings`. Off by
+- `group_roster`: O for the players on this server (near and far, distance, direction, state): the group menu's
+  **Players** page at a press; without the menu the list while O is held, with ] and [ to watch one ([The player list in group play](features/roster.md)); the rule of `group_pings`. Off by
   default; the launcher writes it when it is chosen on Group settings
 - `others_sound`, `others_voice`: the sound and voice sync ([Sound and voice from other bodies](features/sound-sync.md)). On by default, so the
   module sends and receives; nothing reaches the game until `others_sound_apply` (the Wwise detours and the replay) and `others_voice_apply` (the
@@ -810,7 +810,7 @@ Every option is listed with its audience and status in [launcher-options.md](lau
 | `cargo_labels` (`all`) | the same name | `few` or `none` |
 | `gestures` (0) | the same name | on |
 | `group_load` (0) | the same name | on, with cargo hand-over (the notice token and other players drawn) |
-| `own_keys` (absent) | the same name | when a key is not the usual one, in every kind of session. The other key settings always hold the usual codes: `route_record_key` K, `handover_key` H, `strandbox_key` F6 |
+| `own_keys` (absent) | the same name | when a key is not the usual one, in every kind of session. The other key settings always hold the usual codes: `handover_key` H, `strandbox_key` F6 |
 | (no key) | `hostile_key` | `85` (U) where hostile mode is written and no key is set |
 
 ## Names kept from the earlier project name

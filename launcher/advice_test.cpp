@@ -104,7 +104,7 @@ int main(){
         if(!x.recommended.empty()){int marks=0;for(auto& v:x.values)marks+=ad::listLabel(x,v).find("(recommended)")!=std::string::npos;check_msg(marks==1,"one value is marked: "+x.key);}
     }
     for(auto& k:keys)check_msg(seen.count(k),"a choice without a consequence: "+k);
-    check_msg(ad::switchEffect(none,"group_roster").find("Off: ")==0&&ad::switchEffect(none,"group_roster").find("\nOn: Hold O")!=std::string::npos,"an off switch says what on would do");
+    check_msg(ad::switchEffect(none,"group_roster").find("Off: ")==0&&ad::switchEffect(none,"group_roster").find("\nOn: Press O")!=std::string::npos,"an off switch says what on would do");
     {ad::Set on;on.choices.groupRoster=true;check_msg(ad::switchEffect(on,"group_roster")==ad::effect(on,"group_roster"),"an on switch says what it does");}
     check_msg(!ad::setting("no_such")&&ad::effect(none,"no_such").empty(),"an unknown key has none");
     // ---- the host's choices for everyone who joins

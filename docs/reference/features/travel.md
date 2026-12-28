@@ -6,7 +6,7 @@ player](../server-api.md#chat-map-pins-travel-board-colours-and-statistics). Con
 [configuration.md](../configuration.md). Status: [STATUS.md](../../../STATUS.md); evidence:
 [docs/verification/mod.md](../../verification/mod.md).
 
-`"travel":true` adds **Go to player** to the first P server page. It requires group play,
+`"travel":true` adds **Go to them** to a player on the group menu's **Players** page, and, without the menu, **Go to player** to the first P server page. It requires group play,
 `server_info`, `puppet_probe`, `game_thread`, the game provider, a broadcast relay and the
 player's `strand_token` for `online_server`. Both players enable it. The launcher's group
 config turns it on whenever it has a notice token (`launcher/README.md`); the server's rule
@@ -18,7 +18,7 @@ starts at `travel=nobody`. See [the server rules](../server-api.md#chat-map-pins
 Since 2026-12-23 the job finder's shelf **Who is here** is the usual way ([job finder](job-finder.md)). It takes the same grant, and holds the
 porter at the place until the ground is loaded instead of moving once, so structures near the other player do not matter there. The page below stays for servers without the finder.
 
-P → Go to player opens one player per page; **Next player**, **Go**, **Close** use the
+Without the menu, P → Go to player opens one player per page; **Next player**, **Go**, **Close** use the
 game's dialogue. Only eligible players in the same region appear. Go asks the server
 again, so a menu that stayed open cannot authorize an old destination. The destination
 comes from the relay; the requesting player never supplies coordinates. State and

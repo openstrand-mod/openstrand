@@ -1545,8 +1545,8 @@ status = "Experimental"
 verified = "2026-11-22"
 record = "docs/VERIFICATION.md#watching-another-player"
 next = "live-test"
-task = "Watch a player from the player list (not a lab command) and check what is unknown: the world streaming around a far player, sound, and gamepad input held back during the watch."
-test = "Setup: both games with `spectate` and `group_roster` on in a hand-written `mod.json` (not in the launcher yet). Do: hold **O**, press **]** to watch the other player, let them walk 300 m away, then press **Esc**. Expect: the camera follows behind the other player and the world loads around them, your porter does not move, and **Esc** gives back your own camera and controls."
+task = "Watch a player from the group menu's Players page or the player list (not a lab command) and check what is unknown: the world streaming around a far player, sound, and gamepad input held back during the watch."
+test = "Setup: both games with **Player list** and **Watch other players' deliveries** on. Do: press **O**, choose the other player, **Watch them**, let them walk 300 m away, then press **Esc**. Expect: the camera follows behind the other player and the world loads around them, your porter does not move, the top of the picture says **Stop watching**, and **Esc** gives back your own camera and controls."
 needs = "two-pcs"
 
 [[feature]]
@@ -1802,15 +1802,15 @@ needs = "two-pcs"
 
 [[feature]]
 id = "group-roster"
-name = "Player list and watching from it, hold O"
+name = "Player list and watching from it: O"
 pillar = "both"
 area = "together"
 keys = ["group_roster"]
 status = "In development"
 record = "docs/VERIFICATION.md#the-player-list-and-watching-a-player-in-group"
 next = "live-test"
-task = "Run the player list in the real game and check it is readable at 1280 x 720 and redraws cleanly; its fake-world test also has not been run yet."
-test = "Setup: both games with `group_roster` on in a hand-written `mod.json` (not in the launcher). Do: hold **O**; page with **PgUp**/**PgDn**; while holding **O** press **]** and **[**; release. Expect: a list of the players on the server with distance, direction and state, and your ping to the server in the title; **]** marks a player and shows a watching line and a HUD marker at their place; releasing stops it."
+task = "Check the group menu's Players page with other players in the real game (near and far, show the way, go to them, watch), and the held list without the menu at 1280 x 720; its fake-world test also has not been run yet."
+test = "Setup: both games with **Player list** on. Do: press **O**; choose the other player; **Show me the way**; close the menu with **Esc**. Expect: the **Players** page lists them near you or on this server with distance and direction, and a marker stands at their place."
 needs = "two-pcs"
 
 [[feature]]
@@ -1823,7 +1823,7 @@ rules = ["cargo_undo"]
 status = "In development"
 record = "docs/reference/features/group-menu.md"
 next = "build"
-task = "Bring the hand-in card and the votes into the menu, and play it with three players: decide the next start and go back to your own save from the menu, with a real keyboard, a mouse and a controller."
+task = "Play it with three players: decide the next start and go back to your own save from the menu, with a real keyboard, a mouse and a controller."
 needs = "two-pcs"
 
 [[feature]]
@@ -1851,7 +1851,7 @@ verified = "2026-12-28"
 record = "docs/VERIFICATION.md#one-hand-in-for-everyone-2026-12-28"
 next = "build"
 task = "Add the orders whose scenes can be left out, one by one, each compared with a normal hand-in."
-test = "Setup: two players in one shared story with orders 19 to 21 under way, **Finish story orders** on **One hand-in for everyone**. Do: one hands in order 20 at the Elder while the other is somewhere else. Expected: when the scenes are over, the other game says who handed it in, the package leaves the back, the Elder is on the network, and order 22 opens for both after 19 to 21."
+test = "Setup: two players in one shared story with orders 19 to 21 under way, **Finish story orders** on **One hand-in for everyone**. Do: one hands in order 20 at the Elder while the other is somewhere else. Expected: a few seconds after the hand-in, also while the first player is still in the terminal, the other game says who handed it in, the package leaves the back, the Elder is on the network once the first player has left the terminal and its scenes, and order 22 opens for both after 19 to 21."
 needs = "game"
 
 [[feature]]
@@ -1884,7 +1884,7 @@ needs = "game"
 
 [[feature]]
 id = "story-panel"
-name = "Story orders on screen: the order strip and the group panel, hold F4"
+name = "Story orders on screen: the story strip, the hand-in card and the vote card"
 pillar = "story"
 variant = ["shared"]
 area = "together"
@@ -1893,8 +1893,8 @@ status = "Experimental"
 verified = "partly 2026-12-05"
 record = "docs/VERIFICATION.md#the-group-story-display-story_panel"
 next = "live-test"
-task = "Check the strip and the panel at 1440p and with three players (two games at 1080p were checked: one row per element, hidden in cutscenes, loading and the pause menu; the hand-in card at the terminal)."
-test = "Setup: two players on one shared story order with the default settings (play style **Story with friends**), one holding a case. Do: look top-left under the order tracker; hold **F4**; open the pause menu while holding **F4**; start a cutscene. Expect: a strip of up to three lines saying who has which case and what the order waits for; the whole panel while **F4** is held, also over the pause menu, with your confirm button shown at the terminal options; nothing drawn in the cutscene."
+task = "Check the strip and the cards at 1440p and with three players (two games at 1080p were checked as game text: hidden in cutscenes, loading and the pause menu; the hand-in card at the terminal)."
+test = "Setup: two players on one shared story order with the default settings (play style **Story with friends**), one holding a case. Do: look at the top left; open the pause menu; open the terminal where the order is handed in; start a cutscene. Expect: a card of up to three lines saying who has which case and what the order waits for, nothing over the pause menu, the hand-in card at the terminal, and in the cutscene only the vote card."
 needs = "two-pcs"
 priority = 1
 
@@ -1909,7 +1909,7 @@ verified = "2026-12-05"
 record = "docs/reference/features/status-screen.md"
 next = "live-test"
 task = "Check it reads at 1440p and with two players in one group (one game at 1080p was checked: pages, F5 and Escape, the health of every feature)."
-test = "Setup: one game with the default settings. Do: press **F5**, press it again twice, press it a fourth time; press **F5** and then **Escape**; press **F5** and open the pause menu. Expect: three pages (Summary, Problems, On in this game) in the corner under the order tracker, the fourth press and Escape and the pause menu close it, \"No problems.\" on a clean game."
+test = "Setup: one game with the default settings. Do: press **F5**, press it again; press **F5** and then **Escape**. Expect: the group menu opens on **Mod status** with the version, what does not work, what waits and what is on (\"Everything works\" on a clean game); a second **F5** and **Escape** close it."
 needs = "game"
 priority = 1
 
@@ -3052,7 +3052,7 @@ status = "In development"
 record = "docs/reference/features/port-mapping.md"
 next = "live-test"
 task = "Run the launcher on a Windows PC behind a home router that has UPnP or NAT-PMP, host a group server with the setting on, and check from outside the home network that the invite's internet address connects, and that the router's table is empty after the launcher closes."
-test = "Setup: a Windows PC on a home router with UPnP or NAT-PMP switched on, OpenStrand installed, a friend (or a phone on mobile data) outside the home network. Do: in **Settings** turn on **Open my router's port while hosting (UPnP, NAT-PMP)**; in **Play** choose **Host a game**, **Each our own story** and **Host and play**; read the line under the status; look at the router's port-forwarding page; close the launcher and look again. Expect: a line that names the method and your internet address, the invite ending in that address, TCP and UDP 49100 listed on the router as OpenStrand, and the mapping gone after the launcher closes; on a router with UPnP off the line says no router answered and the manual forward instructions apply."
+test = "Setup: a Windows PC on a home router with UPnP or NAT-PMP switched on, OpenStrand installed, a friend (or a phone on mobile data) outside the home network. Do: in **Play**, **Host a game**, tick **My friends are not at my home: open my router's port while I host (UPnP, NAT-PMP)**; in **Play** choose **Host a game**, **Each our own story** and **Host and play**; read the line under the status; look at the router's port-forwarding page; close the launcher and look again. Expect: a line that names the method and your internet address, the invite ending in that address, TCP and UDP 49100 listed on the router as OpenStrand, and the mapping gone after the launcher closes; on a router with UPnP off the line says no router answered and the manual forward instructions apply."
 needs = "none"
 
 [[feature]]

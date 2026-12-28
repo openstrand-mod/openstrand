@@ -8,9 +8,16 @@ a file name without a folder is in `mod/`. The server side: [Text chat](../serve
 
 Configuration: `chat` (off by default; the launcher turns it on for group play).
 
-**Y** or **Enter** in the world starts a line (Enter not just after a list or a dialogue took one, `chat::EnterQuietMs`). What is typed shows on the game's common telop, **Enter** sends it, **Esc** drops it, and a
-game event, a menu or a dialogue ends typing. Lines go to everyone on the server and arrive in the game's info log as
+**Y** or **Enter** in the world starts a line (Enter not just after a list or a dialogue took one, `chat::EnterQuietMs`). **Enter** sends it, **Esc** drops it, and a
+game event, a menu or a dialogue ends typing. The Esc that ends a line does not reach the game. Lines go to everyone on the server and are shown as
 "Name: text", the sender's own included (so seeing it means the server has it). A game sees only what is said after it joined.
+
+### On the screen
+
+The overlay draws the chat (`chatfeed.h`, `mod_runtime_chat.cpp`): the lines at the left, the newest at the bottom, each for 14 s. While you type, a box
+with your line stands under them, and up to nine lines are there (five otherwise). Where the overlay cannot draw, what is typed is on the game's common
+telop and the lines come in the game's info log; the same while the Strandbox flight or a covered game display has the picture, and, for the rest of the
+session, after 4 s with a line to show and nothing drawn.
 
 While typing, a message hook on the game's window thread takes every key press (raw input and the window messages) away from
 the game and turns it into text with the player's keyboard layout; dead keys are not combined. Key releases still reach the

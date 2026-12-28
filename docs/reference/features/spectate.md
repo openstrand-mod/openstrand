@@ -7,6 +7,9 @@ repository root; a file name without a folder is in `mod/`. Configuration keys:
 
 Configuration: `spectate`.
 
+A watch is started from the group menu's **Players** page (**Watch them**, for a player near you) or, without the menu, from the
+[player list](roster.md). While it runs the overlay shows **Stop watching** with **Esc** at the top (the game's caption where it cannot draw).
+
 Built and tested without a game; the first version (free camera) ran live once and the game overrode it; the camera-stack route has not run live. `"spectate": true` opts into watching another nearby player's delivery
 in group play (requires `others`, `relay`, `game_thread` and `puppet_probe`). No new wire kinds are added:
 it follows players already shown by the relay and `otherBodies`.

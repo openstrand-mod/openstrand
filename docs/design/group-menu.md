@@ -23,7 +23,7 @@ What the game itself shows stays the game's: labels on cargo, markers on the map
 
 ## What the player sees
 
-One key opens the menu, the same key or Escape closes it. Mouse, keyboard and controller work on every page, as in the catalogue. The left side has the
+One press of a key opens the menu, the same key or Escape closes it. Mouse, keyboard and controller work on every page, as in the catalogue. The left side has the
 pages, the middle a list, the right side what is known about the chosen row and what can be done with it.
 
 | Page | List | Actions |
@@ -31,8 +31,10 @@ pages, the middle a list, the right side what is known about the chosen row and 
 | **While you were away** | What happened since the player was here last, newest first, under *Story*, *Your cargo*, *Your gear*: "Ann finished order 20", "Ben delivered 3 of your cases (order 38)", "A MULE took Ceramics from you", "Your gear is back: 5 with you, 11 in lockers" | Look at it on another page; take it back where that is possible |
 | **Cargo** | The player's things by place: *Waiting for you*, *With you*, *In your lockers*, *With others*, *Lying out there*, *Lost* | Fetch one or all, put back, mark on the map |
 | **Story** | The orders under way with their cases and who has them; who stands where in the story; open questions with the time left | Answer a question; go along with the group at the next start |
+| **Players** | Who is near and on the server, the deliveries under way, the server's name, statistics and rules | Show the way, go to them (where travel is allowed), watch |
 | **History** | The last things that happened to the player's cargo and story, and the saves the group kept | Take back; back to the own save at the next start |
 | **Settings** | The switches of what is on the screen and what is shared, as in the launcher | Change; what needs a restart says so |
+| **Mod status** | What does not work, what waits, what is on | none |
 
 The page **While you were away** opens by itself once after a start if something happened, as a card with at most five lines and the key for the rest. It
 never opens over a cutscene, a fight or a loading screen.
@@ -90,12 +92,13 @@ Nobody reads another player's lines. A line never holds an account id, only the 
 (`overlay_ui.cpp`, and as a picture by `overlay_shot`). `mod_runtime_groupmenu.cpp` reads the game, the server and the keys. Item names are the game's
 own, in the player's language, from the game's item list.
 
-Where the overlay cannot draw, today's panel, question box and **F9** stay as they are.
+Where the overlay cannot draw, the held panel, the game's question dialogue and pages, and **F9** stay as they are.
 
 ## Switches
 
-- `group_menu` (launcher: *Group menu*), on by default; off: today's panel and pages.
-- `group_menu_key`, by default the key of the group panel (F4). On a controller both sticks: a tap; held (350 ms) they are Strandbox's where it is on.
+- `group_menu` (launcher: *Group menu*), on by default; off: the held panel and the game-text pages.
+- `group_menu_key`, by default `story_panel_key` (F4), pressed. The player list's P and O and the status screen's F5 open their pages. On a controller both sticks: a tap; held (350 ms) they are Strandbox's where it is on.
+- Without a group (no server that shares cargo or the story) only *Players*, *Settings* and *Mod status* are there.
 - While the menu is open it holds the game's own input lock on the player's controls, as the dialogues do, and gives it back once
   nothing has been pressed for a moment: the B that closes the menu does nothing in the game.
 - `group_menu_news`: the card after a start.
@@ -122,4 +125,4 @@ thing, put it back, fetch all; take back a recycled case; each page with a contr
 1. The journal, the list of what waits, fetching single things, `aside`, `undo`.
 2. The menu's pages and pictures.
 3. In the game: *While you were away* and *Cargo*.
-4. *Story* (built: the page reads the story state document, and answers an early-finish question through `earlyfinish::Finish::reply`), *History* with the launcher's part, then *Settings* (built, see below). The hand-in card and votes move in.
+4. *Story* (built: the page reads the story state document, and answers an early-finish question through `earlyfinish::Finish::reply`), *History* with the launcher's part, then *Settings* (built, see below), *Players* and *Mod status* (built). The hand-in card and the votes are cards of the overlay beside the menu (built).

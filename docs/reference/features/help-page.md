@@ -1,13 +1,14 @@
 # The F1 page
 
-The co-op keys on the game's own caption. Engineering reference. Paths are relative to the repository root; a file
+The co-op keys, while F1 is held. Engineering reference. Paths are relative to the repository root; a file
 name without a folder is in `mod/`. Configuration keys: [configuration.md](../configuration.md). Status:
 [STATUS.md](../../../STATUS.md); evidence: [docs/verification/mod.md](../../verification/mod.md).
 
 Configuration: `help_page` (off by default; the launcher turns it on).
 
-While F1 is held in the world the game's common telop (the caption its HUD draws) lists the co-op keys that do something
-in this session; it goes on release, or when a game event starts, and comes back if the key is still held after it. No
+While F1 is held in the world a card of the [overlay](overlay.md) lists the co-op keys that do something in this session, in groups (**Your group**,
+**Next to a friend**, **Talk**, **The mod**; `help.cpp` `groups()`). Where the overlay cannot draw, the game's common telop (the caption its HUD draws)
+lists them. It goes on release, or when a game event starts, and comes back if the key is still held after it. No
 menu page opens and no input is taken from the game. `help.h`, `game_offsets.md`, "Common telop". The lab's `puppet.help`
 takes `at <pivot> <x> <y> <stamp>`, `show <stamp>` and `hide <stamp>`. Showing it ends any caption of the game's on the screen.
 

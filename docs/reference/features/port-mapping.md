@@ -14,8 +14,8 @@ Status: [STATUS.md](../../../STATUS.md#port-mapping).
 
 ## What the launcher does
 
-When **My friends are not at my home: open my router's port while I host** is ticked on **Play** → **Host a game** (the same
-setting as **Open my router's port while hosting** on **Settings**), the launcher asks the router as soon as that page opens
+When **My friends are not at my home: open my router's port while I host** is ticked on **Play** → **Host a game** (the only
+place of the setting), the launcher asks the router as soon as that page opens
 or the box is ticked, so that the invite shown there already has the internet address in it. If the server later gets another
 port, the first mapping is removed and the new one made. Then:
 
@@ -35,7 +35,7 @@ A router that maps the port but whose internet address is private or in the prov
 
 ## Settings
 
-`launcher.ini`, section `[launcher]`; a checkbox on **Settings**.
+`launcher.ini`, section `[launcher]`; a checkbox on **Play** → **Host a game**.
 
 | Key | Default | Meaning |
 |---|---|---|

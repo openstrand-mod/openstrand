@@ -359,12 +359,12 @@ already uses is named under the key lists.
 | **Finishing early** | Handing in a story order with cases missing: as the game allows, only when every friend with the order agrees (hold F10), or only with every case. The host may have set this. | everyone | New — please test |
 | **Skipping cutscenes** | Players in the same cutscene vote to skip it, or each skips alone. Holding F10 for 3 seconds always skips it for you alone. The host may have set this. | everyone | New — please test |
 | **Quick chat wheel** | Hold X in the game to pick one of eight fixed lines to say to the group. Needs text chat on the server. | you | New — please test |
-| **Watch other players' deliveries** | Watch a player near you make a delivery through their view, from the player list (hold O). Needs Player list and other players shown. | you | New — please test |
+| **Watch other players' deliveries** | Watch a player near you make a delivery through their view, from the group menu's Players page (press O). Needs Player list and other players shown. | you | New — please test |
 | **Fights together** | Players near each other fight a story boss with one health bar. A fight with catchers is offered to them, they may join as visitors, and your game joins theirs. Needs other players shown. | everyone | New — please test |
 | **Help each other** | Next to a friend who is caught or down: N helps them struggle free or gives them blood, H carries them. H carries while you carry one or a friend near you is down or caught, else it hands over cargo. Needs other players shown. | everyone | New — please test |
 | **Load cargo onto a friend's vehicle** | Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it. Needs other players shown and a server that keeps the cases. | everyone | New — please test |
 | **Gestures** | Keys 1 to 5 on the number pad make your character gesture, and the players near you see it. Group play only. | you | New — please test |
-| **Player list** | Hold O to list the players on the server with distance and state. [ and ] mark one and show where they are; the camera does not follow them. Needs other players shown. | you | New — please test |
+| **Player list** | Press O to see who is on the server, how far away and in what state, and be shown the way to them. Without the group menu, hold O. Needs other players shown. | you | New — please test |
 | **Share map pins** | The pins you put on your map show on the other players' maps with your name, and theirs on yours. The server's map rule must allow it. | everyone | New — please test |
 | **Seated riders** | A player who rides along on a truck or bike (J) sits in the seat and is set down beside it, instead of standing on it. Needs other players shown. | you | New — please test |
 | **Solid vehicles** | Other players' vehicles are solid: you cannot walk through them, and your own vehicle is moved out of theirs. Needs other players shown. | you | New — please test |
@@ -373,13 +373,12 @@ already uses is named under the key lists.
 | **Footpaths walked together** | Paths other players walked are asked for and handed to your game, the most walked first. The server's footpath rule must allow it. | everyone | New — please test |
 | **Timefall wear in step** | A shared structure wears the same in every game: yours follows the builder's. Needs a group server that shares structures. | everyone | New — please test |
 | **Ziplines across players** | The ziplines other players built join your network: broken links are repaired and levels are shared. Needs Build other players' structures in Settings. | everyone | New — please test |
-| **Shared delivery board** | Press P, then Next page, to see the other players' active orders with destination and cargo. The server's board rule must allow it. | everyone | New — please test |
+| **Shared delivery board** | Press P to see the orders the other players are on, and who is on each. The server's board rule must allow it. | everyone | New — please test |
 | **Signals of players near** | Players near you who are down, caught or calling are told to you by name, with their blood and stamina, and a call within 80 m is voiced on their body. Needs other players shown. | everyone | New — please test |
 | **Lost cargo notices** | You are told when another player delivers cargo you lost. Needs the server's notice key, which a current server gives. | everyone | New — please test |
 | **Materials and repairs together** | The materials and repairs of a shared structure follow the structure, whoever pays. Needs a group server that shares structures. | everyone | New — please test |
 | **Signs at once** | Signs other players put up stand in your game within seconds. Needs a group server that shares structures. | everyone | New — please test |
-| **Key to record a route** | The key that records a route in the game. K is the default. F2, J, F9 and the hand-over key cannot be used, and a key the mod already uses is warned about. | you | none |
-| **Key to hand cargo over** | The key that hands your cargo to the player next to you, takes what they offer and loads cargo onto a friend's vehicle. H is the default; it also carries a player who is down or caught, otherwise it hands over. J, F9 and the route key cannot be used. | you | New — please test |
+| **Key to hand cargo over** | The key that hands your cargo to the player next to you, takes what they offer and loads cargo onto a friend's vehicle. H is the default; it also carries a player who is down or caught, otherwise it hands over. J and F9 cannot be used. | you | New — please test |
 | **Key for Strandbox** | A key that opens Strandbox, the job editor, in the game, besides the menu on F7. F6 is the default. Off keeps F7 only. Needs Publish jobs from Strandbox in Settings. | you | In development — not ready for testing |
 
 A choice that needs something the server does not give (a

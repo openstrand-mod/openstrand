@@ -62,7 +62,7 @@ struct Config {
     std::string othersWeapon;
     bool partnerTag=false;     // partner_tag: each other player's name over his body (nametag.h); the key keeps its old name
     unsigned partnerShoutVoice=0; // partner_shout_voice: which of a body's sentence containers a group shout plays (0..15)
-    bool helpPage=false;       // hold F1: the co-op keys on the game's common telop (help.h)
+    bool helpPage=false;       // hold F1: the co-op keys (help.h): a card, or the game's common telop where the overlay cannot draw
     bool debugMenu=false;      // debug_menu: F7 opens the debug menu (debugmenu.h, docs/debug-menu.md); test mode opens it too
     std::string serverWorld;   // this server's id: only its structures stand in the world (serverworld.h); "": the save's stay
     bool powers=false;         // leaps, and vehicles that change, for everyone outside a run (docs/design/wild.md); the server's rule
@@ -73,7 +73,7 @@ struct Config {
     bool chat=false;           // Y: text chat through the server (chat.h); needs online_server and strand_token
     bool playerStats=false;    // player_stats: P shows the server's leaderboards; presence to the relay while alone (playerstats.h)
     bool quickChat=false;      // X (hold): quick-chat wheel of fixed lines (quickchat.h); needs chat
-    bool serverInfo=false;     // P: the server, who is on it and its rules, on the game's common dialogue (serverinfo.h)
+    bool serverInfo=false;     // P: the server, who is on it and its rules: the group menu's Players page, without the menu the game's common dialogue (serverinfo.h)
     std::string ownKeys;             // own_keys: which of the mod's keys are somewhere else, "ping=G,like=B" (common/ownkeys.h); every other key here is its usual one
     unsigned passengerKey=0x4a;      // with others_vehicles: next to another player's truck this key gets on and off (passenger.h); 0: off
     bool partnerAnimation=true;      // partner_animation: the other players' own animation controls on their bodies (controls.h)
@@ -196,9 +196,9 @@ struct Config {
     bool gestures=false;         // gestures: NumPad 1-5 play one of the game's in-game gestures on this porter (gestures.h)
     bool groupScan=false;        // group_scan: this porter's Odradek scans sent to the players near, theirs told and shown (groupscan.h)
     bool groupTogether=false;    // group_together: deliveries made with players near credited through the server (together.h)
-    bool groupRoster=false;      // group_roster: hold O for the player list, [ and ] watch a player (roster.h)
-    bool storyPanel=false;       // story_panel: the order strip and the group panel (held key) drawn with the game's HUD text (storypanel.h)
-    unsigned storyPanelKey=0x73; // story_panel_key: the held key of the group panel (F4 by default)
+    bool groupRoster=false;      // group_roster: O, the player list: the group menu's Players page; without the menu held, [ and ] watch (roster.h)
+    bool storyPanel=false;       // story_panel: the story strip, hand-in and vote cards, and the group panel (storypanel.h)
+    unsigned storyPanelKey=0x73; // story_panel_key: opens the group menu (F4 by default); without the menu, holds the group panel
     bool groupMenu=true,groupMenuNews=true;unsigned groupMenuKey=0;   // group_menu, group_menu_news, group_menu_key: the group's menu (groupmenu.h), the card after a start, its key (0: a short press of story_panel_key)
     bool replaceRuinedCargo=true;   // replace_ruined_cargo: a ruined package of a main order does not end the order, a terminal gives a new one (ruinedcargo.h)
     bool keepOwnLook=true;       // keep_own_look: the player's own look is remembered and put back after a start from another player's save (ownlook.h); on in every mode

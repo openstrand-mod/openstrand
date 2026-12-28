@@ -196,7 +196,7 @@ Each command line has the form `VERB ARGS STAMP` (packed integers where a verb a
 ### Mod keys pressed by the menu
 
 **B** ping, **L** like, **H** hand over / carry / load (`handover_key`), **N** blood and pull free, hold **X** quick
-chat, **Y** chat, hold **O** player list, **K** route record, **J** ride along (`passenger_key`), **NumPad 1–5**
+chat, **Y** chat, hold **O** player list, route record (`route_record_key`, off by default), **J** ride along (`passenger_key`), **NumPad 1–5**
 gestures, **P** server page, **F1** co-op keys, **F2** bug mark, **F3** test-mode switches, **U** test-mode material
 crates. **F7** opens/closes the debug menu.
 

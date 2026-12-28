@@ -192,17 +192,18 @@ Hold **F1** in the game for the keys enabled in your session.
 
 | Key | Action |
 |---|---|
-| P | Server page: the server, who is online and near, its rules |
+| F4 | Group menu: what happened while you were away, cargo, story, players, history, settings, mod status |
+| P | The group menu's **Players** page: the server, who is online and near, its rules |
+| F5 | What works and what does not |
 | Y or Enter | Text chat, where the server allows it |
 | X (hold) | Quick chat: eight ready lines, which everyone reads in the language of their own game |
 | B or middle mouse button / L | Ping where you stand (hold: where you look) / like the nearest player |
 | J | Ride along on another player's vehicle or carrier |
 | H | Hand the cargo you hold to the player next to you; take an offer |
-| K | Record a route for a route challenge |
 | F10 (hold) | Agree to a question of your group (1 s), or skip a cutscene for yourself alone (3 s) |
 | F2 | Mark a problem in the logs for a bug report |
 
-Features still being tested add keys when their box on **Group settings** is ticked: N (give blood to a downed player), hold O (player
+Features still being tested add keys when their box on **Group settings** is ticked: N (give blood to a downed player), O (player
 list), NumPad 1-5 (gestures). The game's own controls cover
 signs, lockers, materials and repairs.
 

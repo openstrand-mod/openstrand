@@ -24,6 +24,9 @@ status screen makes that visible to the player, to a tester's report and to the 
 
 ## What the player sees
 
+Where the overlay draws, F5 opens the **Mod status** page of the [group menu](../reference/features/group-menu.md) instead; what follows is the screen
+without the menu.
+
 A key (`status_key`, F5 by default) opens the screen during play; the same key turns the page, Escape or a fourth press
 closes it. It is hidden during cutscenes and loading, like the group panel. Pages:
 

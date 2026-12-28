@@ -6,6 +6,9 @@ without a folder is in `mod/`. The server side: [Players on the map](../server-a
 
 Configuration: `group_roster` (off by default).
 
+With the [group menu](group-menu.md) (the default where the overlay draws), O opens its **Players** page at a press: the players near you and on the
+server, **Show me the way**, **Go to them** where the server allows travel, **Watch them**. What follows describes the list shown without the menu.
+
 The co-op standard's player list and spectating, as far as this game allows (`roster.h`). With `"group_roster": true`
 in a group config over the broadcast relay (the rule of `group_pings`: `others`, `game_thread`,
 `puppet_probe`):
