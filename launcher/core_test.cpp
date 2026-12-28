@@ -1063,7 +1063,7 @@ int main(int argc,char** argv) {
                  require_exit_msg(launcher::advice::upgradeNotice({"fights_together","spectate"}).find("Fights together, Watch other players' deliveries")!=std::string::npos,"the notice names a setting by its label, the fights box among them");
              }
              auto fresh=launcher::advice::upgradeDefaults("");require_exit_msg(fresh.turnedOn.empty()&&launcher::strand::iniGet(fresh.ini,"launcher",launcher::advice::DefaultsKey)==launcher::advice::DefaultsVersion,"a new ini lists nothing and is marked");
-             auto fresh3=launcher::advice::upgradeDefaults("[launcher]\ngroup_signals=0\n");require_exit_msg(fresh3.turnedOn.empty(),"a settings file that was never started lists nothing");
+             auto fresh3=launcher::advice::upgradeDefaults("[launcher]\nsignals_near=0\n");require_exit_msg(fresh3.turnedOn.empty(),"a settings file that was never started lists nothing");
              auto fresh2=launcher::advice::upgradeDefaults("[launcher]\ngame=C:\\x\n");require_exit_msg(fresh2.turnedOn.empty(),"an ini that never saved a choice lists nothing");
              require_exit_msg(launcher::groupChoicesFromIni("").spectate&&launcher::groupChoicesFromIni("").groupZiplines,"absent keys are the new defaults");}
             std::string written;for(auto& kv:launcher::groupChoicesPairs(old))written+=kv.first+";";
