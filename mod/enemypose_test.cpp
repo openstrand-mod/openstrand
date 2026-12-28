@@ -12,6 +12,7 @@
 #include <atomic>
 #include <cstdlib>
 #include <map>
+#include <memory>
 #include <new>
 #include <algorithm>
 #include <chrono>
@@ -493,7 +494,7 @@ bool consistent(const Snapshot& s){
 }
 void board(){
     {
-        Board b;Snapshot s,out;
+        const auto bHeap=std::make_unique<Board>();Board& b=*bHeap;Snapshot s,out;
         CHECK(!b.find(5,out)&&b.lookup(5,out)==Board::Find::No);
         Fill::make(s,3,77);
         CHECK(b.publish(5,s));CHECK(b.find(5,out)&&out.entity==5&&out.joints==77&&consistent(out)&&out.weight==3);
@@ -502,8 +503,8 @@ void board(){
         b.clear(5);CHECK(!b.find(5,out));
         // all slots, a free slot after clear, entity 0 and bad joint counts
         for(uint64_t e=1;e<=BoardSlots;++e)CHECK(b.publish(e,s));
-        CHECK(!b.publish(99,s));
-        b.clear(7);CHECK(b.publish(99,s)&&b.find(99,out)&&!b.find(7,out));
+        const uint64_t more=BoardSlots+35;CHECK(!b.publish(more,s));
+        b.clear(7);CHECK(b.publish(more,s)&&b.find(more,out)&&!b.find(7,out));
         for(uint64_t e=1;e<=BoardSlots;++e)if(e!=7)CHECK(b.find(e,out));
         CHECK(!b.publish(0,s));
         Snapshot bad=s;bad.joints=0;CHECK(!b.publish(1,bad));
@@ -542,7 +543,7 @@ void board(){
 // that is current is not taken again.
 void boardPlaces(){
     static_assert(BoardSlots>=64,"the supported puppets fit");
-    Board b;Snapshot s,out;Fill::make(s,1,40);
+    const auto bHeap=std::make_unique<Board>();Board& b=*bHeap;Snapshot s,out;Fill::make(s,1,40);
     std::map<uint64_t,bool> live;uint64_t rng=12345;auto next=[&]{rng=rng*6364136223846793005ULL+1442695040888963407ULL;return rng>>33;};
     size_t refused=0;
     for(int step=0;step<6000;++step){
@@ -553,7 +554,7 @@ void boardPlaces(){
     for(const auto& [k,v]:live)CHECK(b.find(k,out)==v);
     CHECK(refused>0);   // 200 entities do not fit 64 slots: the writer is told
     // 64 at once all fit and are found
-    Board c;Fill::make(s,7,40);
+    const auto cHeap=std::make_unique<Board>();Board& c=*cHeap;Fill::make(s,7,40);
     for(uint64_t k=0;k<BoardSlots;++k)CHECK(c.publish(0x1000+k*0x230,s));
     for(uint64_t k=0;k<BoardSlots;++k)CHECK(c.find(0x1000+k*0x230,out));
     CHECK(!c.publish(0x900000,s));
@@ -561,7 +562,7 @@ void boardPlaces(){
     for(uint64_t k=0;k<BoardSlots;++k)if(k!=5)CHECK(c.find(0x1000+k*0x230,out));
 }
 void boardCached(){
-    Board b;Snapshot s,out;uint32_t have=0;Fill::make(s,1,77);
+    const auto bHeap=std::make_unique<Board>();Board& b=*bHeap;Snapshot s,out;uint32_t have=0;Fill::make(s,1,77);
     CHECK(b.publish(5,s));CHECK(b.lookup(5,out,&have)==Board::Find::Yes&&out.weight==1&&have!=0);
     out.weight=99;                                                    // marks the copy: a second lookup of the same publication leaves it alone
     CHECK(b.lookup(5,out,&have)==Board::Find::Yes&&out.weight==99);
@@ -675,7 +676,7 @@ void applyAllocates(){
     for(int i=0;i<2000;++i)applyTo(v.data(),N,s);
     heapCounting=false;
     CHECK(heapCalls.load()==0);
-    Board b;Snapshot out;uint32_t have=0;b.publish(9,s);b.lookup(9,out,&have);   // a worker's repeated lookup of an unchanged slot: nothing from the heap either
+    const auto bHeap=std::make_unique<Board>();Board& b=*bHeap;Snapshot out;uint32_t have=0;b.publish(9,s);b.lookup(9,out,&have);   // a worker's repeated lookup of an unchanged slot: nothing from the heap either
     heapCalls=0;heapCounting=true;for(int i=0;i<2000;++i)b.lookup(9,out,&have);heapCounting=false;
     CHECK(heapCalls.load()==0);
 }
@@ -715,7 +716,7 @@ void parts(){
     CHECK(!partOf(77,1,std::vector<Quat>(100,Quat{0,0,0,1}),hips,150,0,0));
     CHECK(!partOf(77,1,{},hips,0,0,0));
     // a 342-joint snapshot goes through the board and onto a joint array
-    {Board b;Snapshot s;s.joints=342;s.weight=1;s.hipsJoint=1;for(unsigned j=1;j<342;++j)s.set(j,Quat{0,0,std::sin(0.1f),std::cos(0.1f)});
+    {const auto bHeap=std::make_unique<Board>();Board& b=*bHeap;Snapshot s;s.joints=342;s.weight=1;s.hipsJoint=1;for(unsigned j=1;j<342;++j)s.set(j,Quat{0,0,std::sin(0.1f),std::cos(0.1f)});
      CHECK(b.publish(4,s));Snapshot out;CHECK(b.find(4,out)&&out.joints==342&&out.has(341)&&out.q[341]==s.q[341]);
      std::vector<uint8_t> rec(342*JointRecord,0);for(size_t j=0;j<342;++j){float id[12]={0,0,0,1,0,0,0,0,1,1,1,0};std::memcpy(rec.data()+j*JointRecord,id,48);}
      CHECK(applyTo(rec.data(),342,out));float z=0;std::memcpy(&z,rec.data()+341*JointRecord+8,4);CHECK(std::fabs(z-std::sin(0.1f))<1e-4f);}
