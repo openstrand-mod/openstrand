@@ -3,7 +3,7 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
-## Unreleased
+## v0.12.0 (2026-12-29, alpha)
 
 - **Fewer options in the launcher.** Helping each other, fights with the story bosses, signals with shouts, skipping cutscenes and the labels on loaded cargo are one control each. A choice you made in an older version is taken over.
 - **Gone from the launcher:** the Challenges page (jobs take its place), the list of other public servers, test saves (still on the command line), and settings that were unfinished or that nobody needed to change. Also gone: the key to record a route (off unless set by hand). **Open my router's port** is only on **Host a game**. **Play online** and **Join a friend** stay as they were.
