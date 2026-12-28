@@ -33,7 +33,7 @@ def group_roster(library,world):
                 # Dee has no list, so no token: a token alone is refused (nothing of hers would use it); the server has her
                 # on its map through the relay.
                 served={'strand_token':token,'online_server':'http://127.0.0.1:%d/%s/auth/ds'%(port,PREFIX)} if name!='Dee' else {}
-                games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'group_roster':name!='Dee','relay_key':PREFIX,**served}))
+                games.append(Game(folder,library,name,at,player,0,relay,{'virtual_pad':True,'overlay':False,'group_roster':name!='Dee','relay_key':PREFIX,**served}))
             a,b,cc,d=games
             b.lib.mod_test_set_vitals.argtypes=[c.c_int,c.c_int];b.lib.mod_test_set_vitals(1,0)   # Bob is down
             broadcast_oracle(run(games,15,lambda:all(others(g.status())['bodies']==2 for g in (a,b,cc))),('the games never saw each other',[others(g.status()) for g in games]))

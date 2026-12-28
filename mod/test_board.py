@@ -33,7 +33,7 @@ def run(library,quick=False):
     url='http://127.0.0.1:%d/secret/auth/ds'%server.server_address[1]
     try:
         with tempfile.TemporaryDirectory() as folder:
-            game=Game(folder,library,dict(group_board=True,online_server=url,strand_notices=True,strand_token='boardtoken1'))
+            game=Game(folder,library,dict(overlay=False,group_board=True,online_server=url,strand_notices=True,strand_token='boardtoken1'))
             try:
                 game.lib.mod_test_board.argtypes=[c.c_int,c.c_int];game.lib.mod_test_board(4,2)
                 oracle(game.pump(15,lambda:len(Answer.posts)>0),('board not posted',Answer.seen,game.log()[-800:]))

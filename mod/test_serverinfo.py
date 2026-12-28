@@ -34,7 +34,7 @@ def run(library):
     server=ThreadingHTTPServer(('127.0.0.1',0),Answer);port=server.server_address[1];threading.Thread(target=server.serve_forever,daemon=True).start()
     url='http://127.0.0.1:%d/s3cret/auth/ds'%port
     with tempfile.TemporaryDirectory() as folder:
-        game=Game(folder,library,dict(server_info=True,online_server=url,strand_token='testt0ken',player_stats=True))
+        game=Game(folder,library,dict(overlay=False,server_info=True,online_server=url,strand_token='testt0ken',player_stats=True))
         try:
             info=lambda:game.status()['server_info']
             oracle(game.pump(3,lambda:info()['ready']),('no page',info()))
