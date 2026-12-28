@@ -56,6 +56,7 @@ In a shared story you start from the host's save the first time. If you have a s
 
 - The first start takes longer than usual. The game asks about its own data collection and shows notices about additional content. Confirm them.
 - Your friends' names float over them in the world.
+- Tap **F4** (controller: press both sticks): the group menu with everyone's cargo, the story, what happened while you were away, and the settings.
 - Hold **F4**: your group, and what to do next in the story. Hold **F1**: all the keys. **F5**: what works and what does not. **F2** marks a problem for a bug report.
 - You start the story at the same place, but not always side by side. Follow the name, or the marker on the map.
 

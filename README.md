@@ -116,11 +116,9 @@ Experimental, In development, Planned). Most live checks used two or three copie
 paths also ran on two PCs through a rented server (2026-11-18), and the cargo ledger on two PCs over Tailscale
 (2026-12-03).
 
-- **New — please test: story co-op.** This release asks testers to play the story together on a group server (**Story
-  with friends**, the host's save kept on the server) and check cargo through the case ledger (set down, picked up,
-  handed over, story cargo, cargo lying in the world and MULE cargo, finishing an order early), the story panel (hold
-  F4), the mod status screen (F5), story cases on the map, cutscenes together, fights and bosses with visitors, signals,
-  carrying and rescuing a downed player, shared lockers and vehicles. The steps are in [docs/TASKS.md](docs/TASKS.md).
+- **New — please test: the story together.** One of you hosts (**Host a game**), everybody else joins, and you play one story: the same cargo, handed over,
+  dropped, lost to MULEs and found again; orders handed in together; cutscenes, fights and bosses side by side; helping each other up. Tap **F4** for the
+  group menu, press **F5** to see what works and what does not. What to try, step by step: [docs/TASKS.md](docs/TASKS.md).
 - **New — please test: the main server.** **Play online** in the launcher joins it without an invite, with a ready-made save that has everything unlocked or with your own.
   **F11** finds [something to play](docs/reference/features/job-finder.md) there with whoever is on: points matches, deliveries and
   fights. **F6** builds your own from the air ([Strandbox](docs/players/strandbox.md)), and a link shares it.

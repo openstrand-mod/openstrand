@@ -3,6 +3,8 @@
 For the player who hosts, and for friends whose join ends with "The group's server did not answer" or "This invite works only inside the
 host's home".
 
+New to all of this? [Your first time](first-time.md) starts at the download.
+
 You do not need any of this to play on the main server (**Play online**), or when everyone is on the same home network.
 
 ## Why an invite can fail

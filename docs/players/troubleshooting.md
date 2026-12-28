@@ -6,6 +6,8 @@ issues for the current alpha are listed in [README.md](../../README.md#known-iss
 [Installer and diagnostics exporter](../reference/installer.md#diagnostics-exporter) and
 [Release packaging and tools](../reference/release.md#diagnostics-reader).
 
+Something does not work the very first time? The table at the end of [Your first time](first-time.md#when-something-does-not-work) has the usual causes.
+
 ## Mark a problem and export diagnostics
 
 Before you export: press **F5** in the game. The mod status screen lists every feature that is asked for but not

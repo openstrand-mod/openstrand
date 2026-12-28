@@ -4,6 +4,9 @@ How to install, update, repair or remove OpenStrand on Windows. For players. Ope
 DIRECTOR'S CUT on PC (Steam, build 13300582) and is not affiliated with the game's developer or publisher. This
 repository contains no game files.
 
+**Never used a mod before?** [Your first time](first-time.md) is the short way: from the download to standing next to your
+friend, step by step.
+
 The installer is `OpenStrand-Setup.exe` and the launcher `openstrand.exe`. Engineering details of the install logic
 are in [Installer and diagnostics exporter](../reference/installer.md). What it does on your PC, why Windows warns and how
 to check it yourself: [Is OpenStrand safe?](safety.md)
