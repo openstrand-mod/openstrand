@@ -4677,6 +4677,20 @@ Everyone in the group must choose the same.	Tout le groupe doit choisir pareil.
 The host decides for the group.	L’hôte décide pour le groupe.
 Affects only you.	Ne concerne que vous.
 Unfinished: the game's own scan reveal is not shown for another player's scan.	Inachevé : la révélation du scan propre au jeu ne s’affiche pas pour le scan d’un autre joueur.
+One hand-in for everyone	Une seule remise pour tous
+When one of you hands in a story order, it is finished for everyone who has it, wherever they are.	Quand l’un de vous remet une commande de l’histoire, elle est terminée pour tous ceux qui l’ont, où qu’ils soient.
+Orders with scenes of their own still wait for you at the terminal.	Les commandes avec leurs propres scènes vous attendent toujours au terminal.
+Hand in story orders myself	Remettre moi-même les commandes de l’histoire
+With one hand-in for everyone, your story orders wait for you all the same: you bring your cargo to the terminal and see every scene.	Avec une seule remise pour tous, vos commandes de l’histoire vous attendent quand même : vous portez vos colis au terminal et voyez chaque scène.
+What a friend hands in is finished for you too, if the group plays that way.	Ce qu’un ami remet est aussi terminé pour vous, si le groupe joue ainsi.
+The host hands in	L’hôte remet
+Finish alone, meet at your destinations first, or one hand-in for everyone.	Terminer seul, se retrouver d’abord aux destinations, ou une seule remise pour tous.
+Needs Finish story orders: One hand-in for everyone.	Nécessite Terminer les commandes de l’histoire : Une seule remise pour tous.
+What is new seen	Nouveautés vues
+Remembers the version whose news the launcher told you, so it tells you once after an update.	Retient la version dont le lanceur vous a annoncé les nouveautés, pour le faire une seule fois après une mise à jour.
+Online you play a finished save: the whole map is open and you have all the gear.	En ligne, vous jouez une sauvegarde terminée : toute la carte est ouverte et vous avez tout l’équipement.
+F11 opens on what is being played now, else on everything there is.	F11 s’ouvre sur ce qui se joue en ce moment, sinon sur tout ce qui existe.
+Porters and preppers walk the roads of a server, on paths that players walked.	Des porteurs et des survivalistes parcourent les routes d’un serveur, sur des chemins empruntés par les joueurs.
 
 # ==== Launcher: advice (play styles, their settings and values)
 For 2 to 4 friends at about the same place in the story, with every new co-op feature on.	Pour 2 à 4 amis à peu près au même point de l’histoire, avec toutes les nouvelles fonctions coop.
@@ -5975,6 +5989,272 @@ Your {1} is waiting for your answer on {2}: offer it in the launcher.	Votre cons
 {#1} of your builds are waiting for your answer on {2}: offer them in the launcher.	{#1} de vos constructions attendent votre réponse sur {2} : offrez-les dans le lanceur.
 this server	ce serveur
 The group's server did not answer. Start it first: Play, Host a game.	Le serveur du groupe n’a pas répondu. Lancez-le d’abord : Jouer, Héberger une partie.
+{#1} online	{#1} en ligne
+It is finished for you in a moment.	Elle sera terminée pour vous dans un instant.
+On this server	Sur ce serveur
+They are in another region. The way there cannot be shown.	Cette personne est dans une autre région. Le chemin ne peut pas être affiché.
+Where they are is not known.	On ne sait pas où se trouve cette personne.
+You are set down next to them at once.	Vous êtes aussitôt déposé à côté de cette personne.
+To	Vers
+You must stand on your own feet, not in a vehicle.	Il faut être à pied, pas dans un véhicule.
+This server may let you take only little cargo along.	Ce serveur ne vous laissera peut-être emporter que peu de marchandise.
+Watch them	Regarder
+While you watch, your own porter stands still. Esc brings you back.	Pendant que vous regardez, votre porteur reste immobile. Échap vous ramène.
+Deliveries under way	Livraisons en cours
+You are on it too	Vous y participez aussi
+Who	Qui
+Premium	Premium
+No server	Aucun serveur
+It is asked again in a moment.	Une nouvelle demande part dans un instant.
+Kind of rules	Type de règles
+Players now	Joueurs en ce moment
+Players known	Joueurs connus
+Statistics	Statistiques
+Your statistics	Vos statistiques
+Its rules	Ses règles
+Rule	Règle
+1 thing does not work	1 élément ne marche pas
+{#1} things do not work	{#1} éléments ne marchent pas
+Everything works	Tout fonctionne
+Everything works.	Tout fonctionne.
+1 thing does not work.	1 élément ne marche pas.
+{#1} things do not work.	{#1} éléments ne marchent pas.
+How you play	Façon de jouer
+Server	Serveur
+Connected	Connecté
+Not connected	Non connecté
+Other players	Autres joueurs
+Not working	Ne fonctionne pas
+Waiting for something	En attente
+Mod status	État du mod
+Nobody else is here right now.	Il n’y a personne d’autre pour l’instant.
+They cannot be watched right now.	Impossible de regarder cette personne pour l’instant.
+On your own	En solo
+One story together	Une histoire ensemble
+Everyone their own story	Chacun son histoire
+solo	en solo
+side by side	côte à côte
+Send	Envoyer
+north	nord
+north-east	nord-est
+east	est
+south-east	sud-est
+south	sud
+south-west	sud-ouest
+west	ouest
+north-west	nord-ouest
+down	à terre
+Let go to close	Relâchez pour fermer
+Decline	Refuser
+the order	la commande
+Your group: cargo, orders, players	Votre groupe : colis, commandes, joueurs
+Players near you	Joueurs près de vous
+Next to a friend	À côté d’un ami
+Hand over the cargo you hold	Donner le colis que vous tenez
+Load it onto their vehicle	La charger sur son véhicule
+Carry them when they are down, set them down	À terre : le porter, le reposer
+Help them struggle free, or give blood	L’aider à se libérer ou donner du sang
+Give them blood when they are down	À terre : lui donner du sang
+Get on and off their vehicle	Monter et descendre de son véhicule
+The mod	Le mod
+Is everything working?	Tout fonctionne ?
+Orders taken together	Commandes prises ensemble
+Deliveries together	Livraisons ensemble
+Units handed in	Colis remis
+Structures built	Structures construites
+Structures raised to level 1	Structures montées au niveau 1
+Structures raised to level 2	Structures montées au niveau 2
+Structures raised to level 3	Structures montées au niveau 3
+Likes given	Likes donnés
+Likes received	Likes reçus
+Road materials	Matériaux de route
+Cargo set down	Colis posés
+Cargo taken	Colis ramassés
+MULEs downed	MULE mis à terre
+Distance walked	Distance à pied
+Distance driven	Distance en véhicule
+Time played	Temps de jeu
+{#1} h {#2} min	{#1} h {#2} min
+{1} (you)	{1} (vous)
+Other players' statistics are private here.	Ici, les statistiques des autres joueurs sont privées.
+Nothing counted for you yet.	Rien n’est encore compté pour vous.
+Nothing counted on this server yet.	Rien n’est encore compté sur ce serveur.
+{1} and {#2} more	{1} et {#2} autres
+{#1}. {*2} (you): {#3}	{#1}. {*2} (vous) : {#3}
+{#1}. {*2} (you): {#3} m	{#1}. {*2} (vous) : {#3} m
+{#1}. {*2} (you): {#3} km	{#1}. {*2} (vous) : {#3} km
+{#1}. {*2} (you): {#3} min	{#1}. {*2} (vous) : {#3} min
+{#1}. {*2} (you): {#3} h {#4} min	{#1}. {*2} (vous) : {#3} h {#4} min
+internet address	adresse internet
+Tailscale address	adresse Tailscale
+local network	réseau local
+Go to them?	Aller les voir ?
+Your server has quests for three sides, world events every 20 minutes, homes that stay and a place to meet, for everyone who joins.	Votre serveur a des quêtes pour trois camps, un événement mondial toutes les 20 minutes, des maisons qui restent et un lieu de rencontre, pour tous ceux qui rejoignent.
+waiting for the server	en attente du serveur
+waiting for the game world	en attente du monde du jeu
+Delivery board: waiting for the server.	Tableau de livraisons : en attente du serveur.
+off: a game function differs in this game build ({1}); the rest of OpenStrand keeps running	désactivé : une fonction du jeu est différente dans cette version ({1}) ; le reste d’OpenStrand continue de fonctionner
+stopped after an error ({1}); the rest of OpenStrand keeps running	arrêté après une erreur ({1}) ; le reste d’OpenStrand continue de fonctionner
+{#1} case marked, {#2} map pin	{#1} colis repéré, {#2} repère de carte
+{#1} case marked, {#2} map pins	{#1} colis repéré, {#2} repères de carte
+{#1} cases marked, {#2} map pin	{#1} colis repérés, {#2} repère de carte
+{#1} cases marked, {#2} map pins	{#1} colis repérés, {#2} repères de carte
+{*1} wants to finish {2} early: 1 case not delivered. Agree? ({#3} s)	{*1} veut terminer {2} plus tôt : 1 colis non livré. D’accord ? ({#3} s)
+{*1} wants to finish {2} early: {#3} cases not delivered. Agree? ({#4} s)	{*1} veut terminer {2} plus tôt : {#3} colis non livrés. D’accord ? ({#4} s)
+{*1} wants to finish {2} early: 1 case not delivered ({3}). Agree? ({#4} s)	{*1} veut terminer {2} plus tôt : 1 colis non livré ({3}). D’accord ? ({#4} s)
+{*1} wants to finish {2} early: {#3} cases not delivered ({4}). Agree? ({#5} s)	{*1} veut terminer {2} plus tôt : {#3} colis non livrés ({4}). D’accord ? ({#5} s)
+a story order	une commande de l’histoire
+{*1} handed in {2}: it is finished for you too.	{*1} a remis {2} : la commande est terminée pour vous aussi.
+A friend handed in {1}: it is finished for you too.	Un ami a remis {1} : la commande est terminée pour vous aussi.
+{*1} handed in {2}. Go to its destination and hand it in for your own scenes.	{*1} a remis {2}. Allez à destination et remettez-la pour voir vos scènes.
+A friend handed in {1}. Go to its destination and hand it in for your own scenes.	Un ami a remis {1}. Allez à destination et remettez-la pour voir vos scènes.
+{*1} handed in {2}. Please hand it in yourself.	{*1} a remis {2}. Veuillez la remettre vous-même.
+A friend handed in {1}. Please hand it in yourself.	Un ami a remis {1}. Veuillez la remettre vous-même.
+one hand-in for everyone is not available in this version of the game; every player hands in their own orders	la remise unique pour tous n’existe pas dans cette version du jeu ; chacun remet ses propres commandes
+Rules for finishing: one hand-in for everyone.	Règles de fin : une seule remise pour tous.
+Handed in: finished for you in a moment	Remise faite : terminée pour vous dans un instant
+needs {1}	nécessite {1}
+needs {1}, which is waiting	nécessite {1}, qui est en attente
+needs {1}, which is not working	nécessite {1}, qui ne fonctionne pas
+{1} ({#2} times in the last 10 minutes)	{1} ({#2} fois ces 10 dernières minutes)
+OpenStrand: {1} not working fully - see the log	OpenStrand : {1} ne fonctionne pas entièrement - voir le journal
+OpenStrand: {1} not working fully - {2} for details	OpenStrand : {1} ne fonctionne pas entièrement - {2} pour les détails
+Status	État
+Map	Carte
+World	Monde
+Story cases	Colis de l’histoire
+A friend's dropped case	Colis tombé d’un ami
+Case markers	Repères de colis
+Story panel	Panneau de l’histoire
+Status screen	Écran d’état
+Link to the group server	Liaison avec le serveur du groupe
+Steam sign-in guard	Protection de la connexion Steam
+This server's structures	Structures de ce serveur
+Offering your save to the group	Proposer votre sauvegarde au groupe
+Pings and likes	Signaux et likes
+Other players' characters	Personnages des autres joueurs
+Other players' gear	Équipement des autres joueurs
+Loading the last save at start	Chargement de la dernière sauvegarde au démarrage
+Your own look	Votre propre apparence
+Names above other players	Noms au-dessus des autres joueurs
+Travel through the server page	Voyage depuis la page du serveur
+Other players on the map	Autres joueurs sur la carte
+Other players as HUD markers	Autres joueurs en repères à l’écran
+Hand cargo over	Donner un colis
+Other players' vehicles	Véhicules des autres joueurs
+Driven vehicles	Véhicules conduits
+Other players' carriers	Porteurs des autres joueurs
+Other players' structures	Structures des autres joueurs
+Likes on structures	Likes sur les structures
+Roads and structure levels together	Routes et niveaux des structures partagés
+Standard orders taken together	Commandes standard prises ensemble
+Skipping cutscenes together	Passer les cinématiques ensemble
+Gazers react to every Sam	Les guetteurs réagissent à chaque Sam
+Another player's BT hunt	Traque d’Échoués d’un autre joueur
+Catcher events seen (capture only)	Événements d’attrapeur vus (enregistrement seul)
+Shared lost cargo	Colis perdus partagés
+Lost cargo made once	Colis perdus créés une seule fois
+MULE loot	Butin des MULE
+Server: none	Serveur : aucun
+Server: {1}	Serveur : {1}
+group server	serveur du groupe
+not connected	non connecté
+ping {#1} ms	ping {#1} ms
+Players: {#1} online	Joueurs : {#1} en ligne
+{#1} near	{#1} à proximité
+Mode: {1}	Mode : {1}
+not in group play	hors jeu en groupe
+{#1} problem: see the next page	{#1} problème : voir la page suivante
+{#1} problems: see the next page	{#1} problèmes : voir la page suivante
+No problems.	Aucun problème.
+Problems	Problèmes
+Waiting	En attente
+Nothing is on.	Rien n’est actif.
+On in this game	Actif dans cette partie
+{1} (continued)	{1} (suite)
+Esc closes	Échap ferme
+Press {1} or Esc to close	{1} ou Échap pour fermer
+Press {1} for the next page, Esc to close	{1} : page suivante, Échap : fermer
+OPENSTRAND STATUS {#1}: {2}	ÉTAT D’OPENSTRAND {#1} : {2}
+remembered; put back {#1} time this game	mémorisée ; remise {#1} fois dans cette partie
+remembered; put back {#1} times this game	mémorisée ; remise {#1} fois dans cette partie
+nothing remembered yet	rien de mémorisé pour l’instant
+not needed: the {1} copy signs in without Steam	inutile : la version {1} se connecte sans Steam
+on, {#1} answers for another game ignored	actif, {#1} réponses destinées à un autre jeu ignorées
+one player leads each story order ({#1} led here, {#2} refused calls waiting)	un joueur mène chaque commande de l’histoire ({#1} menées ici, {#2} appels refusés en attente)
+nobody is refused; the claims are said	personne n’est refusé ; les réservations sont annoncées
+{#1} cases shared	{#1} colis partagés
+{#1} order left alone: deleting its duplicate cases broke it	{#1} commande laissée de côté : la suppression des colis en double l’a abîmée
+{#1} orders left alone: deleting its duplicate cases broke it	{#1} commandes laissées de côté : la suppression des colis en double les a abîmées
+ready when a friend drops a case	prêt quand un ami laisse tomber un colis
+{#1} case marked	{#1} colis repéré
+{#1} cases marked	{#1} colis repérés
+{#1} map pin	{#1} repère de carte
+{#1} map pins	{#1} repères de carte
+strip, group panel and cards on	bandeau, panneau de groupe et fiches actifs
+open with {1}	s’ouvre avec {1}
+no key	aucune touche
+no lost cargo known yet	aucun colis perdu connu pour l’instant
+{#1} lost cargo shared	{#1} colis perdus partagés
+MULE loot kept the same for the group	butin des MULE identique pour tout le groupe
+{#1} player's character is missing for now (the game refused it); tried again by itself	le personnage de {#1} joueur manque pour l’instant (refusé par le jeu) ; nouvel essai automatique
+{#1} players' characters are missing for now (the game refused them); tried again by themselves	les personnages de {#1} joueurs manquent pour l’instant (refusés par le jeu) ; nouvel essai automatique
+the title Continue/Load gate could not be installed here ({1})	le verrou Continuer/Charger de l’écran titre n’a pas pu être installé ici ({1})
+story orders are not led through the server here (the game's order code differs)	les commandes de l’histoire ne passent pas par le serveur ici (le code des commandes du jeu diffère)
+the cuff's order list does not follow the group here (the game's order code differs)	la liste des commandes du brassard ne suit pas le groupe ici (le code des commandes du jeu diffère)
+subtitles are not relayed here (the game's subtitle code differs)	les sous-titres ne sont pas relayés ici (le code des sous-titres du jeu diffère)
+you see yourself as Sam: this game's mesh controller differs	vous vous voyez en Sam : le contrôleur de modèles de ce jeu diffère
+you see yourself as Sam: the game's spawner calls differ	vous vous voyez en Sam : les appels d’apparition du jeu diffèrent
+your character's body was pushing Sam, so you see yourself as Sam here	le corps de votre personnage poussait Sam, vous vous voyez donc en Sam ici
+story facts are not kept in step here (the game's fact code differs)	les faits de l’histoire ne sont pas synchronisés ici (le code des faits du jeu diffère)
+who is in which cutscene is not read here (the game's sequence code differs)	on ne lit pas ici qui est dans quelle cinématique (le code des séquences du jeu diffère)
+this server does not share lost cargo	ce serveur ne partage pas les colis perdus
+a case given to you did not appear in the game	un colis qu’on vous a donné n’est pas apparu dans le jeu
+a MULE's cargo could not be replaced	le colis d’un MULE n’a pas pu être remplacé
+the game refused to make a friend's case	le jeu a refusé de créer le colis d’un ami
+removing a duplicate case took order {#1} out of progress; its other copies are left alone	le retrait d’un colis en double a interrompu la commande {#1} ; les autres copies sont laissées
+another player's character could not be placed in your game; it is tried again	le personnage d’un autre joueur n’a pas pu être placé dans votre partie ; nouvel essai
+order timers are not kept in step here (the game's timer code differs)	les chronos des commandes ne sont pas synchronisés ici (le code des chronos du jeu diffère)
+other players' bodies do not stop you here (the game's collision calls differ)	le corps des autres joueurs ne vous arrête pas ici (les collisions du jeu diffèrent)
+Boss Battle replays cannot be started together here (the game's room calls differ)	les rediffusions de combats de boss ne peuvent pas être lancées ensemble ici (les appels de la pièce diffèrent)
+other players' vehicles are not driven here (the game's vehicle code differs)	les véhicules des autres ne sont pas conduits ici (le code des véhicules du jeu diffère)
+questions to the group stay short messages here (the game's dialog calls differ)	les questions au groupe restent de courts messages ici (les dialogues du jeu diffèrent)
+your own look is not kept here (it needs the game)	votre apparence n’est pas conservée ici (le jeu est nécessaire)
+your own look is not put back after another player's save (the game's inventory code differs)	votre apparence n’est pas remise après la sauvegarde d’un autre (le code d’inventaire du jeu diffère)
+a part of your look could not be put back (the game sets it back)	une partie de votre apparence n’a pas pu être remise (le jeu l’annule)
+a write of your look was refused	une modification de votre apparence a été refusée
+the suit keeps the save's colour: this game's inventory differs	la tenue garde la couleur de la sauvegarde : l’inventaire de ce jeu diffère
+cannot give blood to a friend here (the game's blood call differs)	impossible de donner du sang à un ami ici (la fonction du jeu diffère)
+your gestures are not shown to the others here (the game's gesture messages differ)	les autres ne voient pas vos gestes ici (les messages de gestes du jeu diffèrent)
+cannot carry a friend who is down here (the game's carry call differs)	impossible de porter un ami à terre ici (la fonction du jeu diffère)
+another game on this Steam account can leave this game's sign-in stuck on connecting ({1})	un autre jeu sur ce compte Steam peut bloquer la connexion de ce jeu sur « connexion » ({1})
+likes on structures do not reach the others here (the game's like calls differ)	les likes sur les structures n’arrivent pas aux autres ici (les fonctions du jeu diffèrent)
+other players' signs do not appear at once here (the game's sign calls differ)	les panneaux des autres n’apparaissent pas aussitôt ici (les fonctions du jeu diffèrent)
+zipline upgrades of other players do not reach you here (the game's level call differs)	les améliorations de tyroliennes des autres ne vous arrivent pas ici (la fonction du jeu diffère)
+cannot hand cargo over here (the game's cargo calls were not found)	impossible de donner un colis ici (fonctions de chargement du jeu introuvables)
+a vehicle you leave is not offered to the others here (the game's vehicle calls differ)	un véhicule laissé n’est pas proposé aux autres ici (les fonctions du jeu diffèrent)
+other players' vehicles are not shown here (the game's vehicle code differs)	les véhicules des autres ne sont pas affichés ici (le code des véhicules du jeu diffère)
+other players' vehicles are not solid here (the game's entity placement differs)	les véhicules des autres ne sont pas solides ici (le placement des objets du jeu diffère)
+other players' carriers are not towed here (the game's link routine differs)	les porteurs des autres ne sont pas tractés ici (la liaison du jeu diffère)
+a passenger keeps the on-foot camera (the game's camera code differs)	le passager garde la caméra à pied (le code de la caméra du jeu diffère)
+your save cannot be offered to the group here (the game's upload call differs)	votre sauvegarde ne peut pas être proposée au groupe ici (la fonction d’envoi du jeu diffère)
+the screen is not faded over a move for a friend's cutscene (the game's fade code differs)	l’écran ne s’assombrit pas lors du déplacement vers la cinématique d’un ami (le code de fondu diffère)
+story cutscenes are not started together here (the game's sequence code differs)	les cinématiques de l’histoire ne démarrent pas ensemble ici (le code des séquences du jeu diffère)
+the mission steps are not recorded here (the game's mission code differs)	les étapes des missions ne sont pas enregistrées ici (le code des missions du jeu diffère)
+travel through the server page does not work here (the game's move call differs)	le voyage depuis la page du serveur ne marche pas ici (la fonction de déplacement diffère)
+cannot watch a friend's delivery here (the game's camera calls differ)	impossible de regarder la livraison d’un ami ici (les fonctions de caméra diffèrent)
+your friends' map pins are not shown here (the game's map differs)	les repères de vos amis ne sont pas affichés ici (la carte du jeu diffère)
+no names above other players here (the game's name tag code differs)	pas de noms au-dessus des autres ici (le code des étiquettes du jeu diffère)
+fights cannot be shared here (the game's fight calls differ)	les combats ne peuvent pas être partagés ici (les fonctions de combat diffèrent)
+story bosses cannot be fought together here (the game's boss calls differ); each of you fights alone	impossible d’affronter les boss de l’histoire ensemble ici (les fonctions diffèrent) ; chacun combat seul
+roads others built do not count in your game here (the game's road calls differ)	les routes des autres ne comptent pas dans votre partie ici (les fonctions du jeu diffèrent)
+materials and repairs of shared structures stay in each game here (the game's supply calls differ)	les matériaux et réparations des structures partagées restent propres à chaque partie ici (les fonctions diffèrent)
+timefall wear is not kept in step with the others here (the game's wear calls differ)	l’usure des précipitations n’est pas synchronisée ici (les fonctions d’usure diffèrent)
+footpaths other players walked do not reach your game here (the game's code differs)	les sentiers des autres n’arrivent pas dans votre partie ici (le code du jeu diffère)
+structure levels others reached do not reach you here (the game's level call differs)	les niveaux de structures atteints par les autres ne vous arrivent pas ici (la fonction diffère)
+the host's weather is not shown here (the game's weather call differs)	la météo de l’hôte n’est pas affichée ici (la fonction météo diffère)
+the hands and the tar round another player do not show here (the game's code for them differs)	les mains et le goudron autour d’un autre joueur ne s’affichent pas ici (leur code diffère)
+a friend's case could not be made here: the game has no item with its id	impossible de créer le colis d’un ami ici : le jeu n’a aucun objet avec cet identifiant
 
 # ==== What is new: the window after an update (whatsnew.cpp)
 What is new	Quoi de neuf

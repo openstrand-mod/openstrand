@@ -4680,6 +4680,20 @@ Everyone in the group must choose the same.	组里的所有人必须选一样的
 The host decides for the group.	由主机为整个组决定。
 Affects only you.	只影响你自己。
 Unfinished: the game's own scan reveal is not shown for another player's scan.	未完成：游戏自带的扫描揭示不会为另一名玩家的扫描显示。
+One hand-in for everyone	一次交付，全员完成
+When one of you hands in a story order, it is finished for everyone who has it, wherever they are.	你们中任何一人交付剧情订单后，所有持有它的人无论身在何处都算完成。
+Orders with scenes of their own still wait for you at the terminal.	带专属过场的订单仍在终端等你。
+Hand in story orders myself	剧情订单由我自己交付
+With one hand-in for everyone, your story orders wait for you all the same: you bring your cargo to the terminal and see every scene.	即使一次交付全员完成，你的剧情订单仍会等着你：把货物送到终端，就能看到每一段过场。
+What a friend hands in is finished for you too, if the group plays that way.	如果组里这样设置，朋友交付的订单你也算完成。
+The host hands in	由主机交付
+Finish alone, meet at your destinations first, or one hand-in for everyone.	独自完成、先在目的地会合，或一次交付全员完成。
+Needs Finish story orders: One hand-in for everyone.	需要将“完成剧情订单”设为“一次交付，全员完成”。
+What is new seen	已看过更新内容
+Remembers the version whose news the launcher told you, so it tells you once after an update.	记住启动器已向你介绍过哪个版本的更新内容，使其在更新后只提示一次。
+Online you play a finished save: the whole map is open and you have all the gear.	在线时你使用通关存档：整张地图开放，装备齐全。
+F11 opens on what is being played now, else on everything there is.	按F11优先打开正在进行的内容，否则显示全部内容。
+Porters and preppers walk the roads of a server, on paths that players walked.	送货员和末日准备者沿着玩家走过的路径，在服务器的道路上行走。
 
 # ==== Launcher: advice (play styles, their settings and values)
 For 2 to 4 friends at about the same place in the story, with every new co-op feature on.	适合进度大致在同一处的2到4位好友，所有新的合作功能都开启。
@@ -5978,6 +5992,272 @@ Your {1} is waiting for your answer on {2}: offer it in the launcher.	你的{1}�
 {#1} of your builds are waiting for your answer on {2}: offer them in the launcher.	你的{#1}件建造在{2}上等待你的回答：请在启动器中提供它们。
 this server	这台服务器
 The group's server did not answer. Start it first: Play, Host a game.	组服务器没有响应。请先启动它：游玩、主持游戏。
+{#1} online	{#1}人在线
+It is finished for you in a moment.	稍后你的订单也会完成。
+On this server	在这台服务器上
+They are in another region. The way there cannot be shown.	对方在另一个地区，无法显示前往那里的路线。
+Where they are is not known.	不知道对方在哪里。
+You are set down next to them at once.	你会立刻被放到对方身边。
+To	前往
+You must stand on your own feet, not in a vehicle.	你必须步行站立，不能在载具里。
+This server may let you take only little cargo along.	这台服务器可能只允许你携带少量货物。
+Watch them	观看对方
+While you watch, your own porter stands still. Esc brings you back.	观看时，你自己的送货员会原地不动。按Esc返回。
+Deliveries under way	进行中的配送
+You are on it too	你也在其中
+Who	参与者
+Premium	高级订单
+No server	无服务器
+It is asked again in a moment.	稍后会再次询问。
+Kind of rules	规则类型
+Players now	当前玩家
+Players known	已知玩家
+Statistics	统计
+Your statistics	你的统计
+Its rules	服务器规则
+Rule	规则
+1 thing does not work	1项功能无法使用
+{#1} things do not work	{#1}项功能无法使用
+Everything works	一切正常
+Everything works.	一切正常。
+1 thing does not work.	1项功能无法使用。
+{#1} things do not work.	{#1}项功能无法使用。
+How you play	游玩方式
+Server	服务器
+Connected	已连接
+Not connected	未连接
+Other players	其他玩家
+Not working	无法使用
+Waiting for something	等待中
+Mod status	模组状态
+Nobody else is here right now.	目前没有其他人。
+They cannot be watched right now.	现在无法观看对方。
+On your own	独自游玩
+One story together	一起玩同一个故事
+Everyone their own story	各玩各的故事
+solo	单人
+side by side	各自进行
+Send	发送
+north	北
+north-east	东北
+east	东
+south-east	东南
+south	南
+south-west	西南
+west	西
+north-west	西北
+down	倒地
+Let go to close	松开即关闭
+Decline	拒绝
+the order	订单
+Your group: cargo, orders, players	你的组：货物、订单、玩家
+Players near you	附近的玩家
+Next to a friend	在朋友身边
+Hand over the cargo you hold	递出手中的货物
+Load it onto their vehicle	装到对方的载具上
+Carry them when they are down, set them down	倒地时背起或放下
+Help them struggle free, or give blood	帮忙挣脱或输血
+Give them blood when they are down	倒地时给对方输血
+Get on and off their vehicle	上下对方的载具
+The mod	模组
+Is everything working?	一切正常吗？
+Orders taken together	一起接取的订单
+Deliveries together	一起送货
+Units handed in	已交付货物
+Structures built	建造的设施
+Structures raised to level 1	升到1级的设施
+Structures raised to level 2	升到2级的设施
+Structures raised to level 3	升到3级的设施
+Likes given	送出的赞
+Likes received	收到的赞
+Road materials	道路材料
+Cargo set down	放下的货物
+Cargo taken	拿取的货物
+MULEs downed	击倒的米尔人
+Distance walked	步行距离
+Distance driven	驾驶距离
+Time played	游玩时间
+{#1} h {#2} min	{#1}小时{#2}分
+{1} (you)	{1}（你）
+Other players' statistics are private here.	这里其他玩家的统计不公开。
+Nothing counted for you yet.	还没有你的记录。
+Nothing counted on this server yet.	这台服务器上还没有记录。
+{1} and {#2} more	{1}等另外{#2}人
+{#1}. {*2} (you): {#3}	{#1}. {*2}（你）：{#3}
+{#1}. {*2} (you): {#3} m	{#1}. {*2}（你）：{#3}米
+{#1}. {*2} (you): {#3} km	{#1}. {*2}（你）：{#3}公里
+{#1}. {*2} (you): {#3} min	{#1}. {*2}（你）：{#3}分钟
+{#1}. {*2} (you): {#3} h {#4} min	{#1}. {*2}（你）：{#3}小时{#4}分
+internet address	互联网地址
+Tailscale address	Tailscale地址
+local network	局域网
+Go to them?	去找他们吗？
+Your server has quests for three sides, world events every 20 minutes, homes that stay and a place to meet, for everyone who joins.	你的服务器有三个阵营的任务、每 20 分钟一次的世界事件、会一直留着的家园和一个集会点，所有加入的人都能玩。
+waiting for the server	正在等待服务器
+waiting for the game world	正在等待游戏世界
+Delivery board: waiting for the server.	配送看板：正在等待服务器。
+off: a game function differs in this game build ({1}); the rest of OpenStrand keeps running	关闭：此游戏版本中有一个游戏功能不同（{1}）；OpenStrand 的其余部分照常运行
+stopped after an error ({1}); the rest of OpenStrand keeps running	出错后已停止（{1}）；OpenStrand 的其余部分照常运行
+{#1} case marked, {#2} map pin	已标记{#1}个货箱，{#2}个地图标记
+{#1} case marked, {#2} map pins	已标记{#1}个货箱，{#2}个地图标记
+{#1} cases marked, {#2} map pin	已标记{#1}个货箱，{#2}个地图标记
+{#1} cases marked, {#2} map pins	已标记{#1}个货箱，{#2}个地图标记
+{*1} wants to finish {2} early: 1 case not delivered. Agree? ({#3} s)	{*1}想提前完成{2}：还有1个货箱未交付。同意吗？（{#3}秒）
+{*1} wants to finish {2} early: {#3} cases not delivered. Agree? ({#4} s)	{*1}想提前完成{2}：还有{#3}个货箱未交付。同意吗？（{#4}秒）
+{*1} wants to finish {2} early: 1 case not delivered ({3}). Agree? ({#4} s)	{*1}想提前完成{2}：还有1个货箱未交付（{3}）。同意吗？（{#4}秒）
+{*1} wants to finish {2} early: {#3} cases not delivered ({4}). Agree? ({#5} s)	{*1}想提前完成{2}：还有{#3}个货箱未交付（{4}）。同意吗？（{#5}秒）
+a story order	一个剧情订单
+{*1} handed in {2}: it is finished for you too.	{*1}交付了{2}：你的订单也已完成。
+A friend handed in {1}: it is finished for you too.	一位朋友交付了{1}：你的订单也已完成。
+{*1} handed in {2}. Go to its destination and hand it in for your own scenes.	{*1}交付了{2}。前往目的地亲自交付，即可看到你自己的过场。
+A friend handed in {1}. Go to its destination and hand it in for your own scenes.	一位朋友交付了{1}。前往目的地亲自交付，即可看到你自己的过场。
+{*1} handed in {2}. Please hand it in yourself.	{*1}交付了{2}。请你自己交付。
+A friend handed in {1}. Please hand it in yourself.	一位朋友交付了{1}。请你自己交付。
+one hand-in for everyone is not available in this version of the game; every player hands in their own orders	此版本游戏不支持一次交付全员完成；每位玩家各自交付订单
+Rules for finishing: one hand-in for everyone.	完成规则：一次交付全员完成。
+Handed in: finished for you in a moment	已交付：稍后你的订单也会完成
+needs {1}	需要{1}
+needs {1}, which is waiting	需要{1}，它仍在等待
+needs {1}, which is not working	需要{1}，但它无法使用
+{1} ({#2} times in the last 10 minutes)	{1}（最近10分钟内{#2}次）
+OpenStrand: {1} not working fully - see the log	OpenStrand：{1}未完全正常 - 请查看日志
+OpenStrand: {1} not working fully - {2} for details	OpenStrand：{1}未完全正常 - 按{2}查看详情
+Status	状态
+Map	地图
+World	世界
+Story cases	剧情货箱
+A friend's dropped case	朋友掉落的货箱
+Case markers	货箱标记
+Story panel	剧情面板
+Status screen	状态界面
+Link to the group server	与组服务器的连接
+Steam sign-in guard	Steam登录保护
+This server's structures	这台服务器的设施
+Offering your save to the group	向组提供你的存档
+Pings and likes	标记与点赞
+Other players' characters	其他玩家的角色
+Other players' gear	其他玩家的装备
+Loading the last save at start	启动时读取最后的存档
+Your own look	你自己的外观
+Names above other players	其他玩家头顶的名字
+Travel through the server page	通过服务器页面传送
+Other players on the map	地图上的其他玩家
+Other players as HUD markers	以HUD标记显示其他玩家
+Hand cargo over	递交货物
+Other players' vehicles	其他玩家的载具
+Driven vehicles	行驶中的载具
+Other players' carriers	其他玩家的运载装置
+Other players' structures	其他玩家的设施
+Likes on structures	设施点赞
+Roads and structure levels together	共享道路与设施等级
+Standard orders taken together	一起接取普通订单
+Skipping cutscenes together	一起跳过过场
+Gazers react to every Sam	观察者对每个山姆做出反应
+Another player's BT hunt	其他玩家的BT追猎
+Catcher events seen (capture only)	观察到的捕捉者事件（仅记录）
+Shared lost cargo	共享遗失货物
+Lost cargo made once	遗失货物只生成一次
+MULE loot	米尔人的战利品
+Server: none	服务器：无
+Server: {1}	服务器：{1}
+group server	组服务器
+not connected	未连接
+ping {#1} ms	延迟{#1}毫秒
+Players: {#1} online	玩家：{#1}人在线
+{#1} near	{#1}人在附近
+Mode: {1}	模式：{1}
+not in group play	未在组队游玩
+{#1} problem: see the next page	{#1}个问题：见下一页
+{#1} problems: see the next page	{#1}个问题：见下一页
+No problems.	没有问题。
+Problems	问题
+Waiting	等待中
+Nothing is on.	没有开启任何功能。
+On in this game	本局游戏已开启
+{1} (continued)	{1}（续）
+Esc closes	按Esc关闭
+Press {1} or Esc to close	按{1}或Esc关闭
+Press {1} for the next page, Esc to close	按{1}翻页，按Esc关闭
+OPENSTRAND STATUS {#1}: {2}	OPENSTRAND状态 {#1}：{2}
+remembered; put back {#1} time this game	已记住；本局恢复{#1}次
+remembered; put back {#1} times this game	已记住；本局恢复{#1}次
+nothing remembered yet	尚未记住任何内容
+not needed: the {1} copy signs in without Steam	无需启用：{1}版本不通过Steam登录
+on, {#1} answers for another game ignored	已开启，忽略了{#1}条发给其他游戏的回应
+one player leads each story order ({#1} led here, {#2} refused calls waiting)	每个剧情订单由一名玩家带领（本机带领{#1}个，{#2}个被拒绝的调用在等待）
+nobody is refused; the claims are said	不拒绝任何人，只通报认领情况
+{#1} cases shared	已共享{#1}个货箱
+{#1} order left alone: deleting its duplicate cases broke it	{#1}个订单不再处理：删除重复货箱时它出错了
+{#1} orders left alone: deleting its duplicate cases broke it	{#1}个订单不再处理：删除重复货箱时它们出错了
+ready when a friend drops a case	待命中，朋友掉落货箱时生效
+{#1} case marked	已标记{#1}个货箱
+{#1} cases marked	已标记{#1}个货箱
+{#1} map pin	{#1}个地图标记
+{#1} map pins	{#1}个地图标记
+strip, group panel and cards on	条幅、组面板和卡片已开启
+open with {1}	按{1}打开
+no key	未设按键
+no lost cargo known yet	暂无已知的遗失货物
+{#1} lost cargo shared	已共享{#1}件遗失货物
+MULE loot kept the same for the group	米尔人的战利品全组一致
+{#1} player's character is missing for now (the game refused it); tried again by itself	暂时缺少{#1}名玩家的角色（游戏拒绝了）；会自动重试
+{#1} players' characters are missing for now (the game refused them); tried again by themselves	暂时缺少{#1}名玩家的角色（游戏拒绝了）；会自动重试
+the title Continue/Load gate could not be installed here ({1})	无法在此安装标题画面的继续/读取拦截（{1}）
+story orders are not led through the server here (the game's order code differs)	剧情订单在此不经服务器管理（游戏的订单代码不同）
+the cuff's order list does not follow the group here (the game's order code differs)	手铐终端的订单列表在此不跟随组（游戏的订单代码不同）
+subtitles are not relayed here (the game's subtitle code differs)	此处不转发字幕（游戏的字幕代码不同）
+you see yourself as Sam: this game's mesh controller differs	你看到的自己是山姆：本游戏的网格控制器不同
+you see yourself as Sam: the game's spawner calls differ	你看到的自己是山姆：游戏的生成调用不同
+your character's body was pushing Sam, so you see yourself as Sam here	你角色的身体在推挤山姆，因此此处你看到的自己是山姆
+story facts are not kept in step here (the game's fact code differs)	此处不同步剧情状态（游戏的相关代码不同）
+who is in which cutscene is not read here (the game's sequence code differs)	此处无法读取谁在哪个过场中（游戏的过场代码不同）
+this server does not share lost cargo	这台服务器不共享遗失货物
+a case given to you did not appear in the game	给你的货箱没有出现在游戏中
+a MULE's cargo could not be replaced	无法替换米尔人的货物
+the game refused to make a friend's case	游戏拒绝生成朋友的货箱
+removing a duplicate case took order {#1} out of progress; its other copies are left alone	删除重复货箱使订单{#1}中断；其余副本保持不动
+another player's character could not be placed in your game; it is tried again	无法在你的游戏中放置其他玩家的角色；将重试
+order timers are not kept in step here (the game's timer code differs)	此处不同步订单计时（游戏的计时代码不同）
+other players' bodies do not stop you here (the game's collision calls differ)	此处其他玩家的身体不会阻挡你（游戏的碰撞调用不同）
+Boss Battle replays cannot be started together here (the game's room calls differ)	此处无法一起开始首领战重玩（游戏的房间调用不同）
+other players' vehicles are not driven here (the game's vehicle code differs)	此处其他玩家的载具不会行驶（游戏的载具代码不同）
+questions to the group stay short messages here (the game's dialog calls differ)	此处给组的提问只显示为短消息（游戏的对话框调用不同）
+your own look is not kept here (it needs the game)	此处不保留你的外观（需要游戏）
+your own look is not put back after another player's save (the game's inventory code differs)	使用他人存档后不会恢复你的外观（游戏的物品栏代码不同）
+a part of your look could not be put back (the game sets it back)	外观的一部分无法恢复（游戏将其改回了）
+a write of your look was refused	一次外观写入被拒绝
+the suit keeps the save's colour: this game's inventory differs	防护服保持存档的颜色：本游戏的物品栏不同
+cannot give blood to a friend here (the game's blood call differs)	此处无法给朋友输血（游戏的输血调用不同）
+your gestures are not shown to the others here (the game's gesture messages differ)	此处其他人看不到你的手势（游戏的手势消息不同）
+cannot carry a friend who is down here (the game's carry call differs)	此处无法背起倒地的朋友（游戏的搬运调用不同）
+another game on this Steam account can leave this game's sign-in stuck on connecting ({1})	此Steam账户上的另一个游戏可能使本游戏的登录卡在连接中（{1}）
+likes on structures do not reach the others here (the game's like calls differ)	此处设施点赞传不到其他人那里（游戏的点赞调用不同）
+other players' signs do not appear at once here (the game's sign calls differ)	此处其他玩家的标志不会立即出现（游戏的标志调用不同）
+zipline upgrades of other players do not reach you here (the game's level call differs)	此处其他玩家的滑索升级不会传到你这里（游戏的等级调用不同）
+cannot hand cargo over here (the game's cargo calls were not found)	此处无法递交货物（未找到游戏的货物调用）
+a vehicle you leave is not offered to the others here (the game's vehicle calls differ)	此处你留下的载具不会提供给他人（游戏的载具调用不同）
+other players' vehicles are not shown here (the game's vehicle code differs)	此处不显示其他玩家的载具（游戏的载具代码不同）
+other players' vehicles are not solid here (the game's entity placement differs)	此处其他玩家的载具没有实体（游戏的实体放置方式不同）
+other players' carriers are not towed here (the game's link routine differs)	此处其他玩家的运载装置不会被牵引（游戏的连接程序不同）
+a passenger keeps the on-foot camera (the game's camera code differs)	乘客保持步行视角（游戏的镜头代码不同）
+your save cannot be offered to the group here (the game's upload call differs)	此处无法向组提供你的存档（游戏的上传调用不同）
+the screen is not faded over a move for a friend's cutscene (the game's fade code differs)	移动到朋友过场时画面不会淡出（游戏的淡入淡出代码不同）
+story cutscenes are not started together here (the game's sequence code differs)	此处剧情过场不会一起开始（游戏的过场代码不同）
+the mission steps are not recorded here (the game's mission code differs)	此处不记录任务步骤（游戏的任务代码不同）
+travel through the server page does not work here (the game's move call differs)	此处无法通过服务器页面传送（游戏的移动调用不同）
+cannot watch a friend's delivery here (the game's camera calls differ)	此处无法观看朋友送货（游戏的镜头调用不同）
+your friends' map pins are not shown here (the game's map differs)	此处不显示朋友的地图标记（游戏的地图不同）
+no names above other players here (the game's name tag code differs)	此处其他玩家头顶不显示名字（游戏的名牌代码不同）
+fights cannot be shared here (the game's fight calls differ)	此处无法共享战斗（游戏的战斗调用不同）
+story bosses cannot be fought together here (the game's boss calls differ); each of you fights alone	此处无法一起挑战剧情首领（游戏的首领调用不同）；各自单独战斗
+roads others built do not count in your game here (the game's road calls differ)	此处他人修的道路不计入你的游戏（游戏的道路调用不同）
+materials and repairs of shared structures stay in each game here (the game's supply calls differ)	此处共享设施的材料与修理各自独立（游戏的供给调用不同）
+timefall wear is not kept in step with the others here (the game's wear calls differ)	此处时间雨侵蚀不与他人同步（游戏的侵蚀调用不同）
+footpaths other players walked do not reach your game here (the game's code differs)	此处他人走出的小径不会传到你的游戏（游戏代码不同）
+structure levels others reached do not reach you here (the game's level call differs)	此处他人提升的设施等级不会传到你这里（游戏的等级调用不同）
+the host's weather is not shown here (the game's weather call differs)	此处不显示主机的天气（游戏的天气调用不同）
+the hands and the tar round another player do not show here (the game's code for them differs)	此处其他玩家周围的手和焦油不会显示（游戏的相关代码不同）
+a friend's case could not be made here: the game has no item with its id	无法生成朋友的货箱：游戏中没有该ID的物品
 
 # ==== What is new: the window after an update (whatsnew.cpp)
 What is new	新内容

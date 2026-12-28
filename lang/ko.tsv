@@ -4677,6 +4677,20 @@ Everyone in the group must choose the same.	그룹의 모두가 같게 골라야
 The host decides for the group.	호스트가 그룹을 위해 정해요.
 Affects only you.	나에게만 영향을 줘요.
 Unfinished: the game's own scan reveal is not shown for another player's scan.	미완성: 다른 플레이어의 스캔에는 게임 자체의 스캔 표시가 나오지 않아요.
+One hand-in for everyone	모두를 위한 한 번 제출
+When one of you hands in a story order, it is finished for everyone who has it, wherever they are.	누군가 스토리 의뢰를 제출하면, 그 의뢰를 가진 모두가 어디에 있든 완료돼요.
+Orders with scenes of their own still wait for you at the terminal.	고유한 장면이 있는 의뢰는 여전히 단말기에서 기다려요.
+Hand in story orders myself	스토리 의뢰는 직접 제출
+With one hand-in for everyone, your story orders wait for you all the same: you bring your cargo to the terminal and see every scene.	모두를 위한 한 번 제출이어도 스토리 의뢰는 기다려요. 화물을 단말기로 가져가면 모든 장면을 볼 수 있어요.
+What a friend hands in is finished for you too, if the group plays that way.	그룹이 그렇게 플레이하면, 친구가 제출한 것은 당신 것도 완료돼요.
+The host hands in	호스트가 제출
+Finish alone, meet at your destinations first, or one hand-in for everyone.	혼자 끝내거나, 먼저 목적지에서 만나거나, 모두를 위해 한 번에 제출해요.
+Needs Finish story orders: One hand-in for everyone.	스토리 의뢰 완료를 ‘모두를 위한 한 번 제출’로 해야 해요.
+What is new seen	새 소식 확인함
+Remembers the version whose news the launcher told you, so it tells you once after an update.	런처가 새 소식을 알려 준 버전을 기억해서, 업데이트 뒤에 한 번만 알려 줘요.
+Online you play a finished save: the whole map is open and you have all the gear.	온라인에서는 완료된 저장 파일로 플레이해요. 지도 전체가 열려 있고 장비도 모두 있어요.
+F11 opens on what is being played now, else on everything there is.	F11은 지금 플레이 중인 것을 먼저 열고, 없으면 전체 목록을 열어요.
+Porters and preppers walk the roads of a server, on paths that players walked.	포터와 프레퍼가 플레이어가 걸었던 길을 따라 서버의 도로를 다녀요.
 
 # ==== Launcher: advice (play styles, their settings and values)
 For 2 to 4 friends at about the same place in the story, with every new co-op feature on.	스토리 진행이 비슷한 친구 2~4명을 위한 스타일로, 모든 새 협동 기능을 켜요.
@@ -5975,6 +5989,272 @@ Your {1} is waiting for your answer on {2}: offer it in the launcher.	내 {1}: {
 {#1} of your builds are waiting for your answer on {2}: offer them in the launcher.	내 건축 {#1}개가 {2}에서 내 답을 기다려요. 런처에서 제공해요.
 this server	이 서버
 The group's server did not answer. Start it first: Play, Host a game.	그룹 서버가 응답하지 않았어요. 먼저 시작해요: 플레이, 게임 호스트.
+{#1} online	{#1}명 접속 중
+It is finished for you in a moment.	잠시 후 당신 것도 완료돼요.
+On this server	이 서버에서
+They are in another region. The way there cannot be shown.	다른 지역에 있어요. 거기까지의 길은 표시할 수 없어요.
+Where they are is not known.	어디에 있는지 알 수 없어요.
+You are set down next to them at once.	바로 그 사람 옆에 내려져요.
+To	대상
+You must stand on your own feet, not in a vehicle.	차량에 타지 말고 두 발로 서 있어야 해요.
+This server may let you take only little cargo along.	이 서버에서는 화물을 조금만 가져갈 수 있을지도 몰라요.
+Watch them	지켜보기
+While you watch, your own porter stands still. Esc brings you back.	지켜보는 동안 내 포터는 가만히 서 있어요. Esc로 돌아와요.
+Deliveries under way	진행 중인 배달
+You are on it too	당신도 참여 중
+Who	참여자
+Premium	프리미엄
+No server	서버 없음
+It is asked again in a moment.	잠시 후 다시 물어봐요.
+Kind of rules	규칙 종류
+Players now	현재 플레이어
+Players known	등록된 플레이어
+Statistics	통계
+Your statistics	내 통계
+Its rules	서버 규칙
+Rule	규칙
+1 thing does not work	1개가 작동하지 않아요
+{#1} things do not work	{#1}개가 작동하지 않아요
+Everything works	모두 작동해요
+Everything works.	모두 작동해요.
+1 thing does not work.	1개가 작동하지 않아요.
+{#1} things do not work.	{#1}개가 작동하지 않아요.
+How you play	플레이 방식
+Server	서버
+Connected	연결됨
+Not connected	연결 안 됨
+Other players	다른 플레이어
+Not working	작동하지 않음
+Waiting for something	대기 중
+Mod status	모드 상태
+Nobody else is here right now.	지금은 다른 사람이 없어요.
+They cannot be watched right now.	지금은 지켜볼 수 없어요.
+On your own	혼자서
+One story together	하나의 스토리를 함께
+Everyone their own story	각자의 스토리
+solo	솔로
+side by side	각자 진행
+Send	보내기
+north	북쪽
+north-east	북동쪽
+east	동쪽
+south-east	남동쪽
+south	남쪽
+south-west	남서쪽
+west	서쪽
+north-west	북서쪽
+down	쓰러짐
+Let go to close	놓으면 닫혀요
+Decline	거절
+the order	의뢰
+Your group: cargo, orders, players	그룹: 화물, 의뢰, 플레이어
+Players near you	근처 플레이어
+Next to a friend	친구 옆에서
+Hand over the cargo you hold	손에 든 화물 건네기
+Load it onto their vehicle	상대 차량에 싣기
+Carry them when they are down, set them down	쓰러지면 업기, 내려놓기
+Help them struggle free, or give blood	벗어나게 돕거나 수혈하기
+Give them blood when they are down	쓰러지면 수혈하기
+Get on and off their vehicle	상대 차량에 타고 내리기
+The mod	모드
+Is everything working?	모두 잘 작동하나요?
+Orders taken together	함께 받은 의뢰
+Deliveries together	함께 한 배달
+Units handed in	제출한 화물
+Structures built	지은 구조물
+Structures raised to level 1	레벨 1로 올린 구조물
+Structures raised to level 2	레벨 2로 올린 구조물
+Structures raised to level 3	레벨 3으로 올린 구조물
+Likes given	보낸 좋아요
+Likes received	받은 좋아요
+Road materials	도로 재료
+Cargo set down	내려놓은 화물
+Cargo taken	가져간 화물
+MULEs downed	쓰러뜨린 뮬
+Distance walked	걸은 거리
+Distance driven	주행 거리
+Time played	플레이 시간
+{#1} h {#2} min	{#1}시간 {#2}분
+{1} (you)	{1} (나)
+Other players' statistics are private here.	여기서는 다른 플레이어의 통계가 비공개예요.
+Nothing counted for you yet.	아직 내 기록이 없어요.
+Nothing counted on this server yet.	이 서버에는 아직 기록이 없어요.
+{1} and {#2} more	{1} 외 {#2}명
+{#1}. {*2} (you): {#3}	{#1}. {*2} (나): {#3}
+{#1}. {*2} (you): {#3} m	{#1}. {*2} (나): {#3} m
+{#1}. {*2} (you): {#3} km	{#1}. {*2} (나): {#3} km
+{#1}. {*2} (you): {#3} min	{#1}. {*2} (나): {#3}분
+{#1}. {*2} (you): {#3} h {#4} min	{#1}. {*2} (나): {#3}시간 {#4}분
+internet address	인터넷 주소
+Tailscale address	Tailscale 주소
+local network	로컬 네트워크
+Go to them?	그 사람에게 갈까요?
+Your server has quests for three sides, world events every 20 minutes, homes that stay and a place to meet, for everyone who joins.	서버에 세 진영의 퀘스트, 20분마다 열리는 월드 이벤트, 계속 남는 집, 만남의 장소가 있고, 참가하는 모두가 즐길 수 있습니다.
+waiting for the server	서버를 기다리는 중
+waiting for the game world	게임 월드를 기다리는 중
+Delivery board: waiting for the server.	배달 게시판: 서버를 기다리는 중.
+off: a game function differs in this game build ({1}); the rest of OpenStrand keeps running	끔: 이 게임 빌드에서는 게임 기능이 다릅니다({1}). OpenStrand의 나머지는 계속 작동합니다
+stopped after an error ({1}); the rest of OpenStrand keeps running	오류 후 중지됨({1}). OpenStrand의 나머지는 계속 작동합니다
+{#1} case marked, {#2} map pin	화물 {#1}개 표시, 지도 핀 {#2}개
+{#1} case marked, {#2} map pins	화물 {#1}개 표시, 지도 핀 {#2}개
+{#1} cases marked, {#2} map pin	화물 {#1}개 표시, 지도 핀 {#2}개
+{#1} cases marked, {#2} map pins	화물 {#1}개 표시, 지도 핀 {#2}개
+{*1} wants to finish {2} early: 1 case not delivered. Agree? ({#3} s)	{*1} 님이 {2}를 일찍 끝내고 싶어 해요: 화물 1개 미배달. 동의할까요? ({#3}초)
+{*1} wants to finish {2} early: {#3} cases not delivered. Agree? ({#4} s)	{*1} 님이 {2}를 일찍 끝내고 싶어 해요: 화물 {#3}개 미배달. 동의할까요? ({#4}초)
+{*1} wants to finish {2} early: 1 case not delivered ({3}). Agree? ({#4} s)	{*1} 님이 {2}를 일찍 끝내고 싶어 해요: 화물 1개 미배달 ({3}). 동의할까요? ({#4}초)
+{*1} wants to finish {2} early: {#3} cases not delivered ({4}). Agree? ({#5} s)	{*1} 님이 {2}를 일찍 끝내고 싶어 해요: 화물 {#3}개 미배달 ({4}). 동의할까요? ({#5}초)
+a story order	스토리 의뢰
+{*1} handed in {2}: it is finished for you too.	{*1} 님이 {2}를 제출했어요. 당신 것도 완료됐어요.
+A friend handed in {1}: it is finished for you too.	친구가 {1}를 제출했어요. 당신 것도 완료됐어요.
+{*1} handed in {2}. Go to its destination and hand it in for your own scenes.	{*1} 님이 {2}를 제출했어요. 내 장면을 보려면 목적지에 가서 제출하세요.
+A friend handed in {1}. Go to its destination and hand it in for your own scenes.	친구가 {1}를 제출했어요. 내 장면을 보려면 목적지에 가서 제출하세요.
+{*1} handed in {2}. Please hand it in yourself.	{*1} 님이 {2}를 제출했어요. 직접 제출해 주세요.
+A friend handed in {1}. Please hand it in yourself.	친구가 {1}를 제출했어요. 직접 제출해 주세요.
+one hand-in for everyone is not available in this version of the game; every player hands in their own orders	이 게임 버전에서는 모두를 위한 한 번 제출을 쓸 수 없어요. 각자 자기 의뢰를 제출해요
+Rules for finishing: one hand-in for everyone.	완료 규칙: 모두를 위한 한 번 제출.
+Handed in: finished for you in a moment	제출됨: 잠시 후 당신 것도 완료돼요
+needs {1}	{1} 필요
+needs {1}, which is waiting	{1} 필요 (대기 중)
+needs {1}, which is not working	{1} 필요 (작동하지 않음)
+{1} ({#2} times in the last 10 minutes)	{1} (최근 10분 동안 {#2}번)
+OpenStrand: {1} not working fully - see the log	OpenStrand: {1}이(가) 일부 작동하지 않아요 - 로그를 확인하세요
+OpenStrand: {1} not working fully - {2} for details	OpenStrand: {1}이(가) 일부 작동하지 않아요 - 자세히 보기: {2}
+Status	상태
+Map	지도
+World	월드
+Story cases	스토리 화물
+A friend's dropped case	친구가 떨어뜨린 화물
+Case markers	화물 표시
+Story panel	스토리 패널
+Status screen	상태 화면
+Link to the group server	그룹 서버 연결
+Steam sign-in guard	Steam 로그인 보호
+This server's structures	이 서버의 구조물
+Offering your save to the group	내 저장 파일을 그룹에 제공
+Pings and likes	핑과 좋아요
+Other players' characters	다른 플레이어의 캐릭터
+Other players' gear	다른 플레이어의 장비
+Loading the last save at start	시작할 때 마지막 저장 불러오기
+Your own look	내 모습
+Names above other players	다른 플레이어 머리 위 이름
+Travel through the server page	서버 화면으로 이동
+Other players on the map	지도의 다른 플레이어
+Other players as HUD markers	다른 플레이어를 HUD에 표시
+Hand cargo over	화물 건네기
+Other players' vehicles	다른 플레이어의 차량
+Driven vehicles	운전 중인 차량
+Other players' carriers	다른 플레이어의 캐리어
+Other players' structures	다른 플레이어의 구조물
+Likes on structures	구조물 좋아요
+Roads and structure levels together	도로와 구조물 레벨 함께
+Standard orders taken together	일반 의뢰 함께 받기
+Skipping cutscenes together	컷신 함께 건너뛰기
+Gazers react to every Sam	게이저가 모든 샘에게 반응
+Another player's BT hunt	다른 플레이어의 BT 사냥
+Catcher events seen (capture only)	캐처 이벤트 기록 (기록만)
+Shared lost cargo	분실 화물 공유
+Lost cargo made once	분실 화물 한 번만 생성
+MULE loot	뮬 전리품
+Server: none	서버: 없음
+Server: {1}	서버: {1}
+group server	그룹 서버
+not connected	연결 안 됨
+ping {#1} ms	핑 {#1} ms
+Players: {#1} online	플레이어: {#1}명 접속 중
+{#1} near	{#1}명 근처
+Mode: {1}	모드: {1}
+not in group play	그룹 플레이 아님
+{#1} problem: see the next page	문제 {#1}개: 다음 페이지 확인
+{#1} problems: see the next page	문제 {#1}개: 다음 페이지 확인
+No problems.	문제 없어요.
+Problems	문제
+Waiting	대기 중
+Nothing is on.	켜진 것이 없어요.
+On in this game	이 게임에서 켜짐
+{1} (continued)	{1} (계속)
+Esc closes	Esc로 닫기
+Press {1} or Esc to close	{1} 또는 Esc로 닫기
+Press {1} for the next page, Esc to close	{1}: 다음 페이지, Esc: 닫기
+OPENSTRAND STATUS {#1}: {2}	OPENSTRAND 상태 {#1}: {2}
+remembered; put back {#1} time this game	기억함, 이번 게임에서 {#1}번 되돌림
+remembered; put back {#1} times this game	기억함, 이번 게임에서 {#1}번 되돌림
+nothing remembered yet	아직 기억한 것이 없어요
+not needed: the {1} copy signs in without Steam	필요 없음: {1} 버전은 Steam 없이 로그인해요
+on, {#1} answers for another game ignored	켜짐, 다른 게임용 응답 {#1}개 무시
+one player leads each story order ({#1} led here, {#2} refused calls waiting)	스토리 의뢰마다 한 명이 이끌어요 (여기서 {#1}개, 거절되어 대기 중 {#2}개)
+nobody is refused; the claims are said	거절되는 사람 없이 담당 표시만 알려요
+{#1} cases shared	화물 {#1}개 공유
+{#1} order left alone: deleting its duplicate cases broke it	의뢰 {#1}개는 건드리지 않아요: 중복 화물 삭제로 망가졌어요
+{#1} orders left alone: deleting its duplicate cases broke it	의뢰 {#1}개는 건드리지 않아요: 중복 화물 삭제로 망가졌어요
+ready when a friend drops a case	친구가 화물을 떨어뜨리면 처리해요
+{#1} case marked	화물 {#1}개 표시
+{#1} cases marked	화물 {#1}개 표시
+{#1} map pin	지도 핀 {#1}개
+{#1} map pins	지도 핀 {#1}개
+strip, group panel and cards on	띠, 그룹 패널, 카드 켜짐
+open with {1}	{1} 키로 열기
+no key	키 없음
+no lost cargo known yet	아직 알려진 분실 화물이 없어요
+{#1} lost cargo shared	분실 화물 {#1}개 공유
+MULE loot kept the same for the group	뮬 전리품을 그룹 전체에 똑같이 유지
+{#1} player's character is missing for now (the game refused it); tried again by itself	플레이어 {#1}명의 캐릭터가 지금은 없어요 (게임이 거부함). 자동으로 다시 시도해요
+{#1} players' characters are missing for now (the game refused them); tried again by themselves	플레이어 {#1}명의 캐릭터가 지금은 없어요 (게임이 거부함). 자동으로 다시 시도해요
+the title Continue/Load gate could not be installed here ({1})	타이틀의 계속하기/불러오기 제어를 여기에 설치하지 못했어요 ({1})
+story orders are not led through the server here (the game's order code differs)	여기서는 스토리 의뢰를 서버에서 관리하지 않아요 (게임의 의뢰 코드가 달라요)
+the cuff's order list does not follow the group here (the game's order code differs)	여기서는 커프 링크의 의뢰 목록이 그룹을 따르지 않아요 (게임의 의뢰 코드가 달라요)
+subtitles are not relayed here (the game's subtitle code differs)	여기서는 자막을 전달하지 않아요 (게임의 자막 코드가 달라요)
+you see yourself as Sam: this game's mesh controller differs	내 모습은 샘으로 보여요: 이 게임의 메시 컨트롤러가 달라요
+you see yourself as Sam: the game's spawner calls differ	내 모습은 샘으로 보여요: 게임의 생성 호출이 달라요
+your character's body was pushing Sam, so you see yourself as Sam here	캐릭터 몸이 샘을 밀어서, 여기서는 샘으로 보여요
+story facts are not kept in step here (the game's fact code differs)	여기서는 스토리 정보를 맞추지 않아요 (게임의 정보 코드가 달라요)
+who is in which cutscene is not read here (the game's sequence code differs)	여기서는 누가 어떤 컷신에 있는지 읽지 않아요 (게임의 시퀀스 코드가 달라요)
+this server does not share lost cargo	이 서버는 분실 화물을 공유하지 않아요
+a case given to you did not appear in the game	받은 화물이 게임에 나타나지 않았어요
+a MULE's cargo could not be replaced	뮬의 화물을 교체하지 못했어요
+the game refused to make a friend's case	게임이 친구의 화물 생성을 거부했어요
+removing a duplicate case took order {#1} out of progress; its other copies are left alone	중복 화물을 없애자 의뢰 {#1}이(가) 진행에서 빠졌어요. 다른 사본은 그대로 둬요
+another player's character could not be placed in your game; it is tried again	다른 플레이어의 캐릭터를 내 게임에 놓지 못했어요. 다시 시도해요
+order timers are not kept in step here (the game's timer code differs)	여기서는 의뢰 타이머를 맞추지 않아요 (게임의 타이머 코드가 달라요)
+other players' bodies do not stop you here (the game's collision calls differ)	여기서는 다른 플레이어의 몸에 막히지 않아요 (게임의 충돌 처리가 달라요)
+Boss Battle replays cannot be started together here (the game's room calls differ)	여기서는 보스전 다시하기를 함께 시작할 수 없어요 (게임의 룸 호출이 달라요)
+other players' vehicles are not driven here (the game's vehicle code differs)	여기서는 다른 플레이어의 차량이 운전되지 않아요 (게임의 차량 코드가 달라요)
+questions to the group stay short messages here (the game's dialog calls differ)	여기서는 그룹 질문이 짧은 메시지로만 나와요 (게임의 대화창 호출이 달라요)
+your own look is not kept here (it needs the game)	여기서는 내 모습이 유지되지 않아요 (게임이 필요해요)
+your own look is not put back after another player's save (the game's inventory code differs)	다른 사람의 저장 뒤에는 내 모습이 되돌아오지 않아요 (게임의 인벤토리 코드가 달라요)
+a part of your look could not be put back (the game sets it back)	모습 일부를 되돌리지 못했어요 (게임이 다시 바꿔요)
+a write of your look was refused	모습 변경이 거부됐어요
+the suit keeps the save's colour: this game's inventory differs	슈트는 저장 파일의 색을 유지해요: 이 게임의 인벤토리가 달라요
+cannot give blood to a friend here (the game's blood call differs)	여기서는 친구에게 수혈할 수 없어요 (게임의 혈액 호출이 달라요)
+your gestures are not shown to the others here (the game's gesture messages differ)	여기서는 내 제스처가 다른 사람에게 보이지 않아요 (게임의 제스처 메시지가 달라요)
+cannot carry a friend who is down here (the game's carry call differs)	여기서는 쓰러진 친구를 업을 수 없어요 (게임의 운반 호출이 달라요)
+another game on this Steam account can leave this game's sign-in stuck on connecting ({1})	이 Steam 계정의 다른 게임 때문에 이 게임의 로그인이 연결 중에서 멈출 수 있어요 ({1})
+likes on structures do not reach the others here (the game's like calls differ)	여기서는 구조물 좋아요가 다른 사람에게 전달되지 않아요 (게임의 호출이 달라요)
+other players' signs do not appear at once here (the game's sign calls differ)	여기서는 다른 플레이어의 표지판이 바로 나타나지 않아요 (게임의 호출이 달라요)
+zipline upgrades of other players do not reach you here (the game's level call differs)	여기서는 다른 플레이어의 집라인 업그레이드가 반영되지 않아요 (게임의 호출이 달라요)
+cannot hand cargo over here (the game's cargo calls were not found)	여기서는 화물을 건넬 수 없어요 (게임의 화물 호출을 찾지 못했어요)
+a vehicle you leave is not offered to the others here (the game's vehicle calls differ)	여기서는 두고 간 차량을 다른 사람에게 제공하지 않아요 (게임의 차량 호출이 달라요)
+other players' vehicles are not shown here (the game's vehicle code differs)	여기서는 다른 플레이어의 차량이 보이지 않아요 (게임의 차량 코드가 달라요)
+other players' vehicles are not solid here (the game's entity placement differs)	여기서는 다른 플레이어의 차량이 단단하지 않아요 (게임의 개체 배치가 달라요)
+other players' carriers are not towed here (the game's link routine differs)	여기서는 다른 플레이어의 캐리어가 끌려오지 않아요 (게임의 연결 처리가 달라요)
+a passenger keeps the on-foot camera (the game's camera code differs)	동승자는 걷기 카메라를 유지해요 (게임의 카메라 코드가 달라요)
+your save cannot be offered to the group here (the game's upload call differs)	여기서는 내 저장 파일을 그룹에 제공할 수 없어요 (게임의 업로드 호출이 달라요)
+the screen is not faded over a move for a friend's cutscene (the game's fade code differs)	친구의 컷신으로 이동할 때 화면이 어두워지지 않아요 (게임의 페이드 코드가 달라요)
+story cutscenes are not started together here (the game's sequence code differs)	여기서는 스토리 컷신이 함께 시작되지 않아요 (게임의 시퀀스 코드가 달라요)
+the mission steps are not recorded here (the game's mission code differs)	여기서는 미션 단계를 기록하지 않아요 (게임의 미션 코드가 달라요)
+travel through the server page does not work here (the game's move call differs)	여기서는 서버 화면 이동이 작동하지 않아요 (게임의 이동 호출이 달라요)
+cannot watch a friend's delivery here (the game's camera calls differ)	여기서는 친구의 배달을 볼 수 없어요 (게임의 카메라 호출이 달라요)
+your friends' map pins are not shown here (the game's map differs)	여기서는 친구의 지도 핀이 보이지 않아요 (게임의 지도가 달라요)
+no names above other players here (the game's name tag code differs)	여기서는 다른 플레이어 머리 위에 이름이 없어요 (게임의 이름표 코드가 달라요)
+fights cannot be shared here (the game's fight calls differ)	여기서는 전투를 공유할 수 없어요 (게임의 전투 호출이 달라요)
+story bosses cannot be fought together here (the game's boss calls differ); each of you fights alone	여기서는 스토리 보스와 함께 싸울 수 없어요 (게임의 보스 호출이 달라요). 각자 혼자 싸워요
+roads others built do not count in your game here (the game's road calls differ)	여기서는 남이 만든 도로가 내 게임에 반영되지 않아요 (게임의 도로 호출이 달라요)
+materials and repairs of shared structures stay in each game here (the game's supply calls differ)	여기서는 공유 구조물의 재료와 수리가 각자 게임에만 남아요 (게임의 보급 호출이 달라요)
+timefall wear is not kept in step with the others here (the game's wear calls differ)	여기서는 타임폴 마모를 다른 사람과 맞추지 않아요 (게임의 마모 호출이 달라요)
+footpaths other players walked do not reach your game here (the game's code differs)	여기서는 다른 사람이 걸은 길이 내 게임에 전달되지 않아요 (게임 코드가 달라요)
+structure levels others reached do not reach you here (the game's level call differs)	여기서는 남이 올린 구조물 레벨이 전달되지 않아요 (게임의 호출이 달라요)
+the host's weather is not shown here (the game's weather call differs)	여기서는 호스트의 날씨가 보이지 않아요 (게임의 날씨 호출이 달라요)
+the hands and the tar round another player do not show here (the game's code for them differs)	여기서는 다른 플레이어 주변의 손과 타르가 보이지 않아요 (게임 코드가 달라요)
+a friend's case could not be made here: the game has no item with its id	친구의 화물을 만들 수 없었어요: 게임에 해당 ID의 아이템이 없어요
 
 # ==== What is new: the window after an update (whatsnew.cpp)
 What is new	새 소식

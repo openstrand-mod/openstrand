@@ -4677,6 +4677,20 @@ Everyone in the group must choose the same.	Все в группе должны 
 The host decides for the group.	Решает хозяин для группы.
 Affects only you.	Касается только вас.
 Unfinished: the game's own scan reveal is not shown for another player's scan.	Не завершено: собственное раскрытие скана в игре не показывается для скана другого игрока.
+One hand-in for everyone	Одна сдача за всех
+When one of you hands in a story order, it is finished for everyone who has it, wherever they are.	Когда один из вас сдаёт сюжетный заказ, он завершается у всех, у кого он есть, где бы они ни были.
+Orders with scenes of their own still wait for you at the terminal.	Заказы со своими сценами всё равно ждут вас у терминала.
+Hand in story orders myself	Сдавать сюжетные заказы самому
+With one hand-in for everyone, your story orders wait for you all the same: you bring your cargo to the terminal and see every scene.	Даже при одной сдаче за всех ваши сюжетные заказы ждут вас: вы несёте груз к терминалу и видите каждую сцену.
+What a friend hands in is finished for you too, if the group plays that way.	То, что сдаёт друг, завершается и у вас, если группа играет так.
+The host hands in	Сдаёт хозяин
+Finish alone, meet at your destinations first, or one hand-in for everyone.	Завершать в одиночку, сначала встречаться в местах назначения или одна сдача за всех.
+Needs Finish story orders: One hand-in for everyone.	Нужно: Завершение сюжетных заказов — Одна сдача за всех.
+What is new seen	Новости просмотрены
+Remembers the version whose news the launcher told you, so it tells you once after an update.	Запоминает, о какой версии лаунчер уже рассказал, чтобы сообщать о новом один раз после обновления.
+Online you play a finished save: the whole map is open and you have all the gear.	В сети вы играете в пройденном сохранении: открыта вся карта и есть всё снаряжение.
+F11 opens on what is being played now, else on everything there is.	F11 открывает то, во что сейчас играют, а иначе всё, что есть.
+Porters and preppers walk the roads of a server, on paths that players walked.	Курьеры и препперы ходят по дорогам сервера тропами, протоптанными игроками.
 
 # ==== Launcher: advice (play styles, their settings and values)
 For 2 to 4 friends at about the same place in the story, with every new co-op feature on.	Для 2–4 друзей примерно на одном месте сюжета, со всеми новыми кооперативными функциями.
@@ -5975,6 +5989,272 @@ Your {1} is waiting for your answer on {2}: offer it in the launcher.	На {2} �
 {#1} of your builds are waiting for your answer on {2}: offer them in the launcher.	На {2} ждут вашего ответа постройки: {#1}. Предложите их в лаунчере.
 this server	этот сервер
 The group's server did not answer. Start it first: Play, Host a game.	Сервер группы не ответил. Сначала запустите его: «Играть», «Создать игру».
+{#1} online	{#1} в сети
+It is finished for you in a moment.	Через мгновение он будет завершён и у вас.
+On this server	На этом сервере
+They are in another region. The way there cannot be shown.	Этот игрок в другом регионе. Путь туда показать нельзя.
+Where they are is not known.	Где этот игрок, неизвестно.
+You are set down next to them at once.	Вы сразу окажетесь рядом с этим игроком.
+To	К кому
+You must stand on your own feet, not in a vehicle.	Нужно стоять на ногах, а не сидеть в транспорте.
+This server may let you take only little cargo along.	На этом сервере с собой можно взять, возможно, лишь немного груза.
+Watch them	Наблюдать
+While you watch, your own porter stands still. Esc brings you back.	Пока вы смотрите, ваш курьер стоит на месте. Esc вернёт вас.
+Deliveries under way	Доставки в пути
+You are on it too	Вы тоже участвуете
+Who	Кто
+Premium	Особая доставка
+No server	Нет сервера
+It is asked again in a moment.	Скоро запрос повторится.
+Kind of rules	Тип правил
+Players now	Сейчас играют
+Players known	Известные игроки
+Statistics	Статистика
+Your statistics	Ваша статистика
+Its rules	Его правила
+Rule	Правило
+1 thing does not work	Не работает: 1
+{#1} things do not work	Не работает: {#1}
+Everything works	Всё работает
+Everything works.	Всё работает.
+1 thing does not work.	Не работает: 1.
+{#1} things do not work.	Не работает: {#1}.
+How you play	Как вы играете
+Server	Сервер
+Connected	Подключено
+Not connected	Не подключено
+Other players	Другие игроки
+Not working	Не работает
+Waiting for something	Чего-то ждёт
+Mod status	Состояние мода
+Nobody else is here right now.	Сейчас здесь больше никого нет.
+They cannot be watched right now.	Сейчас за этим игроком наблюдать нельзя.
+On your own	В одиночку
+One story together	Одна общая история
+Everyone their own story	У каждого своя история
+solo	в одиночку
+side by side	бок о бок
+Send	Отправить
+north	север
+north-east	северо-восток
+east	восток
+south-east	юго-восток
+south	юг
+south-west	юго-запад
+west	запад
+north-west	северо-запад
+down	без сил
+Let go to close	Отпустите, чтобы закрыть
+Decline	Отклонить
+the order	заказ
+Your group: cargo, orders, players	Ваша группа: груз, заказы, игроки
+Players near you	Игроки рядом
+Next to a friend	Рядом с другом
+Hand over the cargo you hold	Передать груз из рук
+Load it onto their vehicle	Погрузить в его транспорт
+Carry them when they are down, set them down	Если без сил: нести и опустить
+Help them struggle free, or give blood	Помочь вырваться или дать крови
+Give them blood when they are down	Если без сил: дать крови
+Get on and off their vehicle	Сесть в его транспорт и выйти
+The mod	Мод
+Is everything working?	Всё ли работает?
+Orders taken together	Заказы, взятые вместе
+Deliveries together	Совместные доставки
+Units handed in	Сданные грузы
+Structures built	Построенные объекты
+Structures raised to level 1	Объекты, поднятые до уровня 1
+Structures raised to level 2	Объекты, поднятые до уровня 2
+Structures raised to level 3	Объекты, поднятые до уровня 3
+Likes given	Подаренные лайки
+Likes received	Полученные лайки
+Road materials	Материалы для дорог
+Cargo set down	Оставленный груз
+Cargo taken	Взятый груз
+MULEs downed	Поверженные мулы
+Distance walked	Пройдено пешком
+Distance driven	Пройдено на транспорте
+Time played	Время в игре
+{#1} h {#2} min	{#1} ч {#2} мин
+{1} (you)	{1} (вы)
+Other players' statistics are private here.	Статистика других игроков здесь скрыта.
+Nothing counted for you yet.	Для вас пока ничего не подсчитано.
+Nothing counted on this server yet.	На этом сервере пока ничего не подсчитано.
+{1} and {#2} more	{1} и ещё {#2}
+{#1}. {*2} (you): {#3}	{#1}. {*2} (вы): {#3}
+{#1}. {*2} (you): {#3} m	{#1}. {*2} (вы): {#3} м
+{#1}. {*2} (you): {#3} km	{#1}. {*2} (вы): {#3} км
+{#1}. {*2} (you): {#3} min	{#1}. {*2} (вы): {#3} мин
+{#1}. {*2} (you): {#3} h {#4} min	{#1}. {*2} (вы): {#3} ч {#4} мин
+internet address	интернет-адрес
+Tailscale address	адрес Tailscale
+local network	локальная сеть
+Go to them?	Перейти к ним?
+Your server has quests for three sides, world events every 20 minutes, homes that stay and a place to meet, for everyone who joins.	На вашем сервере есть задания для трёх сторон, мировое событие каждые 20 минут, дома, которые остаются, и место встреч, для всех, кто присоединится.
+waiting for the server	ждём сервер
+waiting for the game world	ждём игровой мир
+Delivery board: waiting for the server.	Доска доставок: ждём сервер.
+off: a game function differs in this game build ({1}); the rest of OpenStrand keeps running	выкл: в этой сборке игры одна из её функций отличается ({1}); остальная часть OpenStrand продолжает работать
+stopped after an error ({1}); the rest of OpenStrand keeps running	остановлено после ошибки ({1}); остальная часть OpenStrand продолжает работать
+{#1} case marked, {#2} map pin	Отмечено ящиков: {#1}, меток на карте: {#2}
+{#1} case marked, {#2} map pins	Отмечено ящиков: {#1}, меток на карте: {#2}
+{#1} cases marked, {#2} map pin	Отмечено ящиков: {#1}, меток на карте: {#2}
+{#1} cases marked, {#2} map pins	Отмечено ящиков: {#1}, меток на карте: {#2}
+{*1} wants to finish {2} early: 1 case not delivered. Agree? ({#3} s)	{*1} хочет досрочно завершить {2}: не доставлен 1 ящик. Согласны? ({#3} с)
+{*1} wants to finish {2} early: {#3} cases not delivered. Agree? ({#4} s)	{*1} хочет досрочно завершить {2}: не доставлено ящиков: {#3}. Согласны? ({#4} с)
+{*1} wants to finish {2} early: 1 case not delivered ({3}). Agree? ({#4} s)	{*1} хочет досрочно завершить {2}: не доставлен 1 ящик ({3}). Согласны? ({#4} с)
+{*1} wants to finish {2} early: {#3} cases not delivered ({4}). Agree? ({#5} s)	{*1} хочет досрочно завершить {2}: не доставлено ящиков: {#3} ({4}). Согласны? ({#5} с)
+a story order	сюжетный заказ
+{*1} handed in {2}: it is finished for you too.	{*1} сдаёт {2}: заказ завершён и у вас.
+A friend handed in {1}: it is finished for you too.	Друг сдаёт {1}: заказ завершён и у вас.
+{*1} handed in {2}. Go to its destination and hand it in for your own scenes.	{*1} сдаёт {2}. Идите в пункт назначения и сдайте заказ сами, чтобы увидеть свои сцены.
+A friend handed in {1}. Go to its destination and hand it in for your own scenes.	Друг сдаёт {1}. Идите в пункт назначения и сдайте заказ сами, чтобы увидеть свои сцены.
+{*1} handed in {2}. Please hand it in yourself.	{*1} сдаёт {2}. Сдайте заказ сами.
+A friend handed in {1}. Please hand it in yourself.	Друг сдаёт {1}. Сдайте заказ сами.
+one hand-in for everyone is not available in this version of the game; every player hands in their own orders	одна сдача за всех недоступна в этой версии игры; каждый сдаёт свои заказы сам
+Rules for finishing: one hand-in for everyone.	Правила завершения: одна сдача за всех.
+Handed in: finished for you in a moment	Сдано: через мгновение завершится и у вас
+needs {1}	нужно: {1}
+needs {1}, which is waiting	нужно: {1} (ещё ждёт)
+needs {1}, which is not working	нужно: {1} (не работает)
+{1} ({#2} times in the last 10 minutes)	{1} ({#2} раз за последние 10 минут)
+OpenStrand: {1} not working fully - see the log	OpenStrand: {1} работает не полностью - смотрите журнал
+OpenStrand: {1} not working fully - {2} for details	OpenStrand: {1} работает не полностью - подробности: {2}
+Status	Состояние
+Map	Карта
+World	Мир
+Story cases	Сюжетные ящики
+A friend's dropped case	Упавший ящик друга
+Case markers	Метки ящиков
+Story panel	Панель сюжета
+Status screen	Экран состояния
+Link to the group server	Связь с сервером группы
+Steam sign-in guard	Защита входа в Steam
+This server's structures	Объекты этого сервера
+Offering your save to the group	Передача сохранения группе
+Pings and likes	Метки и лайки
+Other players' characters	Персонажи других игроков
+Other players' gear	Снаряжение других игроков
+Loading the last save at start	Загрузка последнего сохранения при запуске
+Your own look	Ваша внешность
+Names above other players	Имена над другими игроками
+Travel through the server page	Перемещение через страницу сервера
+Other players on the map	Другие игроки на карте
+Other players as HUD markers	Другие игроки метками на экране
+Hand cargo over	Передача груза
+Other players' vehicles	Транспорт других игроков
+Driven vehicles	Управляемый транспорт
+Other players' carriers	Тележки других игроков
+Other players' structures	Объекты других игроков
+Likes on structures	Лайки объектам
+Roads and structure levels together	Общие дороги и уровни объектов
+Standard orders taken together	Обычные заказы берутся вместе
+Skipping cutscenes together	Совместный пропуск роликов
+Gazers react to every Sam	Наблюдатели реагируют на каждого Сэма
+Another player's BT hunt	Охота Тварей на другого игрока
+Catcher events seen (capture only)	События ловцов (только запись)
+Shared lost cargo	Общий потерянный груз
+Lost cargo made once	Потерянный груз создаётся один раз
+MULE loot	Добыча мулов
+Server: none	Сервер: нет
+Server: {1}	Сервер: {1}
+group server	сервер группы
+not connected	не подключено
+ping {#1} ms	пинг {#1} мс
+Players: {#1} online	Игроки: {#1} в сети
+{#1} near	{#1} рядом
+Mode: {1}	Режим: {1}
+not in group play	не в групповой игре
+{#1} problem: see the next page	Проблем: {#1}, см. следующую страницу
+{#1} problems: see the next page	Проблем: {#1}, см. следующую страницу
+No problems.	Проблем нет.
+Problems	Проблемы
+Waiting	Ожидание
+Nothing is on.	Ничего не включено.
+On in this game	Включено в этой игре
+{1} (continued)	{1} (продолжение)
+Esc closes	Esc закрывает
+Press {1} or Esc to close	{1} или Esc — закрыть
+Press {1} for the next page, Esc to close	{1} — дальше, Esc — закрыть
+OPENSTRAND STATUS {#1}: {2}	СОСТОЯНИЕ OPENSTRAND {#1}: {2}
+remembered; put back {#1} time this game	запомнено; восстановлено {#1} раз за игру
+remembered; put back {#1} times this game	запомнено; восстановлено {#1} раз за игру
+nothing remembered yet	пока ничего не запомнено
+not needed: the {1} copy signs in without Steam	не нужно: версия {1} входит без Steam
+on, {#1} answers for another game ignored	включено, пропущено ответов для другой игры: {#1}
+one player leads each story order ({#1} led here, {#2} refused calls waiting)	каждый сюжетный заказ ведёт один игрок (здесь ведётся: {#1}, отклонённых вызовов в очереди: {#2})
+nobody is refused; the claims are said	никому не отказывают; заявки только объявляются
+{#1} cases shared	Общих ящиков: {#1}
+{#1} order left alone: deleting its duplicate cases broke it	Заказ не трогается: {#1} (удаление дубликатов ящиков его сломало)
+{#1} orders left alone: deleting its duplicate cases broke it	Заказов не трогается: {#1} (удаление дубликатов ящиков их сломало)
+ready when a friend drops a case	готово: сработает, когда друг уронит ящик
+{#1} case marked	Отмечено ящиков: {#1}
+{#1} cases marked	Отмечено ящиков: {#1}
+{#1} map pin	Меток на карте: {#1}
+{#1} map pins	Меток на карте: {#1}
+strip, group panel and cards on	полоса, панель группы и карточки включены
+open with {1}	открывается по {1}
+no key	клавиша не задана
+no lost cargo known yet	потерянный груз пока неизвестен
+{#1} lost cargo shared	Общего потерянного груза: {#1}
+MULE loot kept the same for the group	добыча мулов одинакова для всей группы
+{#1} player's character is missing for now (the game refused it); tried again by itself	нет персонажа {#1} игрока (игра отклонила его); повторная попытка выполнится сама
+{#1} players' characters are missing for now (the game refused them); tried again by themselves	нет персонажей игроков: {#1} (игра отклонила их); повторные попытки выполнятся сами
+the title Continue/Load gate could not be installed here ({1})	не удалось установить здесь перехват «Продолжить/Загрузить» на титуле ({1})
+story orders are not led through the server here (the game's order code differs)	сюжетные заказы здесь не ведутся через сервер (код заказов в игре отличается)
+the cuff's order list does not follow the group here (the game's order code differs)	список заказов на браслете здесь не следует за группой (код заказов в игре отличается)
+subtitles are not relayed here (the game's subtitle code differs)	субтитры здесь не передаются (код субтитров в игре отличается)
+you see yourself as Sam: this game's mesh controller differs	вы видите себя Сэмом: контроллер моделей в этой игре отличается
+you see yourself as Sam: the game's spawner calls differ	вы видите себя Сэмом: вызовы создания объектов в игре отличаются
+your character's body was pushing Sam, so you see yourself as Sam here	тело вашего персонажа толкало Сэма, поэтому здесь вы видите себя Сэмом
+story facts are not kept in step here (the game's fact code differs)	сюжетные факты здесь не синхронизируются (код фактов в игре отличается)
+who is in which cutscene is not read here (the game's sequence code differs)	здесь не читается, кто в каком ролике (код сцен в игре отличается)
+this server does not share lost cargo	этот сервер не делится потерянным грузом
+a case given to you did not appear in the game	переданный вам ящик не появился в игре
+a MULE's cargo could not be replaced	не удалось заменить груз мула
+the game refused to make a friend's case	игра отказалась создать ящик друга
+removing a duplicate case took order {#1} out of progress; its other copies are left alone	удаление дубликата ящика прервало заказ {#1}; остальные копии не трогаются
+another player's character could not be placed in your game; it is tried again	персонажа другого игрока не удалось разместить у вас; попытка повторится
+order timers are not kept in step here (the game's timer code differs)	таймеры заказов здесь не синхронизируются (код таймеров в игре отличается)
+other players' bodies do not stop you here (the game's collision calls differ)	тела других игроков здесь вас не останавливают (проверки столкновений в игре отличаются)
+Boss Battle replays cannot be started together here (the game's room calls differ)	повторы боёв с боссами здесь нельзя начать вместе (вызовы комнаты в игре отличаются)
+other players' vehicles are not driven here (the game's vehicle code differs)	чужой транспорт здесь не управляется (код транспорта в игре отличается)
+questions to the group stay short messages here (the game's dialog calls differ)	вопросы группе здесь остаются короткими сообщениями (вызовы диалогов в игре отличаются)
+your own look is not kept here (it needs the game)	ваша внешность здесь не сохраняется (нужна игра)
+your own look is not put back after another player's save (the game's inventory code differs)	после чужого сохранения ваша внешность не возвращается (код инвентаря в игре отличается)
+a part of your look could not be put back (the game sets it back)	часть внешности не удалось вернуть (игра отменяет это)
+a write of your look was refused	изменение внешности отклонено
+the suit keeps the save's colour: this game's inventory differs	костюм сохраняет цвет из сохранения: инвентарь в этой игре отличается
+cannot give blood to a friend here (the game's blood call differs)	здесь нельзя дать другу крови (вызов крови в игре отличается)
+your gestures are not shown to the others here (the game's gesture messages differ)	ваши жесты здесь не видны другим (сообщения о жестах в игре отличаются)
+cannot carry a friend who is down here (the game's carry call differs)	здесь нельзя нести упавшего друга (вызов переноса в игре отличается)
+another game on this Steam account can leave this game's sign-in stuck on connecting ({1})	другая игра на этом аккаунте Steam может подвесить вход в эту игру на подключении ({1})
+likes on structures do not reach the others here (the game's like calls differ)	лайки объектам здесь не доходят до других (вызовы лайков в игре отличаются)
+other players' signs do not appear at once here (the game's sign calls differ)	чужие знаки здесь не появляются сразу (вызовы знаков в игре отличаются)
+zipline upgrades of other players do not reach you here (the game's level call differs)	чужие улучшения тросов здесь до вас не доходят (вызов уровня в игре отличается)
+cannot hand cargo over here (the game's cargo calls were not found)	здесь нельзя передать груз (функции груза в игре не найдены)
+a vehicle you leave is not offered to the others here (the game's vehicle calls differ)	оставленный транспорт здесь не предлагается другим (вызовы транспорта в игре отличаются)
+other players' vehicles are not shown here (the game's vehicle code differs)	чужой транспорт здесь не показывается (код транспорта в игре отличается)
+other players' vehicles are not solid here (the game's entity placement differs)	чужой транспорт здесь не твёрдый (размещение объектов в игре отличается)
+other players' carriers are not towed here (the game's link routine differs)	чужие тележки здесь не буксируются (процедура сцепки в игре отличается)
+a passenger keeps the on-foot camera (the game's camera code differs)	у пассажира остаётся пешая камера (код камеры в игре отличается)
+your save cannot be offered to the group here (the game's upload call differs)	ваше сохранение здесь нельзя передать группе (вызов отправки в игре отличается)
+the screen is not faded over a move for a friend's cutscene (the game's fade code differs)	при переносе к ролику друга экран не затемняется (код затемнения в игре отличается)
+story cutscenes are not started together here (the game's sequence code differs)	сюжетные ролики здесь не запускаются вместе (код сцен в игре отличается)
+the mission steps are not recorded here (the game's mission code differs)	этапы миссий здесь не записываются (код миссий в игре отличается)
+travel through the server page does not work here (the game's move call differs)	перемещение через страницу сервера здесь не работает (вызов перемещения в игре отличается)
+cannot watch a friend's delivery here (the game's camera calls differ)	здесь нельзя смотреть доставку друга (вызовы камеры в игре отличаются)
+your friends' map pins are not shown here (the game's map differs)	метки друзей на карте здесь не показываются (карта в игре отличается)
+no names above other players here (the game's name tag code differs)	имена над другими игроками здесь не показываются (код табличек в игре отличается)
+fights cannot be shared here (the game's fight calls differ)	бои здесь нельзя сделать общими (вызовы боя в игре отличаются)
+story bosses cannot be fought together here (the game's boss calls differ); each of you fights alone	здесь нельзя вместе биться с боссами (вызовы боссов в игре отличаются); каждый сражается сам
+roads others built do not count in your game here (the game's road calls differ)	чужие дороги здесь не учитываются в вашей игре (вызовы дорог в игре отличаются)
+materials and repairs of shared structures stay in each game here (the game's supply calls differ)	материалы и ремонт общих объектов здесь у каждого свои (вызовы снабжения в игре отличаются)
+timefall wear is not kept in step with the others here (the game's wear calls differ)	износ от темпорального дождя здесь не согласуется с другими (вызовы износа в игре отличаются)
+footpaths other players walked do not reach your game here (the game's code differs)	чужие тропы здесь не появляются в вашей игре (код игры отличается)
+structure levels others reached do not reach you here (the game's level call differs)	уровни объектов, достигнутые другими, здесь до вас не доходят (вызов уровня в игре отличается)
+the host's weather is not shown here (the game's weather call differs)	погода хозяина здесь не показывается (вызов погоды в игре отличается)
+the hands and the tar round another player do not show here (the game's code for them differs)	руки и смола вокруг другого игрока здесь не видны (код для них отличается)
+a friend's case could not be made here: the game has no item with its id	не удалось создать ящик друга: в игре нет предмета с таким id
 
 # ==== What is new: the window after an update (whatsnew.cpp)
 What is new	Что нового
