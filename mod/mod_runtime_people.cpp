@@ -361,7 +361,7 @@ void Runtime::peopleTalk(uint64_t now){
         const double rank=d+(his?100:0);if(rank<least){least=rank;v.near=id;}}
     if(!v.near.empty())dialogReady();                                                         // the first look at the game's dialogue takes a moment
     if(flyPad().buttons)v.padAt=now;
-    const bool key=!chatTyping.load()&&((config.passengerKey&&rawKeyDown(config.passengerKey))||(flyPad().buttons&0x8000));const bool pressed=key&&!v.key;v.key=key;
+    const bool key=!chatTyping.load()&&((config.passengerKey&&ownKey(config.passengerKey))||(flyPad().buttons&0x8000));const bool pressed=key&&!v.key;v.key=key;
     if(pressed&&!v.near.empty()&&now>v.shownAt+600&&peopleComes(v.near)){const bool waits=run->leader(v.near)==jobGlue->self();jobGlue->lead(v.near,!waits);v.all[v.near].nodAt=now;v.shownAt=now;note(("PEOPLE "+v.near+(waits?" waits here\n":" comes along\n")).c_str());return;}
     if(pressed&&!v.near.empty()&&now>v.shownAt+600&&talkBegin(now))return;
     if(pressed&&!v.near.empty()&&now>v.shownAt+600&&dialogReady()&&dialogApi->free()){v.with=v.near;v.line=0;v.up=false;v.shownAt=now;note(("PEOPLE he talks to "+v.with+"\n").c_str());peopleTalk(now);}
@@ -372,7 +372,7 @@ bool Runtime::talkView() const {return people&&people->view.has_value();}
 uint32_t Runtime::talkKeys() const {
     using K=mod::talkview::Key;uint32_t m=0;const auto on=[&](K k,bool is){if(is)m|=1u<<unsigned(k);};if(chatTyping.load())return 0;
     uint8_t mouse=0;const auto pad=flyPad(&mouse);
-    on(K::On,tapped(0x0d)||tapped(0x20)||(config.passengerKey&&tapped(config.passengerKey))||(mouse&1)||(pad.buttons&0x1000));
+    on(K::On,tapped(0x0d)||tapped(0x20)||(config.passengerKey&&tapped(common::ownkeys::physical(config.passengerKey)))||(mouse&1)||(pad.buttons&0x1000));
     on(K::Back,tapped(0x1b)||tapped(0x08)||(mouse&2)||(pad.buttons&0x2000));
     on(K::Up,tapped(0x26)||tapped(flyBoard.at('W'))||(pad.buttons&1)||pad.ly>16000);on(K::Down,tapped(0x28)||tapped(flyBoard.at('S'))||(pad.buttons&2)||pad.ly<-16000);
     for(unsigned i=0;i<3;++i)on(K(unsigned(K::First)+i),tapped(0x31+i)||tapped(0x61+i));
@@ -431,7 +431,7 @@ bool Runtime::peoplePaint(mod::overlay::Scene& scene){
         const bool comes=peopleComes(id),waits=comes&&run->waits(id);
         if(d>mod::personkinds::CallMetres||(o.talk.call.empty()&&!o.talk.any()&&d>5)||(comes&&!waits&&v.near!=id&&d<9))continue;   // (whoever walks beside him needs no name over their head)
         mod::overlay::Label l;l.at={at[0],at[1],at[2]+std::max(1.,o.height)+.12};l.text=o.name;l.sub=waits?std::string("Waits here"):run&&run->heardOut(id)?std::string():o.talk.call;l.color=wanted?0xffffe08b:0xffe8dfd6;l.icon=mod::icons::Message;if(!o.talk.any())l.icon=0;l.weight=v.near==id?2:wanted?1:0;scene.labels.push_back(std::move(l));any=true;}
-    if(!v.near.empty()){scene.keys.push_back({pad?"Y":keyName(config.passengerKey),!peopleComes(v.near)?"Talk":run->leader(v.near)==jobGlue->self()?"Wait here":"Come along"});any=true;}
+    if(!v.near.empty()){scene.keys.push_back({pad?"Y":keyCap(config.passengerKey),!peopleComes(v.near)?"Talk":run->leader(v.near)==jobGlue->self()?"Wait here":"Come along"});any=true;}
     return any;}
 void Runtime::peopleEnd(){if(people){if(people->view){if(flycamCamera&&flycamCamera->held())flycamStop("the job is over");people->view.reset();}if(people->bodies)people->bodies->clear();people->all.clear();people->with.clear();}}
 }

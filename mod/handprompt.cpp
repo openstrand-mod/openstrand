@@ -1,3 +1,4 @@
+#include "../common/ownkeys.h"
 #include "handprompt.h"
 #include "nametag.h"
 #include <algorithm>
@@ -53,7 +54,7 @@ Decision decide(const handover::Desk& desk,const handover::Choice& choice,const 
 }
 hudrow::RowRequest request(const Decision& d,uint32_t generation){
     hudrow::RowRequest r;r.gen=generation;if(d.kind==Kind::None)return r;
-    r.on=true;r.label=9;r.function=0xf3;r.vk=handover::Key;r.details=true;
+    r.on=true;r.label=9;r.function=0xf3;r.vk=common::ownkeys::physical(handover::Key);r.details=true;
     r.detail.label=9;r.detail.function=0xf3;
 #ifndef MUTANT_HANDPROMPT_HEADING
     r.detail.glyphOff=true;

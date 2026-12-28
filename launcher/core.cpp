@@ -142,7 +142,7 @@ std::vector<std::string> worldArguments(const Session& s,const std::string& data
 // config is read and decodes it whole when it starts.
 static std::string routeKey(const Session& s){
 #ifndef MUTANT_CONFIG_ROUTE_DROPPED
-    return (s.route.empty()?std::string():",\"route\":\""+s.route+"\"")+routeKeyConfig(s);   // and the key chosen for recording one
+    return (s.route.empty()?std::string():",\"route\":\""+s.route+"\"");
 #else
     (void)s;return {};
 #endif
@@ -151,7 +151,7 @@ static std::string routeKey(const Session& s){
 // menu (docs/players/strandbox.md).
 [[maybe_unused]] static std::string strandboxKey(const Session& s){   // unused in the mutants that write no group config
 #ifndef MUTANT_JOB_STRANDBOX_KEY_UNWRITTEN
-    return strandboxKeyConfig(s);   // F6 unless the player chose another key, or none (F7 only)
+    (void)s;return strandboxKeyConfig();
 #else
     return {};
 #endif
@@ -172,6 +172,14 @@ std::string serviceRefusal(const Session& s){
     (void)s;return {};
 #endif
 }
+std::string firstName(const std::string& steam){
+    std::string plain;for(char c:steam)if(c!='"'&&c!='\\')plain+=c;
+#ifndef MUTANT_FIRST_NAME_LONG
+    const auto name=unicode::playerTextOf(plain,32,32);             // 32 bytes: config()'s own rule
+#else
+    const auto name=unicode::playerTextOf(plain,64);
+#endif
+    return name.empty()?"Porter":name;}
 std::string config(const Session& s) {
     if(!s.secret)throw std::runtime_error("A session needs a nonzero number.");
     if(s.name.empty())throw std::runtime_error("Type your name first.");

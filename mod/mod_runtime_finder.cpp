@@ -146,6 +146,7 @@ void Runtime::tickFinder(uint64_t now){
          if(finder->shown())finderDo(finder->key(k,run,now),now);}
      finderPad=pad;}
     if(!groupMenuShown())listKey.store(finder->shown()&&config.playKey?config.playKey:0u,std::memory_order_relaxed);
+    if(finder->shown())writesNow|=1u;else writesNow&=~1u;
     if(!finder->shown()&&finderKeysTaken){finderKeysTaken=false;if(!(chatBox&&chatBox->typing()))boardKeys.give();}
 }
 }

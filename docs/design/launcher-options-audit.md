@@ -59,7 +59,7 @@ The owner's answers (2026-12-16):
 | Story orders on screen (`story_panel`), Story cases on the map (`case_markers`), Mod status screen (`status_screen`) | on | Story strip and F4 panel; case markers; F5 screen | KEEP |
 | Keep my own look in the host's save (`keep_own_look`) | on | Puts the player's own glasses, cap, suit colour and hats back into their Sam after the host's save loads | KEEP: character choice draws a chosen body; this keeps the inventory look, which Sam players and the others' view of them use |
 | My character (`my_character`), Show other players as their characters (`show_characters`), See myself as my character (`self_character`), Host's cargo in my game (`joiner_cargo`) | Sam / on / on / ask | Character choice and joiner cargo | KEEP |
-| Keys: route (`route_record_key`), hand-over (`handover_key`), Strandbox (`strandbox_key`), job board (`job_board_key`), shove (`hostile_key`) | K / H / F6 / off / off | Keys of features that exist | KEEP: no key belongs to a removed feature |
+| Keys: every key of the mod (`own_keys`, a page of its own since 0.12), job board (`job_board_key`), shove (`hostile_key`) | the usual ones / off / off | Keys of features that exist | KEEP: no key belongs to a removed feature |
 | Updates (`update_check`, `update_prereleases`, `update_skipped`) | on / off | The About page | KEEP |
 | Bookkeeping keys (`group_secret`, `player_id`, `defaults_version`, `crash_seen_ms`, `style_was_set`, `update_last`, `max_log_mb`, `challenge`, `queued_job*`) | | No control; the launcher's memory | KEEP |
 

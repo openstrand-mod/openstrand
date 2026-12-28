@@ -42,11 +42,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 82 | 48 | 0 | 130 |
+| [New — please test](#new--please-test) | 0 | 82 | 49 | 0 | 131 |
 | [Working](#working) | 44 | 8 | 0 | 0 | 52 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 38 | 30 | 17 | 85 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 45 | 128 | 78 | 17 | 268 |
+| All | 45 | 128 | 79 | 17 | 269 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -160,6 +160,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="gestures"></a>Gestures, NumPad 1-5 (`gestures`) | Both | In development | — | [record](docs/VERIFICATION.md#gestures) |
 | <a id="group-scan"></a>Odradek scans shared (`group_scan`) | Both | In development | — | [record](docs/VERIFICATION.md#odradek-scans-shared-with-the-players-near-in) |
 | <a id="group-roster"></a>Player list and watching from it, hold O (`group_roster`) | Both | In development | — | [record](docs/VERIFICATION.md#the-player-list-and-watching-a-player-in-group) |
+| <a id="own-keys"></a>Every co-op key can be another one: a list in the launcher, two keys always change places, every text names the chosen ones (`own_keys`) | Both | In development | — | [reference](docs/reference/configuration.md) |
 | <a id="group-pull-free"></a>Helping a caught player struggle free (`group_pull_free`) | Both | In development | — | [record](docs/VERIFICATION.md#bt-struggle-assistance) |
 | <a id="group-world-cargo"></a>Lost cargo the game generates in the open world: one item for the whole group (`share_world_cargo`; rules `cargo`, `world_cargo`) | Both | In development | — | [reference](docs/reference/features/group-cargo.md#generated-lost-cargo-share_world_cargo) |
 | <a id="group-map-cargo"></a>Map-placed cargo: first take claims it for the group (`share_world_cargo`, `case_ledger`; rules `cargo`, `world_cargo`) | Both | In development | — | [reference](docs/reference/features/group-cargo.md#map-placed-cargo-share_world_cargo) |

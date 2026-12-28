@@ -246,11 +246,9 @@ Opened by **Change...** on **Play**.
 | Story orders on screen | `story_panel` | A strip under the order tracker says what a shared story order waits for. Hold F4 for the group panel: every case and who has it, the players, the rules, open questions. Group play only. | next game start | me | New — please test |
 | Story cases on the map | `case_markers` | The cases of your shared story orders show where they lie on the ground, and the map marks each one. A friend carrying one is marked on their own marker. Group play only. | next game start | me | New — please test |
 | Boss Battle replays together | `group_replays` | A Boss Battle replay you start also starts in the private rooms of players who chose this, and you fight one boss. Needs a group server that shares enemies, and Story bosses together for one shared boss. | next game start | everyone in the group | In development — not ready for testing |
-| Key to record a route | `route_record_key` | The key that records a route in the game and starts a challenge at its start. K is the default. F2, J, F9 and the hand-over key cannot be used, and a key the mod already uses is warned about. | next game start | me | none |
+| Show and change the co-op keys | `own_keys` | Every key the mod uses, what it does, and another one for it if you like. A line under a key says when the game uses that one too. | next game start | me | New — please test |
 | Key for the job board | `job_board_key` | A key that opens the job board in the game, besides the menu on F7. Off keeps F7 only. Needs jobs: queue one or turn on Publish jobs from Strandbox. | next game start | me | In development — not ready for testing |
-| Key to hand cargo over | `handover_key` | The key that hands your cargo to the player next to you, takes what they offer and loads cargo onto a friend's vehicle. H is the default; it also carries a player who is down or caught, otherwise it hands over. J, F9 and the route key cannot be used. | next game start | me | New — please test |
 | Key to shove in a hostile race | `hostile_key` | A key that shoves a nearby runner in a hostile race. Off leaves only the job's own shove. Needs a job queued as hostile. | next game start | me | In development — not ready for testing |
-| Key for Strandbox | `strandbox_key` | A key that opens Strandbox, the job editor, in the game, besides the menu on F7. F6 is the default. Off keeps F7 only. Needs Publish jobs from Strandbox in Settings. | next game start | me | In development — not ready for testing |
 
 ### About
 

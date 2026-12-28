@@ -82,7 +82,10 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
     }
     void Runtime::init(const std::filesystem::path& path) {
         modFolder=path.parent_path();
-        config=mod::parseConfig(readConfig(path));mod::setFastTimers(config.testFastTimers);
+        config=mod::parseConfig(readConfig(path));
+        {using namespace common;const auto board=ownkeys::parse(config.ownKeys);ownkeys::use(board);
+         if(ownkeys::changed()){tongue::finish([](const std::string& english,std::string said){return ownkeys::words(english,std::move(said));});note(("OWNKEYS "+ownkeys::format(board)+"\n").c_str());}else tongue::finish(nullptr);}
+        mod::setFastTimers(config.testFastTimers);
         diagnostic.Bind(diagnosticHost);
         if(!diagnostic.Open(diag::DefaultLogsDir(),"game",config.maxLogMb))
             std::cerr<<"mod: player diagnostic log unavailable\n";

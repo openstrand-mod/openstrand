@@ -4085,11 +4085,39 @@ Timefall wear in step (everyone)	Usure par les précipitations synchronisée (to
 Ziplines across players (everyone)	Tyroliennes entre joueurs (tous)
 Shared delivery board: P (everyone)	Tableau de livraisons partagé : P (tous)
 Boss Battle replays together (everyone)	Rejouer les combats de boss ensemble (tous)
-Key to record a route:	Touche pour enregistrer un trajet :
-Key to hand cargo over:	Touche pour remettre la marchandise :
-Key for Strandbox:	Touche pour Strandbox :
 Key for the job board:	Touche pour le tableau des missions :
 Key to shove in a hostile race:	Touche pour bousculer en course hostile :
+Your group:	Votre groupe :
+Something to play:	De quoi jouer :
+All the co-op keys (hold):	Toutes les touches de la coop (maintenir) :
+What works and what does not:	Ce qui marche et ce qui ne marche pas :
+Quick chat (hold):	Chat rapide (maintenir) :
+Text chat:	Chat écrit :
+Show a place:	Montrer un endroit :
+Like a player:	Donner un like à un joueur :
+Players near you (hold):	Joueurs près de vous (maintenir) :
+The server:	Le serveur :
+Hand over cargo, load it, carry a player:	Remettre ou charger la marchandise, porter un joueur :
+Help a caught player, give blood:	Aider un joueur attrapé, donner du sang :
+Ride along, tow:	Monter avec, remorquer :
+Record a route:	Enregistrer un trajet :
+Skip a scene alone, agree to finish early (hold):	Passer une scène seul, accepter de finir plus tôt (maintenir) :
+Put-aside cargo back:	Récupérer la marchandise mise de côté :
+Build jobs (Strandbox):	Créer des missions (Strandbox) :
+Tools and tests:	Outils et tests :
+Mark a bug:	Marquer un bogue :
+Show and change the co-op keys	Voir et changer les touches de la coop
+Choose another key for anything here. If one of the others has it already, the two change places. Every text of the mod then names your keys. It applies from the next game start.	Choisissez une autre touche pour ce que vous voulez. Si une autre action l'a déjà, les deux s'échangent. Tous les textes du mod nomment alors vos touches. Cela vaut dès le prochain lancement du jeu.
+Every key the mod uses, what it does, and another one for it if you like.	Chaque touche que le mod utilise, ce qu'elle fait, et une autre à la place si vous voulez.
+A line under a key says when the game uses that one too.	Une ligne sous la touche prévient quand le jeu l'utilise aussi.
+Back to the usual keys	Revenir aux touches habituelles
+Puts every co-op key back where it was at first.	Remet chaque touche de la coop à sa place d'origine.
+The job board's key and the one to shove stay as you chose them.	La touche du tableau des missions et celle pour bousculer restent telles que vous les avez choisies.
+The game uses this key too: both react.	Le jeu utilise aussi cette touche : les deux réagissent.
+The game's own list of its keys opens with it too.	Elle ouvre aussi la liste des touches du jeu.
+Steam takes a picture with it too.	Steam prend aussi une capture avec elle.
+One of the keys above is there already: both react.	Une des touches ci-dessus y est déjà : les deux réagissent.
+The job board and the shove are on one key: both react.	Le tableau des missions et la bousculade sont sur la même touche : les deux réagissent.
 The line under a setting says what your present choice means. "Everyone" means it only works between players who both have it on.	La ligne sous un paramètre dit ce que signifie votre choix actuel. « Tous » veut dire que cela ne marche qu’entre joueurs qui l’ont tous deux activé.
 My character	Mon personnage
 I have played this before	J’ai déjà joué
@@ -4167,39 +4195,12 @@ Refusing linked save folders.	Dossiers de sauvegarde liés refusés.
 This is not a group invite this version can use. Ask for a new one.	Ce n’est pas une invitation de groupe utilisable par cette version. Demandez-en une nouvelle.
 The group's server did not answer. Ask the host to start it, check the invite and the host's Windows Firewall, then try again.	Le serveur du groupe n’a pas répondu. Demandez à l’hôte de le lancer, vérifiez l’invitation et le pare-feu Windows de l’hôte, puis réessayez.
 
-# ==== Launcher: keys of the group features (notes about a key that clashes)
+# ==== Launcher: keys of the group features
 Insert	Inser
 Home	Maison
 End	Fin
-the guide	le guide
-marking a bug	le marquage d’un bogue
-the test-mode switches	les commutateurs du mode test
 Strandbox	Strandbox
-the debug menu and the job board	le menu de débogage et le tableau des missions
-the game's own key bindings	les touches propres au jeu
-giving back put-aside cargo	rendre la marchandise mise de côté
-pings	les pings
 likes	les likes
-the server page	la page du serveur
-quick chat	le chat rapide
-text chat	le chat écrit
-giving blood	donner du sang
-handing over, loading and carrying cargo	remettre, charger et porter la marchandise
-the player list	la liste des joueurs
-riding along	monter à bord
-recording a route	enregistrer un trajet
-test mode's material crates	les caisses de matériaux du mode test
-Route key: {1} is also the hand-over key; the game keeps K.	Touche de trajet : {1} est aussi la touche de remise ; le jeu garde K.
-Route key: {1} cannot be used; the game keeps K.	Touche de trajet : {1} est inutilisable ; le jeu garde K.
-Hand-over key: {1} is also the route key; the game keeps H.	Touche de remise : {1} est aussi la touche de trajet ; le jeu garde H.
-Hand-over key: {1} cannot be used; the game keeps H.	Touche de remise : {1} est inutilisable ; le jeu garde H.
-Route key	Touche de trajet
-Hand-over key	Touche de remise
-Strandbox key	Touche Strandbox
-Job board key	Touche du tableau des missions
-Shove key	Touche de bousculade
-{1}: {2} is also the {3} (both would react).	{1} : {2} est aussi utilisé pour {3} (les deux réagiraient).
-{1}: {2} is also used for {3}.	{1} : {2} est aussi utilisé pour {3}.
 
 # ==== Launcher: choosing a character
 Your character "{1}" is not known to this launcher: you appear as Sam.	Votre personnage « {1} » est inconnu de ce lanceur : vous apparaissez en Sam.
@@ -4812,26 +4813,14 @@ The server's board rule must allow it.	La règle de tableau du serveur doit l’
 Boss Battle replays together	Rejouer les combats de boss ensemble
 A Boss Battle replay you start also starts in the private rooms of players who chose this, and you fight one boss.	Un combat de boss rejoué que vous lancez démarre aussi dans les chambres privées des joueurs qui l’ont choisi, et vous combattez un seul boss.
 Needs a group server that shares enemies, and Story bosses together for one shared boss.	Demande un serveur de groupe qui partage les ennemis, et Boss de l’histoire ensemble pour un boss partagé.
-Key to record a route	Touche pour enregistrer un trajet
-The key that records a route in the game and starts a challenge at its start.	La touche qui enregistre un trajet en jeu et lance un défi à son départ.
-K is the default.	K par défaut.
-F2, J, F9 and the hand-over key cannot be used, and a key the mod already uses is warned about.	F2, J, F9 et la touche de remise sont inutilisables, et une touche déjà prise par le mod est signalée.
 Key for the job board	Touche du tableau des missions
 A key that opens the job board in the game, besides the menu on F7.	Une touche qui ouvre le tableau des missions en jeu, en plus du menu sur F7.
 Off keeps F7 only.	Désactivé ne garde que F7.
 Needs jobs: queue one or turn on Publish jobs from Strandbox.	Demande des missions : mettez-en une en file ou activez Publier des missions depuis Strandbox.
-Key to hand cargo over	Touche pour remettre la marchandise
-The key that hands your cargo to the player next to you, takes what they offer and loads cargo onto a friend's vehicle.	La touche qui remet votre marchandise au joueur à côté, prend ce qu’il offre et charge de la marchandise sur le véhicule d’un ami.
-H is the default; it also carries a player who is down or caught, otherwise it hands over.	H par défaut ; elle porte aussi un joueur à terre ou capturé, sinon elle remet.
-J, F9 and the route key cannot be used.	J, F9 et la touche de trajet sont inutilisables.
 Key to shove in a hostile race	Touche pour bousculer en course hostile
 A key that shoves a nearby runner in a hostile race.	Une touche qui bouscule un coureur proche en course hostile.
 Off leaves only the job's own shove.	Désactivé ne laisse que la bousculade propre à la mission.
 Needs a job queued as hostile.	Demande une mission mise en file en hostile.
-Key for Strandbox	Touche pour Strandbox
-A key that opens Strandbox, the job editor, in the game, besides the menu on F7.	Une touche qui ouvre Strandbox, l’éditeur de missions, en jeu, en plus du menu sur F7.
-F6 is the default.	F6 par défaut.
-Needs Publish jobs from Strandbox in Settings.	Demande Publier des missions depuis Strandbox dans Paramètres.
 F1 does the same.	F1 fait pareil.
 Opens the OpenStrand page in your browser, where you can report a problem.	Ouvre la page d’OpenStrand dans votre navigateur, où vous pouvez signaler un problème.
 Saves a zip of logs for a bug report on your desktop.	Sauvegarde sur votre bureau un zip de journaux pour un rapport de bogue.
@@ -5372,15 +5361,11 @@ Version {1} replaces the one you have. Your co-op saves and settings stay.	La ve
 {1}: changed since Setup installed it, so Setup leaves it alone.	{1} : modifié depuis l’installation, l’installateur le laisse donc tel quel.
 This game build is not the one OpenStrand supports ({1}), so co-op would stay off.	Cette version du jeu n’est pas celle qu’OpenStrand prend en charge ({1}) : la coop resterait désactivée.
 Your character "{1}" is not offered: it draws nothing outside its cutscene, or is not tested yet. You appear as Sam.	Votre personnage « {1} » n’est pas proposé : il ne s’affiche pas hors de sa cinématique, ou n’est pas encore testé. Vous apparaissez en Sam.
-{1}: {2} is also the hand-over key; the game keeps {3}.	{1} : {2} est aussi la touche de remise ; le jeu garde {3}.
-{1}: {2} is also the route key; the game keeps {3}.	{1} : {2} est aussi la touche de trajet ; le jeu garde {3}.
-{1}: {2} cannot be used; the game keeps {3}.	{1} : {2} est inutilisable ; le jeu garde {3}.
 The name the other players see.	Le nom que les autres joueurs voient.
 The network port (udp_port) a game you host uses.	Le port réseau (udp_port) qu’utilise une partie que vous hébergez.
 Lets you watch a player near you make a delivery. Not yet tried in a real game.	Permet de regarder un joueur proche faire une livraison. Pas encore essayé en partie réelle.
 Signs other players put up stand in your game within seconds. Needs a group server that shares structures. Not yet tried.	Les panneaux posés par d’autres joueurs apparaissent dans votre partie en quelques secondes. Demande un serveur de groupe qui partage les structures. Pas encore essayé.
 Finish alone, meet at your destinations first, or let the story host hand in.	Terminer chacun de son côté, se retrouver d’abord aux destinations, ou laisser l’hôte de l’histoire remettre.
-The key that hands your cargo to the player next to you. Needs New group-play features.	La touche qui remet votre marchandise au joueur à côté. Demande les nouvelles fonctions de jeu de groupe.
 Press H next to another player's truck, bike or carrier to load the cargo you hold onto it.	Appuyez sur H près du camion, de la moto ou du transporteur flottant d’un autre joueur pour y charger la marchandise que vous tenez.
 Handing in a story order with cases missing.	Remettre une commande de l’histoire avec des colis manquants.
 Only the story host hands in.	Seul l’hôte de l’histoire remet.

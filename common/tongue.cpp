@@ -151,7 +151,7 @@ std::string Table::say(const std::string& s,Said as) const {
 // ---- The one in use
 namespace {
 struct Use { std::string code="en";std::shared_ptr<const Table> table,own; };
-Lock swap_;Use now_;std::atomic<bool> foreign_{false};
+Lock swap_;Use now_;std::atomic<bool> foreign_{false};std::atomic<Finish> finish_{nullptr};
 Use look(){Held g(swap_);return now_;}
 }
 const std::vector<Language>& languages(){
@@ -175,13 +175,20 @@ bool use(const std::string& code,const std::string& more){
     if(!more.empty())u.own=std::make_shared<Table>(more);
     Held g(swap_);now_=u;foreign_=u.table||u.own;return true;}
 std::string code(){return look().code;}
-bool foreign(){return foreign_.load(std::memory_order_relaxed);}
-std::string say(const std::string& s,Said as){
-    if(!foreign())return s;
+void finish(Finish f){finish_.store(f,std::memory_order_release);}
+bool finishes(){return finish_.load(std::memory_order_relaxed)!=nullptr;}
+bool foreign(){return foreign_.load(std::memory_order_relaxed)||finish_.load(std::memory_order_relaxed);}
+namespace {
+std::string inTables(const std::string& s,Said as){
+    if(!foreign_.load(std::memory_order_relaxed))return s;
     const auto u=look();
     if(u.own){auto t=u.own->say(s,as);if(t!=s)return t;}
     if(u.table){auto t=u.table->say(s,as);if(t!=s)return t;}
     return s;}
+}
+std::string say(const std::string& s,Said as){
+    auto t=inTables(s,as);const auto f=finish_.load(std::memory_order_acquire);
+    return f?f(s,std::move(t)):t;}
 std::set<std::string> misses(){
     const auto u=look();std::set<std::string> v;if(u.table){Held g(u.table->hidden().lock);v=u.table->hidden().missed;}return v;}
 unsigned scripts(const std::string& s){

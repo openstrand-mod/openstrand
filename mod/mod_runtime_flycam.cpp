@@ -172,7 +172,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     // Something pressed: a key a player uses, a mouse button, anything on the controller.
     bool Runtime::anyKey() const {
         for(unsigned vk:{0x01u,0x02u,0x08u,0x09u,0x0Du,0x1Bu,0x20u,0x10u,0x11u,0x25u,0x26u,0x27u,0x28u,0x57u,0x41u,0x53u,0x44u,0x45u,0x46u,0x43u,0x51u,0x52u})if(tapped(vk))return true;
-        if(config.playKey&&rawKeyDown(config.playKey))return true;
+        if(config.playKey&&ownKey(config.playKey))return true;
         uint8_t mouse=0;const auto pad=flyPad(&mouse);auto far=[](int16_t v){return std::abs(int(v))>14000;};return mouse||pad.buttons||far(pad.lx)||far(pad.ly)||pad.leftTrigger>60||pad.rightTrigger>60;}
     void Runtime::tickTour(uint64_t now){
         using St=mod::jobs::State;const auto* run=jobGlue?jobGlue->runner():nullptr;const bool ready=run&&run->state()==St::Ready&&!jobGlue->goAt();
@@ -546,7 +546,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     // Writing a name or a message: the keyboard is the text's until Enter (kept) or Esc (left as it was).
     void Runtime::flyWrite(bool on){
         if(on==flyWriting)return;
-        flyWriting=on;flyKeeps=false;flyAsked=false;flyWritePad=0xffff;
+        flyWriting=on;if(on)writesNow|=2u;else writesNow&=~2u;flyKeeps=false;flyAsked=false;flyWritePad=0xffff;
         if(on){flyAsks=editor->writing();flyTyped=common::tongue::say(flyAsks.text);if(editorKeys.take)editorKeys.take();note(("STRANDBOX writing: "+flyAsks.what+"\n").c_str());}
         else{if(editorKeys.give)editorKeys.give();if(flyHand)flyHand->stop();}   // what is still held down counts for nothing
     }
@@ -593,7 +593,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
                 if(more>0)run("set lift "+std::to_string(o.lift+int(std::ceil(more*10))));
                 break;}}   // (what people in it say is in English there: every player reads it in his own language)
         if(mod::creator::together(id)){run("sel none");for(auto& m:made)run("seladd "+m);if(made.size()>1)run("group");}   // one thing from here on, to be turned and moved as such
-        if(any&&editor->draft().name=="New job")run("write "+common::tongue::say(mod::creator::ideas(*editor,mod::creator::Words::Job,common::tongue::foreign()).front()));   // a name that fits it
+        if(any&&editor->draft().name=="New job")run("write "+common::tongue::say(mod::creator::ideas(*editor,mod::creator::Words::Job,common::tongue::code()!="en").front()));   // a name that fits it
         editor->apply("batch end",{},now);if(any){mod::creator::deal(uint32_t(now));if(!had&&!refused){flyBelow.reset();flyLook(true);}}   // another one the next time; and all of it to look at, M goes back down
         const auto* k=mod::creator::find(id);flySay=refused?"Some of it could not be placed here":(any?"\""+editor->draft().name+"\"":k?k->name:id)+(mod::creator::together(id)?" placed: turn it, move it, or place another":any&&lies.tight()>.5?" placed: there is little room for it here, and flat, open ground suits it better":" placed: change anything, or press play");flyGood=!refused;flySaidAt=now;flySayUntil=now+5000;
     }

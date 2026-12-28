@@ -36,7 +36,11 @@ private:
 bool use(const std::string& code,const std::string& more="");  // "en": none. more: a translator's own table on top of it. false: no such language
 std::string code();
 std::string say(const std::string& english,Said as=Said::Line);
-bool foreign();                                                // another language than English is in use
+// What every finished text goes through last, foreign or not (ownkeys.h: the keys as the player chose them); nullptr: nothing.
+using Finish=std::string(*)(const std::string& english,std::string said);
+void finish(Finish);
+bool finishes();
+bool foreign();                                                // texts have to go through say(): another language than English is in use, or something finishes them
 std::set<std::string> misses();                                // what was asked for and not known, for the tools
 constexpr unsigned Han=1,Kana=2,Hangul=4;
 unsigned scripts(const std::string& utf8);                     // which of these a line has: the usual Latin fonts do not draw them

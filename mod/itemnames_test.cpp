@@ -32,6 +32,9 @@ int main(){
     const uint64_t order=World::Heap+0x7000,list=order+0x200,b1=order+0x300,b2=order+0x400;w.put<int32_t>(order+0xe8,3);w.put<uint64_t>(order+0xf0,list);w.put<uint64_t>(list,b1);w.put<uint64_t>(list+8,b2);
     w.put<uint64_t>(b1,World::Base+BaggageVtable);w.put<uint64_t>(b1+0x20,World::Items);w.put<uint32_t>(b1+0x48,0x99);w.put<uint64_t>(b2,World::Base+0x77);w.put<uint64_t>(b2+0x20,World::Items);w.put<uint32_t>(b2+0x48,0x98);
     w.put<int32_t>(order+0xd0,-5);CHECK(name(0x99).empty()&&r.order(w.sampler,World::Base,order)&&name(0x99,40)=="Resins (40)"&&name(0x98).empty()&&!r.order(w.sampler,World::Base,0));
+    // What an order wants found out in the world: entries with the place in them, the cargo further in.
+    {const uint64_t found=World::Heap+0x7800,all=found+0x200,b=found+0x400;w.put<int32_t>(found+0xf8,2);w.put<uint64_t>(found+0x100,all);w.put<uint64_t>(all+0x48+0x28,b);
+     w.put<uint64_t>(b,World::Base+BaggageVtable);w.put<uint64_t>(b+0x20,World::Items);w.put<uint32_t>(b+0x48,0x9a);CHECK(name(0x9a).empty()&&r.order(w.sampler,World::Base,found)&&name(0x9a,40)=="Resins (40)");}
     // Read once.
     const auto before=w.reads;CHECK(name(0x11,1)=="Resins (1)"&&w.reads==before);
     CHECK(filled("\xE6\xA8\xB9\xE8\x84\x82\xEF\xBC\x88{0}\xEF\xBC\x89",0)=="\xE6\xA8\xB9\xE8\x84\x82"&&filled("{0} Resins",0)==" Resins"&&filled("",5).empty());

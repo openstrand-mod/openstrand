@@ -4085,11 +4085,39 @@ Timefall wear in step (everyone)	Износ от темпорального до
 Ziplines across players (everyone)	Тросы между игроками (для всех)
 Shared delivery board: P (everyone)	Общая доска доставок: P (для всех)
 Boss Battle replays together (everyone)	Повторы схваток с боссами вместе (для всех)
-Key to record a route:	Клавиша записи маршрута:
-Key to hand cargo over:	Клавиша передачи груза:
-Key for Strandbox:	Клавиша Strandbox:
 Key for the job board:	Клавиша доски заданий:
 Key to shove in a hostile race:	Клавиша толчка во враждебной гонке:
+Your group:	Ваша группа:
+Something to play:	Во что поиграть:
+All the co-op keys (hold):	Все клавиши совместной игры (удерживать):
+What works and what does not:	Что работает, а что нет:
+Quick chat (hold):	Быстрые фразы (удерживать):
+Text chat:	Текстовый чат:
+Show a place:	Показать место:
+Like a player:	Поставить лайк игроку:
+Players near you (hold):	Игроки рядом (удерживать):
+The server:	Сервер:
+Hand over cargo, load it, carry a player:	Передать или погрузить груз, нести игрока:
+Help a caught player, give blood:	Помочь схваченному игроку, дать кровь:
+Ride along, tow:	Ехать вместе, взять на буксир:
+Record a route:	Записать маршрут:
+Skip a scene alone, agree to finish early (hold):	Пропустить сцену одному, согласиться закончить раньше (удерживать):
+Put-aside cargo back:	Вернуть отложенный груз:
+Build jobs (Strandbox):	Создавать задания (Strandbox):
+Tools and tests:	Инструменты и проверки:
+Mark a bug:	Отметить ошибку:
+Show and change the co-op keys	Показать и изменить клавиши совместной игры
+Choose another key for anything here. If one of the others has it already, the two change places. Every text of the mod then names your keys. It applies from the next game start.	Здесь для всего можно выбрать другую клавишу. Если она уже занята другим действием, они поменяются местами. Все тексты мода тогда называют ваши клавиши. Действует со следующего запуска игры.
+Every key the mod uses, what it does, and another one for it if you like.	Все клавиши мода, что они делают, и другая вместо любой из них, если хотите.
+A line under a key says when the game uses that one too.	Строка под клавишей сообщает, если её использует и сама игра.
+Back to the usual keys	Вернуть обычные клавиши
+Puts every co-op key back where it was at first.	Возвращает все клавиши совместной игры на их первоначальные места.
+The job board's key and the one to shove stay as you chose them.	Клавиши доски заданий и толчка остаются такими, как вы выбрали.
+The game uses this key too: both react.	Эту клавишу использует и игра: сработает и то, и другое.
+The game's own list of its keys opens with it too.	Она открывает и список клавиш самой игры.
+Steam takes a picture with it too.	Steam тоже делает ею снимок экрана.
+One of the keys above is there already: both react.	Эта клавиша уже занята одной из верхних: сработают обе.
+The job board and the shove are on one key: both react.	Доска заданий и толчок на одной клавише: сработает и то, и другое.
 The line under a setting says what your present choice means. "Everyone" means it only works between players who both have it on.	Строка под настройкой объясняет, что значит ваш выбор. «Для всех» значит, что оно работает только между игроками, у которых это включено.
 My character	Мой персонаж
 I have played this before	Игра мне знакома
@@ -4167,39 +4195,12 @@ Refusing linked save folders.	Связанные папки сохранений
 This is not a group invite this version can use. Ask for a new one.	Это не приглашение в группу, которое может использовать эта версия. Попросите новое.
 The group's server did not answer. Ask the host to start it, check the invite and the host's Windows Firewall, then try again.	Сервер группы не ответил. Попросите хозяина запустить его, проверьте приглашение и брандмауэр Windows хозяина, затем попробуйте ещё раз.
 
-# ==== Launcher: keys of the group features (notes about a key that clashes)
+# ==== Launcher: keys of the group features
 Insert	Insert
 Home	Домой
 End	End
-the guide	руководство
-marking a bug	отметка ошибки
-the test-mode switches	переключатели тестового режима
 Strandbox	Strandbox
-the debug menu and the job board	меню отладки и доска заданий
-the game's own key bindings	собственные клавиши игры
-giving back put-aside cargo	возврат отложенного груза
-pings	метки
 likes	лайки
-the server page	страница сервера
-quick chat	быстрые фразы
-text chat	текстовый чат
-giving blood	передача крови
-handing over, loading and carrying cargo	передача, погрузка и перенос груза
-the player list	список игроков
-riding along	поездка вместе
-recording a route	запись маршрута
-test mode's material crates	ящики с материалами тестового режима
-Route key: {1} is also the hand-over key; the game keeps K.	Клавиша маршрута: {1} — также клавиша передачи; игра оставляет K.
-Route key: {1} cannot be used; the game keeps K.	Клавиша маршрута: {1} нельзя использовать; игра оставляет K.
-Hand-over key: {1} is also the route key; the game keeps H.	Клавиша передачи: {1} — также клавиша маршрута; игра оставляет H.
-Hand-over key: {1} cannot be used; the game keeps H.	Клавиша передачи: {1} нельзя использовать; игра оставляет H.
-Route key	Клавиша маршрута
-Hand-over key	Клавиша передачи
-Strandbox key	Клавиша Strandbox
-Job board key	Клавиша доски заданий
-Shove key	Клавиша толчка
-{1}: {2} is also the {3} (both would react).	{1}: {2} также {3} (сработают обе).
-{1}: {2} is also used for {3}.	{1}: {2} также используется для: {3}.
 
 # ==== Launcher: choosing a character
 Your character "{1}" is not known to this launcher: you appear as Sam.	Ваш персонаж «{1}» не известен этому лаунчеру: вы выглядите как Сэм.
@@ -4812,26 +4813,14 @@ The server's board rule must allow it.	Должно разрешать прав�
 Boss Battle replays together	Повторы схваток с боссами вместе
 A Boss Battle replay you start also starts in the private rooms of players who chose this, and you fight one boss.	Повтор схватки с боссом, который вы запустили, также запускается в личных помещениях игроков, выбравших это, и вы сражаетесь с одним боссом.
 Needs a group server that shares enemies, and Story bosses together for one shared boss.	Нужны групповой сервер, делящийся врагами, и «Сюжетные боссы вместе» для одного общего босса.
-Key to record a route	Клавиша записи маршрута
-The key that records a route in the game and starts a challenge at its start.	Клавиша, которая записывает маршрут в игре и начинает испытание на его старте.
-K is the default.	По умолчанию K.
-F2, J, F9 and the hand-over key cannot be used, and a key the mod already uses is warned about.	F2, J, F9 и клавишу передачи использовать нельзя, а о клавише, уже занятой модом, предупреждают.
 Key for the job board	Клавиша доски заданий
 A key that opens the job board in the game, besides the menu on F7.	Клавиша, открывающая доску заданий в игре, помимо меню на F7.
 Off keeps F7 only.	«Выкл» оставляет только F7.
 Needs jobs: queue one or turn on Publish jobs from Strandbox.	Нужны задания: поставьте одно в очередь или включите «Публиковать задания из Strandbox».
-Key to hand cargo over	Клавиша передачи груза
-The key that hands your cargo to the player next to you, takes what they offer and loads cargo onto a friend's vehicle.	Клавиша, которая передаёт ваш груз игроку рядом, берёт то, что он предлагает, и грузит груз на транспорт друга.
-H is the default; it also carries a player who is down or caught, otherwise it hands over.	По умолчанию H; она ещё и несёт упавшего или пойманного игрока, а в остальных случаях передаёт.
-J, F9 and the route key cannot be used.	J, F9 и клавишу маршрута использовать нельзя.
 Key to shove in a hostile race	Клавиша толчка во враждебной гонке
 A key that shoves a nearby runner in a hostile race.	Клавиша, которая толкает ближайшего бегуна во враждебной гонке.
 Off leaves only the job's own shove.	«Выкл» оставляет только собственный толчок задания.
 Needs a job queued as hostile.	Нужно задание, поставленное в очередь как враждебное.
-Key for Strandbox	Клавиша Strandbox
-A key that opens Strandbox, the job editor, in the game, besides the menu on F7.	Клавиша, открывающая Strandbox, редактор заданий, в игре, помимо меню на F7.
-F6 is the default.	По умолчанию F6.
-Needs Publish jobs from Strandbox in Settings.	Нужна настройка «Публиковать задания из Strandbox» в «Настройках».
 F1 does the same.	F1 делает то же.
 Opens the OpenStrand page in your browser, where you can report a problem.	Открывает страницу OpenStrand в браузере, где можно сообщить о проблеме.
 Saves a zip of logs for a bug report on your desktop.	Сохраняет на рабочем столе архив журналов для отчёта об ошибке.
@@ -5372,15 +5361,11 @@ Version {1} replaces the one you have. Your co-op saves and settings stay.	Ве�
 {1}: changed since Setup installed it, so Setup leaves it alone.	{1}: изменено после установки, поэтому установщик его не трогает.
 This game build is not the one OpenStrand supports ({1}), so co-op would stay off.	Эта сборка игры не та, которую поддерживает OpenStrand ({1}), поэтому кооператив остался бы выключенным.
 Your character "{1}" is not offered: it draws nothing outside its cutscene, or is not tested yet. You appear as Sam.	Ваш персонаж «{1}» не предлагается: он ничего не рисует вне своего ролика или ещё не проверен. Вы выглядите как Сэм.
-{1}: {2} is also the hand-over key; the game keeps {3}.	{1}: {2} — также клавиша передачи; игра оставляет {3}.
-{1}: {2} is also the route key; the game keeps {3}.	{1}: {2} — также клавиша маршрута; игра оставляет {3}.
-{1}: {2} cannot be used; the game keeps {3}.	{1}: {2} нельзя использовать; игра оставляет {3}.
 The name the other players see.	Имя, которое видят другие игроки.
 The network port (udp_port) a game you host uses.	Сетевой порт (udp_port), который использует созданная вами игра.
 Lets you watch a player near you make a delivery. Not yet tried in a real game.	Позволяет смотреть, как игрок рядом доставляет заказ. В настоящей игре пока не проверено.
 Signs other players put up stand in your game within seconds. Needs a group server that shares structures. Not yet tried.	Знаки, которые ставят другие игроки, появляются в вашей игре за секунды. Нужен групповой сервер, делящийся постройками. Пока не проверено.
 Finish alone, meet at your destinations first, or let the story host hand in.	Завершать в одиночку, сначала встречаться в местах назначения или пусть сдаёт хозяин истории.
-The key that hands your cargo to the player next to you. Needs New group-play features.	Клавиша, которая передаёт ваш груз игроку рядом. Нужны новые функции групповой игры.
 Press H next to another player's truck, bike or carrier to load the cargo you hold onto it.	Нажмите H рядом с грузовиком, мотоциклом или воздушным транспортером другого игрока, чтобы погрузить на него груз, который вы держите.
 Handing in a story order with cases missing.	Сдача сюжетного заказа с недостающими ящиками.
 Only the story host hands in.	Сдаёт только хозяин истории.

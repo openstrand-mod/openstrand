@@ -4085,11 +4085,39 @@ Timefall wear in step (everyone)	Desgaste da chuva temporal em sincronia (todos)
 Ziplines across players (everyone)	Tirolesas entre jogadores (todos)
 Shared delivery board: P (everyone)	Quadro de entregas compartilhado: P (todos)
 Boss Battle replays together (everyone)	Repetições de lutas contra chefes juntos (todos)
-Key to record a route:	Tecla para gravar uma rota:
-Key to hand cargo over:	Tecla para passar carga:
-Key for Strandbox:	Tecla do Strandbox:
 Key for the job board:	Tecla do quadro de trabalhos:
 Key to shove in a hostile race:	Tecla para empurrar numa corrida hostil:
+Your group:	Seu grupo:
+Something to play:	Algo para jogar:
+All the co-op keys (hold):	Todas as teclas do cooperativo (segurar):
+What works and what does not:	O que funciona e o que não:
+Quick chat (hold):	Chat rápido (segurar):
+Text chat:	Chat de texto:
+Show a place:	Mostrar um lugar:
+Like a player:	Curtir um jogador:
+Players near you (hold):	Jogadores por perto (segurar):
+The server:	O servidor:
+Hand over cargo, load it, carry a player:	Passar carga, carregá-la, levar um jogador:
+Help a caught player, give blood:	Ajudar um jogador capturado, dar sangue:
+Ride along, tow:	Ir junto, rebocar:
+Record a route:	Gravar uma rota:
+Skip a scene alone, agree to finish early (hold):	Pular uma cena sozinho, aceitar terminar antes (segurar):
+Put-aside cargo back:	Pegar de volta a carga separada:
+Build jobs (Strandbox):	Criar trabalhos (Strandbox):
+Tools and tests:	Ferramentas e testes:
+Mark a bug:	Marcar um bug:
+Show and change the co-op keys	Ver e mudar as teclas do cooperativo
+Choose another key for anything here. If one of the others has it already, the two change places. Every text of the mod then names your keys. It applies from the next game start.	Escolha outra tecla para o que quiser. Se outra ação já a usa, as duas trocam de lugar. Todos os textos do mod passam a dizer as suas teclas. Vale a partir do próximo início do jogo.
+Every key the mod uses, what it does, and another one for it if you like.	Cada tecla que o mod usa, o que ela faz e outra no lugar, se você quiser.
+A line under a key says when the game uses that one too.	Uma linha sob a tecla avisa quando o jogo também a usa.
+Back to the usual keys	Voltar às teclas de sempre
+Puts every co-op key back where it was at first.	Põe cada tecla do cooperativo de volta no lugar original.
+The job board's key and the one to shove stay as you chose them.	A tecla do quadro de trabalhos e a de empurrar ficam como você escolheu.
+The game uses this key too: both react.	O jogo também usa esta tecla: os dois reagem.
+The game's own list of its keys opens with it too.	Ela também abre a lista de teclas do próprio jogo.
+Steam takes a picture with it too.	O Steam também tira uma captura com ela.
+One of the keys above is there already: both react.	Uma das teclas acima já está nela: as duas reagem.
+The job board and the shove are on one key: both react.	O quadro de trabalhos e o empurrão estão na mesma tecla: os dois reagem.
 The line under a setting says what your present choice means. "Everyone" means it only works between players who both have it on.	A linha sob um ajuste diz o que sua escolha atual significa. “Todos” quer dizer que só funciona entre jogadores que ligaram a opção.
 My character	Meu personagem
 I have played this before	Já joguei isto antes
@@ -4167,39 +4195,12 @@ Refusing linked save folders.	Recusando pastas de saves com link.
 This is not a group invite this version can use. Ask for a new one.	Este não é um convite de grupo que esta versão consiga usar. Peça um novo.
 The group's server did not answer. Ask the host to start it, check the invite and the host's Windows Firewall, then try again.	O servidor do grupo não respondeu. Peça ao anfitrião para iniciá-lo, verifique o convite e o Firewall do Windows do anfitrião, e tente de novo.
 
-# ==== Launcher: keys of the group features (notes about a key that clashes)
+# ==== Launcher: keys of the group features
 Insert	Insert
 Home	Casa
 End	End
-the guide	o guia
-marking a bug	marcar um bug
-the test-mode switches	as chaves do modo de teste
 Strandbox	Strandbox
-the debug menu and the job board	o menu de depuração e o quadro de trabalhos
-the game's own key bindings	as teclas do próprio jogo
-giving back put-aside cargo	devolver a carga guardada
-pings	pings
 likes	curtidas
-the server page	a página do servidor
-quick chat	bate-papo rápido
-text chat	bate-papo por texto
-giving blood	dar sangue
-handing over, loading and carrying cargo	passar, carregar e levar carga
-the player list	a lista de jogadores
-riding along	ir de carona
-recording a route	gravar uma rota
-test mode's material crates	as caixas de material do modo de teste
-Route key: {1} is also the hand-over key; the game keeps K.	Tecla de rota: {1} também é a tecla de entrega; o jogo mantém K.
-Route key: {1} cannot be used; the game keeps K.	Tecla de rota: {1} não pode ser usada; o jogo mantém K.
-Hand-over key: {1} is also the route key; the game keeps H.	Tecla de entrega: {1} também é a tecla de rota; o jogo mantém H.
-Hand-over key: {1} cannot be used; the game keeps H.	Tecla de entrega: {1} não pode ser usada; o jogo mantém H.
-Route key	Tecla de rota
-Hand-over key	Tecla de entrega
-Strandbox key	Tecla do Strandbox
-Job board key	Tecla do quadro de trabalhos
-Shove key	Tecla de empurrão
-{1}: {2} is also the {3} (both would react).	{1}: {2} também é {3} (os dois reagiriam).
-{1}: {2} is also used for {3}.	{1}: {2} também é usada para {3}.
 
 # ==== Launcher: choosing a character
 Your character "{1}" is not known to this launcher: you appear as Sam.	Seu personagem “{1}” não é conhecido por este launcher: você aparece como o Sam.
@@ -4812,26 +4813,14 @@ The server's board rule must allow it.	A regra de quadro do servidor precisa per
 Boss Battle replays together	Repetições de lutas contra chefes juntos
 A Boss Battle replay you start also starts in the private rooms of players who chose this, and you fight one boss.	Uma repetição de luta contra chefe que você inicia também começa nos quartos privados de jogadores que escolheram isto, e vocês lutam contra um chefe só.
 Needs a group server that shares enemies, and Story bosses together for one shared boss.	Precisa de um servidor de grupo que compartilhe inimigos e de Chefes da história juntos para um chefe compartilhado.
-Key to record a route	Tecla para gravar uma rota
-The key that records a route in the game and starts a challenge at its start.	A tecla que grava uma rota no jogo e inicia um desafio no início dela.
-K is the default.	K é o padrão.
-F2, J, F9 and the hand-over key cannot be used, and a key the mod already uses is warned about.	F2, J, F9 e a tecla de entrega não podem ser usadas, e uma tecla que o mod já usa gera aviso.
 Key for the job board	Tecla do quadro de trabalhos
 A key that opens the job board in the game, besides the menu on F7.	Uma tecla que abre o quadro de trabalhos no jogo, além do menu em F7.
 Off keeps F7 only.	Desligado mantém só F7.
 Needs jobs: queue one or turn on Publish jobs from Strandbox.	Precisa de trabalhos: ponha um na fila ou ligue Publicar trabalhos do Strandbox.
-Key to hand cargo over	Tecla para passar carga
-The key that hands your cargo to the player next to you, takes what they offer and loads cargo onto a friend's vehicle.	A tecla que passa sua carga ao jogador ao lado, pega o que ele oferece e carrega carga no veículo de um amigo.
-H is the default; it also carries a player who is down or caught, otherwise it hands over.	H é o padrão; também carrega um jogador caído ou capturado, e nos outros casos passa a carga.
-J, F9 and the route key cannot be used.	J, F9 e a tecla de rota não podem ser usadas.
 Key to shove in a hostile race	Tecla para empurrar numa corrida hostil
 A key that shoves a nearby runner in a hostile race.	Uma tecla que empurra um corredor próximo numa corrida hostil.
 Off leaves only the job's own shove.	Desligado deixa só o empurrão do próprio trabalho.
 Needs a job queued as hostile.	Precisa de um trabalho na fila como hostil.
-Key for Strandbox	Tecla do Strandbox
-A key that opens Strandbox, the job editor, in the game, besides the menu on F7.	Uma tecla que abre o Strandbox, o editor de trabalhos, no jogo, além do menu em F7.
-F6 is the default.	F6 é o padrão.
-Needs Publish jobs from Strandbox in Settings.	Precisa de Publicar trabalhos do Strandbox em Configurações.
 F1 does the same.	F1 faz o mesmo.
 Opens the OpenStrand page in your browser, where you can report a problem.	Abre a página do OpenStrand no navegador, onde você pode relatar um problema.
 Saves a zip of logs for a bug report on your desktop.	Salva na sua área de trabalho um zip de logs para um relatório de bug.
@@ -5372,15 +5361,11 @@ Version {1} replaces the one you have. Your co-op saves and settings stay.	A ver
 {1}: changed since Setup installed it, so Setup leaves it alone.	{1}: alterado desde que o Setup o instalou, então o Setup não mexe nele.
 This game build is not the one OpenStrand supports ({1}), so co-op would stay off.	Esta build do jogo não é a que o OpenStrand suporta ({1}), então o co-op ficaria desativado.
 Your character "{1}" is not offered: it draws nothing outside its cutscene, or is not tested yet. You appear as Sam.	Seu personagem “{1}” não está disponível: ele não aparece fora da cena ou ainda não foi testado. Você aparece como Sam.
-{1}: {2} is also the hand-over key; the game keeps {3}.	{1}: {2} também é a tecla de entrega; o jogo fica com {3}.
-{1}: {2} is also the route key; the game keeps {3}.	{1}: {2} também é a tecla de rota; o jogo fica com {3}.
-{1}: {2} cannot be used; the game keeps {3}.	{1}: não é possível usar {2}; o jogo fica com {3}.
 The name the other players see.	O nome que os outros jogadores veem.
 The network port (udp_port) a game you host uses.	A porta de rede (udp_port) que um jogo hospedado por você usa.
 Lets you watch a player near you make a delivery. Not yet tried in a real game.	Permite assistir a um jogador por perto fazendo uma entrega. Ainda não testado em jogo real.
 Signs other players put up stand in your game within seconds. Needs a group server that shares structures. Not yet tried.	As placas que outros jogadores colocam aparecem no seu jogo em poucos segundos. Precisa de um servidor de grupo que compartilhe estruturas. Ainda não testado.
 Finish alone, meet at your destinations first, or let the story host hand in.	Terminar sozinho, se encontrar antes nos destinos ou deixar o anfitrião da história entregar.
-The key that hands your cargo to the player next to you. Needs New group-play features.	A tecla que entrega sua carga ao jogador ao lado. Precisa dos Novos recursos de jogo em grupo.
 Press H next to another player's truck, bike or carrier to load the cargo you hold onto it.	Pressione H ao lado da caminhonete, moto ou trator de outro jogador para carregar nele a carga que você leva.
 Handing in a story order with cases missing.	Entregar um pedido da história com caixas faltando.
 Only the story host hands in.	Só o anfitrião da história entrega.

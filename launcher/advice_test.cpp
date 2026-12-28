@@ -83,11 +83,11 @@ int main(){
         check_msg(!ad::setting("share_story_cases"),"split story cargo is not a setting: it is always on");
     }
     {   // keys, distances and the vote's seconds are the player's own
-        ad::Set s;s.choices.routeKey=0x77;s.choices.bodyDetail=75;s.choices.cutsceneVote=45;
-        for(auto& t:ad::styles()){auto r=ad::apply(t.style,s);check_msg(r.choices.routeKey==0x77&&r.choices.bodyDetail==75&&r.choices.cutsceneVote==45,"a style leaves keys, distances and seconds alone");}
+        ad::Set s;s.choices.ownKeys="ping=G,like=B";s.choices.bodyDetail=75;s.choices.cutsceneVote=45;
+        for(auto& t:ad::styles()){auto r=ad::apply(t.style,s);check_msg(r.choices.ownKeys=="ping=G,like=B"&&r.choices.bodyDetail==75&&r.choices.cutsceneVote==45,"a style leaves keys, distances and seconds alone");}
     }
     // every group choice that is not a key or a number has an entry, with a consequence for each value
-    std::set<std::string> keys{"quick_chat"},own{"cutscene_vote_seconds","cutscene_watch_metres","cutscene_short_seconds","cutscene_window_seconds","body_detail_metres","body_hide_metres","route_record_key","job_board_key","hostile_key","handover_key","strandbox_key","defaults_version","my_character","show_characters","self_character"},seen;   // joiner_cargo has an entry (advice.cpp)
+    std::set<std::string> keys{"quick_chat"},own{"cutscene_vote_seconds","cutscene_watch_metres","cutscene_short_seconds","cutscene_window_seconds","body_detail_metres","body_hide_metres","own_keys","job_board_key","hostile_key","defaults_version","my_character","show_characters","self_character"},seen;   // joiner_cargo has an entry (advice.cpp)
     for(auto& kv:launcher::groupChoicesPairs(launcher::GroupChoices{}))if(!own.count(kv.first))keys.insert(kv.first);
     for(auto& x:ad::settings()){
         check_msg(seen.insert(x.key).second&&keys.count(x.key),"one entry per choice, and only for a choice: "+x.key);
@@ -119,9 +119,9 @@ int main(){
     {   ad::Set host=ad::apply(S::Together,none);host.choices.storyBosses=false;host.choices.storyFinish="each";host.quickChat=true;
         auto r=ad::rule(host);check_msg(r=="together+story_finish=each+group_bosses=0","the host's own changes, never quick chat: "+r);
         check_msg(ad::ruleWords(r)=="Stay together, with the host's own changes","the words of a changed style");
-        ad::Set me;me.choices.gestures=true;me.choices.routeKey=0x77;me.choices.bodyDetail=75;me.choices.cutsceneVote=45;
+        ad::Set me;me.choices.gestures=true;me.choices.ownKeys="ping=G,like=B";me.choices.bodyDetail=75;me.choices.cutsceneVote=45;
         auto g=ad::follow(r,me);check_msg(g.choices.storyFinish=="each"&&!g.choices.storyBosses&&g.choices.storyEarly=="all"&&g.choices.gestures&&!g.quickChat,"a joiner follows");
-        check_msg(g.choices.routeKey==0x77&&g.choices.bodyDetail==75&&g.choices.cutsceneVote==45,"keys, distances and seconds stay the joiner's");}
+        check_msg(g.choices.ownKeys=="ping=G,like=B"&&g.choices.bodyDetail==75&&g.choices.cutsceneVote==45,"keys, distances and seconds stay the joiner's");}
     {   // the host's hand-in is hidden until ready: not a listed value, and a rule that names it changes nothing
         auto x=ad::setting("story_finish");bool listed=false;for(auto& v:x->values)listed=listed||v.value=="host";
         check_msg(x&&x->values.size()==2&&!listed,"Finish story orders lists only each and together");

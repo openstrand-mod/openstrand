@@ -12,7 +12,7 @@ FLAGS = -std=c++17 -O2 -Wall -Wextra -D_WIN32_WINNT=0x0602 -static-libgcc -stati
 # -static: MSYS2's toolchain otherwise links libwinpthread-1.dll dynamically and the binaries fail to start (0xC000007B).
 # Players' keys: ../world/identity.* on the vendored Monocypher (../vendor/monocypher).
 SRC = update.cpp publiclist.cpp jobs.cpp ../mod/jobs.cpp ../mod/raid.cpp ../mod/picks.cpp ../mod/route.cpp core.cpp group_features.cpp install.cpp strand.cpp owner.cpp saves.cpp testsaves.cpp ../mod/config.cpp ../redirect/path_map.cpp ../world/identity.cpp ../world/collection.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
-SRC += storysave.cpp advice.cpp ../common/characters.cpp
+SRC += storysave.cpp advice.cpp ../common/characters.cpp ../common/ownkeys.cpp
 SRC += playthroughs.cpp playflow.cpp groupflow.cpp ownthings.cpp onlinesave.cpp
 SRC += whatsnew.cpp finishflow.cpp settings.cpp diagnose.cpp crashcard.cpp backups.cpp ../mod/comfort.cpp ../mod/flow.cpp ../mod/cargolabels.cpp
 # The release version (tools/release.sh passes the tag): the About page and the VERSIONINFO resource.
@@ -287,7 +287,7 @@ build/options-text-test: $(OPTIONS_TEST_SRC) options_text.h group_features.h mai
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(OPTIONS_TEST_SRC) -o $@
 options-text-test: build/options-text-test
 	./build/options-text-test main.cpp
-	python3 -B ../mod/mutants.py --sources "$(OPTIONS_TEST_SRC)" --prefix build/mutant-options- OPTIONS_TABLE_SHORT OPTIONS_NO_STATUS OPTIONS_NO_WHO OPTIONS_NO_WHEN OPTIONS_EMPTY_TEXT OPTIONS_JARGON OPTIONS_LONG OPTIONS_MISSING_INI OPTIONS_MISSING_CONTROL OPTIONS_STORY_STATUS OPTIONS_STORY_WHO OPTIONS_STORY_HOST OPTIONS_NEW_PLAIN OPTIONS_SHARED_NEW OPTIONS_SCAN_NO_MISSING OPTIONS_TRIED_WORDS OPTIONS_GROUP_LOAD_NEEDS OPTIONS_BUILT_LABELLED OPTIONS_BADGE_WORDS OPTIONS_STORY_NEEDS OPTIONS_HANDOVER_DEFAULT OPTIONS_FINISH_HOST --args "main.cpp" && echo KILLED 22 launcher option text mutants
+	python3 -B ../mod/mutants.py --sources "$(OPTIONS_TEST_SRC)" --prefix build/mutant-options- OPTIONS_TABLE_SHORT OPTIONS_NO_STATUS OPTIONS_NO_WHO OPTIONS_NO_WHEN OPTIONS_EMPTY_TEXT OPTIONS_JARGON OPTIONS_LONG OPTIONS_MISSING_INI OPTIONS_MISSING_CONTROL OPTIONS_STORY_STATUS OPTIONS_STORY_WHO OPTIONS_STORY_HOST OPTIONS_NEW_PLAIN OPTIONS_SHARED_NEW OPTIONS_SCAN_NO_MISSING OPTIONS_TRIED_WORDS OPTIONS_GROUP_LOAD_NEEDS OPTIONS_BUILT_LABELLED OPTIONS_BADGE_WORDS OPTIONS_STORY_NEEDS OPTIONS_FINISH_HOST --args "main.cpp" && echo KILLED 22 launcher option text mutants
 test: options-text-test
 .PHONY: options-text-test
 

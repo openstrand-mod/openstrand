@@ -1009,7 +1009,7 @@ language is `item+0x20` (a text resource: its characters at `+0x20`, how many at
 at `+0x48` and `+0x50`, the item's id once more at `+0x34` (`+0x30` is 0; live 2026-12-28). The lookup by id is `0x3439df0`.
 
 The cases of an order have ids that are not in that map. The order's resource lists them (live 2026-12-28): an array (count, then the pointer to its data at `+8`) at `+0xe8` of a story
-order (`DSMainMissionResource`) and at `+0xd0` of a delivery, of references to `DSMissionBaggageResource` (`0x3eb7b48`): its `DSGameBaggageListItem` at `+0x20`, the id its cases have (`DSBaggage2::Hash`) at `+0x48`.
+order (`DSMainMissionResource`) and at `+0xd0` of a delivery, of references to `DSMissionBaggageResource` (`0x3eb7b48`): its `DSGameBaggageListItem` at `+0x20`, the id its cases have (`DSBaggage2::Hash`) at `+0x48`. Orders whose cargo lies out in the world (21 of them, order 1 "Smart Drug Delivery" among them, seen live) keep it at `+0xf8` instead: entries of `0x48` bytes (vtable `0x3ecd8d8`), the place at `+0x10`, the reference to the `DSMissionBaggageResource` at `+0x28`.
 
 `CreateBaggage` makes every one of them, not only crates: a weapon lies there in its case, loaded, is taken with the game's own prompt, stands on the weapon wheel and works, whether or not the porter has
 unlocked it; a skeleton can be worn. `DeleteBaggage` takes it away wherever it is: on the ground, on his back, in his hands while he aims, on his legs while he wears it. The ids of the arms and the gear are in

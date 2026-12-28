@@ -25,6 +25,8 @@ using SOCKET=int;
 constexpr int INVALID_SOCKET=-1;
 #define closesocket close
 #endif
+#include "../common/ownkeys.h"
+#include "../common/tongue.h"
 #include "mod.h"
 #include "config.h"
 #include "fast_timers.h"

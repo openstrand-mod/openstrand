@@ -4085,11 +4085,39 @@ Timefall wear in step (everyone)	타임폴 마모 동기화 (모두)
 Ziplines across players (everyone)	플레이어 간 집라인 (모두)
 Shared delivery board: P (everyone)	공유 배달 게시판: P (모두)
 Boss Battle replays together (everyone)	보스전 다시 하기 함께 (모두)
-Key to record a route:	경로 기록 키:
-Key to hand cargo over:	화물 전달 키:
-Key for Strandbox:	Strandbox 키:
 Key for the job board:	임무 게시판 키:
 Key to shove in a hostile race:	적대 경주에서 밀치는 키:
+Your group:	내 그룹:
+Something to play:	즐길 거리:
+All the co-op keys (hold):	협동 플레이 키 전체(길게 누르기):
+What works and what does not:	작동하는 것과 안 하는 것:
+Quick chat (hold):	빠른 채팅(길게 누르기):
+Text chat:	텍스트 채팅:
+Show a place:	장소 알려 주기:
+Like a player:	플레이어에게 좋아요 주기:
+Players near you (hold):	근처 플레이어(길게 누르기):
+The server:	서버:
+Hand over cargo, load it, carry a player:	화물 전달·싣기, 플레이어 업기:
+Help a caught player, give blood:	붙잡힌 플레이어 돕기, 혈액 주기:
+Ride along, tow:	함께 타기, 견인:
+Record a route:	경로 기록:
+Skip a scene alone, agree to finish early (hold):	장면 혼자 건너뛰기, 일찍 끝내기 동의(길게 누르기):
+Put-aside cargo back:	따로 둔 화물 되찾기:
+Build jobs (Strandbox):	임무 만들기(Strandbox):
+Tools and tests:	도구와 테스트:
+Mark a bug:	버그 표시:
+Show and change the co-op keys	협동 플레이 키 보기 및 바꾸기
+Choose another key for anything here. If one of the others has it already, the two change places. Every text of the mod then names your keys. It applies from the next game start.	여기 있는 것은 모두 다른 키로 바꿀 수 있어요. 다른 동작이 이미 쓰는 키라면 둘이 서로 바뀌어요. 그러면 모드의 모든 글에 고른 키가 나와요. 다음에 게임을 시작할 때부터 적용돼요.
+Every key the mod uses, what it does, and another one for it if you like.	모드가 쓰는 모든 키와 그 역할이 나오고, 원하면 다른 키로 바꿀 수 있어요.
+A line under a key says when the game uses that one too.	게임도 쓰는 키라면 그 아래에 알려 줘요.
+Back to the usual keys	원래 키로 되돌리기
+Puts every co-op key back where it was at first.	모든 협동 플레이 키를 처음 상태로 되돌려요.
+The job board's key and the one to shove stay as you chose them.	임무 게시판 키와 밀치는 키는 고른 그대로예요.
+The game uses this key too: both react.	게임도 이 키를 써요. 둘 다 반응해요.
+The game's own list of its keys opens with it too.	게임의 키 목록도 함께 열려요.
+Steam takes a picture with it too.	Steam 스크린샷도 함께 찍혀요.
+One of the keys above is there already: both react.	위의 키 중 하나가 이미 쓰고 있어요. 둘 다 반응해요.
+The job board and the shove are on one key: both react.	임무 게시판과 밀치기가 같은 키예요. 둘 다 반응해요.
 The line under a setting says what your present choice means. "Everyone" means it only works between players who both have it on.	설정 아래의 줄은 현재 선택이 무슨 뜻인지 알려줘요. “모두”는 둘 다 켠 플레이어끼리만 작동한다는 뜻이에요.
 My character	내 캐릭터
 I have played this before	이미 해봤어요
@@ -4167,39 +4195,12 @@ Refusing linked save folders.	링크된 저장 폴더를 거부해요.
 This is not a group invite this version can use. Ask for a new one.	이 버전에서 쓸 수 있는 그룹 초대 코드가 아니에요. 새로 받아요.
 The group's server did not answer. Ask the host to start it, check the invite and the host's Windows Firewall, then try again.	그룹 서버가 응답하지 않았어요. 호스트에게 서버를 시작해 달라고 하고, 초대 코드와 호스트의 Windows 방화벽을 확인한 다음 다시 시도해요.
 
-# ==== Launcher: keys of the group features (notes about a key that clashes)
+# ==== Launcher: keys of the group features
 Insert	Insert
 Home	집
 End	End
-the guide	안내
-marking a bug	버그 표시
-the test-mode switches	테스트 모드 스위치
 Strandbox	Strandbox
-the debug menu and the job board	디버그 메뉴와 임무 게시판
-the game's own key bindings	게임 자체 키 설정
-giving back put-aside cargo	따로 보관한 화물 돌려받기
-pings	핑
 likes	좋아요
-the server page	서버 페이지
-quick chat	빠른 채팅
-text chat	텍스트 채팅
-giving blood	피 주기
-handing over, loading and carrying cargo	화물 전달, 싣기, 운반
-the player list	플레이어 목록
-riding along	동승
-recording a route	경로 기록
-test mode's material crates	테스트 모드의 자재 상자
-Route key: {1} is also the hand-over key; the game keeps K.	경로 키: {1} — 전달 키와 겹쳐서 게임이 K를 유지해요.
-Route key: {1} cannot be used; the game keeps K.	경로 키: {1} — 쓸 수 없어서 게임이 K를 유지해요.
-Hand-over key: {1} is also the route key; the game keeps H.	전달 키: {1} — 경로 키와 겹쳐서 게임이 H를 유지해요.
-Hand-over key: {1} cannot be used; the game keeps H.	전달 키: {1} — 쓸 수 없어서 게임이 H를 유지해요.
-Route key	경로 키
-Hand-over key	전달 키
-Strandbox key	Strandbox 키
-Job board key	임무 게시판 키
-Shove key	밀치기 키
-{1}: {2} is also the {3} (both would react).	{1}: {2} — 이 키는 {3}에도 쓰여요(둘 다 반응해요).
-{1}: {2} is also used for {3}.	{1}: {2} — 이 키는 {3}에도 쓰여요.
 
 # ==== Launcher: choosing a character
 Your character "{1}" is not known to this launcher: you appear as Sam.	이 런처가 모르는 캐릭터예요: “{1}”. 샘으로 보여요.
@@ -4812,26 +4813,14 @@ The server's board rule must allow it.	서버의 게시판 규칙이 허용해�
 Boss Battle replays together	보스전 다시 하기 함께
 A Boss Battle replay you start also starts in the private rooms of players who chose this, and you fight one boss.	내가 시작한 보스전 다시 하기가 이 기능을 고른 플레이어의 프라이빗룸에서도 시작되고, 하나의 보스와 함께 싸워요.
 Needs a group server that shares enemies, and Story bosses together for one shared boss.	적을 공유하는 그룹 서버가 필요하고, 하나의 보스를 공유하려면 스토리 보스 함께도 필요해요.
-Key to record a route	경로 기록 키
-The key that records a route in the game and starts a challenge at its start.	게임에서 경로를 기록하고 시작 지점에서 챌린지를 시작하는 키.
-K is the default.	기본값은 K예요.
-F2, J, F9 and the hand-over key cannot be used, and a key the mod already uses is warned about.	F2, J, F9, 전달 키는 쓸 수 없고, 모드가 이미 쓰는 키는 경고가 나와요.
 Key for the job board	임무 게시판 키
 A key that opens the job board in the game, besides the menu on F7.	F7 메뉴 외에 게임에서 임무 게시판을 여는 키.
 Off keeps F7 only.	끄면 F7만 써요.
 Needs jobs: queue one or turn on Publish jobs from Strandbox.	임무가 필요해요. 하나를 대기시키거나 Strandbox 임무 공개를 켜요.
-Key to hand cargo over	화물 전달 키
-The key that hands your cargo to the player next to you, takes what they offer and loads cargo onto a friend's vehicle.	옆에 있는 플레이어에게 화물을 건네고, 상대가 내미는 것을 받고, 친구의 차량에 화물을 싣는 키.
-H is the default; it also carries a player who is down or caught, otherwise it hands over.	기본값은 H예요. 쓰러지거나 붙잡힌 플레이어를 업기도 하고, 그 외에는 전달해요.
-J, F9 and the route key cannot be used.	J, F9, 경로 키는 쓸 수 없어요.
 Key to shove in a hostile race	적대 경주에서 밀치는 키
 A key that shoves a nearby runner in a hostile race.	적대 경주에서 가까운 상대를 밀치는 키.
 Off leaves only the job's own shove.	끄면 임무 자체의 밀치기만 남아요.
 Needs a job queued as hostile.	적대로 대기시킨 임무가 필요해요.
-Key for Strandbox	Strandbox 키
-A key that opens Strandbox, the job editor, in the game, besides the menu on F7.	F7 메뉴 외에 게임에서 임무 편집기 Strandbox를 여는 키.
-F6 is the default.	기본값은 F6이에요.
-Needs Publish jobs from Strandbox in Settings.	설정의 Strandbox 임무 공개가 필요해요.
 F1 does the same.	F1도 같은 일을 해요.
 Opens the OpenStrand page in your browser, where you can report a problem.	브라우저에서 OpenStrand 페이지를 열어요. 거기서 문제를 신고할 수 있어요.
 Saves a zip of logs for a bug report on your desktop.	버그 신고용 로그 zip을 바탕 화면에 저장해요.
@@ -5372,15 +5361,11 @@ Version {1} replaces the one you have. Your co-op saves and settings stay.	새 �
 {1}: changed since Setup installed it, so Setup leaves it alone.	{1}: 설치 후 바뀌어서 설치 프로그램이 그대로 두어요.
 This game build is not the one OpenStrand supports ({1}), so co-op would stay off.	이 게임 빌드는 OpenStrand가 지원하는 것({1})이 아니라서 협동이 꺼져 있게 돼요.
 Your character "{1}" is not offered: it draws nothing outside its cutscene, or is not tested yet. You appear as Sam.	내 캐릭터 “{1}”: 제공하지 않아요. 컷신 밖에서는 아무것도 그리지 않거나 아직 테스트하지 않았어요. 샘으로 보여요.
-{1}: {2} is also the hand-over key; the game keeps {3}.	{1}: {2} — 전달 키와 겹쳐서 게임이 {3} 키를 유지해요.
-{1}: {2} is also the route key; the game keeps {3}.	{1}: {2} — 경로 키와 겹쳐서 게임이 {3} 키를 유지해요.
-{1}: {2} cannot be used; the game keeps {3}.	{1}: {2} — 쓸 수 없어서 게임이 {3} 키를 유지해요.
 The name the other players see.	다른 플레이어에게 보이는 이름.
 The network port (udp_port) a game you host uses.	호스트하는 게임이 쓰는 네트워크 포트(udp_port).
 Lets you watch a player near you make a delivery. Not yet tried in a real game.	근처 플레이어의 배달을 볼 수 있어요. 실제 게임에서는 아직 시험하지 않았어요.
 Signs other players put up stand in your game within seconds. Needs a group server that shares structures. Not yet tried.	다른 플레이어가 세운 표지판이 몇 초 안에 내 게임에 나타나요. 구조물을 공유하는 그룹 서버가 필요해요. 아직 시험하지 않았어요.
 Finish alone, meet at your destinations first, or let the story host hand in.	혼자 끝내거나, 먼저 목적지에서 만나거나, 스토리 호스트가 제출하게 해요.
-The key that hands your cargo to the player next to you. Needs New group-play features.	옆에 있는 플레이어에게 화물을 건네는 키예요. 새 그룹 플레이 기능이 필요해요.
 Press H next to another player's truck, bike or carrier to load the cargo you hold onto it.	다른 플레이어의 트럭, 바이크, 플로팅 캐리어 옆에서 H를 눌러 들고 있는 화물을 실어요.
 Handing in a story order with cases missing.	화물이 빠진 채 스토리 의뢰를 제출할 때.
 Only the story host hands in.	스토리 호스트만 제출해요.

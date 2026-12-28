@@ -29,6 +29,13 @@ tongue-test: build/tongue-test
 	./build/tongue-test ../lang/*.tsv
 	python3 -B ../tools/lang.py check
 .PHONY: tongue-test
+# The player's own keys (ownkeys.h), with 2 mutants.
+build/ownkeys-test: ownkeys_test.cpp ownkeys.cpp ownkeys.h test_support.h | build
+	$(CXX) $(FLAGS) ownkeys_test.cpp ownkeys.cpp -o $@
+ownkeys-test: build/ownkeys-test
+	./build/ownkeys-test
+	python3 -B ../mod/mutants.py --sources "ownkeys_test.cpp ownkeys.cpp" --prefix build/mutant-ownkeys- OWNKEYS_ANY_LETTER OWNKEYS_NO_EXCHANGE && echo KILLED 2 own keys mutants
+.PHONY: ownkeys-test
 # The character table and the server rule's grammar (characters.h), with 6 mutants.
 CHARACTERS_MUTANTS = CHAR_ID_REUSED CHAR_KEY_CASE CHAR_GUID_ORDER CHAR_LIST_UNKNOWN_OK CHAR_LIST_DUP CHAR_SAM_REFUSED CHAR_ARM_SPREAD_IGNORED
 build/characters-test: characters_test.cpp characters.cpp characters.h test_support.h | build
@@ -37,7 +44,7 @@ characters-test: build/characters-test
 	./build/characters-test
 	python3 -B ../mod/mutants.py --sources "characters_test.cpp characters.cpp" --prefix build/mutant-characters- $(CHARACTERS_MUTANTS) && echo KILLED $(words $(CHARACTERS_MUTANTS)) character table mutants
 .PHONY: characters-test
-test: tongue-test build/diag-test windows-test shared-test crash-rules-test characters-test
+test: tongue-test ownkeys-test build/diag-test windows-test shared-test crash-rules-test characters-test
 	./build/diag-test
 	python3 -B ../mod/mutants.py --sources "diag_test.cpp ../mod/config.cpp ../core/core.cpp" --prefix build/mutant- DIAG_CHAIN DIAG_REDACT DIAG_PRUNE_CRASH DIAG_PRUNE_ORDER DIAG_PRUNE_SCOPE DIAG_PRUNE_ACTIVE DIAG_CAP DIAG_FLIGHT DIAG_FLIGHT_CAP DIAG_EXCLUSIVE DIAG_PATH DIAG_CLEAN DIAG_REPEAT DIAG_CONFIG DIAG_HOST DIAG_KEY
 windows-test: | build

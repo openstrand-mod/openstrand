@@ -74,6 +74,7 @@ struct Config {
     bool playerStats=false;    // player_stats: P shows the server's leaderboards; presence to the relay while alone (playerstats.h)
     bool quickChat=false;      // X (hold): quick-chat wheel of fixed lines (quickchat.h); needs chat
     bool serverInfo=false;     // P: the server, who is on it and its rules, on the game's common dialogue (serverinfo.h)
+    std::string ownKeys;             // own_keys: which of the mod's keys are somewhere else, "ping=G,like=B" (common/ownkeys.h); every other key here is its usual one
     unsigned passengerKey=0x4a;      // with others_vehicles: next to another player's truck this key gets on and off (passenger.h); 0: off
     bool partnerAnimation=true;      // partner_animation: the other players' own animation controls on their bodies (controls.h)
     bool partnerSkeleton=true;       // partner_skeleton: each player's whole final skeleton pose in their animation sample, written over their body's joints (skeleton.h); needs partner_animation

@@ -218,11 +218,10 @@ const std::vector<Option> base{
     {"GroupZiplines","group_ziplines","Ziplines across players","The ziplines other players built join your network: broken links are repaired and levels are shared. Needs Build other players' structures in Settings.",W::NextGame,H::Group,S::New},
     {"GroupBoard","group_board","Shared delivery board","Press P, then Next page, to see the other players' active orders with destination and cargo. The server's board rule must allow it.",W::NextGame,H::Group,S::New},
     {"GroupReplays","group_replays","Boss Battle replays together","A Boss Battle replay you start also starts in the private rooms of players who chose this, and you fight one boss. Needs a group server that shares enemies, and Story bosses together for one shared boss.",W::NextGame,H::Group,S::InDevelopment},
-    {"RouteKey","route_record_key","Key to record a route","The key that records a route in the game and starts a challenge at its start. K is the default. F2, J, F9 and the hand-over key cannot be used, and a key the mod already uses is warned about.",W::NextGame,H::Me,S::Plain},
+    {"KeysBox","own_keys","Show and change the co-op keys","Every key the mod uses, what it does, and another one for it if you like. A line under a key says when the game uses that one too.",W::NextGame,H::Me,S::New},
+    {"KeysReset","","Back to the usual keys","Puts every co-op key back where it was at first. The job board's key and the one to shove stay as you chose them.",W::NextGame,H::Me,S::New},
     {"BoardKey","job_board_key","Key for the job board","A key that opens the job board in the game, besides the menu on F7. Off keeps F7 only. Needs jobs: queue one or turn on Publish jobs from Strandbox.",W::NextGame,H::Me,S::InDevelopment},
-    {"HandoverKey","handover_key","Key to hand cargo over","The key that hands your cargo to the player next to you, takes what they offer and loads cargo onto a friend's vehicle. H is the default; it also carries a player who is down or caught, otherwise it hands over. J, F9 and the route key cannot be used.",W::NextGame,H::Me,S::New},
     {"HostileKey","hostile_key","Key to shove in a hostile race","A key that shoves a nearby runner in a hostile race. Off leaves only the job's own shove. Needs a job queued as hostile.",W::NextGame,H::Me,S::InDevelopment},
-    {"StrandboxKey","strandbox_key","Key for Strandbox","A key that opens Strandbox, the job editor, in the game, besides the menu on F7. F6 is the default. Off keeps F7 only. Needs Publish jobs from Strandbox in Settings.",W::NextGame,H::Me,S::InDevelopment},
     // ---- About
     {"Guide","","How to play with friends","Shows step by step how to play with friends, for the one who hosts and the ones who join. F1 does the same.",W::Click,H::Me,S::Plain},
     {"FirstTime","","First time here?","Shows step by step how to play with friends, for the one who hosts and the ones who join.",W::Click,H::Me,S::Plain},
@@ -281,9 +280,6 @@ const std::vector<Option>& table(){
 #endif
 #ifdef MUTANT_OPTIONS_STORY_NEEDS
             if(!std::strcmp(o.control,"StoryFinish"))o.what="Finish alone, meet at your destinations first, or let the story host hand in.";
-#endif
-#ifdef MUTANT_OPTIONS_HANDOVER_DEFAULT
-            if(!std::strcmp(o.control,"HandoverKey"))o.what="The key that hands your cargo to the player next to you. Needs New group-play features.";
 #endif
 #ifdef MUTANT_OPTIONS_GROUP_LOAD_NEEDS
             if(!std::strcmp(o.control,"GroupLoad"))o.what="Press H next to another player's truck, bike or carrier to load the cargo you hold onto it.";

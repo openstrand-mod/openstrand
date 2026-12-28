@@ -158,6 +158,9 @@ bool serviceOn(const Session&);
 // Why a start that should have it on cannot ("" when it is on, or was not asked for, or has no place in this kind of start): the game must not start without it then, because the
 // save that is played is kept for that service alone (playflow.h serviceSave).
 std::string serviceRefusal(const Session&);
+// The name a new player starts with: the one friends know from Steam (`steam`, what Steam last put on this PC), as far as a name here may be; "Porter" when
+// nothing of it is left. Everybody was "Porter" until he found the field, and a group of three Porters cannot tell who calls.
+std::string firstName(const std::string& steam);
 std::string config(const Session&);
 // launcher.ini with the [launcher] settings set to `values`, every other section (the choices kept per server,
 // strand.h) as it was.

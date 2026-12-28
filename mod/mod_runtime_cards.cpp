@@ -130,7 +130,7 @@ void Runtime::tickCards(uint64_t now){
         if(scene->catalogue.open||scene->hint.on)key+=(key.empty()?"find|":"+find|")+std::to_string(now/100);}
     if(config.overlay&&welcomeGuide&&welcomeGuide->shown(now)&&world&&!inEvent&&!pauseOnlyNow&&!scene->catalogue.open&&!(jobGlue&&jobGlue->runner())){   // the first visits: what there is to do here
         scene->play=true;scene->steps.title=welcomeGuide->title();scene->steps.right=!config.jobFinder;key+="+welcome|"+welcomeGuide->title();
-        const auto say=keyName(mod::quickchat::Key);auto named=[](unsigned k){return k?keyName(k):std::string();};
+        const auto say=keyCap(mod::quickchat::Key);auto named=[](unsigned k){return k?keyCap(k):std::string();};
         for(auto& r:config.jobFinder?welcomeGuide->rows({named(config.playKey),say,named(config.playKey),named(config.strandboxKey)}):welcomeGuide->rows({named(mod::help::Key),say,named(groupKeyHere()),named(mod::grouppings::PingKey)},true,groupMenuHere())){key+=r.done?"*":"-";scene->steps.rows.push_back({r.key,r.text,r.done});}}
     if(config.overlay&&world&&!inEvent&&!pauseOnlyNow){const bool places=placesPaint(*scene),runner=rivalPaint(*scene),folk=peoplePaint(*scene),wilds=wildPaint(*scene,now),lies=picksPaint(*scene,key);if(places||runner||wilds||folk||lies){scene->play=true;sightLook(*scene,arenaEye,now);key+=(key.empty()?"arena|":"+arena|")+std::to_string(now/100);}}else arenaCamera=0;
     // While a draft is tried: how to get back to building it, and what was just set off and why.
@@ -146,7 +146,7 @@ void Runtime::tickCards(uint64_t now){
     if(tourAt&&jobGlue&&jobGlue->runner()&&now<tourAt+uint64_t(tourFlight?tourFlight->length():0)){const auto* run=jobGlue->runner();   // its name while the camera flies along it
         scene->song={true,run->job().name,mod::tour::facts(run->job(),run->mode())};scene->play=true;key+=(key.empty()?"tour|":"+tour|")+run->job().name;}
     if(quickDrawn&&quickWheel&&quickWheel->open()&&world){   // what he can say, while he holds the key
-        scene->play=true;scene->catalogue={};auto& q=scene->wheel;q.on=true;q.key=keyName(mod::quickchat::Key);q.chosen=int(quickWheel->selected())-1;for(auto l:quicklines::Lines)q.words.push_back(l);key+="+wheel|"+std::to_string(q.chosen);}
+        scene->play=true;scene->catalogue={};auto& q=scene->wheel;q.on=true;q.key=keyCap(mod::quickchat::Key);q.chosen=int(quickWheel->selected())-1;for(auto l:quicklines::Lines)q.words.push_back(l);key+="+wheel|"+std::to_string(q.chosen);}
     if(!tourAt&&config.overlay&&world&&!inEvent&&!pauseOnlyNow&&songTold&&now<songTold+6500){scene->song=songNow;scene->play=true;key+=(key.empty()?"song|":"+song|")+songNow.title;}
     talkPaint(*scene,key);filmPaint(*scene,key);returnsPaint(*scene,key);partyPaint(*scene,key);groupMenuPaint(*scene,key,now);
     scene->play|=scene->score.on;

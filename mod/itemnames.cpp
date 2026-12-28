@@ -8,7 +8,14 @@
 namespace mod::itemnames {
 namespace {
 constexpr uint64_t ItemName=0x20,ItemAmount=0x48,ItemWeight=0x50;
-constexpr uint64_t OrderLists[]={0xd0,0xe8},BaggageItem=0x20,BaggageHash=0x48;constexpr int32_t BaggageMost=128;   // a delivery's list of cargo, a story order's
+// An order's lists of cargo: a delivery's, a story order's, and what lies out in the world to be found (live: order 1), whose entries hold the place too.
+struct List {uint64_t at,stride,cargo;};
+constexpr List OrderLists[]={{0xd0,8,0},{0xe8,8,0},
+#ifndef MUTANT_ITEMNAMES_NOT_FOUND_ONES
+    {0xf8,0x48,0x28},
+#endif
+};
+constexpr uint64_t BaggageItem=0x20,BaggageHash=0x48;constexpr int32_t BaggageMost=128;
 }
 std::string filled(const std::string& name,double amount){
     const auto at=name.find("{0}");if(at==std::string::npos)return name;
@@ -32,11 +39,11 @@ void Reader::list(const discovery::Sampler& s,mod::ImageBase base){
         if(key&&item)at_.emplace(key,item);}}
 bool Reader::order(const discovery::Sampler& s,mod::ImageBase base,uint64_t resource){
     if(!resource)return false;
-    for(const auto l:OrderLists){
-        int32_t count=0;uint64_t data=0;if(!s.read(resource+l,&count,4)||!s.read(resource+l+8,&data,8))return false;
+    for(const auto& l:OrderLists){
+        int32_t count=0;uint64_t data=0;if(!s.read(resource+l.at,&count,4)||!s.read(resource+l.at+8,&data,8))return false;
         if(count<=0||count>BaggageMost||!data)continue;
         for(int32_t i=0;i<count;++i){uint64_t b=0,vtable=0,item=0;uint32_t hash=0;
-            if(!s.read(data+8*uint64_t(i),&b,8)||!b||!s.read(b,&vtable,8))continue;
+            if(!s.read(data+l.stride*uint64_t(i)+l.cargo,&b,8)||!b||!s.read(b,&vtable,8))continue;
 #ifndef MUTANT_ITEMNAMES_ANY_LIST
             if(vtable!=base+BaggageVtable)continue;   // the same place holds something else in other kinds of orders
 #endif

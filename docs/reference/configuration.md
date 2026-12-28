@@ -75,6 +75,7 @@ The eight discovery RVA keys: `discovery_player_rva`, `discovery_worldnode_rva`,
 | `test_mode.stamina`, `test_mode.blood`, `test_mode.battery` | bool | true | Keeps that gauge full; F3 switches it for the session | [doc](features/test-mode.md) |
 | `route` | string `DSR1-...`, at most 4000 characters | absent | The route challenge this game runs | [doc](features/route-challenges.md) |
 | `route_record_key` | integer 0..254 | 75 (K) | The key that starts and stops recording a route; 0: off | [doc](features/route-challenges.md) |
+| `own_keys` | string `ping=G,like=B` | absent | Where the player put the mod's keys (`common/ownkeys.h` has the names). Everywhere else in this file a key is its usual one; this says which key on the board is read for it. Two keys always change places, so none of them meet | [doc](launcher-options.md) |
 | `route_together` | bool | false | K at the start starts the challenge with the players near who run it too | [doc](features/route-challenges.md) |
 
 ### Jobs and Strandbox
@@ -809,9 +810,7 @@ Every option is listed with its audience and status in [launcher-options.md](lau
 | `gestures` (0) | the same name | on |
 | `group_load` (0) | the same name | on, with cargo hand-over (the notice token and other players drawn) |
 | `group_boss_replays` (0) | the same name | on with `group_replays` (one box, Boss Battle replays together), while `group_bosses` is written |
-| `route_record_key` (K) | the same name | a key other than K that the mod accepts (not F2, J, F9, or the hand-over key with hand-over), in every kind of session |
-| `handover_key` (H) | the same name | a key the mod accepts beside the route key (not J, F9, the route key, a key the mod reserves, or U in test mode), only where `group_handover` is also written |
-| `strandbox_key` (F6) | the same name | a key, or 0 for F7 only, where `strandbox` is written (the publishing opt-in) |
+| `own_keys` (absent) | the same name | when a key is not the usual one, in every kind of session. The other key settings always hold the usual codes: `route_record_key` K, `handover_key` H, `strandbox_key` F6 |
 | `job_board_key` (off), `hostile_key` (off) | the same names | a key, only where `jobs` (or hostile mode) is also written |
 
 ## Names kept from the earlier project name

@@ -483,7 +483,7 @@ namespace mod_runtime {
         // The keys: O held; [, ] and Esc on the tick they go down.
         // While the free camera watches (spectate.h) the mod's keys are held back from the other features; the list's own
         // keys are read as they are, so holding O keeps the watch.
-        auto key=[this](unsigned vk){return spectating()?rawKeyDown(vk):modKey(vk);};
+        auto key=[this](unsigned vk){return spectating()?ownKey(vk):modKey(vk);};
         const bool prev=key(mod::roster::PrevKey),next=key(mod::roster::NextKey),stop=key(mod::roster::StopKey);
         mod::roster::Keys k;k.held=key(mod::roster::ListKey);k.prev=prev&&!rosterPrevDown;k.next=next&&!rosterNextDown;k.stop=stop&&!rosterStopDown;
         rosterPrevDown=prev;rosterNextDown=next;rosterStopDown=stop;

@@ -890,6 +890,7 @@ namespace mod_runtime {
         if(vk>=0x70&&vk<=0x87)return "F"+std::to_string(vk-0x6f);
         switch(vk){case 0x20:return "Space";case 0x10:return "Shift";case 0x11:return "Ctrl";case 0x12:return "Alt";case 0x09:return "Tab";case 0x0d:return "Enter";case 0x1b:return "Esc";default:break;}
         std::ostringstream o;o<<"key 0x"<<std::hex<<vk;return o.str();}
+    std::string Runtime::keyCap(unsigned vk){return common::ownkeys::cap(vk,keyName(vk));}
     std::u16string Runtime::wide(const std::string& t){return unicode::units(t);}   // UTF-8: a name in a line may have any letters
     void Runtime::tickVehicleBodies(uint64_t now,bool gameContext){
         if(vehicleBodyRequests.empty()||!sampler)return;
@@ -1229,7 +1230,7 @@ namespace mod_runtime {
             else note("DEBUGMENU ignored command for another process or malformed command\n");
         }
         const bool typing=chatBox&&chatBox->typing();
-        if(panelEdge.pressed(!typing&&!spectating()&&rawKeyDown(mod::debugmenu::PanelKey),now))toggle=true;
+        if(panelEdge.pressed(!typing&&!spectating()&&ownKey(mod::debugmenu::PanelKey),now))toggle=true;
         uint16_t pad=mod::debugmenu::nativePad();
         if(padShared.enabled.load(std::memory_order_acquire)){   // a pad script's buttons too (the proxy gives them to the game; live gn164)
             std::lock_guard<std::mutex> l(padShared.lock);mod::pad::Gamepad g;if(padShared.player.sample(mod::nowMs(),g))pad|=g.buttons;}

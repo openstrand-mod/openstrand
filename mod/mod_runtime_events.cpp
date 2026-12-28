@@ -138,7 +138,7 @@ namespace mod_runtime {
         if(pressed&&seen.reads&&!seen.on){chatLines.emplace_back(u"Text chat is off on this server.");pressed=false;}
         const bool active=pressed||chatBox->typing();
         const bool allowed=active&&inWorldNow()&&!spectating()&&(!quickWheel||!quickWheel->open())&&(chatBox->typing()||!dialogApi||!config.testMode.on&&!config.serverInfo||dialogApi->free());
-        chatBox->tick(pressed,mod::marker::keyDown(mod::chat::Key)||mod::marker::keyDown(mod::chat::EnterKey),allowed,scripted);
+        chatBox->tick(pressed,mod::marker::keyDown(common::ownkeys::physical(mod::chat::Key))||mod::marker::keyDown(mod::chat::EnterKey),allowed,scripted);
         chatTyping.store(chatBox->typing(),std::memory_order_relaxed);
     }
     void Runtime::tickQuickChat(uint64_t now){

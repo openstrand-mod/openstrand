@@ -4088,11 +4088,39 @@ Timefall wear in step (everyone)	同步的时间雨侵蚀（所有人）
 Ziplines across players (everyone)	玩家之间的高空滑索（所有人）
 Shared delivery board: P (everyone)	共享配送板：P（所有人）
 Boss Battle replays together (everyone)	一起观看首领战回放（所有人）
-Key to record a route:	录制路线的按键：
-Key to hand cargo over:	交接货物的按键：
-Key for Strandbox:	Strandbox的按键：
 Key for the job board:	任务板的按键：
 Key to shove in a hostile race:	敌对竞速中推搡的按键：
+Your group:	你们组：
+Something to play:	找点玩的：
+All the co-op keys (hold):	所有合作按键（按住）：
+What works and what does not:	哪些正常、哪些不正常：
+Quick chat (hold):	快速聊天（按住）：
+Text chat:	文字聊天：
+Show a place:	标出一个地点：
+Like a player:	给玩家点赞：
+Players near you (hold):	附近的玩家（按住）：
+The server:	服务器：
+Hand over cargo, load it, carry a player:	交接或装载货物、背起玩家：
+Help a caught player, give blood:	帮助被抓住的玩家、输血：
+Ride along, tow:	一同乘坐、拖车：
+Record a route:	录制路线：
+Skip a scene alone, agree to finish early (hold):	独自跳过场景、同意提前完成（按住）：
+Put-aside cargo back:	取回搁置的货物：
+Build jobs (Strandbox):	制作任务（Strandbox）：
+Tools and tests:	工具与测试：
+Mark a bug:	标记错误：
+Show and change the co-op keys	查看并更改合作按键
+Choose another key for anything here. If one of the others has it already, the two change places. Every text of the mod then names your keys. It applies from the next game start.	这里的每一项都可以换成别的按键。如果别的操作已经在用它，两者就会互换。之后模组的所有文字都会显示你选的按键。从下次启动游戏起生效。
+Every key the mod uses, what it does, and another one for it if you like.	模组用到的每个按键、它的作用，也可以换成别的按键。
+A line under a key says when the game uses that one too.	如果游戏本身也用这个按键，下面会有一行提示。
+Back to the usual keys	恢复原来的按键
+Puts every co-op key back where it was at first.	把所有合作按键恢复到最初的位置。
+The job board's key and the one to shove stay as you chose them.	任务板和推搡的按键保持你的选择。
+The game uses this key too: both react.	游戏也用这个按键：两者都会有反应。
+The game's own list of its keys opens with it too.	它也会打开游戏自己的按键列表。
+Steam takes a picture with it too.	Steam 也会用它截图。
+One of the keys above is there already: both react.	上面已有一项在用这个按键：两者都会有反应。
+The job board and the shove are on one key: both react.	任务板和推搡在同一个按键上：两者都会有反应。
 The line under a setting says what your present choice means. "Everyone" means it only works between players who both have it on.	设置下方的那行说明你当前的选择意味着什么。“所有人”表示只有双方都开启时才在玩家之间起作用。
 My character	我的角色
 I have played this before	我以前玩过了
@@ -4170,39 +4198,12 @@ Refusing linked save folders.	拒绝链接的存档文件夹。
 This is not a group invite this version can use. Ask for a new one.	这不是这个版本能用的组邀请。请索取新的。
 The group's server did not answer. Ask the host to start it, check the invite and the host's Windows Firewall, then try again.	组的服务器没有回应。请让主机启动它，检查邀请和主机的Windows防火墙，然后再试。
 
-# ==== Launcher: keys of the group features (notes about a key that clashes)
+# ==== Launcher: keys of the group features
 Insert	Insert
 Home	家
 End	End
-the guide	指南
-marking a bug	标记错误
-the test-mode switches	测试模式开关
 Strandbox	Strandbox
-the debug menu and the job board	调试菜单和任务板
-the game's own key bindings	游戏自带的按键绑定
-giving back put-aside cargo	归还搁置的货物
-pings	标记
 likes	赞
-the server page	服务器页面
-quick chat	快速聊天
-text chat	文字聊天
-giving blood	输血
-handing over, loading and carrying cargo	交接、装载和搬运货物
-the player list	玩家列表
-riding along	同乘
-recording a route	录制路线
-test mode's material crates	测试模式的材料箱
-Route key: {1} is also the hand-over key; the game keeps K.	路线键：{1}同时是交接键；游戏保留K。
-Route key: {1} cannot be used; the game keeps K.	路线键：{1}不能使用；游戏保留K。
-Hand-over key: {1} is also the route key; the game keeps H.	交接键：{1}同时是路线键；游戏保留H。
-Hand-over key: {1} cannot be used; the game keeps H.	交接键：{1}不能使用；游戏保留H。
-Route key	路线键
-Hand-over key	交接键
-Strandbox key	Strandbox键
-Job board key	任务板键
-Shove key	推搡键
-{1}: {2} is also the {3} (both would react).	{1}：{2}同时也是{3}（两者都会响应）。
-{1}: {2} is also used for {3}.	{1}：{2}同时也用于{3}。
 
 # ==== Launcher: choosing a character
 Your character "{1}" is not known to this launcher: you appear as Sam.	你的角色“{1}”这个启动器不认识：你会显示为山姆。
@@ -4815,26 +4816,14 @@ The server's board rule must allow it.	服务器的配送板规则必须允许�
 Boss Battle replays together	一起观看首领战回放
 A Boss Battle replay you start also starts in the private rooms of players who chose this, and you fight one boss.	你开始的首领战回放，也会在选了这一项的玩家的私人套间里开始，你们打同一个首领。
 Needs a group server that shares enemies, and Story bosses together for one shared boss.	需要共享敌人的组服务器，以及“剧情首领一起打”才能共用一个首领。
-Key to record a route	录制路线的按键
-The key that records a route in the game and starts a challenge at its start.	在游戏中录制路线并在起点开始挑战的键。
-K is the default.	默认是K。
-F2, J, F9 and the hand-over key cannot be used, and a key the mod already uses is warned about.	F2、J、F9和交接键不能使用，已被模组使用的键会收到警告。
 Key for the job board	任务板的按键
 A key that opens the job board in the game, besides the menu on F7.	除F7的菜单外，在游戏中打开任务板的键。
 Off keeps F7 only.	关闭则只保留F7。
 Needs jobs: queue one or turn on Publish jobs from Strandbox.	需要任务：排一个队，或开启“从Strandbox发布任务”。
-Key to hand cargo over	交接货物的按键
-The key that hands your cargo to the player next to you, takes what they offer and loads cargo onto a friend's vehicle.	把你的货物交给身旁玩家、接收他们提供的东西、并把货物装到好友载具上的键。
-H is the default; it also carries a player who is down or caught, otherwise it hands over.	默认是H；它也会背起被击晕或被抓住的玩家，否则就是交接。
-J, F9 and the route key cannot be used.	J、F9和路线键不能使用。
 Key to shove in a hostile race	敌对竞速中推搡的按键
 A key that shoves a nearby runner in a hostile race.	在敌对竞速中推搡附近跑者的键。
 Off leaves only the job's own shove.	关闭则只留任务自带的推搡。
 Needs a job queued as hostile.	需要排成敌对的任务。
-Key for Strandbox	Strandbox的按键
-A key that opens Strandbox, the job editor, in the game, besides the menu on F7.	除F7的菜单外，在游戏中打开任务编辑器Strandbox的键。
-F6 is the default.	默认是F6。
-Needs Publish jobs from Strandbox in Settings.	需要“设置”里的“从Strandbox发布任务”。
 F1 does the same.	F1的作用相同。
 Opens the OpenStrand page in your browser, where you can report a problem.	在浏览器中打开OpenStrand页面，你可以在那里报告问题。
 Saves a zip of logs for a bug report on your desktop.	在你桌面上保存一个用于错误报告的日志压缩包。
@@ -5375,15 +5364,11 @@ Version {1} replaces the one you have. Your co-op saves and settings stay.	版�
 {1}: changed since Setup installed it, so Setup leaves it alone.	{1}：自安装程序安装后已被改动，所以安装程序不会动它。
 This game build is not the one OpenStrand supports ({1}), so co-op would stay off.	这个游戏版本不是OpenStrand支持的版本（{1}），所以合作功能会保持关闭。
 Your character "{1}" is not offered: it draws nothing outside its cutscene, or is not tested yet. You appear as Sam.	你的角色“{1}”不可用：它在过场动画之外不会显示，或还没有测试过。你会显示为山姆。
-{1}: {2} is also the hand-over key; the game keeps {3}.	{1}：{2}同时是交接键；游戏保留{3}。
-{1}: {2} is also the route key; the game keeps {3}.	{1}：{2}同时是路线键；游戏保留{3}。
-{1}: {2} cannot be used; the game keeps {3}.	{1}：无法使用{2}；游戏保留{3}。
 The name the other players see.	其他玩家看到的名字。
 The network port (udp_port) a game you host uses.	你主持的游戏所使用的网络端口（udp_port）。
 Lets you watch a player near you make a delivery. Not yet tried in a real game.	让你观看附近玩家送货。尚未在真实游戏中试过。
 Signs other players put up stand in your game within seconds. Needs a group server that shares structures. Not yet tried.	其他玩家立的指示牌会在几秒内出现在你的游戏里。需要共享建筑的组服务器。尚未试过。
 Finish alone, meet at your destinations first, or let the story host hand in.	单独完成、先在各自目的地会合，或由剧情主机交付。
-The key that hands your cargo to the player next to you. Needs New group-play features.	把货物交给身边玩家的按键。需要开启“新的组队功能”。
 Press H next to another player's truck, bike or carrier to load the cargo you hold onto it.	在另一名玩家的卡车、摩托车或悬浮机旁按H，把你手上的货物装上去。
 Handing in a story order with cases missing.	缺少货箱时交付剧情订单。
 Only the story host hands in.	只有剧情主机交付。

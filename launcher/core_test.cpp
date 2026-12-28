@@ -139,6 +139,11 @@ int main(int argc,char** argv) {
         auto t=launcher::strand::target(h,0);t.keys=&keys;
         std::cout<<ow::run(t,launcher::strand::transport(t,2000),a).dump()<<'\n';return 0;
     }
+    {// a new player is called as in Steam, as far as a name here may be
+     using launcher::firstName;
+     require_exit_msg(firstName("Ann the 2nd")=="Ann the 2nd"&&firstName("  \"Bob\" \\o/ ")=="Bob o/"&&firstName("")=="Porter"&&firstName(" \x01\xe2\x80\x8b ")=="Porter","the first name");
+     const auto many=firstName("\xd0\x9f\xd0\xbe\xd1\x87\xd1\x82\xd0\xb0\xd0\xbb\xd1\x8c\xd0\xbe\xd0\xbd \xd0\xb8\xd0\xb7 \xd0\xb4\xd0\xb0\xd0\xbb\xd1\x91\xd0\xba\xd0\xb0");
+     require_exit_msg(many.size()<=32&&many.size()>=30&&unicode::playerText(many,32),"a long first name is cut to what the configuration takes");}
     {launcher::Session s;s.colour="purple";s.name="Ann";s.playerId=77;auto t=launcher::strand::target(s,123);t.account="ann";
      require_exit_msg(t.colour=="purple"&&t.relayId==77,"chosen colour follows the player's session");
      std::string token,why;bool sent=false;
@@ -157,7 +162,7 @@ int main(int argc,char** argv) {
         require_exit_msg(c.slot==0&&c.session==s.secret&&c.nickname=="Porter"&&c.required&&!c.selfTick&&c.gameThread&&c.puppetProbe&&c.helpPage&&!c.autoContinue&&!c.virtualPad,"session and solo defaults");
         require_exit_msg(c.server.empty()&&c.relay.empty()&&c.onlineServer.empty()&&c.playerId==0&&c.others==0&&!c.partnerTag&&!c.serverInfo&&!c.testMode.on,"a solo game has no server and meets nobody");
         require_exit_msg(c.jobs&&c.strandbox&&c.strandboxKey==0x75&&c.jobActions=="boss"&&c.jobToken.empty(),"he can build alone and try all of it");
-        {auto none=s;none.choices.strandboxKey=0;const auto quiet=mod::parseConfig(launcher::config(none));require_exit_msg(quiet.strandbox&&quiet.strandboxKey==0,"with the key he chose, or none");}
+        
         require_exit_msg(bytes.find("\"server\"")==std::string::npos&&bytes.find("\"relay\"")==std::string::npos&&bytes.find("\"online_server\"")==std::string::npos&&bytes.find("\"discovery_sha256\"")!=std::string::npos,"the solo config text");
         noRetired(bytes,"a solo config");
         require_exit_msg(launcher::worldArguments(s,"D").empty()&&launcher::networkPeers(s)=="127.0.0.1","a solo game runs no server and the proxy lists loopback only");
@@ -1186,13 +1191,13 @@ int main(int argc,char** argv) {
             launcher::Session solo;for(auto& e:launcher::extras())if(!launcher::veteran(e.key))solo.choices.*e.field=true;launcher::Session plain;
             require_exit_msg(launcher::config(solo)==launcher::config(plain),"the group features leave a solo config unchanged");}
         {   // kept in launcher.ini, and an invalid value is the default
-            GroupChoices set;for(auto& e:launcher::extras())set.*e.field=true;set.routeKey=0x77;set.jobBoardKey=0x4a;set.hostileKey=0x73;set.cutsceneWindow=300;
+            GroupChoices set;for(auto& e:launcher::extras())set.*e.field=true;set.ownKeys="ping=G,like=B";set.jobBoardKey=0x4a;set.hostileKey=0x73;set.cutsceneWindow=300;
             std::string ini;for(auto& kv:launcher::groupChoicesPairs(set))ini=launcher::strand::iniSet(ini,"launcher",kv.first,kv.second);
             auto back=launcher::groupChoicesFromIni(ini);bool all=true;for(auto& e:launcher::extras())all=all&&back.*e.field;
-            require_exit_msg(all&&back.routeKey==0x77&&back.jobBoardKey==0x4a&&back.hostileKey==0x73&&back.cutsceneWindow==300,"the features and keys are kept in the settings");
-            require_exit_msg(ini.find("route_record_key=F8")!=std::string::npos&&ini.find("hostile_key=F4")!=std::string::npos&&ini.find("job_board_key=J")!=std::string::npos,"keys are kept by name");
-            auto bad=launcher::groupChoicesFromIni("[launcher]\nroute_record_key=off\njob_board_key=Q\nhostile_key=999\ncutscene_window_seconds=9\ngroup_scan=2\n");
-            require_exit_msg(bad.routeKey==0x4b&&bad.jobBoardKey==0x51&&bad.hostileKey==0&&bad.cutsceneWindow==120&&!bad.groupScan,"the route key is never off; an unknown key or a window out of range is the default");
+            require_exit_msg(all&&back.ownKeys=="ping=G,like=B"&&back.jobBoardKey==0x4a&&back.hostileKey==0x73&&back.cutsceneWindow==300,"the features and keys are kept in the settings");
+            require_exit_msg(ini.find("own_keys=ping=G,like=B")!=std::string::npos&&ini.find("hostile_key=F4")!=std::string::npos&&ini.find("job_board_key=J")!=std::string::npos,"keys are kept by name");
+            auto bad=launcher::groupChoicesFromIni("[launcher]\nown_keys=ping=Q!,nothing=B,like=L\njob_board_key=Q\nhostile_key=999\ncutscene_window_seconds=9\ngroup_scan=2\n");
+            require_exit_msg(bad.ownKeys.empty()&&bad.jobBoardKey==0x51&&bad.hostileKey==0&&bad.cutsceneWindow==120&&!bad.groupScan,"what is not a choice of keys is none; an unknown key or a window out of range is the default");
             require_exit_msg(launcher::groupChoicesFromIni("[launcher]\ncutscene_window_seconds=600\n").cutsceneWindow==600&&launcher::groupChoicesFromIni("[launcher]\ncutscene_window_seconds=601\n").cutsceneWindow==120,"the cutscene window is 10 to 600");}
         {   // the cutscene window reaches the mod with the token only, and the default is not written
             launcher::Session s;s.group=Group::Host;s.server="100.70.1.2";s.playerId=77;s.noticeToken="Ab12cd34";auto before=cfgOk(s);
@@ -1205,18 +1210,18 @@ int main(int argc,char** argv) {
         for(auto& o:launcher::keyOptions()){require_exit_msg(launcher::parseKey(o.name,0)==o.vk&&launcher::keyName(o.vk)==o.name&&o.vk>0&&o.vk<0xff,std::string("a key round trips: ")+o.name);
             require_exit_msg(o.vk!=0x1b&&o.vk>6&&!(o.vk>=0x10&&o.vk<=0x12)&&!(o.vk>=0xa0&&o.vk<=0xa5),std::string("no mouse button, modifier or Esc: ")+o.name);}
         require_exit_msg(launcher::keyName(0)=="off"&&launcher::keyName(0x01)=="off","off is 0");
-        require_exit_msg(launcher::keyUse(0x48,0).find("hand")!=std::string::npos&&launcher::keyUse(0x4b,0x4b).empty()&&!launcher::keyUse(0x4b,0).empty()&&launcher::keyUse(0x51,0).empty()&&launcher::keyUse(0,0).empty()&&launcher::keyUse(0x78,0)=="giving back put-aside cargo","a key the mod uses is named (F9 by what it does now, not the retired lobby), its own default is not a conflict");
-        for(unsigned vk:{0x71u,0x4au,0x78u})require_exit_msg(!launcher::routeKeyUsable(vk,0)&&!launcher::routeKeyUsable(vk,0x48),"the mod refuses this route key");
-        require_exit_msg(launcher::routeKeyUsable(0x48,0)&&!launcher::routeKeyUsable(0x48,0x48)&&launcher::routeKeyUsable(0x77,0x48)&&!launcher::routeKeyUsable(0,0)&&launcher::routeKeyUsable(0x48,0x47)&&!launcher::routeKeyUsable(0x47,0x47),"the hand-over key is refused as the route key only with cargo hand-over; off is never written");
-        for(auto group:{Group::None,Group::Host}){
-            launcher::Session s;s.group=group;if(group!=Group::None){s.server="100.70.1.2";s.playerId=77;s.noticeToken="Ab12cd34";}
-            auto before=cfgOk(s);
-            s.choices.routeKey=0x77;auto parsed=mod::parseConfig(cfgOk(s));require_exit_msg(parsed.routeRecordKey==0x77,"the route key reaches the mod, in every kind of session");
-            s.choices.routeKey=0x4b;require_exit_msg(cfgOk(s)==before,"the default route key is not written");
-            for(unsigned bad:{0x71u,0x4au,0x78u,0u}){s.choices.routeKey=bad;require_exit_msg(cfgOk(s)==before,"a route key the mod would refuse is not written");}
-            s.choices.routeKey=0x48;bool handoverOn=group!=Group::None;
-            parsed=mod::parseConfig(cfgOk(s));require_exit_msg(parsed.routeRecordKey==(handoverOn?0x4bu:0x48u),"H is the route key unless cargo hand-over has it");
-        }
+        {   // The mod's own keys: only where they are goes into the configuration; the keys in it stay the usual ones, in every kind of session.
+            using namespace common::ownkeys;
+            for(auto group:{Group::None,Group::Host}){
+                launcher::Session s;s.group=group;if(group!=Group::None){s.server="100.70.1.2";s.playerId=77;s.noticeToken="Ab12cd34";}
+                const auto before=cfgOk(s);require_exit_msg(before.find("own_keys")==std::string::npos&&mod::parseConfig(before).ownKeys.empty(),"the usual keys are not written");
+                auto b=usual();for(size_t n=0;n<Count;++n)if(!std::strcmp(Keys[n].id,"route"))choose(b,n,'H');   // K records routes, H hands over: the two change places
+                s.choices.ownKeys=format(b);const auto c=mod::parseConfig(cfgOk(s));
+                require_exit_msg(c.ownKeys=="hand_over=K,route=H"&&c.routeRecordKey==0x4b&&(group==Group::None||c.handoverKey==0x48),"the chosen keys reach the mod");}
+            // the line under a key
+            auto b=parse("ping=G,like=B");using launcher::keyWarning;
+            require_exit_msg(keyWarning(b,'G',true)=="The game uses this key too: both react."&&keyWarning(b,'B',true).empty()&&keyWarning(b,0x77,true).find("list of its keys")!=std::string::npos&&keyWarning(b,0x7b,true).find("Steam")!=std::string::npos,"a key of the game's is said");
+            require_exit_msg(keyWarning(b,'G',false).find("above")!=std::string::npos&&keyWarning(b,'L',false).empty()&&keyWarning(b,0,false,0).empty()&&keyWarning(b,'U',false,'U').find("one key")!=std::string::npos&&keyWarning(b,'U',false,0).empty(),"the job board's key on one of the mod's, or on the one to shove, is said");}
         {   // the job board key needs jobs, the shove key needs hostile mode: the config built so far decides
             launcher::Session s;s.group=Group::Host;s.server="100.70.1.2";s.playerId=77;s.noticeToken="Ab12cd34";s.choices.jobBoardKey=0x77;s.choices.hostileKey=0x73;
             auto plain=cfgOk(s);auto parsed=mod::parseConfig(plain);require_exit_msg(!parsed.jobs&&parsed.jobBoardKey==0&&parsed.hostileKey==0&&plain==cfgOk(launcher::Session{s}),"neither key is written without jobs");
@@ -1224,6 +1229,7 @@ int main(int argc,char** argv) {
             require_exit_msg(launcher::keyChoicesConfig(s,"{\"jobs\":true}")==",\"job_board_key\":119","the job board key goes with jobs");
             require_exit_msg(launcher::keyChoicesConfig(s,"{\"jobs\":true,\"hostile\":true}")==",\"job_board_key\":119,\"hostile_key\":115","the shove key goes with hostile mode");
             require_exit_msg(launcher::keyChoicesConfig(s,"{\"hostile\":true}")==",\"hostile_key\":115","the shove key is judged by hostile mode alone, the mod then refuses a missing jobs");
+            {auto moved=s;moved.choices.ownKeys="group=F8,like=J,ride=L";require_exit_msg(launcher::keyChoicesConfig(moved,"{\"jobs\":true,\"hostile\":true}").find("\"hostile_key\":119")!=std::string::npos,"a key one of the mod's own left is called what the mod calls it now");}
             launcher::Session none=s;none.group=Group::None;require_exit_msg(launcher::keyChoicesConfig(none,"{\"jobs\":true}").empty(),"outside group play nothing is written");
             s.publishJobs=true;s.jobToken="Tok12345";parsed=mod::parseConfig(cfgOk(s));
             require_exit_msg(parsed.jobs&&parsed.jobBoardKey==0x77&&parsed.hostileKey==0,"with publishing on, the job board key reaches the mod and the shove key waits for hostile mode");
@@ -1240,49 +1246,6 @@ int main(int argc,char** argv) {
                 launcher::strand::Policy p;p.settings={{"open_play","on","off",""},{"jobs","everyone","members",""}};launcher::Session u;launcher::strand::usePolicy(u,p);
                 require_exit_msg(u.openPlay&&u.openPublish,"the rule is read");p.settings[1].value="members";launcher::strand::usePolicy(u,p);require_exit_msg(u.openPlay&&!u.openPublish,"members only: no Strandbox by the rule");}
         }
-    }
-    {   // The hand-over key and Strandbox's key: two more pickers beside the route, job board and shove keys (group_features.h). Each is
-        // written only where the mod's own parser accepts it, so a choice never fails a start, and the default config is unchanged.
-        using launcher::Group;using launcher::GroupChoices;
-        auto cfgOk=[&](const launcher::Session& x){try{return launcher::config(x);}catch(const std::exception& e){require_exit_msg(false,std::string("a key choice never makes a config the mod refuses: ")+e.what());}return std::string();};
-        auto session=[&](bool token){launcher::Session s;s.group=Group::Host;s.server="100.70.1.2";s.playerId=77;s.noticeToken=token?"Ab12cd34":"";return s;};
-        auto s=session(true);auto before=cfgOk(s);
-        require_exit_msg(mod::parseConfig(before).groupHandover&&mod::parseConfig(before).handoverKey==0x48&&before.find("\"handover_key\":72")!=std::string::npos,"the default hand-over key is H, as before");
-        s.choices.handoverKey=0x47;require_exit_msg(mod::parseConfig(cfgOk(s)).handoverKey==0x47,"a chosen hand-over key reaches the mod");
-        s.choices.handoverKey=0x48;require_exit_msg(cfgOk(s)==before,"the default choice writes what it always wrote");
-        // keys the mod refuses for hand-over stay H: J riding along, N blood, B ping, P server page, the route key K, and a game key
-        for(unsigned bad:{0x4au,0x4eu,0x42u,0x50u,0x4cu,0x58u,0x59u,0x4bu,0u,0x100u}){s.choices.handoverKey=bad;require_exit_msg(cfgOk(s)==before,"a hand-over key the mod would refuse is not written, H stays");}
-        {   // the route key and the hand-over key never take the same key: the later conflict goes back to its default
-            auto t=session(true);t.choices.routeKey=0x77;t.choices.handoverKey=0x77;auto p=mod::parseConfig(cfgOk(t));
-            require_exit_msg(p.routeRecordKey==0x4b&&p.handoverKey==0x77,"one key chosen for both: the hand-over key keeps it, the route key goes back to K");
-            t.choices.routeKey=0x48;t.choices.handoverKey=0x77;p=mod::parseConfig(cfgOk(t));require_exit_msg(p.routeRecordKey==0x48&&p.handoverKey==0x77,"H is free for the route key once hand-over moved");
-            t.choices.routeKey=0x4b;t.choices.handoverKey=0x4b;p=mod::parseConfig(cfgOk(t));require_exit_msg(p.routeRecordKey==0x4b&&p.handoverKey==0x48,"K for hand-over while K records routes: hand-over stays H");
-            auto off=session(false);off.choices.handoverKey=0x77;   // without the notice token there is no hand-over
-            auto text=cfgOk(off);require_exit_msg(text.find("handover_key")==std::string::npos&&!mod::parseConfig(text).groupHandover,"no hand-over, no hand-over key");
-        }
-        {auto t=session(true);t.serverTestMode=true;t.choices.handoverKey=0x55;auto p=mod::parseConfig(cfgOk(t));require_exit_msg(p.groupHandover&&p.handoverKey==0x48&&p.testMode.on,"test mode's crate key U is not taken for hand-over");
-         t.serverTestMode=false;p=mod::parseConfig(cfgOk(t));require_exit_msg(p.handoverKey==0x55,"U is fine without test mode");}
-        // Strandbox's key: with publishing only, F6 unless chosen, 0 (F7 only) when off
-        auto pub=session(true);pub.publishJobs=true;pub.jobToken="Tok12345";
-        require_exit_msg(mod::parseConfig(cfgOk(pub)).strandboxKey==mod::StrandboxKey&&cfgOk(pub).find("\"strandbox_key\":117")!=std::string::npos,"the default Strandbox key is F6, as before");
-        pub.choices.strandboxKey=0x77;require_exit_msg(mod::parseConfig(cfgOk(pub)).strandboxKey==0x77,"a chosen Strandbox key reaches the mod");
-        pub.choices.strandboxKey=0;{auto t=cfgOk(pub);auto p=mod::parseConfig(t);require_exit_msg(p.strandbox&&p.strandboxKey==0&&t.find("\"strandbox_key\":0")!=std::string::npos,"off writes 0: Strandbox from F7 only");}
-        pub.choices.strandboxKey=0x100;require_exit_msg(mod::parseConfig(cfgOk(pub)).strandboxKey==mod::StrandboxKey,"a value outside the keys is F6");
-        {auto t=session(true);t.choices.strandboxKey=0x77;auto text=cfgOk(t);require_exit_msg(text.find("strandbox")==std::string::npos,"no publishing, no Strandbox key");}
-        // launcher.ini
-        {GroupChoices set;set.handoverKey=0x47;set.strandboxKey=0;std::string ini;for(auto& kv:launcher::groupChoicesPairs(set))ini=launcher::strand::iniSet(ini,"launcher",kv.first,kv.second);
-         auto back=launcher::groupChoicesFromIni(ini);
-         require_exit_msg(back.handoverKey==0x47&&back.strandboxKey==0&&ini.find("handover_key=G")!=std::string::npos&&ini.find("strandbox_key=off")!=std::string::npos,"both keys are kept by name, and Strandbox's off is kept");
-         auto bad=launcher::groupChoicesFromIni("[launcher]\nhandover_key=off\nstrandbox_key=999\n");
-         require_exit_msg(bad.handoverKey==0x48&&bad.strandboxKey==0x75,"hand-over is never off; an unknown Strandbox key is F6");
-         require_exit_msg(launcher::groupChoicesFromIni("[launcher]\n").handoverKey==0x48&&launcher::groupChoicesFromIni("[launcher]\n").strandboxKey==0x75,"missing keys are the defaults");}
-        // the note under the lists
-        {GroupChoices c;require_exit_msg(launcher::keyNote(c).empty(),"the defaults need no note");
-         c.handoverKey=0x4a;require_exit_msg(launcher::keyNote(c).find("Hand-over key: J cannot be used")!=std::string::npos&&launcher::keyNote(c).find("keeps H")!=std::string::npos,"a refused hand-over key is named, with what stays");
-         c=GroupChoices{};c.routeKey=c.handoverKey=0x77;require_exit_msg(launcher::keyNote(c).find("Route key: F8 is also the hand-over key")!=std::string::npos,"one key for both is named");
-         c=GroupChoices{};c.strandboxKey=0x48;require_exit_msg(launcher::keyNote(c).find("Strandbox key: H is also")!=std::string::npos,"Strandbox on H clashes with hand-over");
-         c=GroupChoices{};c.jobBoardKey=c.hostileKey=0x73;require_exit_msg(launcher::keyNote(c).find("Shove key: F4 is also the Job board key")!=std::string::npos,"two choices on one key are named");
-         c=GroupChoices{};c.strandboxKey=0;require_exit_msg(launcher::keyNote(c).empty(),"Strandbox off needs no note");}
     }
     // Setup from the launcher: install_test.cpp (the shared install core).
     std::cout<<"PASS: launcher solo and group config, invites, safe release startup, isolated backups and diagnostics\n";

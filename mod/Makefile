@@ -165,7 +165,7 @@ test: saveguard-test
 SRC += held.cpp entityspawn.cpp
 # Other players drawn as the characters they chose (charbody.h, docs/design/character-choice.md stage 3): the table, the
 # rules and the body lifecycle; mod_runtime_characters.cpp drives them from the presence tick.
-SRC += ../common/characters.cpp charbody.cpp charplan.cpp mod_runtime_characters.cpp
+SRC += ../common/ownkeys.cpp ../common/characters.cpp charbody.cpp charplan.cpp mod_runtime_characters.cpp
 # The self view (selfview.h, docs/design/character-choice.md stage 9): the player sees themself as their own character;
 # mod_runtime_selfview.cpp drives it after the other players' bodies.
 SRC += selfview.cpp mod_runtime_selfview.cpp
@@ -2206,7 +2206,7 @@ build/itemnames-test: $(ITEMNAMES_SRC) itemnames.h ordernames.h commands.h disco
 	$(CXX) $(FLAGS) $(ITEMNAMES_SRC) -o $@
 itemnames-test: build/itemnames-test
 	./build/itemnames-test
-	python3 -B mutants.py --sources "$(ITEMNAMES_SRC)" --prefix build/mutant-itemnames- ITEMNAMES_ANY_TEXT ITEMNAMES_FREE_SLOTS ITEMNAMES_ANY_LIST
+	python3 -B mutants.py --sources "$(ITEMNAMES_SRC)" --prefix build/mutant-itemnames- ITEMNAMES_ANY_TEXT ITEMNAMES_FREE_SLOTS ITEMNAMES_ANY_LIST ITEMNAMES_NOT_FOUND_ONES
 .PHONY: itemnames-test
 test: itemnames-test
 # The group's menu (groupmenu.h): lists, previews, what is sent.
@@ -3733,7 +3733,7 @@ storycards-test: build/storycards-test
 	python3 -B mutants.py --sources "$(STORYCARDS_SRC)" --prefix build/mutant-storycards- $(STORYCARDS_MUTANTS) && echo KILLED $(words $(STORYCARDS_MUTANTS)) storycards mutants
 test: storycards-test
 
-HANDPROMPT_SRC = handprompt_test.cpp handprompt.cpp hudrow.cpp handover.cpp nametag.cpp carry_visual.cpp discovery.cpp ../core/core.cpp config.cpp $(CODEPATCH_LIB)
+HANDPROMPT_SRC = handprompt_test.cpp handprompt.cpp ../common/ownkeys.cpp hudrow.cpp handover.cpp nametag.cpp carry_visual.cpp discovery.cpp ../core/core.cpp config.cpp $(CODEPATCH_LIB)
 HANDPROMPT_MUTANTS = HANDPROMPT_INPUT HANDPROMPT_OWNER HANDPROMPT_HEADING HANDPROMPT_STOP HANDPROMPT_WORLD HANDPROMPT_REMIND HANDPROMPT_SOURCE HANDPROMPT_PAIR HANDPROMPT_ATOMIC HANDPROMPT_PRIORITY HANDPROMPT_WAIT HANDPROMPT_CONFIG
 HANDPROMPT_MUTANTS += HANDPROMPT_COUNT
 HANDPROMPT_MUTANTS += HANDPROMPT_COUNT_BOUND HANDPROMPT_INPUT_TYPE

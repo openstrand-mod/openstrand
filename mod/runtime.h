@@ -87,10 +87,10 @@ std::string readConfig(const std::filesystem::path& p,size_t most=4096);   // a 
 uint64_t nonce();
 uint32_t currentThread();
 extern PadShared padShared;
-extern std::atomic<bool> chatTyping, spectatingNow, talkingNow, menuOpenNow;extern std::atomic<unsigned> flyingKey, listKey;
+extern std::atomic<bool> chatTyping, spectatingNow, talkingNow, menuOpenNow;extern std::atomic<unsigned> flyingKey, listKey, writesNow;
 extern std::atomic<unsigned> menuKey;
 extern std::atomic<uint64_t> menuKeyFrom, menuKeyUntil;
-bool rawKeyDown(unsigned vk);
+bool rawKeyDown(unsigned vk);bool ownKey(unsigned vk);
 bool modKey(unsigned vk);
 inline mod::flyedit::Point worldPoint(const mod::flycam::Vec3& g){return {g[0],g[2],g[1]};}   // the game's z up to y up
 struct Runtime final {
@@ -1837,7 +1837,7 @@ struct Runtime final {
     }
     bool fakeDialogUp=false;unsigned fakeDialogAnswer=mod::dialog::NoAnswer;std::u16string fakeDialogBody,fakeTelop;   // the fake world's common dialogue and telop
 #endif
-    static std::string keyName(unsigned vk);
+    static std::string keyName(unsigned vk);static std::string keyCap(unsigned vk);   // keyCap: one of ours that is drawn alone (ownkeys.h)
     static std::u16string wide(const std::string& t);
     // New debug actions share one parser/dispatcher for the menu and puppet.debug.
     mod::commands::DebugActions debugActions;

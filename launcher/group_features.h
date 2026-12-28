@@ -1,4 +1,5 @@
 #pragma once
+#include "../common/ownkeys.h"
 #include "../mod/comfort.h"
 #include <string>
 #include <utility>
@@ -44,10 +45,9 @@ struct GroupChoices {
          peopleOnWay=true,    // people_on_way: people walk the roads of a server, on the ways players went on foot, the own among them; written only when turned off
          overlay=true,        // overlay: what the mod draws over the game (title card, scoreboard, finder, building from the air); written only when turned off
          caseMarkers=true;   // case_markers: the shared story orders' cases on the HUD and the map (needs the case ledger)
-    // Key choices (virtual-key codes): route_record_key (K by default, never off here: the group's race start needs it),
-    // job_board_key and hostile_key (0: off, the mod's default), handover_key (H by default, never off: the mod needs a key)
-    // and strandbox_key (F6 by default; 0: Strandbox only from the F7 menu).
-    unsigned routeKey=0x4b,jobBoardKey=0,hostileKey=0,handoverKey=0x48,strandboxKey=0x75;
+    // Where the player put the mod's keys: "ping=G,like=B" (common/ownkeys.h), "" when every one is its usual one. And two keys the mod only has
+    // when the player gives them one (virtual-key codes, 0: off): job_board_key and hostile_key.
+    std::string ownKeys;unsigned jobBoardKey=0,hostileKey=0;
     unsigned cutsceneWindow=120;              // cutscene_window_seconds, 10..600: players who enter a cutscene this close together vote together
     // My character: the character the others see this player as (docs/design/character-choice.md 3.9). The key of the character table
     // (common/characters.h) as saved; an unknown, not offered or not allowed key is sent as Sam (resolveCharacter). Personal: never set
@@ -68,30 +68,16 @@ struct GroupChoices {
 // until the player turns it off.
 struct Extra {const char* key;bool GroupChoices::*field;bool on;};
 const std::vector<Extra>& extras();
-// The keys a player may choose for the five key choices: letters, a few function keys and the editing keys. Never a
+// The keys a player may choose for the job board and for shoving: letters, a few function keys and the editing keys. Never a
 // mouse button, a modifier or Esc, which the mod does not read as a key press.
 struct KeyOption {unsigned vk;const char* name;const char* label;};
 const std::vector<KeyOption>& keyOptions();
 unsigned parseKey(const std::string& name,unsigned fallback);   // by name ("K", "F8"); "off" is 0; anything else: fallback
 std::string keyName(unsigned vk);                                // the name parseKey takes ("off" for 0)
-// What the mod or the game already uses the key for, in words ("" nothing), so the picker can warn. `own` is the
-// choice's own default, which is not a conflict.
-std::string keyUse(unsigned vk,unsigned own);
-// The route key is written only when the mod would accept it beside its other keys: not F2 (the bug mark), J (riding
-// along), F9 (gives put-aside cargo back) and, when cargo hand-over is on, its key (`handoverKey`; 0: hand-over is off).
-bool routeKeyUsable(unsigned vk,unsigned handoverKey);
-// The hand-over key is written only when the mod would accept it: not J (riding along), F9 (gives put-aside cargo back), a key the
-// mod or the game reserves (the mod's own refusal list), the key of test mode's material crates while test mode is on, and
-// not the route key the mod will get (`routeKey`).
-bool handoverKeyUsable(unsigned vk,unsigned routeKey,bool testMode);
-// The keys the mod will get for a group session after those checks: hand-over is judged by its own rules, the route key
-// by the hand-over key, and a hand-over key equal to the route key goes back to H. `handover` is 0 when hand-over is off.
-struct SessionKeys {unsigned route=0x4b,handover=0;};
-SessionKeys sessionKeys(const Session&);
-SessionKeys resolveKeys(const GroupChoices&,bool handoverOn,bool testMode);
-// The note under the key pickers (""): a key the mod will not take (the game then keeps the key's default), two choices on one
-// key, and a key the mod or the game already uses (both would react). Judged as if cargo hand-over were on.
-std::string keyNote(const GroupChoices&);
+// The line under a key ("": nothing to say): the game does something with it as well, or, for the job board's and the shove key, one of the mod's own
+// keys is there already, or the other of the two (`other`). `mods`: it is one of ownkeys.h, which never meet each other. No key is named in it: the
+// names in the launcher's texts are the chosen ones.
+std::string keyWarning(const common::ownkeys::Board&,unsigned vk,bool mods,unsigned other=0);
 inline constexpr unsigned BodyMetresMax=10000,CutsceneVoteMin=10,CutsceneVoteMax=120,CutsceneWindowMin=10,CutsceneWindowMax=600;
 // launcher.ini [launcher]: a value that is missing or not valid is the default. The old umbrella key new_group_features is ignored
 // (the features it held are on by default) and never written again.
@@ -124,8 +110,6 @@ std::vector<CharacterEntry> characterEntries(const std::string& serverRule);
 // for a pick that is not Sam and is offered and allowed; characters (the server's rule, as the server canonicalised it) only when it
 // is not all; show_characters and self_character only when the player turned them off.
 std::string characterConfig(const Session&);
-// The chosen route key as a config key (",\"route_record_key\":75"), "" for the default or a key the mod would refuse.
-std::string routeKeyConfig(const Session&);
 // job_board_key and hostile_key, written only when the config built so far (`soFar`) has what they need: the job board key
 // needs jobs, the hostile key needs hostile mode.
 // The rule open_play (Session::openPlay): jobs, the job finder on F11, and the Strandbox where everyone may publish; only the keys not written
@@ -133,6 +117,6 @@ std::string routeKeyConfig(const Session&);
 constexpr unsigned PlayKey=0x7a,OpenShoveKey=0x55;
 std::string openPlayConfig(const Session&,const std::string& soFar);
 std::string keyChoicesConfig(const Session&,const std::string& soFar);
-// The chosen Strandbox key as a config key (",\"strandbox_key\":117"; 0 is F7 only); the caller writes it beside strandbox.
-std::string strandboxKeyConfig(const Session&);
+// The Strandbox key (",\"strandbox_key\":117"), which the caller writes beside strandbox.
+std::string strandboxKeyConfig();
 }

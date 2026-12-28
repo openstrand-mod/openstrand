@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 130 | 0 | 0 | 0 | 0 | 130 |
+| [New — please test](#new--please-test) | 131 | 0 | 0 | 0 | 0 | 131 |
 | [Working](#working) | 13 | 0 | 0 | 0 | 1 | 14 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 56 | 4 | 12 | 6 | 1 | 79 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 199 | 4 | 12 | 6 | 2 | 223 |
+| All | 200 | 4 | 12 | 6 | 2 | 224 |
 
 ## New — please test
 
@@ -325,6 +325,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Player list and watching from it, hold O (`group_roster`)** (id `group-roster`): In development; needs two PCs. [status](../STATUS.md#group-roster) · [record](VERIFICATION.md#the-player-list-and-watching-a-player-in-group)
   - Task: Run the player list in the real game and check it is readable at 1280 x 720 and redraws cleanly; its fake-world test also has not been run yet.
   - Test: Setup: both games with `group_roster` on in a hand-written `mod.json` (not in the launcher). Do: hold **O**; page with **PgUp**/**PgDn**; while holding **O** press **]** and **[**; release. Expect: a list of the players on the server with distance, direction and state, and your ping to the server in the title; **]** marks a player and shows a watching line and a HUD marker at their place; releasing stops it.
+- **Every co-op key can be another one: a list in the launcher, two keys always change places, every text names the chosen ones (`own_keys`)** (id `own-keys`): In development; needs the game. [status](../STATUS.md#own-keys) · [reference](reference/configuration.md)
+  - Task: Play with moved keys: the help page, the hint for handing over and the welcome card name them, the usual ones do nothing.
+  - Test: Setup: launcher, **Settings**, **Group settings**, **Show and change the co-op keys**: put **Show a place** on **U**. Do: host a game, press **U**, then **B**; hold **F1**. Expect: **U** marks a place, **B** does nothing, and the page of keys says **U**.
 - **Helping a caught player struggle free (`group_pull_free`)** (id `group-pull-free`): In development; needs two PCs. [status](../STATUS.md#group-pull-free) · [record](VERIFICATION.md#bt-struggle-assistance)
   - Task: Run an assist on a real BT drag; the phase check, the release and the catcher's cleanup are unverified live.
   - Test: Setup: both games with `group_pull_free` on in a hand-written `mod.json` (not in the launcher). Do: B is caught and dragged by BTs; A stands within 3 m and presses **N** every 3 s. Expect: B's struggle advances and they break free through the game's own release; nothing else changes for A.

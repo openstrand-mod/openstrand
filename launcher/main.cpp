@@ -159,7 +159,9 @@ void error(const std::exception& e){diagnostic.Line(std::string("error: ")+e.wha
 // control(page,id,...) and shown by render().
 // The Group settings page's built features and key choices (group_features.h extras(), the three key pickers), beside the first set.
 enum {GroupPullFree=400,GroupCarry,GroupLoad,GestureBox,GroupRoster,GroupScan,GroupMarkers,GroupSignals,GroupShout,GroupRescue,LostCargoNotices,GroupMaterials,GroupSigns,StoryPanel,CaseMarkers,StatusScreen,KeepOwnLook,StoryCatchUp,StoryOffer,RiderPose,VehiclePush,ParkedVehicles,GroupVoidouts,GroupFootpaths,GroupWear,GroupZiplines,GroupBoard,GroupReplays,
-      RouteKey,BoardKey,HostileKey,CutsceneWindow,CutsceneWatch,HandoverKey,StrandboxKey,MyCharacter,ShowCharacters,SelfCharacter,JoinerCargo,TakeGear,OverlayBox,StyleStory,StyleTogether,StyleOwn,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,PortFx,SkipBtCamera,SkipResults,SkipLoadingWait,SkipKnownScenes,SkipAllScenes,FewCargoLabels,NoCargoLabels,Normal,NormalWhat,NormalNote,NormalBtCamera,NormalResults,NormalLoading,NormalKnown,NormalAll,NormalFew,NormalNone,PeopleOnWay,HideTips,NormalTips,GroupMenuBox,GroupMenuNews,RuinedCargo,SuitColor,HNewTest=869,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,HVeteran,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
+      KeysBox,BoardKey,HostileKey,CutsceneWindow,CutsceneWatch,KeysReset,MyCharacter,ShowCharacters,SelfCharacter,JoinerCargo,TakeGear,OverlayBox,StyleStory,StyleTogether,StyleOwn,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,PortFx,SkipBtCamera,SkipResults,SkipLoadingWait,SkipKnownScenes,SkipAllScenes,FewCargoLabels,NoCargoLabels,Normal,NormalWhat,NormalNote,NormalBtCamera,NormalResults,NormalLoading,NormalKnown,NormalAll,NormalFew,NormalNone,PeopleOnWay,HideTips,NormalTips,GroupMenuBox,GroupMenuNews,RuinedCargo,SuitColor,HNewTest=869,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,HVeteran,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
+// The mod's keys (common/ownkeys.h), one row each: what it does, the list, and a line when the game does something with the chosen one too.
+enum {OwnKeyName=1000,OwnKeyList=1100,OwnKeyNote=1200};bool showKeys=false;
 const std::pair<int,const char*> ExtraControls[]={{GroupPullFree,"group_pull_free"},{GroupCarry,"group_carry"},{GroupLoad,"group_load"},{GestureBox,"gestures"},{GroupRoster,"group_roster"},{GroupScan,"group_scan"},{GroupMarkers,"group_markers"},
       {GroupSignals,"group_signals"},{GroupShout,"group_shout"},{GroupRescue,"group_rescue"},{LostCargoNotices,"lost_cargo_notices"},{GroupMaterials,"group_materials"},{GroupSigns,"group_signs"},{StoryPanel,"story_panel"},{CaseMarkers,"case_markers"},{StatusScreen,"status_screen"},{OverlayBox,"overlay"},{GroupMenuBox,"group_menu"},{GroupMenuNews,"group_menu_news"},{RuinedCargo,"replace_ruined_cargo"},{PeopleOnWay,"people_on_way"},{KeepOwnLook,"keep_own_look"},{StoryCatchUp,"story_catch_up"},{StoryOffer,"story_offer"},{RiderPose,"rider_pose"},{VehiclePush,"vehicle_push"},{ParkedVehicles,"parked_vehicles"},{GroupVoidouts,"group_voidouts"},{GroupFootpaths,"group_footpaths"},{GroupWear,"group_wear"},
       {GroupZiplines,"group_ziplines"},{GroupBoard,"group_board"},{GroupReplays,"group_replays"},
@@ -311,6 +313,11 @@ saves::Account gameAccount(){
     for(auto& folder:{coopGame(steam),ordinaryGame(steam)}){auto found=saves::accounts(folder);if(found.size()==1)return saves::Account(found[0]);}
     return steam;
 }
+// The name this PC's Steam last played under; "" for another store's copy or none.
+std::string steamName(){
+    if(epicCopy()||xboxCopy())return {};
+    wchar_t v[128]{};DWORD size=sizeof v;
+    return RegGetValueW(HKEY_CURRENT_USER,L"Software\\Valve\\Steam",L"LastGameNameUsed",RRF_RT_REG_SZ,nullptr,v,&size)==ERROR_SUCCESS?utf8(v):std::string();}
 uint32_t steamAccount(){auto a=gameAccount();return a.store==saves::Store::Steam?a.steam:0;}   // the Steam number: 0 for another store's copy or none
 // The chosen game folder is the Epic Games Store copy (docs/design/epic.md): its saves belong to the Epic account and it
 // signs in to a group server by this install's key.
@@ -566,6 +573,10 @@ void useLanguage(){
     if(code.empty()){wchar_t name[LOCALE_NAME_MAX_LENGTH]={};if(GetUserDefaultLocaleName(name,LOCALE_NAME_MAX_LENGTH)>0)code=common::tongue::closest(utf8(name));}
     std::string own;try{std::ifstream f(std::filesystem::path(settingsFile).parent_path()/"lang.tsv",std::ios::binary);if(f)own.assign(std::istreambuf_iterator<char>(f),{});if(own.size()>2*1024*1024)own.clear();}catch(const std::exception& e){launcher::logSwallow("lang.tsv",e);}
     if(!common::tongue::use(code,own)){saved.language.clear();common::tongue::use("en",own);}}
+// Every text of the launcher names the mod's keys as the player chose them (common/ownkeys.h).
+void useOwnKeys(){
+    namespace ok=common::ownkeys;ok::use(ok::parse(groupChoices.ownKeys));
+    if(ok::changed())common::tongue::finish([](const std::string& english,std::string said){return ok::words(english,std::move(said));});else common::tongue::finish(nullptr);}
 Session chosenSession(){Session s;s.playAs=on::Ways[on::wayOf(saved.playAs)].key;s.language=saved.language;s.gameService=saved.gameService;auto me=gameAccount();s.account=steamAccount();s.noSteam=saveStore()!=saves::Store::Steam;s.lookFromOther=loadsHostSave(me);s.hostGeneration=hostGenerationOf(me);s.name=utf8(player);s.port=port;s.playerId=playerNumber;s.policy=groupPolicy;s.buildReceived=buildReceived;s.quickChat=quickChat;s.othersDrawn=othersDrawn;s.route=challenge;s.publishJobs=publishJobs;s.choices=groupChoices;jobs::use(s,jobs::remembered(readIni()));return s;}
 void render();
 // ---- A group server's rules (strand.h): the join screen and "My strand on this server", each a window of its own
@@ -2616,9 +2627,14 @@ void layoutSettings(int W){
     EnableWindow(child(VoicePtt),voiceSettings.mode==ds::voice::Mode::PushToTalk);
     for(int id:{VoiceVolume,VoiceInput,VoiceOutput})EnableWindow(child(id),voiceOn);
 }
-// The note under the key pickers: a key the mod does not take, two choices on one key, or a key the mod or the game already uses
-// (group_features.h keyNote).
-void updateKeyNote(){set(276,wtext(launcher::keyNote(groupChoices)));}
+// The lines under the keys (group_features.h keyWarning).
+void updateKeyNote(){
+    namespace ok=common::ownkeys;const auto board=ok::parse(groupChoices.ownKeys);
+    for(size_t n=0;n<ok::Count;++n)set(OwnKeyNote+int(n),wtext(launcher::keyWarning(board,ok::of(board,n),true)));
+    set(276,wtext(launcher::keyWarning(board,groupChoices.jobBoardKey,false,groupChoices.hostileKey)));set(289,wtext(launcher::keyWarning(board,groupChoices.hostileKey,false,groupChoices.jobBoardKey)));}
+void showKeyLists(){
+    namespace ok=common::ownkeys;const auto board=ok::parse(groupChoices.ownKeys);const auto& all=ok::choices();
+    for(size_t n=0;n<ok::Count;++n)for(size_t i=0;i<all.size();++i)if(all[i].vk==ok::of(board,n))SendMessageW(child(OwnKeyList+int(n)),CB_SETCURSEL,WPARAM(i),0);}
 void layoutGroup(int W){
     int y=0,col=std::min(300,W*36/100);
     for(auto c:controls[PageGroup])ShowWindow(c,SW_HIDE);   // what is placed below is shown
@@ -2662,7 +2678,13 @@ void layoutGroup(int W){
     show(ShowCharacters,true);{int sh=optionH(ShowCharacters,W);place(ShowCharacters,X0,y,W,sh);y+=sh+8;}
     show(SelfCharacter,true);{int sh=optionH(SelfCharacter,W);place(SelfCharacter,X0,y,W,sh);y+=sh+8;}
     head(HVeteran);box(SkipBtCamera,"skip_bt_camera");box(HideTips,"hide_tips");box(SkipResults,"skip_results");box(SkipLoadingWait,"skip_loading_wait");box(SkipKnownScenes,"skip_known_scenes");box(SkipAllScenes,"skip_all_scenes");box(FewCargoLabels,"few_cargo_labels");box(NoCargoLabels,"no_cargo_labels");
-    at(ShowAllBox,X0,y,W,th::sizes.checkRow);y+=th::sizes.checkRow+8;
+    head(HKeys);at(KeysBox,X0,y,W,th::sizes.checkRow);y+=th::sizes.checkRow+8;
+    if(showKeys){
+        updateKeyNote();line(288,0,8);
+        for(size_t n=0;n<common::ownkeys::Count;++n){row(OwnKeyName+int(n),OwnKeyList+int(n),160);y-=2;line(OwnKeyNote+int(n),col,8);}
+        row(274,BoardKey,160);y-=2;line(276,col,8);row(275,HostileKey,160);y-=2;line(289,col,8);y+=6;
+        at(KeysReset,X0,y,std::min(W,320),th::sizes.button);y+=th::sizes.button+12;EnableWindow(child(KeysReset),!groupChoices.ownKeys.empty());}
+    y+=10;at(ShowAllBox,X0,y,W,th::sizes.checkRow);y+=th::sizes.checkRow+8;
     const bool edit=true;
     if(showAll){
         line(263,0,4);line(267,0,6);
@@ -2678,9 +2700,6 @@ void layoutGroup(int W){
         head(HFights);box(EnemyAuth,"group_enemy_authority");box(StoryBosses,"group_bosses");box(FightsBox,"group_fights");box(GroupReplays,"group_replays");
         head(HNewTest);box(GroupSignals,"group_signals");box(GroupShout,"group_shout");box(GroupRescue,"group_rescue");box(LostCargoNotices,"lost_cargo_notices");box(GroupMaterials,"group_materials");box(GroupSigns,"group_signs");box(StoryPanel,"story_panel");box(CaseMarkers,"case_markers");box(StatusScreen,"status_screen");box(OverlayBox,"overlay");box(GroupMenuBox,"group_menu");box(GroupMenuNews,"group_menu_news");box(RuinedCargo,"replace_ruined_cargo");box(PeopleOnWay,"people_on_way");box(KeepOwnLook,"keep_own_look");box(StoryCatchUp,"story_catch_up");box(StoryOffer,"story_offer");
         head(HOthers);line(264,0,8);row(265,BodyDetail,100);row(266,BodyHide,100);
-        head(HKeys);
-        row(273,RouteKey,160);row(294,HandoverKey,160);row(295,StrandboxKey,160);row(274,BoardKey,160);row(275,HostileKey,160);
-        updateKeyNote();line(276,0,4);
     }
     for(auto& t:StyleTiles)EnableWindow(child(t.first),edit);
     EnableWindow(child(StyleReset),edit);EnableWindow(child(StyleForAll),edit);
@@ -2688,7 +2707,7 @@ void layoutGroup(int W){
     for(int id:{MyCharacter,ShowCharacters,SelfCharacter,JoinerCargo,TakeGear})EnableWindow(child(id),edit);
     for(auto& b:StyleSwitches)EnableWindow(child(b.first),edit);
     for(auto& e:ExtraControls)EnableWindow(child(e.first),edit);
-    for(int id:std::initializer_list<int>{BodyDetail,BodyHide,CutsceneVote,CutsceneWindow,RouteKey,HandoverKey,StrandboxKey,BoardKey,HostileKey})EnableWindow(child(id),edit);
+    for(int id:std::initializer_list<int>{BodyDetail,BodyHide,CutsceneVote,CutsceneWindow,BoardKey,HostileKey})EnableWindow(child(id),edit);
 }
 void layoutAbout(int W){
     int y=0,half=(W-12)/2,third=(W-24)/3;
@@ -3105,6 +3124,9 @@ void preview(const std::string& name){
     if(name=="firstsave"){goStep(0);render();askFirst();return;}
     if(name=="friendready"){goStep(1);render();strand::Policy p;p.settings.push_back({"story_save","on","on",""});joinScreen(p);return;}
     if(name=="about"){switchTab(PageAbout);return;}
+    if(name=="keys"||name=="keys2"){   // the co-op keys, two of them moved: one to a key of the game's, one to where another was
+        groupChoices.ownKeys="ping=G,like=O,players=L,tools=F8";groupChoices.jobBoardKey='G';useOwnKeys();switchTab(PageGroup);showKeys=true;SendMessageW(child(KeysBox),BM_SETCHECK,BST_CHECKED,0);showKeyLists();render();
+        RECT r{};GetWindowRect(child(HKeys),&r);MapWindowPoints(nullptr,window,reinterpret_cast<POINT*>(&r),2);scrollTo(ui::lg(r.top)-contentTop+scrollY[selectedTab]-8+(name=="keys2"?viewportH-60:0));return;}
     if(name=="elsewhere"){goStep(0);render();showElsewhere();return;}
     if(name=="joinfail"){goStep(1);render();ci_route home{};home.kind=CI_LAN;home.ip[0]=192;home.ip[1]=168;home.ip[3]=20;say(window,wtext(launcher::reach::noAnswer({home},{0x0a000005})).c_str(),L"OpenStrand - try again",MB_OK|MB_ICONERROR);return;}
     if(name=="join"||name=="public"){
@@ -3257,13 +3279,13 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(!v.empty()&&v.size()<=3&&v.find_first_not_of("0123456789")==std::string::npos&&std::stoul(v)>=launcher::CutsceneWindowMin&&std::stoul(v)<=launcher::CutsceneWindowMax){groupChoices.cutsceneWindow=unsigned(std::stoul(v));saveSettings();}}
             if((id==BodyDetail||id==BodyHide)&&event==EN_CHANGE){auto v=utf8(text(child(id)));   // 0..10000 metres; anything else is not taken
                 if(!v.empty()&&v.size()<=5&&v.find_first_not_of("0123456789")==std::string::npos&&std::stoul(v)<=launcher::BodyMetresMax){(id==BodyDetail?groupChoices.bodyDetail:groupChoices.bodyHide)=unsigned(std::stoul(v));saveSettings();}}
-            if((id==RouteKey||id==HandoverKey||id==StrandboxKey||id==BoardKey||id==HostileKey)&&event==CBN_SELCHANGE){   // a key: the list of group_features.h keyOptions(), with Off first for the three that may be off
-                const bool never=id==RouteKey||id==HandoverKey;   // the mod needs these two keys
-                auto i=int(SendMessageW(child(id),CB_GETCURSEL,0,0));if(!never)--i;
-                const auto& opts=launcher::keyOptions();unsigned vk=i<0?0:i<int(opts.size())?opts[size_t(i)].vk:0;
-                if(never){if(vk)(id==RouteKey?groupChoices.routeKey:groupChoices.handoverKey)=vk;}
-                else (id==BoardKey?groupChoices.jobBoardKey:id==StrandboxKey?groupChoices.strandboxKey:groupChoices.hostileKey)=vk;
-                saveSettings();render();}
+            if((id==BoardKey||id==HostileKey)&&event==CBN_SELCHANGE){   // Off first, then the keys of group_features.h keyOptions()
+                const auto i=SendMessageW(child(id),CB_GETCURSEL,0,0)-1;const auto& opts=launcher::keyOptions();
+                (id==BoardKey?groupChoices.jobBoardKey:groupChoices.hostileKey)=i>=0&&size_t(i)<opts.size()?opts[size_t(i)].vk:0;saveSettings();render();}
+            if(id>=OwnKeyList&&id<OwnKeyList+int(common::ownkeys::Count)&&event==CBN_SELCHANGE){   // the key that had it takes this one's
+                namespace ok=common::ownkeys;const auto i=SendMessageW(child(id),CB_GETCURSEL,0,0);auto board=ok::parse(groupChoices.ownKeys);
+                if(i>=0&&size_t(i)<ok::choices().size())ok::choose(board,size_t(id-OwnKeyList),ok::choices()[size_t(i)].vk);
+                groupChoices.ownKeys=ok::format(board);useOwnKeys();showKeyLists();saveSettings();render();}
             if(id==LanguageBox&&event==CBN_SELCHANGE)speakIn(size_t(SendMessageW(child(id),CB_GETCURSEL,0,0)));
             if(id==GroupPolicy&&event==CBN_SELCHANGE){auto i=SendMessageW(child(GroupPolicy),CB_GETCURSEL,0,0);if(i>=0&&i<3){groupPolicy=PolicyNames[i];saveSettings();}}
             if(id==VoiceMode&&event==CBN_SELCHANGE){auto i=SendMessageW(child(VoiceMode),CB_GETCURSEL,0,0);
@@ -3353,6 +3375,8 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id==StyleForAll){styleForAll=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();render();}
                 if(id==ShowCharacters){groupChoices.showCharacters=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();render();}
                 if(id==SelfCharacter){groupChoices.selfCharacter=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();render();}
+                if(id==KeysBox){showKeys=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;render();}
+                if(id==KeysReset){groupChoices.ownKeys.clear();useOwnKeys();showKeyLists();saveSettings();render();}
                 if(id==ShowAllBox||id==AdvancedBox){   // one switch, a box on each page: the other box follows
                     showAll=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;
                     SendMessageW(child(id==ShowAllBox?AdvancedBox:ShowAllBox),BM_SETCHECK,showAll?BST_CHECKED:BST_UNCHECKED,0);saveSettings();render();}
@@ -3559,14 +3583,21 @@ void buildControls(){
     control(PageGroup,GroupBoard,L"BUTTON",L"Shared delivery board: P (everyone)",BS_AUTOCHECKBOX);
     control(PageGroup,GroupReplays,L"BUTTON",L"Boss Battle replays together (everyone)",BS_AUTOCHECKBOX);
     for(auto& e:ExtraControls)for(auto& x:launcher::extras())if(std::string(x.key)==e.second)SendMessageW(child(e.first),BM_SETCHECK,groupChoices.*x.field?BST_CHECKED:BST_UNCHECKED,0);
-    label(PageGroup,273,L"Key to record a route:");label(PageGroup,294,L"Key to hand cargo over:");label(PageGroup,295,L"Key for Strandbox:");label(PageGroup,274,L"Key for the job board:");label(PageGroup,275,L"Key to shove in a hostile race:");label(PageGroup,276,L"");
-    control(PageGroup,RouteKey,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);control(PageGroup,HandoverKey,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);control(PageGroup,StrandboxKey,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
+    control(PageGroup,KeysBox,L"BUTTON",L"Show and change the co-op keys",BS_AUTOCHECKBOX);showKeys=!groupChoices.ownKeys.empty();SendMessageW(child(KeysBox),BM_SETCHECK,showKeys?BST_CHECKED:BST_UNCHECKED,0);
+    label(PageGroup,288,L"Choose another key for anything here. If one of the others has it already, the two change places. Every text of the mod then names your keys. It applies from the next game start.");
+    for(size_t n=0;n<common::ownkeys::Count;++n){
+        label(PageGroup,OwnKeyName+int(n),wtext(std::string(common::ownkeys::Keys[n].what)+":").c_str());control(PageGroup,OwnKeyList+int(n),L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
+        for(auto& c:common::ownkeys::choices())SendMessageW(child(OwnKeyList+int(n)),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(wtext(c.name).c_str()));
+        controlNames[OwnKeyList+int(n)]="KeysBox";label(PageGroup,OwnKeyNote+int(n),L"");ui::kind(child(OwnKeyNote+int(n)),ui::Kind::Caption);}
+    showKeyLists();
+    label(PageGroup,274,L"Key for the job board:");label(PageGroup,275,L"Key to shove in a hostile race:");
+    label(PageGroup,276,L"");label(PageGroup,289,L"");for(int id:{276,289})ui::kind(child(id),ui::Kind::Caption);
     control(PageGroup,BoardKey,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);control(PageGroup,HostileKey,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
-    for(int id:{RouteKey,HandoverKey,StrandboxKey,BoardKey,HostileKey}){   // the keys of group_features.h keyOptions(); Off first for the three that may be off
-        auto keyVk=id==RouteKey?groupChoices.routeKey:id==HandoverKey?groupChoices.handoverKey:id==StrandboxKey?groupChoices.strandboxKey:id==BoardKey?groupChoices.jobBoardKey:groupChoices.hostileKey;int sel=0,at=0;
-        if(id!=RouteKey&&id!=HandoverKey){SendMessageW(child(id),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"Off"));++at;}
-        for(auto& o:launcher::keyOptions()){SendMessageW(child(id),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(wtext(o.label).c_str()));if(o.vk==keyVk)sel=at;++at;}
+    for(int id:{BoardKey,HostileKey}){   // the keys of group_features.h keyOptions(), Off first
+        SendMessageW(child(id),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"Off"));int sel=0,at=1;
+        for(auto& o:launcher::keyOptions()){SendMessageW(child(id),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(wtext(o.label).c_str()));if(o.vk==(id==BoardKey?groupChoices.jobBoardKey:groupChoices.hostileKey))sel=at;++at;}
         SendMessageW(child(id),CB_SETCURSEL,sel,0);}
+    control(PageGroup,KeysReset,L"BUTTON",L"Back to the usual keys");
     label(PageGroup,267,L"The line under a setting says what your present choice means. \"Everyone\" means it only works between players who both have it on.");
     control(PageAbout,WhatsNew,L"BUTTON",L"What is new");control(PageAbout,Guide,L"BUTTON",L"How to play with friends (F1)");control(PageAbout,Discord,L"BUTTON",L"Ask on Discord");control(PageAbout,Home,L"BUTTON",L"Project and issue tracker");control(PageAbout,Diagnose,L"BUTTON",L"Send diagnostics");control(PageAbout,Remove,L"BUTTON",L"Remove OpenStrand from the game");
     label(PageAbout,UpdateNote,L"");control(PageAbout,UpdateCheck,L"BUTTON",L"Check for updates");control(PageAbout,UpdateInstall,L"BUTTON",L"Download and install");control(PageAbout,UpdateSkip,L"BUTTON",L"Skip this version");
@@ -3775,7 +3806,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         directorySetting=utf8(read(L"directory",L""));
         voiceSettings=ds::voice::settingsFromIni(readIni());
         updateSettings=update::settingsFromIni(readIni());
-        groupChoices=launcher::groupChoicesFromIni(readIni());
+        groupChoices=launcher::groupChoicesFromIni(readIni());useOwnKeys();
         styleForAll=GetPrivateProfileIntW(L"launcher",L"style_for_all",1,settingsFile.c_str())!=0;styleWasSet=GetPrivateProfileIntW(L"launcher",L"style_was_set",0,settingsFile.c_str())!=0;
         showAll=GetPrivateProfileIntW(L"launcher",L"show_all_settings",0,settingsFile.c_str())!=0;   // an old show_advanced line is ignored (merged into it, v0.4.2)
         if(launcher::advice::fresh(readIni()))takeStyle(launcher::advice::Style::Story);   // a launcher that was never started begins with what is recommended
@@ -3840,6 +3871,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         if(groupMode==2){pasted=groupTarget;choice=1;}
         auto defaultData=known(FOLDERID_LocalAppData)/install::DataFolder;
         if(!equalPath(options.data,defaultData)||devStart)options.direct=true;   // --data-dir and --dev-start imply --dev-direct
+        if(!headless&&!options.direct&&strand::iniGet(readIni(),"launcher","name").empty())player=wtext(launcher::firstName(steamName()));   // never chosen: as in Steam, in the field on the first page
         if((!given.offerBuilds.empty()||!given.offerOld.empty()||!strandReport.empty())&&!(devStart&&groupMode==2))throw std::runtime_error("--strand-builds, --strand-old and --strand-policy go with --dev-direct --dev-start --group-join.");
         if(policyGiven&&!(devStart&&groupMode==1))throw std::runtime_error("--group-policy goes with --dev-direct --dev-start --group-host.");
         if(options.hostServer&&!(devStart&&groupMode==1&&options.prepareOnly))throw std::runtime_error("--dev-host-server goes with --dev-direct --dev-start --prepare-only --group-host.");

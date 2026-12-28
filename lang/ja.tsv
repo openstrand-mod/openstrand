@@ -4088,11 +4088,39 @@ Timefall wear in step (everyone)	時雨による劣化を同期（全員）
 Ziplines across players (everyone)	プレイヤー間のジップライン（全員）
 Shared delivery board: P (everyone)	共有の配達ボード：P（全員）
 Boss Battle replays together (everyone)	ボス戦のリプレイを一緒に（全員）
-Key to record a route:	ルートを記録するキー：
-Key to hand cargo over:	荷物を受け渡すキー：
-Key for Strandbox:	Strandbox用のキー：
 Key for the job board:	ジョブボード用のキー：
 Key to shove in a hostile race:	妨害レースで突き飛ばすキー：
+Your group:	あなたのグループ：
+Something to play:	遊ぶものを探す：
+All the co-op keys (hold):	協力プレイの全キー（長押し）：
+What works and what does not:	動いている機能と動いていない機能：
+Quick chat (hold):	クイックチャット（長押し）：
+Text chat:	テキストチャット：
+Show a place:	場所を示す：
+Like a player:	プレイヤーに「いいね」する：
+Players near you (hold):	近くのプレイヤー（長押し）：
+The server:	サーバー：
+Hand over cargo, load it, carry a player:	荷物を渡す・積む、プレイヤーを運ぶ：
+Help a caught player, give blood:	捕まったプレイヤーを助ける、血液を渡す：
+Ride along, tow:	同乗する、牽引する：
+Record a route:	ルートを記録する：
+Skip a scene alone, agree to finish early (hold):	シーンを一人だけ飛ばす、早めの完了に賛成する（長押し）：
+Put-aside cargo back:	よけておいた荷物を戻す：
+Build jobs (Strandbox):	ジョブを作る（Strandbox）：
+Tools and tests:	ツールとテスト：
+Mark a bug:	バグをマークする：
+Show and change the co-op keys	協力プレイのキーを見る・変える
+Choose another key for anything here. If one of the others has it already, the two change places. Every text of the mod then names your keys. It applies from the next game start.	ここにあるものは、どれも別のキーに変えられます。ほかの操作がすでに使っているキーなら、二つが入れ替わります。Modの文章にも、選んだキーが表示されます。次にゲームを起動したときから有効です。
+Every key the mod uses, what it does, and another one for it if you like.	Modが使うすべてのキーとその働き。好みで別のキーにできます。
+A line under a key says when the game uses that one too.	ゲームも使っているキーなら、その下に表示されます。
+Back to the usual keys	元のキーに戻す
+Puts every co-op key back where it was at first.	協力プレイのキーをすべて最初の状態に戻します。
+The job board's key and the one to shove stay as you chose them.	ジョブボードのキーと突き飛ばすキーは、選んだままです。
+The game uses this key too: both react.	ゲームもこのキーを使います。両方が反応します。
+The game's own list of its keys opens with it too.	ゲーム自身のキー一覧も開きます。
+Steam takes a picture with it too.	Steamのスクリーンショットも撮られます。
+One of the keys above is there already: both react.	上のどれかがすでにこのキーを使っています。両方が反応します。
+The job board and the shove are on one key: both react.	ジョブボードと突き飛ばしが同じキーです。両方が反応します。
 The line under a setting says what your present choice means. "Everyone" means it only works between players who both have it on.	設定の下の行に、現在の選択の意味が表示されます。「全員」は、両方がオンにしているプレイヤー間でのみ働くことを意味します。
 My character	自分のキャラクター
 I have played this before	プレイ経験者向け
@@ -4170,39 +4198,12 @@ Refusing linked save folders.	リンクされたセーブフォルダを拒否�
 This is not a group invite this version can use. Ask for a new one.	このバージョンで使えるグループの招待ではありません。新しいものをもらってください。
 The group's server did not answer. Ask the host to start it, check the invite and the host's Windows Firewall, then try again.	グループのサーバーが応答しませんでした。ホストに起動を頼み、招待とホストのWindowsファイアウォールを確認して、もう一度試してください。
 
-# ==== Launcher: keys of the group features (notes about a key that clashes)
+# ==== Launcher: keys of the group features
 Insert	Insert
 Home	家
 End	End
-the guide	ガイド
-marking a bug	バグの記録
-the test-mode switches	テストモードのスイッチ
 Strandbox	Strandbox
-the debug menu and the job board	デバッグメニューとジョブボード
-the game's own key bindings	ゲーム本来のキー設定
-giving back put-aside cargo	脇に置いた荷物を返す
-pings	ピン
 likes	いいね
-the server page	サーバーページ
-quick chat	クイックチャット
-text chat	テキストチャット
-giving blood	血液を渡す
-handing over, loading and carrying cargo	荷物の受け渡し、積み込み、運搬
-the player list	プレイヤー一覧
-riding along	同乗
-recording a route	ルートの記録
-test mode's material crates	テストモードの資材箱
-Route key: {1} is also the hand-over key; the game keeps K.	ルートキー：{1}は受け渡しキーでもあります。ゲームはKを使います。
-Route key: {1} cannot be used; the game keeps K.	ルートキー：{1}は使えません。ゲームはKを使います。
-Hand-over key: {1} is also the route key; the game keeps H.	受け渡しキー：{1}はルートキーでもあります。ゲームはHを使います。
-Hand-over key: {1} cannot be used; the game keeps H.	受け渡しキー：{1}は使えません。ゲームはHを使います。
-Route key	ルートキー
-Hand-over key	受け渡しキー
-Strandbox key	Strandboxキー
-Job board key	ジョブボードキー
-Shove key	突き飛ばしキー
-{1}: {2} is also the {3} (both would react).	{1}：{2}は{3}でもあります（両方が反応します）。
-{1}: {2} is also used for {3}.	{1}：{2}は{3}にも使われています。
 
 # ==== Launcher: choosing a character
 Your character "{1}" is not known to this launcher: you appear as Sam.	キャラクター「{1}」はこのランチャーに登録されていません：サムとして表示されます。
@@ -4815,26 +4816,14 @@ The server's board rule must allow it.	サーバーのボードのルールが�
 Boss Battle replays together	ボス戦のリプレイを一緒に
 A Boss Battle replay you start also starts in the private rooms of players who chose this, and you fight one boss.	自分が始めたボス戦のリプレイが、これを選んだプレイヤーのプライベート・ルームでも始まり、1体のボスと一緒に戦います。
 Needs a group server that shares enemies, and Story bosses together for one shared boss.	敵を共有するグループサーバーと、1体の共有ボスのための「ストーリーボスを一緒に」が必要です。
-Key to record a route	ルートを記録するキー
-The key that records a route in the game and starts a challenge at its start.	ゲーム内でルートを記録し、チャレンジをそのスタートで開始するキー。
-K is the default.	初期値はKです。
-F2, J, F9 and the hand-over key cannot be used, and a key the mod already uses is warned about.	F2、J、F9、受け渡しキーは使えません。MODがすでに使っているキーには警告が出ます。
 Key for the job board	ジョブボード用のキー
 A key that opens the job board in the game, besides the menu on F7.	F7のメニューのほかに、ゲーム内でジョブボードを開くキー。
 Off keeps F7 only.	オフにするとF7だけです。
 Needs jobs: queue one or turn on Publish jobs from Strandbox.	ジョブが必要です：1つキューに入れるか、「Strandboxのジョブを公開」をオンにしてください。
-Key to hand cargo over	荷物を受け渡すキー
-The key that hands your cargo to the player next to you, takes what they offer and loads cargo onto a friend's vehicle.	隣のプレイヤーに荷物を渡し、相手が差し出すものを受け取り、友だちの車両に荷物を積むキー。
-H is the default; it also carries a player who is down or caught, otherwise it hands over.	初期値はHです。倒れた、または捕まったプレイヤーを運ぶこともし、それ以外では受け渡します。
-J, F9 and the route key cannot be used.	J、F9、ルートキーは使えません。
 Key to shove in a hostile race	妨害レースで突き飛ばすキー
 A key that shoves a nearby runner in a hostile race.	妨害レースで近くの走者を突き飛ばすキー。
 Off leaves only the job's own shove.	オフにすると、ジョブ自体の突き飛ばしだけになります。
 Needs a job queued as hostile.	妨害ありでキューに入れたジョブが必要です。
-Key for Strandbox	Strandbox用のキー
-A key that opens Strandbox, the job editor, in the game, besides the menu on F7.	F7のメニューのほかに、ゲーム内でジョブエディターのStrandboxを開くキー。
-F6 is the default.	初期値はF6です。
-Needs Publish jobs from Strandbox in Settings.	「設定」の「Strandboxのジョブを公開」が必要です。
 F1 does the same.	F1でも同じです。
 Opens the OpenStrand page in your browser, where you can report a problem.	ブラウザでOpenStrandのページを開きます。問題はそこから報告できます。
 Saves a zip of logs for a bug report on your desktop.	バグ報告用のログのzipを、デスクトップに保存します。
@@ -5375,15 +5364,11 @@ Version {1} replaces the one you have. Your co-op saves and settings stay.	バ�
 {1}: changed since Setup installed it, so Setup leaves it alone.	{1}：セットアップがインストールしたあとで変更されているため、セットアップは手を加えません。
 This game build is not the one OpenStrand supports ({1}), so co-op would stay off.	このゲームのビルドはOpenStrandが対応しているもの（{1}）ではないため、コープはオフのままになります。
 Your character "{1}" is not offered: it draws nothing outside its cutscene, or is not tested yet. You appear as Sam.	キャラクター「{1}」は選べません：カットシーン以外では何も描画されないか、まだテストされていません。サムとして表示されます。
-{1}: {2} is also the hand-over key; the game keeps {3}.	{1}：{2}は受け渡しキーでもあります。ゲームは{3}を使います。
-{1}: {2} is also the route key; the game keeps {3}.	{1}：{2}はルートキーでもあります。ゲームは{3}を使います。
-{1}: {2} cannot be used; the game keeps {3}.	{1}：{2}は使えません。ゲームは{3}を使います。
 The name the other players see.	ほかのプレイヤーに見える名前です。
 The network port (udp_port) a game you host uses.	ホストするゲームが使うネットワークポート（udp_port）です。
 Lets you watch a player near you make a delivery. Not yet tried in a real game.	近くのプレイヤーの配達を見られるようにします。実際のゲームではまだ試されていません。
 Signs other players put up stand in your game within seconds. Needs a group server that shares structures. Not yet tried.	ほかのプレイヤーが立てたサインが、数秒以内にあなたのゲームに立ちます。建設物を共有するグループサーバーが必要です。まだ試されていません。
 Finish alone, meet at your destinations first, or let the story host hand in.	ひとりで完了する、先に配達先で合流する、またはストーリーのホストが納品する。
-The key that hands your cargo to the player next to you. Needs New group-play features.	隣のプレイヤーに荷物を渡すキーです。「新しいグループプレイ機能」が必要です。
 Press H next to another player's truck, bike or carrier to load the cargo you hold onto it.	ほかのプレイヤーのトラック、バイク、フローターのそばでHを押すと、持っている荷物を積みます。
 Handing in a story order with cases missing.	荷物が足りない状態でのストーリー依頼の納品。
 Only the story host hands in.	ストーリーのホストだけが納品します。
