@@ -463,7 +463,10 @@ void menu(const Pen& p,const Scene& s){
         if(!x.facts.empty()){d.AddLine({left,y},{b.x+b.w-24*k,y},fade(Hair,in),1);y+=12*k;
             for(auto& [what,is]:x.facts){const float ww=p.wide(p.f.text,16,what),room=(b.w-48*k-ww-18*k)/k;const auto z=p.measure(p.f.bold,16,is,std::max(80.f,room));p.text(p.f.text,16,left,y,fade(Faint,in),what);p.text(p.f.bold,16,b.x+b.w-24*k-z.x,y,fade(rgb(0xD5E2EA),in),is,0,std::max(80.f,room));y+=std::max(22*k,z.y)+7*k;}
             y+=6*k;}
-        for(auto& q:x.points){d.AddCircleFilled({left+6*k,y+11*k},3.5f*k,fade(x.tint,in));p.text(p.f.text,17,left+20*k,y,fade(rgb(0xD5E2EA),in),q,0,wide-20);y+=p.measure(p.f.text,17,q,wide-20).y+9*k;}
+        for(auto q:x.points){
+            // A long list ("Blue, Orange, ...") ends with whole words where the room does.
+            for(size_t c;y+p.measure(p.f.text,17,q,wide-20).y>low&&(c=std::max(q.rfind(", ")==std::string::npos?0:q.rfind(", "),q.rfind("\u3001")==std::string::npos?0:q.rfind("\u3001")))>0;)q=q.substr(0,c)+" \u2026";
+            d.AddCircleFilled({left+6*k,y+11*k},3.5f*k,fade(x.tint,in));p.text(p.f.text,17,left+20*k,y,fade(rgb(0xD5E2EA),in),q,0,wide-20);y+=p.measure(p.f.text,17,q,wide-20).y+9*k;}
         d.PopClipRect();
         for(size_t i=0;i<x.acts.size();++i){const auto& a=x.acts[i];const auto q=at(l.act(x,i));
             if(!i){p.box(q.x,q.y,q.w,q.h,fade(a.able?x.tint|0xff000000:rgb(0x27323C),in),12*k);const std::string t=p.fit(p.f.bold,19,a.text,q.w-24*k);p.text(p.f.bold,19,q.x+q.w/2,q.y+(q.h-27*k)/2,fade(a.able?Ink:Faint,in),t,.5f);}
