@@ -139,17 +139,19 @@ static void casesInIt(){
     const auto one=[](int n){auto o=json::Value::object();o.set("book","77");o.set("id","c"+std::to_string(n));o.set("slot","18446741874686296064");o.set("hash",n);o.set("x",1);o.set("y",2.5);o.set("z",3);o.set("area",226);return o;};
     const auto list=[&](int from,int n){auto l=json::Value::array();for(int i=0;i<n;++i)l.push(one(from+i));return l;};
     const auto up=[&](Server& s,const id::Keys& key,const Orders& done,const std::string& save,const json::Value& cases){auto b=s.beginning(done,save);b.set("cases",cases);const auto r=s.call(&key,"POST","group-story",b.dump());return r.status==200?s.chunk(&key,save,0,save):r;};
+    // A broken version lists nothing: that fails the check, it does not end the test.
+    const auto nth=[](const json::Value& list,size_t n){const auto l=list.items();return n<l.size()?l[n]:json::Value::object();};
     const auto names=[](const json::Value& save){std::string out;const auto l=save.get("cases");for(auto& c:l.items())out+=c.get("id").string()+" ";return out;};
     {Server s;s.f.groupStory.open(path);auto more=one(1);more.set("secret","x");auto l=json::Value::array();l.push(more);l.push(one(2));
-     CHECK(verdict(up(s,s.anna,{1},"one",l))=="current");const auto v=body(s.get(s.ben));CHECK(names(v.get("save"))=="c1 c2 "&&!v.get("save").get("cases").items()[0].has("secret")&&v.get("save").get("cases").items()[1].get("y").real()==2.5);
+     CHECK(verdict(up(s,s.anna,{1},"one",l))=="current");const auto v=body(s.get(s.ben));CHECK(names(v.get("save"))=="c1 c2 "&&!nth(v.get("save").get("cases"),0).has("secret")&&nth(v.get("save").get("cases"),1).get("y").real()==2.5);
      // The most of them, in every save that is kept: the list still fits what the server writes.
      const int most=int(gs::CasesMost);
      CHECK(verdict(up(s,s.anna,{1,2},"two",list(1000,most)))=="current"&&verdict(up(s,s.anna,{1,2,3},"three",list(2000,most)))=="current"&&verdict(up(s,s.ben,{1,2,4},"four",list(3000,most)))=="split");
      CHECK(up(s,s.anna,{1,2,3,5},"five",list(1,most+1)).status==400&&s.current()==Orders({1,2,3}));}
-    {Server s;s.f.groupStory.open(path);auto v=body(s.get(s.anna));CHECK(v.get("save").get("cases").items().size()==gs::CasesMost&&v.get("save").get("cases").items()[0].get("id").string()=="c2000");
-     CHECK(v.get("split").isObject()&&!v.get("split").has("cases")&&!v.get("older").items()[0].has("cases"));
+    {Server s;s.f.groupStory.open(path);auto v=body(s.get(s.anna));CHECK(v.get("save").get("cases").items().size()==gs::CasesMost&&nth(v.get("save").get("cases"),0).get("id").string()=="c2000");
+     CHECK(v.get("split").isObject()&&!v.get("split").has("cases")&&!nth(v.get("older"),0).has("cases"));
      // The other side of the split is the group's now, with what lies in it.
-     CHECK(s.decide(&s.owner,"choose",v.get("split").get("generation").integer()).status==200);CHECK(body(s.get(s.anna)).get("save").get("cases").items()[0].get("id").string()=="c3000");}
+     CHECK(s.decide(&s.owner,"choose",v.get("split").get("generation").integer()).status==200);CHECK(nth(body(s.get(s.anna)).get("save").get("cases"),0).get("id").string()=="c3000");}
     const auto bad=[&](const char* field,const json::Value& value){auto o=one(1);o.set(field,value);auto l=json::Value::array();l.push(o);try{gs::cases(l);return false;}catch(const std::exception&){return true;}};
     CHECK(!bad("id","c1")&&bad("id","")&&bad("id",std::string(25,'c'))&&bad("slot",5)&&bad("hash",0)&&bad("x",1e9)&&bad("area","1")&&bad("book","a\nb")&&gs::cases(json::Value()).items().empty());
 }
