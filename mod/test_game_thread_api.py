@@ -48,6 +48,8 @@ class ApiTests(unittest.TestCase):
                     bad=Context.from_buffer_copy(ctx);setattr(bad,field,value)
                     self.assertEqual(lib.mod_game_thread_tick(c.byref(bad)),0,field)
                 self.assertEqual(lib.mod_game_thread_tick(c.byref(ctx)),1)
+                # On a slow computer every frame has a main step: what goes on in each frame goes on in that one too.
+                self.assertEqual(status()['game_thread']['frames'],1)
                 result=[]
                 worker=threading.Thread(target=lambda:result.append(lib.mod_game_thread_tick(c.byref(ctx))))
                 worker.start();worker.join();self.assertEqual(result,[0])

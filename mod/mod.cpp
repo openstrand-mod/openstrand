@@ -446,6 +446,19 @@ int mod_tick(double dt) {
     if(!r.tickOnce(err)) {error=err;return 0;}
     return 1;
 }
+namespace {
+// What goes on in every frame of the game, whether the mod's main step is due in it or not. The step runs 20 times a second: on a computer that draws
+// fewer frames than that every frame has one, and nothing here would move if it were left to the frames between them.
+bool everyFrame(Runtime& r){
+    ++r.framesSeen;
+    try{
+        try{r.moversFrame();}catch(const std::exception& e){r.noteLimited("movers-frame",10000,std::string("MOVES stopped: ")+e.what());}   // first: whoever stands on something that moves is shown on it
+        try{r.picksFrame();}catch(const std::exception& e){r.noteLimited("picks-frame",10000,std::string("PICKS stopped: ")+e.what());}
+        try{r.raidFrame();}catch(const std::exception& e){r.noteLimited("raid-frame",10000,std::string("RAID stopped: ")+e.what());}
+        try{r.peopleFrame();}catch(const std::exception& e){r.noteLimited("people-frame",10000,std::string("PEOPLE stopped: ")+e.what());}
+        r.movePassenger();r.moveCarried();r.ridersFrame();r.peopleSeats();r.othersFrame();r.charactersFrame();r.selfViewFrame();r.menuFigureFrame();r.packLooksFrame();r.applySpectateFrame();r.flycamFrame();r.placesFrame();r.groupMenuFrame();r.askFrame();r.wildFrame();r.enemyAnimFrame();r.animCopyFrame();r.btProbeFrame();return r.sampleControls();}catch(...){return false;}
+}
+}
 int mod_game_thread_frame(const mod_game_thread_context* context) {
     std::unique_lock<std::mutex> lock(lifecycle,std::try_to_lock);if(!lock)return 0;
     if(!runtime||!context)return 0;
@@ -454,11 +467,8 @@ int mod_game_thread_frame(const mod_game_thread_context* context) {
     if(r.failed)return 0;
     try{r.sampleCutscene(mod::cutscene::Callback::Frame);
         {std::unique_lock<std::timed_mutex> guard(r.mutex,std::try_to_lock);if(guard)r.tickCutvote(mod::nowMs());}
-        try{r.moversFrame();}catch(const std::exception& e){r.noteLimited("movers-frame",10000,std::string("MOVES stopped: ")+e.what());}   // first: whoever stands on something that moves is shown on it
-        try{r.picksFrame();}catch(const std::exception& e){r.noteLimited("picks-frame",10000,std::string("PICKS stopped: ")+e.what());}
-        try{r.raidFrame();}catch(const std::exception& e){r.noteLimited("raid-frame",10000,std::string("RAID stopped: ")+e.what());}
-        try{r.peopleFrame();}catch(const std::exception& e){r.noteLimited("people-frame",10000,std::string("PEOPLE stopped: ")+e.what());}
-        r.movePassenger();r.moveCarried();r.ridersFrame();r.peopleSeats();r.othersFrame();r.charactersFrame();r.selfViewFrame();r.menuFigureFrame();r.packLooksFrame();r.applySpectateFrame();r.flycamFrame();r.placesFrame();r.groupMenuFrame();r.askFrame();r.wildFrame();r.enemyAnimFrame();r.animCopyFrame();r.btProbeFrame();return r.sampleControls()?1:0;}catch(...){return 0;}
+    }catch(...){return 0;}
+    return everyFrame(r)?1:0;
 }
 int mod_game_thread_tick(const mod_game_thread_context* context) {
     // A hook must never wait for bootstrap or shutdown to release lifecycle.
@@ -485,6 +495,7 @@ int mod_game_thread_tick(const mod_game_thread_context* context) {
         std::lock_guard<std::timed_mutex> guard(r.mutex);r.failed=true;r.failure=err;r.running=false;error=err;
         try{r.note(err.c_str());}catch(...){}return -1;
     }
+    everyFrame(r);
     return 1;
 }
 void mod_shutdown() {std::lock_guard<std::mutex> lock(lifecycle);auto* r=runtime;runtime=nullptr;delete r;mod::setFastTimers(false);}
@@ -500,7 +511,7 @@ unsigned mod_status(char* out,unsigned cap) {
         s=std::string("{\"discovery\":true,\"failed\":")+(runtime->discovery->failed()?"true":"false")+"}";
     } else if(runtime) {auto& r=*runtime;std::lock_guard<std::timed_mutex> guard(r.mutex);
         std::ostringstream o;o<<"{\"failed\":"<<(r.failed?"true":"false")<<",\"stopped_features\":"<<r.stoppedFeatures.size()<<",\"log_dropped\":"<<r.logDropped()<<",\"self_tick\":{\"enabled\":"<<(r.config.selfTick?"true":"false")<<",\"ticks\":"<<r.ticks<<"},\"pose\":{\"available\":"<<(r.poseAvailable?"true":"false")<<",\"reason\":\""<<r.poseReason<<"\"}";
-        o<<",\"game_thread\":{\"enabled\":"<<(r.config.gameThread?"true":"false")<<",\"verified\":"<<(r.dispatchVerified?"true":"false")<<",\"thread_id\":"<<r.gameGate.thread()<<",\"rejected\":"<<r.gameRejected<<"},\"puppet\":{\"enabled\":"<<(r.puppet?"true":"false")<<",\"stage\":\""<<(r.puppet?r.puppet->stage():"disabled")<<"\",\"actor\":"<<(r.puppet?r.puppet->actor():0)<<"}";
+        o<<",\"game_thread\":{\"enabled\":"<<(r.config.gameThread?"true":"false")<<",\"verified\":"<<(r.dispatchVerified?"true":"false")<<",\"thread_id\":"<<r.gameGate.thread()<<",\"rejected\":"<<r.gameRejected<<",\"frames\":"<<r.framesSeen.load()<<"},\"puppet\":{\"enabled\":"<<(r.puppet?"true":"false")<<",\"stage\":\""<<(r.puppet?r.puppet->stage():"disabled")<<"\",\"actor\":"<<(r.puppet?r.puppet->actor():0)<<"}";
         o<<",\"pad\":{\"enabled\":"<<(r.config.virtualPad?"true":"false")<<",\"running\":"<<(r.padRunning?"true":"false")<<",\"calls\":"<<padShared.calls.load()<<",\"active_calls\":"<<padShared.active.load()<<"}";
         o<<",\"event\":"<<(r.inEvent?"true":"false");
         {mod::others::Counters k;if(r.others)k=r.others->counters();

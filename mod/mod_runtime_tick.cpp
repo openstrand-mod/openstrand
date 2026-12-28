@@ -476,7 +476,7 @@ namespace mod_runtime {
             repTickEnd(now);
             stage="idle";stages.enter("idle",mod::nowUs());
             if(gameContext){auto line=stages.report(mod::nowUs());if(!line.empty()){note(line.c_str());
-                note(("CONTROLS read between ticks: "+std::to_string(frameSamples.exchange(0))+" frames in the last minute\n").c_str());}
+                note(("CONTROLS read in "+std::to_string(frameSamples.exchange(0))+" frames in the last minute\n").c_str());}
 }
             if(gameContext&&now>=gameFramesAt+15000){const uint64_t frames=gameFrames.exchange(0);if(gameFramesAt)note(("FRAMES "+std::to_string(frames)+" game frames in the last 15 s ("+std::to_string(frames/15)+" a second)\n").c_str());gameFramesAt=now;}
             if(!cache.available && !game) {err="provider unavailable during tick";note(err.c_str());return false;}

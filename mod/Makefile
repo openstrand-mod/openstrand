@@ -2248,7 +2248,7 @@ build/askbox-test: $(ASKBOX_SRC) askbox.h cardhands.h storydialog.h dialog.h ove
 	$(CXX) $(FLAGS) $(ASKBOX_SRC) -o $@
 askbox-test: build/askbox-test
 	./build/askbox-test
-	python3 -B mutants.py --sources "$(ASKBOX_SRC)" --prefix build/mutant-askbox- ASKBOX_ANY_BRACKET ASKBOX_NO_QUIET ASKBOX_UNSEEN CARDHANDS_OPENING_PRESS
+	python3 -B mutants.py --sources "$(ASKBOX_SRC)" --prefix build/mutant-askbox- ASKBOX_ANY_BRACKET ASKBOX_NO_QUIET ASKBOX_UNSEEN CARDHANDS_OPENING_PRESS CARDHANDS_LATE_POINTER
 .PHONY: askbox-test
 test: askbox-test
 # The story's rows as cards of the overlay (hudcards.h).

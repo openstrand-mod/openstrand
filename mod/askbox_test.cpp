@@ -78,6 +78,10 @@ void hands(){
     // Let go only once nothing is pressed any more.
     h.hold(false);CHECK(!keys);h.settle(0,down,T);h.settle(0,down,T+1000);CHECK(locks==1);button=false;h.settle(0,down,T+1100);h.settle(0,down,T+1100+mod::dialog::Hold::SettleMs);CHECK(locks==0);
     h.hold(true);h.release();CHECK(locks==0&&!keys);
-    h.hold(true);keys=true;h.hold(false,true);CHECK(keys);}                                                // somebody is typing: they keep the keyboard
+    h.hold(true);keys=true;h.hold(false,true);CHECK(keys);
+    // The pointer. On a slow computer the mouse has moved and clicked before the next frame: the click counts where it is by then.
+    Hands m({[]{return true;},[]{},[]{return std::vector<mod::chat::Press>{};}},{[]{return true;},[]{},[&]{mod::spectate::InputSample s;s.mouseDx=std::exchange(dx,0);s.mouseDy=std::exchange(dy,0);return s;}},[]{return std::pair(1920u,1080u);});
+    button=false;m.hold(true);m.look(0,down);dx=100;dy=-60;m.frame();d=m.look(0,down);CHECK(d.pointed&&d.x==1110&&d.y==450&&!d.click);
+    dx=-200;button=true;d=m.look(0,down);CHECK(d.click&&d.x==810&&d.y==450);d=m.look(0,down);CHECK(!d.click);}                                                // somebody is typing: they keep the keyboard
 }
 int main(){reading();answering();undrawn();pages();story();hands();if(failures)return 1;std::puts("askbox test ok");}

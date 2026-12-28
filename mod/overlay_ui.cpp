@@ -469,7 +469,10 @@ void menu(const Pen& p,const Scene& s){
             d.AddCircleFilled({left+6*k,y+11*k},3.5f*k,fade(x.tint,in));p.text(p.f.text,17,left+20*k,y,fade(rgb(0xD5E2EA),in),q,0,wide-20);y+=p.measure(p.f.text,17,q,wide-20).y+9*k;}
         d.PopClipRect();
         for(size_t i=0;i<x.acts.size();++i){const auto& a=x.acts[i];const auto q=at(l.act(x,i));
-            if(!i){p.box(q.x,q.y,q.w,q.h,fade(a.able?x.tint|0xff000000:rgb(0x27323C),in),12*k);const std::string t=p.fit(p.f.bold,19,a.text,q.w-24*k);p.text(p.f.bold,19,q.x+q.w/2,q.y+(q.h-27*k)/2,fade(a.able?Ink:Faint,in),t,.5f);}
+            if(!i){p.box(q.x,q.y,q.w,q.h,fade(a.able?x.tint|0xff000000:rgb(0x27323C),in),12*k);
+                // Its key at the left; the words in the middle of the button, or of what is left of it.
+                const float cw=std::max(26*k,p.wide(p.f.bold,15,a.key)+14*k),from=q.x+12*k+cw+8*k,room=q.x+q.w-12*k-from;const std::string t=p.fit(p.f.bold,19,a.text,room);const float half=p.wide(p.f.bold,19,t)/2;
+                p.cap(a.key,q.x+12*k,q.y+(q.h-26*k)/2,in*(a.able?1:.5f));p.text(p.f.bold,19,std::max(q.x+q.w/2,from+half),q.y+(q.h-27*k)/2,fade(a.able?Ink:Faint,in),t,.5f);}
             else{const float cw=std::max(26*k,p.wide(p.f.bold,15,a.key)+14*k);p.cap(a.key,q.x+2*k,q.y+4*k,in*(a.able?1:.5f));p.text(p.f.text,16,q.x+cw+12*k,q.y+6*k,fade(a.able?rgb(0xC4D3DD):Faint,in),p.fit(p.f.text,16,a.text,q.w-cw-14*k));}}}}
     // The keys, and what became of the last thing he did.
     {float x=l.pages.x+4*k;const float y=l.window.y+l.window.h-46*k+dy;for(auto& q:m.keys){x+=p.cap(q.first,x,y,in)+8*k;p.text(p.f.text,16,x,y+2*k,fade(Soft,in),q.second);x+=p.wide(p.f.text,16,q.second)+24*k;}}

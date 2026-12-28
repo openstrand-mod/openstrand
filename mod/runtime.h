@@ -1004,7 +1004,7 @@ struct Runtime final {
     // seen. Reads only; the porter of the last tick (readPorter checks the manager still belongs to it).
     // Its own lock (the runtime's is held by the network thread every few milliseconds); the tick says whether it is wanted.
     std::mutex controlsLock;std::atomic<bool> controlsWanted{false};
-    std::atomic<uint64_t> gameFrames{0},gameFramesAt{0},paceFrames{0};
+    std::atomic<uint64_t> framesSeen{0},gameFrames{0},gameFramesAt{0},paceFrames{0};
     bool sampleControls();
     mod::carryplace::SlotCache handSlots;uint8_t handsNoted=0;
     // Floating carriers (carts.h): what this porter tows.

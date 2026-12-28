@@ -24,7 +24,7 @@ void Hands::frame(){
     if(!holds_.load()||!mouse_.poll)return;
     const auto s=mouse_.poll();if(s.wheel)wheel_+=s.wheel;
     if(!s.mouseDx&&!s.mouseDy)return;
-    const auto z=overlay::size();if(!z.first)return;
+    const auto z=picture_?picture_():overlay::size();if(!z.first)return;
     const float quick=QuickMouse*std::max(1.f,float(z.second)/1080);
     if(!moved_.exchange(true)){x_=float(z.first)/2;y_=float(z.second)/2;}
     x_=std::clamp(x_.load()+float(s.mouseDx)*quick,0.f,float(z.first));y_=std::clamp(y_.load()+float(s.mouseDy)*quick,0.f,float(z.second));
@@ -32,6 +32,9 @@ void Hands::frame(){
 Did Hands::look(uint16_t pad,const std::function<bool(unsigned)>& down){
     Did d;const uint16_t was=pad_,fresh=uint16_t(pad&~was);pad_=pad;
     if(!held_)return d;
+#ifndef MUTANT_CARDHANDS_LATE_POINTER
+    frame();   // where the mouse has gone since the last frame counts for this click already
+#endif
     for(auto& p:keyboard_.presses()){using P=chat::Press;
         switch(p.kind){
             case P::Up:d.keys.push_back({Press::Up});break;case P::Down:d.keys.push_back({Press::Down});break;
