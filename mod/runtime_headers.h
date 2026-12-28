@@ -172,6 +172,8 @@ constexpr int INVALID_SOCKET=-1;
 #include "together.h"
 #include "roster.h"
 #include "hudtext.h"
+#include "chatfeed.h"
+#include "groupmenu.h"
 #include "storypanel.h"
 #include "carryplayer.h"
 #include "reptrace.h"

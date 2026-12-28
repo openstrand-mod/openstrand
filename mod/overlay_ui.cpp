@@ -535,6 +535,23 @@ void question(const Pen& p,const Scene& s){
         p.text(p.f.bold,15,b.x+22*k,by+15.5f*k,fade(mix(Faint,Ink,lit*.75f),in),std::to_string(i+1),.5f);p.text(p.f.bold,20,b.x+42*k,by+11.5f*k,fade(mix(Text,Ink,lit),in),p.fit(p.f.bold,20,q.rows[i],b.w-60*k));}
     float x=l.x+30*k;const float ky=l.foot()-37*k+(1-in)*14*k;for(auto& c:q.keys){x+=p.cap(c.first,x,ky,in)+8*k;p.text(p.f.text,16,x,ky+2*k,fade(Soft,in),c.second);x+=p.wide(p.f.text,16,c.second)+22*k;}
     if(s.cursor){const auto at=cursorNow();mouse(p,at.first>=0?at.first:s.cx,at.first>=0?at.second:s.cy,in);}}
+// What the players say: over the game's own display at the left, the newest at the bottom; what he types himself stands under it.
+void chat(const Pen& p,const Scene& s){
+    static Chat last;const float in=p.ease("chat",s.chat.typing?1.f:0.f,18,0);if(s.chat.on)last=s.chat;else if(in<.01f){last={};return;}
+    const float k=p.k,x=40*k,W=560*k,low=p.h*.79f;float y=low;
+    if(in>.01f){
+        const bool caret=s.chat.typing&&std::fmod(p.t,1.)<.55;const std::string typed=broken(p,p.f.text,19,last.text,W/k-52);const float high=std::max(24*k,p.measure(p.f.text,19,typed.empty()?"X":typed).y);
+        const float H=high+66*k;y=low-H+(1-in)*10*k;p.glass(x,y,W,H,14*k,in);p.edge(x+12*k,y+12*k,W-24*k,high+16*k,fade(Accent,in),9*k,1.5f*k);
+        p.text(p.f.text,19,x+26*k,y+19*k,fade(Text,in),typed);
+        if(caret){const auto at=typed.rfind('\n');const float cx=x+27*k+p.wide(p.f.text,19,at==std::string::npos?typed:typed.substr(at+1)),cy=y+19*k+high-22*k;p.box(cx,cy,2*k,20*k,fade(Accent,in),1);}
+        float kx=x+14*k;const float ky=y+high+35*k;for(auto& c:last.keys){kx+=p.cap(c.first,kx,ky,in)+8*k;p.text(p.f.text,15,kx,ky+2.5f*k,fade(Soft,in),c.second);kx+=p.wide(p.f.text,15,c.second)+20*k;}
+        if(last.left<=40)p.text(p.f.bold,15,x+W-16*k,ky+2.5f*k,fade(last.left<=10?Gold:Soft,in),std::to_string(last.left),1);
+        y-=10*k;}
+    for(size_t i=last.lines.size();i--;){const auto& l=last.lines[i];const float age=float(p.t-l.at),left=float(ChatSeconds)-age,a=std::max(in,std::min(1.f,std::max(0.f,left)))*std::min(1.f,std::max(0.f,age*6));if(a<=.01f)continue;
+        const float nameW=p.wide(p.f.bold,17,l.name)+10*k;const bool beside=nameW<W*.45f;const std::string t=broken(p,p.f.text,17,l.text,(beside?W-nameW:W)/k-34);const auto m=p.measure(p.f.text,17,t);
+        const float H=m.y+(beside?0:22*k)+15*k,w=(beside?nameW+m.x:std::max(nameW,m.x))+32*k;y-=H+5*k;if(y<p.h*.3f)break;
+        p.box(x,y,w,H,fade(rgb(0x0D131A,.8f),a),10*k);p.box(x,y+7*k,3.5f*k,H-14*k,fade(l.color|0xff000000,a),1.7f*k);
+        p.text(p.f.bold,17,x+16*k,y+7*k,fade(l.color|0xff000000,a),l.name);p.text(p.f.text,17,x+16*k+(beside?nameW:0),y+7*k+(beside?0:22*k),fade(Text,a),t);}}
 void writing(const Pen& p,const Scene& s){
     static std::string asks,typed;static std::vector<std::pair<std::string,std::string>> keys;if(!s.asks.empty()){asks=s.asks;typed=s.typed;keys=s.keys;}
     const float a=p.ease("writing",s.asks.empty()?0.f:1.f,18,0);if(a<.01f)return;
@@ -752,7 +769,7 @@ void drawn(Pen& p,const Scene& s,const Camera& c,float w,float h,const Fonts& f,
     if(s.play)fire(p,s.fire);   // under the cards: they keep their colours
     if(s.score.on)score(p,s.score);
     if(s.play){run(p,s.run,s.hint.on);countdown(p,s.go);}
-    if(s.play){if(s.catalogue.open)catalogue(p,s);else if(s.menu.open)menu(p,s);else{menu(p,s);tidings(p,s.tidings);hint(p,s.hint,s.score.on||s.run.on);steps(p,s);deeds(p,s);boons(p,s.boons,s.gauge.on);wheel(p,s.wheel);}notes(p,s);question(p,s);return;}   // not the editor
+    if(s.play){if(s.catalogue.open)catalogue(p,s);else if(s.menu.open)menu(p,s);else{menu(p,s);tidings(p,s.tidings);hint(p,s.hint,s.score.on||s.run.on);steps(p,s);deeds(p,s);boons(p,s.boons,s.gauge.on);wheel(p,s.wheel);}notes(p,s);if(!s.catalogue.open&&!s.menu.open)chat(p,s);question(p,s);return;}   // not the editor
     for(auto& l:s.lines)world.path(l);
     for(auto& r:s.rings)world.ring(r);
     for(auto& q:s.signs)world.sign(q);for(auto& g:s.gems)world.gem(g);
@@ -764,7 +781,7 @@ void drawn(Pen& p,const Scene& s,const Camera& c,float w,float h,const Fonts& f,
     panel(p,s.catalogue.open?Panel{}:s.panel);catalogue(p,s);
     if(s.asks.empty())keys(p,s,h-44*p.k,w/2);
     if(!s.catalogue.open)news(p,s);
-    sheets(p,s);writing(p,s);question(p,s);toast(p,s);
+    sheets(p,s);chat(p,s);writing(p,s);question(p,s);toast(p,s);
 }
 }
 }

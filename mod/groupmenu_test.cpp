@@ -69,6 +69,39 @@ void mine(){
     m.answered(a,409,"found",0,Now);CHECK(m.picture(Now).say=="Somebody has found it already.");
     // His choice stays on the same thing when another comes before it.
     to(m,"Item 3");m.things({{T::Is::With,9,0,"c9"},{T::Is::With,8,0,"c10"},{T::Is::Other,3,0,"c6","Bea","",0,90}});p=m.picture(Now);CHECK(p.rows[p.row].text=="Item 3");m.things({});CHECK(m.picture(Now).row==0);}
+// Who else plays here, what the server is and what the mod does: pages that need no group.
+void here(){
+    using mod::overlay::Vec3;using P=Menu::Page;Menu m("",false,false);m.names(names());CHECK(!m.has(P::Players)&&!m.open(P::Players)&&!m.shown());
+    Person bea,cid,far;bea.id="@7";bea.name="Bea";bea.go="7";bea.nearby=bea.watch=true;bea.metres=320;bea.heading="north-east";bea.state="riding";bea.at=Vec3{1,2,3};
+    cid.id="@8";cid.name="Cid";cid.metres=2400;cid.at=Vec3{4,5,6};far.id="@9";far.name="Dan";far.otherArea=true;
+    // The server's list adds whoever nobody sees, once each, and never himself.
+    const auto all=peopleOf({bea,cid,far},{"Me","Bea","Cid","Dan","Eve","Bea"},"Me");CHECK(all.size()==5&&all[3].name=="Eve"&&all[3].id.empty()&&all[4].name=="Bea");
+    Server s;s.is=Server::Is::Read;s.name="Bea's group";s.preset="friends";s.online=6;s.known=9;s.limit=64;s.rules={"Everybody sees everything."};s.deliveries={"Cid: order 38 to Lake Knot City"};s.boards={"Players 1 of 1\nDelivered\n1. Cid: 12\nYou: 3 (rank 2)","Your statistics 1 of 1\nPrivate here.\nWalked: 3 km"};
+    m.people(all,s,Now);CHECK(m.open(P::Players)&&m.shown());auto p=m.picture(Now);
+    CHECK(p.title=="OpenStrand"&&p.under.empty()&&p.pages.size()==1&&p.pages[0].name=="Players"&&p.pages[0].count==5);
+    CHECK(p.rows[0].head=="Near you"&&p.rows[0].text=="Bea"&&p.rows[0].sub=="riding|north-east"&&p.rows[0].side=="320 m"&&p.rows[1].head=="On this server"&&p.rows[1].side=="2.4 km"&&p.rows[2].sub=="In another region"&&p.rows[3].quiet);
+    CHECK(p.detail.acts.size()==3&&p.detail.acts[2].key=="Space"&&p.detail.acts[2].text=="Watch them");
+    // The way at once, going there only after the question, watching at once.
+    auto a=m.key(K::Enter,Now);CHECK(a.is==Is::Way&&a.ids==std::vector<std::string>{"@7"}&&a.at&&(*a.at)[0]==1);m.way("@7");CHECK(m.key(K::Enter,Now).is==Is::NoWay);
+    CHECK(!m.key(K::More,Now)&&m.picture(Now).detail.ask);a=m.key(K::Enter,Now);CHECK(a.is==Is::Go&&a.key=="7"&&a.name=="Bea");
+    a=m.key(K::Third,Now);CHECK(a.is==Is::Watch&&a.ids==std::vector<std::string>{"@7"});
+    // Who leaves while he is asked takes the question along.
+    m.key(K::More,Now);m.people({cid},s,Now);p=m.picture(Now);CHECK(!p.detail.ask&&p.say=="That has changed in the meantime.");
+    m.key(K::Third,Now);CHECK(m.shown());                                                       // nothing there for that key
+    m.people({far},s,Now);CHECK(m.picture(Now).detail.acts.empty()&&m.picture(Now).detail.text.find("another region")!=std::string::npos);
+    p=m.picture(Now);const auto at=[&](const char* t){const auto i=rowOf(p,t);CHECK(i!=Menu::npos);return i==Menu::npos?size_t(0):i;};
+    CHECK(p.rows[at("Cid")].head=="Deliveries under way"&&p.rows[at("Cid")].sub=="order 38 to Lake Knot City"&&p.rows[at("Bea's group")].side=="6 online"&&p.rows[at("Delivered")].head=="Statistics"&&p.rows[at("Delivered")].sub=="1. Cid: 12"&&p.rows[at("Your statistics")].head.empty()&&p.rows[at("Everybody sees everything.")].head=="Its rules");
+    to(m,"Delivered");CHECK(m.picture(Now).detail.points==(std::vector<std::string>{"1. Cid: 12","You: 3 (rank 2)"}));
+    Server gone;gone.is=Server::Is::Silent;m.people({},gone,Now);CHECK(rowOf(m.picture(Now),"The server does not answer")==0);
+    // The mod: what does not work comes first, then what waits, then what is on, by its group.
+    using Q=Part::Is;Status t;t.version="OpenStrand (build ab)";t.mode="On your own";t.parts={{Q::On,"a","Chat","Talk","","2 lines","You write to each other."},{Q::Waiting,"b","Orders","Story","no server","",""},{Q::On,"c","Voice","Talk","","",""},{Q::Broken,"d","Map","Seeing","the game's map differs","","You see friends."},{Q::On,"e","Way","Seeing","","",""}};
+    m.status(t);CHECK(m.open(P::Status));p=m.picture(Now);CHECK(p.pages.size()==2&&p.pages[1].news&&p.pages[1].count==1&&p.rows.size()==6);
+    if(p.rows.size()!=6)return;
+    CHECK(p.rows[0].sub=="1 thing does not work"&&p.detail.facts.size()==2&&p.detail.facts[1].second=="None"&&p.rows[1].head=="Not working"&&p.rows[1].text=="Map"&&p.rows[1].sub=="the game's map differs"&&p.rows[2].head=="Waiting for something"&&p.rows[3].head=="Talk"&&p.rows[3].sub=="2 lines"&&p.rows[4].text=="Voice"&&p.rows[4].head.empty()&&p.rows[5].head=="Seeing");
+    m.key(K::Down,Now);CHECK(m.picture(Now).detail.text=="You see friends."&&m.picture(Now).detail.points==std::vector<std::string>{"the game's map differs"});
+    t.parts.erase(t.parts.begin()+3);t.server=t.online=true;t.ping=34;t.players=2;t.nearby=0;m.status(t);m.click(Menu::npos,0,Menu::npos,Now);p=m.picture(Now);CHECK(p.rows[0].sub=="Everything works"&&!p.pages[1].news&&p.detail.facts.size()==5&&p.detail.facts[2].second=="34 ms");
+    // In a group they stand among the others, and its own key still opens on what is new.
+    auto g=made(body("a",Two));g.people({bea},s,Now);g.status(t);CHECK(g.open(P::Status));g.close();g.open();p=g.picture(Now);CHECK(p.title=="Your group"&&p.pages.size()==5&&p.page==0&&p.pages[2].name=="Players"&&p.pages[4].name=="Mod status");}
 void rest(){
     auto m=made(body("a","[]"));m.open();CHECK(m.picture(Now).pages.size()==3);m.key(K::PageDown,Now);m.key(K::PageDown,Now);auto p=m.picture(Now);
     CHECK(p.page==2&&p.rows.size()==7&&p.rows[0].head=="In the last hour"&&p.rows[2].head=="In the last day"&&p.rows[4].head=="In the last week"&&p.rows[6].head=="Before that"&&p.rows[6].quiet&&p.rows[3].text=="You delivered Bea's cargo");
@@ -181,6 +214,6 @@ void card(){
     auto off=made(body("a",Two),false);off.calm(Now);CHECK(!off.tidings(Now+1).on);auto old=made(body("a","[]","[]",31));old.calm(Now);CHECK(!old.tidings(Now+1).on);}
 }
 int main(){
-    try{reading();away();fetching();mine();rest();why();key();far();tale();next();card();}catch(const std::exception& e){std::fprintf(stderr,TEST_LABEL " oracle: %s\n",e.what());return 1;}
+    try{reading();away();fetching();mine();rest();here();why();key();far();tale();next();card();}catch(const std::exception& e){std::fprintf(stderr,TEST_LABEL " oracle: %s\n",e.what());return 1;}
     if(failures)return 1;
     std::puts("group menu tests: ok");return 0;}

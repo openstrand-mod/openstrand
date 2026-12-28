@@ -2,6 +2,7 @@
 // The game's own HUD, out of the way while the mod's building view is drawn over the picture. Everything the game draws there hangs from one
 // element, the root of the normal layer; its own call hides it with all that is under it, and shows it again as it was. Only inside a HUD
 // update (uinative::hudTapOn), as the game itself changes its HUD. Pure: the caller reads and calls.
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -19,6 +20,10 @@ inline std::string plain(const std::u16string& t){
         else if(c<0x800){o+=char(0xc0|c>>6);o+=char(0x80|(c&63));}
         else if(c<0x10000){o+=char(0xe0|c>>12);o+=char(0x80|((c>>6)&63));o+=char(0x80|(c&63));}
         else{o+=char(0xf0|c>>18);o+=char(0x80|((c>>12)&63));o+=char(0x80|((c>>6)&63));o+=char(0x80|(c&63));}}
+    return o;}
+// The same for a text of several lines: they stay apart.
+inline std::string plainLines(const std::u16string& t){
+    std::string o;for(size_t at=0;at<=t.size();){const size_t e=std::min(t.find(u'\n',at),t.size());o+=(at?"\n":"")+plain(t.substr(at,e-at));at=e+1;}
     return o;}
 class Cover {
 public:

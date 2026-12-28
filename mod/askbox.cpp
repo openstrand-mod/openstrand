@@ -7,9 +7,7 @@ std::string trimmed(std::string s){
     while(!s.empty()&&(s.back()==' '||s.back()=='\n'))s.pop_back();
     size_t at=0;while(at<s.size()&&(s[at]==' '||s[at]=='\n'))++at;
     return s.substr(at);}
-std::string plain(const std::u16string& t){   // line by line: a page has several
-    std::string o;for(size_t at=0;at<=t.size();){const size_t e=std::min(t.find(u'\n',at),t.size());o+=(at?"\n":"")+hudcover::plain(t.substr(at,e-at));at=e+1;}
-    return o;}
+using hudcover::plainLines;
 bool ends(const std::string& s,const std::string& e){return s.size()>=e.size()&&s.compare(s.size()-e.size(),e.size(),e)==0;}
 }
 Parts parts(const std::string& all){
@@ -66,8 +64,8 @@ dialog::Api over(dialog::Api native,std::shared_ptr<Box> box,Way way){
     a.open=[box,mine,way,open=native.open](const dialog::Request& r){
         if(!mine())return open&&open(r);
         if(box->up()||r.rows.empty()||!way.here())return false;
-        std::vector<std::string> rows;for(auto& x:r.rows)rows.push_back(plain(x));
-        box->ask(Whose::Page,plain(r.body),std::move(rows),r.start,way.now());return true;};
+        std::vector<std::string> rows;for(auto& x:r.rows)rows.push_back(plainLines(x));
+        box->ask(Whose::Page,plainLines(r.body),std::move(rows),r.start,way.now());return true;};
     a.showing=[box,showing=native.showing]{return (box->up()&&box->of(Whose::Page))||(showing&&showing());};
     a.take=[box,take=native.take]{
         if(box->of(Whose::Page))if(const auto v=box->take();v!=dialog::NoAnswer)return v;
@@ -81,13 +79,13 @@ public:
         mine_=way_.able()&&!box_->native(way_.now());
         if(!mine_)return native_?native_->open(rows,title,overMenu):"no card can be drawn here now";
         if(box_->up()||!way_.here()){const bool up=box_->up();mine_=false;return up?"another question is up":"he has something else before him";}
-        std::vector<std::string> names;for(auto& r:rows)names.push_back(plain(r));
+        std::vector<std::string> names;for(auto& r:rows)names.push_back(plainLines(r));
         const size_t last=names.empty()?0:names.size()-1;                // the safe answer stands last (storydialog.h)
-        box_->ask(Whose::Story,plain(title),std::move(names),last,way_.now());return {};}
+        box_->ask(Whose::Story,plainLines(title),std::move(names),last,way_.now());return {};}
     bool retitle(const std::u16string& title) override {
         if(!mine_)return native_&&native_->retitle(title);
         if(!has())return false;
-        box_->retext(plain(title));return true;}
+        box_->retext(plainLines(title));return true;}
     void close() override {if(!mine_){if(native_)native_->close();}else if(has())box_->close();}
     void restore() override {if(native_)native_->restore();}
     storydialog::Seen seen() override {

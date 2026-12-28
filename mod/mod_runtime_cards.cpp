@@ -63,7 +63,7 @@ bool Runtime::groupMenuHere() const {return config.groupMenu&&(config.caseLedger
 unsigned Runtime::groupKeyHere() const {return groupMenuHere()&&config.groupMenuKey?config.groupMenuKey:config.storyPanel?config.storyPanelKey:0u;}
 void Runtime::tickCards(uint64_t now){
     if(flyEditing){cardsKey="editor";arenaCamera=0;return;}                       // the editor has the picture (flyDraw)
-    if(now<cardsAt+100&&!groupMenuFresh()&&!askFresh())return;   // what he does in the menu is seen at once
+    if(now<cardsAt+100&&!groupMenuFresh()&!askFresh()&!chatFresh())return;   // what he does in the menu is seen at once
     cardsAt=now;if(!cardsDrew&&config.overlay&&mod::overlay::drawing())cardsDrew=true;rivalTick(now);if(jobGlue)jobGlue->drawn(config.overlay&&mod::overlay::drawing());
     if(!config.jobFinder&&crowd&&!config.onlineServer.empty())tickWelcome(now,inWorldNow()&&!pauseOnlyNow);   // on a server open to everyone the finder does it
     auto scene=std::make_shared<mod::overlay::Scene>();std::string key;
@@ -148,7 +148,7 @@ void Runtime::tickCards(uint64_t now){
     if(quickDrawn&&quickWheel&&quickWheel->open()&&world){   // what he can say, while he holds the key
         scene->play=true;scene->catalogue={};auto& q=scene->wheel;q.on=true;q.key=keyCap(mod::quickchat::Key);q.chosen=int(quickWheel->selected())-1;for(auto l:quicklines::Lines)q.words.push_back(l);key+="+wheel|"+std::to_string(q.chosen);}
     if(!tourAt&&config.overlay&&world&&!inEvent&&!pauseOnlyNow&&songTold&&now<songTold+6500){scene->song=songNow;scene->play=true;key+=(key.empty()?"song|":"+song|")+songNow.title;}
-    talkPaint(*scene,key);filmPaint(*scene,key);returnsPaint(*scene,key);partyPaint(*scene,key);groupMenuPaint(*scene,key,now);storyPaint(*scene,key);askPaint(*scene,key,now);
+    talkPaint(*scene,key);filmPaint(*scene,key);returnsPaint(*scene,key);partyPaint(*scene,key);groupMenuPaint(*scene,key,now);storyPaint(*scene,key);chatPaint(*scene,key,now);askPaint(*scene,key,now);
     scene->play|=scene->score.on;
     if(key==cardsKey)return;
     const bool had=!cardsKey.empty();cardsKey=key;

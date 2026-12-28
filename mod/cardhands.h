@@ -11,7 +11,7 @@
 #include <optional>
 #include <vector>
 namespace mod::cardhands {
-enum class Press : uint8_t { Up,Down,Left,Right,PageUp,PageDown,Enter,Back,More,Digit };
+enum class Press : uint8_t { Up,Down,Left,Right,PageUp,PageDown,Enter,Back,More,Third,Digit };
 struct One { Press is=Press::Enter;bool pad=false;unsigned digit=0; };                       // digit: 1 to 9
 struct Did { std::vector<One> keys;bool click=false,pointed=false,pad=false;float x=0,y=0; };   // click: with the pointer at x, y; pointed: the pointer came up or moved; pad: something of a controller was pressed
 class Hands {

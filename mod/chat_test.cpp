@@ -37,6 +37,10 @@ int main(){
         Game g;auto b=g.box();b.tick(true,false,true);g.queue={ch(u'a'),{Press::Escape,0}};b.tick(false,false,true);CHECK(!b.typing()&&g.sent.empty()&&g.gives==1);
         b.tick(true,false,true);g.queue={{Press::Enter,0}};b.tick(false,false,true);CHECK(g.sent.empty()&&!b.typing());
         b.tick(true,false,true);CHECK(b.typing());b.tick(false,false,false);CHECK(!b.typing()&&g.gives==3&&g.hides==3);b.close();CHECK(g.gives==3);
+        // The Esc that ends it is held on for a moment: until it is up the keys stay away from the game, and what is typed then is nobody's.
+        Game e;auto d=e.box();d.tick(true,false,true);e.queue={ch(u'a'),{Press::Escape,0}};d.tick(false,true,true);CHECK(!d.typing()&&e.gives==0&&e.hides==1);
+        e.queue={{Press::Escape,0},ch(u'b')};d.tick(false,true,true);CHECK(e.gives==0&&e.sent.empty());d.tick(false,false,true);CHECK(e.gives==1&&e.hides==1);d.tick(false,false,true);CHECK(e.gives==1);
+        d.tick(true,true,true);CHECK(d.typing()&&d.line().text().empty());d.tick(false,false,true);e.queue={ch(u' '),ch(u'c')};d.tick(false,false,true);CHECK(d.line().whole()==" c");e.queue={{Press::Enter,0}};d.tick(false,true,true);CHECK(e.sent==std::vector<std::string>{"c"}&&e.gives==1);d.close();CHECK(e.gives==2);
         Game h;h.refuse=true;auto c=h.box();c.tick(true,false,true);CHECK(!c.typing()&&h.drawn.empty());}
     {   // The link: the first read has no number, later ones the server's; lines arrive in order; a line is sent; a refusal is told.
         std::mutex m;std::vector<std::string> sinces,bodies;std::atomic<int> turn{0};

@@ -112,15 +112,14 @@ namespace mod_runtime {
                 [=](const std::string& since){auto r=mod::strand::get(address,port,target+(since.empty()?std::string():"?since="+since),token,mod::strand::ConnectMs);return mod::chat::Result{r.status,r.body};},
                 [=](const std::string& body){auto r=mod::strand::post(address,port,target,token,body,mod::strand::ConnectMs);return mod::chat::Result{r.status,r.body};});
             hearing();chatLink->quiet(silenced.ids());
-            mod::chat::Hud hud;auto api=*chatHud;mod::help::Place place;place.y=700;
-            hud.show=[api,place](const std::u16string& title,const std::u16string& text){return api.show(title,text,place);};hud.hide=api.hide;
+            mod::chat::Hud hud;hud.show=[this](const std::u16string& title,const std::u16string& text){return chatTyped(title,text);};hud.hide=[this]{chatTypedAway();};
             chatBox=std::make_unique<mod::chat::Box>(hud,mod::chat::nativeKeyboard(),[this](const std::string& line){chatLink->say(line);},[this](const std::string& row){note(row.c_str());});
             note(keyFree(mod::chat::Key)?"CHAT on: Y\n":"CHAT off: Y is another key of this game's config\n");
         }
         for(auto line:chatLink->takeColoured()){   // a line of the quick chat reaches everyone in his own language
             const auto body=line.text.size()>line.nameUnits+2?line.text.substr(line.nameUnits+2):std::u16string();
             for(unsigned i=1;i<=mod::quickchat::Count;++i)if(body==mod::quickchat::wideLine(i))line.text=line.text.substr(0,line.nameUnits+2)+feedWords(body);
-            chatLines.push_back(std::move(line));}
+            if(!chatHeard(line))chatLines.push_back(std::move(line));}
         std::vector<mod::chat::Press> scripted;
         if(commandWaiting(chatCommand)){
             auto text=takeCommand(chatCommand);std::istringstream in(text);std::vector<std::string> words;std::string w;while(in>>w)words.push_back(w);
@@ -138,7 +137,7 @@ namespace mod_runtime {
         if(pressed&&seen.reads&&!seen.on){chatLines.emplace_back(u"Text chat is off on this server.");pressed=false;}
         const bool active=pressed||chatBox->typing();
         const bool allowed=active&&inWorldNow()&&!spectating()&&!askUp()&&(!quickWheel||!quickWheel->open())&&(chatBox->typing()||!dialogApi||!config.testMode.on&&!config.serverInfo||dialogApi->free());
-        chatBox->tick(pressed,mod::marker::keyDown(common::ownkeys::physical(mod::chat::Key))||mod::marker::keyDown(mod::chat::EnterKey),allowed,scripted);
+        chatBox->tick(pressed,mod::marker::keyDown(common::ownkeys::physical(mod::chat::Key))||mod::marker::keyDown(mod::chat::EnterKey)||mod::marker::keyDown(0x1b),allowed,scripted);
         chatTyping.store(chatBox->typing(),std::memory_order_relaxed);
     }
     void Runtime::tickQuickChat(uint64_t now){
@@ -585,25 +584,27 @@ namespace mod_runtime {
         boardAt=now;
         if(auto snapshot=mod::board::read(*sampler,orderSnap.table(*sampler,sampler->base,now)))deliveryBoard->publish(*snapshot);
     }
+    // What the server says of itself, beside the game. With player_stats: the leaderboards too, with the notice token (playerstats.h); both reads within WaitMs.
+    std::future<mod::strand::Fetched> Runtime::policyRead(const ServerAt& a) const {
+#ifndef MUTANT_SERVERINFO_BASE
+        const std::string target=a.base+api::Policy;
+#else
+        const std::string target=api::Policy;
+#endif
+        return std::async(std::launch::async,[a,target,token=config.playerStats?config.strandToken:std::string()]{
+            auto policy=mod::strand::get(a.address,a.port,target,std::string(),token.empty()?mod::strand::ConnectMs:mod::playerstats::ReadMs);
+            if(policy.status==200&&!token.empty()){
+                auto stats=mod::strand::get(a.address,a.port,a.base+api::Stats,token,mod::playerstats::ReadMs);
+                if(stats.status==200)policy.body=mod::playerstats::withLeaderboard(policy.body,stats.body);
+            }
+            return policy;});}
     void Runtime::tickServerInfo(uint64_t now){
         if((!config.serverInfo&&!config.groupBoard)||!sampler||!dialogReady())return;
         if(!infoScreen){
             mod::serverinfo::Fetch fetch;
             if(config.travel)fetch.travel=[this]{travelOpen=true;};
             if(auto at=serverAt()){
-#ifndef MUTANT_SERVERINFO_BASE
-                const std::string target=at->base+api::Policy;
-#else
-                const std::string target=api::Policy;
-#endif
-                // With player_stats: the leaderboards too, with the notice token (playerstats.h); both reads within WaitMs.
-                fetch.start=[this,a=*at,target,token=config.playerStats?config.strandToken:std::string()]{infoRead=std::async(std::launch::async,[a,target,token]{
-                    auto policy=mod::strand::get(a.address,a.port,target,std::string(),token.empty()?mod::strand::ConnectMs:mod::playerstats::ReadMs);
-                    if(policy.status==200&&!token.empty()){
-                        auto stats=mod::strand::get(a.address,a.port,a.base+api::Stats,token,mod::playerstats::ReadMs);
-                        if(stats.status==200)policy.body=mod::playerstats::withLeaderboard(policy.body,stats.body);
-                    }
-                    return policy;});};
+                fetch.start=[this,a=*at]{infoRead=policyRead(a);};
                 fetch.poll=[this]()->std::optional<std::string>{
                     if(!infoRead.valid()||infoRead.wait_for(std::chrono::seconds(0))!=std::future_status::ready)return std::nullopt;
                     auto got=infoRead.get();return got.status==200?got.body:std::string();};
@@ -614,7 +615,7 @@ namespace mod_runtime {
         mod::serverinfo::Facts f;f.server=!config.onlineServer.empty();
         for(auto& s:othersShown)if(s.visible&&!s.name.empty()){f.nearby.push_back(s.name);f.nearbyColours.push_back(playerColour(s.id));}
         if(deliveryBoard)f.deliveries=deliveryBoard->picture();
-        infoScreen->tick(infoEdge.pressed(infoKeyFree()&&modKey(mod::serverinfo::Key),now),inWorldNow()&&!(travelMenu&&travelMenu->active()),f,now);
+        infoScreen->tick(infoEdge.pressed(infoKeyFree()&&!groupMenuTakes(mod::groupmenu::Menu::Page::Players)&&modKey(mod::serverinfo::Key),now),inWorldNow()&&!(travelMenu&&travelMenu->active()),f,now);
     }
     std::optional<std::array<double,3>> Runtime::labelPoint(uint64_t body) {
         uint64_t flags=0;if(!body||!sampler->read(body+mod::gear::Flags,&flags,8)||!(flags&mod::gear::FlagVisible))return std::nullopt;

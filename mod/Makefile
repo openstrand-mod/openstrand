@@ -27,7 +27,7 @@ SPAWNERS_PARTS = $(SPAWNERS_PLAYER) spawners_lab.cpp
 GENERATED = build/identity.h ../common/build/tongue_tables.inc
 SRC = jobsaves.cpp acting.cpp walking.cpp strolls.cpp cues.cpp mod_runtime_picks.cpp talkview.cpp film.cpp mod_runtime_film.cpp mod_runtime_returns.cpp mod_runtime_party.cpp mod_runtime_people.cpp raid.cpp picks.cpp mod_runtime_raid.cpp motion.cpp mod_runtime_movers.cpp gamefile.cpp higgsready.cpp setupwatch.cpp mod_runtime_setup.cpp beast.cpp giant.cpp mod_runtime_giant.cpp train.cpp rig.cpp field.cpp leap.cpp machine.cpp truckworks.cpp mod_runtime_wild.cpp mod_runtime_beast.cpp sight.cpp silhouette.cpp mod_runtime_sight.cpp keyplace.cpp overlay_words.cpp ../common/tongue.cpp daylight.cpp worldlight.cpp ambience.cpp lamps.cpp routeguard.cpp strandsay.cpp comfortstep.cpp cargolabels.cpp mod_runtime_labels.cpp scenery.cpp mod_runtime_scenery.cpp tour.cpp rival.cpp areachange.cpp buildalong.cpp flow.cpp music.cpp mod_runtime_sky.cpp arena.cpp cards.cpp mod_runtime_cards.cpp finder.cpp mod_runtime_finder.cpp stageset.cpp overlay.cpp overlay_ui.cpp creator.cpp places.cpp mod_runtime_homes.cpp flycam.cpp flyedit.cpp mod_runtime_flycam.cpp answerguard.cpp achievements.cpp eos_achievements.cpp xbl_achievements.cpp mod_runtime_achievements.cpp catchercopy.cpp enemyattack.cpp bossmirror.cpp bossmirror_hook.cpp bossmirror_glue.cpp damageapply.cpp enemyhit_apply.cpp casemarkers.cpp bodypool.cpp hotload.cpp hotload_host.cpp spawnfront.cpp spawnwire.cpp trapwants.cpp bossfront.cpp bossplace.cpp trapsteer.cpp authority.cpp worldmules.cpp enemyanim.cpp muleengage.cpp enemyhit.cpp posehook.cpp mulehit.cpp enemypose.cpp animmsg.cpp groundz.cpp spotcheck.cpp moverclamp.cpp whaleclamp.cpp mulepool.cpp weaponslots.cpp spawnreg.cpp btareas.cpp muleat.cpp bossapi.cpp unitcensus.cpp godmode.cpp multiboss.cpp bosstrap.cpp humanload.cpp arenakinds.cpp arenaload.cpp arenaplan.cpp bossstate.cpp roomexit.cpp vehiclebody.cpp death_pose.cpp photo_mode.cpp quickchat.cpp colours.cpp carryplayer.cpp board.cpp roster.cpp together.cpp parked.cpp groupscan.cpp zipline_levels.cpp ziplines.cpp groupvoidouts.cpp travel.cpp spectate.cpp structure_social.cpp groupmarkers.cpp groupfootpaths.cpp groupsignals.cpp handover.cpp vehicleload.cpp lostcargo.cpp groupsupply.cpp groupwear.cpp groupsigns.cpp rescue.cpp bodylod.cpp groupreplay.cpp replayhooks.cpp grouporders.cpp storycases.cpp cutscenevote.cpp grouppings.cpp roadshare.cpp groupevents.cpp othervehicles.cpp recprobe.cpp livebuild.cpp serverworld.cpp mapicons.cpp hudmarkers.cpp reptrace.cpp repguard.cpp groupweather.cpp route.cpp jobs.cpp hostile.cpp jobaction.cpp jobrunner.cpp jobclient.cpp passers.cpp favours.cpp jobboard.cpp kits.cpp jobeditor.cpp buildmerge.cpp scenejob.cpp scene.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c testmode.cpp offer_strand.cpp received.cpp own_strand.cpp strand_notices.cpp others.cpp crowd.cpp fights.cpp storyboss.cpp ../core/broadcast_client.cpp mule_goal.cpp patrolpath.cpp enemy_poses.cpp enemypuppet.cpp enemypuppet_glue.cpp signals.cpp ui.cpp orderload.cpp carts.cpp labpins.cpp controls.cpp voidout.cpp passenger.cpp carry_place.cpp roads.cpp bts.cpp enemies.cpp orders.cpp ordernames.cpp story.cpp ../launcher/saves.cpp vitals.cpp online.cpp notice.cpp help.cpp dialog.cpp debugmenu.cpp commands.cpp serverinfo.cpp playerstats.cpp chat.cpp nametag.cpp likes.cpp cargo_stack.cpp weather.cpp ride.cpp environment.cpp join.cpp game_thread.cpp puppet.cpp double.cpp body.cpp gear.cpp pad.cpp cargo.cpp carry_visual.cpp marker.cpp structures.cpp vehicle.cpp discovery.cpp mod.cpp config.cpp providers.cpp pose.cpp ../core/core.cpp freebuild.cpp gestures.cpp writewatch.cpp mstate.cpp tarstructs.cpp labreads.cpp mod_runtime_spawn.cpp mod_runtime_registry.cpp mod_runtime_world.cpp mod_runtime_perceive.cpp perceive.cpp perceive_stim.cpp perceive_hook.cpp mod_runtime_presence.cpp mod_runtime_social.cpp mod_runtime_interface.cpp mod_runtime_events.cpp mod_runtime_replay.cpp mod_runtime_network.cpp mod_runtime_tick.cpp caseledger.cpp casecourier.cpp mod_runtime_cases.cpp pickuptarget.cpp $(SPAWNERS_PLAYER) actor_layout.cpp skeleton.cpp
 SRC += cargo_snapshot.cpp
-SRC += itemnames.cpp groupmenu.cpp mod_runtime_groupmenu.cpp askbox.cpp cardhands.cpp mod_runtime_askbox.cpp hudcards.cpp
+SRC += itemnames.cpp groupmenu.cpp mod_runtime_groupmenu.cpp askbox.cpp cardhands.cpp mod_runtime_askbox.cpp chatfeed.cpp mod_runtime_chat.cpp hudcards.cpp
 SRC += shotrules.cpp shotaim.cpp shothit.cpp shotsync.cpp samdamage.cpp detour.cpp hostiledmg.cpp mod_runtime_shots.cpp
 SRC += soundrules.cpp soundsync.cpp mod_runtime_sound.cpp
 SRC += codepatch.cpp
@@ -1972,7 +1972,7 @@ game-thread-test-7: build/puppet-test build/carry-visual-test build/marker-test 
 	./build/bodylod-test
 	python3 -B mutants.py --sources "$(BODYLOD_SRC)" --prefix build/mutant-bodylod-unit- $(BODYLOD_MUTANTS) && echo KILLED $(words $(BODYLOD_MUTANTS)) body detail mutants
 	./build/chat-test
-	python3 -B mutants.py --sources "chat_test.cpp chat.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp" --prefix build/mutant-chat- CHAT_ENTER_ENDS && echo KILLED
+	python3 -B mutants.py --sources "chat_test.cpp chat.cpp serverinfo.cpp playerstats.cpp dialog.cpp discovery.cpp" --prefix build/mutant-chat- CHAT_ENTER_ENDS CHAT_ESC_TO_GAME && echo KILLED
 	./build/groupsignals-test
 	python3 -B mutants.py --sources "$(GROUPSIGNALS_SRC)" --prefix build/mutant-groupsignals- $(GROUPSIGNALS_MUTANTS) && echo KILLED 16 group signals mutants
 	./build/grouporders-test
@@ -2222,7 +2222,7 @@ stageset-test: build/stageset-test
 .PHONY: stageset-test
 # The editor's screens as pictures, without the game: build/overlay-shot SCREEN BACKGROUND.ppm OUT.ppm FONTS/
 build/overlay-shot: hudcards.cpp hudcards.h rowwords.h groupmenu.cpp groupmenu.h overlay_words.cpp ../common/tongue.cpp ../common/build/tongue_tables.inc arena.cpp arena.h cards.cpp cards.h finder.cpp finder.h overlay_shot.cpp overlay_shot.h overlay_ui.cpp overlay_ui.h overlay.cpp overlay.h creator.cpp places.cpp creator.h icons.h flyedit.cpp kits.cpp jobeditor.cpp buildmerge.cpp scenejob.cpp scene.cpp commands.cpp jobaction.cpp jobs.cpp raid.cpp picks.cpp ../common/characters.cpp route.cpp | build
-	$(CXX) $(FLAGS) -DOVERLAY_SHOT -w overlay_shot.cpp hudcards.cpp hudtext.cpp groupmenu.cpp overlay_words.cpp ../common/tongue.cpp arena.cpp cards.cpp finder.cpp jobclient.cpp passers.cpp jobrunner.cpp hostile.cpp hostiledmg.cpp overlay_ui.cpp overlay.cpp creator.cpp places.cpp flyedit.cpp kits.cpp jobeditor.cpp buildmerge.cpp scenejob.cpp scene.cpp commands.cpp jobaction.cpp jobs.cpp raid.cpp picks.cpp ../common/characters.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c ../vendor/imgui/imgui.cpp ../vendor/imgui/imgui_draw.cpp ../vendor/imgui/imgui_tables.cpp ../vendor/imgui/imgui_widgets.cpp -o $@
+	$(CXX) $(FLAGS) -DOVERLAY_SHOT -w overlay_shot.cpp chatfeed.cpp hudcards.cpp hudtext.cpp groupmenu.cpp overlay_words.cpp ../common/tongue.cpp arena.cpp cards.cpp finder.cpp jobclient.cpp passers.cpp jobrunner.cpp hostile.cpp hostiledmg.cpp overlay_ui.cpp overlay.cpp creator.cpp places.cpp flyedit.cpp kits.cpp jobeditor.cpp buildmerge.cpp scenejob.cpp scene.cpp commands.cpp jobaction.cpp jobs.cpp raid.cpp picks.cpp ../common/characters.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c ../vendor/imgui/imgui.cpp ../vendor/imgui/imgui_draw.cpp ../vendor/imgui/imgui_tables.cpp ../vendor/imgui/imgui_widgets.cpp -o $@
 test: stageset-test
 # The game's own names of its items (itemnames.h).
 ITEMNAMES_SRC = itemnames_test.cpp itemnames.cpp ordernames.cpp discovery.cpp
@@ -2239,7 +2239,7 @@ build/groupmenu-test: $(GROUPMENU_SRC) groupmenu.h overlay.h icons.h ../world/js
 	$(CXX) $(FLAGS) $(GROUPMENU_SRC) -o $@
 groupmenu-test: build/groupmenu-test
 	./build/groupmenu-test
-	python3 -B mutants.py --sources "$(GROUPMENU_SRC)" --prefix build/mutant-groupmenu- GROUPMENU_VALUES_APART GROUPMENU_HOSTS_SETTING GROUPMENU_SETTING_NOW GROUPMENU_STALE GROUPMENU_OLD GROUPMENU_OWN_DOING GROUPMENU_ASIDE_ALL GROUPMENU_NO_PREVIEW GROUPMENU_KEY_CLOSES_AND_SHOWS GROUPMENU_QUESTION_LATER GROUPMENU_ANY_ORDER
+	python3 -B mutants.py --sources "$(GROUPMENU_SRC)" --prefix build/mutant-groupmenu- GROUPMENU_HIMSELF GROUPMENU_PERSON_TWICE GROUPMENU_BROKEN_LAST GROUPMENU_VALUES_APART GROUPMENU_HOSTS_SETTING GROUPMENU_SETTING_NOW GROUPMENU_STALE GROUPMENU_OLD GROUPMENU_OWN_DOING GROUPMENU_ASIDE_ALL GROUPMENU_NO_PREVIEW GROUPMENU_KEY_CLOSES_AND_SHOWS GROUPMENU_QUESTION_LATER GROUPMENU_ANY_ORDER
 .PHONY: groupmenu-test
 test: groupmenu-test
 # The mod's questions on a card of the overlay (askbox.h, cardhands.h).
@@ -2253,6 +2253,14 @@ askbox-test: build/askbox-test
 test: askbox-test
 # The story's rows as cards of the overlay (hudcards.h).
 HUDCARDS_SRC = hudcards_test.cpp hudcards.cpp hudtext.cpp
+CHATFEED_SRC = chatfeed_test.cpp chatfeed.cpp
+build/chatfeed-test: $(CHATFEED_SRC) chatfeed.h overlay.h | build
+	$(CXX) $(FLAGS) $(CHATFEED_SRC) -o $@
+chatfeed-test: build/chatfeed-test
+	./build/chatfeed-test
+	python3 -B mutants.py --sources "$(CHATFEED_SRC)" --prefix build/mutant-chatfeed- CHATFEED_STAYS
+.PHONY: chatfeed-test
+test: chatfeed-test
 build/hudcards-test: $(HUDCARDS_SRC) hudcards.h hudtext.h hudcover.h overlay.h | build
 	$(CXX) $(FLAGS) $(HUDCARDS_SRC) -o $@
 hudcards-test: build/hudcards-test

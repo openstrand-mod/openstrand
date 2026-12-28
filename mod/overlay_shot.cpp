@@ -4,6 +4,7 @@
 #include "cards.h"
 #include "arena.h"
 #include "finder.h"
+#include "chatfeed.h"
 #include "groupmenu.h"
 #include "hudcards.h"
 #include "rowwords.h"
@@ -183,13 +184,22 @@ int main(int n,char** a){
          if(what=="menustory"||what=="menustoryask")st.asks.push_back({38,2,7,3,1,3,74,"Bea","can_answer"});m.story(st,now);}
         {groupmenu::Turn t;t.of="p";t.epoch=1;t.generation=2;if(what.rfind("menunext",0)==0){t.kind="ahead";t.name="Bea";t.title="Order No. 27";t.gear="own";t.gained={170,180,185,210,220};t.lost={270};t.sure=false;}
          if(what=="menuback"||what=="menubackask")t.back=groupmenu::Turn::Back{"f","Bea","Order No. 20",1000000-90000,{170,180}};m.next(t,what=="menunextyes"?std::optional<groupmenu::Wish>({"p","yes",{},1,2}):std::nullopt,1000000,now);}
+        if(what.rfind("menuplayers",0)==0||what.rfind("menustatus",0)==0){using P=groupmenu::Person;std::vector<P> v(4);v[0].id="@7";v[0].name="Bea";v[0].go="7";v[0].nearby=v[0].watch=true;v[0].metres=320;v[0].heading="north-east";v[0].state="riding";v[0].at=overlay::Vec3{1,2,3};
+            v[1].id="@8";v[1].name="Visiting Sam";v[1].metres=2400;v[1].heading="south";v[1].at=overlay::Vec3{1,2,3};v[2].id="@9";v[2].name="Porter 7";v[2].otherArea=true;v[3].name="Dan";
+            groupmenu::Server s;s.is=groupmenu::Server::Is::Read;s.name="Bea's group";s.preset="friends";s.online=5;s.known=9;s.limit=64;s.rules={"Everybody sees what everybody builds.","Orders are done together.","Lost cargo goes back to its owner after a day."};s.deliveries={"Visiting Sam: order 38 to Lake Knot City"};s.boards={"Players 1 of 1\nDeliveries\n1. Bea: 41\n2. Porter 7: 12\nYou: 9 (rank 3)"};m.people(v,s,now);
+            groupmenu::Status t;t.version="OpenStrand (build 5a0c11d2)";t.mode="One story together";t.kind="local network";t.server=t.online=true;t.ping=34;t.players=4;t.nearby=1;using Q=groupmenu::Part::Is;
+            t.parts={{Q::Broken,"d","Marks on the map","Seeing each other","the game's map code differs here","","You see where your friends are."},{Q::Waiting,"b","Orders together","Story","no order is under way","",""},{Q::On,"a","Text chat","Talking","","12 lines today","You write to each other."},{Q::On,"c","Quick chat","Talking","","","A wheel of short lines."},{Q::On,"e","Footpaths","World","","","Where many walk a path appears."}};m.status(t);}
         m.room(overlay::MenuLayout::of(1920,1080).room());
         if(what=="tidings"){m.calm(now);card.tidings=m.tidings(now+1);}
+        else if(what.rfind("menuplayers",0)==0){m.open(groupmenu::Menu::Page::Players);if(what=="menuplayersgo")m.key(K::More,now);if(what=="menuplayersrule")for(int i=0;i<6;++i)m.key(K::Down,now);card.menu=m.picture(now+1);}
+        else if(what=="menustatus"){m.open(groupmenu::Menu::Page::Status);card.menu=m.picture(now+1);}
         else{m.open();m.step();const int turns=what=="menuaway"?0:what=="menuhistory"?3:what.rfind("menuset",0)==0||what=="menusuit"?4:what.rfind("menustory",0)==0?0:what=="menuorder"||what.rfind("menunext",0)==0?2:what.rfind("menuback",0)==0?3:1;for(int i=0;i<turns;++i)m.key(K::Right,now);
             if(what=="menustoryask"||what=="menunextask"||what=="menubackask")m.key(K::Enter,now);
             if(what=="menuask")m.key(K::More,now);if(what=="menuhistory")for(int i=0;i<6;++i)m.key(K::Down,now);if(what=="menuset")m.key(K::Down,now);if(what=="menusuit")for(int i=0;i<10;++i)m.key(K::Down,now);if(what=="menuset2")for(int i=0;i<36;++i)m.key(K::Down,now);
             if(what=="menumine"){for(int i=0;i<3;++i)m.key(K::Down,now);groupmenu::Act a;a.is=groupmenu::Act::Is::Fetch;m.answered(a,200,"",3,now);}
             card.menu=m.picture(now+1);}}
+    else if(what.rfind("chat",0)==0){card.play=true;chat::Feed f;f.add("Bea","Meet me at the bridge",0xff8ce99a);f.add("Visiting Sam","I have two of your packages. They lay in the river below the old ruins, I bring them to Lake Knot City now.",0xffffd75f);f.add("Bea","nice",0xff8ce99a);f.look(true,10.5);
+        card.chat=f.picture(what!="chat",what=="chatlong"?"Wait for me at the distribution center, I have to get the truck out of the ditch first and that can take a moment, maybe two, there are MULEs near by":"On my way",what=="chatlong"?16:151,10.6);}
     else carded=false;
     shot::Picture back;if(!back.readPpm(a[2])){std::puts("no background");return 1;}
     const int W=n>6?std::atoi(a[5]):1920,H=n>6?std::atoi(a[6]):1080;auto out=back.scaled(W,H);

@@ -47,6 +47,10 @@ struct Bit { enum class Is : uint8_t { Text,Call,Number,Mine,Friend,Stored,Groun
 struct Note { bool on=false,low=false;std::vector<std::vector<Bit>> rows; };   // the first row is its title; low: the hand-in card further down, clear of the pictures on that page
 // A question to him (askbox.h), in his language already. left: the time to answer; row: what Enter does.
 struct Question { bool on=false;std::string head,text,left;std::vector<std::string> rows;size_t row=0;std::vector<std::pair<std::string,std::string>> keys; };
+// What the players say (chatfeed.h), at the left; as somebody wrote it. at: since when it is seen (clock()); typing: he writes himself, left: letters that still fit.
+constexpr double ChatSeconds=14;
+struct Chat { struct Line { std::string name,text;uint32_t color=0xffffffff;double at=-1; };bool on=false,typing=false;std::string text;size_t left=0;std::vector<Line> lines;std::vector<std::pair<std::string,std::string>> keys; };
+constexpr uint32_t ofRgb(uint32_t c){return 0xff000000u|(c&0xff)<<16|(c&0xff00)|(c>>16&0xff);}   // 0xRRGGBB as the colours of a scene
 struct Tidings { struct Row { std::string text,sub;uint16_t icon=0;uint32_t tint=0xffffffff; };bool on=false;std::string title,key,more;std::vector<Row> rows; };   // what happened while he was away, once after a start; key: opens the menu
 struct Hint { bool on=false,ask=false;std::string key,text,sub;uint32_t color=0xffffffff; };   // one line at the top: what a key does now (finder.h)
 struct Greeting { struct Row { std::string name,text;bool now=false; };bool on=false,waits=false;std::string title,tip;std::vector<Row> rows;std::vector<std::string> here; };   // the title screen's card (cards.h); now: the menu row chosen; waits: for someone
@@ -93,7 +97,7 @@ struct Scene {
     std::string action;bool able=false;                     // what the main button does now, and whether it does
     std::string say;bool good=false;uint64_t saidAt=0;      // a message: done, or why not
     std::vector<Card> bar;size_t slot=0;bool barOn=true;    // the things at hand
-    Panel panel;Catalogue catalogue;Menu menu;Tidings tidings;Question question;Note story,handIn,vote;
+    Panel panel;Catalogue catalogue;Menu menu;Tidings tidings;Question question;Chat chat;Note story,handIn,vote;
     std::string asks,typed;                                 // while something is written: what is asked, and the text so far
     std::vector<std::pair<std::string,std::string>> keys;   // a button and what it does
     std::vector<Sheet> sheets;                              // every key there is, on one card; empty: not asked for

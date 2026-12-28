@@ -6,7 +6,7 @@
 #include "../common/win_include.h"
 #endif
 namespace mod::cardhands {
-namespace {constexpr float QuickMouse=1.5f;constexpr uint16_t PadX=0x4000;constexpr unsigned LeftButton=0x01;}
+namespace {constexpr float QuickMouse=1.5f;constexpr uint16_t PadX=0x4000,PadY=0x8000;constexpr unsigned LeftButton=0x01;}
 #if defined(_WIN32)&&!defined(MOD_FAKE_NETWORK)
 Hands::Hands():Hands(chat::nativeKeyboard(),spectate::nativeInput()){}
 #else
@@ -39,7 +39,7 @@ Did Hands::look(uint16_t pad,const std::function<bool(unsigned)>& down){
             case P::PageUp:d.keys.push_back({Press::PageUp});break;case P::PageDown:d.keys.push_back({Press::PageDown});break;
             case P::Enter:d.keys.push_back({Press::Enter});break;case P::Escape:case P::Back:d.keys.push_back({Press::Back});break;
             case P::Delete:d.keys.push_back({Press::More});break;
-            case P::Char:if(p.ch>=u'1'&&p.ch<=u'9')d.keys.push_back({Press::Digit,false,unsigned(p.ch-u'0')});break;}}
+            case P::Char:if(p.ch>=u'1'&&p.ch<=u'9')d.keys.push_back({Press::Digit,false,unsigned(p.ch-u'0')});else if(p.ch==u' ')d.keys.push_back({Press::Third});break;}}
     for(int n=wheel_.exchange(0);n;n+=n>0?-1:1)d.keys.push_back({n>0?Press::Up:Press::Down});
     if(moved_&&!cursor_){cursor_=true;d.pointed=true;}
     d.x=x_;d.y=y_;if(cursor_&&(d.x!=seenX_||d.y!=seenY_)){seenX_=d.x;seenY_=d.y;d.pointed=true;}
@@ -55,6 +55,7 @@ Did Hands::look(uint16_t pad,const std::function<bool(unsigned)>& down){
     if(fresh){
         d.pad=true;cursor_=false;moved_=false;overlay::cursor(-1,-1);
         if(fresh&PadX)d.keys.push_back({Press::More,true});
+        if(fresh&PadY)d.keys.push_back({Press::Third,true});
         if(!debugmenu::padChord(was,pad))for(auto n:debugmenu::padKeys(was,pad)){using N=debugmenu::Nav;
             d.keys.push_back({n==N::Up?Press::Up:n==N::Down?Press::Down:n==N::Left?Press::Left:n==N::Right?Press::Right:n==N::Enter?Press::Enter:n==N::Back?Press::Back:n==N::PageUp?Press::PageUp:Press::PageDown,true});}}
     return d;}

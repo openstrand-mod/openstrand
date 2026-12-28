@@ -255,11 +255,20 @@ void Runtime::tickStoryPanel(uint64_t now){
     storyStrip->apply(1);storyBoard->apply(1);storyBoardSide->apply(1);storyHand->apply(1);storyHandLow->apply(1);storyVote->apply(1);statusPanel->apply(1);
 #endif
 }
+mod::modstatus::Summary Runtime::statusSummary() const {
+    mod::modstatus::Summary s;
+    {char b[16];std::snprintf(b,sizeof b,"%02x%02x%02x%02x",ds::ModBuild[0],ds::ModBuild[1],ds::ModBuild[2],ds::ModBuild[3]);s.version=std::string("OpenStrand (build ")+b+")";}
+    {auto& v=s.server;v.configured=!config.onlineServer.empty();v.kind=mod::modstatus::addressKind(config.onlineServer);
+     v.online=v.configured&&crowd&&crowd->client().online();
+     if(v.online&&crowd->client().rttMs()>=0)v.pingMs=int(std::lround(crowd->client().rttMs()));
+     v.players=statusPlayers;v.near=statusNear;}
+    s.mode=config.onlineServer.empty()?"solo":config.shareStoryCases?"shared story":"side by side";
+    return s;}
 // The status screen (modstatus.h): the key's press (an edge) opens page 1 and turns the page, Escape closes, a cutscene, a load, the pause menu
 // or photo mode close it. The rows come from the health table; the panel only draws them.
 void Runtime::tickStatusScreen(uint64_t now,const mod::storypanel::Facts& f){
     if(!config.statusScreen||!statusPanel)return;
-    const bool down=config.statusKey&&f.inWorld&&modKey(config.statusKey);
+    const bool down=config.statusKey&&f.inWorld&&!groupMenuTakes(mod::groupmenu::Menu::Page::Status)&&modKey(config.statusKey);
     const bool pressed=down&&!statusKeyDown;statusKeyDown=down;
     const bool escDown=f.inWorld&&modKey(0x1b);
     const bool escape=escDown&&!statusEscDown;statusEscDown=escDown;
@@ -267,13 +276,7 @@ void Runtime::tickStatusScreen(uint64_t now,const mod::storypanel::Facts& f){
     if(pressed||statusScreen.open){
         if(pressed||now>=statusPagesAt+250){
             statusPagesAt=now;refreshed=true;
-            mod::modstatus::Summary s;
-            {char b[16];std::snprintf(b,sizeof b,"%02x%02x%02x%02x",ds::ModBuild[0],ds::ModBuild[1],ds::ModBuild[2],ds::ModBuild[3]);s.version=std::string("OpenStrand (build ")+b+")";}
-            {auto& v=s.server;v.configured=!config.onlineServer.empty();v.kind=mod::modstatus::addressKind(config.onlineServer);
-             v.online=v.configured&&crowd&&crowd->client().online();
-             if(v.online&&crowd->client().rttMs()>=0)v.pingMs=int(std::lround(crowd->client().rttMs()));
-             v.players=statusPlayers;v.near=statusNear;}
-            s.mode=config.onlineServer.empty()?"solo":config.shareStoryCases?"shared story":"side by side";
+            const auto s=statusSummary();
             statusPages=mod::modstatus::pages(health.entries(now),s);}}
     const auto next=mod::modstatus::step(statusScreen,{pressed,escape,mod::modstatus::allowedNow(f.inWorld,f.cutscene,f.loading,f.paused,f.photoMode)},statusPages.size());
     const bool changed=next.open!=statusScreen.open||next.page!=statusScreen.page||(next.open&&refreshed);

@@ -31,6 +31,7 @@ public:
     bool type(char16_t);                // false: not taken (a control character, or the line is full)
     void back();
     const std::u16string& text() const {return text_;}
+    std::string whole() const;          // as it is typed
     std::string utf8() const;           // trimmed of spaces at both ends
 private:
     std::u16string text_;
@@ -77,13 +78,14 @@ struct Keyboard {
 class Box {
 public:
     Box(Hud hud,Keyboard keys,std::function<void(const std::string&)> send,std::function<void(const std::string&)> log):hud_(std::move(hud)),keys_(std::move(keys)),send_(std::move(send)),log_(std::move(log)) {}
-    // pressed: the chat key went down; held: it is still down; allowed: in the world, no game event, no menu or dialogue up.
+    // pressed: the chat key went down; held: it, Enter or Esc is still down; allowed: in the world, no game event, no menu or dialogue up.
     void tick(bool pressed,bool held,bool allowed,const std::vector<Press>& extra={});
     void close();
     bool typing() const {return typing_;}
+    const Composer& line() const {return text_;}
 private:
-    void draw();
-    Hud hud_;Keyboard keys_;std::function<void(const std::string&)> send_,log_;Composer text_;bool typing_=false,waitRelease_=false;
+    void draw();void end();
+    Hud hud_;Keyboard keys_;std::function<void(const std::string&)> send_,log_;Composer text_;bool typing_=false,waitRelease_=false,giving_=false;
 };
 Keyboard nativeKeyboard();
 }

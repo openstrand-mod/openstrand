@@ -1171,6 +1171,7 @@ struct Runtime final {
     std::shared_ptr<mod::uinative::Calls> storyNative;
     // The mod status screen (modstatus.h, config status_screen): a panel on the same HUD tap as the story display, opened by the key.
     std::unique_ptr<mod::hudtext::Panel> statusPanel;mod::modstatus::Screen statusScreen;std::vector<mod::modstatus::Page> statusPages;
+    mod::modstatus::Summary statusSummary() const;
     int statusPlayers=-1,statusNear=-1;   // the roster's count of players online and near (-1: the roster is off)
     bool statusOpen=false,statusShown=false,statusKeyDown=false,statusEscDown=false;uint64_t statusPagesAt=0;
     void tickStatusScreen(uint64_t now,const mod::storypanel::Facts& f);
@@ -1704,7 +1705,7 @@ struct Runtime final {
     mod::quietlist::List silenced;bool silencedRead=false;void hearing();void silence(uint64_t id,const std::string& name);
     mod::arrivals::Watch arrivals;bool cardsDrew=false,quickDrawn=false;   // the overlay has drawn here before; it draws the quick chat's wheel now
     // The group's menu (groupmenu.h, mod_runtime_groupmenu.cpp).
-    struct GroupMenu;std::shared_ptr<GroupMenu> groupMenu;bool sticksHeld=false,sticksLong=false;bool groupMenuTried=false;bool groupMenuShown() const;bool groupMenuFresh();bool groupPanelHeld() const;void groupMenuStart();void groupMenuStop();void groupMenuHands(bool on);void groupMenuFrame();
+    struct GroupMenu;std::shared_ptr<GroupMenu> groupMenu;bool sticksHeld=false,sticksLong=false;bool groupMenuTried=false;bool groupMenuShown() const;bool groupMenuFresh();bool groupPanelHeld() const;bool groupMenuTakes(mod::groupmenu::Menu::Page) const;void groupMenuPeople(uint64_t now);void groupMenuStatus(uint64_t now);void groupMenuOpen(std::optional<mod::groupmenu::Menu::Page>,uint64_t now);void groupMenuStart();void groupMenuStop();void groupMenuHands(bool on);void groupMenuFrame();
     world::menusettings::Wishes groupMenuWishes();void groupMenuSettings();void settingNow(const std::string& key,const std::string& value);
     void groupMenuDo(const mod::groupmenu::Act&,uint64_t now);void groupMenuAnswers(uint64_t now);void groupMenuThings(uint64_t now);void groupMenuStory(uint64_t now);void groupMenuNext(uint64_t now);void groupMenuWayEnds();void tickGroupMenu(uint64_t now);void groupMenuCommand(const std::string& text,uint64_t now);void groupMenuPaint(mod::overlay::Scene&,std::string& key,uint64_t now);
     // The mod's questions on a card of the overlay (askbox.h, mod_runtime_askbox.cpp).
@@ -1729,6 +1730,8 @@ struct Runtime final {
     struct Solids;std::shared_ptr<Solids> solidsState;void solidsLook(const std::array<double,3>& eye);std::vector<mod::overlay::Part> solids();std::string solidsText() const;std::shared_ptr<mod::sight::Board> sightBoard;uint64_t sightUs=0;bool solidsOutline=false;void solidsTell();void sightLook(mod::overlay::Scene&,const std::array<double,3>& eye,uint64_t now);
     bool flycamReady();void placesLook();void placesFrame();bool placesPaint(mod::overlay::Scene&);
     void tickFlycam(uint64_t now);void flycamFrame();void flycamStop(const char* why);void flycamObserver(bool on);void flycamStatus(const char* what);
+    mod::chat::Feed chatFeed;bool chatDirty=false,chatCardFailed=false,chatOnCaption=false;uint64_t chatDrawFrom=0;   // on the overlay (mod_runtime_chat.cpp)
+    bool chatOnCard() const;bool chatFresh();bool chatHeard(const mod::colours::Text&);bool chatTyped(const std::u16string& title,const std::u16string& text);void chatTypedAway();void chatPaint(mod::overlay::Scene&,std::string& key,uint64_t now);
     mod::marker::KeyEdge chatEdge,chatEnterEdge;uint64_t chatBusyAt=0;std::vector<mod::colours::Text> chatLines;std::filesystem::path chatCommand;std::vector<mod::chat::Press> chatScripted;bool chatOpenCommand=false;
     // P: the server page (serverinfo.h, tickServerInfo).
     struct MapWhere {std::atomic<float> x{0},y{0};std::atomic<uint32_t> area{0};std::atomic<bool> known{false};};std::shared_ptr<MapWhere> mapWhere=std::make_shared<MapWhere>();
@@ -1890,7 +1893,7 @@ struct Runtime final {
     void tickDebugPanel(uint64_t now);
     // The address the page reads: this game's server from online_server, whose form the config has checked.
     struct ServerAt {uint32_t address=0;uint16_t port=0;std::string base;};
-    std::optional<ServerAt> serverAt() const;
+    std::optional<ServerAt> serverAt() const;std::future<mod::strand::Fetched> policyRead(const ServerAt&) const;
     bool keyFree(unsigned k) const;
     mod::travel::State travelState(uint64_t now);
     void tickTravel(uint64_t now);

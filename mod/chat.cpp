@@ -27,7 +27,7 @@ void Composer::back(){
     if(last>=0xdc00&&last<=0xdfff&&!text_.empty()&&text_.back()>=0xd800&&text_.back()<=0xdbff)text_.pop_back();
 #endif
 }
-std::string Composer::utf8() const {
+std::string Composer::whole() const {
     std::string out;
     for(size_t i=0;i<text_.size();++i){uint32_t c=text_[i];
         if(c>=0xd800&&c<=0xdbff&&i+1<text_.size()&&text_[i+1]>=0xdc00&&text_[i+1]<=0xdfff){c=0x10000+((c-0xd800)<<10)+(text_[++i]-0xdc00);}
@@ -36,7 +36,9 @@ std::string Composer::utf8() const {
         else if(c<0x800){out+=char(0xc0|c>>6);out+=char(0x80|(c&63));}
         else if(c<0x10000){out+=char(0xe0|c>>12);out+=char(0x80|((c>>6)&63));out+=char(0x80|(c&63));}
         else{out+=char(0xf0|c>>18);out+=char(0x80|((c>>12)&63));out+=char(0x80|((c>>6)&63));out+=char(0x80|(c&63));}}
-    const size_t a=out.find_first_not_of(' ');if(a==std::string::npos)return {};
+    return out;}
+std::string Composer::utf8() const {
+    const auto out=whole();const size_t a=out.find_first_not_of(' ');if(a==std::string::npos)return {};
     return out.substr(a,out.find_last_not_of(' ')-a+1);
 }
 Answer parse(const std::string& body){
@@ -117,11 +119,15 @@ void Box::draw(){
     hud_.show(Title,text_.text());
 #endif
 }
+void Box::end(){typing_=false;text_.clear();hud_.hide();log_("CHAT typing ended\n");}
 void Box::close(){
-    if(!typing_)return;
-    typing_=false;text_.clear();keys_.give();hud_.hide();log_("CHAT typing ended\n");
+    if(typing_)end();else if(!giving_)return;
+    giving_=false;keys_.give();
 }
 void Box::tick(bool pressed,bool held,bool allowed,const std::vector<Press>& extra){
+    if(giving_){   // a key that is held goes on being told of: the Esc that ends the line would open the game's pause menu
+        if(held&&!typing_){keys_.presses();return;}
+        giving_=false;keys_.give();}
     if(!typing_){
         if(!pressed||!allowed)return;
         if(!keys_.take()){log_("CHAT the keyboard could not be taken\n");return;}
@@ -142,8 +148,14 @@ void Box::tick(bool pressed,bool held,bool allowed,const std::vector<Press>& ext
     }
     bool changed=false;
     for(auto& p:presses){
-        if(p.kind==Press::Escape){close();return;}
-        if(p.kind==Press::Enter){auto line=text_.utf8();if(!line.empty()){send_(line);log_("CHAT sent a line\n");}close();return;}
+        if(p.kind==Press::Escape||p.kind==Press::Enter){
+            if(auto line=text_.utf8();p.kind==Press::Enter&&!line.empty()){send_(line);log_("CHAT sent a line\n");}
+            end();
+#ifndef MUTANT_CHAT_ESC_TO_GAME
+            giving_=held;
+#endif
+            if(!giving_)keys_.give();
+            return;}
         if(p.kind==Press::Back){text_.back();changed=true;}
         else if(p.kind==Press::Char)changed=text_.type(p.ch)||changed;
     }

@@ -443,7 +443,6 @@ namespace mod_runtime {
             roster=std::make_unique<mod::roster::List>(std::move(a),[this](const std::string& row){note(row.c_str());});
 #endif
         }
-        if(!roster)return;
         // A separate map read: the list works without player_map and includes other regions (the device map's
         // request filters by this porter's region). The server's map policy and visibility choices still apply.
         if(!rosterMapLink&&!config.strandToken.empty())if(auto at=serverAt()){
@@ -452,7 +451,7 @@ namespace mod_runtime {
             rosterMapLink=std::make_unique<mod::mapicons::Link>([=]{
                 auto r=mod::strand::get(address,port,target,token,mod::strand::ConnectMs);
                 return mod::mapicons::Result{r.status,r.body};},rosterMap,std::to_string(config.playerId));}
-        if(commandWaiting(rosterCommand)){
+        if(roster&&commandWaiting(rosterCommand)){
             auto text=takeCommand(rosterCommand);
             std::istringstream in(text);std::string verb,stamp;in>>verb;mod::help::Place p=rosterPlace;
             if(verb=="at")in>>p.pivot>>p.x>>p.y;
@@ -480,12 +479,14 @@ namespace mod_runtime {
         mod::roster::Here here;if(cache.available){here.known=true;here.at=cache.local.position;here.area=gameArea;}
         rosterRows=mod::roster::rows(nearPlayers,farPlayers,here,config.playerId,&rosterLeft);
         statusPlayers=int(rosterRows.size()+rosterLeft);statusNear=0;for(auto& r:rosterRows)if(r.nearby)++statusNear;
+        if(!roster)return;
         // The keys: O held; [, ] and Esc on the tick they go down.
         // While the free camera watches (spectate.h) the mod's keys are held back from the other features; the list's own
         // keys are read as they are, so holding O keeps the watch.
         auto key=[this](unsigned vk){return spectating()?ownKey(vk):modKey(vk);};
         const bool prev=key(mod::roster::PrevKey),next=key(mod::roster::NextKey),stop=key(mod::roster::StopKey);
-        mod::roster::Keys k;k.held=key(mod::roster::ListKey);k.prev=prev&&!rosterPrevDown;k.next=next&&!rosterNextDown;k.stop=stop&&!rosterStopDown;
+        mod::roster::Keys k;k.held=!groupMenuTakes(mod::groupmenu::Menu::Page::Players)&&key(mod::roster::ListKey);   // the group's menu has a page of them
+        k.prev=prev&&!rosterPrevDown;k.next=next&&!rosterNextDown;k.stop=stop&&!rosterStopDown;
         rosterPrevDown=prev;rosterNextDown=next;rosterStopDown=stop;
         const bool pageUp=keyFree(mod::roster::PageUpKey)&&modKey(mod::roster::PageUpKey),pageDown=keyFree(mod::roster::PageDownKey)&&modKey(mod::roster::PageDownKey);
         k.pageUp=pageUp&&!rosterPageUpDown;k.pageDown=pageDown&&!rosterPageDownDown;rosterPageUpDown=pageUp;rosterPageDownDown=pageDown;
