@@ -5,6 +5,7 @@
 // the function the game's own story scripts call. Only ever raised: a place a player has connected stays connected.
 #include "codepins.h"
 #include "discovery.h"
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -24,6 +25,9 @@ constexpr uint8_t LevelMax=5;
 // (null: none) is the game's own answer (game_offsets.md, "Delivery rewards").
 constexpr uint64_t Residents=0x7bfd948,ResidentsRecords=0x18,RecordsData=0x28,RecordsCapacity=0x34,HouseholdName=0x40;
 constexpr uint64_t RecordSize=0x30,RecordHash=0,RecordName=8,RecordStars=0x1c,HouseholdOf=0x33cd880;
+// How many stars the story lets a household give: an integer fact of the household, in the residents' own context of the fact
+// database (its GUID at this place of the image). The scenes raise it (the Engineer 2 to 4 as he joins).
+constexpr uint64_t HouseholdLimit=0x58,FactGuid=8,FactDefault=0x30,ResidentsContext=0x7bfd980;
 enum State:uint8_t{Undiscovered=0,NotConnected=1,Bridges=2,Uca=3};
 const char* stateName(uint8_t);
 struct Place { int32_t unit=0;uint8_t state=0,level=0;bool follows=false,fixed=false; };
@@ -36,6 +40,11 @@ std::string refusal(const std::optional<Place>&,int32_t unit,uint8_t want);
 std::string levelRefusal(const std::optional<Place>&,int32_t unit,uint8_t want);
 // The player's stars at a household, 0..5; empty when it has no record or cannot be read.
 std::optional<uint8_t> stars(const discovery::Sampler&,uint64_t household);
+// The fact that limits them; empty when the household has none (no limit) or it cannot be read.
+struct Limit { uint64_t fact=0;std::array<uint8_t,16> guid{};int32_t least=0; };
+std::optional<Limit> limitOf(const discovery::Sampler&,uint64_t household);
+using ReadFact=std::function<std::optional<int64_t>(const Limit&)>;
+using SetFact=std::function<bool(const Limit&,int32_t)>;
 // ---- the game -----------------------------------------------------------------------------------------------------------
 const codepins::Table& pinTable();
 std::string verify(const discovery::Sampler&);
@@ -49,6 +58,7 @@ struct Raised { bool done=false;std::string why;uint8_t before=0,after=0; };
 // Raises a facility to `want` and reads it back: done only when the game holds the state afterwards (or held it before).
 Raised raise(const discovery::Sampler&,int32_t unit,uint8_t want,const Setter&);
 Raised raiseLevel(const discovery::Sampler&,int32_t unit,uint8_t want,const Setter&);
+Raised raiseLimit(const Limit&,uint8_t want,const ReadFact&,const SetFact&);
 // The lab verb's line after `facility`: list | verify | raise UNIT STATE | level UNIT LEVEL. Returns the reply.
 std::string lab(const discovery::Sampler&,const std::string& args);
 }

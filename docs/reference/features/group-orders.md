@@ -72,7 +72,8 @@ including cases their friends delivered, through the game's own delivery and sto
 `"each"` keeps independent finishing. `"together"` waits for every participating porter to stand within 60 m of their own
 destination. Participation means a fresh announcement that the same order is under way; players who never take it do not
 count. Every sharing game announces participation, including games using `"each"`, so the finish style can change during
-play. `"host"` uses the continuation offer below.
+play. `"host"` uses the continuation offer below. `"one"` finishes an order for everyone who has it when one player hands it
+in; it is the one exception to the paragraph above ([one hand-in for everyone](one-hand-in.md)).
 
 The `caseready` event uses the mission id as its key. The server assigns the player party; value 0 withdraws, 1 means under
 way and 2 means ready. Positive sender sequences reject duplicate and reordered states; server stamps reject reordered read

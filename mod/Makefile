@@ -1700,7 +1700,7 @@ build/orders-test: orders_test.cpp orders.cpp orders.h discovery.cpp | build
 	$(CXX) $(FLAGS) orders_test.cpp orders.cpp discovery.cpp -o $@
 # A facility's connection to the network (facilitynet.h): the table, raising only, the setter's bytes; one mutant per protection.
 FACILITYNET_SRC = facilitynet_test.cpp facilitynet.cpp discovery.cpp
-FACILITYNET_MUTANTS = FACILITY_FREE_ENTRIES FACILITY_COUNT FACILITY_LOWERS FACILITY_FOLLOWS FACILITY_FIXED FACILITY_BELIEVES FACILITY_LEVEL_LOWERS FACILITY_LEVEL_UNCONNECTED FACILITY_STARS_FREE
+FACILITYNET_MUTANTS = FACILITY_FREE_ENTRIES FACILITY_COUNT FACILITY_LOWERS FACILITY_FOLLOWS FACILITY_FIXED FACILITY_BELIEVES FACILITY_LEVEL_LOWERS FACILITY_LEVEL_UNCONNECTED FACILITY_STARS_FREE FACILITY_LIMIT_LOWERS
 build/facilitynet-test: $(FACILITYNET_SRC) facilitynet.h codepins.h discovery.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(FACILITYNET_SRC) -o $@
 facilitynet-test: build/facilitynet-test
@@ -1710,7 +1710,7 @@ facilitynet-test: build/facilitynet-test
 
 # One hand-in for the whole group (onehandin.h): games played against each other; one mutant per protection.
 ONEHANDIN_SRC = onehandin_test.cpp onehandin.cpp
-ONEHANDIN_MUTANTS = ONEHANDIN_UNKNOWN_QUIET ONEHANDIN_NO_BASELINE ONEHANDIN_ECHO ONEHANDIN_SAY_AT_ONCE ONEHANDIN_RAISES_ANY ONEHANDIN_MYSELF ONEHANDIN_NOT_CALM ONEHANDIN_NOT_TAKEN_BACK ONEHANDIN_NO_BANDWIDTH
+ONEHANDIN_MUTANTS = ONEHANDIN_UNKNOWN_QUIET ONEHANDIN_NO_BASELINE ONEHANDIN_ECHO ONEHANDIN_SAY_AT_ONCE ONEHANDIN_RAISES_ANY ONEHANDIN_MYSELF ONEHANDIN_NOT_CALM ONEHANDIN_NOT_TAKEN_BACK ONEHANDIN_NO_BANDWIDTH ONEHANDIN_NO_LIMIT ONEHANDIN_LIMIT_UNSAID
 build/onehandin-test: $(ONEHANDIN_SRC) onehandin.h facilitynet.h groupevents.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(ONEHANDIN_SRC) -o $@
 onehandin-test: build/onehandin-test

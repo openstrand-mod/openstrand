@@ -196,7 +196,8 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
   hand in. Alone, or after the others leave, each player can finish independently.
   The game's own confirm remains available, including an early Min 1 finish. `host` is not offered by the launcher until it is ready (lab and tests only); it hands in as `each` does;
   after the host finishes, friends are offered the covered save at their next start. Taking it keeps their present saves in history;
-  independent finishing stays available. See [Host continuation](../reference/features/group-orders.md#finishing-through-the-story-host).
+  independent finishing stays available. `one`: a story order one player hands in is finished for everyone who has it, also for those who come back later
+  ([one hand-in](../reference/features/one-hand-in.md)); orders with scenes of their own are handed in by each player. See [Host continuation](../reference/features/group-orders.md#finishing-through-the-story-host).
 - **`story_lead`**: Whether one player leads each main or sub story order ([order gate](../reference/features/order-gate.md)).
   `players` uses each player's own setting (default in every preset and play style: `each`); `each` refuses nobody: every
   player starts and finishes their own orders, and the group is told who is on which; `one` lets the first player on an

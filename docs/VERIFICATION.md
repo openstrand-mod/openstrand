@@ -3506,6 +3506,16 @@ The same day with a real start by Steam on both sides (an installed copy on one 
 
 Not seen yet: two homes on different internet connections, more than one friend, a long session, and what friends who are already playing notice while the host's game starts.
 
+## One hand-in for everyone (2026-12-28)
+
+Two games on one PC in one group, Episode 3 with orders 19 to 21 under way, `story_finish` = `one`:
+
+- The host handed in order 20 at the Elder the normal way. After the last page the friend's game, 700 m away with Sam asleep, finished the order: the package left the back, the message named the host, and the Elder went from not connected to Bridges and from bandwidth level 0 to 1. The network table of
+  the two games was the same afterwards.
+- Orders 19 to 21 finished this way, saved and loaded again: the terminals can be used, order 22 is offered at the Craftsman, and likes, load, materials and the four new blueprints are those of a save in which the three orders were handed in normally.
+
+Not yet run: three players, a player who comes back later, orders with several packages, the Xbox app's version.
+
 ## A ruined package of a main order (2026-12-28)
 
 Design: [ruined-cargo.md](reference/features/ruined-cargo.md). Test without the game: `make -C mod ruinedcargo-test`.

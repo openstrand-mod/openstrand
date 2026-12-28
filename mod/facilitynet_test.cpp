@@ -76,7 +76,18 @@ int main(){
       const auto at=[&](uint32_t name){mem.put(house+HouseholdName,name);return stars(s,house);};
       CHECK(at(0x748fa7a0)==uint8_t(1)&&at(0x1234)==uint8_t(5)&&at(0x99)==uint8_t(0)&&!at(0x77)&&!stars(s,0));
       mem.put<uint32_t>(records+RecordsCapacity,CapacityMax+1);CHECK(!at(0x748fa7a0));mem.put<uint32_t>(records+RecordsCapacity,8);
-      root=0;CHECK(!at(0x748fa7a0)); }
+      root=0;CHECK(!at(0x748fa7a0));
+      // the fact that limits them, and raising it
+      CHECK(!limitOf(s,house)&&!limitOf(s,0));const uint64_t fact=Heap+0x2100;
+      mem.put(house+HouseholdLimit,fact);mem.put<uint64_t>(fact+FactGuid,0x1122334455667788);mem.put<int32_t>(fact+FactDefault,2);
+      const auto l=limitOf(s,house);CHECK(l&&l->fact==fact&&l->guid[0]==0x88&&l->guid[7]==0x11&&l->least==2);
+      if(l){int64_t v=2;unsigned sets=0;
+        const ReadFact get=[&](const Limit&)->std::optional<int64_t>{return v;};const SetFact set=[&](const Limit& x,int32_t to){CHECK(x.fact==fact);++sets;v=to;return true;};
+        auto r=raiseLimit(*l,4,get,set);CHECK(r.done&&r.before==2&&r.after==4&&sets==1&&v==4);
+        r=raiseLimit(*l,3,get,set);CHECK(r.done&&sets==1&&v==4);
+        for(int to:{0,6})CHECK(!raiseLimit(*l,uint8_t(to),get,set).done);
+        CHECK(sets==1&&!raiseLimit(*l,5,get,[](const Limit&,int32_t){return true;}).done&&!raiseLimit(*l,5,get,[](const Limit&,int32_t){return false;}).done);
+        CHECK(!raiseLimit(*l,5,[](const Limit&){return std::optional<int64_t>();},set).done&&sets==1);} }
     // a table that is not one: refused, never guessed
     { World w;w.add(2,202,NotConnected);w.mem.put<uint32_t>(w.manager+TableCount,2);CHECK(!raise(w.s,202,Bridges,w.setter()).done&&w.calls==0);
       w.mem.put<uint32_t>(w.manager+TableCount,1);w.mem.put<uint32_t>(w.manager+TableCapacity,CapacityMax+1);CHECK(!raise(w.s,202,Bridges,w.setter()).done);

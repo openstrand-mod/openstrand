@@ -1841,6 +1841,20 @@ test = "Setup: launcher, **Settings**, **Group settings**, **Show and change the
 needs = "game"
 
 [[feature]]
+id = "one-hand-in"
+name = "One hand-in for everyone: a story order one player hands in is finished for the whole group"
+pillar = "both"
+area = "story"
+keys = ["story_finish_myself"]
+status = "Experimental"
+verified = "2026-12-28"
+record = "docs/VERIFICATION.md#one-hand-in-for-everyone-2026-12-28"
+next = "build"
+task = "Add the orders whose scenes can be left out, one by one, each compared with a normal hand-in."
+test = "Setup: two players in one shared story with orders 19 to 21 under way, **Finish story orders** on **One hand-in for everyone**. Do: one hands in order 20 at the Elder while the other is somewhere else. Expected: when the scenes are over, the other game says who handed it in, the package leaves the back, the Elder is on the network, and order 22 opens for both after 19 to 21."
+needs = "game"
+
+[[feature]]
 id = "ruined-cargo"
 name = "A ruined package of a main order does not end the order, a terminal gives a new one"
 pillar = "both"

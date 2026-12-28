@@ -23,15 +23,17 @@ void Core::hear(const std::vector<groupevents::Event>& events){
 #endif
         if(e.own){own_.insert(uint64_t(e.key));heard_.erase(uint64_t(e.key));continue;}
         Said s;s.by=e.name;
-        if(e.data.size()==2&&e.data[0]>=0&&e.data[0]<=1e6&&e.data[1]>=facilitynet::NotConnected&&e.data[1]<=facilitynet::Uca){
-            s.facility=int32_t(e.data[0]);s.state=uint8_t(e.data[1]);}
+        if(e.data.size()==3&&e.data[0]>=0&&e.data[0]<=1e6&&e.data[1]>=facilitynet::NotConnected&&e.data[1]<=facilitynet::Uca){
+            s.facility=int32_t(e.data[0]);s.state=uint8_t(e.data[1]);
+            if(e.data[2]>=0&&e.data[2]<=facilitynet::LevelMax)s.limit=uint8_t(e.data[2]);}
         auto& at=heard_[uint64_t(e.key)];
         // Several players may have handed it in: the furthest state counts, the first name stays.
         if(at.by.empty())at.by=s.by;
-        if(s.facility>=0&&(at.facility!=s.facility||s.state>at.state)){at.facility=s.facility;at.state=s.state;}
+        if(s.facility>=0&&at.facility!=s.facility){at.facility=s.facility;at.state=s.state;at.limit=s.limit;}
+        else if(s.facility>=0){at.state=std::max(at.state,s.state);at.limit=std::max(at.limit,s.limit);}
     }
 }
-void Core::reset(){running_.clear();toSay_.clear();mine_.clear();tries_.clear();raisedAt_.clear();levelledAt_.clear();waiting_.clear();busy_.reset();base_=false;wasCalm_=false;}
+void Core::reset(){running_.clear();toSay_.clear();mine_.clear();tries_.clear();raisedAt_.clear();levelledAt_.clear();limitedAt_.clear();waiting_.clear();busy_.reset();base_=false;wasCalm_=false;}
 void Core::finished(uint64_t mission,bool ok,uint64_t now){
     if(!busy_||*busy_!=mission)return;
     busy_.reset();
@@ -68,8 +70,11 @@ Step Core::step(const View& v){
         for(auto it=toSay_.begin();it!=toSay_.end();){
             groupevents::Event e;e.kind=EventKind;e.key=int64_t(it->first);e.value=1;
             const auto o=v.orders.find(it->first);const int32_t f=o==v.orders.end()?-1:o->second.facility;
+#ifndef MUTANT_ONEHANDIN_LIMIT_UNSAID
+            if(o!=v.orders.end()&&o->second.limit<0){++it;continue;}   // asked for the next picture
+#endif
             const auto state=v.facilities.find(f);
-            if(state!=v.facilities.end()&&state->second.state>=facilitynet::NotConnected)e.data={double(f),double(state->second.state)};
+            if(state!=v.facilities.end()&&state->second.state>=facilitynet::NotConnected)e.data={double(f),double(state->second.state),double(o==v.orders.end()||o->second.limit>facilitynet::LevelMax?0:std::max(o->second.limit,0))};
             out.say.push_back(e);out.log.push_back("ONEHANDIN said: order "+std::to_string(it->first)+" handed in here");
             it=toSay_.erase(it);}
     // Handed in by this player once, and open again: they went back to an older save. Taken back, or it would finish itself
@@ -98,13 +103,17 @@ Step Core::step(const View& v){
 #else
             if(true){
 #endif
-                if(due(raisedAt_))out.raise.push_back({s.facility,s.state,0});
+                if(due(raisedAt_)){Raise r;r.unit=s.facility;r.state=s.state;out.raise.push_back(r);}
                 continue;}
+            // How many stars the story lets the place give: the scenes raise that too.
+#ifndef MUTANT_ONEHANDIN_NO_LIMIT
+            if(o->second.limit>=0&&o->second.limit<int(s.limit)&&due(limitedAt_)){Raise r;r.unit=s.facility;r.limit=s.limit;r.mission=m;out.raise.push_back(r);}
+#endif
             // The scenes set the bandwidth to the player's stars; without them it is done here, once the place is connected.
             const int stars=o->second.facility==s.facility||o->second.facility<0?o->second.stars:-1;
 #ifndef MUTANT_ONEHANDIN_NO_BANDWIDTH
             if(here->second.state>=facilitynet::Bridges&&stars>int(here->second.level)&&due(levelledAt_))
-                out.raise.push_back({s.facility,0,uint8_t(std::min<int>(stars,facilitynet::LevelMax))});
+                {Raise r;r.unit=s.facility;r.level=uint8_t(std::min<int>(stars,facilitynet::LevelMax));out.raise.push_back(r);}
 #endif
             continue;}
         if(!o->second.running)continue;

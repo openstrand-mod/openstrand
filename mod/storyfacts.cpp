@@ -745,7 +745,8 @@ Api nativeApi(const discovery::Sampler& s){
         const StandIn o=guidStandIn(B,guid16,persistent,integer);std::memcpy(kept[used].data(),o.data(),o.size());std::memcpy(keys[used].data(),guid16,16);
         return reinterpret_cast<uint64_t>(kept[used++].data());};
     a.getInt=[B,db](uint64_t fact)->int64_t{const uint64_t d=db();if(!d||!fact)return INT64_MIN;return reinterpret_cast<int32_t(*)(uint64_t,uint64_t,uint64_t)>(B+IntGet)(d,B+cutfollow::FactContext,fact);};
-    a.setInt=[B,db](uint64_t fact,int32_t v){const uint64_t d=db();if(!d||!fact)return false;reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t,int32_t)>(B+IntSet)(d,B+cutfollow::FactContext,fact,v);return true;};
+    a.setIntIn=[B,db](uint64_t contextAt,uint64_t fact,int32_t v){const uint64_t d=db();if(!d||!fact)return false;reinterpret_cast<void(*)(uint64_t,uint64_t,uint64_t,int32_t)>(B+IntSet)(d,B+contextAt,fact,v);return true;};
+    a.setInt=[set=a.setIntIn](uint64_t fact,int32_t v){return set(cutfollow::FactContext,fact,v);};
     return a;
 #endif
 }
@@ -792,8 +793,8 @@ Resolver::MapSource Resolver::readMaps() const{
     return m;
 }
 namespace {
-// One key of the Global context's bool or integer value map: 1 found (value), 0 the readable map does not hold it, -1 unreadable.
-int globalMapLookup(const discovery::Sampler& s,const uint8_t guid16[16],bool integer,int64_t& value){
+// One key of a context's bool or integer value map (the context whose GUID the image holds at `contextAt`): 1 found (value), 0 the readable map does not hold it, -1 unreadable.
+int mapLookup(const discovery::Sampler& s,const uint8_t guid16[16],bool integer,uint64_t contextAt,int64_t& value){
     const mod::ImageBase base=s.base;
     uint64_t db=0;
     if(!s.read(base+cutfollow::FactDatabase,&db,8)||!mapPointer(db))return -1;
@@ -803,7 +804,7 @@ int globalMapLookup(const discovery::Sampler& s,const uint8_t guid16[16],bool in
     std::vector<uint8_t> table(size_t(cap)*DbContextStride);
     if(!s.read(contexts,table.data(),table.size()))return -1;
     std::array<uint8_t,16> key{};
-    if(!s.read(base+cutfollow::FactContext,key.data(),key.size()))return -1;
+    if(!s.read(base+contextAt,key.data(),key.size()))return -1;
     uint64_t context=0;
     for(uint32_t i=0;i<cap;++i){
         const uint8_t* e=table.data()+size_t(i)*DbContextStride;
@@ -834,15 +835,15 @@ int readBoolFact(const discovery::Sampler& s,const uint8_t guid16[16],int absent
     };
     if(!guid16)return unreadable();
     int64_t v=0;
-    const int found=globalMapLookup(s,guid16,false,v);
+    const int found=mapLookup(s,guid16,false,cutfollow::FactContext,v);
     if(found<0)return unreadable();
     if(found==0)return absent;   // the game reads the fact resource's DefaultValue for a key it does not hold
     return v==0||v==1?int(v):unreadable();
 }
-std::optional<int64_t> readIntFact(const discovery::Sampler& s,const uint8_t guid16[16],int64_t absent){
+std::optional<int64_t> readIntFact(const discovery::Sampler& s,const uint8_t guid16[16],int64_t absent,uint64_t contextAt){
     if(!guid16)return std::nullopt;
     int64_t v=0;
-    const int found=globalMapLookup(s,guid16,true,v);
+    const int found=mapLookup(s,guid16,true,contextAt,v);
     if(found<0)return std::nullopt;
     return found?v:absent;
 }

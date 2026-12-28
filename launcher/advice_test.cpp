@@ -124,7 +124,7 @@ int main(){
         check_msg(g.choices.ownKeys=="ping=G,like=B"&&g.choices.bodyDetail==75&&g.choices.cutsceneVote==45,"keys, distances and seconds stay the joiner's");}
     {   // the host's hand-in is hidden until ready: not a listed value, and a rule that names it changes nothing
         auto x=ad::setting("story_finish");bool listed=false;for(auto& v:x->values)listed=listed||v.value=="host";
-        check_msg(x&&x->values.size()==2&&!listed,"Finish story orders lists only each and together");
+        check_msg(x&&x->values.size()==3&&!listed,"Finish story orders lists each, together and one");
         auto g=ad::follow("together+story_finish=host",none);check_msg(g.choices.storyFinish=="together","a rule that names the hidden host hand-in is not followed: the style's own value stays");}
     for(auto bad:{"","players","Story","nonsense+group_bosses=1","+group_bosses=1"}){ad::Set me;me.choices.storyBosses=false;auto g=ad::follow(bad,me);check_msg(ad::styleOf(g)==ad::styleOf(me)&&!g.choices.storyBosses&&ad::ruleWords(bad).empty(),std::string("not a rule: nothing changes: ")+bad);}
     {auto g=ad::follow("story+test_mode=1+quick_chat=1+group_bosses=yes+future_thing=1+group_bosses",none);check_msg(!g.quickChat&&g.choices.storyBosses&&g.choices.storyEarly=="ask","only known shared settings with known values");}

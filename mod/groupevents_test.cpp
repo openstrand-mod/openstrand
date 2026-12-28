@@ -18,11 +18,11 @@ int main(){
      Event s;s.kind="step";s.key=9;s.value=1;CHECK(body(s).find("\"kind\":\"step\"")!=std::string::npos&&body(s).find("data")==std::string::npos);
     }
     {   // orderdone (onehandin.h): the facility and its state go out with it and come back; what is no facility is dropped
-     Event d;d.kind="orderdone";d.key=144;d.value=1;d.data={202,2};CHECK(body(d).find("\"data\":[202,2]")!=std::string::npos);
+     Event d;d.kind="orderdone";d.key=144;d.value=1;d.data={202,2,4};CHECK(body(d).find("\"data\":[202,2,4]")!=std::string::npos);
      Event n;n.kind="orderdone";n.key=144;n.value=0;CHECK(body(n).find("data")==std::string::npos);
-     auto a=parse(R"({"format":1,"version":"v","events":[{"kind":"orderdone","key":144,"value":1,"name":"Anna","data":[202,2]},{"kind":"orderdone","key":144,"value":0,"own":true,"data":[]},
-        {"kind":"orderdone","key":144,"value":1,"data":[202,9]},{"kind":"orderdone","key":0,"value":1},{"kind":"orderdone","key":144,"value":1,"data":[202]}]})");
-     CHECK(a.read&&a.events.size()==2&&a.events[0].name=="Anna"&&a.events[0].data==(std::vector<double>{202,2})&&!a.events[0].own&&a.events[1].own&&a.events[1].value==0);
+     auto a=parse(R"({"format":1,"version":"v","events":[{"kind":"orderdone","key":144,"value":1,"name":"Anna","data":[202,2,4]},{"kind":"orderdone","key":144,"value":0,"own":true,"data":[]},
+        {"kind":"orderdone","key":144,"value":1,"data":[202,9,0]},{"kind":"orderdone","key":0,"value":1},{"kind":"orderdone","key":144,"value":1,"data":[202,2]}]})");
+     CHECK(a.read&&a.events.size()==2&&a.events[0].name=="Anna"&&a.events[0].data==(std::vector<double>{202,2,4})&&!a.events[0].own&&a.events[1].own&&a.events[1].value==0);
     }
     {   // orderclaim, orderhide, setting and subtitle (world/orderflags.h): parse keeps the good, drops the bad; body says what the server takes
      auto a=parse(R"({"format":1,"version":"v","events":[

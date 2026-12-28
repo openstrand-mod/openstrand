@@ -41,6 +41,7 @@ struct GroupChoices {
          statusScreen=true,   // status_screen: the mod status screen (F5), on in every mode; written only when turned off (the mod defaults to on)
          groupMenu=true,      // group_menu: the menu for the cargo and what happened while the player was away (the group panel's key); written only when turned off
          groupMenuNews=true,  // group_menu_news: the card with it after a start; written only when turned off
+         storyFinishMyself=false,  // story_finish_myself: with one hand-in for everyone, this player's story orders still wait for them; written only when turned on
          replaceRuinedCargo=true,  // replace_ruined_cargo: a ruined package of a main order does not end it, a terminal gives a new one; written only when turned off
          peopleOnWay=true,    // people_on_way: people walk the roads of a server, on the ways players went on foot, the own among them; written only when turned off
          overlay=true,        // overlay: what the mod draws over the game (title card, scoreboard, finder, building from the air); written only when turned off

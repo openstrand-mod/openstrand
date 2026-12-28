@@ -43,10 +43,10 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 0 | 82 | 48 | 0 | 130 |
-| [Working](#working) | 46 | 8 | 0 | 0 | 54 |
+| [Working](#working) | 46 | 9 | 0 | 0 | 55 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 38 | 29 | 17 | 84 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 47 | 128 | 77 | 17 | 269 |
+| All | 47 | 129 | 77 | 17 | 270 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -201,7 +201,8 @@ Verified in the real game and part of the normal setup, or verified and needing 
 
 | Feature | Part | Status | Verified live | Record |
 |---|---|---|---|---|
-| <a id="ruined-cargo"></a>A ruined package of a main order does not end the order, a terminal gives a new one (`replace_ruined_cargo`) | <a id="both-story"></a>Both | Supported | 2026-12-28 | [record](docs/VERIFICATION.md#a-ruined-package-of-a-main-order-2026-12-28) |
+| <a id="one-hand-in"></a>One hand-in for everyone: a story order one player hands in is finished for the whole group (`story_finish_myself`) | <a id="both-story"></a>Both | Experimental | 2026-12-28 | [record](docs/VERIFICATION.md#one-hand-in-for-everyone-2026-12-28) |
+| <a id="ruined-cargo"></a>A ruined package of a main order does not end the order, a terminal gives a new one (`replace_ruined_cargo`) | Both | Supported | 2026-12-28 | [record](docs/VERIFICATION.md#a-ruined-package-of-a-main-order-2026-12-28) |
 | <a id="others"></a>Other players near you, drawn as Sam with their name (`others`, `relay`) | Both | Supported | 2026-11-18 | [record](docs/VERIFICATION.md#other-players-through-the-relay) |
 | <a id="many-players"></a>Many players at once (broadcast relay; one game showed 16 others) | Both | Supported | 2026-11-16 | [record](docs/VERIFICATION.md#many-players) |
 | <a id="partner-animation"></a>Movement and animation of shown players (`partner_animation`) | Both | Supported | 2026-11-14 | [record](docs/VERIFICATION.md#the-partner-moves-like-their-porter) |

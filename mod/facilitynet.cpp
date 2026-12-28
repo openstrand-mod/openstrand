@@ -79,6 +79,28 @@ std::optional<uint8_t> stars(const discovery::Sampler& s,uint64_t household){
         if(n==name)return uint8_t(std::clamp<int32_t>(v,0,LevelMax));}
     return {};
 }
+std::optional<Limit> limitOf(const discovery::Sampler& s,uint64_t household){
+    Limit l;
+    if(!household||!s.read(household+HouseholdLimit,&l.fact,8)||!l.fact||!s.read(l.fact+FactGuid,l.guid.data(),l.guid.size())||!s.read(l.fact+FactDefault,&l.least,4))return {};
+    return l;
+}
+Raised raiseLimit(const Limit& l,uint8_t want,const ReadFact& get,const SetFact& set){
+    Raised r;
+    const auto before=get(l);
+    if(!before){r.why="the limit cannot be read";return r;}
+    const auto held=[](int64_t v){return uint8_t(std::clamp<int64_t>(v,0,255));};
+    r.before=r.after=held(*before);
+    if(want<1||want>LevelMax){r.why="no such limit "+std::to_string(want);return r;}
+#ifndef MUTANT_FACILITY_LIMIT_LOWERS
+    if(*before>=want){r.done=true;r.why="already "+std::to_string(*before);return r;}
+#endif
+    if(!set(l,want)){r.why="the game's fact database is not there";return r;}
+    const auto after=get(l);
+    if(after)r.after=held(*after);
+    r.done=after&&*after>=want;
+    if(!r.done)r.why="the game did not take it";
+    return r;
+}
 // First bytes of 0x2f45d90: push rbx; push rsi; sub rsp,0x48; the stack cookie; mov [rsp+0x20],edx (the unit); movzx esi,r8b
 // (the state); lea rdx; mov rbx,rcx (the manager); call the lookup.
 const codepins::Table& pinTable(){

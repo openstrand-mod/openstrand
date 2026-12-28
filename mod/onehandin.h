@@ -22,10 +22,12 @@ constexpr unsigned Tries=3;
 // "Three kinds of orders"). Anything unknown is handed in by the player.
 bool quiet(uint64_t mission);
 const std::vector<uint64_t>& quietOrders();
+constexpr int NoLimit=99;                // as the game answers for a place without one
 struct Order {
     bool running=false,completed=false;
     int32_t facility=-1;               // the unit of its one delivery point; -1: none, several, or not read
     int stars=-1;                      // this player's own stars at that place; -1: none, or not read
+    int limit=-1;                      // how many the story lets it give here; NoLimit: no such limit, or not read; -1: not asked yet (Core::asks)
     std::string name;
 };
 struct Facility { uint8_t state=0,level=0; };
@@ -41,8 +43,9 @@ struct View {
 };
 enum class Line:uint8_t{FinishedBy,HandInYourself,CouldNot};
 struct Told { Line line=Line::FinishedBy;uint64_t mission=0;std::string order,by; };
-// A facility's connection up to the finisher's (state), or its bandwidth up to this player's own stars (level); the other is 0.
-struct Raise { int32_t unit=-1;uint8_t state=0,level=0; };
+// One of three, the others are 0: a facility's connection up to the finisher's (state), its bandwidth up to this player's own
+// stars (level), or how many stars it may give, up to the finisher's (limit, at the place of order `mission`).
+struct Raise { int32_t unit=-1;uint8_t state=0,level=0,limit=0;uint64_t mission=0; };
 struct Step {
     std::vector<groupevents::Event> say;
     std::optional<uint64_t> finish;    // run the chain for this order; answered with finished()
@@ -59,14 +62,14 @@ public:
     void reset();
     // The orders a friend handed in that wait for this player at the terminal.
     const std::set<uint64_t>& waiting() const {return waiting_;}
-    // Whether a friend handed this order in: only then its stars are asked for.
-    bool heard(uint64_t mission) const {return heard_.count(mission)!=0;}
+    // Whether the stars and the limit of this order's place are needed: a friend handed it in, or this player did just now.
+    bool asks(uint64_t mission) const {return heard_.count(mission)||toSay_.count(mission);}
 private:
-    struct Said { int32_t facility=-1;uint8_t state=0;std::string by; };
+    struct Said { int32_t facility=-1;uint8_t state=0,limit=0;std::string by; };
     struct Try { unsigned n=0;uint64_t next=0; };
     std::map<uint64_t,Said> heard_;std::map<uint64_t,Try> tries_;
     std::map<uint64_t,uint8_t> toSay_;              // handed in here, not said yet
-    std::map<int32_t,uint64_t> raisedAt_,levelledAt_;
+    std::map<int32_t,uint64_t> raisedAt_,levelledAt_,limitedAt_;
     std::set<uint64_t> running_,mine_,told_,waiting_;
     std::set<uint64_t> own_;                        // handed in by this player, as the server has it
     std::optional<uint64_t> busy_;

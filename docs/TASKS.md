@@ -27,10 +27,10 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 130 | 0 | 0 | 0 | 0 | 130 |
-| [Working](#working) | 14 | 0 | 0 | 0 | 1 | 15 |
+| [Working](#working) | 14 | 1 | 0 | 0 | 1 | 16 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 55 | 4 | 12 | 6 | 1 | 78 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 199 | 4 | 12 | 6 | 2 | 223 |
+| All | 199 | 5 | 12 | 6 | 2 | 224 |
 
 ## New — please test
 
@@ -475,6 +475,13 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **What many players cost, measured** (id `many-players-cost`): Supported; needs the game. [status](../STATUS.md#many-players-cost) · [record](VERIFICATION.md#what-many-players-cost-measured)
   - Task: Check in a game that bodies beyond `body_detail_metres` (30 m) drop their shadow and cloth and get them back when they come near, and try `body_hide_metres`; whether the switch itself happens live is unknown.
   - Test: Lab build, one copy with many stand-in bodies (`crowd N`). Do: walk away from the bodies past 30 m and back; set `body_hide_metres` and walk past it. Expect: far bodies lose shadow and cloth, near ones get them back within the 5 m margin; hidden bodies show as HUD markers; frame rate noted.
+
+<a id="working-build"></a>
+### Build
+
+- **One hand-in for everyone: a story order one player hands in is finished for the whole group (`story_finish_myself`)** (id `one-hand-in`): Experimental; needs the game. [status](../STATUS.md#one-hand-in) · [record](VERIFICATION.md#one-hand-in-for-everyone-2026-12-28)
+  - Task: Add the orders whose scenes can be left out, one by one, each compared with a normal hand-in.
+  - Test: Setup: two players in one shared story with orders 19 to 21 under way, **Finish story orders** on **One hand-in for everyone**. Do: one hands in order 20 at the Elder while the other is somewhere else. Expected: when the scenes are over, the other game says who handed it in, the package leaves the back, the Elder is on the network, and order 22 opens for both after 19 to 21.
 
 <a id="working-polish"></a>
 ### Polish

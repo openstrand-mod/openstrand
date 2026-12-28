@@ -1879,7 +1879,7 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="cargo_undo")pick(p.cargoUndo,{"on","off"});
     else if(key=="joiner_cargo_gear")pick(p.joinerCargoGear,{"keep","aside"});
     else if(key=="joiner_cargo_timeout_seconds")number(p.joinerCargoTimeout,10,600);
-    else if(key=="story_finish")pick(p.storyFinish,{"players","each","together","host","one"});
+    else if(key=="story_finish")pick(p.storyFinish,{"players","each","together","one","host"});
     else if(key=="story_early_finish")pick(p.storyEarlyFinish,{"players","allow","ask","all"});
     else if(key=="story_lead")pick(p.storyLead,{"players","each","one"});
     else if(key=="cutscene_skip")pick(p.cutsceneSkip,{"players","each","majority","all","host"});

@@ -231,6 +231,7 @@ struct Api {
     std::function<bool(uint64_t fact,bool v)> setBool;
     std::function<int64_t(uint64_t fact)> getInt;              // INT64_MIN failed
     std::function<bool(uint64_t fact,int32_t v)> setInt;
+    std::function<bool(uint64_t contextAt,uint64_t fact,int32_t v)> setIntIn;   // the same in another context
     std::function<uint64_t(const Info&)> standIn;              // the address of this fact's StandIn, kept for the life of the game; 0 none
     std::function<uint64_t(const uint8_t* guid16,bool persistent,bool integer)> guidStandIn;   // a StandIn of either kind for this GUID, kept; 0 none (full)
 };
@@ -243,7 +244,8 @@ Api nativeApi(const discovery::Sampler&);   // throws when verify fails or off W
 int readBoolFact(const discovery::Sampler&,const uint8_t guid16[16],int absent);
 // The same read for an IntegerFact, from the Global context's integer map: its value, `absent` for a key the map does not
 // hold (the game reads the resource's DefaultValue then), nothing when the database, context or map is unreadable.
-std::optional<int64_t> readIntFact(const discovery::Sampler&,const uint8_t guid16[16],int64_t absent);
+// `contextAt`: where the image holds the context's GUID; the residents' values (facilitynet.h) are in one of their own.
+std::optional<int64_t> readIntFact(const discovery::Sampler&,const uint8_t guid16[16],int64_t absent,uint64_t contextAt=cutfollow::FactContext);
 // Finds the fact objects of the allow-list in the loaded sequence networks (the BooleanFact nodes of their resources, cutfollow.h's
 // registry), checks each before every use (its class vtable and GUID), and reads and sets through the Api. It also reads the
 // Global context's FactDatabase value maps directly (read-only): those maps are the runtime's fact lists, and they hold the
