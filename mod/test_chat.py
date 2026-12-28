@@ -15,7 +15,7 @@ from fakeworld import pump_all as pump, PREFIX, Server, SoloGame as Game, free_p
 ROOT=Path(__file__).resolve().parent
 def game(folder,library,server,name,**extra):
     server.sign_in(name);t=server.notice_token(name);f=Path(folder)/name;f.mkdir()
-    g=Game(f,library,dict(extra,nickname=name,chat=True,strand_token=t,online_server='http://127.0.0.1:%d/%s/auth/ds'%(server.port,PREFIX)))
+    g=Game(f,library,dict(extra,nickname=name,overlay=False,chat=True,strand_token=t,online_server='http://127.0.0.1:%d/%s/auth/ds'%(server.port,PREFIX)))
     g.lib.mod_test_telop.argtypes=[c.c_char_p,c.c_uint];g.lib.mod_test_telop.restype=c.c_uint;return g
 def command(g,text):(g.root/'puppet.chat').write_text('%s %s\n'%(text,g.lib.mod_test_run_stamp().decode()))
 def telop(g):

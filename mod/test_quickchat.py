@@ -39,7 +39,7 @@ def quickchat_world(library,world):
             for name,at,player in [('Ann',(10,20,30),1),('Bob',(13,20,30),2),('Cee',(10,26,30),3),('Dee',(10,20,3000),4)]:
                 server.sign_in(name);tok=server.notice_token(name)
                 states[name]=root/('state-'+name);os.environ['XDG_STATE_HOME']=str(states[name])
-                extra={'virtual_pad':True,'chat':True,'quick_chat':True,'strand_token':tok,
+                extra={'virtual_pad':True,'overlay':False,'chat':True,'quick_chat':True,'strand_token':tok,
                        'online_server':f'http://127.0.0.1:{port}/{PREFIX}/auth/ds'}
                 games.append(Game(folder,library,name,at,player,0,relay,extra))
             a,b,cc,d=games
@@ -102,7 +102,7 @@ def chat_off(library,world):
         try:
             server.sign_in('Ann');tok=server.notice_token('Ann')
             os.environ['XDG_STATE_HOME']=str(root/'state-Ann')
-            extra={'virtual_pad':True,'chat':True,'quick_chat':True,'strand_token':tok,
+            extra={'virtual_pad':True,'overlay':False,'chat':True,'quick_chat':True,'strand_token':tok,
                    'online_server':f'http://127.0.0.1:{port}/{PREFIX}/auth/ds'}
             g=Game(folder,library,'Ann',(10,20,30),1,0,relay,extra)
             oracle(run([g],8,lambda:chat(g.status())['reads']>0),'no chat read')
