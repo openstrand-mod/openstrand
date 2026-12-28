@@ -17,7 +17,7 @@ repository root. The player's view: [Update and repair](../../players/install.md
 1. At most once a day at start (and whenever the player chooses **More**, **About and help** → **Check for updates**) the launcher asks
    GitHub for the project's release list.
 2. If a newer version is allowed by the settings, an automatic check asks once ("Download it now and run its Setup?").
-   **No** leaves the offer on **More**, **About and help**: **Download and install** and **Skip this version** stay available.
+   **No** leaves the offer on **More**, **About and help**: **Download and install** stays available.
 3. **Download and install** fetches the release's `OpenStrand-Setup.exe.sha256`, then `OpenStrand-Setup.exe`, and
    starts the Setup only when the size and SHA-256 match. The launcher then closes; the player chooses **Update** in
    Setup ([installer.md](../installer.md)).
@@ -36,7 +36,6 @@ launcher started for a lab copy (`--dev-direct`) or with `--prepare-only` does n
 | `update_check` | `1` | The daily automatic check. `0` makes no request at all; **Check for updates** still works. |
 | `update_prereleases` | `0` | Also offer versions with a pre-release part (below). |
 | `update_last` | `0` | UTC seconds of the last answered check. Not changed by an offline failure. A time in the future counts as due. |
-| `update_skipped` | empty | The tag chosen with **Skip this version**; the automatic check does not offer it. The button and **Check for updates** do. Changing the pre-release switch clears it. |
 
 ## Choosing a version
 

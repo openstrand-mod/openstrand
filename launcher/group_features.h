@@ -22,20 +22,18 @@ struct GroupChoices {
     // cutscene_watch: how a friend's cutscene is watched together (mod/cutwatch.h): auto (near in a shared story, off in each one's own) | off | near | anywhere;
     // cutscene_watch_metres is the distance of near (0: no limit), cutscene_short_seconds the length under which nobody is moved (0: any length); both ini-only
     std::string cutsceneWatch="auto";unsigned cutsceneWatchMetres=120,cutsceneShortSeconds=15;
-    unsigned cutsceneVote=60;                 // cutscene_vote_seconds, 10..120
-    bool spectate=true,storyBosses=true;
-    bool fights=true;                         // group_fights: Fights together, one box; it writes both mod keys, host_fights and join_fights, with one value
+    bool spectate=true;
+    bool fights=true;                         // fights_together: Fights together, one box; it writes group_bosses, host_fights and join_fights with one value
     bool enemyAuthority=true;                 // group_enemy_authority: on unless the player turned it off
     bool storyDialogs=true;                   // story_dialogs: questions to the group as dialogs of the game's own; on unless the player turned it off (launcher.ini only)
-    unsigned bodyDetail=30,bodyHide=0;        // body_detail_metres, body_hide_metres (0: never); the mod's defaults
     // The group-play features with a box of their own (extras() below lists each with its launcher.ini key and its default).
     bool groupMarkers=true,riderPose=true,vehiclePush=true,gestures=true,groupLoad=true,
-         parkedVehicles=true,groupVoidouts=true,groupFootpaths=true,
-         groupReplays=false,  // group_replays: Boss Battle replays together; with the story bosses also group_boss_replays (one shared boss)
-        groupWear=true,
-         groupZiplines=true,groupBoard=true,groupPullFree=true,groupScan=false,groupRoster=true,groupCarry=true,
-         groupSignals=true,groupShout=true,groupRescue=true,lostCargoNotices=true,groupMaterials=true,groupSigns=true,storyPanel=true,
-         skipBtCamera=false,hideTips=false,skipResults=false,skipLoadingWait=false,skipKnownScenes=false,skipAllScenes=false,fewCargoLabels=false,noCargoLabels=false,   // "I have played this before" (the mod's skip_bt_camera, hide_tips, skip_results, skip_loading_wait, skip_scenes, cargo_labels): the player's own, in every mode and alone, no style touches them
+         parkedVehicles=true,groupVoidouts=true,groupFootpaths=true,groupWear=true,
+         groupZiplines=true,groupBoard=true,groupRoster=true,
+         helpEachOther=true,  // help_each_other: the mod's group_pull_free, group_carry and group_rescue
+         groupSignals=true,   // signals_near: the mod's group_signals and group_shout
+         lostCargoNotices=true,groupMaterials=true,groupSigns=true,storyPanel=true,
+         skipBtCamera=false,hideTips=false,skipResults=false,skipLoadingWait=false,   // "I have played this before" (with skipScenes and cargoLabels below): the player's own, in every mode and alone, no style touches them
          keepOwnLook=true,    // keep_own_look: the player's own look is put back after a start from another player's save; on in every mode, written only when turned off
          storyCatchUp=true,storyOffer=true,   // the group's story save (groupflow.h): asked when the group is further on; own saves offered to it. The launcher's own, never in the mod's config
          statusScreen=true,   // status_screen: the mod status screen (F5), on in every mode; written only when turned off (the mod defaults to on)
@@ -46,10 +44,10 @@ struct GroupChoices {
          peopleOnWay=true,    // people_on_way: people walk the roads of a server, on the ways players went on foot, the own among them; written only when turned off
          overlay=true,        // overlay: what the mod draws over the game (title card, scoreboard, finder, building from the air); written only when turned off
          caseMarkers=true;   // case_markers: the shared story orders' cases on the HUD and the map (needs the case ledger)
-    // Where the player put the mod's keys: "ping=G,like=B" (common/ownkeys.h), "" when every one is its usual one. And two keys the mod only has
-    // when the player gives them one (virtual-key codes, 0: off): job_board_key and hostile_key.
-    std::string ownKeys;unsigned jobBoardKey=0,hostileKey=0;
-    unsigned cutsceneWindow=120;              // cutscene_window_seconds, 10..600: players who enter a cutscene this close together vote together
+    std::string skipScenes="off";             // skip_scenes: off | repeated | all, the scenes skipped by themselves
+    std::string cargoLabels="all";            // cargo_labels: all | few (one of each kind) | none, on loaded cargo
+    // Where the player put the mod's keys: "ping=G,like=B" (common/ownkeys.h), "" when every one is its usual one.
+    std::string ownKeys;
     // My character: the character the others see this player as (docs/design/character-choice.md 3.9). The key of the character table
     // (common/characters.h) as saved; an unknown, not offered or not allowed key is sent as Sam (resolveCharacter). Personal: never set
     // by the host's play style. show_characters: see the others as the characters they chose; off draws everybody as Sam.
@@ -69,17 +67,9 @@ struct GroupChoices {
 // until the player turns it off.
 struct Extra {const char* key;bool GroupChoices::*field;bool on;};
 const std::vector<Extra>& extras();
-// The keys a player may choose for the job board and for shoving: letters, a few function keys and the editing keys. Never a
-// mouse button, a modifier or Esc, which the mod does not read as a key press.
-struct KeyOption {unsigned vk;const char* name;const char* label;};
-const std::vector<KeyOption>& keyOptions();
-unsigned parseKey(const std::string& name,unsigned fallback);   // by name ("K", "F8"); "off" is 0; anything else: fallback
-std::string keyName(unsigned vk);                                // the name parseKey takes ("off" for 0)
-// The line under a key ("": nothing to say): the game does something with it as well, or, for the job board's and the shove key, one of the mod's own
-// keys is there already, or the other of the two (`other`). `mods`: it is one of ownkeys.h, which never meet each other. No key is named in it: the
-// names in the launcher's texts are the chosen ones.
-std::string keyWarning(const common::ownkeys::Board&,unsigned vk,bool mods,unsigned other=0);
-inline constexpr unsigned BodyMetresMax=10000,CutsceneVoteMin=10,CutsceneVoteMax=120,CutsceneWindowMin=10,CutsceneWindowMax=600;
+// The line under a key of the mod ("": nothing to say): the game does something with it as well. No key is named in it: the names in the
+// launcher's texts are the chosen ones.
+std::string keyWarning(unsigned vk);
 // launcher.ini [launcher]: a value that is missing or not valid is the default. The old umbrella key new_group_features is ignored
 // (the features it held are on by default) and never written again.
 GroupChoices groupChoicesFromIni(const std::string& ini);
@@ -111,13 +101,12 @@ std::vector<CharacterEntry> characterEntries(const std::string& serverRule);
 // for a pick that is not Sam and is offered and allowed; characters (the server's rule, as the server canonicalised it) only when it
 // is not all; show_characters and self_character only when the player turned them off.
 std::string characterConfig(const Session&);
-// job_board_key and hostile_key, written only when the config built so far (`soFar`) has what they need: the job board key
-// needs jobs, the hostile key needs hostile mode.
 // The rule open_play (Session::openPlay): jobs, the job finder on F11, and the Strandbox where everyone may publish; only the keys not written
-// yet. Hostile matches can be chosen there: shoves only, on U unless the player set a key of their own.
-constexpr unsigned PlayKey=0x7a,OpenShoveKey=0x55;
+// written yet. Hostile matches can be chosen there: shoves only.
+constexpr unsigned PlayKey=0x7a,ShoveKey=0x55;
 std::string openPlayConfig(const Session&,const std::string& soFar);
-std::string keyChoicesConfig(const Session&,const std::string& soFar);
+// "hostile_key": the shove of a hostile race is on U, written when the config built so far (`soFar`) has hostile mode.
+std::string shoveKeyConfig(const Session&,const std::string& soFar);
 // The Strandbox key (",\"strandbox_key\":117"), which the caller writes beside strandbox.
 std::string strandboxKeyConfig();
 }

@@ -42,9 +42,9 @@ build/face.o: face.cpp face.h ../mod/widefonts.h ../mod/widelines.h ../common/to
 FACE_OBJ = build/face.o build/face_win.o build/face_imgui.o build/face_words.o build/tongue.o
 build/face-shot: face_shot.cpp face.cpp face_words.cpp face.h startwatch.h ../mod/overlay_shot.h ../common/tongue.cpp ../common/build/tongue_tables.inc | build
 	$(HOSTCXX) -std=c++17 -O2 -w face_shot.cpp face.cpp face_words.cpp ../common/tongue.cpp ../vendor/imgui/imgui.cpp ../vendor/imgui/imgui_draw.cpp ../vendor/imgui/imgui_tables.cpp ../vendor/imgui/imgui_widgets.cpp -o $@
-build/openstrand.exe: $(FACE_OBJ) face_win.h face.h main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) options_text.h portmap.h reach.h steamlink.h steamlink_win.h portmap_win.h voice_wasapi_win.cpp challenges.h ../mod/route.h launcher.rc launcher.manifest assets/openstrand.ico ../docs/assets/openstrand-logo-white.png ../docs/assets/openstrand-logo-dark.png build/version.rc ../dist/diag.ps1 ../dist/diag-rules.json ../mod/build/identity.h | build
+build/openstrand.exe: $(FACE_OBJ) face_win.h face.h main.cpp padnav.cpp theme.cpp $(SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) options_text.h portmap.h reach.h steamlink.h steamlink_win.h portmap_win.h voice_wasapi_win.cpp ../mod/route.h launcher.rc launcher.manifest assets/openstrand.ico ../docs/assets/openstrand-logo-white.png ../docs/assets/openstrand-logo-dark.png build/version.rc ../dist/diag.ps1 ../dist/diag-rules.json ../mod/build/identity.h | build
 	$(WINDRES) launcher.rc -o build/launcher-res.o
-	$(CXX) $(FLAGS) -DCOOP_VERSION='"$(VERSION)"' -municode -mwindows main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) voice_wasapi_win.cpp $(FACE_OBJ) build/launcher-res.o -o $@ -lwinmm -ld3d11 -ldxgi -ld3dcompiler_47 -ldwmapi -limm32 -lcomctl32 -lgdiplus -lcomdlg32 -lshell32 -lole32 -loleaut32 -luuid -lws2_32 -liphlpapi -lbcrypt -lwinhttp
+	$(CXX) $(FLAGS) -DCOOP_VERSION='"$(VERSION)"' -municode -mwindows main.cpp padnav.cpp theme.cpp $(SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) voice_wasapi_win.cpp $(FACE_OBJ) build/launcher-res.o -o $@ -lwinmm -ld3d11 -ldxgi -ld3dcompiler_47 -ldwmapi -limm32 -lcomctl32 -lgdiplus -lcomdlg32 -lshell32 -lole32 -loleaut32 -luuid -lws2_32 -liphlpapi -lbcrypt -lwinhttp
 build/core-test: core_test.cpp $(SRC) ../world/signatures.cpp ../world/signatures.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror core_test.cpp $(SRC) ../world/signatures.cpp -o $@
 # The install core shared with Setup (install.h), in fake folders.
@@ -56,15 +56,6 @@ build/saves-test: saves_test.cpp saves_vectors.h $(SRC) | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror saves_test.cpp $(SRC) -o $@
 build/testsaves-test: testsaves_test.cpp saves_vectors.h $(SRC) | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror testsaves_test.cpp $(SRC) -o $@
-# The Challenges tab without its window (challenges.h, ../docs/reference/features/route-challenges.md "Launcher
-# integration"), with the mod's route core.
-CHALLENGE_SRC = challenges.cpp
-build/challenges-test: challenges_test.cpp challenges.h $(CHALLENGE_SRC) ../mod/route.h $(SRC) | build
-	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror challenges_test.cpp $(CHALLENGE_SRC) $(SRC) ../world/signatures.cpp -o $@
-challenges-test: build/challenges-test
-	./build/challenges-test
-	python3 -B ../mod/mutants.py --sources "challenges_test.cpp $(CHALLENGE_SRC) $(SRC) ../world/signatures.cpp" --prefix build/mutant-challenges- CHALLENGES_EDIT_POINTS CHALLENGES_SEND_FAILED CONFIG_ROUTE_DROPPED CHALLENGES_TEST_MARK && echo KILLED 4 launcher challenge mutants
-.PHONY: challenges-test
 # Job publishing credentials: opt-in host/join preparation, generated config and diagnostics, without a game.
 JOBS_TEST_SRC = jobs_test.cpp $(SRC) ../world/signatures.cpp
 build/jobs-test: $(JOBS_TEST_SRC) | build
@@ -85,7 +76,7 @@ test: jobs-test
 FORCE:
 # The tests that used to be one recipe of `test`: one target each, so tools/test_par.py runs them side by side. `test`
 # itself has no recipe (tools/make_shard.py lists its prerequisites). Files they share are built by the rules above.
-LAUNCHER_PARTS = launcher-core-test challenges-test launcher-testsaves-test launcher-group-test launcher-identity-test launcher-owner-test launcher-collections-test launcher-invite-test
+LAUNCHER_PARTS = launcher-core-test launcher-testsaves-test launcher-group-test launcher-identity-test launcher-owner-test launcher-collections-test launcher-invite-test
 launcher-core-test: build/core-test build/install-test build/saves-test
 	python3 -B test_core.py
 launcher-testsaves-test: build/testsaves-test
@@ -187,7 +178,7 @@ build/update-test: $(UPDATE_TEST_SRC) update.h update_stage.h ../dist/sha256.h .
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(UPDATE_TEST_SRC) -o $@
 update-test: build/update-test
 	./build/update-test
-	python3 -B ../mod/mutants.py --sources "$(UPDATE_TEST_SRC)" --prefix build/mutant-update- UPDATE_NUMERIC UPDATE_SEMVER_PRE UPDATE_TAG_PATH UPDATE_URL_ANY UPDATE_ASSET_CHOICE UPDATE_DRAFT UPDATE_URL_TAG UPDATE_OFF UPDATE_DAILY UPDATE_PRERELEASE_OPTIN UPDATE_OLDER UPDATE_HASH_NAME UPDATE_GAME UPDATE_QUERY UPDATE_OFFLINE_LOUD UPDATE_SKIPPED UPDATE_SIZE UPDATE_HASH_SKIP UPDATE_STAGE_HASH UPDATE_STAGE_NAME && echo KILLED 20 launcher update mutants
+	python3 -B ../mod/mutants.py --sources "$(UPDATE_TEST_SRC)" --prefix build/mutant-update- UPDATE_NUMERIC UPDATE_SEMVER_PRE UPDATE_TAG_PATH UPDATE_URL_ANY UPDATE_ASSET_CHOICE UPDATE_DRAFT UPDATE_URL_TAG UPDATE_OFF UPDATE_DAILY UPDATE_PRERELEASE_OPTIN UPDATE_OLDER UPDATE_HASH_NAME UPDATE_GAME UPDATE_QUERY UPDATE_OFFLINE_LOUD UPDATE_SIZE UPDATE_HASH_SKIP UPDATE_STAGE_HASH UPDATE_STAGE_NAME && echo KILLED 19 launcher update mutants
 test: update-test
 .PHONY: update-test
 
@@ -203,7 +194,7 @@ build/padnav-test: $(PADNAV_TEST_SRC) padnav.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(PADNAV_TEST_SRC) -o $@
 padnav-test: build/padnav-test
 	./build/padnav-test
-	python3 -B ../mod/mutants.py --sources "$(PADNAV_TEST_SRC)" --prefix build/mutant-padnav- PADNAV_DISCONNECT PADNAV_HYSTERESIS PADNAV_DEADZONE PADNAV_HELD_BUTTON PADNAV_FRESH PADNAV_FIRST_DELAY PADNAV_NO_WRAP PADNAV_FOCUS_BEHIND PADNAV_FOCUS_TIER PADNAV_LIST_EDGE PADNAV_BACK_COMBO PADNAV_DIALOG_BACK PADNAV_PAGES_BEHIND PADNAV_START PADNAV_OSK_LIMIT PADNAV_OSK_UTF8 PADNAV_OSK_PASTE PADNAV_LOSS PADNAV_JOIN_LIST PADNAV_FOCUS_EDGE && echo KILLED 20 launcher pad navigation mutants
+	python3 -B ../mod/mutants.py --sources "$(PADNAV_TEST_SRC)" --prefix build/mutant-padnav- PADNAV_DISCONNECT PADNAV_HYSTERESIS PADNAV_DEADZONE PADNAV_HELD_BUTTON PADNAV_FRESH PADNAV_FIRST_DELAY PADNAV_NO_WRAP PADNAV_FOCUS_BEHIND PADNAV_FOCUS_TIER PADNAV_LIST_EDGE PADNAV_BACK_COMBO PADNAV_DIALOG_BACK PADNAV_PAGES_BEHIND PADNAV_START PADNAV_OSK_LIMIT PADNAV_OSK_UTF8 PADNAV_OSK_PASTE PADNAV_LOSS PADNAV_FOCUS_EDGE && echo KILLED 19 launcher pad navigation mutants
 test: padnav-test
 .PHONY: padnav-test
 
@@ -263,31 +254,25 @@ test: steamlink-test
 .PHONY: steamlink-test
 .PHONY: portmap-test
 
-# Public servers list: the directory address, the list and its validation (checked against the directory's own check),
-# the ping, the order and the join, without a window; then over real sockets against a running directory and server.
-PUBLIST_TEST_SRC = publiclist_test.cpp $(SRC) ../world/signatures.cpp ../directory/protocol.cpp
-build/publiclist-test: $(PUBLIST_TEST_SRC) ../directory/protocol.h | build
-	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror -pthread $(PUBLIST_TEST_SRC) -o $@
-publiclist-unit-test: build/publiclist-test
+# The main server: its rules, the job of the day, job links and the join, without a window or a network.
+PUBLIST_TEST_SRC = publiclist_test.cpp $(SRC) ../world/signatures.cpp
+build/publiclist-test: $(PUBLIST_TEST_SRC) publiclist.h | build
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(PUBLIST_TEST_SRC) -o $@
+publiclist-test: build/publiclist-test
 	./build/publiclist-test
-	python3 -B ../mod/mutants.py --sources "$(PUBLIST_TEST_SRC)" --prefix build/mutant-publist- PUBLIST_ADDRESS PUBLIST_TEXT PUBLIST_PUBLIC_ADDRESS PUBLIST_SCHEMA PUBLIST_FORMAT PUBLIST_ROWS PUBLIST_EXPIRED PUBLIST_DUPLICATE PUBLIST_PING_ID PUBLIST_PING_CLOCK PUBLIST_PING_DEADLINE PUBLIST_SORT PUBLIST_UNREACHED PUBLIST_FULL PUBLIST_JOIN_ONLY PUBLIST_JOIN_PORT PUBLIST_JOIN_RELAY PUBLIST_JOIN_PREFIX PUBLIST_PLACE_URL PUBLIST_PLACE_FORMAT PUBLIST_PLACE_ANSWER PUBLIST_PLACE_ROW PUBLIST_PLACE_EXPIRED PUBLIST_PLACE_REGION PUBLIST_PLACE_VERSION PUBLIST_PLACE_PING PUBLIST_REGIONS PUBLIST_REGION_NEAREST && echo KILLED 28 launcher public servers list mutants
-../directory/build/openstrand-directory: FORCE
-	$(MAKE) -C ../directory build/openstrand-directory
-publiclist-socket-test: build/publiclist-test ../directory/build/openstrand-directory ../world/build/openstrand-server
-	python3 -B test_publiclist.py build/publiclist-test ../directory/build/openstrand-directory ../world/build/openstrand-server
-publiclist-test: publiclist-unit-test publiclist-socket-test
+	python3 -B ../mod/mutants.py --sources "$(PUBLIST_TEST_SRC)" --prefix build/mutant-publist- PUBLIST_PUBLIC_ADDRESS PUBLIST_UNREACHED PUBLIST_FULL PUBLIST_JOIN_ONLY PUBLIST_JOIN_PORT PUBLIST_JOIN_RELAY PUBLIST_JOIN_PREFIX && echo KILLED 7 launcher main server mutants
 test: publiclist-test
-.PHONY: publiclist-test publiclist-unit-test publiclist-socket-test
+.PHONY: publiclist-test
 
 # The option text: every control of the launcher window and every launcher.ini key has a plain explanation
 # (options_text.h, ../docs/reference/launcher-options.md), read from main.cpp as text, and the explanations follow the
 # documentation style.
-OPTIONS_TEST_SRC = options_text_test.cpp options_text.cpp voice_client.cpp voice.cpp challenges.cpp $(SRC) ../world/signatures.cpp
+OPTIONS_TEST_SRC = options_text_test.cpp options_text.cpp voice_client.cpp voice.cpp $(SRC) ../world/signatures.cpp
 build/options-text-test: $(OPTIONS_TEST_SRC) options_text.h group_features.h main.cpp ../mod/build/identity.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(OPTIONS_TEST_SRC) -o $@
 options-text-test: build/options-text-test
 	./build/options-text-test main.cpp
-	python3 -B ../mod/mutants.py --sources "$(OPTIONS_TEST_SRC)" --prefix build/mutant-options- OPTIONS_TABLE_SHORT OPTIONS_NO_STATUS OPTIONS_NO_WHO OPTIONS_NO_WHEN OPTIONS_EMPTY_TEXT OPTIONS_JARGON OPTIONS_LONG OPTIONS_MISSING_INI OPTIONS_MISSING_CONTROL OPTIONS_STORY_STATUS OPTIONS_STORY_WHO OPTIONS_STORY_HOST OPTIONS_NEW_PLAIN OPTIONS_SHARED_NEW OPTIONS_SCAN_NO_MISSING OPTIONS_TRIED_WORDS OPTIONS_GROUP_LOAD_NEEDS OPTIONS_BUILT_LABELLED OPTIONS_BADGE_WORDS OPTIONS_STORY_NEEDS OPTIONS_FINISH_HOST --args "main.cpp" && echo KILLED 22 launcher option text mutants
+	python3 -B ../mod/mutants.py --sources "$(OPTIONS_TEST_SRC)" --prefix build/mutant-options- OPTIONS_TABLE_SHORT OPTIONS_NO_STATUS OPTIONS_NO_WHO OPTIONS_NO_WHEN OPTIONS_EMPTY_TEXT OPTIONS_JARGON OPTIONS_LONG OPTIONS_MISSING_INI OPTIONS_MISSING_CONTROL OPTIONS_STORY_STATUS OPTIONS_STORY_WHO OPTIONS_STORY_HOST OPTIONS_NEW_PLAIN OPTIONS_SHARED_NEW OPTIONS_TRIED_WORDS OPTIONS_GROUP_LOAD_NEEDS OPTIONS_BUILT_LABELLED OPTIONS_BADGE_WORDS OPTIONS_STORY_NEEDS OPTIONS_FINISH_HOST --args "main.cpp" && echo KILLED 21 launcher option text mutants
 test: options-text-test
 .PHONY: options-text-test
 
@@ -297,7 +282,7 @@ build/advice-test: $(ADVICE_TEST_SRC) advice.h options_text.h group_features.h |
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror $(ADVICE_TEST_SRC) -o $@
 advice-test: build/advice-test
 	./build/advice-test
-	python3 -B ../mod/mutants.py --sources "$(ADVICE_TEST_SRC)" --prefix build/mutant-advice- ADVICE_UNFINISHED ADVICE_NO_MARK ADVICE_FRESH ADVICE_FOLLOW_ALL ADVICE_FOLLOW_OWN ADVICE_LEAD ADVICE_FINISH_HOST ADVICE_WISH_HOSTS && echo KILLED 8 launcher advice mutants
+	python3 -B ../mod/mutants.py --sources "$(ADVICE_TEST_SRC)" --prefix build/mutant-advice- ADVICE_NO_MARK ADVICE_FRESH ADVICE_FOLLOW_ALL ADVICE_FOLLOW_OWN ADVICE_LEAD ADVICE_FINISH_HOST ADVICE_WISH_HOSTS && echo KILLED 7 launcher advice mutants
 test: advice-test
 .PHONY: advice-test
 

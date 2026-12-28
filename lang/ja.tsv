@@ -2612,7 +2612,6 @@ No invite yet? Your friend gets one when they choose Host a game.	まだ招待�
 # ==== Launcher: play online page
 You opened a link to a job. Your game starts on the main server, and the job is waiting for you there.	ジョブのリンクを開きました。ゲームはメインサーバーで始まり、そこでジョブが待っています。
 Looking at the main server...	メインサーバーを確認中...
-You have no co-op save yet, so the game would start a new story, and jobs are out in the open world. Copy a save you have first: Saves, Copy my saves into co-op.	コープのセーブがまだないので、ゲームは新しいストーリーで始まり、ジョブはオープンワールドにあります。先に手持ちのセーブをコピーしてください：セーブ、「セーブをコープにコピー」。
 A world you share with everyone here. In the game, F11 always finds something to do: matches, deliveries and fights that other players made, and who is around.	ここにいるみんなと共有するワールドです。ゲーム内のF11で、ほかのプレイヤーが作った対戦、配達、戦闘や、今いる人をいつでも探せます。
 Which save do you play with?	どのセーブで遊びますか？
 Ready-made: everything unlocked	用意されたセーブ：すべて解放済み
@@ -2806,17 +2805,10 @@ Co-op saves repaired	コープのセーブを修復しました
 Episode {#1}	エピソード{#1}
 {#1} played	プレイ{#1}
 From: {1}	元：{1}
-No test saves yet.	テストセーブはまだありません。
-Get test saves... opens the release page: download openstrand-test-saves-<version>.zip and put it beside the launcher (no need to extract it).	「テストセーブを入手...」でリリースページが開きます：openstrand-test-saves-<version>.zip をダウンロードして、ランチャーの隣に置いてください（展開は不要）。
-Choose a test save.	テストセーブを選んでください。
 Close the game before using a test save.	テストセーブを使う前にゲームを閉じてください。
 Use the test save "{1}"?	テストセーブ「{1}」を使いますか？
-Your current co-op saves move to a backups folder (never deleted).	いまのコープのセーブはバックアップフォルダに移動します（削除はされません）。
 The test save is signed for your {1} account.	テストセーブは、あなたの{1}アカウント用に署名されています。
 Your ordinary {1} saves are not touched.	通常の{1}のセーブには触れません。
-Use this test save	このテストセーブを使う
-Start the game with Play solo, Host or Join.	「ひとりで遊ぶ」「ホスト」「参加」のいずれかでゲームを始めてください。
-Test save ready	テストセーブの準備完了
 
 # ==== Launcher: installing and removing OpenStrand from the launcher
 OpenStrand cannot be installed into this game folder yet.	OpenStrandはこのゲームフォルダにはまだインストールできません。
@@ -3648,17 +3640,13 @@ Joining the group's server at {1}; {2} using separate co-op saves.	{1}のグル�
 
 # ==== Launcher: public servers page (status lines and buttons)
 {1} Enter the address of a server directory above (https://HOST), then choose Refresh.	{1} 上のサーバーディレクトリのアドレス(https://HOST)を入力して、「更新」を押してください。
-Reading the list and pinging the servers...	一覧を読み込み、サーバーにpingを送っています...
 {#1} server, {#2} answered.	{#1}台のサーバー、{#2}台が応答。
 {#1} servers, {#2} answered.	{#1}台のサーバー、{#2}台が応答。
 {#1} more were not pinged.	さらに{#1}台はpingしていません。
 {#1} invalid listings were ignored.	無効な掲載を{#1}件無視しました。
-Choose a region first. Refresh the list if there is none.	先に地域を選んでください。ない場合は一覧を更新してください。
 Asking the directory for the best server in {1}...	ディレクトリに{1}で最適なサーバーを問い合わせ中...
 Joining {1} in {2}.	{2}の{1}に参加中。
 Looking at the main server. Try again in a moment.	メインサーバーを確認中です。少し待ってもう一度試してください。
-Choose a server from the list first. Refresh the list if it is empty.	先に一覧からサーバーを選んでください。空の場合は一覧を更新してください。
-Join selected server	選択したサーバーに参加
 Play online	オンラインで遊ぶ
 Start the normal game	通常のゲームを起動
 Play solo	ひとりで遊ぶ
@@ -3671,33 +3659,17 @@ Windows system folder is unavailable.	Windowsのシステムフォルダが使�
 Windows could not start PowerShell (error {#1}).	WindowsがPowerShellを起動できませんでした（エラー{#1}）。
 Diagnostics is taking longer than expected. The exporter is still working; check the Desktop for the zip.	診断に予想より時間がかかっています。エクスポーターはまだ作業中です。デスクトップにzipがないか確認してください。
 Clipboard is busy. Try {1} again.	クリップボードが使用中です。もう一度{1}を試してください。
-Cannot allocate the clipboard.	クリップボードを確保できません。
-Cannot write the clipboard.	クリップボードに書き込めません。
 Cannot copy. Try {1} again.	コピーできません。もう一度{1}を試してください。
 
 # ==== Launcher: challenges page
-The next game runs no challenge.	次のゲームではチャレンジを実行しません。
 The next game runs: {1}	次のゲームの実行内容：{1}
-Choose a recorded route first (press K in the game to record one).	先に記録したルートを選んでください（ゲーム内でKを押すと記録できます）。
 {1} is a whole number.	{1}は整数です。
-The corridor's width	通路の幅
-The start zone's radius	スタートゾーンの半径
-The finish zone's radius	ゴールゾーンの半径
-The grace	猶予
-The time limit	制限時間
-The number of cases	荷物の数
 This route cannot be shared so: {1}.	このルートはこのままでは共有できません：{1}。
-Host or join a group server first: challenges are kept on the group's server.	先にグループサーバーをホストするか、参加してください。チャレンジはグループのサーバーに保管されます。
-The group server has no challenges yet.	グループサーバーには、まだチャレンジがありません。
 Not published: {1}	公開されませんでした：{1}
 Published on the group server as {1}. Everyone there can run it.	グループサーバーに{1}として公開しました。そこにいる全員が実行できます。
-Challenge published	チャレンジを公開しました
-Choose a finished run first.	先に完了した記録を選んでください。
-That challenge is not on the group server: publish it there first, then run it again.	そのチャレンジはグループサーバーにありません。先にそこに公開してから、もう一度実行してください。
 Not counted: {1}	カウントされませんでした：{1}
 Counted on the test-mode board (apart from the normal one): place {#1} on {2}.	テストモードのボード（通常のものとは別）にカウントされました：{2}で{#1}位。
 Counted: place {#1} on {2}.	カウントされました：{2}で{#1}位。
-Run sent	記録を送信しました
 
 # ==== Launcher: jobs page
 Jobs on your server	あなたのサーバーのジョブ
@@ -3790,11 +3762,9 @@ Downloading {1}...	{1}をダウンロード中...
 The download did not finish.	ダウンロードが終わりませんでした。
 The download is discarded; choose Download and install again afterwards.	ダウンロードは破棄されました。あらためて「ダウンロードしてインストール」を選んでください。
 Windows could not start the new Setup. It is saved in {1}.	Windowsが新しいセットアップを起動できませんでした。{1}に保存されています。
-You chose to skip it; Download and install still works.	スキップを選びました。「ダウンロードしてインストール」は引き続き使えます。
 Check your internet connection.	インターネット接続を確認してください。
 Download it now and run its Setup?	いまダウンロードして、セットアップを実行しますか？
 Choose No to decide later: About has the button.	「いいえ」を選ぶとあとで決められます：「情報」にボタンがあります。
-Skipped. You will be told about a newer version.	スキップしました。新しいバージョンがあればお知らせします。
 
 # ==== Launcher: typing with a controller
 Type with the controller	コントローラーで入力
@@ -3812,8 +3782,6 @@ The game's own online service	ゲーム本来のオンラインサービス
 Saved:	保存しました：
 Attach this zip to a bug report. Nothing was uploaded.	このzipをバグ報告に添付してください。何もアップロードされていません。
 Diagnostics saved	診断を保存しました
-Challenge string copied. Send it to anyone who plays with OpenStrand.	チャレンジの文字列をコピーしました。OpenStrandで遊ぶ人なら誰にでも送れます。
-Paste a challenge string, or choose one of the server's.	チャレンジの文字列を貼り付けるか、サーバーのものから選んでください。
 This replaces your own mix of settings with "{1}".	自分なりの設定の組み合わせが、「{1}」に置き換わります。
 Continue?	続けますか？
 Play style	プレイスタイル
@@ -3912,11 +3880,6 @@ You find every tip in the cuff links.	Tipsはすべて手錠端末で読めま�
 Cards with tips come up on the right of the picture.	画面右にTipsのカードが出ます。
 Pages after a delivery go by themselves	配達後のページを自動で進める
 Loading screens close by themselves	ロード画面を自動で閉じる
-Skip scenes the game repeats	繰り返されるシーンをスキップ
-Skip every cutscene	すべてのカットシーンをスキップ
-Fewer labels on loaded cargo	積んだ荷物のラベルを減らす
-No labels on loaded cargo	積んだ荷物のラベルをなくす
-Choose another server from a list	一覧から別のサーバーを選ぶ
 ‹  Back	‹  戻る
 Change...	変更...
 Invite your friends	友だちを招待
@@ -3927,14 +3890,10 @@ Stay on the game's own online service while we play	遊んでいる間はゲー�
 Paste the invite your friend sent you. It starts with DSG- or openstrand://	友だちから届いた招待を貼り付けてください。DSG-またはopenstrand://で始まります
 Your friend chooses Host a game and sends you the invite. Join starts your game on their server.	友だちが「ゲームをホスト」を選んで招待を送ります。「参加」を押すと、友だちのサーバーでゲームが始まります。
 Host and play	ホストして遊ぶ
-Server directory address (the list is read from it; no address is built in)	サーバーディレクトリのアドレス（一覧はここから読み込み。アドレスは組み込まれていません）
-Region	地域
-Join the best server in this region	この地域の最適なサーバーに参加
 Stop voice	ボイスを停止
 Group settings	グループ設定
 Game and launcher	ゲームとランチャー
 About and help	情報とヘルプ
-Challenges	チャレンジ
 Jobs	ジョブ
 
 # ==== Launcher: Saves page (controls)
@@ -3944,34 +3903,13 @@ Close the game before you make a backup. The newest 5 are kept.	バックアッ�
 Open co-op save folder	コープのセーブフォルダを開く
 Back up co-op saves	コープのセーブをバックアップ
 Copy my saves into co-op	セーブをコープにコピー
-Ready-made co-op saves to start from (a separate download beside each release)	すぐ使えるコープのセーブ（各リリースの横にある別ダウンロード）
-Get test saves...	テストセーブを入手...
 Co-op saves	コープのセーブ
 Test saves	テストセーブ
 
 # ==== Launcher: Challenges page (controls)
 In development	開発中
 In development — not ready for testing.	開発中 — テスト準備ができていません。
-Recorded routes (press K in the game to start and stop recording; the newest first)	記録したルート（ゲーム内でKを押すと記録の開始と停止。新しい順）
-Corridor m	通路 m
-Start zone m	スタートゾーン m
-Finish zone m	ゴールゾーン m
-Grace s	猶予 秒
-Minutes (0 none)	分（0はなし）
-Cases (0 none)	荷物（0はなし）
 No vehicles	車両禁止
-Copy string	文字列をコピー
-Run it next game	次のゲームで実行
-Publish on the group server	グループサーバーに公開
-Run a challenge: paste a DSR1- string, or choose one of the group server's (Refresh)	チャレンジを実行：DSR1-の文字列を貼り付けるか、グループサーバーのものから選びます（更新）
-Refresh the server's challenges	サーバーのチャレンジを更新
-Run this challenge next game	次のゲームでこのチャレンジを実行
-Run no challenge	チャレンジを実行しない
-Your runs (a finished run of a server's challenge can go on its board)	あなたの記録（サーバーのチャレンジを完了した記録はボードに載せられます）
-Send to server	サーバーに送信
-Make a challenge	チャレンジを作る
-Run a challenge	チャレンジを実行
-Your runs	あなたの記録
 
 # ==== Launcher: Jobs page (controls)
 Most liked	いいね順
@@ -4022,7 +3960,6 @@ Wire version: {#1}	通信バージョン：{#1}
 Project and issue tracker	プロジェクトと問題トラッカー
 Remove OpenStrand from the game	ゲームからOpenStrandを削除
 Check for updates	更新を確認
-Skip this version	このバージョンをスキップ
 Check for updates once a day	1日1回更新を確認
 Also offer pre-releases (release candidates)	プレリリース（リリース候補）も案内する
 About	情報
@@ -4046,31 +3983,19 @@ Leading story orders:	ストーリー依頼の主導：
 These settings act in group play, from the next game start.	これらの設定は、次のゲーム開始から、グループプレイで働きます。
 Quick chat wheel: hold X	クイックチャットホイール：Xを長押し
 Watch other players' deliveries	ほかのプレイヤーの配達を見る
-Story bosses together (everyone)	ストーリーボスを一緒に（全員）
-Fights together: offer mine, join others' (everyone)	一緒に戦う：自分の戦闘を提示し、他人の戦闘に参加（全員）
 Skipping a cutscene:	カットシーンのスキップ：
 Watching a friend's cutscene:	友だちのカットシーンの視聴：
-Waiting for votes (10 to 120 s)	投票の待ち時間（10〜120秒）
-Players enter within (10 to 600 s)	プレイヤーが入れる時間内（10〜600秒）
-Other players' characters far away (saves frame rate; 0 means never)	遠くのほかのプレイヤーのキャラクター（フレームレートを節約。0は無効）
-Simplified beyond (m)	簡易表示にする距離（m）
-Hidden beyond (m)	非表示にする距離（m）
 New — please test	新機能 — テストにご協力を
 Helping each other	助け合い
 Seeing each other	お互いが見える
 The shared world	共有ワールド
 Fights and bosses	戦闘とボス
 Keys	キー
-Help a caught player struggle free (everyone)	捕まったプレイヤーが抜け出すのを助ける（全員）
-Carry a player who is down: H (everyone)	倒れたプレイヤーを運ぶ：H（全員）
 Load cargo onto a friend's vehicle: hand-over key (everyone)	友だちの車両に荷物を積む：受け渡しキー（全員）
 Gestures: number pad 1 to 5	ジェスチャー：テンキーの1〜5
 Player list: hold O	プレイヤー一覧：Oを長押し
-Share Odradek scans (everyone)	オドラデクのスキャンを共有（全員）
 Share map pins (everyone)	マップのピンを共有（全員）
 Signals of players near (everyone)	近くのプレイヤーの合図（全員）
-Shouts (everyone)	叫び声（全員）
-Blood for a player who is down: N (everyone)	倒れたプレイヤーに血液を：N（全員）
 Lost cargo notices (everyone)	落とし物の通知（全員）
 Materials and repairs together (everyone)	資材と修理を一緒に（全員）
 Signs at once (everyone)	サインをすぐ反映（全員）
@@ -4087,9 +4012,6 @@ Footpaths walked together (everyone)	一緒に歩いた道（全員）
 Timefall wear in step (everyone)	時雨による劣化を同期（全員）
 Ziplines across players (everyone)	プレイヤー間のジップライン（全員）
 Shared delivery board: P (everyone)	共有の配達ボード：P（全員）
-Boss Battle replays together (everyone)	ボス戦のリプレイを一緒に（全員）
-Key for the job board:	ジョブボード用のキー：
-Key to shove in a hostile race:	妨害レースで突き飛ばすキー：
 Your group:	あなたのグループ：
 Something to play:	遊ぶものを探す：
 All the co-op keys (hold):	協力プレイの全キー（長押し）：
@@ -4115,51 +4037,24 @@ Every key the mod uses, what it does, and another one for it if you like.	Modが
 A line under a key says when the game uses that one too.	ゲームも使っているキーなら、その下に表示されます。
 Back to the usual keys	元のキーに戻す
 Puts every co-op key back where it was at first.	協力プレイのキーをすべて最初の状態に戻します。
-The job board's key and the one to shove stay as you chose them.	ジョブボードのキーと突き飛ばすキーは、選んだままです。
 The game uses this key too: both react.	ゲームもこのキーを使います。両方が反応します。
 The game's own list of its keys opens with it too.	ゲーム自身のキー一覧も開きます。
 Steam takes a picture with it too.	Steamのスクリーンショットも撮られます。
-One of the keys above is there already: both react.	上のどれかがすでにこのキーを使っています。両方が反応します。
-The job board and the shove are on one key: both react.	ジョブボードと突き飛ばしが同じキーです。両方が反応します。
 The line under a setting says what your present choice means. "Everyone" means it only works between players who both have it on.	設定の下の行に、現在の選択の意味が表示されます。「全員」は、両方がオンにしているプレイヤー間でのみ働くことを意味します。
 My character	自分のキャラクター
 I have played this before	プレイ経験者向け
 Story	ストーリー
 Playing together	一緒に遊ぶ
 Cutscenes	カットシーン
-Other characters	ほかのキャラクター
 In development — not ready for testing	開発中 — テスト準備ができていません
 Unfinished	未完成
 
 # ==== Launcher: public servers (the list, the main server, errors)
-No directory address is set.	ディレクトリのアドレスが設定されていません。
-The directory address is too long.	ディレクトリのアドレスが長すぎます。
-The directory address must start with http:// or https://.	ディレクトリのアドレスは http:// または https:// で始まる必要があります。
-The directory address has no usable host name.	ディレクトリのアドレスに使えるホスト名がありません。
-The directory address must be a host name or numeric IPv4 address, without a user name.	ディレクトリのアドレスは、ユーザー名なしのホスト名または数字のIPv4アドレスにしてください。
-The directory address has an invalid port.	ディレクトリのアドレスのポートが無効です。
-The directory address has no query, fragment or odd characters: only the host and a path.	ディレクトリのアドレスには、クエリ、フラグメント、特殊な文字は使えません：ホストとパスだけにしてください。
-The directory address has no dot segments or empty path parts.	ディレクトリのアドレスには、ドットセグメントや空のパス部分は使えません。
-That region cannot be asked for.	その地域は問い合わせできません。
-This launcher's version cannot be sent to a directory.	このランチャーのバージョンはディレクトリに送れません。
-The directory's list is too large.	ディレクトリの一覧が大きすぎます。
-The directory's answer is not a server list.	ディレクトリの応答がサーバー一覧ではありません。
-The directory's list has another format. Update the launcher.	ディレクトリの一覧の形式が違います。ランチャーを更新してください。
-The directory's list has more servers than a directory keeps.	ディレクトリの一覧に、ディレクトリが保持できる数を超えるサーバーがあります。
 {1} Set the directory address under Settings, or in launcher.ini as directory=https://HOST.	{1} 「設定」でディレクトリのアドレスを設定するか、launcher.iniに directory=https://HOST と書いてください。
-The directory did not answer. Check the address and your connection.	ディレクトリが応答しませんでした。アドレスと接続を確認してください。
 The directory answered {#1} instead of its list. Check the address.	ディレクトリが一覧ではなく{#1}を返しました。アドレスを確認してください。
-The directory's answer is not a placement.	ディレクトリの応答が割り当てではありません。
-The directory's placement has another format. Update the launcher.	ディレクトリの割り当ての形式が違います。ランチャーを更新してください。
-The directory answered for another region.	ディレクトリが別の地域について応答しました。
-The directory placed a server whose listing is not valid. It is not joined.	ディレクトリが、掲載が無効なサーバーを割り当てました。参加しません。
-The directory placed a server whose listing has expired. Try again.	ディレクトリが、掲載の期限が切れたサーバーを割り当てました。もう一度試してください。
-The directory placed a server of another region. It is not joined.	ディレクトリが別の地域のサーバーを割り当てました。参加しません。
-The directory placed a server that runs another version of OpenStrand. It is not joined.	ディレクトリが、別のバージョンのOpenStrandで動くサーバーを割り当てました。参加しません。
 The directory answered {#1} instead of a placement. Check the address.	ディレクトリが割り当てではなく{#1}を返しました。アドレスを確認してください。
 No server in {1} has a free place for this version of OpenStrand. Choose another region or refresh the list.	{1}には、このバージョンのOpenStrandに空きのあるサーバーがありません。別の地域を選ぶか、一覧を更新してください。
 {#1} ms	{#1}ms
-Oceania	オセアニア
 The server at the main address is another one. Check for an update of OpenStrand.	メインのアドレスにあるサーバーは別のものです。OpenStrandの更新を確認してください。
 The main server's rules cannot be used for playing online now.	メインサーバーのルールは、いまオンラインプレイに使えません。
 The main server gave an answer this version cannot read. Check for an update of OpenStrand.	メインサーバーが、このバージョンでは読めない応答を返しました。OpenStrandの更新を確認してください。
@@ -4171,9 +4066,7 @@ Job of the day	今日のジョブ
 Job of the day. Best: {1}	今日のジョブ　最高：{1}
 The job of the day: {1}. Your game starts on the main server, and the job is waiting for you there.	今日のジョブ：{1}。ゲームはメインサーバーで始まり、ジョブがそこで待っています。
 {#1} playing now	いま{#1}人がプレイ中
-This server did not answer the launcher's ping, so it is not offered. Refresh the list or choose another.	このサーバーはランチャーのpingに応答しなかったため、表示されません。一覧を更新するか、別のものを選んでください。
 This server is full.	このサーバーは満員です。
-This listing is not a public server's. It is not joined.	この掲載は公開サーバーのものではありません。参加しません。
 
 # ==== Launcher: errors when starting a game or reading settings and saves
 Refusing a reparse path.	リパースパスを拒否しています。
@@ -4382,13 +4275,7 @@ test mode	テストモード
 best {1} by {2}	ベスト{1}（{2}）
 test mode: {#1} run	テストモード：{#1}回の記録
 test mode: {#1} runs	テストモード：{#1}回の記録
-not a challenge list	チャレンジの一覧ではありません
-a challenge in the list is damaged	一覧のチャレンジが壊れています
 The server did not answer.	サーバーが応答しませんでした。
-This server has no challenges (it is older than them).	このサーバーにはチャレンジがありません（チャレンジより古いバージョンです）。
-The server's answer has no id.	サーバーの応答にIDがありません。
-Only a finished run goes to the server.	サーバーに送れるのは、完了した記録だけです。
-The server's answer has no place.	サーバーの応答に順位がありません。
 
 # ==== Launcher: the host finished a story order (offers at the next start)
 The staged save is unavailable.	ステージングされたセーブが利用できません。
@@ -4433,7 +4320,6 @@ The same switch as in Group settings.	グループ設定と同じスイッチで
 The score, the likes and the grade after a delivery run through without a key.	配達後のスコア、いいね、評価が、キー操作なしで進みます。
 You still get all of it.	内容はすべて受け取れます。
 A loading screen that is done goes away without a key.	ロードが終わった画面は、キー操作なしで閉じます。
-Scenes the game shows again and again, as handing in an order, the private room and the lift, are skipped by themselves; new ones play.	依頼の納品、プライベート・ルーム、リフトなど、何度も表示されるシーンは自動でスキップされます。初めてのものは再生されます。
 Every cutscene that can be skipped is skipped by itself, the story too.	スキップできるカットシーンは、ストーリーも含めてすべて自動でスキップされます。
 On your vehicles and carriers one package of each kind keeps its name and light, the rest have none.	自分の車両とフローターでは、各種類の荷物1つだけが名前と光を保ち、それ以外はなくなります。
 Cargo on the ground is marked as before.	地面の荷物はこれまでどおり印がつきます。
@@ -4441,27 +4327,12 @@ Packages on your vehicles and carriers have no name and no light.	自分の車�
 Cargo on the ground is marked as before, and so is the vehicle.	地面の荷物と車両は、これまでどおり印がつきます。
 Play on the main OpenStrand server with everyone: your own story and save, and matches and deliveries other players made.	OpenStrandのメインサーバーで、みんなと遊びます：自分のストーリーとセーブで、ほかのプレイヤーが作った対戦と配達を楽しめます。
 No invite is needed.	招待は不要です。
-Shows servers other people run, from a list whose address you enter, with how quickly each one answers.	アドレスを入力した一覧から、ほかの人が運営するサーバーを、応答速度つきで表示します。
 Last mode	前回のモード
-Remembers whether you last chose to host, join, play solo or use a public server, so the launcher opens on it.	最後に、ホスト、参加、ひとりで遊ぶ、公開サーバーのどれを選んだかを覚えて、ランチャーがそれで開きます。
 Group invite	グループの招待
 Where to join.	参加先。
 Paste the group invite your friend sent you, or their OpenStrand link.	友だちから届いたグループの招待、またはOpenStrandのリンクを貼り付けてください。
 Join starts your game on their server.	「参加」を押すと、友だちのサーバーでゲームが始まります。
 Main button	メインボタン
-Does what the chosen mode says: hosts a group server and plays, joins a friend's group, starts solo play or joins the selected public server.	選んだモードの動作を行います：グループサーバーをホストして遊ぶ、友だちのグループに参加する、ひとりで遊ぶ、または選んだ公開サーバーに参加する。
-List address	一覧のアドレス
-The address of the list of public servers.	公開サーバーの一覧のアドレス。
-No list is built in: paste the address of one you trust.	一覧は組み込まれていません：信頼できるもののアドレスを貼り付けてください。
-Only the request for the list is sent.	送信されるのは、一覧の要求だけです。
-Asks the list for its servers again and measures how quickly each one answers.	一覧にサーバーをもう一度問い合わせ、それぞれの応答速度を測ります。
-Shows only the servers of one region.	1つの地域のサーバーだけを表示します。
-The best-server button chooses among them.	最適サーバーのボタンは、その中から選びます。
-Join the best server	最適なサーバーに参加
-Asks the list for the least busy server of your region and joins it.	一覧に、あなたの地域でいちばん空いているサーバーを問い合わせて、参加します。
-Public servers	公開サーバー
-The servers of the list, with their players and how quickly they answered.	一覧のサーバーを、プレイヤー数と応答速度つきで表示します。
-Select one and use the main button.	1つ選んで、メインボタンを押してください。
 Stops sending your voice to the others until you click it again.	もう一度クリックするまで、あなたの声をほかの人に送りません。
 You still hear them.	相手の声は聞こえます。
 Stops playing the others' voices and your own until you click it again.	もう一度クリックするまで、ほかの人の声と自分の声の再生を止めます。
@@ -4518,50 +4389,6 @@ Co-op play never writes to your ordinary saves.	コープでは、通常のセ�
 Copies your co-op saves into a backup folder, so you can go back to them.	コープのセーブをバックアップフォルダにコピーして、いつでも戻れるようにします。
 Copies your ordinary saves into the co-op folder as a starting point.	通常のセーブを、出発点としてコープのフォルダにコピーします。
 The ordinary saves stay as they are.	通常のセーブはそのまま残ります。
-Saves made for testing: a new game, or a game far along.	テスト用に作られたセーブ：ニューゲーム、またはかなり進んだゲーム。
-They are used only for co-op play.	コープでのみ使われます。
-Puts the selected test save in your co-op folder.	選んだテストセーブを、コープのフォルダに置きます。
-The save you had there is kept in a backup folder.	そこにあったセーブはバックアップフォルダに残ります。
-Get test saves	テストセーブを入手
-Opens the page in your browser where the test saves can be downloaded.	テストセーブをダウンロードできるページをブラウザで開きます。
-Nothing is installed until you choose a save.	セーブを選ぶまで、何もインストールされません。
-Recorded routes	記録したルート
-The routes you recorded in the game with K, newest first.	ゲーム内でKで記録したルートを、新しい順に表示します。
-Select one to give it rules.	1つ選んで、ルールを設定します。
-Challenge name	チャレンジ名
-The name other players see for this challenge.	ほかのプレイヤーに表示される、このチャレンジの名前。
-Corridor	通路
-How wide the allowed path around the route is, in metres.	ルートのまわりで許される道の幅（m）。
-Leaving it for too long fails the run.	長く外れると、記録は失敗になります。
-Start zone	スタートゾーン
-The size of the circle around the start, in metres.	スタート地点のまわりの円の大きさ（m）。
-The clock starts when you leave it into the corridor.	そこから通路に出たときに、タイマーが始まります。
-Finish zone	ゴールゾーン
-The size of the circle around the finish, in metres.	ゴールのまわりの円の大きさ（m）。
-Reaching it ends the run.	そこに着くと、記録が終わります。
-Grace	猶予
-How many seconds you may stay outside the corridor before the run fails.	記録が失敗になるまでに、通路の外にいてよい秒数。
-The minutes a run may take. 0 means no limit.	記録にかけてよい分数。0は無制限。
-Cases to carry	運ぶ荷物
-The fewest cases you must carry during the run. 0 means no rule.	記録中に運ばなければならない最少の荷物の数。0はルールなし。
-Forbids bikes, trucks and riding along on another player's vehicle during the run.	記録中の、バイク、トラック、ほかのプレイヤーの車両への同乗を禁止します。
-Copies the challenge as a line of text that you can send to anyone, who can then paste it to run it.	チャレンジを1行のテキストとしてコピーします。誰にでも送れて、貼り付ければ実行できます。
-Makes this challenge the one your next game runs.	このチャレンジを、次のゲームで実行するものにします。
-Puts the challenge on your group server for its players to run, if the server's rules allow it.	サーバーのルールが許す場合、チャレンジをグループサーバーに置いて、そのプレイヤーが実行できるようにします。
-Paste a challenge	チャレンジを貼り付け
-Where you paste the text of a challenge someone sent you.	誰かが送ってきたチャレンジのテキストを貼り付ける場所。
-Server's challenges	サーバーのチャレンジ
-The challenges published on your group server.	グループサーバーに公開されているチャレンジ。
-Select one to run it.	1つ選ぶと実行できます。
-Asks your group server for its challenges again.	グループサーバーに、チャレンジをもう一度問い合わせます。
-Makes the challenge you pasted or selected the one your next game runs.	貼り付けたか選んだチャレンジを、次のゲームで実行するものにします。
-Your next game runs no challenge.	次のゲームではチャレンジを実行しません。
-Your finished runs.	完了した記録。
-A run of a challenge from the server can be sent to its board.	サーバーのチャレンジの記録は、そのボードに送れます。
-Sends the selected run to the board of its challenge on the group server.	選んだ記録を、グループサーバー上のそのチャレンジのボードに送ります。
-Chosen challenge	選択したチャレンジ
-The challenge your next game runs.	次のゲームで実行するチャレンジ。
-It is cleared with Run no challenge.	「チャレンジを実行しない」で解除されます。
 Sort jobs	ジョブを並べ替え
 Chooses the order of the job list.	ジョブ一覧の並び順を選びます。
 Filter jobs	ジョブを絞り込み
@@ -4621,7 +4448,6 @@ Opens the play styles: what is shared, how cutscenes and orders work, for everyo
 Open my router's port	ルーターのポートを開放
 The game folder, how many players you see, voice chat and links.	ゲームフォルダ、見えるプレイヤーの数、ボイスチャット、リンク。
 Your play style, your character and what you share with the players near you.	プレイスタイル、キャラクター、近くのプレイヤーと共有するもの。
-Record a route in the game and race others on it.	ゲーム内でルートを記録して、ほかの人とそのルートで競います。
 Jobs other players made on your group server.	グループサーバーで、ほかのプレイヤーが作ったジョブ。
 The version, updates, the guide and bug reports.	バージョン、更新、ガイド、バグ報告。
 Build other players' structures	他プレイヤーの建設物を建てる
@@ -4660,7 +4486,6 @@ One player who is away holds up the others.	離れている人が1人いると�
 Own pace	マイペース
 Sets the group settings so that you see each other and play your own stories side by side, nobody waits for anybody and the new co-op features are off.	お互いが見えて、それぞれのストーリーを並んで遊び、誰も待たず、新しいコープ機能はオフになるように、グループ設定を整えます。
 Puts every group setting back to the recommended style.	グループ設定をすべて、おすすめのスタイルに戻します。
-Your keys and distances stay as they are.	キーと距離の設定はそのままです。
 Everyone uses my choices	全員が自分の選択を使う
 When you host a group server, everyone who joins uses your group settings for that session.	グループサーバーをホストすると、参加する全員が、そのセッションではあなたのグループ設定を使います。
 Quick chat, gestures, the player list and keys stay theirs.	クイックチャット、ジェスチャー、プレイヤー一覧、キーは、各自のものです。
@@ -4703,46 +4528,63 @@ The default is 120.	初期値は120です。
 Shortest cutscene that moves you	移動の対象になる最短のカットシーン
 Cutscenes shorter than this many seconds, from 0 (any length) to 600, never move you; they may still start where you are.	この秒数（0=どの長さでも〜600）より短いカットシーンでは移動しません。いまいる場所で始まることはあります。
 The default is 15.	初期値は15です。
-Waiting for votes	投票の待ち時間
-How many seconds, from 10 to 120, you wait for the others to vote before you can skip alone.	ほかの人の投票を待つ秒数（10〜120）。それを過ぎると、ひとりでスキップできます。
-Does nothing while everyone skips alone.	全員が各自でスキップする設定のときは、何もしません。
-Players in a cutscene together	一緒にカットシーンに入る時間
-How many seconds apart, from 10 to 600, players can enter the same cutscene and still vote together.	同じカットシーンに入り、そのまま一緒に投票できる、時間差の秒数（10〜600）。
 Quick chat wheel	クイックチャットホイール
 Hold X in the game to pick one of eight fixed lines to say to the group.	ゲーム内でXを長押しすると、グループに話す8つの定型文から1つ選べます。
 Needs text chat on the server.	サーバーのテキストチャットが必要です。
 Watch a player near you make a delivery through their view, from the player list (hold O).	プレイヤー一覧（Oを長押し）から、近くのプレイヤーの配達をその人の視点で見ます。
 Needs Player list and other players shown.	「プレイヤー一覧」と他プレイヤーの表示が必要です。
 Story bosses together	ストーリーボスを一緒に
-Players near each other fight a story boss together, with one health bar for all of them.	近くのプレイヤー同士が、全員で1つの体力ゲージのストーリーボスと一緒に戦います。
 Fights together	一緒に戦う
-A fight with catchers in your game is offered to the players near you, who may join as visitors, and your game joins the fights they offer.	あなたのゲームでのキャッチャーとの戦闘が近くのプレイヤーに提示され、ゲストとして参加できます。あなたのゲームも、相手が提示した戦闘に参加します。
 The MULEs and Homo Demens of a camp go for the player they would fight, in whichever game, and hits count for everyone.	拠点のミュールとホモ・デメンスが、どのゲームでも戦う相手のプレイヤーに向かい、攻撃は全員に反映されます。
 Needs the server to share enemies and other players shown.	サーバーの敵の共有と、他プレイヤーの表示が必要です。
 MULEs and BTs react to every Sam	ミュールとBTがすべてのサムに反応
 MULEs and BTs react to every Sam (everyone; recommended)	ミュールとBTがすべてのサムに反応（全員。おすすめ）
 BTs go for whoever they hear, and you see it.	BTは音を聞いた相手に向かい、その様子が見えます。
-Simple characters beyond	これより遠くは簡易表示
-Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies.	この距離（m）より遠い他プレイヤーのキャラクターは、影も布も描画されません。0は簡易化しません。
-This saves frame rate.	フレームレートを節約できます。
-Hidden characters beyond	これより遠くは非表示
-Beyond this distance, in metres, other players' characters are hidden and shown as markers. 0 never hides.	この距離（m）より遠い他プレイヤーのキャラクターは非表示になり、マーカーで表示されます。0は非表示にしません。
 Help a caught player struggle free	捕まったプレイヤーが抜け出すのを助ける
-Press N next to a player caught by a BT to help them struggle free.	BTに捕まったプレイヤーのそばでNを押すと、抜け出すのを助けます。
 Needs other players shown.	他プレイヤーの表示が必要です。
 Carry a player who is down	倒れたプレイヤーを運ぶ
-Press H next to a player who is down or caught to carry them, and again to set them down.	倒れた、または捕まったプレイヤーのそばでHを押すと運び、もう一度押すと降ろします。
-H is also the hand-over key: it carries while a player near you is down or caught, and hands over otherwise.	Hは受け渡しキーでもあります：近くのプレイヤーが倒れている、または捕まっているときは運び、それ以外では受け渡します。
 Load cargo onto a friend's vehicle	友だちの車両に荷物を積む
 Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it.	ほかのプレイヤーのトラック、バイク、フローターのそばで受け渡しキーを押すと、持っている荷物を積みます。
 Needs other players shown and a server that keeps the cases.	他プレイヤーの表示と、荷物を保持するサーバーが必要です。
 Signals of players near	近くのプレイヤーの合図
-Players near you who are down, caught or calling are told to you by name, with their blood and stamina.	近くで倒れている、捕まっている、呼んでいるプレイヤーが、名前と血液、スタミナつきで知らされます。
+A friend who is caught or down gets no help from you: no struggling free, no carrying, no blood.	捕まった、または倒れた友だちを助けられません。抜け出す手助けも、運ぶことも、血液を渡すこともできません。
+All	すべて
+Does what the chosen mode says: hosts a group server and plays, joins a friend's group, starts solo play or joins the main server.	選んだモードの動作を行います：グループサーバーをホストして遊ぶ、友だちのグループに参加する、ひとりで遊ぶ、またはメインサーバーに参加する。
+Each of you fights your own boss, and catchers alone.	それぞれが自分のボスと戦い、キャッチャーとはひとりで戦います。
+Every cutscene	すべてのカットシーン
+Fights together (everyone)	一緒に戦う（全員）
+Friends near each other fight one story boss with one health bar.	近くにいる友だち同士は、体力バーが一つの同じストーリーボスと戦います。
+They may enter your fight with catchers as visitors, and your game joins theirs.	ゲストとしてキャッチャーとの戦闘に参加でき、あなたのゲームも相手の戦闘に参加します。
+Friends near you who are down, caught or calling are told to you by name, and a call within 80 m is voiced on their body.	近くで倒れた、捕まった、または呼びかけている友だちの名前が知らされ、80m以内の呼びかけはその体から声として聞こえます。
+Help each other	助け合う
+Help each other: N and H (everyone)	助け合う：NとH（全員）
+Labels on loaded cargo	積んだ荷物のラベル
+Labels on loaded cargo:	積んだ荷物のラベル：
+N next to a friend helps them struggle free when caught, and gives them blood when down.	友だちのそばでNを押すと、捕まっていれば抜け出すのを助け、倒れていれば血液を渡します。
+H carries them, and hands over cargo when nobody near you needs carrying.	Hを押すと運びます。近くに運ぶ必要のある人がいないときは、荷物を渡します。
+Names and lights on the packages your vehicles and carriers hold: all, one of each kind, or none.	乗り物やキャリアに積んだ荷物の名前と光：すべて、種類ごとに一つ、またはなし。
+The same choice as in Group settings.	グループ設定と同じ選択です。
+Names and lights on the packages your vehicles and carriers hold: all, one package of each kind, or none.	乗り物やキャリアに積んだ荷物の名前と光：すべて、種類ごとに一個、またはなし。
+Next to a friend who is caught or down: N helps them struggle free or gives them blood, H carries them.	捕まった、または倒れた友だちのそばで：Nは抜け出すのを助けるか血液を渡し、Hは運びます。
+H carries while you carry one or a friend near you is down or caught, else it hands over cargo.	誰かを運んでいる間や、近くの友だちが倒れたり捕まったりしている間はHで運び、それ以外は荷物を渡します。
+One of each kind	種類ごとに一つ
+Players near each other fight a story boss with one health bar.	近くにいるプレイヤー同士は、体力バーが一つのストーリーボスと戦います。
+A fight with catchers is offered to them, they may join as visitors, and your game joins theirs.	キャッチャーとの戦闘は相手にも知らされ、ゲストとして参加できます。あなたのゲームも相手の戦闘に参加します。
+Players near you who are down, caught or calling are told to you by name, with their blood and stamina, and a call within 80 m is voiced on their body.	近くで倒れた、捕まった、または呼びかけているプレイヤーが、名前と血液とスタミナとともに知らされ、80m以内の呼びかけはその体から声として聞こえます。
+Your keys stay as they are.	キーの設定はそのままです。
+Remembers whether you last chose to host, join, play solo or play online, so the launcher opens on it.	最後に、ホスト、参加、ひとりで遊ぶ、オンラインで遊ぶのどれを選んだかを覚えて、ランチャーがそれで開きます。
+Scenes the game repeats	ゲームが繰り返すシーン
+Skip cutscenes by themselves	カットシーンを自動でスキップ
+Skip cutscenes by themselves:	カットシーンを自動でスキップ：
+The server did not answer the launcher, so it is not offered.	サーバーがランチャーに応答しなかったため、表示されません。
+This is not a public server's address.	これは公開サーバーのアドレスではありません。
+It is not joined.	参加しません。
+Which cutscenes are skipped without you asking: none, the scenes the game repeats (an order handed in, the private room, the lift), or every one, the story too.	操作なしでスキップするカットシーン：なし、ゲームが繰り返すシーン（依頼の納品、プライベート・ルーム、リフト）、またはストーリーを含むすべて。
+Needs nothing else; works alone too.	ほかには何も必要ありません。ひとりでも動作します。
+Which cutscenes are skipped without you asking: none, the scenes the game repeats, or every one, the story too.	操作なしでスキップするカットシーン：なし、ゲームが繰り返すシーン、またはストーリーを含むすべて。
+You are not told when a friend near you is down or caught, and calls are silent.	近くの友だちが倒れたり捕まったりしても知らされず、呼びかけは無音です。
 Shouts	叫び声
-A call from a player within 80 m is voiced on their body.	80m以内のプレイヤーの呼びかけが、その人の体から声として聞こえます。
-Needs Signals of players near.	「近くのプレイヤーの合図」が必要です。
 Blood for a player who is down	倒れたプレイヤーに血液を
-Press N next to a player who is down or caught to give them blood.	倒れた、または捕まったプレイヤーのそばでNを押すと、血液を分けます。
 Lost cargo notices	落とし物の通知
 You are told when another player delivers cargo you lost.	ほかのプレイヤーが、あなたが落とした荷物を届けたときに知らせます。
 Needs the server's notice key, which a current server gives.	サーバーの通知キーが必要です。最新のサーバーにはあります。
@@ -4769,7 +4611,6 @@ For players who know the game.	ゲームを知っているプレイヤー向け�
 Needs nothing else; works in every mode and alone.	ほかには何も必要ありません。どのモードでも、ひとりでも動作します。
 For players who do not read the tips.	ヒントを読まないプレイヤー向け。
 In a group with a vote it votes for you.	投票があるグループでは、自動で投票します。
-For players who have seen it all.	すべて見たことがあるプレイヤー向け。
 Others see you as this character, and with See myself as my character on, so do you.	ほかの人にはこのキャラクターに見えます。「自分も選んだキャラクターで見る」をオンにすると、自分にもそう見えます。
 A few characters that draw nothing outside their cutscene are not offered, and a server may allow only some.	カットシーン以外では何も描画されない一部のキャラクターは選べず、サーバーが一部のみ許可することもあります。
 Sam, Fragile and Cliff (naked) are naked on purpose.	サム、フラジャイル、クリフ（裸）は、意図的に裸です。
@@ -4789,7 +4630,6 @@ Player list	プレイヤー一覧
 Hold O to list the players on the server with distance and state.	Oを長押しすると、サーバーのプレイヤーが、距離と状態つきで一覧表示されます。
 [ and ] mark one and show where they are; the camera does not follow them.	[ と ] で1人を選んで位置を表示します。カメラはその人を追いません。
 Share Odradek scans	オドラデクのスキャンを共有
-When you scan, the players near you are told what it found, as a message and marks.	スキャンすると、近くのプレイヤーに、見つかったものがメッセージとマークで知らされます。
 Share map pins	マップのピンを共有
 The pins you put on your map show on the other players' maps with your name, and theirs on yours.	自分のマップに立てたピンが、あなたの名前つきでほかのプレイヤーのマップに表示され、相手のピンも自分のマップに表示されます。
 The server's map rule must allow it.	サーバーのマップのルールが許可している必要があります。
@@ -4814,16 +4654,6 @@ Shared delivery board	共有の配達ボード
 Press P, then Next page, to see the other players' active orders with destination and cargo.	Pを押してから「次のページ」で、ほかのプレイヤーの進行中の依頼を、目的地と荷物つきで見られます。
 The server's board rule must allow it.	サーバーのボードのルールが許可している必要があります。
 Boss Battle replays together	ボス戦のリプレイを一緒に
-A Boss Battle replay you start also starts in the private rooms of players who chose this, and you fight one boss.	自分が始めたボス戦のリプレイが、これを選んだプレイヤーのプライベート・ルームでも始まり、1体のボスと一緒に戦います。
-Needs a group server that shares enemies, and Story bosses together for one shared boss.	敵を共有するグループサーバーと、1体の共有ボスのための「ストーリーボスを一緒に」が必要です。
-Key for the job board	ジョブボード用のキー
-A key that opens the job board in the game, besides the menu on F7.	F7のメニューのほかに、ゲーム内でジョブボードを開くキー。
-Off keeps F7 only.	オフにするとF7だけです。
-Needs jobs: queue one or turn on Publish jobs from Strandbox.	ジョブが必要です：1つキューに入れるか、「Strandboxのジョブを公開」をオンにしてください。
-Key to shove in a hostile race	妨害レースで突き飛ばすキー
-A key that shoves a nearby runner in a hostile race.	妨害レースで近くの走者を突き飛ばすキー。
-Off leaves only the job's own shove.	オフにすると、ジョブ自体の突き飛ばしだけになります。
-Needs a job queued as hostile.	妨害ありでキューに入れたジョブが必要です。
 F1 does the same.	F1でも同じです。
 Opens the OpenStrand page in your browser, where you can report a problem.	ブラウザでOpenStrandのページを開きます。問題はそこから報告できます。
 Saves a zip of logs for a bug report on your desktop.	バグ報告用のログのzipを、デスクトップに保存します。
@@ -4831,8 +4661,6 @@ Takes OpenStrand out of the game folder.	OpenStrandをゲームフォルダか�
 Asks the release page whether a newer version exists.	新しいバージョンがあるか、リリースページに問い合わせます。
 Nothing about you is sent.	あなたに関する情報は送信されません。
 Downloads the newer version, checks it and installs it.	新しいバージョンをダウンロードし、検証して、インストールします。
-Stops the launcher from offering this version again.	ランチャーが、このバージョンを二度と案内しないようにします。
-A later one is still offered.	さらに新しいバージョンは引き続き案内されます。
 Check once a day	1日1回確認
 Asks the release page for a newer version once a day.	1日1回、新しいバージョンがあるかリリースページに問い合わせます。
 Offer pre-releases	プレリリースを案内
@@ -4943,19 +4771,7 @@ You talk by text chat or voice only.	話せるのはテキストチャットか�
 You can watch a friend's view.	友だちの視点を見られます。
 Your own porter stands still meanwhile, so stop somewhere safe.	その間、自分のポーターは立ち止まるので、安全な場所で止まりましょう。
 You see friends when they are near you or on the map.	友だちは、近くにいるか、マップ上でだけ見えます。
-Players near each other fight one boss with one health bar.	近くのプレイヤー同士が、1つの体力ゲージの1体のボスと戦います。
-Those who do not want it should keep away.	望まない人は、近づかないでください。
-Each of you fights your own boss, side by side.	それぞれが、並んで自分のボスと戦います。
-Friends near you may enter your fight with catchers as visitors, and your game joins a friend's fight when you are near.	近くの友だちが、ゲストとしてキャッチャーとの戦闘に参加できます。近くにいれば、あなたのゲームも友だちの戦闘に参加します。
 You can be hurt in it.	その中でダメージを受けることがあります。
-You fight catchers alone and are left out of friends' fights.	キャッチャーとはひとりで戦い、友だちの戦闘には加わりません。
-Friends near you who are down, caught or calling are told to you by name.	近くで倒れている、捕まっている、呼んでいる友だちが、名前つきで知らされます。
-You are not told when a friend near you is down or caught.	近くの友だちが倒れたり捕まったりしても、知らされません。
-A friend's call within 80 m is voiced on their body.	80m以内の友だちの呼びかけが、その体から声として聞こえます。
-Needs signals.	合図が必要です。
-Calls are silent.	呼びかけは無音です。
-Press N next to a friend who is down or caught to give them blood.	倒れた、または捕まった友だちのそばでNを押すと、血液を分けます。
-You cannot give a friend blood.	友だちに血液を分けられません。
 You are told when a friend delivers cargo you lost.	あなたが落とした荷物を友だちが届けたとき、知らされます。
 You are not told.	知らされません。
 Materials and repairs of a structure follow the structure, whoever pays.	建設物の資材と修理は、誰が払っても、その建設物に反映されます。
@@ -4980,17 +4796,11 @@ Scenes the game shows again and again (handing in an order, the private room, th
 New ones play.	初めてのものは再生されます。
 You skip the scenes you know yourself.	知っているシーンは、自分でスキップします。
 In a group with a vote, it votes for you.	投票があるグループでは、自動で投票します。
-Cutscenes play.	カットシーンは再生されます。
 Every package on a vehicle has its name and a strand of light.	車両のすべての荷物に、名前と一筋の光がつきます。
 A friend's question to finish a story order early opens as a dialog of the game's own, where you agree or decline.	友だちがストーリー依頼の早期完了を求めると、ゲーム本来のダイアログが開き、同意か拒否を選べます。
 Questions to finish early come as short messages; you answer with the group panel's keys.	早期完了の質問は短いメッセージで届き、グループパネルのキーで答えます。
 Cases of a shared story order show where they lie on the ground, and the map marks each one.	共有されたストーリー依頼の荷物が、地面にある場所に表示され、マップにもそれぞれ印がつきます。
 You see shared story cases only in the game's own view and the story panel.	共有されたストーリーの荷物は、ゲーム本来の表示とストーリーパネルでだけ確認できます。
-Press N next to a caught friend to help them.	捕まった友だちのそばでNを押すと、助けられます。
-A caught player has to struggle free alone.	捕まったプレイヤーは、ひとりで抜け出さなければなりません。
-Press H next to a friend who is down or caught.	倒れた、または捕まった友だちのそばでHを押します。
-H also hands over cargo: while a friend near you is down or caught, or you carry one, H carries; otherwise it hands over.	Hは荷物の受け渡しもします：近くの友だちが倒れている、捕まっている、またはすでに運んでいる間は運び、それ以外では受け渡します。
-A player who is down waits for the game to bring them back.	倒れたプレイヤーは、ゲームが復帰させるのを待ちます。
 Your hand-over key puts the cargo you hold onto a friend's vehicle.	受け渡しキーで、持っている荷物を友だちの車両に積みます。
 A case that does not fit is left beside it.	入りきらない荷物は、そのそばに置かれます。
 Only the owner loads a vehicle.	車両に積めるのは、持ち主だけです。
@@ -4999,8 +4809,6 @@ Friends near you see it.	近くの友だちにも見えます。
 No gestures.	ジェスチャーはありません。
 Hold O to see who is on the server, how far away and in what state.	Oを長押しすると、サーバーにいる人と、その距離や状態がわかります。
 You find friends on the map only.	友だちを探せるのは、マップ上だけです。
-Friends near you are told what your scan found, as a message and marks.	スキャンで見つかったものが、近くの友だちにメッセージとマークで知らされます。
-Your scans are yours alone.	スキャンは、自分だけのものです。
 Your pins show on your friends' maps with your name, and theirs on yours.	自分のピンが、名前つきで友だちのマップに表示され、友だちのピンも自分のマップに表示されます。
 The map gets busier.	マップがにぎやかになります。
 Your pins are yours alone.	ピンは、自分だけのものです。
@@ -5021,8 +4829,6 @@ Missing links are repaired and levels raised in your world.	足りない接続�
 Friends' ziplines may not connect to yours.	友だちのジップラインが、あなたのものにつながらないことがあります。
 P, then Next page, lists what the others are delivering and where.	Pを押してから「次のページ」で、ほかの人が何をどこへ配達中かわかります。
 You have to ask what the others are delivering.	ほかの人が何を配達しているかは、尋ねなければなりません。
-A replay you start also starts for friends in their private rooms who chose this, whatever they are doing there, and you fight one boss together; with story bosses together on, a whale or titan replay is that one shared boss.	自分が始めたリプレイが、これを選んだ友だちのプライベート・ルームでも、何をしていても始まり、一緒に1体のボスと戦います。「ストーリーボスを一緒に」がオンなら、クジラやタイタンのリプレイは、その1体の共有ボスになります。
-Each of you replays alone.	それぞれが、ひとりでリプレイします。
 Off: {1}	オフ：{1}
 On: {1}	オン：{1}
 {1} (recommended)	{1}（おすすめ）
@@ -5241,8 +5047,6 @@ This server makes no collections (an OpenStrand server from before them).	この
 This server takes no collections (an OpenStrand server from before them).	このサーバーはコレクションを受け付けません（それ以前のOpenStrandサーバー）。
 This server does not support job publishing.	このサーバーはジョブの公開に対応していません。
 This server does not allow that.	このサーバーでは許可されていません。
-Could not reach the directory.	ディレクトリに接続できませんでした。
-Enter the address of a server directory above (https://HOST), then choose Refresh.	上にサーバーディレクトリのアドレス（https://HOST）を入力して、「更新」を選んでください。
 different version {1}	別のバージョン{1}
 Connect to the group server before liking a job.	ジョブにいいねをする前に、グループサーバーに接続してください。
 Read this server's job rules first.	先に、このサーバーのジョブのルールを読んでください。

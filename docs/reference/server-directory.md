@@ -182,11 +182,10 @@ check the group: it only carries the tag. See the [server's region group](../hos
 Rows sort by server ID. Treat `(owner_key, server_id)` as identity; an expired server ID can be registered by
 another key. Heartbeat metadata is host reported; verification proves control and a recent HTTP answer.
 
-The launcher client ([Public servers list](features/public-servers-list.md)) requires `format == 1`, ignores additional
-response fields, bounds the response size and row count, and keeps no cached rows (a read is on request).
-A client that caches rows discards them once `expires_at <= time + elapsed_monotonic_seconds`. Render all
+A client requires `format == 1`, ignores additional
+response fields and bounds the response size and row count. A client that caches rows discards them once `expires_at <= time + elapsed_monotonic_seconds`. Render all
 strings as text. Construct the HTTP base `http://ADDRESS:PORT[/PREFIX]` and UDP endpoint `ADDRESS:RELAY_PORT`.
-Read `/coop/policy` at that base and perform the launcher's own ping before offering a join. The directory's
+Read `/coop/policy` at that base and ping the server before offering a join. The directory's
 probe does not promise present reachability, a compatible build, membership or a safe server. This list
 does not grant the owner key's authority to a player.
 

@@ -383,8 +383,8 @@ status = "Experimental"
 verified = "2026-11-18"
 record = "docs/VERIFICATION.md#route-challenges"
 next = "live-test"
-task = "Publish a challenge from the launcher's Challenges tab to a group server and run it there, so the tab is seen on a real screen and the server's board counts the run (the tab is built and tested without a screen; the live run of 2026-11-18 used one game)."
-test = "Setup: join a group server. Do: press **K** to record a line, open the launcher's **Challenges** tab, name it, publish it, choose it for the next game, start the game and run the line. Expect: the run is checked in the info log and appears on the server's board for that challenge."
+task = "Publish a recorded challenge to a group server and run it there, so the server's board counts the run (the live run of 2026-11-18 used one game)."
+test = "Developer test: join a group server. Do: press **K** to record a line, publish it with the server's challenge call, name it in the `route` key of a hand-written `mod.json`, start the game and run the line. Expect: the run is checked in the info log."
 needs = "game"
 
 [[feature]]
@@ -424,8 +424,8 @@ focus = false
 status = "In development"
 record = "docs/reference/features/route-challenges.md#test-mode-results"
 next = "live-test"
-task = "Finish one route challenge in a game with test mode on and check the result file, the launcher's Challenges tab and the server's board all mark it (built and tested without the game: the mark in the result file and the track, the server's separate board, the launcher; job boards do not take it yet)."
-test = "Setup: a group server with challenges allowed and one published challenge; a game with test mode on (**Test mode** in the launcher's Settings) running it. Do: finish the challenge, then in the **Challenges** tab choose the run (it reads \"test mode\") and **Send to server**. Expect: the result file in the routes folder holds \"test_mode\":true; the server answers with a place on the test-mode board; the challenge's normal board does not change, and a normal run from a game without test mode still ranks on it."
+task = "Finish one route challenge in a game with test mode on and check the result file and the server's board both mark it (built and tested without the game: the mark in the result file and the track, the server's separate board; job boards do not take it yet)."
+test = "Developer test: a group server with challenges allowed and one published challenge; a game with test mode on and that challenge in the `route` key of a hand-written `mod.json`. Do: finish the challenge. Expect: the result file is marked as a test-mode run, and a run sent to the server goes on the test-mode board."
 needs = "game"
 
 # ---- Post-story mode: Jobs
@@ -3030,19 +3030,6 @@ test = "Setup: build the directory and server, choose a reachable directory host
 needs = "none"
 
 [[feature]]
-id = "public-servers-list"
-name = "A Public servers list in the launcher, with its own ping to each server"
-pillar = "foundation"
-area = "hosting"
-focus = false
-status = "In development"
-record = "docs/reference/features/public-servers-list.md"
-next = "live-test"
-task = "Run the Windows launcher against a real directory with listed servers: the list, the ping order, the refusal of a stopped or full server, the join into a game and the quick join of a region (the directory's placement, pinged and joined like a row). The directory address and its hosting remain the owner's decision."
-test = "Setup: a Windows PC with OpenStrand installed; a reachable directory with at least one opted-in public server (the hosting guide), its address from the operator. Do: open **Play**, choose **Public servers**, enter the directory address and choose **Refresh**; select the nearest server and choose **Join selected server**. Expect: each server shows name, region, players and capacity, preset, version and a ping in ms, nearest first; a server that is stopped or full is not joinable; the server's rules screen opens and the game starts on that server. With no address entered the page asks for one and sends nothing. Quick join (needs two servers of one region and the launcher's own release as their advertised version): the **Region** drop-down lists the regions once each and starts on the nearest server's; choose **Join the best server in this region**. Expect: the server the directory places (the least full of the region, the lowest ID on a tie) gets the rules screen and the game; choosing it again within two minutes gives the same server; stop that server (its listing stays up to three minutes) and the quick join says it did not answer and joins nothing; a region whose servers all run another version says no server has a free place."
-needs = "game"
-
-[[feature]]
 id = "steam-link"
 name = "Friends join a hosted group through Steam (no router, no VPN)"
 pillar = "foundation"
@@ -3480,7 +3467,7 @@ focus = false
 status = "In development"
 record = "docs/reference/features/launcher-controller.md"
 next = "live-test"
-task = "Run the launcher on Windows with a real controller, then on a Steam Deck (untested; whether the mod runs there is unknown): every page, popup, message box and the on-screen keyboard, and the Public servers page."
+task = "Run the launcher on Windows with a real controller, then on a Steam Deck (untested; whether the mod runs there is unknown): every page, popup, message box and the on-screen keyboard."
 test = "Setup: a Windows PC with OpenStrand installed, no game running, and an Xbox-style controller (XInput) connected. Do: open the launcher and use only the pad. Press **RB** and **LB** to cycle all six pages; move the focus with the D-pad and the left stick over every control of each page; on **Play** press **A** on **Your name** and type with the on-screen keyboard (**X** erases, **Y** space, **LB** Shift, **Start** Done, **B** cancels), use **Paste** after copying text elsewhere; open a drop-down in **Settings** with **A**, choose with Up and Down, accept with **A**; press **B** inside a message box; press **Start** on another page and again on **Play**. On **Play** choose **Public servers** with **A**: move to the directory address and type one with the on-screen keyboard, press **Refresh**, wait for the list (the frame returns to **Refresh**), move Down to the **Region** drop-down and change it with Left and Right, open it with **A** and accept; press **A** on **Join the best server in this region**; with a list shown move through the rows with Up and Down (leaving the list at its first and last row), press **A** on a row, then **Start**. Expect: a frame shows the focused control; every action does what the mouse click does; the pad does nothing while another window is in front; with no pad the launcher behaves as before."
 needs = "none"
 

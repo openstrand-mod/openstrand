@@ -93,13 +93,13 @@ static void choice() {
 
 static void settings() {
     Settings d=settingsFromIni("");
-    CHECK(d.check&&!d.prereleases&&d.last==0&&d.skipped.empty());
-    auto s=settingsFromIni("[launcher]\nupdate_check=0\nupdate_prereleases=1\nupdate_last=1795000000\nupdate_skipped=v0.3.0\n");
-    CHECK(!s.check&&s.prereleases&&s.last==1795000000&&s.skipped=="v0.3.0");
+    CHECK(d.check&&!d.prereleases&&d.last==0);
+    auto s=settingsFromIni("[launcher]\nupdate_check=0\nupdate_prereleases=1\nupdate_last=1795000000\n");
+    CHECK(!s.check&&s.prereleases&&s.last==1795000000);
     auto back=settingsFromIni("[launcher]\n"+[&]{std::string t;for(auto& kv:settingsPairs(s))t+=kv.first+"="+kv.second+"\n";return t;}());
-    CHECK(!back.check&&back.prereleases&&back.last==s.last&&back.skipped==s.skipped);
-    auto odd=settingsFromIni("[launcher]\nupdate_check=maybe\nupdate_last=-5\nupdate_skipped=../evil\n");
-    CHECK(odd.check&&odd.last==0&&odd.skipped.empty());
+    CHECK(!back.check&&back.prereleases&&back.last==s.last);
+    auto odd=settingsFromIni("[launcher]\nupdate_check=maybe\nupdate_last=-5\n");
+    CHECK(odd.check&&odd.last==0);
     CHECK(due(d,1795000000));                               // never checked
     Settings t;t.last=1000000;
     CHECK(!due(t,1000000+CheckInterval-1)&&due(t,1000000+CheckInterval));
@@ -153,10 +153,6 @@ static void checking() {
     net.asked.clear();s=Settings();s.check=false;
     o=check(net.fetch(),"0.2.1",s,now,false);CHECK(o.state==State::Off&&net.asked.empty());
     o=check(net.fetch(),"0.2.1",s,now,true);CHECK(o.state==State::Available);                        // ... and so does the switch
-    // A skipped version is not offered by the automatic check, but is by the button.
-    s=Settings();s.skipped="v0.3.0";
-    o=check(net.fetch(),"0.2.1",s,now,false);CHECK(o.state==State::Skipped&&o.release.tag=="v0.3.0");
-    o=check(net.fetch(),"0.2.1",s,now,true);CHECK(o.state==State::Available);
     // Offline: quiet, and not recorded as a check.
     net.down=true;
     o=check(net.fetch(),"0.2.1",Settings(),now,false);CHECK(o.state==State::Offline&&!o.asked);

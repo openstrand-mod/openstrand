@@ -44,9 +44,9 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 |---|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 0 | 82 | 48 | 0 | 130 |
 | [Working](#working) | 46 | 9 | 0 | 0 | 55 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 38 | 29 | 17 | 84 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 38 | 28 | 17 | 83 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 47 | 129 | 77 | 17 | 270 |
+| All | 47 | 129 | 76 | 17 | 269 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -319,7 +319,6 @@ Built or planned, outside this release's testing focus (story co-op). Kept; do n
 | <a id="web-dashboard"></a>Live web map and dashboard | Foundation | In development | — | [record](docs/VERIFICATION.md#live-web-map-and-dashboard) |
 | <a id="swarm"></a>Many players using the group features at once (`make -C world swarm-test`) | Foundation | In development | — | [record](docs/VERIFICATION.md#many-players-using-the-group-features-at-once) |
 | <a id="server-directory"></a>Server directory: a static site and a small API; servers register with heartbeats signed by their owner key | Foundation | In development | — | [reference](docs/reference/features/server-directory.md) |
-| <a id="public-servers-list"></a>A Public servers list in the launcher, with its own ping to each server | Foundation | In development | — | [reference](docs/reference/features/public-servers-list.md) |
 | <a id="port-mapping"></a>Router port mapping (UPnP, NAT-PMP, PCP) for players who host | Foundation | In development | — | [reference](docs/reference/features/port-mapping.md) |
 | <a id="steam-friends-discovery"></a>Steam friends' servers discovery | Foundation | Planned | — | [roadmap](docs/ROADMAP.md#before-a-public-release) |
 | <a id="vps-rename"></a>Taking over a rented server installed as `coop-world` | Foundation | In development | — | [reference](deploy/vps/README.md) |

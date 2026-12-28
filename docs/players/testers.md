@@ -100,14 +100,14 @@ under **Live tests wanted** the steps and the expected result.
   world and MULE cargo, finishing an order early), the story panel (F4), the status screen (F5), story cases on the map, cutscenes together, fights and bosses, signals, rescue, lockers and vehicles. **The main server and the Strandbox** are for testing too: matches, races and jobs with **F11**, building with **F6**, several people building one job, and above all more than two players
   at once, which nobody has tried yet. **Working** lists
   features that already pass; a run on another PC or in another home is still useful. **In development — not ready for
-  testing** (route challenges, boss replays, voice, lists of other public servers and the directory) is not for testers yet: do not report these as bugs. The two-player lobby was retired on 2026-12-07. Terms:
+  testing** (voice and the server directory) is not for testers yet: do not report these as bugs. The two-player lobby was retired on 2026-12-07. Terms:
   [GLOSSARY.md](../GLOSSARY.md#the-two-parts). The features of **New — please test** are on by default; the first start of a
   new version turns on any your launcher had off and says which, so there is nothing to switch on before a test.
 - **By what you have.** **One copy of the game:** you alone. **Two PCs:** two players, each in their own game, on
   one home network or in different homes. **No game:** reading, research and design, and the tasks of
   [CONTRIBUTING.md](../../CONTRIBUTING.md).
 - **By test saves.** A task that starts at a place in the story names the test save to use
-  ([test-saves.md](test-saves.md)): launcher **Saves**, **Use this test save**.
+  ([test-saves.md](test-saves.md)), which also says how to install it.
 
 Only the live tests are for testers. The Test result form asks for the task id: copy it from the list. A feature that is not in the list can still be tested; give its name from [STATUS.md](../../STATUS.md).
 
@@ -175,7 +175,7 @@ service](launcher.md#staying-on-the-games-own-online-service). It uses your own 
 ## Start a session
 
 1. Start **OpenStrand**. In **Play**, set your name. Use a nickname: it is shown over your character.
-2. If the task names a test save, choose it in **Saves**, **Use this test save**, so every player starts in the same
+2. If the task names a test save, [install it](test-saves.md#using-test-saves), so every player starts in the same
    place. Your own co-op saves are kept in a backups folder.
 3. To join a group server, choose **Join a friend**, paste the `DSG-...` invite and choose **Join**.
 4. The launcher shows the server's rules and asks two things: whether to share what you build there, and whether the

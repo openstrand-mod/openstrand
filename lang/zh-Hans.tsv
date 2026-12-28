@@ -2612,7 +2612,6 @@ No invite yet? Your friend gets one when they choose Host a game.	还没有邀�
 # ==== Launcher: play online page
 You opened a link to a job. Your game starts on the main server, and the job is waiting for you there.	你打开了一个任务链接。你的游戏会在主服务器上启动，任务正在那里等你。
 Looking at the main server...	正在查看主服务器...
-You have no co-op save yet, so the game would start a new story, and jobs are out in the open world. Copy a save you have first: Saves, Copy my saves into co-op.	你还没有合作存档，所以游戏会开始新的剧情，而任务在开放世界里。请先复制你已有的存档：存档，复制我的存档到合作。
 A world you share with everyone here. In the game, F11 always finds something to do: matches, deliveries and fights that other players made, and who is around.	你与这里所有人共享的世界。在游戏中按F11，随时能找到可做的事：其他玩家制作的对战、配送和战斗，以及谁在附近。
 Which save do you play with?	你用哪个存档游玩？
 Ready-made: everything unlocked	现成存档：全部解锁
@@ -2806,17 +2805,10 @@ Co-op saves repaired	合作存档已修复
 Episode {#1}	第{#1}章
 {#1} played	已玩{#1}
 From: {1}	来自：{1}
-No test saves yet.	还没有测试存档。
-Get test saves... opens the release page: download openstrand-test-saves-<version>.zip and put it beside the launcher (no need to extract it).	获取测试存档...会打开发布页面：下载 openstrand-test-saves-<version>.zip，放在启动器旁边（无需解压）。
-Choose a test save.	选择一个测试存档。
 Close the game before using a test save.	使用测试存档前请先关闭游戏。
 Use the test save "{1}"?	使用测试存档“{1}”？
-Your current co-op saves move to a backups folder (never deleted).	你当前的合作存档会移到备份文件夹（不会被删除）。
 The test save is signed for your {1} account.	这个测试存档是为你的{1}账号签名的。
 Your ordinary {1} saves are not touched.	你的普通{1}存档不会被动。
-Use this test save	使用此测试存档
-Start the game with Play solo, Host or Join.	用“单人游玩”、“主持”或“加入”启动游戏。
-Test save ready	测试存档已就绪
 
 # ==== Launcher: installing and removing OpenStrand from the launcher
 OpenStrand cannot be installed into this game folder yet.	OpenStrand目前还不能安装到这个游戏文件夹。
@@ -3648,17 +3640,13 @@ Joining the group's server at {1}; {2} using separate co-op saves.	正在加入�
 
 # ==== Launcher: public servers page (status lines and buttons)
 {1} Enter the address of a server directory above (https://HOST), then choose Refresh.	{1}请在上方输入服务器目录的地址（https://HOST），然后选“刷新”。
-Reading the list and pinging the servers...	正在读取列表并测试服务器延迟...
 {#1} server, {#2} answered.	{#1}台服务器，{#2}台有回应。
 {#1} servers, {#2} answered.	{#1}台服务器，{#2}台有回应。
 {#1} more were not pinged.	还有{#1}台没有测试延迟。
 {#1} invalid listings were ignored.	{#1}个无效条目已被忽略。
-Choose a region first. Refresh the list if there is none.	请先选择一个地区。如果没有，请刷新列表。
 Asking the directory for the best server in {1}...	正在向目录询问{1}内最好的服务器...
 Joining {1} in {2}.	正在加入{2}的{1}。
 Looking at the main server. Try again in a moment.	正在查看主服务器。请稍后再试。
-Choose a server from the list first. Refresh the list if it is empty.	请先从列表中选一台服务器。如果列表为空，请刷新。
-Join selected server	加入所选服务器
 Play online	在线游玩
 Start the normal game	启动普通游戏
 Play solo	单人游玩
@@ -3671,33 +3659,17 @@ Windows system folder is unavailable.	无法使用Windows系统文件夹。
 Windows could not start PowerShell (error {#1}).	Windows无法启动PowerShell（错误{#1}）。
 Diagnostics is taking longer than expected. The exporter is still working; check the Desktop for the zip.	诊断比预期花的时间长。导出工具仍在工作；请到桌面查看压缩包。
 Clipboard is busy. Try {1} again.	剪贴板正忙。请再试一次{1}。
-Cannot allocate the clipboard.	无法分配剪贴板。
-Cannot write the clipboard.	无法写入剪贴板。
 Cannot copy. Try {1} again.	无法复制。请再试一次{1}。
 
 # ==== Launcher: challenges page
-The next game runs no challenge.	下一局游戏不运行挑战。
 The next game runs: {1}	下一局游戏运行：{1}
-Choose a recorded route first (press K in the game to record one).	请先选一条已录制的路线（在游戏中按K来录制）。
 {1} is a whole number.	{1}必须是整数。
-The corridor's width	通道宽度
-The start zone's radius	起点区域半径
-The finish zone's radius	终点区域半径
-The grace	宽限
-The time limit	时间限制
-The number of cases	货箱数量
 This route cannot be shared so: {1}.	这条路线不能这样分享：{1}。
-Host or join a group server first: challenges are kept on the group's server.	请先主持或加入一台组服务器：挑战保存在组的服务器上。
-The group server has no challenges yet.	组服务器上还没有挑战。
 Not published: {1}	未发布：{1}
 Published on the group server as {1}. Everyone there can run it.	已作为{1}发布到组服务器。那里的所有人都能玩。
-Challenge published	挑战已发布
-Choose a finished run first.	请先选一次已完成的跑图。
-That challenge is not on the group server: publish it there first, then run it again.	那个挑战不在组服务器上：请先发布到那里，再重新跑一次。
 Not counted: {1}	不计入：{1}
 Counted on the test-mode board (apart from the normal one): place {#1} on {2}.	已计入测试模式排行榜（与正常的分开）：{2}上第{#1}名。
 Counted: place {#1} on {2}.	已计入：{2}上第{#1}名。
-Run sent	成绩已发送
 
 # ==== Launcher: jobs page
 Jobs on your server	你的服务器上的任务
@@ -3790,11 +3762,9 @@ Downloading {1}...	正在下载{1}...
 The download did not finish.	下载没有完成。
 The download is discarded; choose Download and install again afterwards.	下载内容已丢弃；之后请再次选择“下载并安装”。
 Windows could not start the new Setup. It is saved in {1}.	Windows无法启动新的安装程序。它保存在{1}。
-You chose to skip it; Download and install still works.	你选择了跳过；“下载并安装”仍然可用。
 Check your internet connection.	请检查你的网络连接。
 Download it now and run its Setup?	现在下载并运行它的安装程序？
 Choose No to decide later: About has the button.	选“否”以后再决定：“关于”里有这个按钮。
-Skipped. You will be told about a newer version.	已跳过。有更新的版本时会通知你。
 
 # ==== Launcher: typing with a controller
 Type with the controller	用手柄输入
@@ -3812,8 +3782,6 @@ The game's own online service	游戏自带的在线服务
 Saved:	已保存：
 Attach this zip to a bug report. Nothing was uploaded.	把这个压缩包附在错误报告中。没有上传任何内容。
 Diagnostics saved	诊断已保存
-Challenge string copied. Send it to anyone who plays with OpenStrand.	挑战字符串已复制。发给任何用OpenStrand玩的人。
-Paste a challenge string, or choose one of the server's.	粘贴一个挑战字符串，或选择服务器上的一个。
 This replaces your own mix of settings with "{1}".	这会用“{1}”替换你自己的设置组合。
 Continue?	继续吗？
 Play style	玩法
@@ -3912,11 +3880,6 @@ You find every tip in the cuff links.	所有提示都可以在铐环中查看。
 Cards with tips come up on the right of the picture.	提示卡片会出现在画面右侧。
 Pages after a delivery go by themselves	送货后的页面自动翻过
 Loading screens close by themselves	载入画面自动关闭
-Skip scenes the game repeats	跳过游戏重复的场景
-Skip every cutscene	跳过所有过场动画
-Fewer labels on loaded cargo	已装载货物上的标签更少
-No labels on loaded cargo	已装载货物上不显示标签
-Choose another server from a list	从列表中选择另一台服务器
 ‹  Back	‹  返回
 Change...	更改...
 Invite your friends	邀请你的好友
@@ -3927,14 +3890,10 @@ Stay on the game's own online service while we play	游玩期间保持使用游�
 Paste the invite your friend sent you. It starts with DSG- or openstrand://	粘贴好友发给你的邀请。它以DSG-或openstrand://开头
 Your friend chooses Host a game and sends you the invite. Join starts your game on their server.	你的好友选择“主持游戏”并把邀请发给你。点“加入”会在他们的服务器上启动你的游戏。
 Host and play	主持并游玩
-Server directory address (the list is read from it; no address is built in)	服务器目录地址（列表从这里读取；没有内置地址）
-Region	地区
-Join the best server in this region	加入此地区最好的服务器
 Stop voice	停止语音
 Group settings	组设置
 Game and launcher	游戏与启动器
 About and help	关于与帮助
-Challenges	挑战
 Jobs	任务
 
 # ==== Launcher: Saves page (controls)
@@ -3944,34 +3903,13 @@ Close the game before you make a backup. The newest 5 are kept.	备份前请先�
 Open co-op save folder	打开合作存档文件夹
 Back up co-op saves	备份合作存档
 Copy my saves into co-op	把我的存档复制到合作
-Ready-made co-op saves to start from (a separate download beside each release)	可直接用来开始的现成合作存档（每个版本旁边的单独下载）
-Get test saves...	获取测试存档...
 Co-op saves	合作存档
 Test saves	测试存档
 
 # ==== Launcher: Challenges page (controls)
 In development	开发中
 In development — not ready for testing.	开发中，尚未准备好测试。
-Recorded routes (press K in the game to start and stop recording; the newest first)	已录制的路线（在游戏中按K开始和停止录制；最新的在前）
-Corridor m	通道宽度（米）
-Start zone m	起点区域（米）
-Finish zone m	终点区域（米）
-Grace s	宽限（秒）
-Minutes (0 none)	分钟（0为无）
-Cases (0 none)	货箱（0为无）
 No vehicles	无载具
-Copy string	复制字符串
-Run it next game	下局游戏运行它
-Publish on the group server	发布到组服务器
-Run a challenge: paste a DSR1- string, or choose one of the group server's (Refresh)	运行挑战：粘贴DSR1-字符串，或选择组服务器上的一个（刷新）
-Refresh the server's challenges	刷新服务器的挑战
-Run this challenge next game	下局游戏运行这个挑战
-Run no challenge	不运行挑战
-Your runs (a finished run of a server's challenge can go on its board)	你的成绩（完成的服务器挑战成绩可以上榜）
-Send to server	发送到服务器
-Make a challenge	制作挑战
-Run a challenge	运行挑战
-Your runs	你的成绩
 
 # ==== Launcher: Jobs page (controls)
 Most liked	最多赞
@@ -4022,7 +3960,6 @@ Wire version: {#1}	通信版本：{#1}
 Project and issue tracker	项目与问题追踪
 Remove OpenStrand from the game	从游戏中移除OpenStrand
 Check for updates	检查更新
-Skip this version	跳过此版本
 Check for updates once a day	每天检查一次更新
 Also offer pre-releases (release candidates)	同时提供预发布版本（候选版）
 About	关于
@@ -4046,31 +3983,19 @@ Leading story orders:	带领剧情订单：
 These settings act in group play, from the next game start.	这些设置在组游玩中生效，从下次启动游戏起。
 Quick chat wheel: hold X	快速聊天轮盘：按住X
 Watch other players' deliveries	观看其他玩家的配送
-Story bosses together (everyone)	剧情首领一起打（所有人）
-Fights together: offer mine, join others' (everyone)	一起战斗：提供我的，加入别人的（所有人）
 Skipping a cutscene:	跳过过场动画：
 Watching a friend's cutscene:	观看好友的过场动画：
-Waiting for votes (10 to 120 s)	等待投票（10到120秒）
-Players enter within (10 to 600 s)	玩家进入时限（10到600秒）
-Other players' characters far away (saves frame rate; 0 means never)	远处其他玩家的角色（节省帧率；0表示从不）
-Simplified beyond (m)	超过此距离简化（米）
-Hidden beyond (m)	超过此距离隐藏（米）
 New — please test	新功能，请测试
 Helping each other	互相帮助
 Seeing each other	互相看见
 The shared world	共享世界
 Fights and bosses	战斗与首领
 Keys	按键
-Help a caught player struggle free (everyone)	帮助被抓住的玩家挣脱（所有人）
-Carry a player who is down: H (everyone)	背起被击晕的玩家：H（所有人）
 Load cargo onto a friend's vehicle: hand-over key (everyone)	把货物装到好友的载具上：交接键（所有人）
 Gestures: number pad 1 to 5	手势：小键盘1到5
 Player list: hold O	玩家列表：按住O
-Share Odradek scans (everyone)	共享奥卓德克扫描（所有人）
 Share map pins (everyone)	共享地图标记（所有人）
 Signals of players near (everyone)	附近玩家的信号（所有人）
-Shouts (everyone)	呼喊（所有人）
-Blood for a player who is down: N (everyone)	给被击晕的玩家输血：N（所有人）
 Lost cargo notices (everyone)	遗失货物通知（所有人）
 Materials and repairs together (everyone)	材料和修复一起共享（所有人）
 Signs at once (everyone)	即时标志（所有人）
@@ -4087,9 +4012,6 @@ Footpaths walked together (everyone)	一起走出的小径（所有人）
 Timefall wear in step (everyone)	同步的时间雨侵蚀（所有人）
 Ziplines across players (everyone)	玩家之间的高空滑索（所有人）
 Shared delivery board: P (everyone)	共享配送板：P（所有人）
-Boss Battle replays together (everyone)	一起观看首领战回放（所有人）
-Key for the job board:	任务板的按键：
-Key to shove in a hostile race:	敌对竞速中推搡的按键：
 Your group:	你们组：
 Something to play:	找点玩的：
 All the co-op keys (hold):	所有合作按键（按住）：
@@ -4115,51 +4037,24 @@ Every key the mod uses, what it does, and another one for it if you like.	模组
 A line under a key says when the game uses that one too.	如果游戏本身也用这个按键，下面会有一行提示。
 Back to the usual keys	恢复原来的按键
 Puts every co-op key back where it was at first.	把所有合作按键恢复到最初的位置。
-The job board's key and the one to shove stay as you chose them.	任务板和推搡的按键保持你的选择。
 The game uses this key too: both react.	游戏也用这个按键：两者都会有反应。
 The game's own list of its keys opens with it too.	它也会打开游戏自己的按键列表。
 Steam takes a picture with it too.	Steam 也会用它截图。
-One of the keys above is there already: both react.	上面已有一项在用这个按键：两者都会有反应。
-The job board and the shove are on one key: both react.	任务板和推搡在同一个按键上：两者都会有反应。
 The line under a setting says what your present choice means. "Everyone" means it only works between players who both have it on.	设置下方的那行说明你当前的选择意味着什么。“所有人”表示只有双方都开启时才在玩家之间起作用。
 My character	我的角色
 I have played this before	我以前玩过了
 Story	剧情
 Playing together	一起玩
 Cutscenes	过场动画
-Other characters	其他角色
 In development — not ready for testing	开发中，尚未准备好测试
 Unfinished	未完成
 
 # ==== Launcher: public servers (the list, the main server, errors)
-No directory address is set.	未设置目录地址。
-The directory address is too long.	目录地址太长。
-The directory address must start with http:// or https://.	目录地址必须以http://或https://开头。
-The directory address has no usable host name.	目录地址没有可用的主机名。
-The directory address must be a host name or numeric IPv4 address, without a user name.	目录地址必须是主机名或数字IPv4地址，不含用户名。
-The directory address has an invalid port.	目录地址的端口无效。
-The directory address has no query, fragment or odd characters: only the host and a path.	目录地址不能有查询、片段或奇怪的字符：只能是主机和路径。
-The directory address has no dot segments or empty path parts.	目录地址不能有点段或空的路径部分。
-That region cannot be asked for.	无法请求那个地区。
-This launcher's version cannot be sent to a directory.	这个启动器的版本无法发送到目录。
-The directory's list is too large.	目录的列表太大。
-The directory's answer is not a server list.	目录的回答不是服务器列表。
-The directory's list has another format. Update the launcher.	目录的列表是另一种格式。请更新启动器。
-The directory's list has more servers than a directory keeps.	目录的列表里服务器数量超过目录允许保留的数量。
 {1} Set the directory address under Settings, or in launcher.ini as directory=https://HOST.	{1}请在“设置”下设置目录地址，或在launcher.ini中设置directory=https://HOST。
-The directory did not answer. Check the address and your connection.	目录没有回应。请检查地址和你的网络连接。
 The directory answered {#1} instead of its list. Check the address.	目录回应的是{#1}而不是它的列表。请检查地址。
-The directory's answer is not a placement.	目录的回答不是一次分配。
-The directory's placement has another format. Update the launcher.	目录的分配是另一种格式。请更新启动器。
-The directory answered for another region.	目录回应的是另一个地区。
-The directory placed a server whose listing is not valid. It is not joined.	目录分配了一台列表无效的服务器。未加入。
-The directory placed a server whose listing has expired. Try again.	目录分配了一台列表已过期的服务器。请再试一次。
-The directory placed a server of another region. It is not joined.	目录分配了另一个地区的服务器。未加入。
-The directory placed a server that runs another version of OpenStrand. It is not joined.	目录分配了一台运行不同版本OpenStrand的服务器。未加入。
 The directory answered {#1} instead of a placement. Check the address.	目录回应的是{#1}而不是一次分配。请检查地址。
 No server in {1} has a free place for this version of OpenStrand. Choose another region or refresh the list.	{1}没有哪台服务器在这个OpenStrand版本下还有空位。请选另一个地区或刷新列表。
 {#1} ms	{#1} ms
-Oceania	大洋洲
 The server at the main address is another one. Check for an update of OpenStrand.	主地址上的服务器是另一台。请检查OpenStrand有没有更新。
 The main server's rules cannot be used for playing online now.	主服务器的规则现在无法用于在线游玩。
 The main server gave an answer this version cannot read. Check for an update of OpenStrand.	主服务器给出了这个版本无法读取的回答。请检查OpenStrand有没有更新。
@@ -4171,9 +4066,7 @@ Job of the day	今日任务
 Job of the day. Best: {1}	今日任务。最佳：{1}
 The job of the day: {1}. Your game starts on the main server, and the job is waiting for you there.	今日任务：{1}。你的游戏会在主服务器上开始，任务就在那里等你。
 {#1} playing now	{#1}人正在玩
-This server did not answer the launcher's ping, so it is not offered. Refresh the list or choose another.	这台服务器没有回应启动器的ping，所以不提供。请刷新列表或选另一台。
 This server is full.	这台服务器已满。
-This listing is not a public server's. It is not joined.	这条列表不是公共服务器的。未加入。
 
 # ==== Launcher: errors when starting a game or reading settings and saves
 Refusing a reparse path.	拒绝重解析路径。
@@ -4382,13 +4275,7 @@ test mode	测试模式
 best {1} by {2}	最佳{1}，{2}
 test mode: {#1} run	测试模式：{#1}次跑图
 test mode: {#1} runs	测试模式：{#1}次跑图
-not a challenge list	不是挑战列表
-a challenge in the list is damaged	列表中有一个挑战已损坏
 The server did not answer.	服务器没有回应。
-This server has no challenges (it is older than them).	这台服务器没有挑战（它比挑战功能更旧）。
-The server's answer has no id.	服务器的回答中没有id。
-Only a finished run goes to the server.	只有完成的跑图才会发到服务器。
-The server's answer has no place.	服务器的回答中没有名次。
 
 # ==== Launcher: the host finished a story order (offers at the next start)
 The staged save is unavailable.	暂存的存档不可用。
@@ -4433,7 +4320,6 @@ The same switch as in Group settings.	与“组设置”里的开关相同。
 The score, the likes and the grade after a delivery run through without a key.	送货后的得分、赞数和评级无需按键自动过完。
 You still get all of it.	你仍然会得到全部。
 A loading screen that is done goes away without a key.	载入画面完成后无需按键自动消失。
-Scenes the game shows again and again, as handing in an order, the private room and the lift, are skipped by themselves; new ones play.	游戏一再显示的场景，如交订单、私人套间和电梯，会自动跳过；新的会播放。
 Every cutscene that can be skipped is skipped by itself, the story too.	所有能跳过的过场动画都会自动跳过，包括剧情的。
 On your vehicles and carriers one package of each kind keeps its name and light, the rest have none.	在你的载具和悬浮机上，每种包裹保留一个名字和光，其余的没有。
 Cargo on the ground is marked as before.	地面上的货物照旧标记。
@@ -4441,27 +4327,12 @@ Packages on your vehicles and carriers have no name and no light.	你的载具�
 Cargo on the ground is marked as before, and so is the vehicle.	地面上的货物照旧标记，载具也一样。
 Play on the main OpenStrand server with everyone: your own story and save, and matches and deliveries other players made.	和所有人一起在OpenStrand主服务器上玩：你自己的剧情和存档，以及其他玩家制作的比赛和送货。
 No invite is needed.	无需邀请。
-Shows servers other people run, from a list whose address you enter, with how quickly each one answers.	显示其他人运行的服务器，来自你输入地址的列表，并显示每台的响应速度。
 Last mode	上次模式
-Remembers whether you last chose to host, join, play solo or use a public server, so the launcher opens on it.	记住你上次选的是主持、加入、单人游玩还是使用公共服务器，让启动器打开时回到它。
 Group invite	组邀请
 Where to join.	加入的位置。
 Paste the group invite your friend sent you, or their OpenStrand link.	粘贴好友发给你的组邀请，或他们的OpenStrand链接。
 Join starts your game on their server.	“加入”会在他们的服务器上启动你的游戏。
 Main button	主按钮
-Does what the chosen mode says: hosts a group server and plays, joins a friend's group, starts solo play or joins the selected public server.	执行所选模式的操作：主持一台组服务器并游玩、加入好友的组、开始单人游玩，或加入所选的公共服务器。
-List address	列表地址
-The address of the list of public servers.	公共服务器列表的地址。
-No list is built in: paste the address of one you trust.	没有内置列表：请粘贴你信任的列表的地址。
-Only the request for the list is sent.	只会发送获取列表的请求。
-Asks the list for its servers again and measures how quickly each one answers.	再次向列表索取它的服务器，并测量每台的响应速度。
-Shows only the servers of one region.	只显示一个地区的服务器。
-The best-server button chooses among them.	“最佳服务器”按钮会在其中选择。
-Join the best server	加入最佳服务器
-Asks the list for the least busy server of your region and joins it.	向列表索取你所在地区最不忙的服务器并加入。
-Public servers	公共服务器
-The servers of the list, with their players and how quickly they answered.	列表中的服务器，附带玩家数和响应速度。
-Select one and use the main button.	选一台，然后用主按钮。
 Stops sending your voice to the others until you click it again.	停止把你的声音发给其他人，直到你再次点击。
 You still hear them.	你仍然能听到他们。
 Stops playing the others' voices and your own until you click it again.	停止播放其他人和你自己的声音，直到你再次点击。
@@ -4518,50 +4389,6 @@ Co-op play never writes to your ordinary saves.	合作游玩绝不会写入你�
 Copies your co-op saves into a backup folder, so you can go back to them.	把你的合作存档复制到备份文件夹，以便你回到它们。
 Copies your ordinary saves into the co-op folder as a starting point.	把你的普通存档复制到合作文件夹作为起点。
 The ordinary saves stay as they are.	普通存档保持原样。
-Saves made for testing: a new game, or a game far along.	为测试做的存档：新游戏，或进度很靠后的游戏。
-They are used only for co-op play.	它们只用于合作游玩。
-Puts the selected test save in your co-op folder.	把所选测试存档放到你的合作文件夹中。
-The save you had there is kept in a backup folder.	你在那里原有的存档保存在备份文件夹中。
-Get test saves	获取测试存档
-Opens the page in your browser where the test saves can be downloaded.	在浏览器中打开可以下载测试存档的页面。
-Nothing is installed until you choose a save.	在你选择存档之前不会安装任何东西。
-Recorded routes	已录制的路线
-The routes you recorded in the game with K, newest first.	你在游戏中用K录制的路线，最新的在前。
-Select one to give it rules.	选一条来给它设规则。
-Challenge name	挑战名称
-The name other players see for this challenge.	其他玩家看到的这个挑战的名称。
-Corridor	通道
-How wide the allowed path around the route is, in metres.	路线周围允许走的路径有多宽，单位米。
-Leaving it for too long fails the run.	离开太久会让这次跑图失败。
-Start zone	起点区域
-The size of the circle around the start, in metres.	起点周围圆圈的大小，单位米。
-The clock starts when you leave it into the corridor.	当你从它驶入通道时开始计时。
-Finish zone	终点区域
-The size of the circle around the finish, in metres.	终点周围圆圈的大小，单位米。
-Reaching it ends the run.	到达它就结束这次跑图。
-Grace	宽限
-How many seconds you may stay outside the corridor before the run fails.	你在通道之外最多能待多少秒，超过就会失败。
-The minutes a run may take. 0 means no limit.	一次跑图最多可用的分钟数。0表示不限。
-Cases to carry	要搬的货箱
-The fewest cases you must carry during the run. 0 means no rule.	跑图期间你必须搬运的最少货箱数。0表示没有这条规则。
-Forbids bikes, trucks and riding along on another player's vehicle during the run.	跑图期间禁止摩托车、卡车和搭乘其他玩家的载具。
-Copies the challenge as a line of text that you can send to anyone, who can then paste it to run it.	把挑战复制为一行文本，你可以发给任何人，对方粘贴后就能运行它。
-Makes this challenge the one your next game runs.	让这个挑战成为你下局游戏运行的那个。
-Puts the challenge on your group server for its players to run, if the server's rules allow it.	把挑战放到你的组服务器上供其玩家运行，前提是服务器规则允许。
-Paste a challenge	粘贴挑战
-Where you paste the text of a challenge someone sent you.	粘贴别人发给你的挑战文本的地方。
-Server's challenges	服务器的挑战
-The challenges published on your group server.	发布在你组服务器上的挑战。
-Select one to run it.	选一个来运行它。
-Asks your group server for its challenges again.	再次向你的组服务器索取它的挑战。
-Makes the challenge you pasted or selected the one your next game runs.	让你粘贴或选中的挑战成为你下局游戏运行的那个。
-Your next game runs no challenge.	你下局游戏不运行挑战。
-Your finished runs.	你完成的跑图。
-A run of a challenge from the server can be sent to its board.	服务器挑战的一次跑图可以发送到它的排行榜。
-Sends the selected run to the board of its challenge on the group server.	把所选跑图发送到组服务器上对应挑战的排行榜。
-Chosen challenge	所选挑战
-The challenge your next game runs.	你下局游戏运行的挑战。
-It is cleared with Run no challenge.	用“不运行挑战”可清除它。
 Sort jobs	任务排序
 Chooses the order of the job list.	选择任务列表的顺序。
 Filter jobs	筛选任务
@@ -4621,7 +4448,6 @@ Opens the play styles: what is shared, how cutscenes and orders work, for everyo
 Open my router's port	打开我路由器的端口
 The game folder, how many players you see, voice chat and links.	游戏文件夹、你能看到多少玩家、语音聊天和链接。
 Your play style, your character and what you share with the players near you.	你的玩法、你的角色，以及你与附近玩家共享什么。
-Record a route in the game and race others on it.	在游戏中录制一条路线，并与别人在上面竞速。
 Jobs other players made on your group server.	其他玩家在你组服务器上制作的任务。
 The version, updates, the guide and bug reports.	版本、更新、指南和错误报告。
 Build other players' structures	建造其他玩家的建筑
@@ -4660,7 +4486,6 @@ One player who is away holds up the others.	一个离开的玩家会拖住其他
 Own pace	自己的节奏
 Sets the group settings so that you see each other and play your own stories side by side, nobody waits for anybody and the new co-op features are off.	这样设置组设置：你们互相看见，并肩各玩自己的剧情，没有人等任何人，新的合作功能关闭。
 Puts every group setting back to the recommended style.	把每项组设置恢复为推荐的玩法。
-Your keys and distances stay as they are.	你的按键和距离保持不变。
 Everyone uses my choices	所有人用我的选择
 When you host a group server, everyone who joins uses your group settings for that session.	你主持组服务器时，加入的所有人在那一局都使用你的组设置。
 Quick chat, gestures, the player list and keys stay theirs.	快速聊天、手势、玩家列表和按键仍由他们自己决定。
@@ -4703,46 +4528,63 @@ The default is 120.	默认是120。
 Shortest cutscene that moves you	会移动你的最短过场动画
 Cutscenes shorter than this many seconds, from 0 (any length) to 600, never move you; they may still start where you are.	短于这么多秒的过场动画，从0（任意长度）到600，绝不会移动你；它们仍可能在你所在的地方开始。
 The default is 15.	默认是15。
-Waiting for votes	等待投票
-How many seconds, from 10 to 120, you wait for the others to vote before you can skip alone.	你要等其他人投票多少秒，10到120，然后才能单独跳过。
-Does nothing while everyone skips alone.	所有人各自跳过时无作用。
-Players in a cutscene together	一起处于过场动画的玩家
-How many seconds apart, from 10 to 600, players can enter the same cutscene and still vote together.	玩家进入同一过场动画并仍能一起投票的间隔秒数，10到600。
 Quick chat wheel	快速聊天轮盘
 Hold X in the game to pick one of eight fixed lines to say to the group.	在游戏中按住X，从八条固定的话中选一句对组里说。
 Needs text chat on the server.	需要服务器开启文字聊天。
 Watch a player near you make a delivery through their view, from the player list (hold O).	通过玩家列表（按住O），从他们的视角观看你附近的玩家送货。
 Needs Player list and other players shown.	需要“玩家列表”和“显示其他玩家”。
 Story bosses together	剧情首领一起打
-Players near each other fight a story boss together, with one health bar for all of them.	彼此靠近的玩家一起打一个剧情首领，所有人共用一条血条。
 Fights together	一起战斗
-A fight with catchers in your game is offered to the players near you, who may join as visitors, and your game joins the fights they offer.	你游戏中与捕捉者的战斗会提供给你附近的玩家，他们可以作为访客加入，你的游戏也会加入他们提供的战斗。
 The MULEs and Homo Demens of a camp go for the player they would fight, in whichever game, and hits count for everyone.	营地的米尔人和极端狂人会攻击他们要打的那个玩家，不论在哪个游戏里，命中对所有人都算数。
 Needs the server to share enemies and other players shown.	需要服务器共享敌人和显示其他玩家。
 MULEs and BTs react to every Sam	米尔人和BT对每个山姆都有反应
 MULEs and BTs react to every Sam (everyone; recommended)	米尔人和BT对每个山姆都有反应（所有人；推荐）
 BTs go for whoever they hear, and you see it.	BT会冲向它们听到的人，你也能看到。
-Simple characters beyond	超过此距离的简化角色
-Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies.	超过这个距离（米）时，其他玩家的角色没有阴影和布料。0表示从不简化。
-This saves frame rate.	这样可以节省帧率。
-Hidden characters beyond	超过此距离的隐藏角色
-Beyond this distance, in metres, other players' characters are hidden and shown as markers. 0 never hides.	超过这个距离（米）时，其他玩家的角色被隐藏，以标记显示。0表示从不隐藏。
 Help a caught player struggle free	帮助被抓住的玩家挣脱
-Press N next to a player caught by a BT to help them struggle free.	在被BT抓住的玩家旁边按N，帮他挣脱。
 Needs other players shown.	需要显示其他玩家。
 Carry a player who is down	背起被击晕的玩家
-Press H next to a player who is down or caught to carry them, and again to set them down.	在被击晕或被抓住的玩家旁边按H来背起他，再按一次放下。
-H is also the hand-over key: it carries while a player near you is down or caught, and hands over otherwise.	H同时是交接键：附近有玩家被击晕或被抓住时它用来背起，否则用来交接。
 Load cargo onto a friend's vehicle	把货物装到好友的载具上
 Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it.	在另一名玩家的卡车、摩托车或悬浮机旁按交接键，把你手上的货物装上去。
 Needs other players shown and a server that keeps the cases.	需要显示其他玩家，以及保存货箱的服务器。
 Signals of players near	附近玩家的信号
-Players near you who are down, caught or calling are told to you by name, with their blood and stamina.	你附近被击晕、被抓住或呼叫的玩家会以名字、血量和体力告知你。
+A friend who is caught or down gets no help from you: no struggling free, no carrying, no blood.	被抓住或被击晕的好友得不到你的帮助：不能帮他挣脱，不能背他，也不能给他血。
+All	全部
+Does what the chosen mode says: hosts a group server and plays, joins a friend's group, starts solo play or joins the main server.	执行所选模式的操作：主持一台组服务器并游玩、加入好友的组、开始单人游玩，或加入主服务器。
+Each of you fights your own boss, and catchers alone.	你们各自打自己的首领，也独自对付捕捉者。
+Every cutscene	所有过场动画
+Fights together (everyone)	一起战斗（所有人）
+Friends near each other fight one story boss with one health bar.	彼此靠近的好友一起打同一个剧情首领，共用一条血条。
+They may enter your fight with catchers as visitors, and your game joins theirs.	他们可以作为访客加入你与捕捉者的战斗，你的游戏也会加入他们的战斗。
+Friends near you who are down, caught or calling are told to you by name, and a call within 80 m is voiced on their body.	附近被击晕、被抓住或正在呼叫的好友会以名字提示你，80米内的呼叫会从他们身上发出声音。
+Help each other	互相帮助
+Help each other: N and H (everyone)	互相帮助：N和H（所有人）
+Labels on loaded cargo	已装载货物上的标签
+Labels on loaded cargo:	已装载货物上的标签：
+N next to a friend helps them struggle free when caught, and gives them blood when down.	在好友旁边按N：他被抓住时帮他挣脱，被击晕时给他血。
+H carries them, and hands over cargo when nobody near you needs carrying.	按H背起他；附近没有人需要背时，H用来交货物。
+Names and lights on the packages your vehicles and carriers hold: all, one of each kind, or none.	你的载具和运载器上货物的名称和灯光：全部、每种一个，或没有。
+The same choice as in Group settings.	与“组设置”里的选项相同。
+Names and lights on the packages your vehicles and carriers hold: all, one package of each kind, or none.	你的载具和运载器上货物的名称和灯光：全部、每种一件货物，或没有。
+Next to a friend who is caught or down: N helps them struggle free or gives them blood, H carries them.	在被抓住或被击晕的好友旁边：N帮他挣脱或给他血，H背起他。
+H carries while you carry one or a friend near you is down or caught, else it hands over cargo.	你正背着人，或附近的好友被击晕或被抓住时，H用来背人；否则用来交货物。
+One of each kind	每种一个
+Players near each other fight a story boss with one health bar.	彼此靠近的玩家一起打剧情首领，共用一条血条。
+A fight with catchers is offered to them, they may join as visitors, and your game joins theirs.	与捕捉者的战斗会邀请他们，他们可以作为访客加入，你的游戏也会加入他们的战斗。
+Players near you who are down, caught or calling are told to you by name, with their blood and stamina, and a call within 80 m is voiced on their body.	附近被击晕、被抓住或正在呼叫的玩家会以名字提示你，并显示血量和耐力，80米内的呼叫会从他们身上发出声音。
+Your keys stay as they are.	你的按键保持不变。
+Remembers whether you last chose to host, join, play solo or play online, so the launcher opens on it.	记住你上次选的是主持、加入、单人游玩还是在线游玩，让启动器打开时回到它。
+Scenes the game repeats	游戏重复的场景
+Skip cutscenes by themselves	自动跳过过场动画
+Skip cutscenes by themselves:	自动跳过过场动画：
+The server did not answer the launcher, so it is not offered.	服务器没有回应启动器，所以不提供。
+This is not a public server's address.	这不是公共服务器的地址。
+It is not joined.	未加入。
+Which cutscenes are skipped without you asking: none, the scenes the game repeats (an order handed in, the private room, the lift), or every one, the story too.	哪些过场动画不用你操作就跳过：都不跳过、游戏重复的场景（交订单、私人套间、电梯），或全部跳过，剧情也包括。
+Needs nothing else; works alone too.	不需要其他任何东西；单独游玩时也能用。
+Which cutscenes are skipped without you asking: none, the scenes the game repeats, or every one, the story too.	哪些过场动画不用你操作就跳过：都不跳过、游戏重复的场景，或全部跳过，剧情也包括。
+You are not told when a friend near you is down or caught, and calls are silent.	你附近的好友被击晕或被抓住时不会通知你，呼叫也是无声的。
 Shouts	呼喊
-A call from a player within 80 m is voiced on their body.	80米内玩家的呼叫会从他们身上发出声音。
-Needs Signals of players near.	需要“附近玩家的信号”。
 Blood for a player who is down	给被击晕的玩家输血
-Press N next to a player who is down or caught to give them blood.	在被击晕或被抓住的玩家旁边按N，给他输血。
 Lost cargo notices	遗失货物通知
 You are told when another player delivers cargo you lost.	别的玩家送出你遗失的货物时会通知你。
 Needs the server's notice key, which a current server gives.	需要服务器的通知键，当前的服务器会提供。
@@ -4769,7 +4611,6 @@ For players who know the game.	适合了解游戏的玩家。
 Needs nothing else; works in every mode and alone.	不需要其他任何东西；在每种模式下、单独游玩时都能用。
 For players who do not read the tips.	适合不看提示的玩家。
 In a group with a vote it votes for you.	在有投票的组里，它替你投票。
-For players who have seen it all.	适合已经全看过的玩家。
 Others see you as this character, and with See myself as my character on, so do you.	其他人看到你是这个角色，开启“把自己看作我的角色”后你自己也是。
 A few characters that draw nothing outside their cutscene are not offered, and a server may allow only some.	有几个在过场动画之外什么都不画的角色不提供，服务器可能只允许其中一些。
 Sam, Fragile and Cliff (naked) are naked on purpose.	山姆、芙拉吉尔和克利福（裸体）是故意裸体的。
@@ -4789,7 +4630,6 @@ Player list	玩家列表
 Hold O to list the players on the server with distance and state.	按住O列出服务器上的玩家，附带距离和状态。
 [ and ] mark one and show where they are; the camera does not follow them.	[和]可标记一个并显示他们的位置；镜头不会跟着他们。
 Share Odradek scans	共享奥卓德克扫描
-When you scan, the players near you are told what it found, as a message and marks.	你扫描时，附近的玩家会以消息和标记得知它发现了什么。
 Share map pins	共享地图标记
 The pins you put on your map show on the other players' maps with your name, and theirs on yours.	你在地图上放的标记会带着你的名字出现在其他玩家的地图上，他们的也会出现在你的上面。
 The server's map rule must allow it.	服务器的地图规则必须允许。
@@ -4814,16 +4654,6 @@ Shared delivery board	共享配送板
 Press P, then Next page, to see the other players' active orders with destination and cargo.	按P，再按“下一页”，查看其他玩家进行中的订单及目的地和货物。
 The server's board rule must allow it.	服务器的配送板规则必须允许。
 Boss Battle replays together	一起观看首领战回放
-A Boss Battle replay you start also starts in the private rooms of players who chose this, and you fight one boss.	你开始的首领战回放，也会在选了这一项的玩家的私人套间里开始，你们打同一个首领。
-Needs a group server that shares enemies, and Story bosses together for one shared boss.	需要共享敌人的组服务器，以及“剧情首领一起打”才能共用一个首领。
-Key for the job board	任务板的按键
-A key that opens the job board in the game, besides the menu on F7.	除F7的菜单外，在游戏中打开任务板的键。
-Off keeps F7 only.	关闭则只保留F7。
-Needs jobs: queue one or turn on Publish jobs from Strandbox.	需要任务：排一个队，或开启“从Strandbox发布任务”。
-Key to shove in a hostile race	敌对竞速中推搡的按键
-A key that shoves a nearby runner in a hostile race.	在敌对竞速中推搡附近跑者的键。
-Off leaves only the job's own shove.	关闭则只留任务自带的推搡。
-Needs a job queued as hostile.	需要排成敌对的任务。
 F1 does the same.	F1的作用相同。
 Opens the OpenStrand page in your browser, where you can report a problem.	在浏览器中打开OpenStrand页面，你可以在那里报告问题。
 Saves a zip of logs for a bug report on your desktop.	在你桌面上保存一个用于错误报告的日志压缩包。
@@ -4831,8 +4661,6 @@ Takes OpenStrand out of the game folder.	把OpenStrand从游戏文件夹中取�
 Asks the release page whether a newer version exists.	向发布页面询问是否有更新的版本。
 Nothing about you is sent.	不会发送任何关于你的信息。
 Downloads the newer version, checks it and installs it.	下载较新的版本，检查并安装它。
-Stops the launcher from offering this version again.	不再让启动器提供这个版本。
-A later one is still offered.	之后的版本仍会提供。
 Check once a day	每天检查一次
 Asks the release page for a newer version once a day.	每天向发布页面询问一次有没有更新的版本。
 Offer pre-releases	提供预发布版本
@@ -4943,19 +4771,7 @@ You talk by text chat or voice only.	你只通过文字聊天或语音交谈。
 You can watch a friend's view.	你可以观看好友的视角。
 Your own porter stands still meanwhile, so stop somewhere safe.	你自己的派送员此时站着不动，所以请停在安全的地方。
 You see friends when they are near you or on the map.	好友在你附近或在地图上时你能看到他们。
-Players near each other fight one boss with one health bar.	彼此靠近的玩家用一条血条打同一个首领。
-Those who do not want it should keep away.	不想这样的人应该离远些。
-Each of you fights your own boss, side by side.	你们每个人并肩打自己的首领。
-Friends near you may enter your fight with catchers as visitors, and your game joins a friend's fight when you are near.	你附近的好友可以作为访客加入你与捕捉者的战斗，你靠近时你的游戏也会加入好友的战斗。
 You can be hurt in it.	你可能在其中受伤。
-You fight catchers alone and are left out of friends' fights.	你独自对付捕捉者，好友的战斗不带你。
-Friends near you who are down, caught or calling are told to you by name.	你附近被击晕、被抓住或呼叫的好友会以名字告知你。
-You are not told when a friend near you is down or caught.	你附近的好友被击晕或被抓住时不会通知你。
-A friend's call within 80 m is voiced on their body.	好友80米内的呼叫会从他们身上发出声音。
-Needs signals.	需要信号。
-Calls are silent.	呼叫是无声的。
-Press N next to a friend who is down or caught to give them blood.	在被击晕或被抓住的好友旁边按N，给他输血。
-You cannot give a friend blood.	你不能给好友输血。
 You are told when a friend delivers cargo you lost.	好友送出你遗失的货物时会通知你。
 You are not told.	不会通知你。
 Materials and repairs of a structure follow the structure, whoever pays.	建筑的材料和修复跟着建筑走，不管谁出的。
@@ -4980,17 +4796,11 @@ Scenes the game shows again and again (handing in an order, the private room, th
 New ones play.	新的会播放。
 You skip the scenes you know yourself.	你自己跳过你熟悉的场景。
 In a group with a vote, it votes for you.	在有投票的组里，它替你投票。
-Cutscenes play.	过场动画会播放。
 Every package on a vehicle has its name and a strand of light.	载具上的每个包裹都有它的名字和一缕光。
 A friend's question to finish a story order early opens as a dialog of the game's own, where you agree or decline.	好友提前完成剧情订单的请求会以游戏自带的对话框打开，你可以同意或拒绝。
 Questions to finish early come as short messages; you answer with the group panel's keys.	提前完成的请求以简短消息出现；你用小组面板的按键回答。
 Cases of a shared story order show where they lie on the ground, and the map marks each one.	共享剧情订单的货箱会显示它们在地面的位置，地图也会标出每一个。
 You see shared story cases only in the game's own view and the story panel.	你只在游戏自己的视图和剧情面板中看到共享剧情货箱。
-Press N next to a caught friend to help them.	在被抓住的好友旁边按N来帮他。
-A caught player has to struggle free alone.	被抓住的玩家只能独自挣脱。
-Press H next to a friend who is down or caught.	在被击晕或被抓住的好友旁边按H。
-H also hands over cargo: while a friend near you is down or caught, or you carry one, H carries; otherwise it hands over.	H也用来交接货物：附近有好友被击晕或被抓住，或你背着一个时，H用来背起；否则用来交接。
-A player who is down waits for the game to bring them back.	被击晕的玩家要等游戏把他救回来。
 Your hand-over key puts the cargo you hold onto a friend's vehicle.	你的交接键会把你手上的货物放到好友的载具上。
 A case that does not fit is left beside it.	装不下的货箱会放在它旁边。
 Only the owner loads a vehicle.	只有所有者能装载载具。
@@ -4999,8 +4809,6 @@ Friends near you see it.	你附近的好友会看到。
 No gestures.	没有手势。
 Hold O to see who is on the server, how far away and in what state.	按住O查看服务器上有谁、多远、什么状态。
 You find friends on the map only.	你只能在地图上找到好友。
-Friends near you are told what your scan found, as a message and marks.	你附近的好友会以消息和标记得知你的扫描发现了什么。
-Your scans are yours alone.	你的扫描只属于你自己。
 Your pins show on your friends' maps with your name, and theirs on yours.	你的标记会带着你的名字出现在好友的地图上，他们的也会出现在你的上面。
 The map gets busier.	地图会更热闹。
 Your pins are yours alone.	你的标记只属于你自己。
@@ -5021,8 +4829,6 @@ Missing links are repaired and levels raised in your world.	缺失的链接会�
 Friends' ziplines may not connect to yours.	好友的高空滑索可能无法与你的连接。
 P, then Next page, lists what the others are delivering and where.	P，再按“下一页”，列出其他人在送什么、送到哪里。
 You have to ask what the others are delivering.	你得自己去问其他人在送什么。
-A replay you start also starts for friends in their private rooms who chose this, whatever they are doing there, and you fight one boss together; with story bosses together on, a whale or titan replay is that one shared boss.	你开始的回放也会为选了这一项的好友在其私人套间里开始，不管他们在那里做什么，你们一起打一个首领；开启“剧情首领一起打”时，鲸鱼或巨像的回放就是那个共享首领。
-Each of you replays alone.	每个人各自回放。
 Off: {1}	关：{1}
 On: {1}	开：{1}
 {1} (recommended)	{1}（推荐）
@@ -5241,8 +5047,6 @@ This server makes no collections (an OpenStrand server from before them).	这台
 This server takes no collections (an OpenStrand server from before them).	这台服务器不接收合集（还没有该功能的旧版OpenStrand服务器）。
 This server does not support job publishing.	这台服务器不支持发布任务。
 This server does not allow that.	这台服务器不允许这样做。
-Could not reach the directory.	无法连接目录。
-Enter the address of a server directory above (https://HOST), then choose Refresh.	请在上方输入服务器目录的地址（https://HOST），然后选择刷新。
 different version {1}	不同版本{1}
 Connect to the group server before liking a job.	给任务点赞前，请先连接组服务器。
 Read this server's job rules first.	请先阅读这台服务器的任务规则。

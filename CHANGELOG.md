@@ -5,6 +5,8 @@ verification status is in [STATUS.md](STATUS.md).
 
 ## Unreleased
 
+- **Fewer options in the launcher.** Helping each other, fights with the story bosses, signals with shouts, skipping cutscenes and the labels on loaded cargo are one control each. A choice you made in an older version is taken over.
+- **Gone from the launcher:** the Challenges page (jobs take its place), the list of other public servers, test saves (still on the command line), and settings that were unfinished or that nobody needed to change. **Play online** and **Join a friend** stay as they were.
 - **Friends join through Steam.** Everyone has the game on Steam? Then your friends come in from any home: no router to set, no Tailscale, nothing to install. Send the invite as always. The box **Friends can join through Steam** on **Host a game** is
   ticked from the start; the invite then names your Steam account, and Steam shows you as playing while you host. Friends with the Epic or Xbox version need an address in the invite, as before.
 - **An invite says how far it reaches.** The invite of **Host a game** holds the addresses of your PC, and a home address works only inside your home. The launcher now says so under the invite, opens your router's port as soon as you tick the box,

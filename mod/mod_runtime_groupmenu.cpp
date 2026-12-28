@@ -162,15 +162,12 @@ void Runtime::groupMenuSettings(){
 void Runtime::settingNow(const std::string& key,const std::string& value){
     if(!gm::countsNow(key))return;
     const bool on=value=="1";
-    const auto other=[&](const char* k){for(auto* m:{&groupMenu->set,&groupMenu->atStart})if(const auto i=m->find(k);i!=m->end())return i->second=="1";return false;};   // two switches, one setting of the game
     if(key=="skip_bt_camera"){config.skipBtCamera=on;if(!on&&comfortStep_)comfortStep_->cameraOff();}
     else if(key=="hide_tips"){config.hideTips=on;if(!on&&comfortStep_)comfortStep_->tipsOff();}
     else if(key=="skip_results")config.skipResults=on;
     else if(key=="skip_loading_wait")config.skipLoadingWait=on;
-    else if(key=="skip_all_scenes")config.skipScenes=on?"all":other("skip_known_scenes")?"repeated":"off";
-    else if(key=="skip_known_scenes")config.skipScenes=other("skip_all_scenes")?"all":on?"repeated":"off";
-    else if(key=="no_cargo_labels")config.cargoLabels=on?"none":other("few_cargo_labels")?"few":"all";
-    else if(key=="few_cargo_labels")config.cargoLabels=other("no_cargo_labels")?"none":on?"few":"all";
+    else if(key=="skip_scenes")config.skipScenes=value;
+    else if(key=="cargo_labels")config.cargoLabels=value;
     else if(key=="case_markers")config.caseMarkers=on;
     else if(key=="people_on_way")config.peopleOnWay=on;
     else if(key=="suit_color"){if(auto c=mod::suitcolor::choice(value))config.suitColor=*c;}}

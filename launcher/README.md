@@ -1,7 +1,7 @@
 # launcher: Windows launcher (`openstrand.exe`)
 
 Native Win32/C++17 launcher for OpenStrand: Play, Saves, Challenges, Jobs, Settings and About tabs, group server hosting and
-joining, player keys, Server owner controls, test saves, proximity voice chat, diagnostics export and Setup install
+joining, player keys, Server owner controls, test saves (command line), proximity voice chat, diagnostics export and Setup install
 logic. For contributors.
 
 ## Build and test
@@ -10,7 +10,6 @@ logic. For contributors.
 make -C launcher all
 make -C launcher test
 make -C launcher voice-test
-make -C launcher challenges-test
 make -C launcher jobboard-test
 make -C launcher update-test
 make -C launcher publiclist-test
@@ -89,14 +88,10 @@ background thread; `main.cpp` binds them to the **About** controls. `update-test
 mutants. The [Windows update-chain test](../docs/reference/release.md#windows-update-chain-test) exercises release assets
 and Setup together. See [Automatic updates](../docs/reference/features/auto-updates.md).
 
-## Public servers list
+## The main server
 
-`publiclist.h` and `publiclist.cpp` hold the portable core: the directory address setting, the list and its validation
-(the directory's own limits), the ping, the order and the join session. `publiclist_win.h` supplies the WinHTTP request
-and the parallel pings; `main.cpp` binds them to the **Public servers** choice on **Play**. `Session::listed` carries a
-listed server's ports and prefix through `worldPort`, `relayPort` and `worldPrefix`. `publiclist-test` runs without a
-network, checks the row rules against `directory/protocol.cpp` and kills 18 mutants; `publiclist-socket-test` runs a
-real directory and server. See [Public servers list](../docs/reference/features/public-servers-list.md).
+`publiclist.h` / `publiclist.cpp` are what **Play online** and job links need: the main server's address, the ping, the
+job of the day and the join. `make -C launcher publiclist-test` checks them without a game.
 
 ## Controller navigation
 
@@ -145,13 +140,12 @@ Source comments cite section titles of this file's earlier version:
 
 | Former section | Now in |
 |---|---|
-| <a id="play"></a>Play (the two-player lobby is retired: Host a game, Join a friend, Public servers, Play solo) | [launcher.md](../docs/reference/launcher.md#generated-config-and-solo-play) |
+| <a id="play"></a>Play (the two-player lobby is retired: Host a game, Join a friend, Play online, Play solo) | [launcher.md](../docs/reference/launcher.md#generated-config-and-solo-play) |
 | <a id="shared-world"></a>Shared world (retired with the two-player lobby; a group server hosts the world) | [launcher.md](../docs/reference/launcher.md#generated-config-and-solo-play) |
 | <a id="a-group-on-one-server"></a>A group on one server | [launcher.md](../docs/reference/launcher.md#group-play-on-an-openstrand-server) |
 | <a id="player-keys"></a>Player keys | [launcher.md](../docs/reference/launcher.md#group-invite-dsg--player-id-and-player-keys) |
 | <a id="server-owner"></a>Server owner | [launcher.md](../docs/reference/launcher.md#server-owner-window-and-headless-cli-ownerh-ownercpp) |
 | <a id="your-colour"></a>Your colour (removed) | [launcher.md](../docs/reference/launcher.md#choices-my-strand-who-i-see-and-collections) |
-| <a id="challenges"></a>Challenges | [launcher.md](../docs/reference/launcher.md#challenges-tab) |
 | <a id="diagnostics-for-a-bug-report"></a>Diagnostics for a bug report | [launcher.md](../docs/reference/launcher.md#diagnostics-and-session-logs) |
 | <a id="session-diagnostics"></a>Session diagnostics | [launcher.md](../docs/reference/launcher.md#diagnostics-and-session-logs) |
 | <a id="setup"></a>Setup | [launcher.md](../docs/reference/launcher.md#setup-integration) |

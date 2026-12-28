@@ -796,23 +796,22 @@ Every option is listed with its audience and status in [launcher-options.md](lau
 | `cutscene_skip` (`each`) | `cutscene_skip` | `majority`, `all` or `host`, with the notice token |
 | `cutscene_watch` (`auto`) | `cutscene_watch` | `off` or `anywhere`; `auto` is `off` in a story of one's own (the mod's `near` is not written), with the notice token |
 | `cutscene_watch_metres` (120), `cutscene_short_seconds` (15) | the same names | not at their defaults, 0 to 100000 and 0 to 600, with the notice token |
-| `cutscene_vote_seconds` (60) | `cutscene_vote_seconds` | 10 to 120 and not 60, with the notice token |
-| `cutscene_window_seconds` (120) | `cutscene_window_seconds` | 10 to 600 and not 120, with the notice token |
 | `quick_chat` (0) | `quick_chat` | on, with `chat` |
 | `spectate` (0) | the same name | on, with other players drawn |
-| `group_bosses` (1) | `group_bosses`, with `group_boss_higgs` and `group_boss_cliff` | on, with other players drawn; `false` when turned off (the mod's default is on in group play) |
+| `fights_together` (1) | `group_bosses` (with `group_boss_higgs` and `group_boss_cliff`), `host_fights`, `join_fights` | `group_bosses` with other players drawn; `false` for all of them when off (the mod's default is on in group play) |
 | `story_panel` (1) | the same name | on in group play (the launcher's default) |
 | `group_enemy_authority` (1) | the same name | on, with other players drawn and the notice token |
-| `host_fights` (1), `join_fights` (1) | the same names | `true` when on, `false` when off (the mod's default is on in group play), always |
-| `body_detail_metres` (30), `body_hide_metres` (0) | the same names | a value other than the default, 0..10000 |
-| `group_markers`, `parked_vehicles`, `group_voidouts`, `group_footpaths`, `group_wear`, `group_board`, `group_replays` (0) | the same names | on, with the notice token |
+| `group_markers`, `parked_vehicles`, `group_voidouts`, `group_footpaths`, `group_wear`, `group_board` (0) | the same names | on, with the notice token |
 | `group_ziplines` (0) | the same name | on, with the notice token and `build_received` |
-| `rider_pose`, `vehicle_push`, `others_death_pose`, `group_pull_free`, `group_scan`, `group_roster`, `group_carry` (0) | the same names | on, with other players drawn |
+| `rider_pose`, `vehicle_push`, `group_roster` (0) | the same names | on, with other players drawn |
+| `help_each_other` (0) | `group_pull_free`, `group_carry`, `group_rescue` | on, with other players drawn |
+| `signals_near` (0) | `group_signals`, `group_shout` | on, with other players drawn |
+| `skip_scenes` (`off`) | the same name | `repeated` or `all` |
+| `cargo_labels` (`all`) | the same name | `few` or `none` |
 | `gestures` (0) | the same name | on |
 | `group_load` (0) | the same name | on, with cargo hand-over (the notice token and other players drawn) |
-| `group_boss_replays` (0) | the same name | on with `group_replays` (one box, Boss Battle replays together), while `group_bosses` is written |
 | `own_keys` (absent) | the same name | when a key is not the usual one, in every kind of session. The other key settings always hold the usual codes: `route_record_key` K, `handover_key` H, `strandbox_key` F6 |
-| `job_board_key` (off), `hostile_key` (off) | the same names | a key, only where `jobs` (or hostile mode) is also written |
+| (no key) | `hostile_key` | `85` (U) where hostile mode is written and no key is set |
 
 ## Names kept from the earlier project name
 

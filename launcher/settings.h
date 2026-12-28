@@ -19,7 +19,6 @@ struct Values {
     uint32_t groupSecret=0;                // the key of the group this player hosts
     uint64_t playerNumber=0;               // this player's number on a group's relay
     std::string groupPolicy="friends";
-    std::string challenge;
     std::string onlineSave,playAs;         // Play online: which save, "" not chosen yet, and what for (onlinesave.h)
     std::string language;                  // of the launcher and the drawing over the game (../common/tongue.h), "" the one of Windows
     long long crashSeenMs=0;               // the newest game crash the player was told about (UTC ms; crashcard.h)

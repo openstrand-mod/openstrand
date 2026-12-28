@@ -125,8 +125,7 @@ paths also ran on two PCs through a rented server (2026-11-18), and the cargo le
 - **Working.** Seeing other players as Sam with movement, poses, name, gear and carried cargo, vehicles, the map, text
   chat, structures built by others, roads and server rules are Supported. Several others (one run showed 16) can be on
   one server.
-- **In development, not ready for testing.** Route challenges, boss replays, voice, the list of other public servers and the server
-  directory, linked servers. Built or planned and kept; do not test or report them yet. The
+- **In development, not ready for testing.** Voice, the server directory, linked servers. Built or planned and kept; do not test or report them yet. The
   [Strandbox entity grid](docs/status/entities.md) shows what each kind of enemy, boss and object can do.
 - **Retired.** The two-player direct lobby and its partner and `share_*` link keys were retired on 2026-12-07. Play with
   friends on a group server ([launcher guide](docs/players/launcher.md)).
@@ -236,8 +235,8 @@ Details, including SmartScreen, conflicts with other mods and scripted installs:
 ## Test saves
 
 Test saves start you at a chosen point of the story. They are a separate download beside each release
-(`openstrand-test-saves-<version>.zip`) and are never in this repository. In the launcher: **Saves**, **Get
-test saves...**, then **Use this test save**. Your ordinary saves are never touched.
+(`openstrand-test-saves-<version>.zip`) and are never in this repository. They are installed from the launcher's
+command line. Your ordinary saves are never touched.
 Details: [docs/players/test-saves.md](docs/players/test-saves.md).
 
 ## Known issues
@@ -340,7 +339,7 @@ sources in [docs/status/](docs/status/README.md).
 | [docs/players/friends-elsewhere.md](docs/players/friends-elsewhere.md) | Hosting for friends in other homes: through Steam, router, Tailscale, port forwarding |
 | [docs/players/safety.md](docs/players/safety.md) | Before installing: what it changes and sends, why Windows warns, how to check it |
 | [docs/players/testers.md](docs/players/testers.md) | Testers: install, join, report, stay safe |
-| [docs/players/](docs/players/) | Players: install, launcher, test saves, voice, route challenges, collections, jobs, Strandbox, troubleshooting |
+| [docs/players/](docs/players/) | Players: install, launcher, test saves, voice, collections, jobs, Strandbox, troubleshooting |
 | [docs/hosting/](docs/hosting/) | Server hosts: group server, rented server, rules, OpenStrand link, administration |
 | [docs/contributing/](docs/contributing/) | Contributors: architecture and testing |
 | [docs/reference/](docs/reference/) | Engineering reference: configuration, protocols, server API, launcher, proxy, features |

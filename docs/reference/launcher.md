@@ -9,7 +9,6 @@ records, see [docs/verification/launcher-proxy.md](../verification/launcher-prox
 - [Overview and standard alignment](#overview-and-standard-alignment)
 - [Generated config and solo play](#generated-config-and-solo-play)
 - [Group play on an OpenStrand server](#group-play-on-an-openstrand-server)
-- [Challenges tab](#challenges-tab)
 - [Jobs tab](#jobs-tab)
 - [Diagnostics and session logs](#diagnostics-and-session-logs)
 - [Setup integration](#setup-integration)
@@ -26,8 +25,8 @@ records, see [docs/verification/launcher-proxy.md](../verification/launcher-prox
 requiring no GUI framework or extra runtime. It follows the
 [coop-mod-kit standard](https://github.com/TommoDotCommo/coop-mod-kit/blob/main/STANDARD.md):
 
-- **A1:** tabs **Play**, **Saves**, **Challenges** (the one game-specific tab), **Jobs**, **Settings**, **Group settings**, **About** (shown as **Play**, **Saves**, **Settings** and **More**).
-- **A2 / A3:** **Host**, **Join**, **Public servers** and **Solo** with one primary action.
+- **A1:** tabs **Play**, **Saves**, **Jobs**, **Settings**, **Group settings**, **About** (shown as **Play**, **Saves**, **Settings** and **More**).
+- **A2 / A3:** **Host**, **Join**, **Play online** and **Solo** with one primary action.
 - **B1/B2:** CRC-checked group invites. The standard's lobby, discovery, readiness and start handshake are not used.
 - **E1, F1, G3:** settings saved on change, isolated co-op saves and backups, per-user protocol URI registration.
 
@@ -43,7 +42,7 @@ address or empty text gives "paste a group invite (DSG-)".
 - **Player name:** 1–32 bytes of [player text](formats.md#player-text) without `"` and `\` (`mod/config.cpp` takes no escapes).
 - **Play solo (`launcher/core.cpp` `config`):** writes a `mod.json` with `slot` (`0`), `nickname`, `provider: "game"`,
   `session` (the session number), `required: true`, `logging: true`, `game_thread`, `puppet_probe`, `help_page` and
-  `discovery_sha256` (the pinned executable's SHA-256). With a chosen challenge: `route`. It writes no `peer`, `server`
+  `discovery_sha256` (the pinned executable's SHA-256). It writes no `peer`, `server`
   or `online_server`, and the proxy's `COOP_NETWORK_PEERS` is `127.0.0.1`.
 - **Never written:** the retired keys listed under [Retired keys](configuration.md#retired-keys) (accepted and ignored by
   the mod). The launcher has no test mode setting (removed 2026-12-04): an old `test_mode` line in `launcher.ini` is ignored.
@@ -113,16 +112,15 @@ Every group start writes `mod.json` without `peer`:
 | Connection: `server`, `relay`, `relay_key`, `session`, `player_id`, `relay_mode`, `online_server` | Always |
 | `slot`, `nickname`, `provider`, `required`, `logging`, `game_thread`, `puppet_probe`, `discovery_sha256` | Always |
 | `others`, `others_gear`, `others_carry`, `others_vehicles`, `others_carts`, `partner_tag`, `help_page`, `server_info` | Always |
-| `group_pings`, `route_together` | Always |
+| `group_pings` | Always |
 | `strand_token`, `strand_notices`, `offer_strand`, `chat`, `player_map`, `player_hud`, `player_stats`, `travel`, `player_colours` | With a notice token |
 | `group_roads`, `group_enemies`, `group_orders`, `group_together`, `case_ledger`, `share_world_cargo` | With a notice token |
 | `server_world` | With a notice token, when the server names a world |
 | `build_received`, `build_social` | Per the player's `build_received` setting |
 | `group_handover`, `handover_key` | With a notice token and other players drawn; no setting |
-| `group_signals`, `group_shout`, `group_rescue`, `lost_cargo_notices`, `group_materials`, `group_signs`, `group_load` and the other boxes of Group settings | Per the player's own box (materials, signs and loading on by default; the rest off); signals, rescue and shouts need other players drawn, shouts also signals; the rest need the notice token |
+| `group_signals`, `group_shout`, `group_rescue`, `lost_cargo_notices`, `group_materials`, `group_signs`, `group_load` and the other features of Group settings | Per the player's own control ([which key each writes](configuration.md#keys-the-launcher-writes-from-its-group-settings)); signals and helping need other players drawn; the rest need the notice token |
 | `quick_chat` | Per the player's `quick_chat` setting, with a notice token |
 | `jobs`, `strandbox`, `job_token` | With **Publish jobs from Strandbox on group servers (opt-in)** and a job token |
-| `route` | When a challenge is chosen on the Challenges tab |
 | `free_build`, `powers`, `test_mode` | Per the server's rules (`test_mode` never from the launcher's own settings) |
 
 ### Job publishing opt-in
@@ -150,15 +148,14 @@ not built.
   `/k/p<id>` for a same-PC joiner without keys. On keyed servers `relay_key` is the relay token and `player_id` the
   key-derived relay ID. The launcher refuses 0 drawn bodies before writing.
 - **Always:** `others` is the player's number of drawn bodies (15 by default, at most 32), `others_carry: 4`,
-  `others_vehicles` and `others_carts` (other players' vehicles and floating carriers), `group_pings` (**B**, **L**)
-  and `route_together` (**K** at a challenge's start), `discovery_sha256` (the pinned executable's SHA-256).
+  `others_vehicles` and `others_carts` (other players' vehicles and floating carriers), `group_pings` (**B**, **L**), `discovery_sha256` (the pinned executable's SHA-256).
 - **With a notice token:** the token comes from `POST .../coop/notice-token` (signed under keys). `strand_token` reads
   only that player's own objects' states; a newer join invalidates the previous token. With `offer_strand` the game
   reads the player's `offer_old` choice with the same token every 5 s and uploads the structures in their save one at a
   time, only while that choice is yes. Older servers without this endpoint give no token: these keys are omitted and
   the game still launches.
 - **`build_received`:** on by default, per player. Off writes `"build_received": false` and omits `build_social`.
-- **Hand-over and the former umbrella (`group_features.cpp`):** `new_group_features` was dissolved on 2026-12-04. `group_handover` and `handover_key` (`72`; `own_keys` says where the player put it) are written in every group session with a notice token and other players drawn; the case ledger's give runs in that path. `group_load` is on by default. `group_materials` and `group_signs` are on by default; `group_signals`, `group_shout`, `group_rescue` and `lost_cargo_notices` are off by default and have a box each under **New — please test** on Group settings. The mod refuses shouts without signals, so a shout box alone writes nothing. A `new_group_features=1` in an older `launcher.ini` is read once (those four boxes start ticked unless their own key is there) and never written again. **H** is both the hand-over key and the carry key: with `group_carry` and `group_handover` on and the same key, the mod gives each press to carrying while a carry goes on or a player near is down or caught, and to the hand-over otherwise. Shared lockers need no mod key.
+- **Hand-over and the former umbrella (`group_features.cpp`):** `new_group_features` was dissolved on 2026-12-04. `group_handover` and `handover_key` (`72`; `own_keys` says where the player put it) are written in every group session with a notice token and other players drawn; the case ledger's give runs in that path. `group_load` is on by default. `group_materials` and `group_signs` are on by default; **Help each other**, **Signals of players near** and **Lost cargo notices** each have a box; an older `launcher.ini` with the separate boxes, or `new_group_features=1`, is read once. **H** is both the hand-over key and the carry key: with `group_carry` and `group_handover` on and the same key, the mod gives each press to carrying while a carry goes on or a player near is down or caught, and to the hand-over otherwise. Shared lockers need no mod key.
 - **`share_story_cases`:** always on in group play (owner, 2026-12-04): the launcher has no switch for it, ignores the key in an older `launcher.ini` and writes `"share_story_cases":true` with the server's notice token. A hand-written `mod.json` can still set it to `false`.
 - **`quick_chat`:** `quick_chat=1` in `launcher.ini` (off by default), set by **Group settings** → **Quick chat wheel**. Written
   beside `chat`, so only with a notice token; never in a solo config.
@@ -238,12 +235,12 @@ missing (`Status::Unfinished` and `missing`; a built feature has no label, tried
 - **One name per control:** the `control(page,Identifier,...)` helper records the identifier it was called with; the option text
   is looked up by that name. A control added through the helper needs an entry in `options_text.cpp`.
 - **Check:** `options_text_test.cpp` reads `main.cpp` as text and fails when a control, or a key the launcher writes or reads in
-  `launcher.ini` (including the keys of the update, voice, public list, job queue, challenge and group choices code), has no
+  `launcher.ini` (including the keys of the update, voice, main server, job queue and group choices code), has no
   entry, when an entry names nothing that exists, when a text is empty, longer than the help strip, or uses an internal name,
   when an unfinished option does not say what is missing, when a built option is labelled, when a word for how far a feature was tried comes back, and
   when the "everyone must agree" mark is lost; it also fixes which options are unfinished and that a key the mod does not act on is not offered.
 - **Group settings page:** `GroupChoices` (`group_features.h`) holds the choices; `groupChoicesFromIni`, `groupChoicesPairs` and
-  `groupChoicesConfig` read, keep and write them; `extras()` lists the 19 built features that have a check box each, `keyOptions()` the keys of
+  `groupChoicesConfig` read, keep and write them; `extras()` lists the features that have a control each, and `strandboxKeyConfig` and `shoveKeyConfig` write the keys that depend on the rest of the config. [Keys the launcher writes from its Group settings](configuration.md#keys-the-launcher-writes-from-its-group-settings)
   the five key pickers, `sessionKeys` settles the route and hand-over keys against each other, and `routeKeyConfig`, `keyChoicesConfig` and `strandboxKeyConfig` write the keys that depend on the rest of the config. [Keys the launcher writes from its Group settings](configuration.md#keys-the-launcher-writes-from-its-group-settings)
   lists them. The audit of all options is [launcher-options.md](launcher-options.md).
 
@@ -268,15 +265,6 @@ enabled; it does not enable Strandbox publishing.
 `jobs::launched` clears the queue only after a successful group launch. Failed and solo launches keep
 it. The mod loads `job` once at startup; loading it does not start a run. Live evidence:
 [Launcher verification](../verification/launcher-proxy.md#jobs-tab).
-
-## Challenges tab
-
-`challenges.h` / `challenges.cpp` (paired with `mod/route.cpp`) implements the **Challenges** tab
-([route-challenges.md](features/route-challenges.md)): manages locally recorded routes (**K** in game) and rule edits
-(corridor width, start/finish zones, grace, time limit in minutes, minimum cases, no vehicles), **Copy string**, **Run
-it next game**, **Publish on the group server**, `DSR1-` paste inspection, the last-used group server's challenge list
-and best times, and submission of finished runs. Selected challenges persist as `challenge=` in `launcher.ini` and write
-`route` into every generated `mod.json`.
 
 ## Diagnostics and session logs
 
@@ -526,14 +514,14 @@ make all                # mod, both proxies, launcher and Windows fixtures
 
 - **Unit, fuzz and socket suites:** `core_test.cpp` (config round trip, group/strand/keys/notice-token/owner/test-mode/
   quick-chat/colour/new-group-features checks against `mod::parseConfig`), `install_test.cpp`, `saves_test.cpp`
-  (`saves_vectors.h`), `testsaves_test.cpp` + `test_testsaves.py`, `playthroughs_test.cpp` (`make -C launcher playthroughs-test`, 31 `PT_*` mutants), `playflow_test.cpp` (`make -C launcher playflow-test`: host settings and migration, the join plans against the real store, the words, sharing and the download's cancel against the server's own code; 15 mutants), `settings_test.cpp` (`make -C launcher settings-test`: the launcher.ini save (including `crash_seen_ms`), the diagnostics header and exporter command, the swallowed-failure log line; 7 mutants), `crashcard_test.cpp` (`make -C launcher crashcard-test`: which files are evidence of a game crash, the newest one, once per crash, the local time in the sentence, and the folder scan; 9 `CRASHCARD_*` mutants), `challenges_test.cpp` (3 mutants), `invite-test`
+  (`saves_vectors.h`), `testsaves_test.cpp` + `test_testsaves.py`, `playthroughs_test.cpp` (`make -C launcher playthroughs-test`, 31 `PT_*` mutants), `playflow_test.cpp` (`make -C launcher playflow-test`: host settings and migration, the join plans against the real store, the words, sharing and the download's cancel against the server's own code; 15 mutants), `settings_test.cpp` (`make -C launcher settings-test`: the launcher.ini save (including `crash_seen_ms`), the diagnostics header and exporter command, the swallowed-failure log line; 7 mutants), `crashcard_test.cpp` (`make -C launcher crashcard-test`: which files are evidence of a game crash, the newest one, once per crash, the local time in the sentence, and the folder scan; 9 `CRASHCARD_*` mutants), `invite-test`
   (20,000 fuzz rounds), `test_group.py` (real `openstrand-server` + `coop-swarm` with
   `identity=none`), `test_identity.py` (real `openstrand-server` with `identity=keys`), `test_owner.py`,
   `test_collections.py` (mutant `LAUNCHER_COLLECTION_UNCHECKED`), `voice-test` (see [voice.md](voice.md)).
 - **Mutants (`test_mutants.py` and suite targets):** config role, backup links, running-game guard,
   output links, missing-config exit, ticket target/expiry/network, nested release/lab save roots, invite CRC/prefix;
   `TESTSAVES_*` (7 mutants); `GROUP_*` (`PEER`, `PEERS`, `NO_RELAY`, `KEY`,
-  `ID`, `ROUTE`, `INVITE_KIND`, `SAME_PC`, `POLICY`, `TICKET`, `RELAY_TOKEN`, `NOTICE_TOKEN`, `BUILD_RECEIVED`,
+  `ID`, `INVITE_KIND`, `SAME_PC`, `POLICY`, `TICKET`, `RELAY_TOKEN`, `NOTICE_TOKEN`, `BUILD_RECEIVED`,
   `BUILD_SETTING`, `OFFER_STRAND`, `TEST_OWN`, `QUICK_CHAT_ALWAYS`, `NO_QUICK_CHAT`, `FEATURES_ALWAYS`, and 8
   `GROUP_NO_*` per-key mutants); `DIAG_GROUP_KEY`, `DIAG_TICKET`, `DIAG_NOTICE_TOKEN`; `STRAND_*` (12 mutants
   including `STRAND_VOICE`, `STRAND_TEST_MODE`, `STRAND_SIGN`, `STRAND_NO_PASSES`, `STRAND_NOTICE_FATAL`); `KEYS_KEEP`;

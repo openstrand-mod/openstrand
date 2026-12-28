@@ -143,9 +143,9 @@ static void focus() {
     CHECK(focusAfterLoss(g,{10,400,110,430})==7&&focusAfterLoss({},{0,0,1,1})==-1&&focusAfterLoss({{5,5,6,6}},{900,900,901,901})==0);
 }
 
-// The Public servers page as the launcher lays it out (main.cpp `render`, window 960 wide): the focus reaches every
-// control and the pad's steps between them are the natural ones.
-static void publicPage() {
+// A page of rows with fields, a list and a button below it (window 960 wide): the focus reaches every control and the
+// pad's steps between them are the natural ones.
+static void rowsPage() {
     enum {Radio0,Radio1,Radio2,Radio3,Addr,Refresh,Region,Quick,Rows,Join,Count};
     int w=960;
     std::vector<Rect> p(Count);
@@ -165,7 +165,7 @@ static void publicPage() {
     while(!todo.empty()){int c=todo.back();todo.pop_back();
         for(auto d:{Intent::Up,Intent::Down,Intent::Left,Intent::Right}){int n=moveFocus(p,c,d);if(n>=0&&!seen[size_t(n)]){seen[size_t(n)]=true;todo.push_back(n);}}}
     for(int i=0;i<Count;++i)CHECK(seen[size_t(i)]);
-    // While the list is being read Refresh and the quick join are disabled: the focus that was on Refresh goes to a
+    // With two controls disabled, as while a job runs: the focus that was on Refresh goes to a
     // neighbour on the page, not to the first radio button.
     std::vector<Rect> busy=p;busy.erase(busy.begin()+Quick);busy.erase(busy.begin()+Refresh);
     int next=focusAfterLoss(busy,p[Refresh]);CHECK(next>=0&&busy[size_t(next)].top==p[Addr].top&&busy[size_t(next)].left==p[Addr].left);
@@ -185,12 +185,8 @@ static void decisions() {
     CHECK(D(Scene::Main,Widget::List,bottom,Intent::Down)==act(K::Focus,Intent::Down)&&D(Scene::Main,Widget::List,bottom,Intent::Up)==act(K::ListUp));
     CHECK(D(Scene::Main,Widget::List,only,Intent::Down)==act(K::Focus,Intent::Down)&&D(Scene::Popup,Widget::List,only,Intent::Up)==act(K::Focus,Intent::Up));
     CHECK(D(Scene::Main,Widget::List,mid,Intent::Left)==act(K::Focus,Intent::Left));
-    // A joins an entry of the Play page's lists (hosts, public servers); other lists have nothing to choose. A join list
-    // moves and leaves exactly like any list.
-    CHECK(D(Scene::Main,Widget::JoinList,mid,Intent::Activate)==act(K::ListChoose)&&D(Scene::Main,Widget::List,mid,Intent::Activate)==act(K::None));
-    CHECK(D(Scene::Main,Widget::JoinList,mid,Intent::Down)==act(K::ListDown)&&D(Scene::Main,Widget::JoinList,mid,Intent::Up)==act(K::ListUp));
-    CHECK(D(Scene::Main,Widget::JoinList,top,Intent::Up)==act(K::Focus,Intent::Up)&&D(Scene::Main,Widget::JoinList,bottom,Intent::Down)==act(K::Focus,Intent::Down));
-    CHECK(D(Scene::Main,Widget::JoinList,mid,Intent::Left)==act(K::Focus,Intent::Left)&&D(Scene::Main,Widget::JoinList,mid,Intent::Start,0)==act(K::PressPlay));
+    // A list has nothing to choose with A.
+    CHECK(D(Scene::Main,Widget::List,mid,Intent::Activate)==act(K::None)&&D(Scene::Main,Widget::List,mid,Intent::Start,0)==act(K::PressPlay));
     // Read-only text scrolls the same way.
     CHECK(D(Scene::Main,Widget::Text,mid,Intent::Down)==act(K::ScrollDown)&&D(Scene::Main,Widget::Text,top,Intent::Up)==act(K::Focus,Intent::Up));
     CHECK(D(Scene::Main,Widget::Text,bottom,Intent::Down)==act(K::Focus,Intent::Down)&&D(Scene::Main,Widget::Text,mid,Intent::Activate)==act(K::None));
@@ -282,7 +278,7 @@ static void keyboard() {
 }
 
 int main() {
-    mapping();pages();focus();publicPage();decisions();keyboard();
+    mapping();pages();focus();rowsPage();decisions();keyboard();
     if(failures){std::fprintf(stderr,"padnav oracle: %d check(s) failed\n",failures);return 1;}
     std::puts("padnav oracle: ok");
     return 0;

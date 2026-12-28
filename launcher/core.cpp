@@ -138,15 +138,6 @@ std::vector<std::string> worldArguments(const Session& s,const std::string& data
     }
     return {};   // a joiner and a solo game run no server
 }
-// The chosen route challenge (Session::route) as a config key, or nothing. The mod checks the string's form when the
-// config is read and decodes it whole when it starts.
-static std::string routeKey(const Session& s){
-#ifndef MUTANT_CONFIG_ROUTE_DROPPED
-    return (s.route.empty()?std::string():",\"route\":\""+s.route+"\"");
-#else
-    (void)s;return {};
-#endif
-}
 // Strandbox's own key (F6) beside the publishing opt-in: the player opens the editor without test mode or the debug
 // menu (docs/players/strandbox.md).
 [[maybe_unused]] static std::string strandboxKey(const Session& s){   // unused in the mutants that write no group config
@@ -244,7 +235,6 @@ std::string config(const Session& s) {
 #endif
 #if !defined(MUTANT_GROUP_NO_PINGS)&&!defined(MUTANT_GROUP_PAIRS)   // pings need the broadcast mode: the mod refuses them over pairs
             +",\"group_pings\":true"   // B pings where this porter stands, L likes the nearest player, through the relay
-            +",\"route_together\":true"   // K at the start of the chosen challenge starts it with the players near (../docs/ROUTES.md)
 #endif
 #ifndef MUTANT_GROUP_NOTICE_TOKEN
             // With the token: the notices, and the save's older strand offered while the server says his offer_old is
@@ -303,7 +293,7 @@ std::string config(const Session& s) {
 #endif
                 +",\"strand_token\":\""+s.noticeToken+"\"")
 #endif
-            +groupFeaturesConfig(s)+groupChoicesConfig(s)+characterConfig(s)+statusScreenConfig(s)+ownLookConfig(s)+veteranConfig(s)+joinerConfig(s)+routeKey(s)+jobs::configKeys(s)
+            +groupFeaturesConfig(s)+groupChoicesConfig(s)+characterConfig(s)+statusScreenConfig(s)+ownLookConfig(s)+veteranConfig(s)+joinerConfig(s)+jobs::configKeys(s)
 #ifndef MUTANT_JOB_TOKEN_OPTIN
             +(s.publishJobs&&!s.jobToken.empty()?",\"jobs\":true,\"strandbox\":true"+strandboxKey(s)+",\"job_token\":\""+s.jobToken+"\"":std::string())
 #else
@@ -320,7 +310,7 @@ std::string config(const Session& s) {
         if(serviceOn(s))json+=",\"game_service\":true";   // the mod itself leaves out what does not belong there
 #endif
         json+=openPlayConfig(s,json);
-        json+=keyChoicesConfig(s,json);   // job_board_key and hostile_key: only beside the jobs and hostile mode they belong to
+        json+=shoveKeyConfig(s,json);   // hostile_key: only beside the hostile mode it belongs to
         json+=std::string(",\"discovery_sha256\":\"")+mod::discovery::PinnedHash+"\"}\n";
         mod::parseConfig(json);
         return json;
@@ -333,7 +323,7 @@ std::string config(const Session& s) {
 #else
     const std::string play="\"self_tick\":true";
 #endif
-    std::string json="{\"slot\":0,\"nickname\":\""+s.name+"\",\"provider\":\"game\",\"session\":"+std::to_string(s.secret)+",\"required\":true,\"logging\":true,"+play+routeKey(s)+(s.testMode?TestModeConfig:"")
+    std::string json="{\"slot\":0,\"nickname\":\""+s.name+"\",\"provider\":\"game\",\"session\":"+std::to_string(s.secret)+",\"required\":true,\"logging\":true,"+play+(s.testMode?TestModeConfig:"")
 #ifndef MUTANT_SOLO_NO_STRANDBOX
         +",\"jobs\":true,\"strandbox\":true"+strandboxKey(s)   // building and trying jobs needs no server; only publishing does
 #endif

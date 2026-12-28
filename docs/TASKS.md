@@ -28,9 +28,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 |---|---:|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 130 | 0 | 0 | 0 | 0 | 130 |
 | [Working](#working) | 14 | 1 | 0 | 0 | 1 | 16 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 55 | 4 | 12 | 6 | 1 | 78 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 54 | 4 | 12 | 6 | 1 | 77 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 199 | 5 | 12 | 6 | 2 | 224 |
+| All | 198 | 5 | 12 | 6 | 2 | 223 |
 
 ## New — please test
 
@@ -501,13 +501,13 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
 - **A story BT boss on demand (`group_boss_replays`)** (id `group-boss-replays`): In development; needs two PCs. [status](../STATUS.md#group-boss-replays) · [record](VERIFICATION.md#story-bt-boss-on-demand)
   - Task: Fight a whale or titan Boss Battle replay together as a shared story boss and check whether the replay sets `BossBattle` and whether presence works inside the replay arena (unknown until live).
 - **Route challenges: record a line, run it in a corridor, K (`route`)** (id `route`): Experimental; needs the game. [status](../STATUS.md#route) · [record](VERIFICATION.md#route-challenges)
-  - Task: Publish a challenge from the launcher's Challenges tab to a group server and run it there, so the tab is seen on a real screen and the server's board counts the run (the tab is built and tested without a screen; the live run of 2026-11-18 used one game).
+  - Task: Publish a recorded challenge to a group server and run it there, so the server's board counts the run (the live run of 2026-11-18 used one game).
 - **Races: challenges started together and the game's leaderboards (`route_together`)** (id `route-together`): In development; needs two PCs. [status](../STATUS.md#route-together) · [record](VERIFICATION.md#racing-together-the-games-leaderboards-and)
   - Task: Start a route challenge together with **K** and open the game's leaderboards on an OpenStrand server; record what the game shows for the rank fields and season dates (unknown until a live run).
 - **Player statistics and server leaderboards (`player_stats`)** (id `player-stats`): In development; needs two PCs. [status](../STATUS.md#player-stats) · [record](VERIFICATION.md#player-statistics-and-leaderboards)
   - Task: Check the server page's Players pages in the game, whether the travel totals match what the porters did, and how many lines the game's dialogue shows before it cuts a page (unknown).
 - **Route challenge results from a game in test mode, marked and kept apart on boards** (id `route-test-mode-marks`): In development; needs the game. [status](../STATUS.md#route-test-mode-marks) · [reference](reference/features/route-challenges.md#test-mode-results)
-  - Task: Finish one route challenge in a game with test mode on and check the result file, the launcher's Challenges tab and the server's board all mark it (built and tested without the game: the mark in the result file and the track, the server's separate board, the launcher; job boards do not take it yet).
+  - Task: Finish one route challenge in a game with test mode on and check the result file and the server's board both mark it (built and tested without the game: the mark in the result file and the track, the server's separate board; job boards do not take it yet).
 - **Jobs: community jobs run alone, as a convoy or as a race; the server's job store, referee and boards (`jobs`)** (id `community-jobs`): Experimental; needs two PCs. [status](../STATUS.md#community-jobs) · [record](VERIFICATION.md#jobs)
   - Task: Run a community job as a convoy of two players to its finish and check both get the team's time on the job board (the live records cover a race, traps and convoy traps; a convoy finish is not recorded).
 - **Story jobs: six Boss Battle replays and standard orders from the built-in catalogue (`jobs`)** (id `story-jobs`): Experimental; needs the game. [status](../STATUS.md#story-jobs) · [record](VERIFICATION.md#jobs)
@@ -568,8 +568,6 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
   - Task: Play with three or more real games on one server using hand-overs, signs, pings and lockers at once (more than two real games have never run on one server).
 - **Server directory: a static site and a small API; servers register with heartbeats signed by their owner key** (id `server-directory`): In development; needs no game. [status](../STATUS.md#server-directory) · [reference](reference/features/server-directory.md)
   - Task: Run the directory and an opted-in server on the chosen hosts; verify public registration, the signed answer check, JSON and web listings, and expiry after stopping heartbeats. Hosting and domain selection remain the owner's decision.
-- **A Public servers list in the launcher, with its own ping to each server** (id `public-servers-list`): In development; needs the game. [status](../STATUS.md#public-servers-list) · [reference](reference/features/public-servers-list.md)
-  - Task: Run the Windows launcher against a real directory with listed servers: the list, the ping order, the refusal of a stopped or full server, the join into a game and the quick join of a region (the directory's placement, pinged and joined like a row). The directory address and its hosting remain the owner's decision.
 - **Router port mapping (UPnP, NAT-PMP, PCP) for players who host** (id `port-mapping`): In development; needs no game. [status](../STATUS.md#port-mapping) · [reference](reference/features/port-mapping.md)
   - Task: Run the launcher on a Windows PC behind a home router that has UPnP or NAT-PMP, host a group server with the setting on, and check from outside the home network that the invite's internet address connects, and that the router's table is empty after the launcher closes.
 - **Taking over a rented server installed as `coop-world`** (id `vps-rename`): In development; needs no game. [status](../STATUS.md#vps-rename) · [reference](../deploy/vps/README.md)
@@ -595,7 +593,7 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
 - **Spawning and driving a truck or trike from the debug menu (`vehicles.truck`, `vehicles.bike`)** (id `debug-vehicles`): Experimental; needs the game. [status](../STATUS.md#debug-vehicles) · [record](verification/tools.md#debug-menu)
   - Task: Check whether a vehicle spawned from the debug menu is kept by a save and reload, and that it changes nothing else in the save (both unknown).
 - **Controller navigation in the launcher; Steam Deck** (id `launcher-controller`): In development; needs no game. [status](../STATUS.md#launcher-controller) · [reference](reference/features/launcher-controller.md)
-  - Task: Run the launcher on Windows with a real controller, then on a Steam Deck (untested; whether the mod runs there is unknown): every page, popup, message box and the on-screen keyboard, and the Public servers page.
+  - Task: Run the launcher on Windows with a real controller, then on a Steam Deck (untested; whether the mod runs there is unknown): every page, popup, message box and the on-screen keyboard.
 - **Fast timers for automated checks (`test_fast_timers`; `--test-fast-timers`; refused in release builds)** (id `test-fast-timers`): In development; needs the game. [status](../STATUS.md#test-fast-timers) · [reference](reference/fast-timers.md)
   - Task: Run an automated live check with `test_fast_timers` in `mod.json` and the server's `--test-fast-timers` in a lab build and confirm the mod's and server's intervals are shortened while the game's own timers are not (not run in a game).
 - **Read-only titan/whale mission scene inventory (`arenaplan`)** (id `arenaplan`): In development; needs the game. [status](../STATUS.md#arenaplan) · [record](VERIFICATION.md#arena-plan-inventory)

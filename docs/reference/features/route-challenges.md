@@ -132,7 +132,7 @@ route are not drawn because the game's user markers are saved with the save file
 
 ## Starting together
 
-Config key `route_together` (off by default; enabled by the launcher in group play; needs the broadcast relay,
+Config key `route_together` (off by default; the launcher does not write it; needs the broadcast relay,
 others and **K**) lets nearby players running the same challenge start on one shared countdown.
 
 - **Request.** When `route_together` is on and a challenge is loaded, **K** acts as the start-together key instead of
@@ -217,18 +217,8 @@ identity-key signature rules:
 
 ## Launcher integration
 
-The launcher provides a **Challenges** tab between **Saves** and **Settings** (permitted as the game tab under
-STANDARD.md A1; numeric rules use typed fields rather than Settings choosers under E3). Logic lives in
-[`launcher/challenges.h`](../../../launcher/challenges.h) / `challenges.cpp` (game-free) and UI in
-[`launcher/main.cpp`](../../../launcher/main.cpp), targeting the group server last hosted or joined via
-[`launcher/strand.h`](../../../launcher/strand.h):
-
-- **Recorded:** lists `redirect-data\mod\routes\recorded-*.txt` with name, point count and length; edits name and
-  rules, re-encodes with `route::encode` for **Copy string**, or calls **Publish**.
-- **Run:** pastes and validates a `DSR1` string or picks from the server list; **Run this challenge** saves it to
-  `launcher.ini` and `mod.json` (`route`); **Clear** removes it.
-- **Results:** lists `redirect-data\mod\routes\result-*.json`; **Send to server** submits finished runs matching a
-  challenge CRC on the server.
+None. The Challenges page was removed on 2026-12-28 (jobs take the place of route challenges). The launcher writes no
+`route` key; the mod and the server routes above work as before for a hand-written `mod.json`.
 
 ## Planned extensions
 
