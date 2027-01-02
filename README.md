@@ -1,19 +1,21 @@
 <h1 align="center">
-  <img alt="OpenStrand" src="docs/assets/openstrand-logo-dark.png#gh-light-mode-only" width="440">
-  <img alt="OpenStrand" src="docs/assets/openstrand-logo-white.png#gh-dark-mode-only" width="440">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/openstrand-header-dark.webp">
+    <img alt="OpenStrand: porters cross a green, rocky valley to a walled city by the sea" src="docs/assets/openstrand-header-light.webp" width="100%">
+  </picture>
 </h1>
 
 <p align="center"><b>Co-op and shared-world play for DEATH STRANDING DIRECTOR'S CUT on PC</b></p>
 
 <p align="center">
-  <a href="https://discord.gg/cXVDf3dfSt"><img alt="Discord" src="https://img.shields.io/discord/1576062528205758557?label=discord&logo=discord&logoColor=white&color=5865F2"></a>
-  <a href="https://github.com/openstrand-mod/openstrand/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/openstrand-mod/openstrand?include_prereleases&label=release&color=e0ae45"></a>
-  <a href="https://github.com/openstrand-mod/openstrand/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/openstrand-mod/openstrand/total?label=downloads&color=2ea44f"></a>
-  <a href="https://github.com/openstrand-mod/openstrand/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/openstrand-mod/openstrand?label=stars&color=007ec6&style=flat"></a>
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/openstrand-mod/openstrand?color=007ec6"></a>
+  <a href="https://discord.gg/cXVDf3dfSt"><img alt="Discord" src="https://img.shields.io/discord/1576062528205758557?label=discord&logo=discord&logoColor=white&labelColor=1d1f1c&color=475d2a"></a>
+  <a href="https://github.com/openstrand-mod/openstrand/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/openstrand-mod/openstrand?include_prereleases&label=release&labelColor=1d1f1c&color=ceaa50"></a>
+  <a href="https://github.com/openstrand-mod/openstrand/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/openstrand-mod/openstrand/total?label=downloads&labelColor=1d1f1c&color=475d2a"></a>
+  <a href="https://github.com/openstrand-mod/openstrand/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/openstrand-mod/openstrand?label=stars&labelColor=1d1f1c&color=805c2f&style=flat"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/openstrand-mod/openstrand?labelColor=1d1f1c&color=805c2f"></a>
   <br>
-  <img alt="Game: DEATH STRANDING DIRECTOR'S CUT" src="https://img.shields.io/badge/game-DEATH%20STRANDING%20DIRECTOR%27S%20CUT-2f3a44">
-  <img alt="Platform: Windows, Steam" src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Steam-2f3a44">
+  <img alt="Game: DEATH STRANDING DIRECTOR'S CUT" src="https://img.shields.io/badge/game-DEATH%20STRANDING%20DIRECTOR%27S%20CUT-1d1f1c">
+  <img alt="Platform: Windows, Steam" src="https://img.shields.io/badge/platform-Windows%20%C2%B7%20Steam-1d1f1c">
 </p>
 
 <p align="center">
