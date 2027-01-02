@@ -2,7 +2,7 @@
 
 The story facts of the allow-list kept in step through the server, so any player's story progress counts for everyone. Engineering
 reference. Paths are relative to the repository root. Configuration: [configuration.md](../configuration.md). The server side:
-[server-api.md](../server-api.md#world-events) (kind `fact`). Status: In development, see [STATUS.md](../../../STATUS.md). The
+[server-api.md](../server-api.md#world-events) (kind `fact`). Status: Experimental, see [STATUS.md](../../../STATUS.md). The
 rules (what is mirrored, what waits, what is never set) come from Stranded Together (TrollTaylor/stranded-together@937adbe),
 re-made for many players and credited in [CREDITS.md](../../../CREDITS.md).
 

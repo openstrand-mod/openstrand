@@ -8,7 +8,7 @@ body:
         One report per task. Pick it from the
         [list of open tasks](https://github.com/openstrand-mod/openstrand/blob/main/docs/TASKS.md) and copy its id.
         A pass is as useful as a failure. Press **F2** in the game when something goes wrong, then attach the
-        diagnostics zip from the launcher (**About > Send diagnostics**); look inside it first.
+        diagnostics zip from the launcher (**More > About and help > Send diagnostics**); look inside it first.
   - type: input
     id: task
     attributes:
@@ -21,8 +21,8 @@ body:
     id: version
     attributes:
       label: OpenStrand version
-      description: In the launcher's About tab.
-      placeholder: e.g. v0.1.0-alpha.1
+      description: In the launcher under More > About and help.
+      placeholder: e.g. v0.12.0
     validations:
       required: true
   - type: dropdown
@@ -33,6 +33,8 @@ body:
         - "Story mode: shared playthrough"
         - "Story mode: side by side (own saves)"
         - "Post-story: Strandbox, jobs, convoys, races"
+        - Play online (the main server)
+        - The normal game (the publisher's online service)
         - Server hosting
     validations:
       required: true
@@ -50,6 +52,7 @@ body:
       options:
         - All PCs on one home network
         - Different homes, over the internet
+        - Different homes, joined through Steam
         - Over a VPN
         - Other (say below)
     validations:
@@ -61,9 +64,9 @@ body:
       options:
         - Group server started from the launcher
         - OpenStrand server on a rented machine
-        - The project's test server
+        - The main server (Play online)
         - Two servers with the OpenStrand link
-        - No server (two-player lobby, legacy)
+        - No server (solo or The normal game)
     validations:
       required: true
   - type: dropdown

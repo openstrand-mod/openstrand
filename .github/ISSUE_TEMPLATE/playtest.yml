@@ -13,7 +13,7 @@ body:
     id: version
     attributes:
       label: OpenStrand version
-      placeholder: e.g. v0.1.0-alpha.1
+      placeholder: e.g. v0.12.0
     validations:
       required: true
   - type: dropdown
@@ -25,6 +25,8 @@ body:
         - "Story mode: shared playthrough"
         - "Story mode: side by side (own saves)"
         - "Post-story: Strandbox, jobs, convoys, races"
+        - Play online (the main server)
+        - The normal game (the publisher's online service)
         - Hosting or running a server
     validations:
       required: true
@@ -48,7 +50,7 @@ body:
       label: What you tried
       options:
         - label: Setup on a PC that never had OpenStrand (Install, then Play)
-        - label: Setup's Uninstall, then the game from Steam without OpenStrand
+        - label: Setup's Uninstall, then the game from its store without OpenStrand
         - label: Two PCs on different networks
         - label: Three or more players at once
         - label: Seeing each other, riding along (J), pings (B)

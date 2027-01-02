@@ -1,6 +1,6 @@
 # Ruined story packages
 
-A ruined package of a main order does not end the order: Sam plays on, and any terminal gives a new package for it. Engineering reference. Paths are relative to the repository root. Configuration: [configuration.md](../configuration.md). Status: In development, see
+A ruined package of a main order does not end the order: Sam plays on, and any terminal gives a new package for it. Engineering reference. Paths are relative to the repository root. Configuration: [configuration.md](../configuration.md). Status: Supported, see
 [STATUS.md](../../../STATUS.md).
 
 Configuration: `replace_ruined_cargo` (on; the launcher writes it only when it is off). It needs nothing else and works alone, in a group and with any kind of server.

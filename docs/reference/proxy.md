@@ -1,7 +1,7 @@
 # Loader proxy
 
-The DLL proxy (`redirect/`) that isolates each modded copy of DEATH STRANDING DIRECTOR'S CUT (PC, Steam build
-13300582): save redirection, module allowlist, graphics settings isolation, kernel object isolation, network
+The DLL proxy (`redirect/`) that isolates each modded copy of DEATH STRANDING DIRECTOR'S CUT (PC: Steam build
+13300582; the Epic Games Store and Xbox app copies are experimental): save redirection, module allowlist, graphics settings isolation, kernel object isolation, network
 enforcement, message-thread observation, crash/hang recording, scripted input and player diagnostics. For contributors
 working on the player proxy (`avrt.dll`) or lab proxy (`d3dcompiler_47.dll`). For live evidence, see
 [docs/verification/launcher-proxy.md](../verification/launcher-proxy.md#proxy-and-isolation).

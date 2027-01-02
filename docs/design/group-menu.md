@@ -1,7 +1,7 @@
 # The group menu
 
 Design for one in-game menu for everything a group shares: what happened while a player was away, the cargo, the story, what can be taken back, and
-the settings. Engineering reference, for contributors. Status: In development (2026-12-28), not released.
+the settings. Engineering reference, for contributors. Status: In development (2026-12-28), released in v0.12.0.
 
 - [Why](#why)
 - [What the player sees](#what-the-player-sees)

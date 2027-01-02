@@ -6,8 +6,9 @@ the repository root; a file name without a folder is in `mod/`. Configuration ke
 [configuration.md](../configuration.md). Server rules: [server-rules.md](../../hosting/server-rules.md). Status:
 [STATUS.md](../../../STATUS.md).
 
-Status: In development. The planner, server event and game-thread adapter are connected. The adapter has game-free
-tests; native interception and coordinated skipping have not been verified in the game.
+Status: Experimental. The planner, server event and game-thread adapter are connected. Skipping by vote ran with two games
+in a game; more than two players, `host` and `each`, a controller and a real network are not checked
+([VERIFICATION](../../VERIFICATION.md#cutscenes-together-with-a-vote-to-skip-cutscene_skip)).
 
 - [Rules](#rules)
 - [Who is in the group](#who-is-in-the-group)

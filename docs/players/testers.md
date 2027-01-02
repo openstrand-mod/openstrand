@@ -178,8 +178,10 @@ service](launcher.md#staying-on-the-games-own-online-service). It uses your own 
 2. If the task names a test save, [install it](test-saves.md#using-test-saves), so every player starts in the same
    place. Your own co-op saves are kept in a backups folder.
 3. To join a group server, choose **Join a friend**, paste the `DSG-...` invite and choose **Join**.
-4. The launcher shows the server's rules and asks two things: whether to share what you build there, and whether the
-   server may take the structures already in your save. Choose, then **Join with these choices**. The game starts.
+4. **Your friend's game is ready** says whose story you play. **Join** again starts the game. **All the rules, and what
+   I share...** shows the server's rules and two choices: whether to share what you build there, and whether the server
+   may take the structures already in your save. A server with test mode or **More to play** shows them first: choose,
+   then **Join with these choices** ([details](launcher.md#joining-a-group-server)).
 
 In the game you see the players near you, with their nicknames. Structures other players build appear in your world
 within a few seconds, once the server's host has accepted them. On a server with public rules you see only the

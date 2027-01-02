@@ -1,6 +1,6 @@
 # Documentation style
 
-The standard every document in this repository follows, and the plan for reorganising the existing documents. For
+The standard every document in this repository follows, and where documents live. For
 contributors and for anyone writing or reviewing documentation. [README.md](../README.md),
 [STATUS.md](../STATUS.md), [ROADMAP.md](ROADMAP.md), [GLOSSARY.md](GLOSSARY.md) and
 [players/testers.md](players/testers.md) are written to it and serve as examples.
@@ -86,7 +86,8 @@ Use only these status terms, with these meanings:
 Evidence is kept, but not in the reader's way.
 
 - Feature documents describe what the feature does, how to use it, its limits and its design.
-- What was verified, how, and the result go to [VERIFICATION.md](VERIFICATION.md), in the section of the feature,
+- What was verified, how, and the result go to [VERIFICATION.md](VERIFICATION.md) (older and per-area records are in
+  [verification/](verification/)), in the section of the feature,
   as a dated paragraph (format in that file).
 - STATUS.md has one row per feature: status, date of the latest live check, a link to the record. It is generated:
   change the feature's entry in [status/features.toml](status/README.md) and run `make status`.
@@ -166,10 +167,7 @@ EOF
 
 ## Information architecture (stage 2)
 
-Stage 1 (2026-11-23) set this standard and rewrote README.md, STATUS.md, ROADMAP.md, GLOSSARY.md and TESTERS.md, and
-moved the run history from STATUS.md to VERIFICATION.md. Stage 2 moves the remaining documents into the layout below.
-
-### Target layout
+The layout of stage 2 is in place:
 
 ```text
 README.md                What OpenStrand is, quick start, feature overview, links
@@ -179,116 +177,22 @@ AGENTS.md                Rules for contributors and coding agents
 docs/
   STYLE.md               This standard
   GLOSSARY.md            Terms
-  ROADMAP.md             Direction and plans, including jobs, Strandbox, traps, hostile mode, OpenStrand link
+  ROADMAP.md             Direction and plans
   TASKS.md               Open work per feature for contributors and testers (generated from docs/status/)
-  status/                The feature, entity and story data; the Strandbox entity grid and the story grid
   VERIFICATION.md        Dated evidence for every status
+  status/                The feature, entity and story data and their grids
+  verification/          Dated evidence by area
   players/               Players and testers
-    install.md           Install, update, uninstall, Setup verbs
-    playing-together.md  What you can do with other players, key by key
-    test-saves.md
-    test-mode.md
-    route-challenges.md
-    collections.md
-    jobs.md              When jobs are built: the job board, convoys, races
-    troubleshooting.md   Known issues, bug reports, diagnostics, other programs in the game
-    privacy.md
-    testers.md           Testing OpenStrand
   hosting/               Server hosts
-    group-server.md      Hosting from the launcher
-    rented-server.md     A Linux server
-    server-rules.md      Presets, settings, review, limits, player keys
-    openstrand-link.md   Linking servers
-    administration.md    Owner window, dashboard, statistics, logs
   contributing/          Contributors
-    building.md
-    testing.md           Game-free suites, mutants, live testing rules
-    architecture.md      How core, mod, proxy, launcher and server fit together
-  reference/             Engineering reference
-    configuration.md     Every mod.json key, its default and its feature
-    proxy.md             The player and lab proxy
-    wire-protocol.md     Core protocol and relay envelope
-    server-api.md        The server's HTTP calls and relay messages
-    launcher.md
-    installer.md
-    release.md
-    formats.md           DSR1, DST1, DSK1, DSJ1 and invite formats
-    debug-menu.md
-    fast-timers.md
-    voice.md
-    features/            One design document per feature: mod side and server side together
+  reference/             Engineering reference; features/ has one document per feature
+  design/                Design documents
   releases/              Release notes per version
-mod/game_offsets.md      Game research (stays in place; see below)
-<folder>/README.md       Short: what the folder holds, build and test commands, links into docs/reference
+mod/game_offsets.md      Game research (stays in place: source comments cite it and its section titles)
+<folder>/README.md       Short: what the folder holds, build and test commands, links into docs/
 ```
 
-### Per-file mapping
-
-Each item: the existing document, then where it goes.
-
-- README.md "Keys in the game", "Install, update and uninstall", "Test saves", "Known issues", "Reporting a bug",
-  "Privacy" -> `docs/players/*` (README keeps a short quick start and links)
-- README.md "Hosting a server", "Building from source" -> `docs/hosting/group-server.md`,
-  `docs/contributing/building.md`
-- docs/TESTERS.md -> `docs/players/testers.md`
-- docs/RELEASE-NOTES-v*.md -> `docs/releases/v*.md`; a summary line per release in CHANGELOG.md
-- docs/ROUTES.md -> player part to `docs/players/route-challenges.md`; DSR1/DST1 to `docs/reference/formats.md`; server
-  part to `docs/reference/features/route-challenges.md`
-- docs/COLLECTIONS.md -> player part to `docs/players/collections.md`; DSK1 to `docs/reference/formats.md`; "Live"
-  section to VERIFICATION.md
-- docs/debug-menu.md -> `docs/reference/debug-menu.md`; its "Tests" results to VERIFICATION.md
-- docs/FAST-TIMERS.md -> `docs/reference/fast-timers.md`
-- Jobs design (on the jobs branch) -> `docs/reference/features/jobs.md`; player part to `docs/players/jobs.md`
-- mod/README.md: opening (Design A skeleton), "Config, paths and identity" -> `docs/contributing/architecture.md`;
-  `docs/reference/configuration.md`
-- mod/README.md: "Hot reload", "Reproduce in the sandbox", "Ordered Windows verifier commands", "Live test commands",
-  `coop-swarm`, "Many bodies" -> `docs/contributing/testing.md`
-- mod/README.md: "Pose exchange", "Timing design", "Read-only live discovery", "Puppet call-point research",
-  "Experimental game-thread dispatch", "Read-only actor resource discovery", "Still unknown" ->
-  `docs/reference/features/presence.md`; dated results to VERIFICATION.md
-- mod/README.md: each group-play feature section ("Test mode" to "Photo mode with others") -> one file each in
-  `docs/reference/features/`, merged with the matching world/README.md section; player use to
-  `docs/players/playing-together.md`; status words in headings dropped, live results to VERIFICATION.md
-- mod/README.md: two-player sections (retired 2026-12-07) -> dropped; their history stays in CHANGELOG.md and
-  docs/archive
-- mod/README.md: "A private online server" -> `docs/reference/features/strand-server-client.md`
-- world/README.md: "Run" -> `docs/hosting/group-server.md` and `docs/hosting/rented-server.md`
-- world/README.md: "What it speaks", "The relay" -> `docs/reference/server-api.md`
-- world/README.md: "Server policy", "Identity", "Which objects a game is handed" -> `docs/hosting/server-rules.md` (what
-  a host sets); exact behaviour to `docs/reference/server-api.md`
-- world/README.md: "Linked servers" -> `docs/hosting/openstrand-link.md`; protocol to `docs/reference/server-api.md`
-- world/README.md: "Session diagnostics", "Player statistics", "Rankings", "Live web dashboard" ->
-  `docs/hosting/administration.md`
-- world/README.md: feature sections (roads, lost and wasted cargo, footpaths, contracts, ziplines, voice, travel,
-  colours) -> the matching `docs/reference/features/*.md`
-- world/README.md: "Tests", "Not done" -> `docs/contributing/testing.md`; open items to ROADMAP.md or VERIFICATION.md
-  "Open checks"
-- mod/game_offsets.md -> stays in place (about 240 source comments cite it and its section titles). Add a contents list
-  and a one-line summary per section; move dated live-run narratives to VERIFICATION.md; keep addresses, layouts and
-  method
-- core/CORE.md -> `docs/reference/wire-protocol.md`; "Tests, mutants and next live steps" to
-  `docs/contributing/testing.md`
-- launcher/README.md: "Play", "A group on one server", "Challenges", "Diagnostics for a bug report", "Setup", "Steam and
-  data" -> player steps to `docs/players/*`; implementation to `docs/reference/launcher.md`
-- launcher/README.md: "Shared world", "Game-free checks", "LIVE CHECK", "Remaining standard work", "Session diagnostics"
-  -> `docs/reference/launcher.md`; live results to VERIFICATION.md; open work to ROADMAP.md
-- launcher/VOICE.md -> `docs/reference/voice.md`; "Verification and live acceptance" to VERIFICATION.md
-- redirect/README.md -> `docs/reference/proxy.md`; "Live evidence (Steam build 13300582)" to VERIFICATION.md; "Known
-  gaps" to STATUS.md known gaps
-- install/README.md -> `docs/reference/installer.md`; "Release" to `docs/reference/release.md`; player steps to
-  `docs/players/install.md`
-- dist/README.md -> `docs/reference/installer.md` (diagnostics exporter section)
-- tools/README.md -> `docs/reference/release.md` and `docs/players/troubleshooting.md` (reading diagnostics)
-- common/README.md -> `docs/reference/proxy.md` ("Logs")
-- deploy/vps/README.md -> `docs/hosting/rented-server.md`; "Safety review" stays with it; "Not verified" to
-  VERIFICATION.md
-- vendor/*/README.md, launcher/vendor/README.md -> stay (third-party notices)
-- AGENTS.md -> stays; contributor rules in `docs/contributing/` link to it
-
-### Rules for stage 2
-
-- Move, do not rewrite facts. Every statement keeps its meaning; run history goes to VERIFICATION.md.
+- The old files in `docs/` that say "moved" stay as pointers for source comments and links.
 - Source comments cite documents and section titles. When a section moves, update those comments in the same change,
   or leave a one-line pointer at the old place.
-- Folder READMEs stay, reduced to what the folder holds, how to build and test it, and links.
 - Program, file and configuration names change in documents only when they change in the code.

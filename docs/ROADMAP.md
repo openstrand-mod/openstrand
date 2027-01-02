@@ -76,10 +76,9 @@ player; only in a **shoot-out** does a hit cost blood, and cargo is never damage
 
 The phases, each feature's state and its next step: [STATUS.md, post-story mode](../STATUS.md#post-story-mode).
 Planned: [more story jobs](../STATUS.md#story-jobs-more), [more job rules](../STATUS.md#job-restrictions-more),
-[cargo handed in at a terminal](../STATUS.md#job-cargo), [jobs over an OpenStrand link](../STATUS.md#jobs-link),
-[native custom orders](../STATUS.md#native-orders), [a web editor](../STATUS.md#job-web-editor), hostile
-[contact](../STATUS.md#hostile-contact), [ambushes](../STATUS.md#hostile-ambushes) and
-[hits](../STATUS.md#hostile-hits).
+[jobs over an OpenStrand link](../STATUS.md#jobs-link), [native custom orders](../STATUS.md#native-orders), hostile
+[contact](../STATUS.md#hostile-contact) and [ambushes](../STATUS.md#hostile-ambushes). In development:
+[a web editor](../STATUS.md#job-web-editor) and hostile [hits](../STATUS.md#hostile-hits).
 
 Decided (2026-11-23):
 
@@ -113,11 +112,10 @@ Not features:
   players come from the EU) and a way to have data removed.
 - **(owner)** Consider how the game's publisher may view a public service: free, no game files or assets, never on
   the publisher's servers.
-- Developers who test the player build on the same PC as the lab copies must remove it before lab deploys.
 
 ## Later
 
 [Collections without a server](../STATUS.md#collections-without-server),
 [collections of cargo and loadouts](../STATUS.md#collections-loadouts), [route results from test mode kept
 apart](../STATUS.md#route-test-mode-marks), [received structures that respect the player's
-own](../STATUS.md#received-respect-own), [cutscenes together](../STATUS.md#cutscenes-together).
+own](../STATUS.md#received-respect-own).

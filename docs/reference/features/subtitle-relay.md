@@ -1,7 +1,7 @@
 # Subtitle relay
 
 A followed cutscene or talk shows its subtitles in the game that plays it; the relay shows them in the group's other games too. Engineering reference. Paths are relative to the repository root. Configuration: [configuration.md](../configuration.md). The
-server side: [server-api.md](../server-api.md#world-events) (kind `subtitle`). Status: In development, see [STATUS.md](../../../STATUS.md).
+server side: [server-api.md](../server-api.md#world-events) (kind `subtitle`). Status: Experimental, see [STATUS.md](../../../STATUS.md).
 The request 0x14361A6C0, remove 0x143618BA0, the text resource layout and the owner path come from Stranded Together (TrollTaylor/stranded-together@937adbe, `native/mod/sub_relay.cpp`, `sub_rules.hpp`, `partner_voice.cpp`), re-made for many players. Credited in [CREDITS.md](../../../CREDITS.md).
 
 Configuration: `subtitle_relay` (on; needs the notice token), `subtitle_relay_apply` (on with `subtitle_relay` since the live run of

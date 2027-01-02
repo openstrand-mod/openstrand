@@ -26,7 +26,6 @@ From the repository root, with the existing compiler installations:
 
 ```sh
 make -C mod test all
-python3 -B -m unittest discover -s tests
 make -C core test
 make -C redirect test all
 ```
@@ -54,8 +53,8 @@ The MinGW **posix** compiler variant is required for std::thread/std::mutex:
 `x86_64-w64-mingw32-g++-posix`. The system default win32-thread compiler does not
 provide these C++17 types. No compiler or package is installed by these commands.
 Ignored build/ contains the production Windows DLL/probe, host libraries/probe, and test-only fake-network libraries. No Windows binary is
-executed by `make test`, Python discover or core test. Core test also invokes the
-mod tests. Test-only exports exist only with MOD_FAKE_NETWORK; production has no
+executed by `make test` or core test. `make -C core test` also invokes the mod
+tests. Test-only exports exist only with MOD_FAKE_NETWORK; production has no
 packet-injection/protection-disabling API.
 
 The sandbox denies socket creation. The two-adapter pairing test (T0) and the real-UDP test (`test-udp`) belonged to the
@@ -388,7 +387,7 @@ make -C launcher test   # production config round trip, DS codec/URIs, discovery
                        # the pack against its manifest, refusals, use;
                        # fuzzers and mutants
 make all               # mod, both proxies, launcher and Windows fixtures
-make -C launcher update-test   # update check: versions, release list, checksum, download, staging, 19 mutants
+make -C launcher update-test   # update check: versions, release list, checksum, download, staging, 20 mutants
 make -C launcher publiclist-test   # the main server: ping, job of the day, job links, join, 7 mutants
 make -C launcher padnav-test   # controller navigation: pad mapping, repeat, focus, scenes, on-screen keyboard, 19 mutants
 make -C launcher options-text-test   # every control of the launcher window and every launcher.ini key has a plain explanation (read from main.cpp), the text follows the style rules, 21 mutants
@@ -511,13 +510,12 @@ Additional game-free checks on native Windows (never start the game):
 
 ```powershell
 .\launcher\build\net-fixture.exe
-.\launcher\build\discover-win-test.exe
+```
 
-New group-play features (built and tested without a game; not run live): `core_test.cpp` parses the
+Group-play features: `core_test.cpp` parses the
 actual generated configs with `mod::parseConfig` for hosts and joiners, with and without tokens and identity-key
-passes, and checks each key. `GROUP_NO_HANDOVER`, `GROUP_NO_HANDOVER_KEY`, `GROUP_NO_LOST_CARGO_NOTICES`,
-`GROUP_NO_MATERIALS`, `GROUP_NO_SIGNS`, `GROUP_NO_RESCUE`, `GROUP_NO_SIGNALS`, `GROUP_NO_SHOUT` each omit one key;
-`GROUP_FEATURES_ALWAYS` ignores the setting. All must fail the unchanged core oracle in `make test`.
+passes, and checks each key. `GROUP_NO_HANDOVER` and `GROUP_NO_HANDOVER_KEY` each omit one key. Both must fail the
+unchanged core oracle in `make test`.
 
 Quick chat: `core_test.cpp` checks off by default, on for a host and a joiner who chose it, and nothing without the
 token; the mutants `GROUP_QUICK_CHAT_ALWAYS` and `GROUP_NO_QUICK_CHAT` fail it.
@@ -847,7 +845,7 @@ the game. Test files are in `world/` unless a folder is named.
   `WORLD_ID_INDEX_RESTORE`, `WORLD_AREA_INDEX`.
 - **World file saves** (`persist_test.cpp`, `make -C world persist-test`): atomic replace, a full disk, a failed move,
   the size a start reads, a change made during a save, the background saver and its last save on stop. Mutants:
-  `PERSIST_SIZE`, `PERSIST_UNCHECKED`, `PERSIST_REMOVE_FIRST`, `SAVE_GENERATION`, `SAVER_NEVER`, `SAVER_STOP_UNSAVED`.
+  `FILE_SIZE`, `FILE_UNCHECKED`, `FILE_REMOVE_FIRST`, `SAVE_GENERATION`, `SAVER_NEVER`, `SAVER_STOP_UNSAVED`.
 - **Per-address HTTP limits** (`limits_test.cpp`, `test_limits.py` (includes `keygen` and `call`)): `GATE_BLOCK`,
   `GATE_CONNECTIONS`, `GATE_RATE`, `GATE_STRIKES`, `GATE_UNBOUNDED`, `GATE_DRIP`.
 - **Account HTTP limits** (`rate_limits_test.cpp`, `make -C world rate-limits-test`): buckets shared across addresses
@@ -941,12 +939,11 @@ the game. Test files are in `world/` unless a folder is named.
   `BUILT_TOKEN`, `BUILT_OWN`, `BUILT_SINCE`, `BUILT_UNSERVED`, `BUILT_GONE`, `WORLD_STAMP_INDEX`. Social: `SOCIAL_NAME`, `SOCIAL_STAMP`,
   `SOCIAL_CURSOR`. Signs: `SIGNS_TOKEN`, `SIGNS_SINCE`, `SIGNS_KINDS`, `SIGNS_OWN`, `SIGNS_UNSERVED`,
   `SIGNS_LIKES_UNSHOWN`, `SIGNS_LIKE_UNLISTED`.
-- **World events, orders, supply, wear, voidouts, cargo** (`built_test.cpp`, `voidouts_test.cpp`): Events: `EVENTS_OFF`,
+- **World events, orders, supply, wear, voidouts** (`built_test.cpp`, `voidouts_test.cpp`): Events: `EVENTS_OFF`,
   `EVENTS_UNLIMITED`, `EVENTS_TOKEN`, `EVENTS_OWN`, `EVENTS_FOREVER`, `EVENTS_REPLAY_HOUR`, `EVENTS_PARTY`,
   `EVENTS_LEADER`, `EVENTS_ORDERS_RULE`, `EVENTS_SUPPLY_RULE`, `EVENTS_SUPPLY_UNLIMITED`, `SUPPLY_SAVE_LOST`,
   `EVENTS_WEAR_RULE`, `EVENTS_WEAR_DATA`, `EVENTS_WEAR_UNLIMITED`, `EVENTS_WEAR_STALE`, `EVENTS_WEAR_BUILDER`,
-  `EVENTS_WEAR_AUTHORITY`. Voidouts: `VOIDOUT_PAYLOAD`, `VOIDOUT_EXPIRES`, `VOIDOUT_SAVE`, `VOIDOUT_PAGE`. Cargo:
-  `CARGO_FOREVER`, `CARGO_OFF`, `CARGO_UNLIMITED`, `CARGO_TOKEN`, `CARGO_OWN`, `CARGO_SAVE_LOST`.
+  `EVENTS_WEAR_AUTHORITY`. Voidouts: `VOIDOUT_PAYLOAD`, `VOIDOUT_EXPIRES`, `VOIDOUT_SAVE`, `VOIDOUT_PAGE`.
 - **Vehicles, hand-overs & deliveries together** (`vehicles_test.cpp`, `handover_test.cpp`, `together_test.cpp`):
   Vehicles: `VEHICLES_FOREVER`, `VEHICLES_OFF`, `VEHICLES_BACK_ANYONE`, `VEHICLES_TAKE_OWN`, `VEHICLES_UNLIMITED`,
   `VEHICLES_TOKEN`, `VEHICLES_OWN`, `VEHICLES_SAVE_LOST`. Hand-over/loads: `HANDOVER_TWICE`, `HANDOVER_WITHDRAW_LATE`,

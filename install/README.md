@@ -7,7 +7,7 @@ Windows wrapper lives in [`dist/`](../dist/README.md).
 ## Tests
 
 ```sh
-make -C launcher test   # install_test.cpp and 17 MUTANT_INSTALL_* mutants
+make -C launcher test   # install_test.cpp and 31 MUTANT_INSTALL_* mutants
 make -C dist test       # Setup core and release package checks
 ```
 

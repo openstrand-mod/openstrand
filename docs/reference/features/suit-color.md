@@ -1,6 +1,6 @@
 # The colour of Sam's suit
 
-The player chooses the colour of Sam's suit in the launcher or in the group menu, among all 17 of the private room, also those the save has not earned yet. Engineering reference. Paths are relative to the repository root. Configuration: [configuration.md](../configuration.md). Status: In development, see
+The player chooses the colour of Sam's suit in the launcher or in the group menu, among all 17 of the private room, also those the save has not earned yet. Engineering reference. Paths are relative to the repository root. Configuration: [configuration.md](../configuration.md). Status: Supported, see
 [STATUS.md](../../../STATUS.md).
 
 Configuration: `suit_color`: `"game"` (the default: as the save has it) or `"0"` to `"16"`. The launcher writes it only when a colour is chosen. It needs nothing else and works alone, in a group and with any kind of server.

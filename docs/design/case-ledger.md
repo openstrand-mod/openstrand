@@ -1,7 +1,7 @@
 # One real object per case: the case ledger
 
-Design for group play through the OpenStrand server. Engineering reference, for contributors. Status: In development
-(2026-12-02); on by default in group play from v0.3.5 (2026-12-04), as the one cargo and story-cargo path. The server ledger, mod core and runtime are built, including vehicle, cart, shelf and private-room
+Design for group play through the OpenStrand server. Engineering reference, for contributors. Status: Experimental
+(2026-12-03); on by default in group play from v0.3.5 (2026-12-04), as the one cargo and story-cargo path. The server ledger, mod core and runtime are built, including vehicle, cart, shelf and private-room
 classification. Storage moves and reconciliation have game-free checks; live storage behavior is unknown.
 Live: shared cases and story units across two games (2026-12-02, research table); storage and voidout not yet.
 Live evidence for the shared-case path is in [Verification](../VERIFICATION.md).

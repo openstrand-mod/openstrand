@@ -1,6 +1,6 @@
 # Character choice: each player picks the body the others see
 
-**Status: design, nothing built.** Each player chooses a character (Sam, Fragile, the porter, Die-Hardman, ...). Every other
+**Status: built; Experimental in parts, see [STATUS.md](../../STATUS.md).** Each player chooses a character (Sam, Fragile, the porter, Die-Hardman, ...). Every other
 player's game then draws that player as the chosen character instead of as Sam. The bodies are the game's own cutscene
 actors, loaded by path and GUID and posed with the sender's real skeleton. Any number of players, each with their own pick.
 

@@ -253,5 +253,5 @@ openstrand-server ... --relay-port 8090 --link other --link-key KEY --link-prese
 - **Filter limits.** There are no exclusion terms, no coordinate filters inside an area and no per-builder import caps.
 - **Disk cost.** `world.json` is rewritten whole after every change; holding tens of thousands of imported objects
   writes megabytes per change.
-- **Other limits.** Pairs-mode players are not sent across presence links. World events arrive at `--link-every`
+- **Other limits.** World events arrive at `--link-every`
   polling latency. A presence session's 32-bit sequence number does not wrap (~50 days at 1000 datagrams/s).

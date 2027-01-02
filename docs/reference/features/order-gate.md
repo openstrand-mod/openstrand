@@ -1,7 +1,7 @@
 # Order gate
 
 In a shared story the server decides who leads a main or sub order, so two games never complete the same order and a game's own mission graph does not run ahead of the group. Engineering reference. Paths are relative to the repository root. Configuration: [configuration.md](../configuration.md). The
-server side: [server-api.md](../server-api.md#world-events) (kind `orderclaim`). Status: In development, see [STATUS.md](../../../STATUS.md).
+server side: [server-api.md](../server-api.md#world-events) (kind `orderclaim`). Status: Experimental, see [STATUS.md](../../../STATUS.md).
 The order start and success addresses, the guest lock and the wide lock after a followed cutscene come from Stranded Together (TrollTaylor/stranded-together@937adbe, `native/mod/story_lock.cpp`, `cut_diff.cpp`, `story_rules.hpp`), re-made for many players with no host. Credited in [CREDITS.md](../../../CREDITS.md).
 
 Configuration: `order_gate` (on; needs the notice token), `story_lead` (`each` or `one`; `each` by default in every play style: nobody is refused), `order_gate_apply` (the detours; on in the launcher's group play), `order_gate_wide_s` (30; 0 off, 300 most). The server's rule `story_lead` (`players`, `each`, `one`) overrides the player's choice. Shared story is `share_story_cases`.
@@ -18,7 +18,7 @@ The game asks for an order's start or success once and goes on, so a refused cal
 
 ## Not yet
 
-The detours, the repeat and the wide lock have not run in a game. A refused start in a shared story may leave the game's mission graph waiting for the call; the refusal is logged (`ORDERGATE refused`) so the first run shows it. Order kinds come from the order table's category; an order not yet in the table is not gated.
+The refusals of a native start or success and the repeat have not been checked in a game (the detours and the wide lock have run, [VERIFICATION](../../VERIFICATION.md#shared-story-order-claim-gate)). A refused start in a shared story may leave the game's mission graph waiting for the call; the refusal is logged (`ORDERGATE refused`) so the first run shows it. Order kinds come from the order table's category; an order not yet in the table is not gated.
 
 ## Live checks
 

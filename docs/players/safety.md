@@ -74,7 +74,7 @@ A warning is not proof of anything, and neither is its absence. So:
 5. **Read the source**, or let an AI assistant read this repository for you and ask it what the programs do. Good places
    to start: what may be opened on the network ([`redirect/network_policy.h`](../../redirect/network_policy.h)), what Setup does
    ([installer](../reference/installer.md)).
-6. **Build it yourself**: [Building from source](../../README.md#building-from-source).
+6. **Build it yourself**: [Building and testing without the game](../../CONTRIBUTING.md#building-and-testing-without-the-game).
 
 ## Your saves and your account
 

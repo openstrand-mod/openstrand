@@ -15,7 +15,7 @@ code that carries them. Engineering reference. Paths are relative to the reposit
 
 ## What it does
 
-Every page (**Play**, **Saves**, **Jobs**, **Settings**, **About**), every popup the launcher opens
+Every page (**Play**, **Saves**, **Settings**, **More**), every popup the launcher opens
 (group server views, owner window, choices screen) and every message box can be used with an XInput controller. The
 launcher polls the first connected pad every 33 ms, **only while one of its own windows is in front**. A game, or any
 other program, in front never receives the launcher's reading and the launcher never reads the pad then.
@@ -35,7 +35,7 @@ let go, so a press that began elsewhere does nothing here.
 | **A** | Press the focused control | Same | Press the focused button | Type the key |
 | **B** | Back to **Play** (nothing on **Play**) | Close without choosing (as Esc) | Cancel, else No, else OK | Cancel, field unchanged |
 | **LB**, **RB** | Previous, next page (wraps round) | Nothing | Nothing | **LB**: Shift |
-| **Start** | **Play** page: the main button (Open lobby, Host, Join or Play solo); another page: go to **Play** first | Nothing | Nothing | Done |
+| **Start** | **Play** page: the main button (Host, Join or Play solo); another page: go to **Play** first | Nothing | Nothing | Done |
 | **X** | Nothing | Nothing | Nothing | Erase |
 | **Y** | Nothing | Nothing | Nothing | Space |
 

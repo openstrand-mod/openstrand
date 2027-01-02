@@ -132,7 +132,7 @@ The runtime is split for build time: an edit recompiles one part of the mod (abo
 `mod.cpp` (about 30 s), and each fake-world mutant only the part that holds its macro. Edit the `mod_runtime_*.cpp`
 part that holds a member, and its declaration in `runtime.h`. A feature's state that only its own part reads goes in a `runtime_<feature>.h`
 (a nested `Runtime::<Feature>State`, held by `mod::FeatureState` in `runtime.h`): an edit to it then recompiles that part
-only, where a member of `Runtime` recompiles all eighteen. To bring a branch made before the split up to date, run
+only, where a member of `Runtime` recompiles every part. To bring a branch made before the split up to date, run
 `python3 tools/split_mod.py --source mod/mod.cpp --output mod` from the repository root. It reads that branch's
 class fragments too, preserves member bodies, and prints the member groups and line counts. Bring over the
 `SRC` additions in `Makefile`; the wire identity follows them.

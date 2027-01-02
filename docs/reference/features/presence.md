@@ -85,7 +85,7 @@ send interval (about 0.2 m at a walk), which still passes the 0.5 m bound but is
 
 Game-free checks: `make -C mod pose-test` (PoseReader reasons, conversion, velocity, gate, presence log, schedule
 and 33 mutants), `test_probe.py` (the `game_provider_fake` case: a fake-memory game-provider mod, menu startup, gating). The fake-memory case lives in the test-only `fake.so`; it is not available in
-production libraries and it is **not** a Windows run. `run_mod_probe.py` has no `game-provider-fake` mode: the Windows probe has no
+production libraries and it is **not** a Windows run. The Windows probe has no `game-provider-fake` mode: it has no
 game memory to read, and the fake image is compiled only into the host test library.
 
 ## Timing design, diagnosis and regression tests
@@ -190,7 +190,7 @@ fixed worst p95/p99 were 0.0313/0.0344 m; legacy worst p95/p99 were
 3020 ms. These are host model results, **not** a Windows stability claim.
 The core also tests a delayed pong crossing a retry and rejects its replay;
 the pending-history mutant must fail that assertion. All original safety mutants
-and both adapter mutants remain required. `make core test` and Python discover
+and both adapter mutants remain required. `make -C core test` and Python discover
 include these timing regressions. The runner collects process/assertion failures,
 emits all cases and diagnostics, checks original saves in finally, then exits
 nonzero if any case or any repeat failed. Mutant failure messages appear on stderr

@@ -64,7 +64,7 @@ one run; evidence goes to a folder named from the tag.
 | Requirement | Detail |
 |---|---|
 | Windows PC | The game installed through Steam, owned, build 13300582, with space for one full copy of the game folder per copy (the large archives are hard-linked, the executable and DLLs are copied) |
-| WSL | Python 3, and the repository's build toolchain for the mod, the proxy and the server: see [Building from source](../../README.md#building-from-source) and [Reproduce in the sandbox](../../docs/contributing/testing.md#reproduce-in-the-sandbox) |
+| WSL | Python 3, and the repository's build toolchain for the mod, the proxy and the server: see [Building and testing](../../CONTRIBUTING.md#building-and-testing-without-the-game) and [Reproduce in the sandbox](../../docs/contributing/testing.md#reproduce-in-the-sandbox) |
 | Native Windows Python | A `python.exe` (Python 3) for the readers that call Win32 directly; its path is the `windows_python` setting |
 | Memory | Enough RAM and GPU to run the game twice at once (three times for [trio](#three-copies-trio)) |
 | Steam | Running and signed in with the account that owns the game |
@@ -276,9 +276,7 @@ All use two copies, a loopback server with friends rules and baseline `ep3-28h` 
 | `contracts`, `groupextras`, `travel`, `serverrules`, `dashboard`, `bugmarks`, `playerkeys`, `playerstats`, `routepub`, `crowd` | Strand contracts; chat, colours and board; travel to a player; public rules; the live dashboard; F2 marks in diagnostics; player-key sign-in; statistics; published routes; stand-in crowds |
 | `fights2`, `bosses`, `mulesam`, `spawnfar` | One catcher fight with hand-off; story bosses together; one authority MULE; a fight far from every BT area |
 | `hostile`, `jobconvoy`, `convoytraps`, `jobs`, `strandbox`, `launcherjobs` | Hostile mode; a convoy job; its spawn traps; the mod's jobs; the editor; the launcher's Jobs tab |
-| `cutvote`, `caseledger`, `storyledger`, `ledgerstorage`, `shelfmoves`, `ledgerplaces`, `ledgerdeath`, `voidoutcargo`, `handprompt` | Skipping a cutscene together; the case ledger on the ground, in storage, through the cargo menu's refused/allowed move, on a cart, in the private room, through a death; the native hand-over prompt |
-| `cutvote`, `caseledger`, `storyledger`, `ledgerstorage`, `shelfmoves`, `ledgerplaces`, `ledgerdeath`, `mulesteal`, `handprompt` | Skipping a cutscene together; the case ledger on the ground, in storage, through the cargo menu's refused/allowed move, on a cart, in the private room, through a death, through a MULE's theft and delivery to its post; the native hand-over prompt |
-| `cutvote`, `caseledger`, `storyledger`, `ledgerstorage`, `shelfmoves`, `ledgerplaces`, `ledgerdeath`, `joinercargo`, `handprompt` | Skipping a cutscene together; the case ledger on the ground, in storage, through the cargo menu's refused/allowed move, on a cart, in the private room, through a death; the native hand-over prompt |
+| `cutvote`, `caseledger`, `storyledger`, `ledgerstorage`, `shelfmoves`, `ledgerplaces`, `ledgerdeath`, `voidoutcargo`, `mulesteal`, `joinercargo`, `handprompt` | Skipping a cutscene together; the case ledger on the ground, in storage, through the cargo menu's refused/allowed move, on a cart, in the private room, through a death, a void-out, a MULE's theft and delivery to its post, and a joiner's cargo; the native hand-over prompt |
 | `deliver` | The terminal's delivery chain with no terminal: the ledger's arrived copies complete the order, the cargo is deleted, the six save-gate lists end below 1 and the real saves are unchanged |
 | `settingmatch` | The group's difficulty match (read-only native read): different values warn both ways and relay each copy's fresh token-authenticated `setting` event; equal values relay the same with no warning; the difficulty and its whole source are unchanged and no refusal is logged; a bounded observe-only subtitle capture uses apply off and records the exact gap to native replay, or names the missing native cutscene/talk proof |
 | `titleflow` | The shared-story title flow on the default config (`story_shared`, no `title_flow` key; owned keys server): both logs show `TITLEFLOW on:` and the gate installed, the host is leader and the guest sees the owner; the guest's pad Continue is refused while the host is on the title, then the host's own pad Continue (no lab verb) logs the release, the guest's synchronized load follows with the same nonce and both copies reach the world. `TITLEFLOW_LAUNCHER=1` runs that default scenario on the group the real launchers make (kit/keylessgroup.py): s0's launcher hosts (`--group-host --dev-host-server`: the launcher starts its DEFAULT server, Friends preset without player keys, naming the host's game by its Steam account with `--host-account`) and s1 joins it for the first time; checked before the games start: the server's command line and rules, both sign-ins, `story_shared` in both configs and the joiner's new shared playthrough; then the server's players and the host's leadership. `TITLEFLOW_RELEASE=lab-continue\|lab-any` keeps the lab-verb release. `TITLEFLOW_NEWGAME_TOGETHER=1`: the host's native New Game (staged panels, native Enter) holds the guest's Continue/Load (`synchronized New Game is active`, guest directive) until the guest walks its own native panels and starts its own New Game. `TITLEFLOW_OBSERVE=1` adds the title-instance observation; `TITLEFLOW_NEWGAME=1` walks the game's New Game panels one input at a time (reading the screen/focus after each and failing closed on an unknown stage) to observe the native accept, input lock and world start (read-only, no automatic entry) |
@@ -360,7 +358,7 @@ The design follows Stranded Together's `Select-Scenarios.ps1` and `test-areas.tx
 
 A probe is not a regression: it automates the one-copy steps of a feature's live checklist, reads before anything
 writes, each new native call once and alone, and records what the mod logged. `dskit probe NAME TAG` runs
-`kit/probe_NAME.py` under the live lock; the probes are `ui labcmd showcase census matrix huntertar`. `--list` prints a probe's steps, `--dry` every `ds.py` call and the config without launching. Details, `showcase`,
+`kit/probe_NAME.py` under the live lock; the probes are `sky ui labcmd showcase census matrix huntertar strandfly veteran labels comfort wild`. `--list` prints a probe's steps, `--dry` every `ds.py` call and the config without launching. Details, `showcase`,
 `census` and the matrix grammar: [docs/probes.md](docs/probes.md).
 
 - Report `<evidence>/probe-TAG-NAME.json`, written after every record, and `probe-TAG-NAME.log`. A record has `step`,
@@ -496,7 +494,7 @@ reader that imports a kit module puts its folder there itself. Most tools start 
 | `enemypose.py` | Pose comparison of one enemy between two copies' mod logs (per joint angle at the best lag) |
 | `dsresign.py` | Save encryption and user-id rewrite: `info`, `resign`, `check`, `repair`. A port of the format logic of an MIT-licensed save re-signer named in its docstring |
 | `apd.py`, `chain.py` | Differing qwords of two art-part components; follow qword chains (`b+7bfecc0 *,38 *,80`) |
-| `terminalgear.py`, `group_play_route.py` | Game-free helpers of two smokes: the gear rule of the terminal smoke; a small DSR1 route encoder |
+| `group_play_route.py` | Game-free helper of a smoke: a small DSR1 route encoder |
 
 ## Character tour
 

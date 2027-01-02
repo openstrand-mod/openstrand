@@ -317,7 +317,7 @@ of it adds one with the time that remains (what was said minus the age, minus th
 
 ## A gazer another player hurt (group_gazer_health)
 
-Configuration: `group_gazer_health` (on by default; acts with `group_enemies`, needs no `group_enemy_authority`). Status: In development ([STATUS.md](../../../STATUS.md#group-gazer-health)).
+Configuration: `group_gazer_health` (on by default; acts with `group_enemies`, needs no `group_enemy_authority`). Status: Experimental ([STATUS.md](../../../STATUS.md#group-gazer-health)).
 Reference for contributors. The design is Stranded Together's BTHP (TrollTaylor, with their permission).
 
 Kills were shared already (`gazer` world events). Lost life was shared only under `group_gazer_authority`, off by default. `bts.h` `GazerHp` shares it for

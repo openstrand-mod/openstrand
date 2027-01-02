@@ -18,8 +18,8 @@ Install with Setup (recommended)
      OpenStrand-Setup.exe.sha256 (PowerShell: Get-FileHash .\OpenStrand-Setup.exe).
   2. Run it. Windows SmartScreen may say "Windows protected your PC" because the alpha is not code-signed:
      choose "More info", then "Run anyway". Setup needs no administrator rights.
-  3. Setup lists every DEATH STRANDING it finds in your Steam libraries, with a build check. Pick yours (or Browse)
-     and choose Install. The options:
+  3. Setup lists every copy of the game it finds (Steam, Epic Games Store, Xbox app), with a build check. Pick yours
+     (or Browse) and choose Install. The options:
        - Put OpenStrand on my desktop (ticked)
        - Open invite links from friends with OpenStrand (ticked)
        - Let friends join the games I host (not ticked; Windows asks for permission once)
@@ -47,9 +47,10 @@ Uninstall
   %LOCALAPPDATA%\OpenStrand: delete that folder by hand to remove them too. A file you changed after
   installing, or another program's file, is left where it is and listed.
 
-Updating (manual for now)
-  Download the new OpenStrand-Setup.exe and run it: the button says Update. Your co-op saves stay. Every player
-  of a group needs the same version.
+Updating
+  The launcher looks for a newer version once a day and asks before it downloads it. By hand: download the new
+  OpenStrand-Setup.exe and run it: the button says Update. Your co-op saves stay. Every player of a group needs the
+  same version.
 
 Renamed
   OpenStrand was called Death Stranding Co-op until 2026-11. An install made under that name moves by itself: the
@@ -63,7 +64,8 @@ Playing
   Everyone else, once the host's game runs: Join a friend, paste the invite, Join.
   Friends in other homes: with the Steam version the invite is enough. Otherwise see
   https://github.com/openstrand-mod/openstrand/blob/main/docs/players/friends-elsewhere.md
-  Keys in the game: hold F1 for all of them, hold F4 for your group and what to do next. F2 marks a problem (see below).
+  Keys in the game: hold F1 for all of them, tap F4 (controller: press both sticks) for the group menu. F2 marks a
+  problem (see below).
 
 Known issues (alpha)
   - Supported: Steam build 13300582, the Epic Games Store copy of the same version and the Xbox app's 1.4.1961.0 (both
@@ -82,8 +84,9 @@ Reporting a bug
 
 Privacy
   The mod and the launcher send nothing to the mod's author and have no telemetry. The game talks only to the co-op
-  server you choose (your own, or your group's) and to the other players in your session; the publisher's online
-  service is blocked while co-op runs. "The normal game" is the game as you bought it, with its own online service and
+  server you choose (the main server, your own, or your group's), which passes on what the other players see; the
+  publisher's online service is blocked while co-op runs, unless you turn on "Stay on the game's own online service
+  while we play". The launcher asks GitHub once a day for a newer version (you can turn that off). "The normal game" is the game as you bought it, with its own online service and
   your own saves; OpenStrand's part in it (only the comfort switches you turn on) opens no connection. Setup makes no network connection at all. Diagnostics are only what you send.
 
 Licence: MIT (LICENSE.txt); third-party notices: THIRD-PARTY-NOTICES.txt. Not affiliated with Kojima Productions or the

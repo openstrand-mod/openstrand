@@ -53,7 +53,7 @@ Starting the game directly from Steam without the launcher runs the unmodded gam
 
 Setup refuses to install if another mod's `avrt.dll` is already in the game folder (chain-loading is not supported).
 Remove or rename that file, or uninstall the other mod, then run Setup again. Setup also refuses if the game is
-running or is not build 13300582.
+running or its build is not a supported one ([Requirements](#requirements)).
 
 ## Manual install (without Setup)
 
@@ -99,7 +99,7 @@ OpenStrand-Setup.exe install "<game folder>" --yes
 OpenStrand-Setup.exe uninstall "<game folder>" --yes
 ```
 
-Omit `<game folder>` in `status` to check every Steam install found. Exit codes: `0` done, `1` failed, `2` usage
+Omit `<game folder>` in `status` to check every copy of the game found. Exit codes: `0` done, `1` failed, `2` usage
 error, `3` unsupported game build, `4` game running.
 
 ## Renamed from Death Stranding Co-op

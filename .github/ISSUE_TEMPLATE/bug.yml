@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Press **F2** in the game the moment something goes wrong: it marks that moment in the logs. Then, in the
-        OpenStrand launcher: **About > Send diagnostics**. It writes `OpenStrand-diagnostics-<time>.zip` to your
+        OpenStrand launcher: **More > About and help > Send diagnostics**. It writes `OpenStrand-diagnostics-<time>.zip` to your
         Desktop with user and computer names, addresses and Steam ids taken out. Look inside before you attach it.
 
         A security problem goes to the [security policy](https://github.com/openstrand-mod/openstrand/security/policy),
@@ -27,10 +27,18 @@ body:
     id: version
     attributes:
       label: OpenStrand version
-      description: In the launcher's About tab (or Setup's title bar).
-      placeholder: e.g. v0.1.0-alpha.1
+      description: In the launcher under More > About and help (or Setup's title bar).
+      placeholder: e.g. v0.12.0
     validations:
       required: true
+  - type: dropdown
+    id: copy
+    attributes:
+      label: Your copy of the game
+      options:
+        - Steam
+        - Epic Games Store (experimental)
+        - Xbox app, PC Game Pass (experimental)
   - type: dropdown
     id: where
     attributes:
@@ -52,6 +60,8 @@ body:
         - "Story mode: shared playthrough"
         - "Story mode: side by side (own saves)"
         - "Post-story: Strandbox, jobs, convoys, races"
+        - Play online (the main server)
+        - The normal game (the publisher's online service)
         - Hosting or running a server
         - Playing solo
         - Not playing yet (Setup or launcher)
@@ -63,8 +73,6 @@ body:
         - Hosting the group's server from the launcher
         - Joining a group
         - Running a server on a rented machine
-        - Hosting a two-player lobby (legacy)
-        - Joining a two-player lobby (legacy)
         - Playing solo
   - type: input
     id: players
@@ -87,7 +95,7 @@ body:
       label: Diagnostics zip and screenshots
       description: |
         Drag the `OpenStrand-diagnostics-...zip` from your Desktop here, plus any screenshots. If the launcher does
-        not start, run `openstrand.exe --diagnostics` from `%LOCALAPPDATA%\OpenStrand\app`. For a Setup problem,
+        not start, run `openstrand.exe --diagnostics-zip` from `%LOCALAPPDATA%\OpenStrand\app`. For a Setup problem,
         copy the text Setup showed.
     validations:
       required: true

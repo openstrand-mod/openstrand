@@ -1,7 +1,7 @@
 # Order hide
 
 The cuff's order list follows the group: hiding an order in one game hides it in the others, and showing it shows it. Engineering reference. Paths are relative to the repository root. Configuration: [configuration.md](../configuration.md). The
-server side: [server-api.md](../server-api.md#world-events) (kind `orderhide`). Status: In development, see [STATUS.md](../../../STATUS.md).
+server side: [server-api.md](../server-api.md#world-events) (kind `orderhide`). Status: Experimental, see [STATUS.md](../../../STATUS.md).
 The hidden getter 0x1433423D0, setter 0x143344CE0 and marker refresh 0x1433E1270 come from Stranded Together (TrollTaylor/stranded-together@937adbe, `native/mod/order_relay.cpp`), re-made for many players. Credited in [CREDITS.md](../../../CREDITS.md).
 
 Configuration: `order_hide` (on; needs the notice token), `order_hide_apply` (the setter; on in the launcher's group play), `story_shared` (the launcher says it when the group plays one shared story).
@@ -14,7 +14,7 @@ Every 250 ms the game's orders in progress (sub orders; main orders are not hidd
 
 ## Not yet
 
-The setter has not been called from this mod in a game. The marker refresh is the game's own (the setter calls it).
+The cuff menu's input binding and the map marker refresh have not been checked in a game (the setter has run through the lab toggle). The marker refresh is the game's own (the setter calls it).
 
 ## Live checks
 

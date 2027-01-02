@@ -2,10 +2,10 @@
 
 Design of reloading the mod's feature code inside a running game, so that a change to lab and
 [Strandbox](../players/strandbox.md) code is tried in about 30 s instead of a game restart and a save load (about
-5 min). Engineering reference for contributors working on the mod. Status: **In development** (2026-11-25): the
+5 min). Engineering reference for contributors working on the mod. Status: **Experimental** (2026-11-26): the
 resident loader, its patch and hand-over tables, module ABI 3 with the resident's typed services, and the reloadable
 module holding the lab-command layer, the spawn registry (with its trap-option parsing, lifetimes, waves and respawns),
-the catcher bosses' Director, the boss options' policy and `unitcensus` are built and tested without the game; nothing of it has run in a game. Lab
+the catcher bosses' Director, the boss options' policy and `unitcensus` are built; reloads have run in a game ([Verification](../VERIFICATION.md#hot-reload-of-feature-code-reload-the-feature-module-lab)). Lab
 builds only; the player build does not load a feature module and runs the same registry and Director code linked into `mod.dll`.
 The repository contains no game files.
 

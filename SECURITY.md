@@ -9,7 +9,7 @@ OpenStrand is in alpha, with open public testing. Only the latest alpha release 
 
 | Version | Supported |
 |---|---|
-| Latest `v0.x.y-alpha.N` release | Yes |
+| Latest release (`v0.x.y`, alpha) | Yes |
 | Earlier alpha releases | No: update with Setup |
 | Builds from a branch or a fork | No |
 

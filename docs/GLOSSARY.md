@@ -48,7 +48,7 @@ something agreed but not built yet.
 | What the network is like between two PCs | [link](#link) (its [delay](#delay), [round trip](#round-trip)) | connection, lag |
 | The mod's source fingerprint two games compare | [wire identity](#wire-identity) | version |
 | The release name a player sees | [version](#version) | build id |
-| The pinned Steam build of the game | [supported build](#supported-build) (13300582) | version |
+| The pinned build of the game | [supported build](#supported-build) (13300582) | version |
 
 ## Product names
 
@@ -219,8 +219,7 @@ call any game function. The [proxy](#player-proxy)'s [observer](#observer) watch
 the mod at a safe moment. *Where:* `mod/game_thread.h`, [proxy.md](reference/proxy.md).
 
 <a id="gear"></a>**Gear**: what a porter visibly wears (backpack, cuff, boots, outfit parts). The mod copies the
-other player's gear onto the [body](#body) it shows. Config `others_gear`. *Where:* `mod/gear.h`,
-`mod/outfit.h`.
+other player's gear onto the [body](#body) it shows. Config `others_gear`. *Where:* `mod/gear.h`.
 
 <a id="group"></a>**Group** (aka group play, group server): play for any number of players on one [OpenStrand server](#openstrand-server): each player plays their own save, and players who are near each
 other see each other. *Where:*
@@ -432,7 +431,7 @@ the game signs in under [identity keys](#identity-keys); the *relay token* in `r
 (`strand_token`) for [strand notices](#strand-notices). Diagnostics mask them. Not the
 [launcher ticket](#launcher-ticket), which is between the launcher and the proxy on one PC.
 
-<a id="version"></a>**Version**: the release name a player sees, such as `0.1.0-alpha.1`. `tools/release.sh` takes it
+<a id="version"></a>**Version**: the release name a player sees, such as `0.12.0`. `tools/release.sh` takes it
 from the Git [tag](#tag) and writes it into every binary, the launcher's About page and `coop-mod.json`; a build
 without the release script says `0.1.0-dev`. Not the [wire identity](#wire-identity) and not the game's [build](#supported-build).
 
@@ -474,7 +473,7 @@ file (`<name>.dsjob.json`) or a paste string (`DSJ1-...`). Not one of the game's
 strand contract. Kinds: [story job](#story-job) and [community job](#community-job).
 
 <a id="job-board"></a>**Job board**: the list of jobs a server offers, with each job's results; the server serves it,
-and the dashboard, the in-game Job board and the launcher's **Jobs** tab list the jobs.
+and the dashboard, the in-game Job board and the launcher's **Jobs** page (under **More**) list the jobs.
 
 <a id="line"></a>**Line**: a recorded route, the path a [challenge](#challenge) or a job follows; in code and
 strings a route (`DSR1-...`). Recorded with K.
@@ -490,7 +489,8 @@ kind `story`.
 [traps](#trap), set the rules, try it in a [dry run](#dry-run) and publish.
 
 <a id="trap"></a>**Trap**: a job trigger that spawns enemies when a player arrives: a boss trap, a BT trap or a MULE
-trap. Catcher boss traps (octopus, quad) and MULE traps use the open-world spawner; the others are not built yet.
+trap. Boss traps with a catcher (also octopus, quad), a titan or a whale, and MULE traps, run; Higgs and Cliff boss
+traps are refused when they fire.
 
 ## Game terms
 
@@ -562,8 +562,9 @@ the local player's own Sam, as opposed to the [body](#body) drawn for someone el
 is hidden in the others' games.
 
 <a id="publishers-service"></a>**The publisher's service** (aka the original online service): the game company's
-servers for the Social Strand System. Modded games never contact it: the [network policy](#network-policy) refuses
-it and the mod replaces it with the [strand server](#strand-server).
+servers for the Social Strand System. A co-op game on an [OpenStrand server](#openstrand-server) never contacts it: the
+[network policy](#network-policy) refuses it and the mod replaces it with the [strand server](#strand-server). The
+launcher's **The normal game** is the exception: it stays on this service.
 
 <a id="sam"></a>**Sam** (Sam Porter Bridges): the character every player plays. Each player has their own Sam in their
 own save; the mod draws other players' Sams as [bodies](#body).
@@ -587,7 +588,8 @@ too. The strand server hands structures of other players to
 every game, and [build received](#build-received) builds them at once. *Where:* `mod/structures.h`, `mod/received.h`.
 
 <a id="supported-build"></a>**Supported build**: Steam app 1850570, build 13300582, identified by the SHA-256 of
-`ds.exe` in `STATUS.md`. The launcher and the mod refuse any other build rather than risk a crash.
+`ds.exe` in `STATUS.md`; the Epic Games Store copy of the same version and the Xbox app's PC Game Pass copy
+1.4.1961.0 are experimental. The launcher and the mod refuse any other build rather than risk a crash.
 
 <a id="terminal"></a>**Terminal**: the delivery terminal at a [facility](#facility), where orders are taken and cargo
 handed in, and its menus. Paver deliveries the server counts come from a paver's terminal.
@@ -630,7 +632,7 @@ fuzzers, [mutants](#mutant). `make test` runs them all.
 newer. The **Verified live** column in `STATUS.md` gives the date of the latest one.
 
 <a id="mutant"></a>**Mutant**: a deliberately broken build of one protection (a compile flag such as
-`MUTANT_LINK_NO_LOSS`) that its test must catch. A test that passes on its mutant proves nothing. Every protection has
+`MUTANT_RELAY_NO_TOKEN`) that its test must catch. A test that passes on its mutant proves nothing. Every protection has
 one; `make test` runs them side by side. *Where:* `mod/mutants.py` and each folder's `test_mutants.py`.
 
 <a id="prepush"></a>**Prepush** **(lab only)**: the owner's last check before verified work goes to `main`: live
@@ -638,17 +640,16 @@ regressions and the repository checks must pass.
 
 <a id="probe"></a>**Probe**: a small program or run that checks one thing. The proxy's Windows probes
 (`redirect_probe.exe`, `net_probe.exe`) load it without the game; `mod/test_probe.py` runs the mod on a test
-transport; `puppet_probe` in `mod.json` lets the mod validate and call the game's entity functions; the launcher's
-LAN probe finds lobbies.
+transport; `puppet_probe` in `mod.json` lets the mod validate and call the game's entity functions.
 
 <a id="regression"></a>**Regression**: a repeatable test of something that worked before, run to show it still
 does; a *live regression* runs it in the game unattended (for example a stand-in riding a bike beside the porter).
 
 <a id="smoke"></a>**Smoke test**: a short run that shows the pieces start and talk to each other at all, without
-checking details (for example the two-stand-in wire smoke in `mod/README.md`).
+checking details (for example `coop-swarm` stand-ins meeting on a relay).
 
-<a id="tag"></a>**Tag**: a Git tag that names a release (such as `v0.1.0-alpha.1`); the alpha's [version](#version)
-string will be made from it. Not the name tag over a body (`partner_tag`).
+<a id="tag"></a>**Tag**: a Git tag that names a release (such as `v0.12.0`); the [version](#version)
+string is made from it. Not the name tag over a body (`partner_tag`).
 
 <a id="test-command"></a>**Test command**: a file a test drops into the mod folder (such as `puppet.double` or
 [`pad.script`](#pad-script)), accepted only by the game process whose run stamp (`<pid>-<start time>`) it names, so

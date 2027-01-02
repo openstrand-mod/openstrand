@@ -25,7 +25,7 @@ records, see [docs/verification/launcher-proxy.md](../verification/launcher-prox
 requiring no GUI framework or extra runtime. It follows the
 [coop-mod-kit standard](https://github.com/TommoDotCommo/coop-mod-kit/blob/main/STANDARD.md):
 
-- **A1:** tabs **Play**, **Saves**, **Jobs**, **Settings**, **Group settings**, **About** (shown as **Play**, **Saves**, **Settings** and **More**).
+- **A1:** pages **Play**, **Saves**, **Settings** (with **Game and launcher** and **Group settings**) and **More** (with **About and help** and **Jobs**).
 - **A2 / A3:** **Host**, **Join**, **Play online** and **Solo** with one primary action.
 - **B1/B2:** CRC-checked group invites. The standard's lobby, discovery, readiness and start handshake are not used.
 - **E1, F1, G3:** settings saved on change, isolated co-op saves and backups, per-user protocol URI registration.
@@ -39,7 +39,7 @@ The two-player lobby was retired on 2026-12-07. There is no lobby, no LAN or Tai
 no save transfer. Group play on an OpenStrand server is the way to play with others; a pasted old `DS-` invite, a bare
 address or empty text gives "paste a group invite (DSG-)".
 
-- **Player name:** 1–32 bytes of [player text](formats.md#player-text) without `"` and `\` (`mod/config.cpp` takes no escapes).
+- **Your name** (the player name): 1–32 bytes of [player text](formats.md#player-text) without `"` and `\` (`mod/config.cpp` takes no escapes).
 - **Play solo (`launcher/core.cpp` `config`):** writes a `mod.json` with `slot` (`0`), `nickname`, `provider: "game"`,
   `session` (the session number), `required: true`, `logging: true`, `game_thread`, `puppet_probe`, `help_page` and
   `discovery_sha256` (the pinned executable's SHA-256). It writes no `peer`, `server`
@@ -268,7 +268,7 @@ it. The mod loads `job` once at startup; loading it does not start a run. Live e
 
 ## Diagnostics and session logs
 
-- **Diagnostics zip (`--diagnostics-zip` / About → Send diagnostics):** runs embedded Windows PowerShell exporter
+- **Diagnostics zip (`--diagnostics-zip` / More → Send diagnostics):** runs embedded Windows PowerShell exporter
   (`dist/diag.ps1`, `dist/diag-rules.json`; see [installer.md](installer.md#diagnostics-exporter)) hidden, collecting
   both log layouts (capped at 60 MiB of input by default), masked settings, text report,
   hardware/OS/WER/Defender/overlay info, network checks, hashed mod-file listing and `manifest.json` onto the Desktop;

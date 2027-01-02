@@ -103,7 +103,7 @@ carried weight; rules the mod cannot check are not offered.
 
 ## Running a challenge
 
-The launcher writes `"route": "DSR1-..."` into `mod.json`. The config size cap is 8192 bytes (raised from 4096 bytes)
+The `route` key of `mod.json` holds the `DSR1-...` string (the launcher does not write it). The config size cap is 8192 bytes (raised from 4096 bytes)
 and the config parser checks prefix, Crockford base32 characters and length up to 4000 characters (requiring the game
 provider). The mod decodes the string on startup and refuses to start with a reason if invalid.
 
@@ -177,8 +177,8 @@ and kept apart.
 
 - **The mark travels with the result.** `route::resultJson` writes `"test_mode":true` into `result-*.json` only for a game
   in test mode, and the mod writes the track as `DST1` format 2 (a flags byte after the version; bit 0 = test mode,
-  [formats](../formats.md#the-result-track-string-dst1)). The track carries the mark because it is the one thing the
-  launcher sends; its CRC covers it. The mod logs `ROUTE result ..., test mode track=...`.
+  [formats](../formats.md#the-result-track-string-dst1)). The track carries the mark because it is the one thing a
+  result submission sends; its CRC covers it. The mod logs `ROUTE result ..., test mode track=...`.
 - **Older games stay normal.** A game without the feature writes no key and format 1 tracks; every game not in test
   mode still writes format 1, byte for byte as before. A server that knows only format 1 refuses a marked track as "of
   another format", so such a run cannot reach its normal board.
@@ -188,9 +188,6 @@ and kept apart.
   `challenge-result` answers `"test_mode":true` when it counted the run there; `place` is then on the test-mode board.
   World files save `test_runs` and `test_board` only when a challenge has test runs, so older files and older readers
   are unaffected.
-- **The launcher** marks a result as test mode when its file says so or its track does (`describe`: `, test mode`),
-  shows the server's test-mode runs and best beside the normal ones, and tells the player a sent run was counted on
-  the test-mode board.
 - **Not covered:** the job boards ([jobs](../../jobs-design.md)) take no mark yet; the live web dashboard shows no
   challenges.
 
@@ -236,6 +233,5 @@ None. The Challenges page was removed on 2026-12-28 (jobs take the place of rout
 `mod/route_test.cpp` (34 mutants), `mod/test_route_world.py` (the fake world through the pad script, mutant build
 `fake-route-axes.so`), `mod/test_route_together.py` (four games through the real `openstrand-server`, mutant build
 `fake-route-together.so`), the configuration in `mod/unit.cpp` (mutants `CONFIG_ROUTE`, `CONFIG_ROUTE_TOGETHER`),
-`world/challenges_test.cpp`, `world/test_challenges.py`, `world/broadcast_test.cpp` (`raceRelay`) and
-`launcher/challenges_test.cpp`. What each covers and the live results:
+`world/challenges_test.cpp`, `world/test_challenges.py` and `world/broadcast_test.cpp` (`raceRelay`). What each covers and the live results:
 [verification/tools.md](../../verification/tools.md#route-challenges).

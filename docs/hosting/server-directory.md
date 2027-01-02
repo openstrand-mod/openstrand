@@ -49,7 +49,7 @@ openstrand-server --bind 0.0.0.0 --port 49100 --relay-port 49100 \
   --data world.json --owner OWNER_PUBLIC_KEY --name 'Example server' \
   --policy public --policy-set identity=keys --prefix public-group \
   --directory-url http://DIRECTORY_IPV4:49200 --directory-key owner.key \
-  --directory-address SERVER_PUBLIC_IPV4 --directory-region Oceania --directory-version v0.2.1
+  --directory-address SERVER_PUBLIC_IPV4 --directory-region Oceania --directory-version v0.12.0
 ```
 
 Replace the uppercase placeholders with the chosen addresses and owner public key. Keep the advertised version

@@ -30,3 +30,11 @@ in [STATUS.md](../STATUS.md), the evidence in [VERIFICATION.md](../docs/VERIFICA
 | [interaction-prompt-hud-re.md](interaction-prompt-hud-re.md) | A second study of the same prompt: the HUD widgets, a positioned prompt, custom text, the key glyph and the player details card | 2026-12-02 | Planned |
 | [audio.md](audio.md) | Where the game's sound engine is, how Sam's voice is made and played, and how another game's sounds can be re-posted on a remote body (from Stranded Together, read again in the atlas) | 2026-12-10 | Research record |
 | [human-bodies.md](human-bodies.md) | One skeleton for every human, the shared movement networks, the solid porter body, Sam's resources, the cloned-player fault and the player system's sleep gate | 2026-12-10 | Research record |
+| [bt-multi-sam.md](bt-multi-sam.md) | How gazers, hunters and catchers can react to several Sams, with authority and puppets | 2026-12-02 | Planned |
+| [cargo-identity-re.md](cargo-identity-re.md) | The game-side questions behind the case ledger's cargo identity | 2026-12-02 | Research record |
+| [enemy-perception.md](enemy-perception.md) | How an enemy perceives the porter: nine hypotheses and their lab instruments | 2026-11-29 | Research record |
+| [enemy-perceive.md](enemy-perceive.md) | Stage 1 of enemies that perceive every Sam | 2026-12-10 | Research record |
+| [lpredirect-global-subsystems.md](lpredirect-global-subsystems.md) | Which parts of the AI manager's tick read the local player | 2026-11-28 | Research record |
+| [mule-engage.md](mule-engage.md) | What wakes a MULE into a fight and what says it is fighting | 2026-12-02 | Research record |
+| [mule-hits.md](mule-hits.md) | Damage paths and hits on MULE puppets | 2026-12-02 | Research record |
+| [world-mule-authority.md](world-mule-authority.md) | The world's camp MULEs and Demens under authority and puppets | 2026-12-02 | Research record |

@@ -8,6 +8,9 @@ problems go privately to the [security policy](SECURITY.md), never into a public
 Questions and discussion: the [OpenStrand Discord](https://discord.gg/cXVDf3dfSt) (#dev-general, #story-mode, #post-story-and-strandbox).
 
 - [What OpenStrand is made of](#what-openstrand-is-made-of)
+- [Repository layout](#repository-layout)
+- [Where to read what](#where-to-read-what)
+- [Project rules](#project-rules)
 - [Where the work is](#where-the-work-is)
 - [Building and testing without the game](#building-and-testing-without-the-game)
 - [Rules for code](#rules-for-code)
@@ -36,6 +39,47 @@ Labels on issues and pull requests use the same three parts: `part:story`, `part
 terms are defined in [docs/GLOSSARY.md](docs/GLOSSARY.md); how the code fits together is in
 [docs/contributing/architecture.md](docs/contributing/architecture.md). Another language for the launcher and the building view:
 [docs/contributing/translating.md](docs/contributing/translating.md).
+
+## Repository layout
+
+| Folder | Contents |
+|---|---|
+| [`core/`](core/CORE.md) | Game-free presence core: handshake, snapshots, clocks, interpolation, reliable events |
+| [`mod/`](mod/README.md) | The mod inside the game; reverse-engineering notes in [`mod/game_offsets.md`](mod/game_offsets.md) |
+| [`world/`](world/README.md) | The OpenStrand server (`openstrand-server`): strand server and relay |
+| [`launcher/`](launcher/README.md) | The Windows launcher: Play, Saves, Settings, More |
+| [`install/`](install/README.md) | What goes where; the install logic shared by Setup and the launcher |
+| [`dist/`](dist/README.md) | Setup and the diagnostics exporter |
+| [`tools/`](tools/README.md) | Release script, status generator and the diagnostics reader |
+| [`redirect/`](redirect/README.md) | The proxy DLL: save redirection, network and module policies |
+| [`deploy/vps/`](deploy/vps/README.md) | Deploying the server to a rented Linux machine |
+| [`vendor/`](vendor/monocypher/README.md) | Monocypher (CC0 or BSD-2-Clause), unchanged |
+
+## Where to read what
+
+| Document | For |
+|---|---|
+| [STATUS.md](STATUS.md) | Every feature's status and last live check |
+| [docs/TASKS.md](docs/TASKS.md) | Open work: live tests, builds, research |
+| [docs/VERIFICATION.md](docs/VERIFICATION.md) | The evidence for each status |
+| [docs/contributing/](docs/contributing/) | Architecture, testing, translating |
+| [docs/reference/](docs/reference/) | Configuration, protocols, server API, launcher, proxy, features |
+| [docs/hosting/](docs/hosting/) | Running a server |
+| [docs/releases/](docs/releases/) | The notes of each release |
+| [docs/GLOSSARY.md](docs/GLOSSARY.md) | The terms used in this project |
+
+## Project rules
+
+- Your own legitimately owned copy only. Nothing bypasses Steam ownership or any protection.
+- Co-op games do not contact the publisher's online service (`redirect/network_policy.h`). A server run by the
+  players, on loopback or a listed address, is allowed. Two exceptions: the normal game, where only the comfort switches
+  run ([comfort-mode.md](docs/design/comfort-mode.md)), and a player who turned the service on for themselves, under a list of calls and with
+  everything off that would send something twice or distort it ([online-coop.md](docs/design/online-coop.md)).
+- Development uses disposable test copies, never real saves. Players install with Setup; co-op saves stay apart from
+  ordinary saves.
+- No game files in this repository. Research notes describe addresses and layouts, not game content.
+
+Built with the [coop-anything](https://github.com/cranebeaker/coop-anything) playbook.
 
 ## Where the work is
 
@@ -92,6 +136,9 @@ runs, and each run prints how many ran and were skipped. Unset, all mutants run.
 
 Some tests start Windows programs (the proxy fixture, crash recorder, import-table and module tests). They run under
 WSL with Windows interop and are skipped elsewhere, so a plain Linux run does not cover them.
+
+`make status-check` verifies that the generated documents match their data. `tools/release.sh VERSION` writes the release files into
+`local/release/` and publishes nothing ([release.md](docs/reference/release.md)).
 
 On Windows, MSYS2 with `mingw-w64-x86_64-gcc`, `make` and `python` builds `make all`. Run the test suites one folder at a
 time there (`make -C world test`). Other compiler names can be set with `MINGW=...` and `WINDRES=...`.
@@ -191,7 +238,7 @@ A pass is as useful as a failure. The tester guide is [docs/players/testers.md](
 
 Issues labelled `good first issue` are small and need no game. Typical ones:
 
-- moving a document into the layout planned in [docs/STYLE.md](docs/STYLE.md#information-architecture-stage-2);
+- a guide that says something the launcher or the game no longer does;
 - a missing game-free test or mutant for an existing check;
 - launcher text, error messages and the tester guide;
 - a server option that is documented but has no test.

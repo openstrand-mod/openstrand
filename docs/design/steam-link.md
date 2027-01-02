@@ -1,6 +1,6 @@
 # Friends come in through Steam
 
-Status: built and played through by two PCs with two Steam accounts, each as host and as friend; not released. Players' page: [Friends who are not at your home](../players/friends-elsewhere.md).
+Status: built and played through by two PCs with two Steam accounts, each as host and as friend; released in v0.12.0. Players' page: [Friends who are not at your home](../players/friends-elsewhere.md).
 
 ## Why
 
